@@ -4,14 +4,15 @@ the app, its workspaces, the context, each kind's icon, the keys it answers. Ser
 
 from __future__ import annotations
 
-import typing
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Mapping
 
 from pydantic import Field
 
-from femkit.core.schema import DefinitionError, Model, load_toml
+from femkit.core.operations import Operation
+from femkit.core.schema import DefinitionError, Model, classes, items_of, load_toml
 from femkit.definitions.catalogue import data_root
+from femkit.models.schema import OBJECTS
 
 Context = Literal["project", "study", "environment"]
 #: The page's own commands, which a key may be bound to; each is the kernel's (web.md § 9.1).
@@ -68,14 +69,13 @@ def path() -> Path:
     return data_root() / "web" / "page.toml"
 
 
-def load() -> Page:
-    """The declaration, refused unless all it names exists: each workspace's document and each
-    context's choices a read-only operation, each context's rows and keys in that operation's
-    result, each dependence a declared context, each object type with its icon, each workspace
-    key once — a page that loads it never draws a part it cannot fill."""
-    from femkit import registry
-    from femkit.models.schema import OBJECTS
-    p, ops = load_toml(path(), Page), registry.operations()
+def load(ops: Mapping[str, Operation]) -> Page:
+    """The declaration, refused unless all it names exists among ``ops``, the operations the
+    page is served with: each workspace's document and each context's choices a read-only
+    operation, each context's rows and keys in that operation's result, each dependence a
+    declared context, each object type with its icon, each workspace key once — a page that
+    loads it never draws a part it cannot fill."""
+    p = load_toml(path(), Page)
     contexts, problems = {c.key for c in p.context}, []
 
     def reads(name: str) -> bool:
@@ -97,9 +97,10 @@ def load() -> Page:
         if rows is None:
             problems.append((f"context.{i}.rows", f"{c.choices}'s result has no field {c.rows!r}"))
             continue
-        row = typing.get_args(rows.annotation)[0]                     # list[Row]: the row the page reads
+        records = classes(items_of(rows.annotation))                  # the row the page reads, when a record
         problems += [(f"context.{i}", f"{c.choices}'s rows have no key {key!r}")
-                     for key in filter(None, (c.value_key, c.label_key)) if key not in row.model_fields]
+                     for key in filter(None, (c.value_key, c.label_key))
+                     if not records or key not in records[0].model_fields]
     kinds = {o.kind for o in OBJECTS}
     problems += [("kinds", f"the object type {k!r} has no icon") for k in sorted(kinds - set(p.kinds))]
     problems += [("kinds", f"{k!r} is no object type") for k in sorted(set(p.kinds) - kinds)]
