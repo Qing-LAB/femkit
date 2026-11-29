@@ -5,7 +5,8 @@ boxes the vocabulary's.
 One node per part, of the family `part`, in the reading order — by its kind's section, then rank,
 then the kind's place in the layout, then name (the layout's `reading`) — and one per object inside
 a loaded part, of the family `object`, as the layout's object types declare them, right after its
-part, in its part's place; each with its kind within its family, its rank and section, the files
+part, in its part's place; each with its kind within its family, its rank and section, the
+person's note on it where its file writes one — a part's, a definition's (web.md § 2.2) — the files
 it opens as — each with its text and SHA-256 as the project read it (`door.file`); an object none,
 the page showing its part's, which `part` names — a part's keys, every key its file may hold with
 its help and fragment, by the check frame's one builder (`checking.keys`; web.md § 8.3) — its state
@@ -47,10 +48,12 @@ from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import Opened, Part
 from femkit.projects.layout import held
+from femkit.projects.schemas import note_of
 
 
-def _objects(opened: Opened, part: Part) -> list[tuple[Address, str, str | None]]:
-    """Each object inside a loaded part: its address, its object type, and its type within that."""
+def _objects(opened: Opened, part: Part) -> list[tuple[Address, str, str | None, str | None]]:
+    """Each object inside a loaded part: its address, its object type, its type within that, and the
+    person's note on it where its schema takes one — a definition's (web.md § 2.2)."""
     out = []
     for kind, o in opened.layout.objects.items():
         if o.part != part.address.kind or part.data is None:
@@ -59,7 +62,7 @@ def _objects(opened: Opened, part: Part) -> list[tuple[Address, str, str | None]
             typed = held(value, o.typed) if o.typed else None
             path = (*o.keys, key) if o.named else o.keys
             out.append((Address(part.address.kind, part.address.name, path), kind,
-                        typed if isinstance(typed, str) else None))
+                        typed if isinstance(typed, str) else None, note_of(value)))
     return out
 
 
@@ -216,14 +219,15 @@ def build(c: Checking, issues: list[Issue], states: dict[str, part_state.Seen], 
         a, name = part.address, part.address.name
         files, k = _files(opened, a), layout.kind(a.kind)
         seen = states.get(str(a))
-        nodes.append(GraphNode(address=str(a), family=PART, kind=a.kind, label=names.last(name) if name else a.kind,
-                               rank=k.rank, section=k.section, state=seen.state if seen else None,
-                               shows=seen.shows if seen else None, files=files, keys=checking.keys(c, part),
-                               facts=list(facts.get(str(a), [])), actions=list(seen.next) if seen else []))
+        nodes.append(GraphNode(address=str(a), family=PART, kind=a.kind, label=names.last(name or opened.project.name),
+                               note=note_of(part.data), rank=k.rank, section=k.section,
+                               state=seen.state if seen else None, shows=seen.shows if seen else None,
+                               files=files, keys=checking.keys(c, part), facts=list(facts.get(str(a), [])),
+                               actions=list(seen.next) if seen else []))
         ports[str(a)] = {(p.name, p.side): p for p in (_groups(c, part) if part.data is not None else [])}
-        nodes += [GraphNode(address=str(o), family=OBJECT, kind=kind, type=typed, label=o.path[-1], part=str(a),
-                            rank=k.rank, section=k.section, facts=list(facts.get(str(o), [])))
-                  for o, kind, typed in _objects(opened, part)]
+        nodes += [GraphNode(address=str(o), family=OBJECT, kind=kind, type=typed, label=o.path[-1], note=note,
+                            part=str(a), rank=k.rank, section=k.section, facts=list(facts.get(str(o), [])))
+                  for o, kind, typed, note in _objects(opened, part)]
     addresses = [n.address for n in nodes]
     by_address = {n.address: n for n in nodes}
     wires: dict[tuple[str, str, str], Wire] = {}

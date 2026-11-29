@@ -14,6 +14,7 @@ import pytest
 from tests import kit
 from tests.kit import laplace, slab  # noqa: F401 -- fixtures
 from femkit.core import persist, schema, text, view
+from femkit.models import definitions
 from femkit.projects import layout
 
 
@@ -244,10 +245,22 @@ def test_a_studys_node_says_its_cases_written_those_it_makes_now_and_the_engines
                 for n in kit.run("project.graph", project="laplace_square").graph.nodes if n.family == "part" and n.facts}
 
     before = facts()
-    assert list(before) == ["study:check"]
+    assert list(before) == ["project", "study:check"]
     assert [v for _, v in before["study:check"]] == ["0", "3", "elmer, ngsolve"]
     kit.apply("study.prep", project="laplace_square", study="check")
     assert [v for _, v in facts()["study:check"]] == ["3", "3", "elmer, ngsolve"]
+
+
+def test_the_projects_node_is_called_by_the_projects_name_and_says_its_description(slab):
+    """Fails if the project's own node — its banner on the page — is called anything but the project's
+    name, or does not say, as its fact, the description its file writes (web.md § 2.2: "its icon and
+    the project's own name, its note, its facts — its description, as its file writes it"; § 7.6)."""
+    project = slab / "project.toml"
+    project.write_text(project.read_text().replace(
+        "description = ", 'description = "two materials between two held sides"\n# was: description = ', 1))
+    node = next(n for n in kit.run("project.graph", project="slab").graph.nodes if n.address == "project")
+    assert node.label == "slab"
+    assert [(f.label, f.value) for f in node.facts] == [("description", "two materials between two held sides")]
 
 
 def test_a_definitions_node_says_its_value_in_its_unit(slab):
@@ -259,6 +272,30 @@ def test_a_definitions_node_says_its_value_in_its_unit(slab):
             for n in kit.run("project.graph", project="slab").graph.nodes if n.family == "object" and n.facts}
     assert said == {"project:definitions.length": ["1 m"], "project:definitions.height": ["1 m"],
                     "project:definitions.interface": ["0.5 m"], "project:definitions.bias": ["1 V"]}
+
+
+def test_a_parts_note_and_a_definitions_note_reach_their_nodes_as_written_and_change_no_value(slab):
+    """Fails if a `note` written in a part's own file, or in a definition's table, is refused, or does
+    not reach its node as written; or a node carries a note where none is written; or a part's node
+    does not offer `note` among its keys, with the one help every part's shares; or a definition's
+    note changes the digest its values are kept by (web.md § 2.2: "the person's note … `note = "…"` in
+    a part's own file or a definition's table, written like any key and never by femkit, … the
+    person's words, which no value rests on"; § 7.6, `note`)."""
+    physics, project = slab / "physics" / "electrostatics.toml", slab / "project.toml"
+    before = project.read_text()
+    defined = definitions.digest(definitions.declared(kit.opened(slab), kit.ctx()))
+    physics.write_text(physics.read_text().replace("schema = 1\n", 'schema = 1\nnote = "held at 0 V and the bias"\n',
+                                                   1))
+    project.write_text(before.replace('unit = "V"\n', 'unit = "V"\nnote = "the right side\'s potential"\n'))
+    written = {p: p.read_bytes() for p in slab.rglob("*") if p.is_file()}
+    assert [i.code for i in kit.run("project.check", project="slab").issues if i.severity != "info"] == []
+    graph = kit.run("project.graph", project="slab").graph
+    assert {n.address: n.note for n in graph.nodes if n.note is not None} == {
+        "physics:electrostatics": "held at 0 V and the bias", "project:definitions.bias": "the right side's potential"}
+    helps = {n.address: [k.help.sentence for k in n.keys if k.key == "note"] for n in graph.nodes if n.family == "part"}
+    assert len({tuple(h) for h in helps.values()}) == 1 and all(len(h) == 1 for h in helps.values())
+    assert definitions.digest(definitions.declared(kit.opened(slab), kit.ctx())) == defined
+    assert {p: p.read_bytes() for p in slab.rglob("*") if p.is_file()} == written      # femkit wrote nothing
 
 
 def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_unwired_without_a_study(slab):
@@ -377,7 +414,7 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
     what a formulation or the property list declares, from those, by one builder of fragments — the
     very fragments the loader's schema states"; § 7.3)."""
     held = keys("laplace_square", "physics:electrostatics")
-    assert set(held) == {"schema", "formulation", "meaning", "conditions", "sources",
+    assert set(held) == {"schema", "note", "formulation", "meaning", "conditions", "sources",
                          "conditions.left.kind", "conditions.left.value", "conditions.right.kind",
                          "conditions.right.value", "conditions.sides.kind",
                          "sources.charge.kind", "sources.charge.on", "sources.charge.value"}

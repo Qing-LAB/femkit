@@ -115,6 +115,9 @@ class Outcome(Result):                    # the result of apply
 @dataclass
 class Context:
     env: Mapping[str, str]                          # the process environment, read once
+    definitions: Path                               # the folder of femkit's definitions every operation
+                                                    # reads (definitions.md § 2.2): the shipped one,
+                                                    # `femkit/data/`, as from_process fills it
     now: Callable[[], datetime]
     def cached(self, key: str, factory: Callable[[], T]) -> T    # loaded once per context
     def fresh(self) -> "Context"                    # the same variables and clock, nothing read yet: what
@@ -122,13 +125,27 @@ class Context:
     def release(self) -> None                       # in an apply: the runner's hold on its subjects ends (§ 3);
                                                     # once; a fresh context holds nothing to release
     @classmethod
-    def from_process(cls) -> "Context"
+    def from_process(cls, definitions: Path | None = None) -> "Context"
+                                                    # the one way a context is made: the
+                                                    # environment, the clock, and the shipped
+                                                    # definitions — or a test's own folder
 ```
 
 - The surface makes one `Context` per invocation and passes it to the
-  operation. Directories come from `core.dirs`, which reads the process
-  environment on every call (core.md § 3), so a test sets the `FEMKIT_*`
-  variables there. `ctx.env` is that environment read once, for what an
+  operation. femkit's home and its folders come from `core.dirs`, which reads
+  `FEMKIT_HOME` from the process environment on every call (core.md § 3), so
+  a test gives femkit a home of its own there, as every run apart from the
+  person's does ([`testing.md`](testing.md) § 2.1).
+- **The definitions are the context's.** `from_process` fills
+  `definitions` with femkit's shipped folder, `dirs.definitions()`, for every
+  surface — the command line, the page's server, a job's own femkit — and
+  nothing else fills it: no variable, setting or option. Every operation
+  reads its definitions under `ctx.definitions` alone, through the one loader
+  ([`definitions.md`](definitions.md) § 2.2); a test makes its context by the
+  same function with a folder of its own
+  ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
+  3; [`testing.md`](testing.md) § 2.1). A
+  context's `fresh()` keeps its folder. Not built yet (plan § 4, F). `ctx.env` is that environment read once, for what an
   operation reads or passes on itself: the manager variable, a check's
   environment.
 - Domain data is loaded through `ctx.cached` by the domain's own loader —
@@ -258,9 +275,11 @@ choices, and the next step, as every refusal is.
 **A flag is one of femkit's own options, never a calculation's value** (the
 person, 2026-11-25). A request field chooses how femkit acts — which machine
 record, whether to wait, whether to only show, what to display, a setting of
-femkit's own at install, which party solves, which earlier run a launch
-reads (`job launch --from`, [`jobs.md`](jobs.md) § 2) — and is generic and justified
-where it is declared. What a calculation is — its resources, a recipe's
+femkit's own at install, whether an install takes an environment's developer
+tools (`--with-dev-tools`, [`envs.md`](envs.md) § 4.1), which party solves,
+which earlier run a launch reads (`job launch --from`, [`jobs.md`](jobs.md)
+§ 2) — and is generic and justified where it is declared. What a
+calculation is — its resources, a recipe's
 description of its mesh, a definition — is stated in the person's files and scripts,
 never set, overridden or tuned by an option, so no command writes into them
 behind the person's own editing. One option chooses which party solves,
@@ -345,8 +364,9 @@ Built from `core/text.py`, so every command reads alike:
   then the commands that resolve it.
 - **What to do next** is `next -- <sentence>:` and the commands, one a line,
   indented, prose after `#`. A printed command is one a person can paste:
-  `femkit …`, the launcher the install script links from `~/.local/bin`, on
-  the path of any shell that has that folder on it, and of one where the
+  `femkit …`, the launcher the install script links from `~/.local/bin` —
+  or the folder its `--bin` named — on the path of any shell that has that
+  folder on it, and of one where the
   control environment is activated ([`envs.md`](envs.md) § 7); femkit itself
   is never installed.
   Contracts write commands the same way, or leave out the leading `femkit`
@@ -427,7 +447,9 @@ lower layer what lies above it, so no lower layer imports a package above it:
   defect, a check of a schema no module of `PARTS` declares;
 - it registers, for each declaration a request field may name its values
   from, what gives its names now (`schema.provide`), read only when a help or
-  a refusal is built (`schema.choices`): the `importers`, the
+  a refusal is built (`schema.choices`), each giver taking the context it is
+  asked under, so its names are that context's definitions'
+  ([`definitions.md`](definitions.md) § 2.2; not built yet, plan § 4, F): the `importers`, the
   `environments`, the `templates`, the `meshers` and the `engines`, each by
   the catalogue's loader;
 - it hands the envs domain what gives the packages the projects under the

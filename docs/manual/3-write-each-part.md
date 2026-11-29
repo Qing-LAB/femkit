@@ -138,6 +138,9 @@ $ cat ~/femkit-projects/layers/project.toml
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # what the project is, in a sentence or two
 description = "A layered capacitor: relative permittivity 1 up to the interface, 4 beyond it, 0 V on the left side and the bias on the right"
 
@@ -165,6 +168,8 @@ value = 1
 # function = "length"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the slab's extent along y
 [definitions.height]
@@ -176,6 +181,8 @@ value = 1
 # function = "height"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # where the two materials meet, along x: between 0 and the length
 [definitions.interface]
@@ -187,6 +194,8 @@ value = 0.5
 # function = "interface"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the potential the right side is held at
 [definitions.bias]
@@ -198,6 +207,8 @@ value = 1
 # function = "bias"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "V"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 ```
 
 - `description`: a sentence or two for you and your colleagues.
@@ -240,9 +251,9 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x `interface`'s value is "0.5 m", and a value here is a number of its type (`float`); its unit is written apart, in `unit`
-      project.toml, line 56: definitions.interface.value
+      project.toml, line 63: definitions.interface.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 `project check` lists each part with its state, then its **findings**: here
@@ -316,6 +327,9 @@ $ cat ~/femkit-projects/layers/materials/dielectric_2/material.toml
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # the name shown to a person; nothing refers to the material by it, since its folder's name is its name
 display = "Dielectric 2"
 
@@ -376,9 +390,9 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
-      materials/dielectric_2/material.toml, line 25: properties.relative_permittivity.benchmark.value
+      materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.benchmark.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 femkit names what it read by its dimension in SI base quantities — a volt is
@@ -422,6 +436,9 @@ $ cat ~/femkit-projects/layers/components/slab/component.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
 schema = 1
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the space the script draws in: its dimension and its unit; its origin is where the script's coordinates are zero, and every point another file gives is measured from it (manual: 3 · Write each part)
 [frame]
@@ -654,10 +671,10 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x a material fills a body; `middle` is outer_boundary or interface or embedded
-      components/slab/component.toml, line 65: assign.middle
+      components/slab/component.toml, line 68: assign.middle
       one of: "high", "low"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 A face lies on the outside of the geometry (`outer_boundary`), between two
@@ -691,6 +708,9 @@ $ cat ~/femkit-projects/layers/physics/electrostatics.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
 schema = 1
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the formulation family it states: one of `electrostatics` (manual: 3 · Write each part)
 formulation = "electrostatics"
@@ -766,10 +786,10 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x the study `benchmark` pairs this physics with the component `slab`, which promises no group `top`
-      physics/electrostatics.toml, line 32: conditions.top
+      physics/electrostatics.toml, line 35: conditions.top
       one of: "middle", "left", "right", "sides"
   - whether `left` and `right` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 The physics names groups only, so the finding names the study that pairs it
@@ -798,6 +818,9 @@ $ cat ~/femkit-projects/square/mesh/uniform.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
 schema = 2
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged; the meshers: `given`, `gmsh` (manual: 3 · Write each part)
 mesher = "gmsh"
@@ -906,12 +929,12 @@ $ femkit project check --project square
   Study        study:check             studies/check.toml                     unchecked
   Results      observables:midpoint    observables/midpoint/observables.toml  complete
   x `szie` is no key here; did you mean `size`?
-      mesh/uniform.toml, line 12: szie
-      one of: size, sizes, quality, growth
+      mesh/uniform.toml, line 15: szie
+      one of: size, sizes, note, quality, growth
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/check.toml, line 16: mesh
+      studies/check.toml, line 19: mesh
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 13: component
+      studies/check.toml, line 16: component
 ```
 
 A key femkit does not know makes the file unreadable — its state is
@@ -948,6 +971,9 @@ $ cat ~/femkit-projects/square/studies/check.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
 schema = 2
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the component it solves, by name
 component = "square"
@@ -1105,10 +1131,10 @@ $ femkit project check --project square
   Study        study:check             studies/check.toml                     errors    elmer, ngsolve
   Results      observables:midpoint    observables/midpoint/observables.toml  complete
   x electrostatics does not support the `static` kind of calculation
-      studies/check.toml, line 28: steps.potential.kind
+      studies/check.toml, line 31: steps.potential.kind
       one of: "stationary"
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 13: component
+      studies/check.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/square/studies/check.toml -->
@@ -1152,7 +1178,7 @@ $ femkit project check --project square
   Study        study:check             studies/check.toml                     unchecked  elmer
   Results      observables:midpoint    observables/midpoint/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 13: component
+      studies/check.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project square check --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```
@@ -1169,7 +1195,7 @@ alone, since it cannot keep the curved elements of order 2:
 ```console
 $ femkit study prep --project square check --engine ngsolve --dry-run
   x no hand-over gives ngsolve the mesh gmsh writes at geometry order 2: the engine ngsolve cannot take this recipe's mesh
-      studies/check.toml, line 16: mesh
+      studies/check.toml, line 19: mesh
 [study prep] refused: the engine ngsolve cannot take the mesh the study check's recipe makes
 next -- instead:
     femkit study prep --project square check --engine elmer
@@ -1205,7 +1231,7 @@ $ femkit project check --project square
   Study        study:check             studies/check.toml                     unloadable
   Results      observables:midpoint    observables/midpoint/observables.toml  complete
   x `engine` is no key here: the engine is chosen when the study is solved, `femkit study prep STUDY --engine ENGINE`
-      studies/check.toml, line 14: engine
+      studies/check.toml, line 17: engine
 ```
 
 <!-- edit ~/femkit-projects/square/studies/check.toml -->
@@ -1239,6 +1265,9 @@ $ cat ~/femkit-projects/layers/observables/benchmark/observables.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
 schema = 2
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
 studies = ["benchmark"]
@@ -1448,10 +1477,10 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  errors
   x observe.py has no function `energy_lwo`; did you mean `energy_low`?
-      observables/benchmark/observables.toml, line 73: observables.energy_low.function
+      observables/benchmark/observables.toml, line 76: observables.energy_low.function
       one of: "energy_high", "energy_low", "potential_high", "potential_low", "potential_middle"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/observables/benchmark/observables.toml -->
@@ -1487,9 +1516,9 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  errors
   x `potential_middle` reads `case.defs.length` (observe.py, line 19), and its `takes.definitions` names no `length`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 48: observables.potential_middle.takes.definitions
+      observables/benchmark/observables.toml, line 51: observables.potential_middle.takes.definitions
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 Its `takes` names what it reads; here the function should read the height:
@@ -1526,7 +1555,7 @@ $ femkit project check --project layers
   x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to the project file's `[postprocess] packages`: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` in that list where its conda name differs
       observables/benchmark/observe.py, line 10
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 As the finding says, named in the project file — here by its conda name,
@@ -1556,7 +1585,7 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```

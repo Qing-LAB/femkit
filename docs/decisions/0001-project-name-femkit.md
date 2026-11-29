@@ -2,7 +2,8 @@
 
 **Role:** ADR
 
-**Status:** accepted
+**Status:** accepted; amended by [ADR 0028](0028-one-root-demos-no-test-switches.md)
+(2026-11-29): its user directories are one folder, femkit's home, `FEMKIT_HOME`
 
 **Authority:** rationale for the project, package, command and directory name
 

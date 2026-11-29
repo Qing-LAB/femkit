@@ -185,7 +185,10 @@
               "duplicate",
               "remove-copy",
               "legend",
-              "redraw"
+              "redraw",
+              "note",
+              "banner-fold",
+              "banner-open"
             ],
             "type": "string"
           },
@@ -2403,6 +2406,19 @@
           },
           "type": "array"
         },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the person's note on it, as its file writes it \u2014 a part's in its own file, a definition's in its table \u2014 which femkit never writes; none where none is written, nor for a stage",
+          "doc": "web.md \u00a7 2.2"
+        },
         "part": {
           "anyOf": [
             {
@@ -2500,6 +2516,7 @@
         "type",
         "part",
         "label",
+        "note",
         "rank",
         "section",
         "state",
@@ -4354,7 +4371,10 @@
               "duplicate",
               "remove-copy",
               "legend",
-              "redraw"
+              "redraw",
+              "note",
+              "banner-fold",
+              "banner-open"
             ]
           },
           "type": "object"

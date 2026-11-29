@@ -473,6 +473,7 @@ diagrams drawn. It needs the `web` environment
 ```bash
 femkit serve start        # start the page's server in the background and print the address to open
 femkit serve status       # every server you run here: is it up, and does it answer
+femkit serve status --port 8000   # that one server, and the address to open again, with its token
 femkit serve stop         # stop it
 femkit serve restart      # start it afresh, keeping its address
 femkit serve foreground   # run it in this terminal; Ctrl-C stops it
@@ -499,8 +500,22 @@ are coloured by what they carry, and a dashed one waits for the built
 geometry. Drag any card anywhere: where it stands is the page's alone, kept
 while the page is open and never saved, and Reset layout puts every card
 back. A card's copy button, or its menu, puts a copy of it elsewhere — the
-same file, so selecting either lights both — and each wire runs to whichever
-copy stands nearer; copies too live only in the page. Click a wire to light
+same file, so selecting either lights both — and the wires are shared out
+among the copies: each wire runs to one card at each end, a card takes more
+than one of its wires only when there are fewer cards than wires — and then
+every card takes one before any takes a second — and of the ways that keep
+to this, the one with the shortest wires in all, chosen again as you move
+cards. Put a copy of `height` beside each input that uses it and each takes
+its own input's wire; a copy left far away still takes one while there are no
+more cards than wires; copies too live only in the page. The project itself heads the
+canvas in a small banner at its top-left, which stays put while you pan and
+zoom: its name, its description, its note, and how many cards each section
+holds; its button
+folds it to its name. Any part's file, or any definition, may carry a note
+of your own, `note = "what this is for"` — at the top of a part's file, or
+under `[definitions.height]` — and its card shows it on one line under its
+name, after a pencil, the whole note when the mouse rests on it and in
+Details; femkit never writes it, and changing it changes no case. Click a wire to light
 it and its two cards and read what names what, and at which key — moving the
 mouse over the canvas lights nothing; a card's chevron folds it to its title.
 Settings, environments and

@@ -41,10 +41,12 @@ Context = Literal["project", "study", "target"]
 #: the person wrote (projects.md § 7), so none edits, removes or undoes.
 Command = Literal["cancel"]
 #: The page's own controls (web.md § 11: "the page names only its own controls, from the
-#: declaration"): what a person presses that is no operation's action — each its words, icon and help.
+#: declaration"): what a person presses that is no operation's action — each its words, icon and help;
+#: a card's note among them, its pencil leading to the whole note in its details (web.md § 2.2).
 Control = Literal["documents", "theme", "close", "cancel", "continue", "run", "plan", "apply", "discard", "find",
                   "fit", "zoom-in", "zoom-out", "reset-layout", "open", "fold", "details", "panels", "copy", "select",
-                  "add", "remove", "edit", "reload", "duplicate", "remove-copy", "legend", "redraw"]
+                  "add", "remove", "edit", "reload", "duplicate", "remove-copy", "legend", "redraw", "note",
+                  "banner-fold", "banner-open"]
 #: The page's own sentences (web.md § 9.1: each answer of the client "said one way"; § 11): what it
 #: says of what is no document's — a connection lost, an answer not read, nothing to do, what a
 #: diagram's wire drawn solid or dashed means.

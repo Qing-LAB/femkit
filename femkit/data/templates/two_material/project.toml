@@ -9,6 +9,9 @@
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # what the project is, in a sentence or two
 description = "A layered capacitor: relative permittivity 1 up to the interface, 4 beyond it, 0 V on the left side and the bias on the right"
 
@@ -36,6 +39,8 @@ value = 1
 # function = "length"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the slab's extent along y
 [definitions.height]
@@ -47,6 +52,8 @@ value = 1
 # function = "height"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # where the two materials meet, along x: between 0 and the length
 [definitions.interface]
@@ -58,6 +65,8 @@ value = 0.5
 # function = "interface"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the potential the right side is held at
 [definitions.bias]
@@ -69,3 +78,5 @@ value = 1
 # function = "bias"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "V"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""

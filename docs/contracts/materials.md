@@ -213,11 +213,15 @@ johnson = "Room temperature"
   library ([`projects.md`](projects.md) § 4).
 - **femkit's shipped materials** are `femkit/data/materials/`, starting with
   `vacuum`, each written as a template is, the comment above each key its
-  help ([`projects.md`](projects.md) § 7). When `project new` finds the root
-  without `materials/`, it makes it and copies the shipped materials into it,
-  and records, in the library's own side file `materials/.femkit/shipped.json`,
-  each copied material's name and the digest of femkit's files it was copied
-  from. They are the person's from then on.
+  help ([`projects.md`](projects.md) § 7). When `project new` or `project
+  demos` finds the root without `materials/`, it makes it and copies the
+  shipped materials into it, and records, in the library's own side file
+  `materials/.femkit/shipped.json`, each copied material's name, the digest
+  of femkit's files it was copied from and each copied file's SHA-256 — the
+  one record shape, and one reader, of a copy femkit placed from its shipped
+  data, which a demo's record shares ([`projects.md`](projects.md) § 7;
+  `project demos` and the shared record not built yet, plan § 4, F). They
+  are the person's from then on.
 - **A changed shipped material is offered, never applied.** When femkit's
   shipped material no longer has the digest its copy recorded, and the
   person's copy differs from femkit's file as it is now, `project check` says
@@ -239,7 +243,8 @@ johnson = "Room temperature"
     step, in either place, written as the choice would be, as its right
     value; with none close, the materials each holds as its choices
     ([`core.md`](core.md) § 10); where the root has no library yet, the
-    finding says so, and that the next `project new` makes it. A name the
+    finding says so, and that the next `project new` or `project demos`
+    makes it. A name the
     name rule refuses — `Global/gold` — is `bad-name` at the same key,
     saying what in it breaks the rule, its right value the name it most
     likely meant.
@@ -395,8 +400,8 @@ or a table's first and last rows, its `range`, each number as the source wrote
 it — a formula without its range is written without one, which `project
 check` then asks for; `NOTES`, or `COMMENTS` as older files call it, the
 material's `[notes]`, under the dataset's name. An import into the library of
-a root that has none is refused, saying that the next `project new` makes it
-(§ 4).
+a root that has none is refused, saying that the next `project new` or
+`project demos` makes it (§ 4).
 
 ## 8. A property in an engine's input
 

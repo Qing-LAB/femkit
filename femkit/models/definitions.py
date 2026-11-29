@@ -84,6 +84,7 @@ from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Defined, at_line
 from femkit.projects.door import Held, Opened
+from femkit.projects.schemas import NOTE, Note
 from femkit.models.typed import Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
@@ -102,7 +103,8 @@ Plain = int | float | complex          # a value as a function reads it, and ret
 
 class Definition(Typed):
     """One definition (models.md § 3): a typed value — its number's type and its unit — written as
-    its value or computed by its function."""
+    its value or computed by its function; and the person's note on it, where they write one
+    (web.md § 2.2)."""
 
     value: Any = Field(default=None, description="its value, a number of its type — a `float` may be written `10`, "
                                                  "a `complex` as `[real, imaginary]` — its unit written apart, in "
@@ -112,6 +114,7 @@ class Definition(Typed):
                                                            "arguments, reads every other definition as "
                                                            "`defs.<name>`, a plain number in SI units — an angle in "
                                                            "degrees — and returns its own the same way")
+    note: Note = None
 
 
 # ------------------------------------------------------------------ definitions.py, read without running it
@@ -406,8 +409,9 @@ class Values(Protocol):
 
 
 def digest(d: Declared) -> str:
-    """The SHA-256 of the `[definitions]` table, as the project file writes it (models.md § 3)."""
-    return persist.canonical_sha256({n: t.model_dump(mode="json") for n, t in d.table.items()})
+    """The SHA-256 of the `[definitions]` table, as the project file writes it (models.md § 3) —
+    each definition's note left out, the person's words, which no value rests on (web.md § 2.2)."""
+    return persist.canonical_sha256({n: t.model_dump(mode="json", exclude={NOTE}) for n, t in d.table.items()})
 
 
 def fingerprint(ctx: Context) -> str | None:

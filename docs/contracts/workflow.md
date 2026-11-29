@@ -802,7 +802,7 @@ its stages: the launch of each job of the study whose members now offer it;
 while a stage waits on one not finished, what that one allows; and once the
 study's observe stages in the engine have finished, `result show --study
 STUDY --engine E`, the earlier tool's `summarize` — for a benchmark's jobs,
-which `formulation verify` wrote, `formulation record`, once every
+in its template's demo, which `formulation verify` wrote, `formulation record`, once every
 benchmark of the formulation has its observe stages in the engine finished
 ([`models.md`](models.md) § 6.3). The maker computes them by one function,
 which its domain registers, in the one declared shape every maker's takes,

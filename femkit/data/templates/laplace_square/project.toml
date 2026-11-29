@@ -8,6 +8,9 @@
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # what the project is, in a sentence or two
 description = "Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating"
 
@@ -35,6 +38,8 @@ value = 1
 # function = "side"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the potential the right side is held at
 [definitions.bias]
@@ -46,3 +51,5 @@ value = 1
 # function = "bias"
 # its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
 unit = "V"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""

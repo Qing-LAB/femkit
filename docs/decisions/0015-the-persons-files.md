@@ -12,7 +12,10 @@ widened by the person (2026-11-25) to the new files they ask for besides a
 template — an imported material, and the library's first copy of femkit's
 shipped materials (consequences); decision 1 amended by
 [ADR 0018](0018-one-graph-from-description-to-execution.md) (2026-11-25) for
-the page's plain text editor alone, which saves exactly what the person typed
+the page's plain text editor alone, which saves exactly what the person typed;
+decision 1 amended by [ADR 0028](0028-one-root-demos-no-test-switches.md)
+(2026-11-29) for the demos, femkit's: one is replaced, the person's changes to
+it with it, only through a plan naming each, on their yes
 
 **Authority:** the reasons and the alternatives only;
 [`projects.md`](../contracts/projects.md) § 7 owns the rules

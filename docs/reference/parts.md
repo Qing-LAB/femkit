@@ -11,6 +11,7 @@
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `1` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `description` | text | required | what the project is, in a sentence or two |
 | `components` | list of text | empty | the project's components, by name: each the folder `components/&lt;name&gt;/`, holding `component.toml` and `geometry.py`. Refers by name to component |
 | `studies` | list of text | empty | the project's studies, by name: each the file `studies/&lt;name&gt;.toml`. Refers by name to study |
@@ -19,7 +20,7 @@
 
 ## Definition
 
-One definition (models.md § 3): a typed value — its number's type and its unit — written as its value or computed by its function.
+One definition (models.md § 3): a typed value — its number's type and its unit — written as its value or computed by its function; and the person's note on it, where they write one (web.md § 2.2).
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -27,6 +28,7 @@ One definition (models.md § 3): a typed value — its number's type and its uni
 | `unit` | text | required | its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone. A unit |
 | `value` | Any | — | its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function` |
 | `function` | text, optional | — | else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.&lt;name&gt;`, a plain number in SI units — an angle in degrees — and returns its own the same way |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 
 ## Postprocess
 
@@ -52,6 +54,7 @@ A package whose module a script imports by a name other than the package's own.
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `1` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `display` | text | required | the name shown to a person; nothing refers to the material by it, since its folder's name is its name |
 | `formula` | text, optional | — | its chemical formula, as `Au` or `SiO2` |
 | `aliases` | list of text | empty | other names it goes by, for a person; nothing refers to the material by them |
@@ -131,6 +134,7 @@ A dataset that is a dispersion model with its parameters (materials.md §§ 2, 3
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `1` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `frame` | [Frame](#frame) | required | the space the script draws in: its dimension and its unit; its origin is where the script's coordinates are zero, and every point another file gives is measured from it (see geometry.md § 3) |
 | `inputs` | [Inputs](#inputs) | see table | what the script reads beside its own numbers |
 | `outputs` | [Outputs](#outputs) | see table | what the script writes beside the geometry: a mesh, only for a script that meshes too (see geometry.md § 3) |
@@ -196,6 +200,7 @@ The material of one body group, and the dataset of each property that holds seve
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `1` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `formulation` | text | required | the formulation family it states (see models.md § 4) |
 | `meaning` | table of text → text | empty | what each dimension of the components it serves means for its formulation, keyed by the dimension (see models.md § 3) |
 | `conditions` | table of text → [Condition](#condition) | empty | the condition on each outer-boundary group, and on each interface group that carries one, keyed by the group. Refers by name to its keys: group:outer_boundary or group:interface |
@@ -225,6 +230,7 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `2` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `mesher` | text | required | the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged; the meshers: `given`, `gmsh` (see geometry.md § 6). Refers by name to mesher |
 | `size` | [Measure](#measure) or integer or number or text | required | the largest element size anywhere: a length above 0. A length, `{value, unit}`, or a definition's name |
 | `order` | `1` \| `2` | required | the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2` |
@@ -240,6 +246,7 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `2` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `studies` | list of text | required | the studies it reads, by name: any whose components promise the groups it takes (see models.md § 5.2). Refers by name to study |
 | `observables` | table of text → [Observable](#observable) | empty | its observables, by name, unique across the parts reading one study: each computed by its function (see models.md § 5.2) |
 
@@ -271,6 +278,7 @@ What an observable's function takes of a case beside its solve's run (models.md 
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `2` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (see models.md § 2) |
+| `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `component` | text | required | the component it solves, by name. Refers by name to component |
 | `mesh` | text | required | the mesh recipe it meshes with, by name: the recipe states the mesher that makes its mesh, which the engine chosen to solve the study must take. Refers by name to mesh |
 | `display` | list of text | empty | the units values are shown in: each value in the first listed unit of its dimension, else in SI units, angles in degrees. A unit |

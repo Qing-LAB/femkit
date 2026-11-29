@@ -156,11 +156,11 @@ section-component = { light = "teal-700", dark = "teal-300" }
 section-physics = { light = "fuchsia-700", dark = "fuchsia-300" }
 section-mesh = { light = "sky-700", dark = "sky-300" }
 section-study = { light = "indigo-600", dark = "indigo-400" }
-section-results = { light = "rose-700", dark = "rose-300" }
+section-results = { light = "lime-700", dark = "lime-300" }
 # each stage kind's colour, in the hue of the section its stage is made from
 stage-geometry = { light = "teal-700", dark = "teal-300" }
 stage-mesh = { light = "sky-700", dark = "sky-300" }
-stage-observe = { light = "rose-700", dark = "rose-300" }
+stage-observe = { light = "lime-700", dark = "lime-300" }
 # what a wire carries, its colour and its slots' (web.md § 7.6)
 wire-project = { light = "slate-500", dark = "slate-400" }
 wire-definition = { light = "slate-600", dark = "slate-300" }
@@ -169,7 +169,7 @@ wire-component = { light = "teal-700", dark = "teal-300" }
 wire-group = { light = "lime-700", dark = "lime-300" }
 wire-physics = { light = "fuchsia-700", dark = "fuchsia-300" }
 wire-mesh = { light = "sky-700", dark = "sky-300" }
-wire-observables = { light = "rose-700", dark = "rose-300" }
+wire-observables = { light = "lime-700", dark = "lime-300" }
 wire-study = { light = "indigo-600", dark = "indigo-400" }
 wire-geometry = { light = "cyan-700", dark = "cyan-300" }
 wire-mesh-file = { light = "blue-700", dark = "blue-300" }
@@ -423,3 +423,5 @@ form-label = 160
 graph-node-gap = 24
 graph-layer-gap = 80
 graph-pad = 16
+# the widest the project's banner stands at the diagram's top-left: a note or a fact past it wraps
+graph-banner = 360

@@ -1,6 +1,6 @@
 import {
   createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent,
-  type MouseEvent,
+  type MouseEvent, type Ref,
 } from "react";
 import {
   Background, BackgroundVariant, BaseEdge, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider,
@@ -14,7 +14,9 @@ import type { Graph as GraphPart, GraphNode, GraphPort, Wire } from "../generate
 import { carried, iconOf, said, sentence, useControl, useDeclared } from "../kernel/declared";
 import { measure } from "../kernel/tokens";
 import { Badge } from "./Badge";
+import { attach, type Ends, type Placed } from "./attach";
 import { Button } from "./Button";
+import { Fact } from "./Fact";
 import { Icon } from "./Icon";
 import "./Graph.css";
 
@@ -22,15 +24,20 @@ import "./Graph.css";
 // one for each part, or each stage, and a small one for each object of a type the declaration draws on
 // its own (`canvas.cards`, the definitions) — and no frame, band or box round any, nor a card inside
 // another. The part kind the declaration lists (`canvas.listed`, the project's master list) is no
-// card, nor is any wire to or from it: the side column lists it (`Parts`). Every wire runs as the
+// card, nor is any wire to or from it: the side column lists it (`Parts`), and the canvas's banner,
+// fixed at its top-left while it pans and zooms, shows it — its name, its note, its facts, and how
+// many cards each section holds — a fit leaving its room, folded to its name. Every wire runs as the
 // data says, from what is named to what names it — a study into the observables part that reads it.
 // A card takes its group's colour, shape and icon, a part's section's or a stage's kind's, its state
-// in its badge; a box the graph gives — a case, the stages cases share, a grouping folder — is a tag on
-// the cards it holds. The person may put down copies of a card — the same node, its file one, kept in
-// the page alone — and each wire runs between the cards of its ends that stand nearest each other;
-// every card of a node lights together, each saying it is one of so many. Every named slot shows as a
-// row: a part's or a stage's ports, then a part's objects, each a dot in the colour of what it carries,
-// on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
+// in its badge, and the person's note under its name, one line, whole on hover; a box the graph gives
+// — a case, the stages cases share, a grouping folder — is a tag on the cards it holds. The person may
+// put down copies of a card — the same node, its file one, kept in the page alone — and each wire
+// attaches to one card at each end (`attach`): a card carries more than one of its node's wires only
+// when its node has fewer cards than wires ("multiple connection is only needed when we have a short of
+// one side", the person, 2026-11-29), and among the assignments that hold to that, the one whose wires
+// are shortest in all, chosen again as cards move; every card of a node lights together, each saying it
+// is one of so many. Every named slot shows as a row: a part's or a stage's ports, then a part's
+// objects, each a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
 // again as cards move; where none is either side, inputs on the left and outputs on the right. A port
 // whose names are no node of the graph — its types no kind of node the declaration knows, and nothing a
 // wire carries — is no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind
@@ -256,6 +263,54 @@ function SlotDots({ slots, at }: { slots: Slot[]; at: (slot: Slot) => Position }
   });
 }
 
+/** The person's note on a node (web.md § 2.2): one line after the declaration's pencil, cut short where
+ *  it outruns its card, the whole on hover. */
+function NoteLine({ note }: { note: string }) {
+  const mark = useControl("note");
+  return (
+    <p className="graph__note" title={note} aria-label={`${mark.label}: ${note}`}>
+      <Icon name={mark.icon} size="xs" /><span className="graph__note-text">{note}</span>
+    </p>
+  );
+}
+
+/** The project's banner (web.md § 2.2): the part the declaration lists — the master list's head — as a
+ *  quiet panel at the canvas's top-left, over the canvas and still while it pans and zooms: its icon and
+ *  name, its note, its facts, and how many cards each section holds, each by its section's swatch; folded,
+ *  its name alone. */
+function ListedBanner({ s, folded, fold, at }: { s: Scene; folded: boolean; fold: () => void; at: Ref<HTMLElement> }) {
+  const { page } = useDeclared();
+  const n = s.listed!;
+  const toggle = useControl(folded ? "banner-open" : "banner-fold");
+  const counted = Object.keys(page.sections).map((name) => ({ name, count: s.cards.filter((c) => c.section === name).length }))
+    .filter((x) => x.count > 0);
+  const group = n.section ? page.sections[n.section] : undefined;
+  return (
+    <section ref={at} className={`graph__banner ${folded ? "graph__banner--folded" : ""}`} aria-label={n.label}
+             data-section={n.section ?? undefined}>
+      <header className="graph__banner-head">
+        <span className="graph__icon"><Icon name={group?.icon ?? iconOf(page, n)} size="sm" /></span>
+        <h3 className="graph__banner-name">{n.label}</h3>
+        <Button bare small icon={toggle.icon} aria-label={toggle.label} title={toggle.help} aria-expanded={!folded}
+                onClick={fold} />
+      </header>
+      {!folded && (
+        <>
+          {n.note && <NoteLine note={n.note} />}
+          {n.facts.length > 0 && <dl className="graph__banner-facts">{n.facts.map((f) => <Fact key={f.label} fact={f} />)}</dl>}
+          <ul className="graph__banner-counts">
+            {counted.map((x) => (
+              <li key={x.name} className="graph__banner-count" title={x.name}>
+                <Swatch section={x.name} /><span className="graph__banner-number">{x.count}</span>{x.name}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
 function CardRow({ row, at, select }: { row: Row; at: (slot: Slot) => Position; select?: (address?: string) => void }) {
   // A row whose every dot stands on the right edge reads from there.
   const right = row.slots.length > 0 && row.slots.every((s) => at(s) === Position.Right);
@@ -312,6 +367,7 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
             )}
           </span>
         </div>
+        {node.note && <NoteLine note={node.note} />}
         {small ? (
           <div className="graph__kind-line">
             {node.facts.map((f) => <span key={f.label} className="graph__value" title={f.label}>{f.value}</span>)}
@@ -343,10 +399,12 @@ type Why = "first" | "reset" | "refresh";
 type Laid = "measure" | "laying" | "placed";
 
 /** Where the person left a diagram — the cards folded, the copies they put down, where each card stood,
- *  the view — kept while the page is open, by the document's request the view names (`place`), so
- *  coming back to it is the same graph read again; held in memory alone, never on the server or in a
+ *  the view, the banner folded or not — kept while the page is open, by the document's request the view
+ *  names (`place`), so coming back to it is the same graph read again; held in memory alone, never on the server or in a
  *  file. */
-interface Left { folded: Set<string>; copies: Map<string, string[]>; held: Map<string, XYPosition>; viewport: Viewport }
+interface Left {
+  folded: Set<string>; copies: Map<string, string[]>; held: Map<string, XYPosition>; viewport: Viewport; banner: boolean;
+}
 const COPY = "~";               // a copy's card: its node's address, then its number
 const left = new Map<string, Left>();
 
@@ -365,6 +423,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const [legend, setLegend] = useState(false);          // the legend, opened from the toolbar, over no card at first
   const [back] = useState(() => (place === undefined ? undefined : left.get(place)));   // where the person left it
   const [folded, setFolded] = useState<Set<string>>(back?.folded ?? new Set());
+  const [bannered, setBannered] = useState(back?.banner ?? false);   // the banner folded to its name
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [laid, setLaid] = useState<Laid>("measure");
   const [epoch, setEpoch] = useState(0);                 // each reset asks ELK for its proposal afresh
@@ -372,7 +431,6 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const [focused, setFocused] = useState<string>();     // the card the keyboard is on
   const [copies, setCopies] = useState<Map<string, string[]>>(back?.copies ?? new Map());   // each node's copies
   const [menu, setMenu] = useState<{ id: string; at: XYPosition; x: number; y: number }>();   // a card's own menu
-  const numbered = useRef(0);
   // A card being dragged is React Flow's until it is dropped: no card is redrawn meanwhile, or the drag
   // would lose its way; what changed is drawn once it is dropped, and the card dropped stands on top.
   const dragging = useRef(false);
@@ -385,6 +443,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const held = useRef(back?.held ?? new Map<string, XYPosition>());   // where each card stands now
   const area = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
+  const banner = useRef<HTMLElement>(null);
   const restored = useRef(false);
   const fitting = useRef(false);                         // a fit waits on the placed cards' measures
   const [least, setLeast] = useState<number | undefined>(undefined);
@@ -399,21 +458,23 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     const drawn = flow.getNodesBounds(all.map((n) => n.id));
     if (!drawn.width || !drawn.height) return;
     const pad = measure("layout-graph-pad"), readable = measure("size-readable") / measure("type-size-2xs");
-    const whole = Math.min((box.width - 2 * pad) / drawn.width, (box.height - 2 * pad) / drawn.height, 1);
+    // The banner at the top-left keeps its room: the whole stands below it, so it covers no card.
+    const above = banner.current ? banner.current.offsetTop + banner.current.offsetHeight : 0, high = box.height - above;
+    const whole = Math.min((box.width - 2 * pad) / drawn.width, (high - 2 * pad) / drawn.height, 1);
     const zoom = Math.max(whole, readable);
     const x = zoom * drawn.width + 2 * pad <= box.width ? (box.width - zoom * drawn.width) / 2 : pad;
-    const y = zoom * drawn.height + 2 * pad <= box.height ? (box.height - zoom * drawn.height) / 2 : pad;
+    const y = above + (zoom * drawn.height + 2 * pad <= high ? (high - zoom * drawn.height) / 2 : pad);
     setLeast(Math.min(whole, zoom));
     void flow.setViewport({ x: x - zoom * drawn.x, y: y - zoom * drawn.y, zoom });
   };
   // On leaving, where the person left it: what is drawn, once placed.
-  const now = useRef({ folded, nodes, laid, copies });
-  now.current = { folded, nodes, laid, copies };
+  const now = useRef({ folded, nodes, laid, copies, bannered });
+  now.current = { folded, nodes, laid, copies, bannered };
   useEffect(() => () => {
-    const { folded: closed, nodes: drawn, laid: placed, copies: copied } = now.current;
+    const { folded: closed, nodes: drawn, laid: placed, copies: copied, bannered: shut } = now.current;
     if (placed !== "placed" || place === undefined) return;
     left.set(place, { folded: closed, copies: copied, held: new Map(drawn.map((n) => [n.id, n.position])),
-                      viewport: flow.getViewport() });
+                      viewport: flow.getViewport(), banner: shut });
   }, []);
 
   const s = useMemo(() => scene(graph, page.canvas), [graph, page]);
@@ -422,10 +483,15 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   // Each node's cards: its first, and each copy the person put down — the same node, its file one.
   const instances = (address: string) => [address, ...(copies.get(address) ?? [])];
   const addressOf = (id: string) => (s.byAddress.has(id) ? id : id.slice(0, id.lastIndexOf(COPY)));
-  // A copy of a card, where the person asks — by its menu, where they pressed; else beside the card.
+  // A copy of a card, where the person asks — by its menu, where they pressed; else beside the card —
+  // numbered by the first number none of its node's copies holds, read from the copies themselves, so a
+  // canvas drawn again with its copies kept never gives one number twice.
   const duplicate = (id: string, at?: XYPosition) => {
     const address = addressOf(id), from = flow.getNode(id)?.position ?? { x: 0, y: 0 }, gap = measure("layout-graph-node-gap");
-    const made = `${address}${COPY}${(numbered.current += 1)}`;
+    const taken = new Set(now.current.copies.get(address) ?? []);
+    let n = 1;
+    while (taken.has(`${address}${COPY}${n}`)) n += 1;
+    const made = `${address}${COPY}${n}`;
     held.current.set(made, at ?? { x: from.x + gap, y: from.y + gap });
     raised.current.set(made, (top.current += 1));
     setCopies((c) => new Map(c).set(address, [...(c.get(address) ?? []), made]));
@@ -642,31 +708,25 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     setNodes(everyCard());
   }, [copies]);
 
-  // Each wire runs between the two cards of its ends that stand nearest each other — the gap between
-  // the edges they turn to each other, and their middles' rise — chosen again as cards move, so a copy
-  // put near what it joins takes its wires.
+  // Each wire attaches to one card at each end, by the person's rule (web.md § 2.2; `attach`): a card
+  // carries more than one of its node's wires only when its node has fewer cards than wires, and among
+  // the assignments that hold to that, the one whose wires are shortest in all — measured slot to slot,
+  // overlap counted none — chosen again as cards move.
   const joined = useMemo(() => {
-    const at = new Map<string, Line & { a: string; b: string }>();
+    const at = new Map<string, Line & Ends>();
     if (laid !== "placed") return at;
     const byId = new Map(nodes.map((n) => [n.id, n]));
-    const box = (id: string) => {
+    // A card where it stands, with the height of each slot React Flow measured on it.
+    const placed = (id: string): Placed | undefined => {
       const n = byId.get(id);
-      return n && { x: n.position.x, y: n.position.y, w: n.measured?.width ?? 0, h: n.measured?.height ?? 0 };
+      if (!n) return undefined;
+      const bounds = flow.getInternalNode(id)?.internals.handleBounds;
+      const slots = new Map([...(bounds?.source ?? []), ...(bounds?.target ?? [])]
+        .filter((h) => !!h.id).map((h) => [h.id!, n.position.y + h.y + h.height / 2] as const));
+      return { x: n.position.x, y: n.position.y, width: n.measured?.width ?? 0, height: n.measured?.height ?? 0, slots };
     };
-    const apart = (a: string, b: string) => {
-      const p = box(a), q = box(b);
-      if (!p || !q) return Infinity;
-      const [l, r] = p.x + p.w / 2 <= q.x + q.w / 2 ? [p, q] : [q, p];
-      return Math.hypot(r.x - (l.x + l.w), p.y + p.h / 2 - (q.y + q.h / 2));
-    };
-    for (const l of drawn) {
-      let best = { a: l.source, b: l.target }, least = Infinity;
-      for (const a of instances(l.source)) for (const b of instances(l.target)) {
-        const d = apart(a, b);
-        if (d < least) { least = d; best = { a, b }; }
-      }
-      at.set(l.key, { ...l, ...best });
-    }
+    const ends = attach(drawn, instances, placed);
+    for (const l of drawn) at.set(l.key, { ...l, ...ends.get(l.key)! });
     return at;
   }, [drawn, laid, nodes, copies]);
 
@@ -760,6 +820,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
           <MiniMap pannable zoomable className="graph__minimap" nodeClassName="graph__mini" />
         </ReactFlow>
         </Facing.Provider>
+        {s.listed && <ListedBanner s={s} folded={bannered} fold={() => setBannered((f) => !f)} at={banner} />}
         {legend && (
           <div className="graph__legend" role="dialog" aria-label={controls.legend.label}
                onKeyDown={(e) => { if (e.key === "Escape") setLegend(false); }}>

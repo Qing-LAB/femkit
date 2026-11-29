@@ -22,6 +22,7 @@ the page, and the page's layers, state machines, elements, styles and help
 | The server declares the page's structure, the part kinds and object types, what may be added, the next step | 8 |
 | The page is a kernel, elements, views and a shell; one action machine; one page state the address mirrors | 9 |
 | Styles in five layers, every value a token | 10 |
+| The page's theme is the person's to choose: their `theme.toml`, in the shipped theme's own format, laid over it, checked by the one theme model, served and applied when the page loads, no rebuild; a colour-blind preset among the templates to copy | 10.3 |
 | Every element carries its help; every action a key path | 11 |
 
 
@@ -211,11 +212,39 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     part's section; a stage's kind) is its card's shape, colour and icon, each
     declared per category (the shape a word of a closed list), with a legend
     of them; a card may be folded. **A card may stand in several places**: the
-    person puts a copy of any card where it serves, and each wire attaches to
-    the copy nearest its other end, so links stay short and untangled;
-    selecting any copy lights every copy, one node, and the editor
-    edits its one file through any of them — copies, like positions, are the
-    page's alone and never stored. **Where nodes
+    person puts a copy of any card where it serves, so links stay short and
+    untangled, and the wires are shared out among the copies by one rule (the
+    person, 2026-11-29: "multiple connection is only needed when we have a
+    short of one side"): every wire attaches to exactly one card at each end;
+    a card carries more than one of its node's wires only when its node has
+    fewer cards than wires — then every card carries at least one before any
+    card takes a second — and with enough cards, one wire per card; among the
+    assignments that hold to that, the one whose wires are shortest in all,
+    each wire's length the gap between its two cards' facing edges, none where
+    they overlap, and the rise between its own two slots, chosen again as
+    cards move — one minimum-cost assignment of each node's wires together,
+    and where both ends of wires stand as several cards, each node's in turn,
+    the others held, until a round shortens them no further (`attach`); each
+    copy is numbered by the first number none of its
+    node's copies holds, so a canvas drawn again with its copies kept never
+    gives one number twice; selecting any copy lights every copy, one node,
+    and the editor edits its one file through any of them — copies, like
+    positions, are the page's alone and never stored. **The person's note**:
+    a part's file, or a definition's table, may hold `note = "…"`, written
+    like any key and never by femkit — the person's words, which no value
+    rests on, kept out of everything a case or a kept value is made from; its
+    card shows it on one line under its name, after the declaration's pencil
+    (`controls.note`), cut short where it outruns the card, whole on hover
+    and in the inspector. **The project's banner**: the part the declaration
+    lists (`canvas.listed`), no card and no wire's end, heads the canvas too,
+    as a quiet panel fixed at the canvas's top-left, over the canvas and
+    still while it pans and zooms —
+    its icon and the project's own name, its note, its facts — its
+    description, as its file writes it — and how many cards each section
+    holds, each by its section's swatch; the first draw, a fit and **reset
+    layout** stand the whole below it, so it covers no card, and the person
+    folds it to its name (`controls.banner-fold`, `controls.banner-open`),
+    the fold kept while the page is open. **Where nodes
     stand is the page's alone**, never the project's, and never stored — a
     position says nothing of what connects to what: ELK proposes where the
     cards first stand, by the wires that run forward in the reading order
@@ -420,7 +449,7 @@ flowchart LR
 | verb | does |
 |---|---|
 | `serve start` | plans the address, the files and the child's command; applying takes the server's lock, opens the listening socket, writes the access token (§ 5) and starts the supervisor detached, which inherits the lock and holds it for as long as it runs; returns once the child answers with that token, printing the address to open, with the token |
-| `serve status` | every server this account runs, each with two answers kept apart: is the process up (the pidfile's checks), and does it answer with this server's token (§ 5); the address with its token only for one named server (`--port`, `--socket`) |
+| `serve status` | every server this account runs under this home — a server is its home's, its pidfile in that home's `<runtime>` ([`config.md`](config.md) § 2) — each with two answers kept apart: is the process up (the pidfile's checks), and does it answer with this server's token (§ 5); the address with its token only for one named server (`--port`, `--socket`) |
 | `serve restart` | reads the configuration and the page's declaration (§ 8.1) first, as a fresh child would, and refuses with its reason if either does not load — leaving the running server alone; refuses while the child holds an operation's lock (an install started from the page) unless `--force`, naming each; otherwise signals the supervisor (`SIGHUP`), which replaces its child with the same token |
 | `serve stop` | refuses while the child holds an operation's lock unless `--force`, naming each; otherwise stops the supervisor (`SIGTERM`), which sends its child `SIGTERM`, ends its event streams, waits, then sends `SIGKILL`, and removes the pidfile, the socket and the token |
 | `serve foreground` | `start` without detaching: the same lock, checks and files, so `status`, `restart` and `stop` from another terminal act on it; the child's output goes to the terminal as well as the log; Ctrl-C stops them, and is a normal stop, exit 0 |
@@ -483,9 +512,13 @@ line in the server's log.
 | `<state>/logs/serve-<name>.stacks.log` | every thread's stack, appended each time the child receives `SIGUSR1` | by the child, `0600` |
 
 `<name>` is the port, or `sock` for the socket. `<runtime>` is the runtime
-directory ([`config.md`](config.md) § 2), host-keyed under `<state>` on every
-machine: a session's `$XDG_RUNTIME_DIR` is deleted at its last logout, on a
-workstation as on a login node, while a detached server lives on. It is made
+folder of femkit's home, `<home>/run/<host>/` ([`config.md`](config.md) § 2),
+host-keyed on every machine — never a session's `$XDG_RUNTIME_DIR`, which is
+deleted at its last logout, on a workstation as on a login node, while a
+detached server lives on. A socket path longer than a Unix socket's is
+refused by `start`, naming it, with the step that shortens it: femkit's home
+at a shorter absolute path, `FEMKIT_HOME`, since every folder of femkit's
+derives from it (not built yet, plan § 4, F). It is made
 `0700`, and refused — naming the folder — if anyone else can enter it or any
 folder above it is writable by others.
 
@@ -525,12 +558,14 @@ it however the supervisor ends, so a supervisor that is gone is observed, never
 guessed from a process ID that may have been reused. `start` and `foreground`
 also take the `web` environment's subject, `env-web`, and the control
 environment's, `control`, **shared**, and the supervisor holds both with the
-server's own: while any server runs, `env install web`, `env clean web` and
-`env validate web`, which need the first alone, and the install script's
-rebuild of the control environment, which needs the second alone
-([`envs.md`](envs.md) § 7.3), are refused, naming each server and its `serve
-stop`; and no server starts while anything holds either alone
-([`core.md`](core.md) § 5). `restart` and `stop`
+server's own: while any server of this home runs, `env install web`, `env
+clean web` and `env validate web` under this home, which need the first
+alone, and the install script's rebuild of the control environment, which
+needs the second alone ([`envs.md`](envs.md) § 7.3), are refused, naming
+each server and its `serve stop`; and no server starts while anything of this
+home holds either alone. Each promise holds within one home: a server started
+under another home holds that home's locks, and a second home never installs,
+cleans or rebuilds the person's environments ([`core.md`](core.md) § 5). `restart` and `stop`
 take no lock of their own: they verify the holder and signal it. Which operation
 locks the child holds is read from the kernel's lock table, never from a lock
 file's text. The rules, in order:
@@ -867,15 +902,17 @@ wires, and each output holding a file with the line that opens it.
 block of a report (§ 7.7), built by the operation that derives it and drawn by
 the one graph element:
 
-- `GraphNode {address, family, kind, type, part, label, rank, section, state,
-  shows, ports, issues, files, keys, facts, made_from, engine, environment,
-  folder, actions}` — one field list for every node: `address` in the one grammar
+- `GraphNode {address, family, kind, type, part, label, note, rank, section,
+  state, shows, ports, issues, files, keys, facts, made_from, engine,
+  environment, folder, actions}` — one field list for every node: `address` in the one grammar
   ([`projects.md`](projects.md) § 5); `family` — `part`, `object` or
   `stage` — and `kind` within it, as its declaration names it, so the mesh
   recipe (`part`, `mesh`) and the mesh stage (`stage`, `mesh`) are told apart,
   each its own icon; `type` its type within its kind where its declaration has
   one — a condition's, a source's; `part`, for an object, the address of the
-  part holding it; `rank` and `section` its kind's, as the layout declares
+  part holding it; `note`, the person's note as its file writes it — a part's
+  in its own file, a definition's in its table — none where none is written,
+  nor for a stage (§ 2.2); `rank` and `section` its kind's, as the layout declares
   them — an object's its part's ([`projects.md`](projects.md) § 4) — none for
   a stage; `state` in its machine's words, and `shows` its block word (below),
   for a part or a stage — none for an object; `files` each file it opens as,
@@ -885,8 +922,8 @@ the one graph element:
   script — an object none of its own: the page shows its part's, the node
   `part` names, so a file's text is sent once; `facts` what a person reads of
   it, each a `Fact {label, value, shows}` its operation builds, drawn
-  generically — in `project graph`, what the project's files give: a study's
-  cases written and the cases `study prep` makes now, and a definition's
+  generically — in `project graph`, what the project's files give: the
+  project's description, as its file writes it; a study's cases written and the cases `study prep` makes now, and a definition's
   value in the unit it declares — a computed one's as its function returned
   it — where one is at hand; what is built for a
   machine — a geometry, a mesh — is a stage's, shown by `study flow`, which
@@ -1014,9 +1051,15 @@ shows on both with no code of its own on either.
 - **the block words' colors**, a design token for each word of the
   vocabulary's closed list (§ 7.6), a word without one refused — the tokens
   themselves `theme.toml`'s (§ 10.1);
-- **the themes**: the system's, first and the default, and each theme
-  `theme.toml` declares, each its name and icon (§ 10.2); the attribute that
-  carries the choice generated, never written in code;
+- **the schemes** — light and dark: the system's, first and the default,
+  and each scheme `theme.toml` declares (`schemes`), each its name and icon
+  (§ 10.2); the attribute that carries the choice generated, never written
+  in code — "theme" names the design-value file alone (not built yet under
+  this name, plan § 4, F);
+- **the person's theme** (`theme`): the read-only operation the page asks
+  once it holds its token for what the person's theme changes, `config
+  theme` (§ 10.3), checked against the operations at load (not built yet,
+  plan § 4, F);
 - **the families each workspace draws** (`families`), so following a stage's
   `made_from` opens the workspace that draws the address's family;
 - **the outcomes**: each step outcome's word and colour token, a word without
@@ -1051,8 +1094,8 @@ shows on both with no code of its own on either.
 - **the severities**: each finding's severity, its word, icon and colour
   token;
 - **the controls and the page's sentences** (`controls`, `says`): every word
-  the page says of its own — a button, a label, an empty list — so no
-  sentence is written in its code (§ 11);
+  the page says of its own — a button, a label, an empty list, a note's
+  pencil, the banner's fold — so no sentence is written in its code (§ 11);
 - **a workspace's first step** (`first`): what the hero offers before there
   is anything to show (§ 10.2);
 - **the shortcuts**: each key and what it does;
@@ -1120,6 +1163,13 @@ as its plan first, and the view file (§ 2.2).
 `project list` lists the projects under the projects root, `paths.projects`
 ([`config.md`](config.md) § 3, [`projects.md`](projects.md) § 1), and `project new` creates one there, whole; `study
 list` lists a project's studies. They are the context's choices (§ 8.1).
+femkit's demos are among them, and the landing's project cards — `project
+list`'s rows — show which are demos, and a demo out of date — femkit's
+template changed — or changed by the person, each with its state's next step
+as its action, `project demos` or `project demos <template>`, its plan shown
+first
+([`projects.md`](projects.md) § 7): shown as demos, how they look the
+person's, mocked up before it is built. Not built yet (plan § 4, F).
 
 ### 8.7 Schemas for the page
 
@@ -1205,8 +1255,8 @@ as the event log's fold, a stage's facts built by `study flow`. `Keys`,
 | `Report`, `Text`, `Code`, `Table`, `Next` | a report and its blocks | a result as data; a table's columns' help on their heads |
 | `ActionButton`, `Actions` | an `Action` | any action: its fills asked, then the action machine — one `Flow`, in a dialog or inline in the Operations view, its outcome kept until the person closes it; in a list, actions of one label one press with their count, opening a menu of each one's `command` and machine; an operation the page does not offer drawn as its command line to copy |
 | `Issue`, `Issues` | an `Issue` | a finding with its next steps, at its file's line; in a list, findings of one severity, code and message one, with their count and their subjects on demand |
-| `Graph` | a `Graph` | the node editor, every diagram of § 2.2–2.4: a card from a graph node — title bar in its group's colour, name, then kind, state badge, engine and tags on one line, its named slots always shown, each dot on the edge facing its wires' other ends, its objects as rows, an object kind `canvas.cards` names a small card of its own, the kind `canvas.listed` names never drawn but listed (`Parts`); a `Box` a case tag on its stages, never a frame; smooth curves slot to slot coloured by their `type`, dashed while not checked yet, each ending at its input's triangle — every marker inside its card's border, an output a round dot, an input a triangle pointing in; a legend of the colours; every card dragged freely, the curves following; pan, zoom, minimap; clicking a wire lights every wire under the click and their ends, dims the rest and says each by the first `sentences.wire` template it fills, a second click letting them go; selecting a card, or Tab to it, lights its wires and neighbours; the pointer passing over a card or a wire lights nothing (the person, 2026-11-27) |
-| `Inspector`, `Fact` | a `GraphNode`, a `Fact` | the selected node: its text, its facts, its findings, its actions |
+| `Graph` | a `Graph` | the node editor, every diagram of § 2.2–2.4: a card from a graph node — title bar in its group's colour, name, then kind, state badge, engine and tags on one line, its named slots always shown, each dot on the edge facing its wires' other ends, its objects as rows, an object kind `canvas.cards` names a small card of its own, the kind `canvas.listed` names never drawn but listed (`Parts`); a `Box` a case tag on its stages, never a frame; a node's note one line under its name after the declaration's pencil, cut short, whole on hover; the listed part's banner fixed at the canvas's top-left while it pans and zooms — its name, note and facts, each section's count — a fit standing the whole below it, folded to its name; each wire on one card at each end, a card carrying more than one of its node's wires only when its node has fewer cards than wires, every card one before any takes a second, the shortest such assignment in all, chosen again as cards move; smooth curves slot to slot coloured by their `type`, dashed while not checked yet, each ending at its input's triangle — every marker inside its card's border, an output a round dot, an input a triangle pointing in; a legend of the colours; every card dragged freely, the curves following; pan, zoom, minimap; clicking a wire lights every wire under the click and their ends, dims the rest and says each by the first `sentences.wire` template it fills, a second click letting them go; selecting a card, or Tab to it, lights its wires and neighbours; the pointer passing over a card or a wire lights nothing (the person, 2026-11-27) |
+| `Inspector`, `Fact` | a `GraphNode`, a `Fact` | the selected node: its note, whole; its text, its facts, its findings, its actions |
 | `Parts` | a `Graph` | the master list beside the canvas: the listed part at its head, then every drawn card's node by its section, each in its category's look with its state and its findings counted; a press selects it and brings its first card into view |
 | `TextEditor` | a `File` and its node's keys | a file's text, read-only where shown and plain text where edited, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)): each finding at its line and key, each key's help on hover, its allowed values and the keys the part may hold suggested as the person types — the file always exactly what was typed; its save shows its plan — the change's impact — before it writes ([`workflow.md`](workflow.md) § 10) |
 | `Field` | a `Fill` | one request field from its schema fragment: text, number, choice, boolean, list, record |
@@ -1225,7 +1275,7 @@ adding a workspace is its entry in the declaration alone.
 
 ### 9.4 Shell
 
-The banner, the workspaces from the declaration, the theme switch, the token
+The banner, the workspaces from the declaration, the scheme switch, the token
 gate — its words, icon and mark from the generated bundle, before any token
 (§ 8.1) — the flows' dialogs, the notifications, and the drawers on a narrow
 screen. The context's choosers are elements (`Context`), imported downward.
@@ -1236,8 +1286,8 @@ screen. The context's choosers are elements (`Context`), imported downward.
 
 | layer | owns |
 |---|---|
-| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, `femkit/page.py`; `schema check` loads it): under `color` a palette scale, each token for the light and the dark theme, the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
-| `frontend/src/generated/tokens.css` | generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3) — each value a custom property, `--color-*`, `--space-*`, …, both themes, and the bindings of `data-shows`, `data-group` and `data-severity` to `--shows`, `--group` and `--severity`, so no page code names a colour — never written by hand: the reference test refuses one that differs from what they give; nothing else |
+| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, in `femkit/definitions/` below every domain that reads it, with its one writer of the tokens as custom properties; `page.py` keeps only the bindings page.toml declares — with F; `schema check` loads it): under `color` a palette scale, `[color.named]` — each named colour, its light and its dark, the table once called `color.theme`, so "theme" names only this file (renamed in the data with F) — each token with its help — one sentence saying what it colours (not built yet, plan § 4, F) — the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
+| `frontend/src/generated/tokens.css` | generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3) — each value a custom property, `--color-*`, `--space-*`, …, both schemes, and the bindings of `data-shows`, `data-group` and `data-severity` to `--shows`, `--group` and `--severity`, so no page code names a colour — never written by hand: the reference test refuses one that differs from what they give; nothing else. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |
 | a view's sheet | arrangement only |
@@ -1260,23 +1310,23 @@ review holds the layers.
 
 ### 10.2 Look
 
-- **Two themes, light and dark, switched by the person** — a control in the
+- **Two schemes, light and dark, switched by the person** — a control in the
   top bar with three choices: light, dark, and the system's — the system's
   the first default; the choice remembered in the browser alone, never on the
-  server. Both themes are one set of tokens (§ 10.1), each value given for
-  both, so no element knows a theme; every pair of a text and its surface, and
+  server. Both schemes are one set of tokens (§ 10.1), each value given for
+  both, so no element knows a scheme; every pair of a text and its surface, and
   every block word's color on its block, meets WCAG AA contrast in both.
 - **A designed palette**: a neutral scale for surfaces and text, one primary
   accent, each group of operations its own accent (§ 8.1) — the project's
   parts, a study's prep and flow, materials, environments, jobs, the server —
-  and the block words' colors, each a token, harmonious in both themes, so
+  and the block words' colors, each a token, harmonious in both schemes, so
   the groups read as separate bands wherever they are listed, each with its
   title and icon.
 - **The icon**: femkit's one logo, `docs/assets/femkit.svg` — the README's
   and the repository's — copied into the page as its mark
   (`frontend/public/mark.svg`) by `schema docs` and checked against it, so the
   two never differ: the banner's mark, the page's icon and the documents';
-  legible at the browser tab's size and in both themes.
+  legible at the browser tab's size and in both schemes.
 - **A hero banner** at the top of the Project workspace before a project is
   chosen, and of the landing page: the mark, the name, the tagline from the
   declaration and the first step to take, over a gradient of the accent with a
@@ -1287,6 +1337,76 @@ review holds the layers.
   every motion honouring reduced motion.
 - Icons from the Lucide set, named by the declaration; a block's color the
   token of its word, as the declaration gives it (§§ 7.6, 8.1).
+
+### 10.3 The person's theme
+
+The page's look is the person's to choose — its colours, its sizes, its type,
+everything the theme holds — with no rebuild of the page
+([ADR 0029](../decisions/0029-the-persons-theme.md)). Not built yet (plan
+§ 4, F).
+
+- **One format, one model, the person's file over femkit's.** The person's
+  `<config>/theme.toml` ([`config.md`](config.md) § 3.3) is written in
+  exactly the format of femkit's shipped `femkit/data/web/theme.toml`
+  (§ 10.1) — its palette, its colour bindings, its space, sizes, type,
+  motion, layers and layout — and read by the one theme model, `Theme`, in
+  `femkit/definitions/`; there is no second schema. It is user
+  configuration, the `config` domain's to read ([`config.md`](config.md)
+  § 1), through the model and the tokens' writer in `definitions/` — the one
+  declared overlay of a shipped file by a person's
+  ([ADR 0029](../decisions/0029-the-persons-theme.md)). It overrides only what
+  it sets: the theme the page draws is the shipped one with the person's
+  file laid over it, table by table and key by key — `[color.named]
+  section-mesh = { light = "#0072b2" }` changes one colour in one scheme, and
+  every key it does not set keeps femkit's. A key the shipped theme does not
+  hold is an unknown name.
+- **Checked, each entry on its own.** The file is read by the core's one
+  TOML reader ([`core.md`](core.md) § 2) and the merged theme checked by the
+  theme model: a name the shipped theme does not hold is a finding at its
+  key — "`section-msh` is no colour here; did you mean `section-mesh`?"; a
+  value the model refuses — no colour, off the space grid, no opacity — a
+  finding at its key; each with its line. An entry with a finding is left
+  out, femkit's value kept there, every other entry still taken; a file that
+  is not TOML lays nothing. A contrast pair (§ 10.1) the person's values put
+  below its minimum is a warning naming both and the ratio, and the theme is
+  used as written — the person's choice.
+- **One operation, both surfaces.** `config theme`, a read-only operation
+  of the `config` domain ([`api.md`](api.md) § 2), reads the file when asked
+  and answers what the person's file changes — each value it sets that
+  checks — the custom properties' text, `--color-*`, `--space-*`, `--size-*`
+  and the rest, under the selectors `tokens.css` gives each scheme, written by
+  the one writer of the tokens, the one `schema docs` writes `tokens.css`
+  with, and the findings: its report a table of the values and the findings,
+  which the command line prints. The page asks it once it holds its token —
+  the operation page.toml names for it (`theme`, § 8.1), never one named in
+  the page's code — as it asks any read-only operation (§ 1), applies the text as a sheet of
+  its own after `tokens.css` (`kernel/styles.ts`, `adopt`, which the page's
+  policy allows, § 5), and shows the findings as a notice; until then it is
+  drawn in femkit's theme. A change to the file shows at the page's next
+  load: no rebuild, no restart. A size the person changes can crowd the
+  page; the layout's breakpoints are read from the tokens as they then stand
+  (§ 10.1, `measure`).
+- **Two templates to copy.** `config init` writes, where absent or
+  differing ([`config.md`](config.md) § 3.2), `theme.toml.default` — femkit's
+  whole theme, every entry commented out under its help, as a template shows
+  a key it leaves unset ([`projects.md`](projects.md) § 7) — and
+  `theme-colorblind.toml.default`, the shipped preset
+  `femkit/data/web/colorblind.toml`, which sets only the colours it changes,
+  each under its help; femkit never reads either. The person copies one to
+  `theme.toml` to start from it, or deletes `theme.toml` to go back to
+  femkit's own.
+- **The colour-blind preset — its held sets read from the declaration.**
+  Every colour that carries meaning by its colour alone is held apart from
+  the others of its set, for a person with protanopia or deuteranopia, in
+  each scheme, as [`testing.md`](testing.md) § 3 measures it: the sets are
+  read from the page declaration's own declarations, never listed again —
+  each section's colour (`sections`), each stage kind's (`stages`), each
+  wire's (`wires`) and each block word's (`[shows]`, the states, § 8.1) —
+  and a case's tags join while their colour alone tells them apart; today
+  each names its case in words (§ 2.2), so they do not. The preset holds
+  every contrast pair of the declaration; it is a file of the theme's own
+  format, read by the one theme model and loaded by `schema check`
+  ([`definitions.md`](definitions.md) § 2.3).
 
 ## 11. Help and use
 
@@ -1314,7 +1434,10 @@ review holds the layers.
   decision); what tests hold is data: the generated `tokens.css` against
   `theme.toml` and the declaration, each contrast pair computed from
   `theme.toml`, the theme and the declaration refused at load where a value or
-  a name is missing.
+  a name is missing; the colour-blind preset's sets of colours held apart
+  under protanopia and deuteranopia and its contrast pairs met, and every key
+  of each theme `.default` file `config init` writes a key of the theme
+  under its help ([`testing.md`](testing.md) § 3; not built yet, plan § 4, F).
 - At each step of the page's work (plan § 4, G), every element is exercised
   in a browser, the Laplace project is shown in the page — every part, its
   help, its findings, its templates — and the step is reviewed independently

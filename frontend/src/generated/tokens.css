@@ -62,10 +62,10 @@
   --color-section-physics: #a21caf;
   --color-section-mesh: #0369a1;
   --color-section-study: #4f4ee5;
-  --color-section-results: #be123c;
+  --color-section-results: #4d7c0f;
   --color-stage-geometry: #0f766e;
   --color-stage-mesh: #0369a1;
-  --color-stage-observe: #be123c;
+  --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
   --color-wire-material: #b45309;
@@ -73,7 +73,7 @@
   --color-wire-group: #4d7c0f;
   --color-wire-physics: #a21caf;
   --color-wire-mesh: #0369a1;
-  --color-wire-observables: #be123c;
+  --color-wire-observables: #4d7c0f;
   --color-wire-study: #4f4ee5;
   --color-wire-geometry: #0e7490;
   --color-wire-mesh-file: #1d4ed8;
@@ -186,6 +186,7 @@
   --layout-graph-node-gap: 24px;
   --layout-graph-layer-gap: 80px;
   --layout-graph-pad: 16px;
+  --layout-graph-banner: 360px;
 }
 
 :root[data-theme="light"] {
@@ -250,10 +251,10 @@
   --color-section-physics: #a21caf;
   --color-section-mesh: #0369a1;
   --color-section-study: #4f4ee5;
-  --color-section-results: #be123c;
+  --color-section-results: #4d7c0f;
   --color-stage-geometry: #0f766e;
   --color-stage-mesh: #0369a1;
-  --color-stage-observe: #be123c;
+  --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
   --color-wire-material: #b45309;
@@ -261,7 +262,7 @@
   --color-wire-group: #4d7c0f;
   --color-wire-physics: #a21caf;
   --color-wire-mesh: #0369a1;
-  --color-wire-observables: #be123c;
+  --color-wire-observables: #4d7c0f;
   --color-wire-study: #4f4ee5;
   --color-wire-geometry: #0e7490;
   --color-wire-mesh-file: #1d4ed8;
@@ -339,10 +340,10 @@
     --color-section-physics: #f0abfc;
     --color-section-mesh: #7dd3fc;
     --color-section-study: #8590f8;
-    --color-section-results: #fda4af;
+    --color-section-results: #bef264;
     --color-stage-geometry: #5eead4;
     --color-stage-mesh: #7dd3fc;
-    --color-stage-observe: #fda4af;
+    --color-stage-observe: #bef264;
     --color-wire-project: #8f9bb0;
     --color-wire-definition: #c7d0dd;
     --color-wire-material: #fcd34d;
@@ -350,7 +351,7 @@
     --color-wire-group: #bef264;
     --color-wire-physics: #f0abfc;
     --color-wire-mesh: #7dd3fc;
-    --color-wire-observables: #fda4af;
+    --color-wire-observables: #bef264;
     --color-wire-study: #8590f8;
     --color-wire-geometry: #67e8f9;
     --color-wire-mesh-file: #93c5fd;
@@ -428,10 +429,10 @@
   --color-section-physics: #f0abfc;
   --color-section-mesh: #7dd3fc;
   --color-section-study: #8590f8;
-  --color-section-results: #fda4af;
+  --color-section-results: #bef264;
   --color-stage-geometry: #5eead4;
   --color-stage-mesh: #7dd3fc;
-  --color-stage-observe: #fda4af;
+  --color-stage-observe: #bef264;
   --color-wire-project: #8f9bb0;
   --color-wire-definition: #c7d0dd;
   --color-wire-material: #fcd34d;
@@ -439,7 +440,7 @@
   --color-wire-group: #bef264;
   --color-wire-physics: #f0abfc;
   --color-wire-mesh: #7dd3fc;
-  --color-wire-observables: #fda4af;
+  --color-wire-observables: #bef264;
   --color-wire-study: #8590f8;
   --color-wire-geometry: #67e8f9;
   --color-wire-mesh-file: #93c5fd;

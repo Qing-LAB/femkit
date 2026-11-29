@@ -3,7 +3,9 @@
 **Role:** contract
 **Status:** current; what is not built yet is marked so
 **Authority:** test tiers and their boundaries, isolation of the person's
-machine and its canaries, the admission rule for a test, and the test runner —
+machine — a home of its own, femkit's shipped definitions tested through its
+doors or its loader, no switch for a test — and its canaries, the admission
+rule for a test, and the test runner —
 its progress log, its one-run-per-tier-run lock and the states it reports
 
 ## The short version
@@ -11,8 +13,10 @@ its progress log, its one-run-per-tier-run lock and the states it reports
 | rule | § |
 |---|---|
 | **Four tiers**, one directory each: `basic` (no outside tool), `web` (the `web` environment), `field` (this machine's real manager and scheduler), `engine` (installed solvers) | 1 |
-| A basic or web test cannot reach the person's directories, a package manager, a scheduler or a solver: each is a **tripwire** that fails the test | 2.1 |
-| **Canaries** measure the outcome: a run that changed the person's config, environments or checkout fails | 2.2 |
+| Every test runs femkit with **a home of its own**, `FEMKIT_HOME` — the one mechanism every scratch run uses — and nothing else differs: no variable, branch or replaced name exists for a test | 2.1 |
+| An operation reads its definitions from **its context**, which femkit fills from its shipped folder for every surface; a test that needs an edited definition makes its context by the same function with its own copy — another folder, the same code | 2.1 |
+| A basic or web test cannot reach the person's home, a package manager, a scheduler or a solver: each is a **tripwire** that fails the test | 2.1 |
+| **Canaries** measure the outcome: a run that changed the person's home, link, environments, manager or checkout fails | 2.2 |
 | No test input is **typed-in output** of a solver, manager or scheduler; output is read where it is printed — in the field and engine tiers | 2.1 |
 | A test exists only by naming the **failure it catches** that nothing else would; it says so, and which contract owns the rule, in its first lines | 3 |
 | Tests assert **results through the API**, never text grepped from source or a rendered file | 3 |
@@ -26,7 +30,7 @@ its progress log, its one-run-per-tier-run lock and the states it reports
 | tier | answers | needs | directory |
 |---|---|---|---|
 | **basic** | does femkit decide and write what its contracts say? | the control environment only | `tests/basic/` |
-| **web** | does the web surface serve, check and refuse what its contract says? | the `web` environment's Python — `femkit-web`'s, its prefix the one the manager names so ([`envs.md`](envs.md) § 1) — which holds flask (`env install web`; [`web.md`](web.md)) | `tests/web/` |
+| **web** | does the web surface serve, check and refuse what its contract says — and does the page, in a browser, draw and do what it says? | the `web` environment's Python — `femkit-web`'s, its prefix the one the manager names so ([`envs.md`](envs.md) § 1) — which holds flask (`env install web`; [`web.md`](web.md)); its browser tests its opt-in test tooling too (`env install web --with-dev-tools`) | `tests/web/` |
 | **field** | does it work with **this** machine — its manager, its scheduler, its records? | this machine's manager (and network for a small package solve); on a cluster, its scheduler | `tests/field/` |
 | **engine** | do the installed solvers give the right numbers, and does a real job run end to end? | installed engine environments; their CPUs and GPUs | `tests/engine/` |
 
@@ -51,26 +55,88 @@ its progress log, its one-run-per-tier-run lock and the states it reports
   cores and runs on the person's word. Being built with the translation (plan § 4, T):
   `tests/engine/`.
 
+- **The web tier's browser tests** (`tests/web/test_canvas.py`) drive the
+  built page in a headless chromium through Playwright and pytest-playwright,
+  the `web` environment's opt-in test tooling, which a plain install leaves
+  out ([`envs.md`](envs.md) § 4.1). The tooling lives in the environment the
+  tier runs in, not one of its own: the browser tests start the real server,
+  so the process running them needs femkit's own imports and flask, which
+  are the `web` environment's. The tier runs inside that environment through
+  its own activation (§ 4.1), so the activation hook the browser step left
+  points Playwright at the prefix's browser; the tests set nothing of it
+  themselves. Each browser test skips, naming what to do, where the tooling
+  cannot serve it — a package absent, or no browser in the prefix: `femkit
+  env install web --with-dev-tools`; a browser present that cannot start —
+  the system lacks the libraries a desktop browser needs, as on a cluster's
+  login node: the launch's error, named as a host prerequisite — the runner
+  counting each skip as every skip (§ 4.4); no other web test is touched.
+  The developer tools are for a workstation. Not built yet (plan § 4, F).
+
 A tier passes before the next is worth running.
 
 ## 2. Isolation
 
 ### 2.1 By construction
 
-Every test, in every tier, runs with each of femkit's six directories set to
-its own temporary directory, from `core/dirs.py`'s list of their variables
-([`core.md`](core.md) § 3). A test that needs definitions of its own copies the
-shipped ones into its folder, edits the copy as its files hold it, and points
-femkit at it with `FEMKIT_DEFINITIONS_DIR`; nothing else sets that variable, and
-no test replaces a function of femkit's to change what it reads. No test reads or writes the person's configuration, records or
+**A home of its own — the one mechanism.** Every test, in every tier, runs
+femkit with `FEMKIT_HOME` set to a folder of the test's own
+([`core.md`](core.md) § 3), and each variable `home.toml`'s withdrawn list
+names unset, as the person's shell is once they unset theirs: the way every
+run apart from the person's gives femkit a home, a check by hand among them
+([`config.md`](config.md) § 2). The manual's tool runs each chapter's
+session with a home folder of its own, `HOME`, and `FEMKIT_HOME` unset, so
+femkit's home is that session's default place and what femkit prints reads as
+the person's femkit prints it. Nothing else differs between a test's femkit
+and the person's — the person's decision
+([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decisions
+2–3). Not built yet (plan § 4, F).
+
+- **No switch for a test in femkit's code.** A test changes only which
+  folders femkit reads — its home, by `FEMKIT_HOME`; its definitions, by its
+  context (below) — never a branch: femkit reads no variable only a test sets
+  and takes no branch only a test takes. No
+  test replaces a name of femkit's — a function, a constant, a list of the
+  registry's — to change what femkit reads or does (§ 3). A test that needs another machine
+  states it through what states a machine for the person: `PATH` and the
+  stand-ins on it — a workstation is a `PATH` holding no scheduler kind's
+  submit command — the manager named, a machine record, `config.toml`, the
+  projects root and the files of the projects in it.
+- **Definitions through the context, filled by one function.** Every
+  operation reads femkit's definitions from its context alone,
+  `Context.definitions` ([`api.md`](api.md) § 2.4), through the one loader
+  ([`definitions.md`](definitions.md) § 2.2); femkit fills it by one
+  function, `Context.from_process`, from its shipped folder, `femkit/data/`,
+  for every surface — the command line, the page's server, a job's own
+  femkit — and no variable, setting or option fills it otherwise
+  (`FEMKIT_DEFINITIONS_DIR` is withdrawn). A test that needs an edited
+  definition copies the shipped definitions into its folder, edits the copy
+  as its files hold it, builds its context by the same function with that
+  folder, and drives the operation through the registry as a surface does —
+  or hands a surface's adapter that context — the same code reading another
+  folder, as a home of its own is the same code reading another home (the
+  person's choice, [ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)
+  decision 3). So a test
+  proves an operation follows a declaration — a state table's rows, a stage
+  kind's slots, a layout's kinds — by changing the declaration and seeing the
+  operation follow it. A rule the loader alone decides — a definition it
+  refuses, a check across files — is tested on the loader's answer, handed
+  the same folder. A femkit process femkit itself starts — the page's
+  server, a job's walk — fills its own context from the shipped folder: what
+  a test proves with definitions of its own, it proves in the process it
+  drives.
+
+No test reads or writes the person's home, link, records or
 projects, and only the engine tier reaches the person's environments: on the
 person's word, through their own manager, which names each by its name,
 `femkit-<name>` ([`envs.md`](envs.md) § 1) — its `HOME` a folder of the test's
 own — and `env validate` writes each prefix's check results there exactly as it
-does for the person. In that tier the environments canary (§ 2.2) watches
-`conda-meta/` and the manifest, not the check results. The kit's helpers act
+does for the person. That is the one thing a test writes into the person's
+environments: no test installs into, delivers into, cleans or rebuilds one —
+what "never changes them" means for a run under another home
+([`core.md`](core.md) § 5). In that tier the environments canary (§ 2.2)
+watches `conda-meta/` and the manifest, not the check results. The kit's helpers act
 only inside a test: called from a script of one's own, outside this isolation,
-they refuse before anything runs, since femkit's directories would then be the
+they refuse before anything runs, since femkit's home would then be the
 person's own.
 
 In the **basic** and **web** tiers, `PATH` starts with a directory of
@@ -96,20 +162,20 @@ it.
 
 ### 2.2 Canaries — the outcome, measured
 
-Isolation by construction is a claim; eight session-wide canaries measure it.
+Isolation by construction is a claim; five session-wide canaries measure it.
 Each fingerprints something of the person's when the run starts and again when
 it ends, and a difference fails the run, naming what changed:
 
 | canary | fingerprint | catches |
 |---|---|---|
-| config | every file under the person's real config directory: names, sizes, modification times | a test writing past `FEMKIT_CONFIG_DIR` |
+| home | the person's real home — `FEMKIT_HOME` as the shell the run starts from sets it, else its default ([`config.md`](config.md) § 2): every file under its `config/`, with names, sizes and modification times; and each entry within two levels of each of its other folders, with its modification time — anything made deeper changes its folder's | a test writing past its own home: a setting, a record, a run's log, a download, a server's files or a lock |
+| link | the person's `femkit` link and its folder, where the record beside the launcher in the person's control environment says the install script linked it — its prefix asked of the person's manager before the isolation, as the environments canary's is — else the default `home.toml` declares ([`envs.md`](envs.md) § 7): the folder's entries, with their modification times | a test that ran the install script without a link folder of its own |
 | environments | for each environment femkit manages here — `femkit` and each `femkit-<name>`, its prefix the one the person's own manager names so, asked once before the run's isolation ([`envs.md`](envs.md) § 1): entry count and modification time of its `conda-meta/` and `.femkit/` | a test that reached the real manager and installed into, or removed, an environment |
 | checkout | the code digest of § 4.5 | a test writing into the repository — or a person editing it while a run is going |
 | manager | the person's own package manager: the modification times of its list of environments (`~/.conda/environments.txt`) and of the package caches it names (its `pkgs_dirs`), asked of it once before the run's isolation, never formed from where its executable lies | a test that reached the person's manager — their cache filled, a test's prefix registered as theirs (`envs.md` § 4.4) |
-| state, cache, runtime, locks | the person's real `<state>`, `<cache>`, `<runtime>` and `<data>/locks/`: each entry within two levels, with its modification time — anything made deeper changes its folder's | a test writing a run's log, a download, a server's files or a lock past its own directories |
 
-- The real directories are resolved once, before the run's own isolation is
-  set; no test can move them.
+- The person's real home and link are resolved once, before the run's own
+  isolation is set; no test can move them. Not built yet (plan § 4, F).
 - A canary that cannot read its side (no git, an unreadable directory, no
   manager named in the shell the run starts from to ask where the person's
   environments and caches are) does not pass: it warns that it is
@@ -159,6 +225,17 @@ it ends, and a difference fails the run, naming what changed:
   order, and must print what it shows; every command and option it names is
   one femkit has; every command femkit has appears in it; every link resolves
   ([`../README.md`](../README.md) § 3.1).
+- **Colours a person must tell apart are measured, never judged by eye.**
+  The colour-blind preset promises that every colour carrying meaning by
+  its colour alone stays apart, within its set, for a person blind to some
+  hues — the sets [`web.md`](web.md) § 10.3 reads from the page
+  declaration, read so by the test too. The test simulates each
+  colour as that person sees it — protanopia and deuteranopia, by the matrices of Machado, Oliveira
+  and Fernandes (2009, *IEEE Trans. Vis. Comput. Graphics* 15(6), 1291–1298)
+  at full severity, applied to linear sRGB — and holds every pair within one
+  set, in each scheme, to a CIEDE2000 colour difference (ΔE₀₀, CIE 142-2001;
+  Sharma, Wu and Dalal 2005) of at least a stated minimum, its value and its
+  basis written beside the test. Not built yet (plan § 4, F).
 - **Proven to fail.** Before a test is trusted, the rule it guards is broken in
   the code and the test is seen to fail.
 - **Retired with its design.** When a design is replaced, its tests are deleted
@@ -176,7 +253,7 @@ it ends, and a difference fails the run, naming what changed:
 
 ```bash
 python tools/testrun.py run basic                  # the default tier, over the cores
-<prefix of femkit-web>/bin/python tools/testrun.py run web   # femkit-web's own Python: `femkit env list` names its prefix
+conda run -n femkit-web python tools/testrun.py run web   # inside the web environment, through its own activation (mamba's `run` likewise)
 python tools/testrun.py run field                  # this machine's manager/scheduler
 python tools/testrun.py run engine                 # installed engines, on the person's word
 python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`

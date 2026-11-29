@@ -9,7 +9,8 @@ import { Issues, OpenIssue } from "./Issue";
 import { Tabs } from "./Tabs";
 import "./Inspector.css";
 
-// The selected node (web.md §§ 2.2, 9.2): its kind and state; its next steps; its findings — a
+// The selected node (web.md §§ 2.2, 9.2): its kind and state; the person's note on it, whole; its next
+// steps; its findings — a
 // part's with its objects'; what its operation says of it; its files' text in the text editor, each
 // finding at its line — an object's its part's, the node its `part` names — its own file with the
 // help of every key it may hold; its ports, a stage's outputs with the lines that open them; and what
@@ -53,6 +54,7 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
         </div>
         {node.state && <Badge toned={!!node.shows}>{node.state}</Badge>}
       </header>
+      {node.note && <Section title={page.controls.note.label}><p className="inspector__note">{node.note}</p></Section>}
       {node.actions.length > 0 && <Section title={says.actions}><Actions actions={node.actions} /></Section>}
       {issues.length > 0 && (
         <Section title={says.issues}><OpenIssue.Provider value={open}><Issues issues={issues} /></OpenIssue.Provider></Section>

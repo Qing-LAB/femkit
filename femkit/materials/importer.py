@@ -57,6 +57,7 @@ from femkit.definitions.properties import Property
 from femkit.materials.material import (PROPERTIES, Column, Material, Modelled, Stated, Table, TableError, rows)
 from femkit.materials.material import keys as declared_keys
 from femkit.projects import names
+from femkit.projects.schemas import NOTE
 
 
 def _yaml(text: str) -> Any:
@@ -188,7 +189,8 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
         within = {"parameters": _parameters(record, mapping, read, quantity, refused)}
     held = {**head, **_stated(stated, variable.unit, dispersion), **within}
     notes = _notes(doc, keys.notes, refused)
-    material = {"schema": max(allowed(field_named(Material, "schema")[1].annotation)), "display": names.last(name),
+    material = {"schema": max(allowed(field_named(Material, "schema")[1].annotation)), NOTE: Shown(""),
+                "display": names.last(name),
                 "formula": Shown(""), "aliases": Shown([]), PROPERTIES: {prop: {dataset: held}},
                 "notes": {dataset: notes} if notes else Shown({})}
     # the help the property list and the dispersion list give its keys, read from the file as it

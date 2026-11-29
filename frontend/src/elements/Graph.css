@@ -84,6 +84,15 @@
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: var(--type-size-md); font-weight: var(--type-weight-strong); line-height: var(--type-leading-snug);
 }
+/* The person's note, one line under the name after its pencil, cut short where it outruns the card. */
+.graph__note {
+  position: relative; display: flex; align-items: center; gap: var(--space-1); min-width: 0; margin: 0;
+  font-size: var(--type-size-xs); font-style: italic; color: var(--color-text-muted);
+}
+.graph__note > svg { flex: none; }
+.graph__note-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph__card .graph__note { contain: inline-size; }
+
 /* What the card is, its state, its engine and its tags, on one line — wrapped only where it outgrows the card. */
 .graph__kind-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
 .graph__kind {
@@ -210,6 +219,28 @@
 }
 .graph__legend-line { width: var(--space-5); border-top: var(--size-rule) solid var(--wire, var(--color-wire)); }
 .graph__legend-line--waiting { border-top-style: dashed; }
+
+/* The project's banner: a quiet panel at the canvas's top-left, over it and still while it pans and
+   zooms, in its section's colour on its edge; folded, its name alone. */
+.graph__banner {
+  --tint: var(--section, var(--color-line-strong));
+  position: absolute; top: var(--space-2); left: var(--space-2); z-index: var(--layer-sticky);
+  display: flex; flex-direction: column; gap: var(--space-2); width: max-content; max-width: min(var(--layout-graph-banner), calc(100% - 2 * var(--space-2)));
+  padding: var(--space-2) var(--space-3); color: var(--color-text); background: var(--color-surface);
+  border: var(--size-hairline) solid var(--color-line); border-left: var(--size-stripe) solid var(--tint);
+  border-radius: var(--size-radius-sm); box-shadow: var(--layer-raised-shadow);
+}
+.graph__banner--folded { padding-block: var(--space-1); }
+.graph__banner-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.graph__banner-name {
+  flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--type-size-md); font-weight: var(--type-weight-strong); line-height: var(--type-leading-snug);
+}
+.graph__banner .graph__note-text { white-space: normal; }
+.graph__banner-facts { margin: 0; }
+.graph__banner-counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; }
+.graph__banner-count { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--type-size-2xs); color: var(--color-text-muted); }
+.graph__banner-number { font-weight: var(--type-weight-bold); color: var(--color-text); }
 
 /* A card's own menu, where the person pressed: duplicate it here, or take this copy away. */
 .graph__menu {

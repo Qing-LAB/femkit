@@ -8,11 +8,12 @@ in (models.md § 2) — one field, here, which every part kind's package imports
 was raised declares the shape it reads and, for each shape after its first, what changed (`CHANGES`),
 so a file stating an earlier shape is told what changed since, never only that it differs; a key
 a kind no longer takes it may declare with what a file writing it is told (`WITHDRAWN`, core.md
-§ 2)."""
+§ 2). Every part's file — and a project's definition, in its table — may hold a note of the
+person's own (`Note`, web.md § 2.2), declared here once."""
 
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
@@ -20,11 +21,25 @@ from femkit.core.schema import Model, allowed
 
 _REGISTERED: dict[str, type[Model]] = {}
 
+#: A note of the person's own on a part or a definition (web.md § 2.2): written in its file like any
+#: key, never by femkit; carried to its node and drawn under its card's title. Declared once, here,
+#: and held by every part schema (`PartFile`) and by a project's definition.
+Note = Annotated[str | None, Field(description="a line of your own about it, shown under its card's title on the "
+                                               "page and whole in its details; femkit never writes it")]
+#: The key a note is written at.
+NOTE = "note"
+
+
+def note_of(value: Any) -> str | None:
+    """The note ``value`` holds — a part's data, an object's entry — where its schema declares one
+    (`Note`); none otherwise."""
+    return getattr(value, NOTE) if isinstance(value, Model) and NOTE in type(value).model_fields else None
+
 
 class PartFile(Model):
     """A part's file (models.md § 2): its first key, `schema`, the number of its part kind's
-    shape. A kind whose shape was raised states it, `schema_: Literal[<n>]`, and what changed in
-    each shape after its first, `CHANGES`."""
+    shape, and the person's note on it, where they write one (`Note`). A kind whose shape was raised
+    states it, `schema_: Literal[<n>]`, and what changed in each shape after its first, `CHANGES`."""
 
     #: What changed in each shape after the first, by its number: said to a file of an earlier one.
     CHANGES: ClassVar[dict[int, str]] = {}
@@ -32,6 +47,7 @@ class PartFile(Model):
     schema_: Literal[1] = Field(alias="schema", description="the version of this file's format, which femkit raises "
                                 "when it changes how files of this kind are written",
                                 json_schema_extra={"doc": "models.md § 2"})
+    note: Note = None
 
     @field_validator("schema_", mode="before")
     @classmethod

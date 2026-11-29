@@ -789,7 +789,7 @@ A type of object inside a part (projects.md § 4): a condition of a physics, a p
 | `action` | [ActionMachine](#actionmachine) | required |  |
 | `editor` | [Editor](#editor) | required |  |
 | `notices` | integer | required | how many notices the stack shows at once: the newest (web.md § 9.2) |
-| `controls` | table of `documents` \| `theme` \| `close` \| `cancel` \| `continue` \| `run` \| `plan` \| `apply` \| `discard` \| `find` \| `fit` \| `zoom-in` \| `zoom-out` \| `reset-layout` \| `open` \| `fold` \| `details` \| `panels` \| `copy` \| `select` \| `add` \| `remove` \| `edit` \| `reload` \| `duplicate` \| `remove-copy` \| `legend` \| `redraw` → [Words](#words) | required | each of the page's own controls, with its words, icon and help (web.md § 11) |
+| `controls` | table of `documents` \| `theme` \| `close` \| `cancel` \| `continue` \| `run` \| `plan` \| `apply` \| `discard` \| `find` \| `fit` \| `zoom-in` \| `zoom-out` \| `reset-layout` \| `open` \| `fold` \| `details` \| `panels` \| `copy` \| `select` \| `add` \| `remove` \| `edit` \| `reload` \| `duplicate` \| `remove-copy` \| `legend` \| `redraw` \| `note` \| `banner-fold` \| `banner-open` → [Words](#words) | required | each of the page's own controls, with its words, icon and help (web.md § 11) |
 | `says` | table of `loading` \| `nothing-to-do` \| `refused` \| `defect` \| `applied` \| `no-request` \| `running` \| `none-yet` \| `files` \| `facts` \| `issues` \| `ports` \| `made-from` \| `actions` \| `optional` \| `preview` \| `steps` \| `outcome` \| `each` \| `line` \| `section` \| `none` \| `edited` \| `wire-checked` \| `wire-unchecked` \| `copies` \| `cannot-draw` → text | required | each of the page's own sentences: what it says of what is no document's, a template's placeholders in the core's grammar (web.md §§ 9.1, 11) |
 | `sentences` | [Sentences](#sentences) | required | what the canvas says of a wire and of a port: each a list of templates, the first a wire or port fills used (web.md §§ 7.6, 9.2) |
 | `shortcuts` | list of [Shortcut](#shortcut) | empty |  |
@@ -941,7 +941,7 @@ One state of the action machine (web.md § 9.1): what it shows, and the controls
 |---|---|---|---|
 | `key` | text | required | how the machine names it |
 | `shows` | `nothing` \| `fills` \| `busy` \| `plan` \| `progress` \| `outcome` \| `refusal` \| `defect` \| `lost` | required | what the place of the action shows in it: one of `nothing`, `fills`, `busy`, `plan`, `progress`, `outcome`, `refusal`, `defect`, `lost` |
-| `offers` | list of `documents` \| `theme` \| `close` \| `cancel` \| `continue` \| `run` \| `plan` \| `apply` \| `discard` \| `find` \| `fit` \| `zoom-in` \| `zoom-out` \| `reset-layout` \| `open` \| `fold` \| `details` \| `panels` \| `copy` \| `select` \| `add` \| `remove` \| `edit` \| `reload` \| `duplicate` \| `remove-copy` \| `legend` \| `redraw` | empty | the page's own controls it offers, in order |
+| `offers` | list of `documents` \| `theme` \| `close` \| `cancel` \| `continue` \| `run` \| `plan` \| `apply` \| `discard` \| `find` \| `fit` \| `zoom-in` \| `zoom-out` \| `reset-layout` \| `open` \| `fold` \| `details` \| `panels` \| `copy` \| `select` \| `add` \| `remove` \| `edit` \| `reload` \| `duplicate` \| `remove-copy` \| `legend` \| `redraw` \| `note` \| `banner-fold` \| `banner-open` | empty | the page's own controls it offers, in order |
 
 ## Transition
 
