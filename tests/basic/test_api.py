@@ -686,7 +686,7 @@ def test_every_registered_results_report_draws_its_next_steps_from_its_fields_al
     """Fails if the report of any registered operation's result shows a next step — under a heading,
     or in a table's cell — that none of the result's fields holds: a step its report composes or
     picks, rather than one its operation filled into a field from its subject's machine (api.md
-    § 2.3: "`report()` builds only from fields of the model; it decides nothing"; plan § 4, X:
+    § 2.3: "`report()` builds only from fields of the model; it decides nothing"; plan § 4, J:
     "every outcome's `next` a field the operation fills"). Each result is built with every field
     filled, so each branch that offers a step is reached; a report that cannot read such made-up
     values is read again with every list and table empty."""
@@ -718,7 +718,7 @@ def test_a_steps_label_is_said_by_the_one_rendering_of_an_action_wherever_it_sta
     words its state's table gives it, what the page writes on its button — where it says more than
     the command, then its note; or says, as a label, the command's own words, which a step given no
     label carries (api.md § 4.4: "the commands, one a line, indented, prose after `#`"; web.md § 7.2:
-    `label`, "what a person reads on it"; plan § 4, X: one renderer of an `Action`)."""
+    `label`, "what a person reads on it")."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST
     labelled = view.command(JOB_LAUNCH, dir="/p/runs/check/launch/mesh-elmer-001", label="launch it",
                             note="on this machine")
@@ -1106,7 +1106,7 @@ def test_a_refusal_shows_the_findings_it_rests_on_before_its_sentence_on_both_su
 def test_a_verb_states_whether_it_acts_on_its_machine_with_no_default():
     """Fails if a verb may leave out whether its operation acts on the machine it runs on, taking a
     default — so a new operation that does is offered for another machine as a step run here (api.md
-    § 2, the verb; plan § 4, X: "`on_machine` declared by every verb with no default")."""
+    § 2, the verb)."""
     with pytest.raises(TypeError):
         view.Verb("toy.undeclared", BookRequest)
 
@@ -1115,8 +1115,7 @@ def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_ve
     """Fails if a step made for another machine's target does not take that machine from its verb's
     declaration alone — a step of an operation acting on the machine it runs on, or a shell line,
     carrying it, `on`, each path field of its request from the project's folder; any other run here,
-    as it is — or if a step for this machine is changed (web.md § 7.2; plan § 4, X: "`view.command(…)`
-    sets `on` from the verb's declaration")."""
+    as it is — or if a step for this machine is changed (web.md § 7.2)."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_PREPARE
     project = Path("/p/square")
     folder = project / "runs/check/launch/mesh-elmer-001"
@@ -1134,8 +1133,7 @@ def test_a_shell_line_needing_a_persons_value_writes_what_it_asks_for_never_an_e
     """Fails if a shell line that needs a value only the person knows is written with an example in
     its place, as if it were theirs — `export FEMKIT_RUNTIME_DIR=/a/shorter/path` — rather than as
     what it asks for, its example said apart as help, as an operation's value still to fill is
-    (web.md § 7.2: `fills`; plan § 4, X: "a step needing a person's value a fill, never an example
-    in a shell line")."""
+    (web.md § 7.2: `fills`)."""
     from femkit.core import dirs
     from femkit.core.errors import UsageError
     step = view.shell("export X={path}", fills=[view.Fill(field="path", label="an absolute path",

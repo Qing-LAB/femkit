@@ -59,7 +59,7 @@ The three questions every command answers in this order:
 | `gmsh` | `femkit/data/environments/gmsh.toml`, a tool environment ([`definitions.md`](definitions.md) § 4.7) | Gmsh with its Python module, on the Python every environment shares: where a person's geometry scripts and Gmsh's meshing run ([`workflow.md`](workflow.md) § 2); a default, since every project's geometry runs there |
 | `web` | `femkit/data/environments/web.toml`, a tool environment ([`definitions.md`](definitions.md) § 4.7) | everything the web surface needs: the control environment's packages, by reference, with flask to serve the page and Node.js to build it ([`web.md`](web.md)); installed on request, `env install web`, never by `--all` or `bootstrap` |
 | `model_prep` | `femkit/data/environments/model_prep.toml`, a tool environment ([`definitions.md`](definitions.md) § 4.7) | numpy, scipy, the netCDF4 library and xarray, through which the one store writes, on the Python every environment shares: where a project's `definitions.py` runs, and nothing else, through femkit's program that writes their values ([`models.md`](models.md) § 3); a default |
-| `postprocess` | `femkit/data/environments/postprocess.toml`, a tool environment ([`definitions.md`](definitions.md) § 4.7) | numpy, scipy, matplotlib, the netCDF4 library, xarray and meshio on the Python every environment shares, and every package the projects under the projects root declare for their scripts ([`models.md`](models.md) § 2), installed into it on each machine: where every observables part's `observe.py` runs, through femkit's observe program with M6 ([`models.md`](models.md) §§ 5.2, 10.1); declared, installed and validated by femkit as every tool environment is; a default |
+| `postprocess` | `femkit/data/environments/postprocess.toml`, a tool environment ([`definitions.md`](definitions.md) § 4.7) | numpy, scipy, matplotlib, the netCDF4 library, xarray and meshio on the Python every environment shares, and every package the projects under the projects root declare for their scripts ([`models.md`](models.md) § 2), installed into it on each machine: where every observables part's `observe.py` runs, through femkit's observe program with T ([`models.md`](models.md) §§ 5.2, 10.1); declared, installed and validated by femkit as every tool environment is; a default |
 | `ngsolve`, `elmer` | `femkit/data/environments/<name>.toml` | one engine with everything it builds and runs with on CPUs, and nothing for analysing what it solved; defaults |
 | `ngsolve-cuda`, `elmer-cuda` | the same file's `[cuda]` part ([`definitions.md`](definitions.md) § 4.5) | the same engine with CUDA; installed on request, never by `--all` or `bootstrap` |
 
@@ -98,7 +98,7 @@ a prefix from a binary's location.
 | fingerprint | covers | when it changes |
 |---|---|---|
 | **install** | the environment's packages, sources and builds as femkit declares them — never a package a project declares, which `postprocess` is installed with beside them and which a later install delivers into it as it stands (§ 4.1; [`definitions.md`](definitions.md) § 4.7); the channels (`channels.txt`), and, for an environment that provides Python, the Python minor (`control.txt`) — every fact its create's constraints are made of; `build.cuda_architectures` when a build has `cuda_architectures = true`; the manager kind — read, for an installed environment, as its manifest records the manager that built it, so another manager named now leaves it as built, and an install records the kind of the manager that runs it | the environment is `outdated` and must be rebuilt |
-| **check** | the environment's checks and agreements, its thread and fixed variables, and every file of the code that decides their verdicts: the runner, `femkit/envs/checks.py`, which runs and judges them; what each check runs — for `python -m <module>`, every file of that module's package, as the checkout holds it; and the module of each reader its checks name. Nothing else: a file no check runs or reads — an engine's hand-over — re-validates nothing | its check results no longer count; it is `unchecked` until validated |
+| **check** | the environment's checks and agreements, its thread and fixed variables, and every file of the code that decides their verdicts: the runner, `femkit/envs/checks.py`, which runs and judges them; what each check runs — for `python -m <module>`, every file of that module's package, as the checkout holds it; and the module of each reader its checks name. Nothing else: a file no check runs or reads — an engine's mesh converter — re-validates nothing | its check results no longer count; it is `unchecked` until validated |
 
 `build.jobs` and anything else that changes how fast, not what, is outside both.
 
@@ -133,7 +133,7 @@ flowchart LR
 | `build.cuda_architectures` (env without one) | | | nothing |
 | a check's tolerance, ranks or threads | | ✓ | `unchecked` → `validate` only |
 | a file of a check program's package, or a reader a check names | | ✓ | `unchecked` |
-| an engine's hand-over, or any file no check runs or reads | | | nothing |
+| an engine's mesh converter, or any file no check runs or reads | | | nothing |
 | whether a tool environment provides Python | ✓ | | `outdated` |
 | `build.jobs` | | | nothing |
 
@@ -443,7 +443,7 @@ Where every file lives, and what removes it:
 | prefix | where the manager keeps `femkit-<name>` (§ 1) | `create` | `remove`, `clean` |
 | manifest | `<prefix>/.femkit/manifest.json` | `manifest` | with the prefix |
 | checks | `<prefix>/.femkit/checks.json` | `validate` | with the prefix |
-| proofs | `<prefix>/.femkit/proofs.json` | `formulation verify --record` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, M6) | with the prefix |
+| proofs | `<prefix>/.femkit/proofs.json` | `formulation record` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, T) | with the prefix |
 | source tree | `<prefix>/.femkit/src/<source>/` | `unpack` | with the prefix |
 | build tree | `<prefix>/.femkit/build/<build>/` | `configure`, `compile` | with the prefix |
 | toolchain programs | `<prefix>/.femkit/toolchain/` | `toolchain`, emptied first each time | with the prefix |
@@ -501,7 +501,7 @@ for femkit's own code (§ 7); and the run
 scripts the jobs domain writes, which run the same start as shell before their
 preamble and their activation ([`jobs.md`](jobs.md) § 4, block 8) — a stage's
 program, the person's `observe.py` and an output translator's script (with
-M6) run in those. femkit itself is no environment's work: the `femkit` command
+T) run in those. femkit itself is no environment's work: the `femkit` command
 and the install script's forward start it isolated (`-I`, none of the person's
 Python settings, no user site-packages) and keep the shell it is typed in but
 what `process.toml`'s `femkit_sheds` names — library injection — so femkit
@@ -514,10 +514,20 @@ variables, and holds any fallback; each femkit program is declared as data
 with its environment, its entry, its time limit and the variables it passes or
 sets, in `femkit/data/programs.toml` ([`definitions.md`](definitions.md) § 1),
 and its documents are defined once under `femkit/engines/`. A femkit program a
-stage's job runs — the observe program, with M6 — is declared there too, its
-time limit there alone; its environment, `postprocess`, is its stage kind's
-alone, never declared there ([`workflow.md`](workflow.md) § 2.1), and it
-enters it as every stage does, by its run script ([`jobs.md`](jobs.md) § 4).
+stage's job runs — the observe program and the translators' runner, the
+generic check of declared outputs, each engine's mesh converter and its reader
+of a solve's log, with T — is an entry of the same registry in the same
+shape, stating `path` where an operation's program states `module` or
+`command`, the one field that says which it is: named by its path from
+`femkit/engines/` — the path rule admitting `core/process.py` alone beside
+— with the modules it runs with listed once and, for one that runs the
+person's Python, its time limit there alone, the monitor, marked
+`every_run`, and the two modules every such program has declared there too
+([`workflow.md`](workflow.md) § 2.1); its environment, `postprocess` for the observe program,
+is its stage's alone, never declared in its entry
+([`workflow.md`](workflow.md) § 2.1;
+[ADR 0027](../decisions/0027-the-translation.md) decision 8), and it enters
+it as every stage does, by its run script ([`jobs.md`](jobs.md) § 4).
 The web server's child alone runs on its environment's own `python`, with the
 listening socket handed to it, not through the manager's `run`: whether a
 manager's `run` keeps a socket open for its command is not measured.

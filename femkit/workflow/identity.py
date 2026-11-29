@@ -15,7 +15,7 @@ machine its own, and two studies never share one, each stage lying in its study'
 
 A geometry or a mesh stage holds nothing of an engine, serving every engine: a study whose solve
 turns to GPUs, or to another engine, reuses its geometries and meshes. The environment a solve stage serves joins
-what it is made from with its kind (plan § 4, M6).
+what it is made from with its kind (plan § 4, T).
 
 Forming an ID needs the fingerprint: a record that does not list the stage's environment, or lists
 its fingerprint unknown, is refused, `Unstated` · `no-fingerprint` (`NO_FINGERPRINT`), naming the

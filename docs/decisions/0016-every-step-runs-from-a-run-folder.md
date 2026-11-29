@@ -8,7 +8,7 @@ consolidated by
 [ADR 0018](0018-one-graph-from-description-to-execution.md) into
 [`workflow.md`](../contracts/workflow.md); it widens
 [`definitions.md`](../contracts/definitions.md) § 4.7's tool environment, which
-may now be installed by default and carry checks; being built in plan § 4, X.
+may now be installed by default and carry checks; what is left of it in plan § 4, T and J.
 Decision 11 and the consequences that have a study state its resources and
 its mesher per environment, one meshing job each, amended by
 [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1): a
@@ -18,7 +18,9 @@ study's solves in one engine are one job, as decision 4 has its meshing.
 Decision 5's "the run keeps the shell it is started in" amended by
 [ADR 0026](0026-environments-under-condas-management.md) (decision 4): a run
 starts clean, as every call into an environment does, its shell's undeclared
-functions no longer exported, never removed
+functions no longer exported, never removed. Decision 4's stage written by
+a later prep amended by [ADR 0027](0027-the-translation.md) (decision 5):
+one prep writes every stage
 
 **Authority:** the reasons and the alternatives only;
 [`jobs.md`](../contracts/jobs.md) §§ 1–6, [`workflow.md`](../contracts/workflow.md)
@@ -95,7 +97,9 @@ directed that its design be copied (2026-11-25).
    runs with what the job holds (the person, 2026-11-25). `study mesh` runs
    each case's sequence up to its meshes and stops, so the person looks at
    them before a solve — since [ADR 0022](0022-one-prep-step.md), `study
-   prep`, whose stage waiting on a job's mesh is written by a later prep.
+   prep`, which writes every stage at once, the person launching the job of
+   a stage that takes from another job's once that one finished
+   ([ADR 0027](0027-the-translation.md) decision 5).
 5. **The run script is the earlier tool's**: with unset variables allowed, the
    target record's preamble verbatim — each absolute path a bare `source X`
    or `. X` line of it names checked readable first — then its activation of
@@ -127,7 +131,7 @@ directed that its design be copied (2026-11-25).
    script's PID; it samples what the run uses against what the job holds,
    writes a line only when something moved, and leaves a closing record that
    is evidence of how a run ended. It observes and never decides. Telling
-   channels outside the run is not in X.
+   channels outside the run is not scheduled.
 10. **What the person brings is copied; what the workflow made is shared**
     (the person, 2026-11-25). A file a step of the workflow made — a geometry,
     a mesh — is read where it was made, by its path from the reading run, its

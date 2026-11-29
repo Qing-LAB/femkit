@@ -21,7 +21,12 @@ provenance names the study it is kept for and `definitions.py`'s SHA-256
 once, as the script that computed it. Decision 7's list of what `definitions.py`
 may import amended by ADR 0025 (decision 5): the modules `model_prep`'s
 definition declares it provides, beside `project.definitions`, `math` and
-`cmath`
+`cmath`. Its alternative of arithmetic as text stands for definitions, and
+is amended by [ADR 0027](0027-the-translation.md) (decision 3) for one
+thing: a field of a part that varies in space may be a formula, in femkit's
+own small grammar of the coordinates, the definitions by name and a closed
+list of functions, never evaluated — a function of no arguments cannot vary
+in space
 
 **Authority:** the reasons and the alternatives only;
 [`models.md`](../contracts/models.md) § 3 owns the definitions,
@@ -134,7 +139,9 @@ Measured that day with femkit's own units module: one permittivity written
 
 - **Arithmetic expressions as text** (`"gap / 2"`), femkit's own grammar
   growing mathematical functions and physical constants: a second language
-  beside Python, for what one function says.
+  beside Python, for what one function says. Since
+  [ADR 0027](0027-the-translation.md) decision 3, a value varying in space
+  is a formula in the part that states it: a definition stays a function.
 - **A script file per computed definition**, reading its inputs from a JSON
   file: a file and a convention for each value; one file of functions reads
   as one place.

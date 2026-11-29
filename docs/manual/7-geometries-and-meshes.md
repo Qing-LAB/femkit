@@ -266,5 +266,5 @@ file's `studies`, before anything is written.
 ## What is not built yet
 
 Solving each case in the engine you choose, and running its observables, are
-not built yet ([plan](../plans/plan.md) § 4, M6); nor is NGSolve's own
-mesher, Netgen, for curved shapes (§ 4, X).
+not built yet ([plan](../plans/plan.md) § 4, T); nor is NGSolve's own
+mesher, Netgen, for curved shapes.

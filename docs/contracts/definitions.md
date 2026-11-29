@@ -37,19 +37,29 @@ femkit/data/
 ├── environments/<name>.toml   one per environment, an engine's or a tool's (§ 4.7): today ngsolve,
 │                              elmer, and the tools gmsh — geometry scripts and Gmsh's meshing —
 │                              model_prep — a project's definitions.py, and nothing else — postprocess
-│                              — every observables part's observe.py — and web
+│                              — every observables part's observe.py and every output translator the
+│                              person writes (T) — and web
 ├── formulations/<family>.toml a formulation family, stated for every engine (models.md § 4)
-├── meshers/<id>.toml          a mesher, a program of the mesh stage, which a mesh recipe names (workflow.md
-│                              § 2.3): gmsh and given; netgen with its measurement (plan § 4, X)
-├── stages.toml                the meshing sequence's name, a stage folder's made-from file, and the stage kinds —
-│                              each with where its environment comes from and the part whose files it brings (workflow.md § 2.1)
-├── programs.toml              every femkit program that runs inside an environment: its entry, time limit and variables, and its environment but a stage's, which its stage kind declares (envs.md § 4.4; `femkit/definitions/programs.py`)
+├── meshers/<id>.toml          a mesher, the filler of a mesh block, which an engine's plan names (workflow.md
+│                              § 2.3): gmsh and given; netgen with its measurement (plan § 4, T)
+├── converters/<id>.toml       a converter, the filler of a convert block, which an engine's plan names
+│                              (geometry.md § 8): elmergrid and readgmsh (plan § 4, T)
+├── stages.toml                a stage folder's made-from file; the conceptual steps and the blocks every engine realises them
+│                              by, where no engine's plan does; the filler types, each with how one is chosen; the stage kinds —
+│                              each slot with its source, how many stages it makes, the job it rides and its batch there, and
+│                              the part whose files it brings; a study's three jobs (workflow.md §§ 2.1, 5)
+├── programs.toml              every femkit program run inside an environment, the one registry, in one shape, each entry
+│                              stating by one field what it is: one an operation starts, `module` or `command`, with its time
+│                              limit, variables and environment; one a stage's job runs, `path`, named by its path from
+│                              femkit/engines/ — the monitor among them — with its modules once and, for the person's Python,
+│                              its time limit, its environment its stage's — the monitor marked `every_run`, copied beside every
+│                              run — and the two modules every such program has, once, `core/process.py` admitted by the path
+│                              rule (envs.md § 4.4; workflow.md § 2.1; `femkit/definitions/programs.py`)
 ├── artifacts.toml             the artifact types between stages (workflow.md § 2.2)
-├── handovers/<name>.toml      a mesh's hand-over to an engine, keyed by the type it reads (geometry.md § 8)
 ├── jobs/files.toml            every file of a calculation folder, a launch folder and a run (jobs.md § 1.1)
 ├── managers/<kind>.toml       how to drive a package manager (conda, mamba)
 ├── schedulers/<kind>.toml     how to talk to a scheduler (local, slurm)
-├── units.toml                 the units a value may be written in, with exact factors (core.md § 11)
+├── units.toml                 the units a value may be written in, with exact factors, and the functions a formula may call (core.md §§ 11, 11.1)
 ├── geometry/kinds.toml        the kinds of place a group may be (geometry.md § 7)
 ├── properties.toml            the property list: names in femkit, each engine and each source (materials.md § 1)
 ├── dispersion.toml            the variables a material's data may vary with, and the dispersion models (materials.md § 2)
@@ -66,7 +76,7 @@ femkit/data/
 `step_kinds.toml` holds `stationary` alone; its `frequency` kind joins with
 Maxwell (plan § 4, M9). Not built yet, decided by the person: couplings
 (after M9; ADRs [0011](../decisions/0011-project-structure.md)–[0014](../decisions/0014-materials.md)),
-and output translators (M6; [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)):
+and output translators (T; [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)):
 
 ```text
 femkit/data/
@@ -92,15 +102,28 @@ Engine code lives in `femkit/engines/<engine>/` and provides only:
   Elmer's; the command itself is data (§ 4);
 - **check programs** — small numerical problems that run inside the engine's
   environment and write the common summary (§ 5.3);
-- **a hand-over** — turns the mesh stage's mesh into the engine's own, run
-  inside its environment ([`geometry.md`](geometry.md) § 8);
+- **its conversions** — the programs of the converters its plan names,
+  turning a mesh into the engine's own and writing its report, run inside
+  its environment ([`geometry.md`](geometry.md) § 8);
 - **input writers, a solve's log reader and finalizers** — not built yet
-  (plan § 4, M6): per formulation the engine declares, turn a case into its
-  solver's input files, say from a solve's log and status whether it
-  finished and whether it converged — never reading a field's values — and
-  apply each kind of customization ([`models.md`](models.md) § 9.1). An environment definition also declares
-  its abilities, extension points and engine-only options —
-  not built yet (plan § 4, M5) ([`models.md`](models.md) § 6.1).
+  (plan § 4, T): per formulation the engine declares, an input writer
+  returns the form of its solver's input for a case, handed each value
+  already in the engine's units with its origin and spelling it, run in
+  femkit's own process at prep, which femkit renders as text and checks;
+  once for the engine, a solve's log reader, the solve stage's check
+  program, says from its log and status whether it finished and whether its
+  solver converged, and what the engine used — never reading a field's
+  values; and a finalizer applies each kind of customization
+  ([`models.md`](models.md) § 9.1). An engine's environment definition
+  also declares its plan (§ 4.8), its abilities — the forms of a value varying in space it writes among
+  them — its extension points, its engine-only options, the artifact types
+  a solve of it may write for each formulation, the units its input is
+  written in, the default of each parameter no field states with why it
+  holds, the entries every input of it states and those none states, its
+  syntax table for a field's formula, how what it used is read — its own
+  reading of its input before its solve, or its log after — and the path of
+  its reader of a solve's log in `programs.toml` — not built yet (plan § 4,
+  T) ([`models.md`](models.md) § 6.1).
 
 ## 2. Schemas
 
@@ -133,17 +156,33 @@ file, the key path and the reason. It fails when:
 
 - a key is unknown, a value has the wrong type, or a required key is missing;
 - a reference names nothing: a build's source, a check's build or source, a
-  reader or engine ID no adapter registered, a hand-over's program its
-  engine's package does not hold, a stage or mesher program femkit's stage
-  programs do not hold, a stage kind's `environment` that is neither an
-  environment's name nor `engine`, an artifact type `artifacts.toml` does not
+  reader or engine ID no adapter registered, a stage, mesher, converter or
+  log-reader program — or a module one runs with — `programs.toml` does not hold by its
+  path or `femkit/engines/` does not hold, a stage kind's `environment` that
+  is no environment's name, a slot of a kind stated nowhere, both stated
+  and sourced, or naming a source its kind has not, a filler type whose rule
+  is not of the closed list or that maps no field of its declaration to a
+  slot a kind takes from it, a `programs.toml` entry stating none or more
+  than one of `path`, `module` and `command`, a path outside
+  `femkit/engines/` but `core/process.py`, two entries of one path, more than
+  one marked `every_run`, a kind's `job` no `[jobs]` declares, a job's
+  `resources` naming no table the study's schema declares, an input role
+  `through` a role its kind has not, an artifact type `artifacts.toml` does not
   declare, a place no `kinds.toml` declares, an agreement group with one
   member;
 - an ID repeats within its file, or a placeholder is not one its field
   accepts (§ 4.3);
-- two hand-overs give one engine the same mesh type at the same geometry
-  order, so the order a case asks for would not choose one
-  ([`geometry.md`](geometry.md) § 8);
+- an engine's plan (§ 4.8) names a conceptual step `stages.toml` leaves
+  to no plan, a kind no `stages.toml` declares or one the step it realises
+  cannot hold, a filler no declaration holds or of another filler type than
+  its kind's, a kind twice in one route, a block whose inputs neither the
+  geometry nor a block before it gives by type, or a key the mesh recipe's
+  schema does not hold; or leaves a key of it unmapped, so no option of the
+  description is dropped without a status ([`workflow.md`](workflow.md)
+  § 2; [`geometry.md`](geometry.md) § 6); two chains of femkit's output
+  translators reach one standard form from one artifact type — the
+  person's own, parts of a project, `project check` holds to the same rule
+  with femkit's ([`workflow.md`](workflow.md) § 2.4);
 - two engine environments' definitions declare one engine, so the engine
   `study prep --engine` names would not name one environment — the catalogue resolves an engine
   to its definition's environment alone ([`framework.md`](framework.md) § 5);
@@ -368,9 +407,7 @@ What loading refuses:
   `device` may not name a `[cuda]` build or source, and a build's plain
   `options` may not name one (its `cuda_options` may);
 - a definition named `control`, the control environment's name
-  ([`envs.md`](envs.md) § 1), or `engine`, the word a stage kind's
-  `environment` takes for the engine chosen to solve's ([`workflow.md`](workflow.md)
-  § 2.1), or ending in `-cuda`.
+  ([`envs.md`](envs.md) § 1), or ending in `-cuda`.
 
 The two are separate prefixes with their own fingerprints and states;
 `build.cuda_architectures` enters only the CUDA one's. A job that asks for a GPU
@@ -425,12 +462,13 @@ modules = ["flask"]
   own code — `web` runs femkit's server — needs femkit's own libraries, and
   taking them by reference keeps the two lists one. A change of `control.txt`
   changes its install fingerprint.
-- A femkit program that runs in a tool environment — the definitions' in
-  `model_prep`, the observe stage's in `postprocess` (with M6), the page's build in
-  `web` — is declared in `programs.toml`, with its time limit there, never
-  in the environment's file ([`envs.md`](envs.md) § 4.4); a stage's program
-  — the observe stage's — takes its environment from its stage kind alone
-  ([`workflow.md`](workflow.md) § 2.1).
+- A femkit program an operation starts in a tool environment — the
+  definitions' in `model_prep`, the page's build in `web` — is declared in
+  `programs.toml`, with its time limit there, never in the environment's
+  file ([`envs.md`](envs.md) § 4.4); a program a stage's job runs — the
+  observe stage's in `postprocess`, with T — is declared in the same
+  `programs.toml`, by its path, with the modules it runs with, and takes its
+  environment from its stage alone ([`workflow.md`](workflow.md) § 2.1).
 - A tool environment whose definition states `projects = true` —
   `postprocess` — takes, beside its own, every package the projects under
   the projects root declare for their scripts, in their project files'
@@ -477,6 +515,57 @@ modules = ["flask"]
   read them: `gmsh`'s builds the Laplace square from its template's script,
   meshes it with Gmsh's meshing program, and compares each region's area with the
   geometry's.
+
+### 4.8 An engine's plan
+
+An engine's environment definition declares its **plan**: how the
+calculation's conceptual steps — the geometry, the mesh, the solve, the
+observables ([`workflow.md`](workflow.md) § 1) — become that engine's
+stages, the translation of the structure into what runs, its best practice
+(the person, 2026-11-28; [ADR 0027](../decisions/0027-the-translation.md)).
+`stages.toml` realises the geometry and the observables the same way for
+every engine; the plan declares the mesh and the solve:
+
+```toml
+[plan.mesh]                            # how this engine realises the mesh
+geometry = [                           # its route for a mesh from the geometry, in order
+  { kind = "mesh", filler = "gmsh" },          # Gmsh's meshing, in the environment the mesher provides
+  { kind = "convert", filler = "elmergrid" },  # ElmerGrid's conversion, cut in place for the solve's ranks
+]
+given = [                              # its route for a mesh the component's script writes
+  { kind = "mesh", filler = "given" },
+  { kind = "convert", filler = "elmergrid" },
+]
+
+[plan.mesh.recipe]                     # each recipe key: its status, the setting it becomes, its basis
+size = { status = "exact", setting = "Gmsh's Mesh.MeshSizeMax" }
+growth = { status = "exact", setting = "a Threshold field over a Distance field from the group" }
+# …each key of the recipe's schema
+
+[plan.solve]                           # the solve, and any step merged into it
+merges = []                            # e.g. ["mesh"]: its meshing inside the solve's own process
+```
+
+- **A route** is the blocks that realise the mesh, in order, each a stage
+  kind with its filler, each run in the environment its filler provides;
+  the geometry orders a route makes are those all its blocks make. An
+  empty route with the mesh in the solve's `merges` is a plan whose solve
+  meshes in its own process — the mesh merged into the solve — and a route
+  of two blocks a step split.
+- **The recipe's map** gives each key of the mesh recipe its status —
+  `exact`, `approximated` with the approximation in words and its basis, or
+  `unsupported` — and the setting it becomes, in words; the match reads it
+  as a line ([`models.md`](models.md) § 6.2), and the blocks' programs apply
+  the recipe in their tools' terms ([`geometry.md`](geometry.md) § 6).
+- **One function reads a plan**, `definitions/meshers.py`'s `plan`, for the
+  graph, a stage's identity, folder writing and the `plan` filler rule
+  ([`workflow.md`](workflow.md) §§ 2–5); a stage of a kind a plan composes
+  holds the plan's SHA-256 in its identity. No code compares an engine's
+  name.
+- Elmer's is above; NGSolve's — Netgen from the geometry's shapes, as a
+  meshing block or merged into its solve, and `given` then `readgmsh` for a
+  component's own mesh — is written with slice 2, once measured
+  ([`geometry.md`](geometry.md) § 8). Not built (plan § 4, T).
 
 ## 5. Checks
 
@@ -586,7 +675,7 @@ by ID and named in the kind.
 
 | directory | one file per | declares |
 |---|---|---|
-| `managers/` | conda; mamba, 1.x and 2.x (every form measured on 1.5.9 and 2.9.0 by prefix; by name, the `environments` and `envs_dirs` queries, its shell hook and channels by their full addresses, not measured yet, plan § 4, X); micromamba once measured (plan § 4, M1) | each command on one environment by its name, `{name}` — the manager decides where it lies ([`envs.md`](envs.md) § 1): create from constraints (the control environment's: `--file control.txt`) / from a lock; run in an environment (and, not built yet, the text its `run` prints when it cannot start a command, [`envs.md`](envs.md) § 4.4); export the lock; create from a lock and remove, each naming the declared channels as a create does where the kind needs them (`channels_named`: conda does, mamba refuses them on a removal) ([`envs.md`](envs.md) § 4.4); `channel`, how one declared channel is named — by its full address, `https://conda.anaconda.org/{channel}`, which no channel alias or custom channel of the person's re-routes; report version, root and platform; `environments`: every environment the manager lists, by prefix, as JSON; `names`, where the manager says its own name for each (conda's `envs_details`), and `envs_dirs`, the folders where it keeps environments by their names — together where femkit takes an environment's prefix, the one the manager names so, and where it finds a folder in the way it does not list ([`envs.md`](envs.md) §§ 1, 3); `install`: the constraints that follow installed into an environment as it stands, naming the declared channels — what delivers a package a project adds into `postprocess` ([`envs.md`](envs.md) § 4.1; not measured yet on either kind); `settings`: the manager's own answer of which of the person's settings it read where (conda's `config --show-sources --json`), each of those that would change what goes into an environment set aside by the flags its solving commands carry (`neutralised`, saying how) or refused before any create (`refused`, with the value refused and what to change) ([`envs.md`](envs.md) § 4.4; none declared for mamba, not measured); `activate`: the kind's two ways a shell enters an environment by its name, between which this machine's `activation.command` chooses ([`config.md`](config.md) § 3.1) — the shell function, with the manager's own command that prints its hook for bash (`{exe} shell.bash hook` for conda), evaluated first, never a file derived from the binary's path, which on a cluster may be a module's wrapper; and the activate script (`source activate {name}`) and the `script` it finds on `PATH` ([`envs.md`](envs.md) § 6.2); and `active`, the variable either form sets to the prefix it entered, which a run script reads to verify it entered the environment it was prepared for ([`jobs.md`](jobs.md) § 4) — `CONDA_PREFIX` for both kinds, the variable conda's activation sets; that mamba's forms set it is not measured. A kind sets none of the manager's own variables: the manager runs as the person set it up ([`envs.md`](envs.md) § 4.4) |
+| `managers/` | conda; mamba, 1.x and 2.x (every form measured on 1.5.9 and 2.9.0 by prefix; by name, the `environments` and `envs_dirs` queries, its shell hook and channels by their full addresses, not measured yet, plan § 4, J); micromamba once measured (plan § 4, M1) | each command on one environment by its name, `{name}` — the manager decides where it lies ([`envs.md`](envs.md) § 1): create from constraints (the control environment's: `--file control.txt`) / from a lock; run in an environment (and, not built yet, the text its `run` prints when it cannot start a command, [`envs.md`](envs.md) § 4.4); export the lock; create from a lock and remove, each naming the declared channels as a create does where the kind needs them (`channels_named`: conda does, mamba refuses them on a removal) ([`envs.md`](envs.md) § 4.4); `channel`, how one declared channel is named — by its full address, `https://conda.anaconda.org/{channel}`, which no channel alias or custom channel of the person's re-routes; report version, root and platform; `environments`: every environment the manager lists, by prefix, as JSON; `names`, where the manager says its own name for each (conda's `envs_details`), and `envs_dirs`, the folders where it keeps environments by their names — together where femkit takes an environment's prefix, the one the manager names so, and where it finds a folder in the way it does not list ([`envs.md`](envs.md) §§ 1, 3); `install`: the constraints that follow installed into an environment as it stands, naming the declared channels — what delivers a package a project adds into `postprocess` ([`envs.md`](envs.md) § 4.1; not measured yet on either kind); `settings`: the manager's own answer of which of the person's settings it read where (conda's `config --show-sources --json`), each of those that would change what goes into an environment set aside by the flags its solving commands carry (`neutralised`, saying how) or refused before any create (`refused`, with the value refused and what to change) ([`envs.md`](envs.md) § 4.4; none declared for mamba, not measured); `activate`: the kind's two ways a shell enters an environment by its name, between which this machine's `activation.command` chooses ([`config.md`](config.md) § 3.1) — the shell function, with the manager's own command that prints its hook for bash (`{exe} shell.bash hook` for conda), evaluated first, never a file derived from the binary's path, which on a cluster may be a module's wrapper; and the activate script (`source activate {name}`) and the `script` it finds on `PATH` ([`envs.md`](envs.md) § 6.2); and `active`, the variable either form sets to the prefix it entered, which a run script reads to verify it entered the environment it was prepared for ([`jobs.md`](jobs.md) § 4) — `CONDA_PREFIX` for both kinds, the variable conda's activation sets; that mamba's forms set it is not measured. A kind sets none of the manager's own variables: the manager runs as the person set it up ([`envs.md`](envs.md) § 4.4) |
 | `schedulers/` | local, slurm | the parts of the `SchedulerKind` model (`docs/reference/`) — its `passes` among them, the variables a job of the kind sees that a clean start passes, and its `functions`, the shell functions it needs passed ([`envs.md`](envs.md) § 4.4); [`jobs.md`](jobs.md) § 7 says what each is for |
 
 The manager in use and the scheduler a machine has are facts of that machine

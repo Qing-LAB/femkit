@@ -162,8 +162,7 @@ def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(la
     without a `[crossing]` among them — or while the project file does not name the study or its
     component, or says so by the command `study prep` replaced (models.md § 5.3; projects.md § 3:
     "inert, never loaded into a case"); or if a part that does not load is refused otherwise than
-    the one way the door refuses one, `UsageError` `unloadable` (projects.md § 6; plan § 4, X: "a
-    refused part that does not load one kind")."""
+    the one way the door refuses one, `UsageError` `unloadable` (projects.md § 6)."""
     kit.rewrite(laplace / file, old, new)
     with kit.refused(UsageError if code == "unloadable" else Refused, code, subject) as caught:
         prepped()
@@ -308,8 +307,7 @@ def step_together(folder: Path, text: str = TOGETHER) -> None:
 def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_as_one(laplace):
     """Fails if two axes a group steps together are crossed — nine cases where the n-th case takes
     each one's n-th value — or the group is not crossed as one axis with the others, at its first
-    axis's place in the cases' order, which `case list` shows (models.md §§ 5.1, 5.3; plan § 4, X
-    acceptance: a study stepping two axes together makes as many cases as each has values)."""
+    axis's place in the cases' order, which `case list` shows (models.md §§ 5.1, 5.3)."""
     step_together(laplace, TOGETHER.replace("[together", '[axes."mesh:uniform:size"]\nclass = "physical sweep"\n'
                                                      'values = [0.1, 0.2]\nunit = "m"\n\n[together'))
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
@@ -335,8 +333,7 @@ def test_a_group_breaking_its_rule_is_a_finding_at_its_key_and_prep_makes_nothin
     """Fails if a group of axes stepping together that names an address no axis of the study has,
     an axis an earlier group names, axes of two classes, or axes holding different numbers of
     values is not an error at the group's key, `together.<name>`, which `study prep` refuses
-    (models.md §§ 5.1, 13; plan § 4, X acceptance: "each of its four findings is shown at its
-    key")."""
+    (models.md §§ 5.1, 13)."""
     step_together(laplace, text)
     found = [(i.code, i.key) for i in kit.run("project.check", project="laplace_square").issues if i.code == code]
     assert found and found[0][1].startswith("together.")
@@ -526,8 +523,7 @@ def test_a_projects_next_steps_are_its_parts_states_prep_for_each_study_whose_ca
 def test_a_refusal_on_findings_carries_every_finding_it_rests_on(laplace):
     """Fails if `study prep`, refused while parts its study uses have findings, carries only the first
     of them, or none, so the person learns of them one at a time (core.md § 9: `Refusal.issues`, "the
-    findings it rests on"; plan § 4, X: "`has-findings` with every finding, not the first and a
-    count")."""
+    findings it rests on")."""
     kit.rewrite(laplace / "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"')
     kit.rewrite(laplace / "studies" / "check.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     errors = [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]

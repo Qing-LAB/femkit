@@ -145,7 +145,7 @@ def test_the_parts_are_listed_by_section_in_the_sections_order_wherever_a_person
     order — by section, Definitions, Component, Physics, Mesh, Study, Results, then rank, then the
     kind's place, then name — the observables part under Results, after the studies it reads; or a
     part's or an object's node lacks its section, an object its part's (projects.md § 4; models.md
-    § 11.2; plan § 4, X acceptance)."""
+    § 11.2)."""
     graph = kit.run("project.graph", project="slab").graph
     assert [n.address for n in graph.nodes if n.part is None] == READING
     sections = {n.address: n.section for n in graph.nodes}
@@ -167,8 +167,7 @@ def test_the_parts_are_listed_by_section_in_the_sections_order_wherever_a_person
 def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab):
     """Fails if a part's node carries no word of the vocabulary's closed list, or its word is not
     its state's as `part.toml` declares it — a part with an error *needs attention*, one checked
-    whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6; plan § 4, X
-    acceptance)."""
+    whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6)."""
     kit.rewrite(slab / "observables" / "benchmark" / "observables.toml", 'groups = ["high"]', 'groups = ["higher"]')
     nodes = {n.address: n for n in kit.run("project.graph", project="slab").graph.nodes}
     words = set(get_args(view.Shows))

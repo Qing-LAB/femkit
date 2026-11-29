@@ -40,7 +40,7 @@ device model, site name or credential appears in a committed file.
 | directory | holds | default | override |
 |---|---|---|---|
 | `<config>` | what a person set and what a probe measured: `config.toml`, `machines/`; the web server's secrets, `secrets/` ([`web.md`](web.md) § 5; not built yet, plan § 4, M7's remainder) | `$XDG_CONFIG_HOME/femkit`, else `~/.config/femkit` | `FEMKIT_CONFIG_DIR` |
-| `<data>` | package locks, subject locks; benchmark projects, `<data>/benchmarks/<formulation>/` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, M6) | `$XDG_DATA_HOME/femkit`, else `~/.local/share/femkit` | `FEMKIT_DATA_DIR` |
+| `<data>` | package locks, subject locks | `$XDG_DATA_HOME/femkit`, else `~/.local/share/femkit` | `FEMKIT_DATA_DIR` |
 | `<cache>` | what femkit can make or fetch again, and may be emptied at any time: source archives, `sources/`; the page's build folder and npm's cache, `frontend/` ([`web.md`](web.md) § 3); the definitions' computed values, `definitions/` ([`models.md`](models.md) § 3) | `$XDG_CACHE_HOME/femkit`, else `~/.cache/femkit` | `FEMKIT_CACHE_DIR` |
 | `<state>` | operation logs ([`core.md`](core.md) § 6): what each install, check and probe did; kept until the person deletes them; the web server's logs, `<state>/logs/` ([`web.md`](web.md) § 4); the address of each job launched from this machine, `<state>/jobs/` ([`jobs.md`](jobs.md) § 5.4) | `$XDG_STATE_HOME/femkit`, else `~/.local/state/femkit` | `FEMKIT_STATE_DIR` |
 | `<runtime>` | a running web server's pidfile, token and socket ([`web.md`](web.md) § 4); its sign-in session records, not built yet (plan § 4, M7's remainder) | `<state>/run/<host>/` | `FEMKIT_RUNTIME_DIR` |

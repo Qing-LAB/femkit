@@ -177,7 +177,7 @@ Moving or merging a document is a review, not a file move:
   refractiveindex.info.
 - [`manual/7-geometries-and-meshes.md`](manual/7-geometries-and-meshes.md) —
   the stages each case needs before it is solved, `study prep` and `study
-  flow`, each study's own copies, shared by every engine, and the job that
+  flow`, each study's own copies for the engine chosen, and the job that
   makes them.
 
 ### Contracts
@@ -192,7 +192,9 @@ Moving or merging a document is a review, not a file move:
   access and serving, and the page — its vocabulary, declaration, layers,
   elements and styles.
 - [`contracts/definitions.md`](contracts/definitions.md) — what femkit ships:
-  the control environment, engine environments, manager and scheduler kinds.
+  the control environment, engine environments and each engine's plan —
+  how the calculation's conceptual steps become its stages — manager and
+  scheduler kinds.
 - [`contracts/config.md`](contracts/config.md) — where configuration lives,
   and what a machine record is.
 - [`contracts/envs.md`](contracts/envs.md) — how an environment is installed,
@@ -203,31 +205,44 @@ Moving or merging a document is a review, not a file move:
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
   material format, the global and local libraries, importers; built but a
   case taking a dataset at a variable's value (plan § 4, M9) and a
-  property's name in an engine's input (M6).
+  property's name in an engine's input (T).
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
-  contract, mesh recipes and the mesher each names, the six places, the
-  mesh's check and the hand-over to each engine; built but a built geometry
-  read by `project check`, Netgen's mesher and importing (plan § 4, X).
+  contract, the mesh recipe as an engine-neutral description naming no
+  mesher, the six places, the mesh's check, and each engine's plan for the
+  mesh — its meshers and conversions, the report of each group's regions —
+  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured; built but
+  the recipe without its mesher, a built geometry read by `project check`,
+  each group's place written by the geometry's check, the engines' plans,
+  the converters, Netgen's meshing and importing (plan § 4, T).
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
-  solved, matched against that engine's declared and proven abilities,
-  decided on, customized and prepared, and its observables computed after
+  solved, matched against that engine's declared and proven abilities —
+  proven for accuracy on easy exact benchmarks, never a convergence rate —
+  decided on, customized and prepared, its input writer handed each value in
+  the engine's units with its origin, and its observables computed after
   each case's solve by the person's script, kept in the one store; the
   parts, their checks — a study's `[solve]`, the engines that can solve it,
   the observables part among them — the cases, the graph and the one store
-  built, the rest not yet (M5–M9).
-- [`contracts/workflow.md`](contracts/workflow.md) — a case's stages,
-  declared as data, each step in an environment of its own; a study's
-  workflow graph; a stage's identity, state, folder writing and jobs; one
-  prep step from a project to what its jobs run;
-  built for the geometry and mesh stages — `study prep`, `study flow`, `case
-  list`, the definitions, a change's impact and `project save`; `project
-  check` reading a built geometry being built (plan § 4, X), the solve and
-  observe stages with M6.
+  built, the rest not yet (T, M8, M9).
+- [`contracts/workflow.md`](contracts/workflow.md) — the line between a
+  study's structure, the flowchart, and its translation; the building
+  blocks, declared as data, composed into a case's stages by the chosen
+  engine's plan, each in an environment of its own; a study's workflow
+  graph; a stage's identity, state, folder writing and its study's
+  three jobs; one prep step from a project to what its jobs run, writing
+  every stage at once, each job ending with its next step; built for the
+  geometry and mesh stages — `study prep`, `study flow`, `case
+  list`, the definitions, a change's impact and `project save`; no stage
+  before an engine is chosen, the engines' plans, `project check` reading a
+  built geometry, the convert, solve, translate and observe stages and
+  `case show`, not yet (plan § 4, T).
 - [`contracts/jobs.md`](contracts/jobs.md) — machine records and the probe;
   calculation folders, run scripts, runs, the jobs launched from a machine
   and the monitor; built for a machine without a scheduler, a scheduler's
-  submission not yet (plan § 4, M4).
+  submission not yet (plan § 4, M4), nor a launch taking the members whose
+  inputs finished, a launch folder launched again, `--from`, a share placed
+  by its fixed name or read through another run, a request's `before` and
+  each job's next step (T).
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner.
 
@@ -267,7 +282,9 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0002-paraview-visualization-boundary.md`](decisions/0002-paraview-visualization-boundary.md)
   — interactive field rendering is ParaView's; femkit exports and analyses;
   amended by 0025: each case's solution is reduced by the person's
-  observables functions, which femkit runs, and femkit reads no field.
+  observables functions, which femkit runs, and femkit reads no field; to
+  be amended with plan § 4, V: the person's own figures, and a quick look
+  at a case's field in the page.
 - [`decisions/0003-ngsolve-stability-first-baseline.md`](decisions/0003-ngsolve-stability-first-baseline.md)
   — the NGSolve release and toolchain pinned, and why.
 - [`decisions/0004-elmer-stability-first-baseline.md`](decisions/0004-elmer-stability-first-baseline.md)
@@ -292,7 +309,7 @@ Moving or merging a document is a review, not a file move:
   — a project is parts in a fixed tree, reached through one door.
 - [`decisions/0012-one-mesh-path.md`](decisions/0012-one-mesh-path.md)
   — Gmsh makes every mesh, in an environment of its own; amended by 0016
-  and 0017.
+  and 0017, and by 0027: each engine's plan realises the mesh its own way.
 - [`decisions/0013-geometry-scripts.md`](decisions/0013-geometry-scripts.md)
   — geometry is the person's Gmsh script, wrapped by a contract.
 - [`decisions/0014-materials.md`](decisions/0014-materials.md)
@@ -307,10 +324,14 @@ Moving or merging a document is a review, not a file move:
   every run watched by a monitor; amended by 0026: a run starts clean.
 - [`decisions/0017-netgen-curves-ngsolve-geometry.md`](decisions/0017-netgen-curves-ngsolve-geometry.md)
   — curved geometry in NGSolve: Netgen meshes it, in a step of its own in
-  `ngsolve`.
+  `ngsolve`; amended by 0027: Netgen meshes for NGSolve at every order, as
+  its plan says, in a stage of its own or inside its solve.
 - [`decisions/0018-one-graph-from-description-to-execution.md`](decisions/0018-one-graph-from-description-to-execution.md)
   — one graph from description to execution: a workflow layer of declared
-  stages between the project and its jobs; a plain text editor on the page.
+  stages between the project and its jobs; a plain text editor on the page;
+  its decision 2 sharpened by 0027: the description is the structure,
+  engine-neutral, and the workflow and execution its translation for a
+  chosen engine.
 - [`decisions/0019-section-order-block-states-axes-together.md`](decisions/0019-section-order-block-states-axes-together.md)
   — a project's parts read in sections, one plain state per
   block of the diagrams, axes that step together; a step's own mesh and the
@@ -318,15 +339,18 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0020-each-engine-its-own-stages.md`](decisions/0020-each-engine-its-own-stages.md)
   — each engine its own geometry and mesh stages, never shared between
   engines; each engine's meshing job holds its own; amended by 0025: a
-  study's geometries and meshes serve every engine that solves it.
+  study's geometries and meshes serve every engine that solves it; and by
+  0027: the geometry alone does, each engine's meshes its own again.
 - [`decisions/0021-definitions.md`](decisions/0021-definitions.md) —
   definitions in place of parameters: each a typed number with its unit, or
   computed by a function in `definitions.py` reading `defs.<name>`, femkit
-  converting units; no value written as text.
+  converting units; no value written as text; amended by 0027: a field
+  varying in space may be a formula.
 - [`decisions/0022-one-prep-step.md`](decisions/0022-one-prep-step.md) —
   one prep step, `study prep`, from a written study to what its jobs run, as
   the earlier tool's `jobset prep`; one entry for the command line and the
-  page.
+  page; amended by 0027: three jobs, and one prep writing every stage, each
+  taking what it builds on at its launch.
 - [`decisions/0023-react-flow-draws-elk-places.md`](decisions/0023-react-flow-draws-elk-places.md)
   — the page's diagrams: React Flow draws, ELK places them from the graph's
   declared order, in a worker.
@@ -343,7 +367,38 @@ Moving or merging a document is a review, not a file move:
   solve run, in femkit's `postprocess` environment with its project's packages,
   output translators between them where the script needs a standard form;
   every declared output kept as netCDF with its metadata; input writers,
-  folder writing and translators each named once.
+  folder writing and translators each named once; amended by 0027: the
+  recipe names no mesher, each engine's plan realising the mesh, its
+  meshes its own and the geometry shared; no stage before an engine is
+  chosen; and the observe stages ride no solve job.
+- [`decisions/0027-the-translation.md`](decisions/0027-the-translation.md)
+  — the translation: the person's files and the flowchart the calculation's
+  structure, engine-neutral, and its stages, folders and jobs made only when
+  it is consolidated for a chosen engine, by the plan that engine declares —
+  which building blocks realise each conceptual step, merged or split, and
+  how each option maps onto its settings; the mesh recipe an engine-neutral
+  description each engine's plan realises its own way, the hand-over stage
+  withdrawn into it, the block that makes the engine's mesh writing the
+  report that is the one home of each group's regions as the engine names
+  them; one prep writing every stage, a run taking what it builds on
+  at its launch — the newest run, which must be finished, or through the run
+  another share's run read — and recording which run it read; every group
+  name an input uses held to the mesh's before the engine runs, since both
+  engines drop a misspelt one; stages that do not chain, a study's meshing,
+  solves and observing three jobs the person launches, each offered by its
+  stages' states; a value varying in space a field's formula in femkit's
+  small grammar or data over the coordinates; the input writer returning the
+  form of its input, spelling each value femkit hands it converted into the
+  engine's units with its origin, naming groups, which femkit renders and
+  checks against its own list; every job ending with its next step, a
+  launch taking the members whose inputs finished, `--from` and `case
+  show`; every program a stage runs in `programs.toml`; `--engine` one
+  field; `result show` and `result compare`; a solve that did not converge
+  `finished` with a warning; the first standard form, a solve's values at
+  its nodes; accuracy on easy exact benchmarks, not convergence, their
+  tolerances set from measurement, and benchmark projects under the
+  projects root; brought to what was measured on Gmsh 4.15.2, Elmer 26.2
+  and NGSolve 6.2.2606, 2026-11-28.
 - [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
   — environments under conda's management, named `femkit` and
   `femkit-<name>`, their prefix the one conda names so; the recipe decides

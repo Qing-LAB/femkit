@@ -106,7 +106,7 @@ the outside of the slab, and whether `middle` lies between two bodies, can
 only be seen once the geometry is built. It is said for `benchmark`, the
 study that pairs the physics with the slab. `study prep` writes the job that builds the
 geometry (chapter 7); reading the built geometry back for this check is not
-built yet ([plan](../plans/plan.md) § 4, X), so this note stays, and it
+built yet ([plan](../plans/plan.md) § 4, T), so this note stays, and it
 never stops `study prep`.
 
 ## Reading a finding

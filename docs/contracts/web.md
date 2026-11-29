@@ -83,7 +83,7 @@ pipeline, in a run folder, its contract checked before and after
   [`workflow.md`](workflow.md) § 10); what else the page does —
   prepping a study — is an operation, shown as its plan
   first and applied with its plan's digest (§ 9.1). How a decision reaches the
-  study is settled at M5's start (plan § 4, M5), never by femkit writing the
+  study is settled at T's start (plan § 4, T), never by femkit writing the
   person's file. Where a node is drawn is no project data at all (§ 2.2). The
   page holds no state the files do not. The one exception is an upload, which
   writes only into a project's upload area, which nothing reads until an
@@ -110,12 +110,12 @@ pipeline, in a run folder, its contract checked before and after
 | view | shows | acts through |
 |---|---|---|
 | operation | any operation as a form, its plan, its outcome | the routes of § 1 |
-| project graph | the project's parts and their references — the overview, and the detail inside a part ([`models.md`](models.md) § 11.2); findings on each node; with a study chosen, each node's worst match line in an engine (M5) | `project graph`, `project check` |
-| node | the selected part's text as its file holds it — a component's geometry script included — in a plain text editor, beside the help of every key it may hold, and its findings; for an open match line, the decisions and customizations that resolve it ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
+| project graph | the flowchart: the project's parts and their references — the calculation's structure, engine-neutral — the overview, and the detail inside a part ([`models.md`](models.md) § 11.2); findings on each node; never an engine, a stage or a match line ([`workflow.md`](workflow.md) § 1) | `project graph`, `project check` |
+| node | the selected part's text as its file holds it — a component's geometry script included — in a plain text editor, beside the help of every key it may hold, and its findings ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
 | review | `study prep`'s preview — every value, case, stage and job's fit, and, for a solve stage, the match report, each decision, each customization with its hash, the input writer's command ([`models.md`](models.md) § 9.6) | apply with the digest |
 | progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
-| workflow | a study's workflow graph — each case's stages, their typed wires, each stage's state; each job a box around the stages it runs ([`workflow.md`](workflow.md) §§ 3, 9) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
-| stage | the selected stage's kind, its contract — inputs, outputs and their types, its program and check — its folder, its files with the lines that open them, its run's log and the monitor's readings; opening it opens the parts it is made from as text | `study flow`, `job status` |
+| workflow | a study's workflow graph for the engine chosen — each case's stages as that engine's plan composes them, their typed wires, each stage's state, each solve's worst match line in the engine (T); each job a box around the stages it runs ([`workflow.md`](workflow.md) §§ 3, 9) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
+| stage | the selected stage's kind, its contract — inputs, outputs and their types, its program and check — its folder, its files with the lines that open them, its run's log and the monitor's readings; for a solve held back by an open match line, the line and the decisions and customizations that resolve it (T); opening it opens the parts it is made from as text | `study flow`, `job status` |
 | results | the result tables; where each field file is, for ParaView | the result operations |
 | documents | the repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
 
@@ -135,7 +135,7 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 │ conditions   │    materials assigned)   analysis ◀─ observables ◀┘  │ or its script,│
 │ mesh recipes │                                                      │ beside the    │
 │ studies      │  nodes: geometry made?, findings ● and, with a       │ help of each  │
-│ library:     │  study, the worst match line of each in an engine    │ key it may    │
+│ library:     │  study, each group wired through its pairing         │ key it may    │
 │ materials    │                                                      │ hold; findings│
 ├──────────────┴──────────────────────────────────────────────────────┴───────────────┤
 │ findings · cases · progress of the running operation                                │
@@ -143,9 +143,12 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 ```
 
 - **The top bar** chooses the project, the study and the machine its stages
-  are for. A study chosen overlays each node with its worst match line in an
-  engine ([`models.md`](models.md) § 6.2; M5); with none chosen, the
-  graph shows the description alone.
+  are for. A study chosen wires each group through its pairing
+  ([`models.md`](models.md) § 11.2); the Project workspace's canvas is the
+  flowchart — the calculation's structure — and never shows an engine, a
+  stage or a match line, which are the translation's, drawn in Runs for the
+  engine chosen ([`workflow.md`](workflow.md) § 1;
+  [ADR 0027](../decisions/0027-the-translation.md)).
 - **Project** is the palette, the canvas and the inspector:
   - **the palette** lists femkit's project templates and their parts
     (§ 8.3), each shown to copy into a file of the person's. Each entry's
@@ -170,7 +173,8 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     object is a card are the declaration's. **The canvas is a node
     editor**: each node a card — a title bar tinted by its group's colour (a
     part's section; a stage's kind, with a tag naming its case, or "shared by N
-    cases"), its name, then its kind, state badge, engine and tags on one line,
+    cases"), its name, then its kind, state badge, engine — a stage's, in
+    Runs alone — and tags on one line,
     the card widening to hold that line up to its widest (`size.card-wide`)
     and wrapping it only past that — and its slots and nothing else, always
     shown: its own ports, and a row for each object that has a slot, each a
@@ -181,9 +185,11 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     stand on, read again as cards move, an input on the left and an output on
     the right where none is either side. A row's label and its sentence start at its top, a sentence that
     wraps running down inside its own row; a port whose names are no node of
-    the graph — its types no kind of node and nothing a wire carries, a
-    recipe's mesher — is no slot, nothing ever reaching it: each name it
-    holds a tag on the card's kind line, as a stage's engine is; an object
+    the graph — its types no kind of node and nothing a wire carries — is no
+    slot, nothing ever reaching it: each name it holds a tag on the card's
+    kind line, as a stage's engine is; on the flowchart no tag names an
+    engine or a tool — a mesh recipe's card shows the mesh its description
+    asks for, and no mesher, a study's card no engine; an object
     with no slot is read in the inspector, a finding on an object counted on its slot's row or, where it
     has none, on the card's badge. **The project's master list is no card**:
     the part kind the declaration names (`canvas.listed`, the layout's
@@ -287,7 +293,7 @@ flowchart LR
     P --> F{"findings?"}
     F -->|"each fix written in the person's editor"| C
     F -->|"none"| S["a mesh recipe, a study:<br/>study prep → cases, stages, jobs"]
-    S --> X["an engine chosen to solve:<br/>match lines on the nodes"]
+    S --> X["an engine chosen to solve:<br/>Runs draws its plan's stages,<br/>match lines on its solves"]
     X -->|"a decision, a customization"| X
     X --> R["Runs: review"]
     R --> J["review, launch the job;<br/>progress"]
@@ -297,8 +303,10 @@ flowchart LR
 
 The Project workspace, Runs with prep's Preview and Prep, Operations,
 progress and the documents are built; the match overlay waits on
-abilities and the match report (M5); Runs, past the geometries and meshes,
-on the solve's and observe's stages (M6).
+abilities and the match report (T), and goes to the workflow view; Runs,
+past the geometries, on each engine's plan's meshing, conversion, solve,
+translate and observe stages, and no stage before an engine is chosen; each job's
+launch offered by its stages' states once the job before it finished (T).
 
 ### 2.3 The document viewer
 
@@ -331,7 +339,7 @@ on the solve's and observe's stages (M6).
 Three diagrams, one `Graph` each (§ 7.6), drawn by the one graph element;
 their one relation is declared, a stage's `made_from`, never inferred from a
 name or a position. The description and the workflow are built; the
-execution's job boxes come with the execution layer (plan § 4):
+execution's job boxes come with the jobs that run the stages (plan § 4, G, J):
 
 | diagram | where | nodes | ports and wires | boxes | derived by |
 |---|---|---|---|---|---|
@@ -353,10 +361,17 @@ flowchart LR
     IM -->|"stages made anew,<br/>impossible, orphaned"| RW
 ```
 
+- **The flowchart is the structure, the workflow its translation**
+  ([`workflow.md`](workflow.md) § 1): the description diagram draws the
+  person's parts — the conceptual steps, engine-neutral — and no stage,
+  engine, tool or match line; the workflow and execution diagrams draw the
+  stages the chosen engine's plan composes, made only once an engine is
+  chosen.
 - **Selecting relates the views**: selecting a part marks the stages made
-  from it in the workflow — a component, its geometry stages; a recipe, its
-  mesh stages; a study, all of its own — and selecting a stage marks its
-  parts in the description and its job's box.
+  from it in the workflow — a component, its geometry stages; a recipe, the
+  engine's meshing and conversion stages in view; a study, all of its own —
+  and selecting a stage marks its parts in the description and its job's
+  box.
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text; a stage has no text of its own.
 - **Preview and Prep** run `study prep` for the study and machine in view —
@@ -871,20 +886,19 @@ the one graph element:
   `part` names, so a file's text is sent once; `facts` what a person reads of
   it, each a `Fact {label, value, shows}` its operation builds, drawn
   generically — in `project graph`, what the project's files give: a study's
-  cases written and the cases `study prep` makes now, and the engines that
-  can solve it, and a definition's
+  cases written and the cases `study prep` makes now, and a definition's
   value in the unit it declares — a computed one's as its function returned
   it — where one is at hand; what is built for a
   machine — a geometry, a mesh — is a stage's, shown by `study flow`, which
   knows the machine; `made_from`, for a stage, the addresses of the parts and the
-  stages it is made from; `engine`, for a solve stage alone, the engine whose
-  solve it is — never read from its label; none for a geometry or a mesh
-  stage, which is its study's, made for no engine, and none for a study,
-  which names none
-  ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
-  decision 1); the page shows the engine's tag only where it is given, and
-  the command line's table writes what a node's ports name that is no node,
-  `mesher: gmsh`; `environment` and `folder`, for a stage, the
+  stages it is made from; `engine`, for a stage of a kind keyed by the
+  engine — each block its plan composes, and what follows the solve — the
+  engine whose stage it is ([`workflow.md`](workflow.md) § 2.1) — never read
+  from its label; none for a geometry stage, which serves every engine, and
+  none for any part: the description is engine-neutral
+  ([`workflow.md`](workflow.md) § 1); the page shows the engine's tag only
+  where it is given, and the command line's table writes what a node's
+  ports name that is no node; `environment` and `folder`, for a stage, the
   environment its program runs in and its calculation folder's path; `actions` its
   state's next steps.
 - `GraphPort {name, side, accepts, many, names, file, actions}` —
@@ -892,7 +906,7 @@ the one graph element:
   a `ref` annotation ([`core.md`](core.md) § 2) or an artifact type
   ([`workflow.md`](workflow.md) § 2.2): `side` `in`, what it reads or takes,
   or `out`, what it gives — a component's groups, a stage's outputs; for a
-  stage's output, `file`, its path in its newest finished run, and `actions`,
+  stage's output, `file`, its path in its newest run, which must be finished, and `actions`,
   the lines that open it.
 - `Wire {source, source_port, target, target_port, type, address, key, checked}` —
   one reference, or one artifact flowing, of the type both ends declare, in

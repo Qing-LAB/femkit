@@ -113,7 +113,7 @@ its solvers on different meshes, a field mapped between them (Elmer does
 - The manual's chapters on writing each part and on studies follow the
   sections, say what a study is, and teach the formula before the group.
 - Whether adding an observable should prepare a solve again is settled with
-  the translators (plan § 4, M6).
+  the translators (plan § 4, T).
 
 ## Sources
 

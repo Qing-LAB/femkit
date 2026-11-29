@@ -29,5 +29,5 @@ Its modules, each the one home of what it names:
 The stage kinds, artifacts, meshers and hand-overs it reads are the shipped definitions
 (`femkit/definitions/stages.py`, `meshers.py`); the programs a stage runs, `femkit/engines/stages/`.
 `project check` reads no stage: the models domain declares it (models.md § 11.1). Not built yet:
-the solve stage (plan § 4, M6).
+the solve stage (plan § 4, T).
 """

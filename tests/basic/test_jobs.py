@@ -501,7 +501,7 @@ def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(h
     folder's full path, or holds one for another machine's target, which only that machine runs;
     or a launch's does not hold `job status` of its folder and, for a job left in the background,
     the line that stops it; or a cancel's does not hold `job list` — each a field its operation
-    fills, never a step its report makes (jobs.md §§ 1, 5, 5.4; plan § 4, X: "every outcome's next
+    fills, never a step its report makes (jobs.md §§ 1, 5, 5.4; plan § 4, J: "every outcome's next
     steps a field filled from its subject's machine … `job prepare`'s launch by the folder's full
     path, and none for another machine's target")."""
     calc = calculation(tmp_path / "calc", "sleep 30\n")
@@ -713,7 +713,7 @@ def test_the_checks_records_are_found_by_the_document_each_holds_never_by_a_name
     the records are named in two places that can drift: a catalogue whose rows for them are named
     otherwise still runs, launches from and reads such a run as before; or a catalogue holding no
     file for one of those records loads (jobs.md § 5.1: "`checked.json`, written by the check …
-    at the stage programs' documents' schema (`documents.py`, `checked`)"; plan § 4, X: "the
+    at the stage programs' documents' schema (`documents.py`, `checked`)"; plan § 4, J: "the
     check's records `checked` and `outputs` named once")."""
     table = definitions / "jobs" / "files.toml"
     kit.rewrite(table, "[files.checked]", "[files.verdict]")
@@ -1319,7 +1319,7 @@ def test_a_sequence_whose_geometry_failed_for_one_case_makes_the_other_cases_mes
     """Fails if a sequence's walk does not launch each part in turn inside its job, in femkit's
     control environment entered by the record's activation, or a part's member whose shared input
     did not finish is not left out while the others run; or a part's runs ride another job than
-    the sequence's (jobs.md §§ 1.2, 4.2; plan § 4, X's acceptance)."""
+    the sequence's (jobs.md §§ 1.2, 4.2; plan § 4, J's acceptance)."""
     runs_ = tmp_path / "runs"
     for n, command in ((1, "exit 1\n"), (2, "echo g2 > g.txt\n")):
         calculation(runs_ / f"g{n}", command, outputs=["g.txt"], check=["{python}", "check.py"],

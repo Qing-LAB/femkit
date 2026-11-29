@@ -462,6 +462,6 @@ mesh is not known yet (chapter 3, *Curved surfaces*).
 
 Each case's geometry and mesh are made by the jobs `study prep` writes
 (chapter 7). Solving a case in the engine you choose is not built yet
-([plan](../plans/plan.md) § 4, M6); nor is checking a study against what an
-engine can do (§ 4, M5), nor running its observables (§ 4, M6). The cases
+([plan](../plans/plan.md) § 4, T); nor is checking a study against what an
+engine can do, nor running its observables. The cases
 you write today are the ones those steps will run.
