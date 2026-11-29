@@ -146,4 +146,4 @@ input — without losing track of what was solved.
   translators and parsers; nothing in the model, the study, the matching or
   the surfaces changes.
 - The first formulation built end to end is `electrostatics`, proven by its
-  benchmark set, before `maxwell` at a frequency (plan § 4, M6, M9).
+  benchmark set, before `maxwell` at a frequency (plan § 4, T, M9).

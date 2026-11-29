@@ -9,7 +9,7 @@ models (§ 2), materials with their values, tables and models and their checks
 data under a step that supplies no variable, and the conversions of § 6 as
 functions, and the first importer (§ 7). Not built: a case taking a dataset at
 a variable's value (§ 6; plan § 4, M9); a property's name in an engine's
-input (§ 8; plan § 4, M6)
+input (§ 8; plan § 4, T)
 **Authority:** the property list and its names in each engine and source;
 the variables a dataset may vary with; dispersion models; the material format;
 the global library and a project's own, and how a material is found; the
@@ -255,7 +255,7 @@ johnson = "Room temperature"
   — the project, the library, or nowhere — the dataset and its source:
   `gold_left ← gold (GLOBAL/metals/gold), dataset johnson — P. B. Johnson and R. W. Christy, …`;
   the page beside each assignment (plan § 4, G), and every run's log and
-  every result, the same (plan § 4, M6).
+  every result, the same (plan § 4, T).
 - **A moved project** — zipped and unpacked under another root — finds its
   `GLOBAL/` materials in that root's library; one missing there is a finding
   naming it.
@@ -402,8 +402,9 @@ a root that has none is refused, saying that the next `project new` makes it
 
 An engine's input writer ([`models.md`](models.md) § 9.1) writes each
 property of a case under the property list's name for its engine, which
-reaches it with the engine chosen to solve, `study prep --engine` — the documents that cross into the
-environment carry the names for that engine — never from a material file or
+reaches it with the engine chosen to solve, `study prep --engine` — the form
+its input writer is handed carries the names for that engine
+([`models.md`](models.md) § 9.1) — never from a material file or
 a library. An engine
 with no name of its own for a property — NGSolve, whose script femkit writes —
 uses femkit's name.

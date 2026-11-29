@@ -15,5 +15,5 @@ pass-through, the mesh's check, the `gmsh` environment's check — are `femkit/e
 each engine's hand-over its engine package's (framework.md § 1). The kinds of place a group may be
 are `femkit/data/geometry/kinds.toml`, read by `femkit/definitions/places.py`, since the catalogue
 that loads them sits below this package. Writing and running the stages from a study is the
-workflow's (workflow.md; plan § 4, X).
+workflow's (workflow.md; plan § 4, T and J).
 """

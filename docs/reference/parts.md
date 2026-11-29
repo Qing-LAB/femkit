@@ -257,7 +257,7 @@ One observable (models.md § 5.2): its function, what it takes, and what it give
 
 ## Takes
 
-What an observable's function takes of a case beside its solve's run (models.md § 5.2) — the one statement of what it uses; the standard forms an output translator gives join with M6.
+What an observable's function takes of a case beside its solve's run (models.md § 5.2) — the one statement of what it uses; the standard forms an output translator gives join with T.
 
 | key | type | default | meaning |
 |---|---|---|---|

@@ -7,9 +7,14 @@
 decision 1 of [ADR 0013](0013-geometry-scripts.md) for a script that declares
 its own mesh (decision 3); amended by
 [ADR 0020](0020-each-engine-its-own-stages.md): each engine its own stages;
-being built in plan § 4, X and G. Decision 4's translation is folder
+what is left of it in plan § 4, T, J and G. Decision 4's translation is folder
 writing since [ADR 0025](0025-one-engine-per-study-observables-after.md)
-(decision 10), "translator" naming an output translator alone
+(decision 10), "translator" naming an output translator alone. Decision 2
+sharpened by [ADR 0027](0027-the-translation.md) (the two layers, the
+person's, 2026-11-28): the description is the calculation's structure,
+engine-neutral, showing no engine-specific instance; the workflow and the
+execution are its translation, made only when the study is consolidated
+for a chosen engine by that engine's plan, and drawn in their own views
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) owns the stages, the workflow graph
@@ -114,5 +119,6 @@ The person, 2026-11-25:
   document (§ 7.6); the Runs workspace draws the workflow graph; a node opens
   the text editor. The save, `project save`, writes through the door and is
   declared in `workflow`, whose impact (`workflow.md` § 10) is its plan.
-- The plan: X builds the workflow layer and the execution; G, the page's
-  views of them and the editor.
+- The plan: T builds what is left of the workflow layer, every stage folder
+  per engine, and J what is left of the execution; G, the page's views of
+  them and the editor.

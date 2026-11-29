@@ -18,7 +18,7 @@ right, turns each study into calculations, and makes each calculation's
 geometry and mesh. No file names a solver: you choose the one that solves a
 study when you prep it, and may choose another later. Solving the
 calculations, and computing your observables from them, is not built yet
-([plan](../plans/plan.md) § 4, M6).
+([plan](../plans/plan.md) § 4, T).
 
 ```mermaid
 flowchart LR
@@ -57,7 +57,7 @@ The dashed steps are not built yet.
    from refractiveindex.info.
 7. [Geometries and meshes](7-geometries-and-meshes.md) — the stages each case
    needs before it is solved, `study prep` and `study flow`, each study's own
-   copies, shared by every engine, and the job that makes them.
+   copies for the engine chosen, and the job that makes them.
 
 ## How to read the examples
 

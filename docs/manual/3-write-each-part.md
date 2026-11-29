@@ -878,7 +878,7 @@ flowchart LR
   outside has none. It needs a recipe whose mesher is NGSolve's own, Netgen,
   which meshes your geometry in the `ngsolve` environment, NGSolve curving
   that mesh when it solves. Netgen's mesher is not built yet
-  ([plan](../plans/plan.md) § 4, X; the reasons:
+  ([plan](../plans/plan.md) § 4, T; the reasons:
   [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)), and
   whether Elmer can take Netgen's mesh is not known yet; until then only
   Elmer takes an `order = 2` recipe's mesh, and choosing NGSolve for it is

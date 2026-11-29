@@ -78,7 +78,7 @@ class EnvInstall:
 | `result` | a `Result` subclass (§ 2.3) |
 | its effect | read from its verb, never stated again — `reads`: one function `(req, ctx) -> result`, which writes nothing but what any reader of a run writes through the run door — a job's word, and an ended job's address removed ([`core.md`](core.md) § 5; [`jobs.md`](jobs.md) §§ 5.1, 5.4); `changes` or `removes`: a class with `plan` and `apply` (§ 3) |
 | `subject` | for a changing operation: the lock subjects it holds while applying (core.md § 5), from the request; or `"plan"` when they depend on what the plan observes — the plan names them (`serve start`: a login node listens on a socket unless asked otherwise, [`web.md`](web.md) § 4) |
-| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4). The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (being built with that operation, plan § 4, X) |
+| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4). The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (not built yet, plan § 4, G) |
 | docstring | the command's help and the route's description |
 
 The name is unique: a second `Verb` of one name with another request is
@@ -168,12 +168,20 @@ class Plan(Model):
 
 1. `plan(req, ctx)` observes state and reads definitions. It writes nothing
    but what any reader of a run writes through the run door (§ 2, `changes`),
-   starts nothing but read-only probes and one declared computation — a
-   project's definitions, run in `model_prep` in its own process with a time
-   limit, writing nothing but femkit's cache, where its result is kept by the
-   SHA-256s it rests on so a second plan reads it there, and never by
-   `observe` ([`models.md`](models.md) § 3;
-   [ADR 0022](../decisions/0022-one-prep-step.md)), and lists every step with its command
+   starts nothing but read-only probes, and runs nothing but two declared
+   pure computations: a project's definitions, run in `model_prep` in its
+   own process with a time limit, writing nothing but femkit's cache, where
+   its result is kept by the SHA-256s it rests on so a second plan reads it
+   there ([`models.md`](models.md) § 3;
+   [ADR 0022](../decisions/0022-one-prep-step.md)); and each engine's input
+   writer, called in femkit's own process — standard-library code of its
+   engine's package, handed a case's facts and returning the form of its
+   input, reading and writing no file — with femkit's renderer of that form
+   and its check of the text against the list of lines it rendered, so the
+   plan holds the solver's input it would write, byte for byte, and its
+   preview shows it ([`models.md`](models.md) § 9.1;
+   [ADR 0027](../decisions/0027-the-translation.md) decision 4). Neither is
+   ever run by `observe`. The plan lists every step with its command
    line. A state that does not allow the action raises `Refused` here
    (core.md § 7, `require`). An operation whose plan rests on facts declares
    `observe(req, ctx)`, the one place they are read: the runner calls it
@@ -250,17 +258,23 @@ choices, and the next step, as every refusal is.
 **A flag is one of femkit's own options, never a calculation's value** (the
 person, 2026-11-25). A request field chooses how femkit acts — which machine
 record, whether to wait, whether to only show, what to display, a setting of
-femkit's own at install, which party solves — and is generic and justified
-where it is declared. What a calculation is — its resources, its mesher, a
-recipe's value, a definition — is stated in the person's files and scripts,
+femkit's own at install, which party solves, which earlier run a launch
+reads (`job launch --from`, [`jobs.md`](jobs.md) § 2) — and is generic and justified
+where it is declared. What a calculation is — its resources, a recipe's
+description of its mesh, a definition — is stated in the person's files and scripts,
 never set, overridden or tuned by an option, so no command writes into them
 behind the person's own editing. One option chooses which party solves,
-the person's own decision (2026-11-27): `study prep --engine`, the engine
-that solves a study, which no file names — a choice of party, switched at
-any time, never a value of the calculation, which every engine solves the
-same ([`workflow.md`](workflow.md) § 7;
+the person's own decision (2026-11-27): `--engine`, the engine that solves a
+study, which no file names — a choice of party, switched at any time, never
+a value of the calculation, which every engine solves the same
+([`workflow.md`](workflow.md) § 7;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
-decision 1).
+decision 1) — one request field, `models.requests.engine`, taken by every
+command that names who solves, as every command naming a machine record
+takes `jobs.requests.target`, each command declaring with that field
+whether it is required or its absence means no engine is chosen
+([`models.md`](models.md) § 11.1;
+[ADR 0027](../decisions/0027-the-translation.md) decision 14).
 
 ### 4.1 From request fields to options
 
@@ -298,7 +312,7 @@ decision 1).
 | option | on | meaning |
 |---|---|---|
 | `--json` | all | print exactly one JSON document on stdout: the result (for a changing operation, its outcome, even when there was nothing to do), or for `--dry-run` the plan, or for a refusal `{"refused": …, "code": …, "subject": …, "message": …, "next": […], "issues": […]}`, or for a defect `{"defect": …, "message": …, "log": …}` (core.md § 9) — the traceback goes to stderr |
-| `--dry-run` | changing | print the plan and stop; never asks, writes nothing but what any reader of a run writes through the run door (§ 2), and starts nothing but the plan's read-only probes and its declared computation (§ 3) |
+| `--dry-run` | changing | print the plan and stop; never asks, writes nothing but what any reader of a run writes through the run door (§ 2), and starts nothing but the plan's read-only probes and runs nothing but its declared pure computations (§ 3) |
 | `--yes`, `-y` | changing | consent given in advance |
 
 Consent: with a non-empty plan and no `--yes`, the CLI first asks the plan's
@@ -420,6 +434,13 @@ lower layer what lies above it, so no lower layer imports a package above it:
   projects root declare — the `packages` of the one module of `PARTS` that
   registers it, two or none a defect — by `envs.state.provide`
   ([`definitions.md`](definitions.md) § 4.7);
+- it hands the jobs domain each maker's next steps — the one function of
+  the operation that writes launch folders, `study prep`'s and `formulation
+  verify`'s, each registered by its domain — by `jobs.makers.provide`,
+  keyed by the operation a launch folder's `maker.json` names, so `job
+  launch`, `job status` and a `done` launch folder end with them and the
+  jobs domain imports no maker ([`jobs.md`](jobs.md) § 1.1; not built,
+  plan § 4, T);
 - it hands the server what it loads before it starts (`femkit/server/startup.py`)
   — the project layout, then the page's declaration against the operations it
   collected

@@ -4,7 +4,7 @@
 
 **Status:** current; the formulation is declared
 (`femkit/data/formulations/electrostatics.toml`), and no benchmark has been
-solved yet ([`../plans/plan.md`](../plans/plan.md) § 4, M6)
+solved yet ([`../plans/plan.md`](../plans/plan.md) § 4, T)
 
 **Authority:** the `electrostatics` formulation's terms, equation, conditions,
 dimensional meanings and derived quantities; how each is stated in a model is
@@ -145,9 +145,21 @@ that the error it guards against would show: $\phi=x$ on a square, say, is
 reproduced exactly by first-order elements whatever $\epsilon_r$ is taken to
 be, and proves nothing about materials. The formulation lists each
 (`femkit/data/formulations/electrostatics.toml`, `[benchmarks]`) with its
-project — a study per engine and the observables part that reads them — and
-its reference values; manufactured solutions follow with
-the expression language ([`../plans/plan.md`](../plans/plan.md) § 4, M6).
+project — its one study, which every engine solves, and the observables
+part that reads it — and its reference values. Each is an easy problem
+whose exact answer is known, solved on one stated, reasonable mesh, and
+what it shows is **accuracy**: each engine's result within the benchmark's
+tolerance of the exact answer, the tolerance's basis stated in its section
+— the solver's rounding where the elements hold the exact solution, the
+discretization's error on the stated mesh where they do not. No benchmark
+measures a convergence rate: that is the engine's work, and a convergence
+study, mesh sizes on a study's axis, the person's
+([`../contracts/models.md`](../contracts/models.md) § 4.3). An easy
+problem whose source and boundary values are each a field's formula
+([`../contracts/core.md`](../contracts/core.md) § 11.1), and the same
+problem with its field given as data, held within a tolerance that includes
+the interpolation's error, follow with T
+([`../plans/plan.md`](../plans/plan.md) § 4, T).
 
 ### 9.1 `two_material`: a layered capacitor
 

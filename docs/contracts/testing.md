@@ -40,15 +40,15 @@ its progress log, its one-run-per-tier-run lock and the states it reports
   yet: a tiny environment from a test definition in `tests/field/data/`,
   walked through its states (`absent → ready`, a changed definition →
   `outdated`, an interrupted install → `incomplete` → resumed); a small job
-  run through `run.sh` (X); on a cluster, asking the scheduler without
+  run through `run.sh` (J); on a cluster, asking the scheduler without
   submitting (`job launch --check`, M4).
 - **Engine** runs `env validate` on installed engines and one real calculation
   per engine through `job launch`, checked against analytic or published
   values; and femkit's own programs that run inside an environment — the
-  geometry stage's check, Gmsh's meshing, each engine's hand-over
+  geometry stage's check, Gmsh's meshing, each engine's mesh converter
   ([`geometry.md`](geometry.md) §§ 5, 7, 8) — on the templates' geometries
   and on shapes whose measures are known exactly. It spends the machine's
-  cores and runs on the person's word. Being built with jobs (plan § 4, X):
+  cores and runs on the person's word. Being built with the translation (plan § 4, T):
   `tests/engine/`.
 
 A tier passes before the next is worth running.
@@ -164,7 +164,8 @@ it ends, and a difference fails the run, naming what changed:
 - **Retired with its design.** When a design is replaced, its tests are deleted
   and new ones are written from the new contract.
 - **Science is protected.** A test asserting a physical result — an analytic
-  benchmark, a convergence order, a tolerance with a stated source — stays; its
+  benchmark's exact answer held within its accuracy tolerance, a tolerance
+  with a stated source — stays; its
   design may change, its existence may not.
 - **Every failure is real.** A red test is diagnosed against its contract and
   fixed in the code or the test; none is skipped, filtered out or called flaky.

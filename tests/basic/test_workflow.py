@@ -171,7 +171,7 @@ def test_a_meshes_size_sweep_makes_one_geometry_and_a_mesh_for_each_size_the_stu
     states, wired from the geometry's output of the type that mesher reads; or a case is not a box
     around its stages; or a stage's `made_from` is not the parts and the stage it is made from; or
     two studies alike share a stage, each study's
-    stages its own, in its own folder (workflow.md §§ 3, 4; plan § 4, X acceptance: "of one it does
+    stages its own, in its own folder (workflow.md §§ 3, 4; plan § 4, T acceptance: "of one it does
     not read one in all")."""
     result = flow()
     stages = by_kind(result)
@@ -243,7 +243,7 @@ def test_a_stage_and_a_part_of_one_kinds_name_are_told_apart_by_their_family(lap
 def test_a_sweep_of_a_parameter_the_script_reads_makes_a_geometry_for_each_value(laplace, here):
     """Fails if a sweep of a parameter the component's script reads makes fewer geometries than
     values — the geometry stage is named by what it is made from, the value of each input its
-    contract declares among it (workflow.md § 4; plan § 4, X acceptance: "a sweep of
+    contract declares among it (workflow.md § 4; plan § 4, T acceptance: "a sweep of
     a parameter the script reads making one geometry and one mesh per value")."""
     sweep_side(laplace)
     stages = by_kind(flow())

@@ -65,7 +65,14 @@ projects root. It holds:
 - `materials/` — the person's global material library, named with the
   `GLOBAL/` prefix ([`materials.md`](materials.md) § 4): the folder of the one
   part kind the layout declares with a library (§ 4), which holds no project;
-- one folder per project, perhaps inside the person's grouping folders.
+- one folder per project, perhaps inside the person's grouping folders —
+  among them, with T, the benchmark projects `formulation verify` writes,
+  `benchmarks/<formulation>/<benchmark>`, each a copy of the template a
+  formulation's benchmark names, named and read as any project is, so the
+  person opens, checks and launches it as their own, its `.femkit/` holding
+  femkit's record of what was copied, `copied.json`, so a second verify
+  never overwrites a file the person changed
+  ([`models.md`](models.md) § 6.3; plan § 4, T).
 
 - **The first project makes the root.** `paths.projects` may name a folder
   that does not exist yet — `config init` asks for it
@@ -104,11 +111,17 @@ projects root. It holds:
 ├── observables/<o>/                one observables part, reading studies' solutions
 │   ├── observables.toml            the studies it reads, each observable
 │   └── observe.py                  the functions that compute its observables
-├── analyses/<analysis>.toml        comparisons, convergence, spectra, exports, from studies' results
+├── translators/<t>/                one output translator of the person's own (T)
+│   ├── translator.toml             what it takes, what it gives
+│   └── translate.py                its script
+├── analyses/<analysis>.toml        comparisons, spectra, exports, from studies' results
+├── data/                           netCDF files of data a field varying in space takes (T)
 ├── custom/                         customization files
 ├── cases/<study>/<case id>/case.json  one resolved case of a study
 ├── computed/<study>/definitions.nc  a study's computed definitions' values, kept
-├── runs/                           the stages — geometry, mesh, solve, translate, observe — in calculation folders, and their jobs
+├── computed/<study>/decisions.json  femkit's record of each decision's ability digest and engine version (T)
+├── computed/<study>/held_back.json  femkit's record of each stage prep held back, and why (T)
+├── runs/                           the stages — geometry, and for each engine chosen its plan's mesh, convert and solve, then translate, observe — in calculation folders, and their jobs
 ├── results/<analysis>/             what an analysis produces
 └── .femkit/                        uploads, the page's view file
 ```
@@ -126,13 +139,17 @@ projects root. It holds:
 | `studies/<s>.toml` | one study ([`models.md`](models.md) § 5) | the person | yes |
 | `observables/<o>/observables.toml` | one observables part: the studies it reads, and each observable — its function, what it takes, its type and unit ([`models.md`](models.md) § 5.2) | the person | yes |
 | `observables/<o>/observe.py` | the part's script: a function per observable ([`models.md`](models.md) § 5.2) | the person | yes |
+| `translators/<t>/` | one output translator of the person's own: `translator.toml` — what it takes and the standard form it gives — and `translate.py`, its script, run in `postprocess` with the project's packages, as `observe.py` is ([`workflow.md`](workflow.md) § 2.4); not built (plan § 4, T) | the person | yes |
 | `analyses/<a>.toml` | one analysis ([`models.md`](models.md) § 10.2) | the person | yes |
+| `data/` | netCDF files the person brings, each an array over the coordinates a field varying in space cites by its path from this folder and its SHA-256 ([`models.md`](models.md) § 3); a folder that holds no part, declared in the layout with its writer, the person; not built (plan § 4, T) | the person | yes |
 | `custom/` | customization files ([`models.md`](models.md) § 8) | the person | yes |
 | `cases/<study>/<id>/case.json` | one resolved case of its study ([`models.md`](models.md) § 5.3) | `study prep` | yes |
 | `computed/<study>/definitions.nc` | a study's computed definitions' values, an entry per distinct set of constants, with the SHA-256s that keep them in sync; a folder that holds no part, declared in the layout with its `holds` ([`models.md`](models.md) § 3) | `study prep` | yes |
-| `runs/<study>/` | each stage's calculation folder, `<kind>/<id>/` — `geometry/`, `mesh/`, later `solve/`, `translate/` and `observe/` — with its request, `stage.json`, run script and runs ([`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) § 1); in `launch/`, the launch folders of the batches and sequences that run them, each its request, header, walk, launch record and log ([`jobs.md`](jobs.md) § 1.2; their names, [`workflow.md`](workflow.md) § 7) | the jobs domain's commands, in each folder the door forms ([`framework.md`](framework.md) § 1, rule 2), and a run's script what is inside its `run-NNN/` ([`jobs.md`](jobs.md) §§ 1–5) | yes |
+| `computed/<study>/decisions.json` | for each decision of the study's `[solve.<engine>]` as written, the ability's digest and the engine's version it answered, kept when a prep first used it, so a decision goes stale when either changes and the person is never asked for a digest ([`models.md`](models.md) § 7); not built (plan § 4, T) | `study prep` | yes |
+| `computed/<study>/held_back.json` | each stage `study prep` held back, by its ID, with the finding that holds it — its code, subject, message and steps — so `study flow` and `case list` read why without running an input writer ([`workflow.md`](workflow.md) § 6); not built (plan § 4, T) | `study prep` | yes |
+| `runs/<study>/` | each stage's calculation folder, `<kind>/<id>/` — `geometry/`, `mesh/`, later `convert/`, `solve/`, `translate/` and `observe/`, every one but the geometry an engine's, made once a study is prepped for it — with its request, `stage.json`, run script and runs ([`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) § 1); in `launch/`, the launch folders of the batches and sequences that run them, each its request, header, walk, launch record and log ([`jobs.md`](jobs.md) § 1.2; their names, [`workflow.md`](workflow.md) § 7) | the jobs domain's commands, in each folder the door forms ([`framework.md`](framework.md) § 1, rule 2), and a run's script what is inside its `run-NNN/` ([`jobs.md`](jobs.md) §§ 1–5) | yes |
 | `results/<a>/` | an analysis's products | the analysis | yes |
-| `.femkit/` | uploads — no project data | femkit | never: local |
+| `.femkit/` | uploads, the page's view file and, in a benchmark project, femkit's record of what `formulation verify` copied ([`models.md`](models.md) § 6.3) — no project data | femkit | never: local |
 
 - **Only data, facts and design are the project's protected data.** Where the
   page draws a node is not: a position says nothing of what connects to what,
@@ -162,8 +179,16 @@ projects root. It holds:
 | analysis | `analyses/<a>.toml` | studies and their results |
 | material | `materials/<m>/material.toml` | nothing |
 
-The person's own output translators join as a part kind with M6
-([`workflow.md`](workflow.md) § 2.4; plan § 4, M6).
+The person's own output translators join as a part kind with T, `translator`,
+`translators/<t>/translator.toml` beside its `translate.py`, citing nothing
+but the artifact types it takes and gives — ranked after the studies and
+before the observables parts that read what it gives, in the Results section
+— and naming no environment: its script runs in `postprocess`, with the
+project's packages, as `observe.py` does, since a part names no environment;
+`project check` refuses two chains of translators reaching one standard
+form from one artifact type, the project's own with femkit's, at the later
+translator's `gives` ([`workflow.md`](workflow.md) § 2.4;
+[ADR 0027](../decisions/0027-the-translation.md) decision 15; plan § 4, T).
 
 - **Groups are the joint.** A component's contract promises named groups
   ([`geometry.md`](geometry.md) § 3); a physics and a mesh recipe name
@@ -268,7 +293,8 @@ holds = { stage = "{study}/{kind}/{id}", launch = "{study}/launch/{name}" }
 ```
 
 - **A folder that holds no part** is femkit's or a run's — `cases/`, `runs/`,
-  `results/`, `.femkit/` — or the person's own, `custom/`: its files are never
+  `results/`, `.femkit/` — or the person's own, `custom/` and, with T,
+  `data/`: its files are never
   read as parts, and none is a stray finding; each declares its writer.
 - **What the door forms inside such a folder** is declared there, `holds`:
   each form by its name, its path from the folder, each step it is formed from
@@ -283,6 +309,12 @@ holds = { stage = "{study}/{kind}/{id}", launch = "{study}/launch/{name}" }
   ([`web.md`](web.md) § 8.6) — is the one `listed` names; the framework names
   no part kind, and a package finds the kind its own schema is by the schema's
   key (`Layout.kind_of`).
+- **A part kind that reads another's parts** declares the relation,
+  `reads`: the kind it reads and the field of its file that names them —
+  the observables kind, `reads = { kind = "study", field = "studies" }` — so
+  which parts read a study is one declaration, which a stage kind's `per =
+  "reader"` counts by ([`workflow.md`](workflow.md) § 2.1) and no code
+  names the observables kind for; not built (plan § 4, T).
 - **A library.** A part kind declared with `library` has a global library at
   the projects root, in a folder of its kind's name (§ 1): the root's search
   for projects passes it by, and only a name of that kind may open with
@@ -428,7 +460,7 @@ finding then.
   check is handed a `Checking` — the project as opened, the definitions its
   rules read (the unit table, the formulations, the property list, the
   variables and dispersion models, the step kinds, the kinds of place, the
-  engines `study prep --engine` may name, the stage kinds, the meshers and the hand-overs) and the definitions
+  engines `study prep --engine` may name, which a study's `[solve.<engine>]` names, and the stage kinds) and the definitions
   resolved once
   ([`models.md`](models.md) § 3) — and makes each finding with
   `Checking.issue(part, *keys, code=…, message=…, right=…, choices=…)`, at
@@ -554,9 +586,14 @@ finding then.
   examples, its formulations' benchmarks ([`models.md`](models.md) § 2) and its
   tests' projects; nothing else holds a project. Each passes `project check` in
   a test, and the comment above each key is that key's help as its schema
-  states it, held so by a test. The first two are `laplace_square` and
-  `two_material`; `schema check` holds each a project named by one step of
-  the name rule.
+  states it, held so by a test. They are `laplace_square`;
+  `two_material`; and, with T, `charged_square` — the Laplace square with a
+  smooth charge through it, whose exact potential is known, in three
+  studies: its charge a field's formula, `formula`, and the same charge as
+  data, a definition's array, `array`, and a netCDF file of its `data/`,
+  `file` — `electrostatics`' benchmarks of a field's formula and of data
+  ([`models.md`](models.md) § 4.3). `schema check` holds each a project
+  named by one step of the name rule.
   - **The tests start from them.** A test that needs a project copies a
     template with `project new`, then changes its copy; the protected
     two-material test computes its reference values from the template's own

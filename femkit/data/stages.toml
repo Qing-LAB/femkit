@@ -7,7 +7,7 @@
 # the file it names. `{python}` is the environment's own python; `{checked}` and `{outputs}` are
 # the run's records the check writes — its verdict and, when passed, each output's SHA-256; every
 # other placeholder names one of the stage's own files, and `{name?}` one it is handed only when
-# asked. A kind declared before its stages are made — the observe kind, until the solve's (M6) —
+# asked. A kind declared before its stages are made — the observe kind, until the solve's (T) —
 # states where it runs and what it brings, and nothing it reads, writes or runs. The solve stage
 # joins with each engine's input writer.
 
@@ -52,7 +52,7 @@ one_process = true
 # Each observables part's script computes its observables from a case's finished solve, in
 # femkit's `postprocess` environment, which the part names not (models.md § 5.2): declared here so
 # that environment has one home — what `observe.py` may import is what it provides. What it reads,
-# writes and runs, and the job it rides, come with the solve (M6).
+# writes and runs comes with the solve (T); the job it rides, with J.
 [kinds.observe]
 description = "an observables part's script computes each case's observables from its finished solve"
 environment = "postprocess"

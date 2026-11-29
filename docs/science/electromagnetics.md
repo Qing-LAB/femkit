@@ -42,12 +42,20 @@ wavelength range; a bare constant called “gold” is not acceptable.
 
 The bowtie validation ladder will separate:
 
-1. analytic field and boundary-condition benchmarks;
+1. analytic field and boundary-condition benchmarks — easy problems whose
+   exact answer is known, each engine's accuracy held to it within a stated
+   tolerance, and the two engines' consistency shown, before any physical
+   study ([`../contracts/models.md`](../contracts/models.md) § 4.3);
 2. domain/PML convergence — PML stays off until its formulation and a
    reflection benchmark are documented and tested;
 3. gap-mesh and polynomial-order convergence;
 4. geometry-length convergence and mode-pattern stability;
 5. physical studies of water and effective tunneling conductivity.
+
+Rungs 2 to 4 are the person's own numerical studies — sizes, padding and
+lengths on a study's axes, judged in their own scripts on the reported
+quantities below; femkit runs them as any study, and predicts, fits and
+manages no convergence rate.
 
 ### Adaptive meshes: what a converged result requires
 

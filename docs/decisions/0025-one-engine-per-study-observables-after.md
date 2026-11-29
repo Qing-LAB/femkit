@@ -10,7 +10,7 @@ decision 9 withdrawn, as the person settled them later that day: a study
 names no engine, the engine is chosen when the study is solved, and no
 study is built on another. Built: a study naming no engine, `study prep
 --engine`, the mesh recipe's mesher, the observables part and the order;
-the solve, observe and translate stages with M6; studies feeding studies
+the solve, observe and translate stages with T; studies feeding studies
 after M9.
 It amends [ADR 0002](0002-paraview-visualization-boundary.md) (decisions
 4–5 and 8: a case's reductions are the person's functions, and femkit reads
@@ -26,7 +26,18 @@ rank of an observable set and its last consequence (decision 4);
 [ADR 0020](0020-each-engine-its-own-stages.md) decision 1 (decision 1);
 [ADR 0021](0021-definitions.md) decisions 1 and 6 (decision 6), 2 (decision
 5) and 7's list of what `definitions.py` may import (decision 5); and
-[ADR 0022](0022-one-prep-step.md) decisions 2, 4 and 10 (decision 1)
+[ADR 0022](0022-one-prep-step.md) decisions 2, 4 and 10 (decision 1).
+Amended by [ADR 0027](0027-the-translation.md): decision 1's list of each
+step's environment gains the mesh's hand-over, a step of its own in the
+engine's environment, so the hand-over and the solve are the engine's
+(decision 1 there); and decision 4's stage, which "rides that solve's job
+after the solve", no longer does — stages do not chain, and the person
+launches a study's observe job once its solves have run (decision 2 there);
+decision 4's typed artifact of the whole run is the solve's declared files,
+each by its hash, read in its newest finished run at launch (decisions 5
+and 9 there); and decision 7's environment of a translator the person
+writes is `postprocess`, with the project's packages, as `observe.py`'s is
+(decision 15 there)
 
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)
@@ -143,7 +154,7 @@ withdrawn.
    point, written for two engines' studies, goes with them. At a geometry
    order above 1 NGSolve wants Netgen's mesh, which Elmer cannot take
    today; whether a hand-over gives Elmer Netgen's mesh is not measured
-   (plan § 4, M6, M9).
+   (plan § 4, T, M9).
 4. **Observables come after the study.** An observables part names the
    studies it reads — any whose components promise the groups it takes: a
    convergence study and a sweep alike. A study names no observables. The
@@ -220,12 +231,12 @@ withdrawn.
    writes it, the person's own a part kind of the project, stating no program
    of its own. Each runs in the environment declared for it; which one the
    standard translators need — an NGSolve solution is read only in
-   `ngsolve` — is measured and settled with M6. Each runs as a stage per
+   `ngsolve` — is measured and settled with T. Each runs as a stage per
    case, between the solve and the observe stage, drawn as every stage is.
    An observables part's `takes` may name a standard form; before anything
    runs, femkit checks that each engine's output reaches it through
    the translators, so through translators one script serves every
-   engine's solves. Built with M6.
+   engine's solves. Built with T.
 8. **The solution is the engine's and the script's.** A function is handed
    `case`: the location of the case's finished solve run, the definitions
    and groups its `takes` names — each group with its place and the engine's
@@ -316,7 +327,7 @@ withdrawn.
   one study, which every engine solves; the templates, the manual and the
   reference pages change with them. `study prep --engine` chooses the
   engine; which engines `formulation verify` solves a benchmark in is
-  settled with M6.
+  settled with T.
 - **Environments**: `postprocess` joins the tool environments — numpy,
   scipy, matplotlib, netCDF4, xarray and meshio — and it and `model_prep`,
   which gains xarray for the one writer, are installed by default; a project
@@ -340,7 +351,7 @@ withdrawn.
   rank: what a part is made from comes before it); the graph's wire runs
   study → observables by the data itself, and the page's turned wire
   (`canvas.produces`) is withdrawn.
-- **Workflow**: an observe stage after each case's solve (M6), its
+- **Workflow**: an observe stage after each case's solve (T), its
   identity `workflow.md` § 4's, its input the solve's run as a typed
   artifact; `run reduce` becomes that stage. A study's solves in one engine
   are one job, as its meshing is (ADR 0016 decision 4). A study's
@@ -349,7 +360,7 @@ withdrawn.
   files it brings; a geometry or a mesh stage holds nothing of an engine and
   serves every engine, and a solve stage, and each stage after it, is keyed
   by the engine that solves.
-- **Translate stages** (M6): the `translate` kind, the standard translators
+- **Translate stages** (T): the `translate` kind, the standard translators
   in `femkit/data/translators/` and the person's own as a part kind, each
   engine's declaration of what its solve writes, `takes.forms`.
 - **Names**: the engines' input writers, and folder writing —
@@ -357,5 +368,5 @@ withdrawn.
 - **Built now**: the study's `[solve]` and `[meshing]`, naming no engine,
   `study prep --engine` and the engines that can solve a study, the recipe's
   `mesher`, the observables part naming its studies, the order and the
-  graph. **With M6**: the translate and observe stages, the script
+  graph. **With T**: the translate and observe stages, the script
   run, the results. **After M9**: studies feeding studies.

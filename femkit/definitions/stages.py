@@ -12,7 +12,7 @@ check as argument lists in the core's one grammar (core.md § 2.1); the part who
 stage of it gets in its folder (`brings`) — the component, its script among them, which its
 program runs — or none; the batch a meshing job holds its stages in; and whether it runs as one
 process. A kind declared before its stages are made (`made`) — the observe kind, until the solve's
-(M6) — states where it runs and what it brings alone: the one home of the environment its part's
+(T) — states where it runs and what it brings alone: the one home of the environment its part's
 script runs in, which the check frame reads what that script may import from. Each placeholder names `{python}`, the environment's own (jobs.md § 4, block
 9); a document it is handed (`femkit/engines/stages/documents.py`); one of the two records its
 check writes, `{checked}` and `{outputs}` (jobs.md § 5.1); or one of its files by its role — one

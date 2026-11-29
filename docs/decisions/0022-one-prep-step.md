@@ -6,7 +6,7 @@
 but the page's Preview and Prep (plan § 4, G). It withdraws
 `study expand` and `study mesh` as commands of their own, their work prep's
 steps, and `case prepare` as a command to come, the solve's input a stage
-prep writes (M6); it amends [ADR 0016](0016-every-step-runs-from-a-run-folder.md)
+prep writes (T); it amends [ADR 0016](0016-every-step-runs-from-a-run-folder.md)
 decision 4 — the per-engine sequence is prep's — and
 [ADR 0021](0021-definitions.md) decisions 5–6 — prep keeps the definitions'
 values, per study. Decisions 2's stages and jobs per engine, 4's study
@@ -15,7 +15,11 @@ binding no environment and 10's `[environments.<e>.meshing]` amended by
 study names no engine — its geometries and meshes, and its one meshing job
 stated in its `[meshing]`, serve every engine that solves it — and prep
 without an engine makes its cases, geometries and meshes too, the engine
-chosen when the study is solved, `study prep --engine`
+chosen when the study is solved, `study prep --engine`. Decision 2's jobs
+step amended by [ADR 0027](0027-the-translation.md) (decision 6): a
+study's stages ride three jobs declared by stage kind — its meshing, its
+solves, its observing; decision 8 rewritten by it (decision 5) as the person
+settled it, 2026-11-28: one prep writes every stage
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) § 7 owns prep's steps and its
@@ -28,7 +32,7 @@ kept values, [`api.md`](../contracts/api.md) § 3 what a plan may run,
 femkit got a study ready to run in three commands: `study expand` wrote its
 cases, every value resolved; `study mesh` wrote each engine's geometry and
 mesh stages, prepared for a machine, and the jobs that make them; and
-`case prepare` (M6) would write each solve's input. Definitions
+`case prepare` (T) would write each solve's input. Definitions
 ([ADR 0021](0021-definitions.md)) added Python the person writes, whose
 values the cases need, run — the person, 2026-11-25 — "during check and
 expand".
@@ -67,7 +71,7 @@ of this decision, read against that design, found what this one corrects.
       stale, states its activation, names a manager kind femkit has;
    4. **stages** — each engine's stages of every kind the stage kinds
       declare, written and prepared for the machine; the solve kind's input
-      is one of them once its translators are built (M6), never a step or a
+      is one of them once its translators are built (T), never a step or a
       command of its own;
    5. **jobs** — one job per engine, its header and walk, ready to launch.
 3. **Planned whole, then written.** Every step runs in prep's plan, each
@@ -99,11 +103,17 @@ of this decision, read against that design, found what this one corrects.
    prep will make; after it, each stage's state. A stage with no folder reads
    `to_prep`, *needs update*, its next step `study prep` — or *waiting*, while
    a stage it takes from is not made.
-8. **Prep is run again across a stage's inputs**: a stage is placed in a job
-   only behind the stage it takes from, in the job this prep writes for both
-   — a mesh behind its geometry; one whose input another job holds waits, and
-   a later prep places it. The solve kind rides no meshing job, so the person
-   looks at the meshes before a solve, as ADR 0016 decision 4 has it.
+8. **One prep writes every stage** (the person, 2026-11-28, by the earlier
+   tool's rule: no stage's input depends on another stage's run, so every
+   stage is prepared any time — [ADR 0027](0027-the-translation.md)
+   decision 5): a stage takes the files it builds on when its run is
+   launched, from the newest finished run of each stage it takes from, so
+   prep writes and places it whether or not that stage has run. Within one
+   job a stage runs behind the stage it takes from — a mesh behind its
+   geometry; a stage riding another job than the one it takes from is
+   launched by the person once that one finished. The solve kind rides no
+   meshing job, so the person looks at the meshes before a solve, as ADR
+   0016 decision 4 has it.
 9. **Launch sends what prep wrote**: `job launch` of each job prep names.
 10. **The meshing job states its own resources** (the person, 2026-11-26,
     asked whether it should ask the solve's): a study states, per engine,

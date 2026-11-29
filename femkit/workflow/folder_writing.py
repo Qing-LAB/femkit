@@ -27,7 +27,7 @@ handed as the file its stage kind names it (`stages.toml`), the records its chec
 jobs domain names the files holding those documents (`layout.Catalogue.documents`), and what the
 stage is made from is kept as `identity.kept` writes it. A path from one folder to another is the
 jobs domain's (`folders.from_here`). The solve stage's folder joins with each engine's input
-writer (plan § 4, M6).
+writer (plan § 4, T).
 """
 
 from __future__ import annotations

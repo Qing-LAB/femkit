@@ -527,7 +527,7 @@ femkit web build       # build the web page from its sources, with the web envir
 ## What is not built yet
 
 Solving a calculation on a workstation or through a cluster's scheduler, and
-reading the results, are not built yet ([plan](../plans/plan.md) § 4, M4,
-M6). Today femkit installs and proves the solvers; starts and checks your
+reading the results, are not built yet ([plan](../plans/plan.md) § 4, T,
+M4). Today femkit installs and proves the solvers; starts and checks your
 projects; and preps a study — its cases, and the jobs that make each case's
 geometry and mesh: chapters 2 to 7.

@@ -39,7 +39,7 @@ module reads no file, probes nothing and starts nothing.
 | `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `end`, `signal`, a process's `Identity` and `identify`, the one stop grace | 8 |
 | `errors` | `Refusal` and its seven kinds | 9 |
 | `issues` | `Issue` | 10 |
-| `units` | the unit table's schema, `Quantity`, `Units`: one grammar for a quantity, a unit and an expression of named quantities; conversion | 11 |
+| `units` | the unit table's schema, `Quantity`, `Units`: one grammar for a quantity, a unit and an expression of named quantities; conversion; and, beside it, the grammar of a formula of a value varying in space, `Units.formula` (with T) | 11, 11.1 |
 | `text` | how a value, a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block are shown | [`api.md`](api.md) § 4.4 |
 | `markdown` | `headings(text)`: a Markdown document's headings and their link anchors, by GitHub's rule — read by a formulation's section check and the document viewer, so a section named in data and its anchor agree; `plain(text, link)`: a Markdown text as one line of plain text, each link as `link` writes it — an importer's citation ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
 | `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field`, `Table` — every next step an `Action`; and `Verb`, an operation's name with its request model, one per name ([`api.md`](api.md) § 2) | [`web.md`](web.md) § 7 |
@@ -303,7 +303,7 @@ its shape (`schema`): a file written before it stated one reads as its first
 shape, so nothing already made needs making again. The environments'
 records (`manifest.json`, `checks.json`, `summary.json`, `spec.json`) and the
 jobs domain's gain theirs with the environments' unification and the parked
-jobs fixes (plan § 4, X).
+jobs fixes (plan § 4, J).
 
 **A netCDF file of the one store** — a study's kept definitions, a case's
 observables, what an output translator gives ([`models.md`](models.md) § 3)
@@ -313,7 +313,12 @@ netCDF4, without xarray, as one model describes it — its global attributes,
 and each variable's dimensions, attributes and values, each value a plain
 number of its stored type, a complex one by netCDF4's complex convention —
 its `schema` attribute held to its model as a record's `schema` is; one that
-is no netCDF, or states another shape, is there and does not read. Every
+is no netCDF, or states another shape, is there and does not read. A netCDF
+file the person brings as a field's data ([`models.md`](models.md) § 3) is
+read by the same door, by a model whose shape is the CF conventions' alone —
+a variable with its `units`, each of its dimensions a coordinate variable
+with its own — since it states no `schema` of femkit's; it is the one file
+`read_record` reads that femkit did not write (not built, plan § 4, T). Every
 call into the netCDF-C library in the control process holds one
 process-wide lock, `persist.NETCDF_LOCK`, so two threads of one process —
 the web server's, which read there — are never inside it at once: the
@@ -542,7 +547,7 @@ its table in `femkit/data/states/` and its facts and predicates in its domain
 | `server.toml` | a web server | `server/state.py` | [`web.md`](web.md) § 4 |
 | `record.toml` | a record of this machine | `jobs/record.py` | [`jobs.md`](jobs.md) § 9.3 |
 | `run.toml` | a run of a calculation folder, a stage's among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
-| `calculation.toml` | a calculation folder, past its own states its newest run's — today declaring a run's states again, `past` with the parked fixes (plan § 4, X) | `jobs/folders.py` | [`jobs.md`](jobs.md) § 5.5 |
+| `calculation.toml` | a calculation folder, past its own states its newest run's — today declaring a run's states again, `past` with the parked fixes (plan § 4, J) | `jobs/folders.py` | [`jobs.md`](jobs.md) § 5.5 |
 | `stage.toml` | a stage of a case's pipeline, past its own states its calculation folder's | `workflow/state.py` | [`workflow.md`](workflow.md) § 6 |
 
 ```text
@@ -651,7 +656,7 @@ class Machine:                             # observe(facts) -> state — its own
   read the machine's allowed actions; no message writes a remedy by hand.
 - **One machine per subject**: the subject is the thing whose state it is — an
   environment, the server, a part of a project, a calculation folder, a run,
-  a stage — a solve's and an observe's among them, M6.
+  a stage — a solve's and an observe's among them, T.
   A count over subjects — a project's parts, a study's cases — is a summary,
   never a machine.
 - `schema docs` renders each machine into `docs/reference/`, so its contract and
@@ -859,6 +864,9 @@ class Units:
                                                    # unit}`, a plain number, a definition's name from `names`;
                                                    # a text is an error whose right is the table to write
     def convert(self, quantity: Quantity, unit: str) -> Fraction   # its value in that unit
+    def in_base(self, quantity: Quantity, base) -> Fraction        # its value in a set of base units — each base
+                                                   # dimension's unit, as an engine's definition declares them: the one
+                                                   # conversion into an engine's units (§ 11.1)
     def canonical(self, dimension) -> str | None                   # a base dimension's canonical unit: `m`
     def of(self, dimension) -> list[str]                           # every symbol of it, prefixed ones included
     def shown(self, quantity, display=()) -> str                   # a value for a person, in the first unit of
@@ -887,9 +895,10 @@ class UnitError(ValueError)                    # names the text and what in it i
   dimension checked against the field's, named as the field's whole value
   (`"gap"`), never inside a table; a dimensionless field holds a plain number, or
   `{value, unit = "1"}`; a field that names a unit (`display`, a column's
-  unit) holds its text. No quantity is written as a text, no expression
-  anywhere but a function in `definitions.py`; a text where a quantity
-  belongs is a finding saying the table to write. A study's axis states its
+  unit) holds its text. No quantity is written as a text, and no expression
+  but a function in `definitions.py` and, for a field that varies in space
+  and accepts it, a field's formula (§ 11.1); a text where a quantity belongs is a
+  finding saying the table to write. A study's axis states its
   values as plain numbers and its `unit` once. The kinds: `length` (a
   length's dimension — a coordinate is one, since only a geometry script
   writes a bare number, [`geometry.md`](geometry.md) § 3), `any` (any
@@ -906,8 +915,9 @@ class UnitError(ValueError)                    # names the text and what in it i
   table has none.
 - **One grammar** reads a unit — `"F/m"`, `"W/m^2"`, `"C^2/(N m^2)"` — and
   nothing else: unit symbols; `*`, `/` and juxtaposition (`kg m/s^2`), left
-  to right; parentheses; `^` with an integer. No quantity and no expression
-  is read from text.
+  to right; parentheses; `^` with an integer. No quantity is read from text,
+  and no expression but a field's formula, by its own grammar beside this
+  one (§ 11.1).
 - **The table is data**: each base dimension with its canonical unit as
   written; each unit in order, either a base dimension times an exact `factor`
   or `equals`, an expression of units above it, and whether SI prefixes apply
@@ -928,3 +938,101 @@ class UnitError(ValueError)                    # names the text and what in it i
   validator, it is that field's problem (§ 2).
 - A value is shown to a person only by a surface: in a study's display units,
   else in its canonical unit ([`models.md`](models.md) § 5).
+
+### 11.1 A field's formula — a value varying in space
+
+```python
+class Formula                                   # a parsed field's formula: its tree, its dimension, the names it reads
+    tree: tuple                                 # nested (operator, operands…); a leaf a number's exact text,
+                                                #   a coordinate, `pi` or a definition's name
+    dimension: tuple[tuple[str, int], ...]      # as a Quantity's, worked out from its terms
+    reads: frozenset[str]                       # the definitions it names
+def Units.formula(self, text, names, coordinates) -> Formula   # the one reader of a field's formula: `names`
+                                                #   each definition's dimension, `coordinates` the frame's
+def Units.converted(self, formula, base) -> Formula   # a case's formula in an engine's base units: each
+                                                #   definition's value by `in_base`, each angle a function reads
+                                                #   by the one radian conversion; the operators kept
+class FormulaError(UnitError)                   # names the text, the term and what is wrong with it
+```
+
+A field that varies in space, where its formulation declares it accepts one
+([`models.md`](models.md) §§ 3, 4.3), may hold a **field's formula** —
+"a field's formula" everywhere, never a material's dispersion model or a
+chemical formula — `{formula = "rho0 * sin(pi*x/side) * sin(pi*y/side)"}`,
+read by one grammar, here alone, beside the unit grammar — femkit's own,
+small, and never evaluated, by femkit or as Python: it is parsed, its
+dimension checked, and handed on to each engine's input writer, which
+writes it in its engine's own form
+([ADR 0027](../decisions/0027-the-translation.md) decision 3). This section
+is the one home of its rules; [`models.md`](models.md) § 3 points here:
+
+- **Its terms**: numbers, plain and read exactly (`2`, `0.5`, `1e-3`); the
+  coordinates `x`, `y` and, in a 3-D frame, `z`, each a length; `pi`; a
+  definition of the project by its name, with its dimension; `+`, `-`, `*`,
+  `/`, `^`, a leading `-`, and parentheses; and a function of the closed
+  list `femkit/data/units.toml` declares under `[functions]` — each by its
+  name, how many arguments it takes and how a dimension passes through it:
+  `sin`, `cos` and `tan` take a plain number, read as radians, or an angle;
+  `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `exp` and `log` take a
+  plain number and give one; `sqrt` halves each power of its argument's
+  dimension, and `abs` keeps it. Each takes one argument. Precedence: `^` binds tightest and to the right, then a
+  leading `-`, then `*` and `/`, then `+` and `-`, each left to right.
+- **Its dimension is its terms'**: a product's the sum of its factors'
+  powers; a sum's terms of one dimension; `^`'s exponent a plain number, an
+  integer — or a fraction whose powers it divides — where its base has a
+  dimension; a function's argument as its row says. The formula's dimension
+  must be the field's: no quantity in it is written as text, so a constant
+  with a dimension enters by a definition's name, and a sine of a length is
+  refused — `sin(pi*x/side)`, never `sin(pi*x)`. The canonical units hold
+  (§ 11): each coordinate a length in metres, each definition in SI, an
+  angle in degrees — an angle handed to `sin`, `cos` or `tan` turned into
+  radians by the one radian conversion (below), never by the person or an
+  engine.
+- **Refused**, as a `FormulaError` at the field's key naming the term: text
+  outside the grammar; a name that is neither a coordinate of the frame,
+  `pi`, a listed function nor a definition — "did you mean `side`?"
+  (`nearest`, § 2); terms added of different dimensions; a function's
+  argument that is not what its row takes; a dimension other than the
+  field's.
+- **In a case** a field's formula is its tree, each definition it names put
+  in with its exact value at the case's point and its dimension — a
+  `Quantity`, never a bare number ([`models.md`](models.md) § 5.3) — so a
+  formula reading a swept definition is one per case, and a function's
+  argument keeps in the case the dimension it was checked with: `sin`,
+  `cos` and `tan` read a plain number as radians and an angle as an angle,
+  in degrees as every angle is held, in every case alike.
+- **Handed to an engine converted, in one direction.** Before an engine's
+  input writer is handed a case, femkit converts it here, by one function,
+  `Units.in_base`: every value of the case into the base units the engine's
+  definition declares, each definition a formula names among them — so the
+  writer spells what it is handed and converts nothing
+  ([`framework.md`](framework.md) § 1, rule 3). **The one radian
+  conversion**, stated here alone and exact: an angle, held as its exact
+  value in degrees d, enters a formula an engine is handed as the term
+  `d * pi / 180` — `pi` a term each engine spells, so no rounded number
+  stands for it — whether a function reads it or a parameter does.
+  **A formula is handed as its tree**, `Units.converted` putting each
+  definition's value in the engine's units and each angle by that
+  conversion, with its operators and functions kept as the grammar names
+  them; each engine spells them by its **syntax table**, declared in its
+  definition ([`models.md`](models.md) § 6.1) — its spelling of each
+  operator, each function of `[functions]`, `pi`, each coordinate, and the
+  line naming the coordinates a formula reads — through the one speller of
+  a formula, `femkit/engines/form.py`, never code of its own. Measured
+  2026-11-28: Elmer's `Variable Coordinate 1, Coordinate 2` then `Real
+  MATC "…"`, its coordinates `tx(0)` and `tx(1)` and its power `^`;
+  NGSolve's coordinates `x` and `y`. The coordinates are scaled
+  once, in one direction: the engine's mesh is in the component's frame
+  unit, and the one factor from that unit to the engine's length unit is
+  handed as a converted value, which the input writer spells as its engine
+  reads a mesh's scale, so the engine reads its mesh, and every coordinate
+  a formula names, in its own length unit; nothing is scaled back
+  ([`models.md`](models.md) § 9.1). Not built (plan § 4, T).
+
+**Data** — an array over the coordinates — is no text and no grammar's: a
+definition returning a DataArray, kept by the one store, or a netCDF file
+the person brings, read by the one door for netCDF (§ 4) — its variable's
+`units` read by this table and grammar, each coordinate's too, and the
+factor from each into the engine's base units given by `in_base`, handed
+to the input writer as converted values ([`models.md`](models.md) § 3).
+Not built (plan § 4, T).

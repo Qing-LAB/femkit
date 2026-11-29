@@ -113,8 +113,7 @@ def test_each_definition_the_script_reads_is_the_projects_and_what_the_contract_
 def test_the_definitions_a_script_reads_are_named_definitions_and_parameters_is_no_key(slab):
     """Fails if a contract's `[inputs.definitions]` is not where the definitions its script reads
     are named, or if `[inputs.parameters]` — their name before definitions — still loads, rather
-    than being no key with `definitions` meant; one name, no alias (geometry.md § 3; plan § 4, X:
-    "the component's `[inputs.parameters]` … named `definitions`")."""
+    than being no key with `definitions` meant; one name, no alias (geometry.md § 3)."""
     component = kit.opened(slab).part(Address("component", "slab")).data
     assert component.inputs.definitions == {"length": "length", "height": "length", "interface": "length"}
     kit.rewrite(slab / COMPONENT, "[inputs.definitions]", "[inputs.parameters]")

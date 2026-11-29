@@ -10,7 +10,7 @@ the lines that open it (`outputs`, workflow.md § 8); a wire joins each output t
 same artifact type it feeds; each case is a box around the stages it alone needs, and the stages
 several cases share lie in a box of their own, which serves them, so boxes of one kind never
 overlap. A geometry or a mesh stage's node names no engine (web.md § 7.6): the engine is a solve
-stage's alone, which joins with each engine's input writer (plan § 4, M6).
+stage's alone, which joins with each engine's input writer (plan § 4, T).
 
 Two kinds of stage are read by their declarations, never by their names: the kind that reads no
 stage's output — the geometry's — and the kind a mesher fills — the mesh's (workflow.md §§ 2.1,

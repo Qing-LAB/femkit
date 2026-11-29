@@ -2,10 +2,12 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-25); it amends decision 1 of
+**Status:** accepted (2026-11-25); its consequence on a mesh-convergence axis
+amended by [ADR 0027](0027-the-translation.md) decision 17 (femkit guarantees
+accuracy, never a convergence rate); it amends decision 1 of
 [ADR 0012](0012-one-mesh-path.md) for a geometry order above 1 in NGSolve. The
 `ngsolve` environment was rebuilt with OpenCASCADE that day (decision 5); the
-route is built in plan § 4, X. Its "route" is a hand-over since
+route is built in plan § 4, T. Its "route" is a hand-over since
 [ADR 0018](0018-one-graph-from-description-to-execution.md), declared as data
 of its own and keyed by the mesh type it reads
 ([`geometry.md`](../contracts/geometry.md) § 8). Decision 4's one discrete

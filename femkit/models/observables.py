@@ -4,7 +4,7 @@ they solve, naming each; a study names none. Each observable is a typed value, d
 definition is (`typed.Typed`, models.md § 3) — what it takes, the project's definitions and groups
 of its studies' components, and what it gives, its type, its unit and, for an array over the
 case's own dimensions, `dims` — and computed by its function in `observe.py`, which takes one
-argument, `case`. The function runs with its observe stage (plan § 4, M6); before anything runs,
+argument, `case`. The function runs with its observe stage (plan § 4, T); before anything runs,
 `observe.py` is read without running it, by the one static reader of a file of the person's
 functions (`engines/person/functions.py`), told this signature, the tables of `case` it tracks and
 what it may import: what the environment the observe stage kind declares provides — `postprocess`
@@ -62,7 +62,7 @@ ARGUMENTS = 1                # an observable's function takes one argument, `cas
 #: What `case` hands a function of what its `takes` lists: each field of `takes`, with the table of
 #: `case` it is read from, `case.defs.<name>` and `case.groups.<name>` (models.md § 5.2) — the one
 #: statement of both sides, which the static reader tracks (`not-taken`) and the observe stage's
-#: runner hands (M6).
+#: runner hands (T).
 HANDED = {"definitions": "defs", "groups": "groups"}
 
 Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one step of the name rule
@@ -71,7 +71,7 @@ Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one 
 class Takes(Model):
     """What an observable's function takes of a case beside its solve's run (models.md § 5.2) —
     the one statement of what it uses; the standard forms an output translator gives join with
-    M6."""
+    T."""
 
     definitions: list[str] = as_reference("the project's definitions it reads, by name, each at the case's point, in "
                                           "SI units, as `case.defs.<name>`", "definition", default_factory=list)
