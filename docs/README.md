@@ -157,10 +157,11 @@ Moving or merging a document is a review, not a file move:
   idea to a result, how to read its examples, and the words femkit uses.
 - [`manual/1-install.md`](manual/1-install.md) — installing femkit and its
   engines, the commands typed every day, settings, where femkit keeps its
-  files, and every command for environments, the machine record and the web
-  page.
+  files — one folder, `FEMKIT_HOME` — and every command for environments, the
+  machine record and the web page, its theme yours to choose.
 - [`manual/2-start-a-project.md`](manual/2-start-a-project.md) — the projects
-  root, the templates, project names, and a copy of one of your projects.
+  root, the demos in it, the templates, project names, and a copy of one of
+  your projects.
 - [`manual/3-write-each-part.md`](manual/3-write-each-part.md) — each part of
   a project, a whole example and a mistake for each: the project file, a
   material, a component, the physics, a mesh recipe, observables, a study.
@@ -190,18 +191,19 @@ Moving or merging a document is a review, not a file move:
   how the command line serves it.
 - [`contracts/web.md`](contracts/web.md) — the web surface: its routes,
   access and serving, and the page — its vocabulary, declaration, layers,
-  elements and styles.
+  elements and styles, and the theme the person chooses.
 - [`contracts/definitions.md`](contracts/definitions.md) — what femkit ships:
   the control environment, engine environments and each engine's plan —
   how the calculation's conceptual steps become its stages — manager and
   scheduler kinds.
-- [`contracts/config.md`](contracts/config.md) — where configuration lives,
-  and what a machine record is.
+- [`contracts/config.md`](contracts/config.md) — where configuration lives —
+  femkit's one root, `FEMKIT_HOME`, and the two places outside it — what a
+  machine record is, and the page's theme the person chooses.
 - [`contracts/envs.md`](contracts/envs.md) — how an environment is installed,
   validated and entered, and the install script.
-- [`contracts/projects.md`](contracts/projects.md) — the projects root, a
-  project's tree and parts, addresses, the one door every read and write
-  passes through, and the check frame.
+- [`contracts/projects.md`](contracts/projects.md) — the projects root and
+  femkit's demos in it, a project's tree and parts, addresses, the one door
+  every read and write passes through, and the check frame.
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
   material format, the global and local libraries, importers; built but a
   case taking a dataset at a variable's value (plan § 4, M9) and a
@@ -278,7 +280,8 @@ Moving or merging a document is a review, not a file move:
 ### Decisions
 
 - [`decisions/0001-project-name-femkit.md`](decisions/0001-project-name-femkit.md)
-  — the name femkit, everywhere.
+  — the name femkit, everywhere; amended by 0028: its user directories one
+  folder, femkit's home.
 - [`decisions/0002-paraview-visualization-boundary.md`](decisions/0002-paraview-visualization-boundary.md)
   — interactive field rendering is ParaView's; femkit exports and analyses;
   amended by 0025: each case's solution is reduced by the person's
@@ -317,7 +320,8 @@ Moving or merging a document is a review, not a file move:
   global and local libraries.
 - [`decisions/0015-the-persons-files.md`](decisions/0015-the-persons-files.md)
   — femkit changes no file the person wrote; one set of templates starts
-  them.
+  them; amended by 0028: a demo, femkit's, replaced only through a plan
+  naming what it removes, on the person's yes.
 - [`decisions/0016-every-step-runs-from-a-run-folder.md`](decisions/0016-every-step-runs-from-a-run-folder.md)
   — every step runs from a run folder by one machinery, the earlier tool's:
   judged by its check, made once per content, a case's geometry and mesh a sequence,
@@ -397,13 +401,35 @@ Moving or merging a document is a review, not a file move:
   `finished` with a warning; the first standard form, a solve's values at
   its nodes; accuracy on easy exact benchmarks, not convergence, their
   tolerances set from measurement, and benchmark projects under the
-  projects root; brought to what was measured on Gmsh 4.15.2, Elmer 26.2
+  projects root — amended by 0028: they are the demos; brought to what was measured on Gmsh 4.15.2, Elmer 26.2
   and NGSolve 6.2.2606, 2026-11-28.
 - [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
   — environments under conda's management, named `femkit` and
   `femkit-<name>`, their prefix the one conda names so; the recipe decides
   what goes in, the person's settings set aside or refused; one clean-start
   door for every call, run scripts and femkit itself included; amends 0016.
+- [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
+  — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
+  only the projects root and the `femkit` link outside it; a test, a check
+  by hand and the manual's tool each with a home of its own and nothing else
+  different; no switch for a test in femkit's code, an
+  operation's definitions its context's, a test's context holding its own
+  copy; each project template a
+  demo in the projects root, replaced only by `project demos`' plan, what
+  it takes out moved aside, never deleted, and the formulations' benchmark
+  projects, one place; amends 0001, 0015 and 0027.
+- [`decisions/0029-the-persons-theme.md`](decisions/0029-the-persons-theme.md)
+  — the page's theme the person's to choose: their `theme.toml`, in the
+  shipped theme's own format, laid over it and read by the one theme model,
+  checked and applied when the page loads; femkit's theme, a colour-blind
+  preset and the settings file's template written at every install as files
+  to copy, never read.
+- [`decisions/0030-developer-tools-opt-in.md`](decisions/0030-developer-tools-opt-in.md)
+  — test tooling as opt-in records of the environment the tests run in, the
+  person's earlier tool's shape copied: `web`'s Playwright and
+  pytest-playwright, by its own pip, and a step putting chromium inside the
+  prefix, taken only with `--with-dev-tools`; doctor's `opt-in:` row; a
+  browser test skipping, naming the command.
 
 ### Plan
 

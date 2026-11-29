@@ -2,31 +2,36 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** the homes of every non-source file femkit reads or writes,
-who writes each, how each is found, and the user configuration
+**Authority:** the homes of every non-source file femkit reads or writes —
+femkit's one root, `FEMKIT_HOME`, and the two places outside it — who writes
+each, how each is found, and the user configuration, the page's theme the
+person chooses among it
 
 ## The short version
 
 | rule | § |
 |---|---|
 | Information has **five homes**: shipped definitions, user configuration, machine records, install records, run files. Each has one kind of writer | 1 |
-| Nothing a person sets and nothing a machine reports is in the repository; it lives in the user's own directories | 1, 2 |
-| Each of femkit's six directories is chosen by **the first rule that is set** — its own variable, the XDG variable, the default — and a file is read from that directory only, never from another; files are never merged; `config path` says which rule chose each | 2 |
+| Nothing a person sets and nothing a machine reports is in the repository; it lives under femkit's home, in the person's own account | 1, 2 |
+| **One root**, femkit's home: `FEMKIT_HOME`, else `~/.local/share/femkit`. Every folder femkit writes on its own account derives from it; outside it lie only the projects root and the `femkit` link. A file is read from its one place only; files are never merged — but the person's theme, the one declared overlay over femkit's (§ 3.3); `config path` says what chose the home | 2 |
+| A test and a check by hand each give femkit a home of its own by `FEMKIT_HOME`, and the manual's tool a home folder of its own, `FEMKIT_HOME` unset; nothing else differs | 2 |
 | `config.toml` holds **choices**: the projects root, CUDA targets, build jobs, the MPI launcher, the activation preamble and command — never what a project needs, which travels with the project, and never where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 1) | 3 |
 | Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`; the template's comments, the questions, `config show` and the reference page read them there | 3.1, 3.2 |
 | How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**: `config init` asks for both on a terminal and proposes nothing; no record is written and no job prepared until both are stated | 3.1, 3.2 |
 | A **default is never written**: `build.jobs` unset means the CPUs this process may use, never a number fixed into the file | 3.2 |
 | A **machine record** holds **facts**, written only by `job probe` on that machine; a choice is never measured into it, only copied. Its contents are [`jobs.md`](jobs.md) § 9 | 1 |
 | The repository ships **templates**; `config init` turns them into the person's files and never overwrites what a person set | 3.2 |
+| The page's **theme is the person's to choose**: `<config>/theme.toml`, in the shipped theme's own format, laid over it | 3.3 |
+| `config init` writes **three files to copy from** — the settings file's template, femkit's theme and a colour-blind preset, `*.toml.default` — where one is absent or differs, each reported `created`, `kept` or `rewritten`, and femkit never reads them | 3.2, 3.3 |
 
 ## 1. The five homes
 
 | home | holds | lives in | written by |
 |---|---|---|---|
 | shipped definitions | `channels.txt`, `control.txt`, `units.toml`, environments, manager and scheduler kinds, templates | the repository, `femkit/data/` | a femkit change, reviewed ([`definitions.md`](definitions.md)) |
-| user configuration | choices for this machine | `<config>/config.toml` | the person, through `config init` / `config set` |
+| user configuration | choices for this machine; the page's theme the person chose; the three files of femkit's defaults the person copies from, never read | `<config>/config.toml`; `<config>/theme.toml`; `<config>/*.toml.default` | the person, through `config init` / `config set`; the person alone, by hand (§ 3.3); `config init` (§ 3.2) |
 | machine records | measured facts of a machine | `<config>/machines/<name>.toml` | `job probe`, run on that machine ([`jobs.md`](jobs.md) § 9) |
-| install records | what was installed and what its checks showed | inside each prefix, plus package locks under `<data>` | the installer and validator ([`envs.md`](envs.md) § 4) |
+| install records | what was installed and what its checks showed | inside each prefix, plus package locks under `<locks>` | the installer and validator ([`envs.md`](envs.md) § 4) |
 | run files | a calculation's request, scripts and runs | the calculation folder | its writers as the jobs domain's catalogue declares them ([`jobs.md`](jobs.md) § 1.1) |
 
 A writer never writes another's home: a probe never writes a choice, `config
@@ -35,29 +40,95 @@ set` never writes a fact, and preparing a job never edits configuration.
 The repository holds none of the last four: no home path, host name, user name,
 device model, site name or credential appears in a committed file.
 
-## 2. Directories and lookup
+## 2. femkit's home, and the two places outside it
 
-| directory | holds | default | override |
-|---|---|---|---|
-| `<config>` | what a person set and what a probe measured: `config.toml`, `machines/`; the web server's secrets, `secrets/` ([`web.md`](web.md) § 5; not built yet, plan § 4, M7's remainder) | `$XDG_CONFIG_HOME/femkit`, else `~/.config/femkit` | `FEMKIT_CONFIG_DIR` |
-| `<data>` | package locks, subject locks | `$XDG_DATA_HOME/femkit`, else `~/.local/share/femkit` | `FEMKIT_DATA_DIR` |
-| `<cache>` | what femkit can make or fetch again, and may be emptied at any time: source archives, `sources/`; the page's build folder and npm's cache, `frontend/` ([`web.md`](web.md) § 3); the definitions' computed values, `definitions/` ([`models.md`](models.md) § 3) | `$XDG_CACHE_HOME/femkit`, else `~/.cache/femkit` | `FEMKIT_CACHE_DIR` |
-| `<state>` | operation logs ([`core.md`](core.md) § 6): what each install, check and probe did; kept until the person deletes them; the web server's logs, `<state>/logs/` ([`web.md`](web.md) § 4); the address of each job launched from this machine, `<state>/jobs/` ([`jobs.md`](jobs.md) § 5.4) | `$XDG_STATE_HOME/femkit`, else `~/.local/state/femkit` | `FEMKIT_STATE_DIR` |
-| `<runtime>` | a running web server's pidfile, token and socket ([`web.md`](web.md) § 4); its sign-in session records, not built yet (plan § 4, M7's remainder) | `<state>/run/<host>/` | `FEMKIT_RUNTIME_DIR` |
-| `<bin>` | the link that puts `femkit` on a shell's path, `<bin>/femkit`, written by the install script alone ([`envs.md`](envs.md) § 7) | `~/.local/bin` | `FEMKIT_BIN_DIR` |
+**One root.** Everything femkit writes on its own account lies in one folder,
+**femkit's home**, `<home>`: the folder `FEMKIT_HOME` names, else
+`~/.local/share/femkit`. No other variable chooses a place, and no XDG
+variable is consulted — the person's decision
+([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)
+decision 1). Not built yet (plan § 4, F).
 
-A log is not a cache: emptying a cache must lose nothing but downloads, so the
-logs live apart from it, under `$XDG_STATE_HOME`.
+| folder | holds |
+|---|---|
+| `<config>` = `<home>/config/` | what a person set and what a probe measured: `config.toml`; the page's theme the person chose, `theme.toml`, optional (§ 3.3); the three files `config init` writes for the person to copy and never reads, `config.toml.default` (§ 3.2), `theme.toml.default` and `theme-colorblind.toml.default` (§ 3.3); `machines/`; the web server's secrets, `secrets/` ([`web.md`](web.md) § 5; not built yet, plan § 4, M7's remainder) |
+| `<locks>` = `<home>/locks/` | subject locks, `<locks>/<subject>.lock` ([`core.md`](core.md) § 5); package locks, `<locks>/<environment>/<install fingerprint>.txt` ([`envs.md`](envs.md) § 4.3) |
+| `<cache>` = `<home>/cache/` | what femkit can make or fetch again, and may be emptied at any time: source archives, `sources/`; the page's build folder and npm's cache, `frontend/` ([`web.md`](web.md) § 3); the definitions' computed values, `definitions/` ([`models.md`](models.md) § 3) |
+| `<state>` = `<home>/state/` | operation logs ([`core.md`](core.md) § 6): what each install, check and probe did, kept until the person deletes them; the web server's logs, `<state>/logs/` ([`web.md`](web.md) § 4); the address of each job launched from this machine, `<state>/jobs/` ([`jobs.md`](jobs.md) § 5.4) |
+| `<runtime>` = `<home>/run/<host>/` | a running web server's pidfile, token and socket ([`web.md`](web.md) § 4); its sign-in session records, not built yet (plan § 4, M7's remainder). Keyed by the host, since a home on a shared file system is seen by every login node |
 
-Each variable chooses a directory; the file is the one in it. `~` is expanded;
-a directory that is still relative is refused, so no file is read from the
-working directory. No two files of one kind are combined. `scripts/install-env.sh`
-resolves the data, cache and bin directories by the same rule, because it acts
-before Python runs.
-`femkit config path` prints the six directories, the rule that chose
-each, every file under the configuration directory and the top-level entries of
-the others, so which file is in effect is never a guess. `core/dirs.py` holds
-the list of the six and their variables ([`core.md`](core.md) § 3).
+A log is not a cache: emptying `<cache>` loses nothing but what femkit makes
+or fetches again, so the logs live apart from it, in `<state>`.
+
+**Outside the home, exactly two things**, each with its own owner:
+
+- the **projects root**, `paths.projects` in `config.toml` (§ 3;
+  [`projects.md`](projects.md) § 1) — the person's research data, wherever
+  they keep it, demos among them;
+- the **`femkit` link** that puts the command on a shell's path, the
+  account's, written by the install script alone, in the folder its `--bin`
+  option names, else the default `home.toml` declares; the script records
+  where it linked beside the launcher, in the control environment's prefix,
+  and `doctor` reads that record — never a variable — to observe and report
+  the link, under every home alike ([`envs.md`](envs.md) §§ 6.1, 7).
+
+Where an environment lies is the package manager's ([`envs.md`](envs.md) § 1):
+no folder of femkit's holds one.
+
+- **One file, two readers.** The home's rule is data, `femkit/data/home.toml`:
+  the variable, `FEMKIT_HOME`; the default, `.local/share/femkit` under the
+  home folder; each folder's place under the home; and the withdrawn
+  variables, each with what a shell that sets it is told instead; and the
+  `femkit` link's default folder. Its readers read that one file, holding no
+  copy of their own — `core/dirs.py`, on every call, never at import
+  ([`core.md`](core.md) § 3); `scripts/install-env.sh`, which needs the home
+  before Python runs, for the control environment's lock in `<locks>`
+  ([`envs.md`](envs.md) § 7); and `tools/manual.py`, which reads the data
+  file, importing nothing of femkit's, to unset the withdrawn variables in a
+  session — the one list of them is
+  [`definitions.md`](definitions.md) § 2.2's, as `naming.toml`'s and
+  `process.toml`'s readers are.
+- **How the home is read.** An empty `FEMKIT_HOME` is unset — an empty value
+  is not set — so the default applies; `~` is expanded, and a path still
+  relative is refused, naming the variable, so no file is read from the
+  working directory (`dirs.folder_from`). No two files of one kind are
+  combined: each file is read from its one place — the one exception the
+  person's theme, a declared overlay over femkit's shipped one (§ 3.3;
+  [ADR 0029](../decisions/0029-the-persons-theme.md)).
+- **A withdrawn variable is refused, never ignored.** The variables a person
+  may have set to choose a place of an earlier femkit's are `home.toml`'s
+  withdrawn list, each with what to use instead and the manual's section on
+  switching from the split layout
+  ([`../manual/1-install.md`](../manual/1-install.md)), whose steps are the
+  switch's: stop every server with the femkit there is, then update, unset
+  the withdrawn variables, move every folder, run the install script once,
+  and `doctor`. One still set where
+  femkit runs refuses every command that reads the home, before it acts —
+  `UsageError` · `withdrawn-variable`, its subject the variable, in the
+  list's words, its next steps the shell's `unset` of it and the setting of
+  what replaces it — as a withdrawn key of a file is told so in the words its
+  model declares ([`core.md`](core.md) § 2, `WITHDRAWN`). The install script
+  refuses by the same list before it acts. It moves nothing: no folder of an
+  earlier femkit is read or moved. `FEMKIT_DEFINITIONS_DIR`, which only a
+  test ever set, is no part of the list, and nothing reads it. Not built yet
+  (plan § 4, F).
+- **`FEMKIT_HOME` crosses every clean start** — where the directory
+  variables crossed before — so every program femkit starts, the web server's
+  supervisor and child, a check, a run script and what it starts, writes into
+  the home it was started with (`process.toml`, [`envs.md`](envs.md) § 4.4).
+- **One logic for every run.** A test and a check by hand each give femkit
+  a home of its own by setting `FEMKIT_HOME`; the manual's tool gives each
+  session a home folder of its own, `HOME`, with `FEMKIT_HOME` unset, so
+  femkit's home is that folder's default place; nothing else differs:
+  femkit reads no other variable for it and takes no branch for it
+  ([`testing.md`](testing.md) § 2.1). What a second home
+  must never do to what it shares with the person's — the manager's
+  environments, the projects root — is [`core.md`](core.md) § 5's.
+- **`femkit config path`** prints the home and what chose it — `FEMKIT_HOME`
+  or the default — each folder of it, every file under `<config>` and the
+  top-level entries of the others, and the projects root as `config.toml`
+  states it, so which file is in effect is never a guess. The `femkit` link
+  is the environments' and `doctor` reports it ([`envs.md`](envs.md) § 6.1).
 
 `FEMKIT_ENV_MANAGER` is set by the install script to the manager it found; it
 is not a setting. How Python learns the manager without it is
@@ -162,6 +233,22 @@ someone said nothing is needed.
   its absence means.
 - Re-running `config init` adds only keys the file lacks and reports each as
   `added` or `kept`; it never replaces a value.
+- **Every `config init` also writes three files for the person to copy** —
+  files femkit never reads ([ADR 0029](../decisions/0029-the-persons-theme.md)):
+  `<config>/config.toml.default`, the settings file's template as femkit
+  ships it, every key under its help and none set; and the theme's two,
+  `<config>/theme.toml.default` and `<config>/theme-colorblind.toml.default`
+  (§ 3.3). Each is written only where it is absent or differs from what the
+  checkout gives, and reported `created`, `kept` or `rewritten`, so a
+  `config init` with nothing to change has an empty plan
+  ([`api.md`](api.md) § 3). `env bootstrap` runs `config init` first
+  ([`envs.md`](envs.md) § 6.2), so every bootstrap after femkit is updated
+  brings them to the checkout's declarations. It never writes `theme.toml`,
+  and changes `config.toml` only as this section says. Copied over
+  `config.toml`, `config.toml.default` restores every setting to its "when
+  unset" rule — `paths.projects` and the activation keys among them, which
+  the person then states again with `config init` or `config set`. Not built
+  yet (plan § 4, F).
 - A key `config init` or `config set` adds goes directly under the line that
   shows it commented out, so it stands under its help; where no line shows
   it, at its table's end.
@@ -173,6 +260,25 @@ someone said nothing is needed.
   the command again with the word quoted. `config show` prints every key with its value and where
   it came from: the file, or the "when unset" rule.
 
+### 3.3 The page's theme — `theme.toml`, and its two templates
+
+The person chooses the page's theme — its colours, sizes and type, all of it
+([ADR 0029](../decisions/0029-the-persons-theme.md)). femkit's own is the
+shipped `femkit/data/web/theme.toml` ([`web.md`](web.md) § 10.1); the
+person's is a file in exactly its format, laid over it, read by the one
+theme model — never a second declaration or schema. Not built yet (plan § 4,
+F).
+
+| file | holds | written by | read by |
+|---|---|---|---|
+| `<config>/theme.toml` | what the person changes of femkit's theme, in the shipped theme's own format — any colour, size, space, type or other value it holds, each key overriding femkit's and every other kept; optional — absent, the page draws femkit's theme | the person, by hand, never femkit | `config theme`, which the page asks each time it loads and the command line prints ([`web.md`](web.md) § 10.3) |
+| `<config>/theme.toml.default` | femkit's whole theme, every entry commented out under its help, as a template shows a key it leaves unset ([`projects.md`](projects.md) § 7) — as `config.toml.default` sets none | `config init`, where absent or differing (§ 3.2) | nothing of femkit's: the person copies it to `theme.toml` to start from femkit's theme, or to go back to it |
+| `<config>/theme-colorblind.toml.default` | a preset that sets only the colours it changes — those that carry meaning by their colour alone, held apart for a person with protanopia or deuteranopia ([`web.md`](web.md) § 10.3) — each under its help | `config init`, where absent or differing (§ 3.2), from the shipped preset `femkit/data/web/colorblind.toml` | nothing of femkit's: the person copies it to `theme.toml` |
+
+The file's rules — how it is merged, what is checked and how the page takes
+it — are [`web.md`](web.md) § 10.3's. A `.default` file is never read, so
+changing one changes nothing: the person's theme is `theme.toml` alone.
+
 ## 4. Install records and run files
 
 Their contents are owned by their domain contracts; their homes are:
@@ -180,6 +286,6 @@ Their contents are owned by their domain contracts; their homes are:
 | file | home |
 |---|---|
 | manifest and check results of an environment | `<prefix>/.femkit/` — removed with the prefix |
-| package lock (the solved package list) | `<data>/locks/<environment>/` — kept, so an environment can be recreated exactly |
+| package lock (the solved package list) | `<locks>/<environment>/` — kept, so an environment can be recreated exactly |
 | operation event logs and command logs | the operation directory ([`core.md`](core.md) § 6) |
 | job request, run script, scheduler header, machine record copy, runs | the calculation folder |

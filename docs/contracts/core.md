@@ -28,7 +28,7 @@ module reads no file, probes nothing and starts nothing.
 
 | module | offers | § |
 |---|---|---|
-| `dirs` | the user's directories and the variables that name them, the checkout femkit runs from and its install script, and how femkit starts its own Python programs | 3 |
+| `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it; the checkout femkit runs from and its install script; and how femkit starts its own Python programs | 3 |
 | `clock` | how femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server log line | 6 |
 | `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or tree; `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `schema` | `Model`, the loader, `DefinitionError` and each `Problem` in plain words with what would be right, the placeholder grammar; a field's help, and a template held to it; the one reading of what a name most likely meant, `nearest` and `meant` — "did you mean `x`?" | 2 |
@@ -79,7 +79,9 @@ def pointer(manual) -> str                              # `(manual: 6 · Materia
 def chapter(file) -> str                                # read from docs/manual/<file>'s first heading; refused
                                                         # for a file the manual lacks
 def provide(declaration, names) -> None                 # what gives a declaration's names now, for a field's
-def choices(field) -> tuple[str, list[str]] | None      # `choices`: those names, named in its help and refusal
+                                                        # `choices`: `names(ctx)`, asked under the context
+def choices(field, ctx) -> tuple[str, list[str]] | None # those names under `ctx`'s definitions, named in its
+                                                        # help and refusal (definitions.md § 2.2; with F)
 def help_findings(text, model, declared=lambda path: None, manual=None) -> list[HelpFinding]
                                                         # where a template of a file `model` reads breaks the rule
                                                         # that the comment above each key is its help
@@ -257,31 +259,58 @@ value is a defect where the values were made.
 ## 3. Directories — `core/dirs.py`
 
 ```python
-def config_dir() -> Path    # FEMKIT_CONFIG_DIR, else $XDG_CONFIG_HOME/femkit, else ~/.config/femkit
-def data_dir() -> Path      # FEMKIT_DATA_DIR,   else $XDG_DATA_HOME/femkit,   else ~/.local/share/femkit
-def cache_dir() -> Path     # FEMKIT_CACHE_DIR,  else $XDG_CACHE_HOME/femkit,  else ~/.cache/femkit
-def state_dir() -> Path     # FEMKIT_STATE_DIR,  else $XDG_STATE_HOME/femkit,  else ~/.local/state/femkit
-def runtime_dir() -> Path   # FEMKIT_RUNTIME_DIR, else as config.md § 2 says; made private by persist.private_dir
-def bin_dir() -> Path       # FEMKIT_BIN_DIR, else ~/.local/bin: where the install script links `femkit` (envs.md § 7)
-VARIABLES: dict[str, str]   # each of the six directories -> the variable that names it outright; a test
-                            # isolates every one of them from this list (testing.md § 2.1)
+HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, each folder's place, the
+                            # withdrawn variables — the one file this module and the install script
+                            # read (config.md § 2), read when asked, never at import
+def home() -> Path          # FEMKIT_HOME — an empty value unset — else the default under the home
+                            # folder, ~/.local/share/femkit: the one root; refused while a withdrawn
+                            # variable is set, `withdrawn-variable`
+def folders() -> dict[str, Path]   # each folder of the home by its name, from home.toml: config, locks,
+                            # cache, state, run — read by every function below and by `config path`
+def config_dir() -> Path    # home()/config
+def locks_dir() -> Path     # home()/locks: subject locks and package locks (§ 5; envs.md § 4.3)
+def cache_dir() -> Path     # home()/cache
+def state_dir() -> Path     # home()/state
+def runtime_dir() -> Path   # home()/run/<host>; made private by persist.private_dir
 def folder_from(variable, value, what) -> Path   # a folder a variable names: `~` expanded, a relative one
-                                                 # refused (config.md § 2) — the install script's rule too
-def host() -> str           # this machine's name: it keys the runtime directory, and is the identity of a
+                                                 # refused, naming the variable (config.md § 2) — the
+                                                 # install script's rule too
+def host() -> str           # this machine's name: it keys the runtime folder, and is the identity of a
                             # machine without a scheduler (jobs.md § 9.1) — the one host name femkit reads
 CONTROL = "control"                     # the control environment's name, and its lock's subject (§ 5)
 COMMAND = "femkit"                      # the command a person types, as the install script writes and links it
 def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 7)
+def definitions() -> Path               # its shipped definitions, checkout()/femkit/data: what
+                                        # Context.from_process fills a context with (api.md § 2.4)
 def install_script() -> Path            # the install script by its absolute path in the checkout: what every
                                         # step naming it prints, so it pastes from any folder (envs.md § 7)
 def femkit_argv(python, module, *arguments) -> list[str]   # femkit's own Python program: the module run with -P
 def femkit_env(start) -> dict[str, str]  # its environment: the clean start `start` (envs.md § 4.4) with the
                                          # checkout alone as PYTHONPATH — the door's one addition (§ 8)
-def directory_sources() -> dict[str, tuple[Path, str]]   # each directory and the rule that chose it
+def home_source() -> tuple[Path, str]   # the home, and what chose it: FEMKIT_HOME, or the default
 ```
 
-Where an environment lies is the package manager's, asked by its name
-([`envs.md`](envs.md) § 1): no folder of `dirs` holds one.
+**One root, every folder derived from it** ([`config.md`](config.md) § 2;
+[ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)): each
+folder is `home()` and its place in `home.toml`, so no folder of femkit's is
+chosen apart from the others and no two can disagree about which home they
+are in. The `femkit` link is the install script's, outside the home, and
+`dirs` names no folder of it ([`envs.md`](envs.md) § 7); where an environment
+lies is the package manager's, asked by its name ([`envs.md`](envs.md) § 1):
+no folder of `dirs` holds one. The web server's supervisor imports this module
+([`web.md`](web.md) § 4), so it imports only the standard library and the
+core's errors at its top — what it needs of `view` to offer a refusal's next
+step it imports where that refusal is made.
+
+**A withdrawn variable is refused** by `home()`, read with `FEMKIT_HOME` on
+every call: a variable `home.toml`'s withdrawn list names that is set in the
+environment is a `UsageError`, code `withdrawn-variable`, its subject the
+variable, its reason the list's words — what to use instead and the manual's
+section on switching from the split layout — its next steps the shell's
+`unset` of it and the setting of what replaces it: the variables'
+counterpart of a model's `WITHDRAWN` keys (§ 2), told in the words declared
+once. Nothing reads the folder such a variable names. The install script
+reads the same list from the same file. Not built yet (plan § 4, F).
 
 `core/paths.py` holds the one test that a path lies within another — a compiler
 within a prefix, a test's directory within a build tree — and the one walk to the
@@ -292,8 +321,8 @@ def inside(path, root) -> bool          # resolves to root or below it; nothing,
 def nearest_existing(path) -> Path | None   # path or its nearest existing parent: whose disk, whose permissions
 ```
 
-Read from the environment on every call. No other module reads these
-variables or builds these paths.
+`FEMKIT_HOME` is read from the environment on every call. No other module
+reads it or builds a path of the home.
 
 ## 4. Persistence — `core/persist.py`
 
@@ -447,7 +476,22 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
   as long as either runs — how `serve start` leaves its lock with the
   supervisor it detaches ([`web.md`](web.md) § 4).
 
-- A non-blocking `flock` on `<data>/locks/<subject>.lock` (a *subject lock*;
+- **Every lock stays in its home, and its promise holds within that home.**
+  Subject locks lie in the home's `<locks>` ([`config.md`](config.md) § 2):
+  a lock holds off its own home's commands alone, and no lock lies in a place
+  every home shares — femkit has one user, and invents no concurrency between
+  homes. What a home shares with the person's is kept safe by what a second
+  home never does: **a second home — a test, the manual's tool, a trial by
+  hand — never installs into, delivers into, cleans or rebuilds the person's
+  environments, and never writes the person's projects root.** It reads the
+  person's environments and runs in them, and the engine tier's `env
+  validate`, on the person's word, records its check results in each prefix
+  exactly as it does for the person ([`testing.md`](testing.md) § 2.1). Every
+  other contract's promise that a lock keeps something safe — the control
+  environment under a running femkit, the `web` environment under a running
+  server, a project or the library under a writer — is this one, within one
+  home. Not built yet (plan § 4, F).
+- A non-blocking `flock` on `<locks>/<subject>.lock` (a *subject lock*;
   the solved package lists beside it are *package locks*,
   [`envs.md`](envs.md) § 4.3), held for the `with` block. The kernel releases
   it however the process ends, so there is no stale lock to detect.
@@ -549,6 +593,7 @@ its table in `femkit/data/states/` and its facts and predicates in its domain
 | `run.toml` | a run of a calculation folder, a stage's among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
 | `calculation.toml` | a calculation folder, past its own states its newest run's — today declaring a run's states again, `past` with the parked fixes (plan § 4, J) | `jobs/folders.py` | [`jobs.md`](jobs.md) § 5.5 |
 | `stage.toml` | a stage of a case's pipeline, past its own states its calculation folder's | `workflow/state.py` | [`workflow.md`](workflow.md) § 6 |
+| `demo.toml` | a demo in the projects root — not built yet (plan § 4, F) | `projects/demos.py` | [`projects.md`](projects.md) § 7 |
 
 ```text
 femkit/data/states/<machine>.toml      one machine, declared:

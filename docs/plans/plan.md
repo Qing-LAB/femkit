@@ -134,7 +134,7 @@ chain behind it is [`../contracts/models.md`](../contracts/models.md) § 1.
 | 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per axis point, its stages, each job's fit — and writes nothing if any of it is refused; refused while errors stand | built |
 | 7 | `job launch` on what prep wrote; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages, the study's own, and the job that makes them — with `--engine`, the engine's own plan for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it; `project check` then reads each group's place from the built geometry | built on a workstation, its review's fixes J; the engine's meshing plan and `project check` reading the built geometry, T; the page's workflow view, G |
 | 8 | `study match STUDY --engine E` | each element exact, approximated or unsupported, proven or not, in the engine chosen; the person answers open lines under its name in the study's `[solve]`; an open line holds back that case's solve alone | T |
-| 9 | on a fresh machine, where every line is `unproven`: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | copies the benchmark projects into the projects root and preps their studies in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
+| 9 | on a fresh machine, where every line is `unproven`: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
 | 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the solve job, then of the observe job, each offered by its stages' states once the job before it finished — every job ending with that next step, a launch taking the members whose inputs finished | with the meshing job, each case's solve stage in that engine — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, with the solve and observe jobs | T; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
 | 12 | `job launch` of each study's solve job, then of its observe job (line 10); `result show --study S --engine E`, `result compare --study S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | T; the jobs layer, J |
@@ -173,6 +173,13 @@ one line each:
 |---|---|---|
 | every step | the unit against its contract, then its callers, then its domain; the manual's chapters it reaches against the behaviour; findings fixed; landed work removed from this plan | the author |
 | every milestone's end | its acceptance and its tier green, then the independent review on separate aspects, and a review of the whole system | independent reviewers; the person agrees before work that depends on the milestone starts — milestones that depend on nothing run side by side |
+| the milestones marked below (the person, 2026-11-29) | the systematic review (`conventions.md` § 1, step 7): one reviewer for each of the page, the configuration framework, the workflow and flowchart design, the translation layer, the engine environments, the jobs and their scheduling, the documentation and the manual, each reading its part whole — never a diff — for design and code quality, contract against code, obsolete designs, duplicated code, hand-written code that belongs in the framework, layers, and one API | eight independent reviewers, in parallel; findings triaged before the next milestone starts |
+
+The systematic review is held at four points, so its pace follows what
+changed: **R1** after F and T's slice 1 (the foundations and the first
+translation, before slice 2); **R2** after T's slice 5 (the whole
+translation, before J); **R3** after J and V (before M4); **R4** before the
+bowtie. Each is an item of the checklist.
 | before work that builds on existing code | a review of the whole system: every domain against its contract and the framework; each finding fixed, or scheduled at the start of the step that first works on its code | independent reviewers; the person agrees |
 | before a branch merges into `main` | the basic tier, the field tier where the change reaches it, and a consistency review of every merged document | the author; the person agrees |
 
@@ -181,7 +188,10 @@ one line each:
 A project is written and checked, its materials real data, and each case's
 geometry and mesh made in folders of their own. Next is T, the translation,
 on the bowtie's path, then J, the jobs that run what T makes; G runs beside
-them, and V, seeing a case's fields, follows T and G. The translation comes first (the person, 2026-11-28): how a study's
+them, and V, seeing a case's fields, follows T and G; F — one root for
+femkit's folders, no test-only switch, the demos in the projects folder,
+colours the person tunes — lays the ground before T's slice 2. The
+checklist below orders every open item. The translation comes first (the person, 2026-11-28): how a study's
 stage folders group into jobs can only be defined once those folders are
 complete for each engine and proven, so the jobs layer's parked fixes are
 read again against the real folders.
@@ -203,7 +213,184 @@ flowchart LR
     M4 -.->|"cluster scale"| M9
     M9 --> B["the bowtie"]
     B --> R7["M7's remainder:<br/>sign-in, TLS, uploads"]
+    F["F · one root, no test-only<br/>switch, demos, colours"]
+    F --> T
 ```
+
+### The checklist (the person, 2026-11-29: "a reasonable itemized checklist to finish in the logical priority and complexity and dependency")
+
+In order. An item starts once each item it rests on is done; items in one
+group with nothing between them run side by side. Size is relative
+complexity: S small, M medium, L large. "Waits" names an answer the person
+has not given yet; such an item is built only after it.
+
+**Finish what is in flight**
+
+1. [ ] T's slice 1, `laplace_square` on Elmer end to end (below, T). Being
+   built; then merged, reviewed whole and its findings fixed. L.
+2. [x] The page: each copy takes the wire nearest its own slot, a copy's
+   number never reused; the project's banner, its own name and
+   description; a card's note (`note = "…"`), femkit never writing it;
+   Results cards in lime. Merged, not committed.
+3. [ ] A commit, when the person asks.
+
+**Foundations, which every later item rests on (F, its text written with
+its contract)**
+
+4. [ ] One root, `FEMKIT_HOME` (else `~/.local/share/femkit`), every folder
+   femkit writes on its own account derived from it — `config/`,
+   `locks/`, `cache/`, `state/`, `run/<host>/`; the five folder variables
+   withdrawn; outside it only the projects root and the `femkit` link.
+   Tests, the manual's tool and every run by hand set the root alone: one
+   logic. Contract text being written, then reviewed, then built after 1
+   is merged (it touches every test). M.
+5. [ ] No test-only switch in femkit's code: `FEMKIT_DEFINITIONS_DIR`
+   withdrawn; a test needing an edited definition loads it through the
+   loader femkit uses. With 4. M.
+6. [ ] The person's folders moved once into the root, on their word at that
+   moment. After 4. S.
+7. [ ] A page newer than its server says to restart the server, instead of
+   failing to draw (seen 2026-11-29). S.
+8. [ ] The study's card says nothing of an engine (`models.md` § 11.2): the
+   graph's study facts still carry "engines that can solve it". After 1,
+   which may already remove it. S.
+
+**The demos (F)**
+
+9. [ ] The demos' names say their subject (the person, 2026-11-29): each
+   study by what it computes, `potential_distribution`; each result by its
+   concrete quantity — `midpoint_potential`; the layered capacitor's one
+   part split into `layer_potentials` and `layer_energies`; `two_material`
+   becomes `layered_capacitor`. After 1. S. The person's yes,
+   2026-11-29.
+10. [ ] The demos in the projects folder, `demos/<name>`, ordinary projects
+    to open, check and run: placed and replaced by `project demos
+    [NAME…]` alone, through its plan — what replacing removes moved aside,
+    never deleted — bootstrap naming it as the next step; the demos are `formulation
+    verify`'s benchmark projects too, one place (the person, 2026-11-29),
+    `benchmarks/` withdrawn. The scratch demo server retired. After 4 and
+    9. M.
+
+**The page, beside T (G)**
+
+11. [ ] Copies balanced: one card at each end of a wire; a card carries a
+    second wire of its node only when its node has fewer cards than wires;
+    among those, the shortest total length, chosen again as cards move;
+    held by a test that moves cards and reads where each wire ends. S–M.
+    Written (`attach`); its browser test runs once 14 is in.
+12. [ ] The person's theme: `config/theme.toml`, femkit's theme's own format,
+    overriding anything it sets (colours, sizes, type), checked, applied at
+    the page's next load;
+    `theme.toml.default` and `theme-colorblind.toml.default` written at
+    each install when absent or changed, never read; the colour-blind preset held by a test
+    under simulated protanopia and deuteranopia; `config.toml.default`
+    beside them (the person's yes). After 4. M.
+13. [ ] Group wires' default colour apart from Results' lime: a mockup, the
+    person's pick. With 12. S.
+14. [ ] Developer tools as an opt-in install option (the person: a "[dev]"
+    option, as their earlier tool's `--with-dev-tools`): the web
+    environment's opt-in records, as the earlier tool's — `playwright` and
+    `pytest-playwright` by the environment's own pip, Chromium installed
+    into the environment's own folder — installed by `--with-dev-tools`
+    alone; the page's checks femkit's own
+    web-tier browser tests. Contract text with F's. 11–13 are checked by
+    it. M.
+
+**R1, the first systematic review** (§ 3): the eight parts, read whole,
+after 1, 4–8 and 10, before slice 2. M.
+
+**The translation, the rest (T)**
+
+15. [ ] Slice 2: NGSolve, `result compare`, the reporting module. After 1,
+    4 and R1. L.
+16. [ ] Slice 3: the layered capacitor in both engines. After 15 and 9. M.
+17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
+    16. L.
+18. [ ] Slice 5: matching, decisions, the proof. After 17. M.
+
+**R2, the second systematic review** (§ 3): after 18, before J. M.
+
+**After T**
+
+19. [ ] J: jobs, the parked fixes (`run-0` among them) read again against
+    T's folders; § 5's two questions answered at its start. After R2. L.
+20. [ ] V: the person's figures on the page, and a quick look in the page
+    (a VTK server or vtk.js, measured then). After T and 21. L.
+21. [ ] G's remainder: the keyboard, the templates' palette, the match
+    overlay, the narrow screen, the page's chapter. M.
+**R3, the third systematic review** (§ 3): after 19 and 20, before M4. M.
+
+22. [ ] M4 SLURM; M8 customizations; M9 Maxwell and analysis; then **R4,
+    the fourth systematic review**, before the bowtie; the bowtie; M7's
+    remainder.
+
+### F — One root, no test-only switch, the demos, the person's colours, developer tools
+
+**Purpose.** Everything femkit writes on its own account stands under one
+root, so no run can split it (the person, 2026-11-29: "one root would solve
+the split of dir, and all dir should derive from there"); a test, the
+manual's tool and every run by hand differ from the person's only by which
+folders femkit reads — its home by `FEMKIT_HOME`, its definitions by its
+context — never by a switch or a branch ("your tset, scratch, whatever
+should not be a hack to the framework"); femkit's examples stand in the
+person's projects folder as demos, ready to open and run, and are the
+formulations' benchmark projects too, in one place; the person tunes the
+page's colours, with a preset safe for red–green colour blindness and
+copies of femkit's defaults to restore from; and the developer tools —
+Playwright and its Chromium, inside the web environment — are installed
+only when asked ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md),
+[ADR 0029](../decisions/0029-the-persons-theme.md), [ADR 0030](../decisions/0030-developer-tools-opt-in.md); their
+contract text, reviewed, in `config.md`, `core.md`, `api.md`, `envs.md`,
+`definitions.md`, `projects.md`, `models.md`, `testing.md`, `web.md` and
+`framework.md`).
+
+**Builds.** `core/dirs.py` to the one root, its rule and the withdrawn
+variables one data file `dirs` and the install script both read; the
+install script's `--bin`, its link record in the home; definitions read
+through the context by every reader, `schema.provide` and the registry's
+choices among them; `FEMKIT_DEFINITIONS_DIR` and `catalogue.data_root()`
+withdrawn; the tests rebuilt on a home and a context of their own, the
+canaries on the person's root; `tools/manual.py` on a home of its own (its own `HOME`, `FEMKIT_HOME` unset, so what femkit prints reads as the person's); the
+demos — `project demos`, its plan and consent, `demos/<name>`, the demo
+state table, one copy record shared with the materials library's seed, a
+replaced demo's runs, cases, results and edited files moved aside, never
+deleted (the person: "move runs aside"), bootstrap placing none and
+naming `project demos`, `formulation verify` on the demos, refusing one
+missing or not current with `project demos <name>` as its next step (with
+T's slice 5); the person's `theme.toml`, femkit's theme's own
+format read by the one theme model and overriding whatever it sets —
+colours, sizes, type (the person: "allow all of it") —
+`theme.toml.default` and `theme-colorblind.toml.default` written when
+absent or changed, the colour-blind preset held by its test, one read-only
+operation serving the theme to the page and the command line; the web
+environment's opt-in records — `playwright`, `pytest-playwright` by the
+environment's own pip, `python -m playwright install chromium` into the
+environment's `share/ms-playwright` with its activation hook —
+`--with-dev-tools` on `env install` and `env bootstrap`, doctor's opt-in
+row, the page's checks as web-tier browser tests that skip naming the
+command; the switch for the person: every server stopped with the femkit
+that started it, before femkit is updated, their folders moved once by
+hand as the manual's section says, then the install script and `doctor`. Rebuilt
+after it: the schema docs, the page bundle, the manual's examples.
+
+**Order.** After T's slice 1 is merged — F touches every test — and before
+slice 2. The demos' renames (checklist item 9) come first, so the demos are
+placed under their final names.
+
+**Acceptance.** No folder of femkit's outside the root but the projects
+root and the link; a withdrawn variable still set refused by name with what
+to use instead; the basic tier run on a home and a context of its own, the
+person's root untouched by it (the canary); a test proving an operation
+follows a declaration by changing its own copy, its choices following too;
+after a fresh bootstrap, `project demos` placing both, `project list`
+showing them as demos, each opened, checked and run; a demo whose example changed replaced only
+through `project demos`' plan, its runs moved aside and named in the plan;
+`config init` with nothing to change asking nothing; the person's
+`theme.toml` read at the page's next load, a wrong name or colour a
+finding with its line; the colour-blind preset passing its test; a plain
+install with no Playwright, `--with-dev-tools` putting it inside
+`femkit-web` and nothing in `~/.cache`; the copies rule's browser test
+passing; the person's folders switched and `doctor` ready.
 
 ### T — The translation: every stage folder, per engine, run as its study's jobs and proven
 
@@ -253,11 +440,11 @@ in the contracts). On a fresh machine every match line is `unproven`, so the
 walk starts by proving the engine there:
 
 ```console
-$ femkit formulation verify electrostatics --engine elmer    # the benchmarks' projects under the projects root, every stage of each, their jobs
-$ femkit job launch ~/femkit-projects/benchmarks/electrostatics/two_material/runs/benchmark/launch/mesh-elmer-benchmark-001
+$ femkit formulation verify electrostatics --engine elmer    # the demos the benchmark set names, every stage of each, their jobs
+$ femkit job launch ~/femkit-projects/demos/layered_capacitor/runs/potential_distribution/launch/mesh-elmer-potential_distribution-001
                                                  # it ends with the next step: the solve job's launch, once its meshes ran
-$ femkit job launch …/two_material/runs/benchmark/launch/solves-elmer-benchmark-001        # ends with the observe job's launch
-$ femkit job launch …/two_material/runs/benchmark/launch/observe-elmer-benchmark-001       # once every benchmark's ended: `formulation record`
+$ femkit job launch …/layered_capacitor/runs/potential_distribution/launch/solves-elmer-potential_distribution-001        # ends with the observe job's launch
+$ femkit job launch …/layered_capacitor/runs/potential_distribution/launch/observe-elmer-potential_distribution-001       # once every benchmark's ended: `formulation record`
 $ femkit formulation record electrostatics --engine elmer    # each value against its reference; each ability within its accuracy, proven here
 $ femkit study match check --engine elmer        # each element exact, approximated or unsupported, proven or not, and each line's `right:`
 $ femkit study prep check --engine elmer         # every stage and its three jobs at once; each solve's input in the preview
@@ -675,10 +862,10 @@ open line, `match-open`, at the study's file where the decision goes,
 naming the line and the solves it holds back, its `right:` the decision
 table for an `approximated` line, prep exiting 0; the match's ability and
 proof digests in a solve's identity — a benchmark's solves holding none;
-`formulation verify --engine`, copying each benchmark's project into the
-projects root, recording what it copied in `.femkit/copied.json`, a second
-verify a plan showing what it would refresh and never overwriting a file
-the person changed, and prepping its study in that engine, every stage at
+`formulation verify --engine`, prepping the study of each demo its
+benchmark set names (`demos/<name>`, ADR 0028 decision 5), a demo missing
+or not current refused with `project demos <name>` as its next step, in
+that engine, every stage at
 once, on this machine — a `-cuda` twin proven by a benchmark study asking
 GPUs; `formulation record --engine`, offered once every benchmark's observe
 stages finished, holding each benchmark's observables to their exact
@@ -696,11 +883,12 @@ passing in both engines, each held for accuracy against its exact answer,
 never a convergence rate, and each ability recorded as proven by
 `formulation record`, its outcome each value beside its reference and
 tolerance; a benchmark made by the test to miss its tolerance leaving its
-abilities unproven, the others recorded, exit 1; a benchmark whose project
-the person changed refused, `benchmark-changed`; the benchmark projects
-under the projects root, `benchmarks/electrostatics/<benchmark>`, opened
-and checked as any project, a second `formulation verify` showing what it
-would refresh and leaving a file the person changed as it is; a proof
+abilities unproven, the others recorded, exit 1; a benchmark whose demo
+the person changed refused by `formulation record`, `benchmark-changed`;
+the benchmarks the demos under the projects root, `demos/<name>` (the
+person, 2026-11-29: one place), opened and checked as any project, a
+demo out of date or changed brought back only by `project demos <name>`'s
+plan, what it removes moved aside; a proof
 recorded making the solves whose match read it anew, and a benchmark's
 solves not; an open match line holding back only the solves it concerns,
 the rest written, prep exiting 0, one `match-open` warning per open line at
@@ -1038,7 +1226,8 @@ the document `groups` tied by a declaration, not two literals in
 `geometry/steps.py`; a next step naming `project save`, of the page alone,
 written by the command line as where it is in the page (`api.md` § 2,
 `surfaces`). Carried: the docs viewer's test pointing femkit at a checkout
-by a variable, not by replacing `dirs.checkout`; a test's request time limit
+through what femkit already reads — its home, its context (F) — never a
+variable only a test sets, and not by replacing `dirs.checkout`; a test's request time limit
 set by the server's configuration, not by replacing `READ_TIMEOUT`.
 
 **Acceptance.** The Laplace project shown in the page — every part, its help,
@@ -1117,7 +1306,11 @@ the fit of a request against the record worded by `framework.md` § 4; and
 `env validate --gpu` as a job (`envs.md` § 5), its request and run script, so
 a GPU node validates an environment — moved here by the person
 (2026-11-25): on a machine without a scheduler it adds nothing to running the
-check directly. Its cluster run is the person's (M1).
+check directly. Its cluster run is the person's (M1). Open, from F's
+review: on a cluster whose `FEMKIT_HOME` lies on a long, quota-driven
+path, the web server's socket under `<home>/run/<host>/` may exceed the
+operating system's limit on a socket's path; how the page's server is
+reached there is settled at its start, measured on the person's cluster.
 **Needs** J; M2.
 
 **Acceptance.** A job submitted, queried and cancelled on the cluster;

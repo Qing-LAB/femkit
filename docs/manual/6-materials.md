@@ -74,6 +74,9 @@ $ cat ~/femkit-projects/materials/vacuum/material.toml
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # the name shown to a person; nothing refers to the material by it, since its folder's name is its name
 display = "Vacuum"
 
@@ -140,6 +143,9 @@ $ cat ~/femkit-projects/layers/materials/dielectric_2/material.toml
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
 schema = 1
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
 
 # the name shown to a person; nothing refers to the material by it, since its folder's name is its name
 display = "Dielectric 2"
@@ -219,7 +225,7 @@ $ femkit project check --project layers
       materials/film/material.toml, line 4: properties.refractive_index.ellipsometry.sha256
       right: "9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 A table must state its file's **SHA-256** — the 64-character fingerprint
@@ -290,7 +296,7 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```
@@ -323,7 +329,7 @@ $ femkit project check --project layers
   x `gamma0` is {value = -0.053, unit = "eV"}, below zero; its model needs it not negative, so that no term gives energy rather than absorb it (material-data.md § 6.2)
       materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gamma0
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/materials/gold_drude/material.toml -->
@@ -382,11 +388,11 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x the dataset `ellipsometry` of `film` is held as the refractive index, a form of the relative permittivity the study `benchmark` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 65: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
   x the study `benchmark` solves its step `potential` as a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: a `value` of the relative permittivity at zero frequency, its range `all`, would hold there; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 65: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 Two errors, at the same key. The film's data is a refractive index, which no
@@ -435,12 +441,12 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x the dataset `handbook` of `glass` is held as the refractive index, a form of the relative permittivity the study `benchmark` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 65: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 $ femkit study prep benchmark --project layers --yes
   x the dataset `handbook` of `glass` is held as the refractive index, a form of the relative permittivity the study `benchmark` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 65: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
 [study prep] refused: the parts `study:benchmark` uses have findings to resolve
 next -- instead:
     femkit project check --project layers
@@ -490,10 +496,10 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x the relative_permittivity of `dielectric_2` holds several datasets; name the one used, as there is no default
-      components/slab/component.toml, line 65: assign.high.datasets.relative_permittivity
+      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
       one of: "benchmark", "measured"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -520,7 +526,7 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```
@@ -556,10 +562,10 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x `Global/vacuum` is no material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; it most likely means `GLOBAL/vacuum`
-      components/slab/component.toml, line 61: assign.low.material
+      components/slab/component.toml, line 64: assign.low.material
       right: "GLOBAL/vacuum"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -585,7 +591,7 @@ $ femkit project check --project layers
   Study        study:benchmark         studies/benchmark.toml                            unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml            complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```
@@ -786,6 +792,9 @@ $ cat ~/femkit-projects/materials/fused_silica/material.toml
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # the name shown to a person; nothing refers to the material by it, since its folder's name is its name
 display = "fused_silica"
 
@@ -958,6 +967,9 @@ $ cat ~/femkit-projects/layers/materials/gold/material.toml
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
 schema = 1
 
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
 # the name shown to a person; nothing refers to the material by it, since its folder's name is its name
 display = "gold"
 
@@ -1050,9 +1062,9 @@ $ femkit project check --project layers
   Study        study:benchmark               studies/benchmark.toml                                  unchecked  elmer, ngsolve
   Results      observables:benchmark         observables/benchmark/observables.toml                  complete
   x the study `benchmark` solves its step `potential` as a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: a `value` of the relative permittivity at zero frequency, its range `all`, would hold there; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 59: assign.low.datasets.relative_permittivity
+      components/slab/component.toml, line 62: assign.low.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 ```
 
 Taking optical data at a wavelength — a frequency-domain study — is not

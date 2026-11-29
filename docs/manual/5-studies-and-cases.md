@@ -332,7 +332,7 @@ $ femkit project check --project layers
   x what is crossed holds axes of 2 classes (numerical convergence, physical sweep), with no `[crossing]` saying why their full product is needed
       studies/benchmark.toml: crossing
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 $ femkit study prep benchmark --project layers --yes
   x what is crossed holds axes of 2 classes (numerical convergence, physical sweep), with no `[crossing]` saying why their full product is needed
       studies/benchmark.toml: crossing

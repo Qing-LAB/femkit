@@ -27,7 +27,7 @@ from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
-from femkit.models import cases, definitions, graph, study
+from femkit.models import cases, definitions, graph, project, study
 from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest, StudyRequest
 from femkit.projects.requests import PROJECT_CHECK
 from femkit.projects.requests import ProjectRequest
@@ -122,21 +122,27 @@ def project_check(req: ProjectRequest, ctx: Context) -> CheckResult:
 #: written, and how many `study prep` makes now — or why it cannot — and the engines that can solve
 #: it; and what a definition's says.
 WRITTEN, MAKES, ENGINES, VALUE = "cases written", "cases `study prep` makes now", "engines that can solve it", "value"
+#: The project's own fact: what it is, as its file says (web.md § 2.2, its banner).
+DESCRIBED = "description"
 
 
 def facts(whole: Checked, ctx: Context) -> dict[str, list[view.Fact]]:
-    """Each study's facts, by its address: its cases written, those `study prep` makes now, or why
+    """The project's description, as its file writes it (web.md § 2.2, its banner); each study's
+    facts, by its address: its cases written, those `study prep` makes now, or why
     it cannot, and the engines that can solve it (web.md § 7.6; models.md §§ 5.1, 5.3); and each
     definition's value where one is at
     hand — a constant's as written, a computed one's as `project check` computed it — in the unit
     it declares, by the definitions' own formatter (models.md §§ 3, 11.2)."""
     written = cases.written(whole.opened)
+    own = whole.opened.parts.get(str(Address(whole.opened.layout.kind_of(project.KEY), None)))
+    described = ({str(own.address): [view.Fact(label=DESCRIBED, value=own.data.description)]}
+                 if own is not None and own.data is not None else {})
     kind = whole.opened.layout.kind_of(study.KEY)
     out = {str(Address(kind, row.name)): [
         view.Fact(label=WRITTEN, value=str(len(written.get(row.name, {})))),
         view.Fact(label=MAKES, value=str(row.cases) if row.makes else row.why or ""),
         *([view.Fact(label=ENGINES, value=", ".join(row.engines))] if row.engines is not None else [])]
-        for row, _, _ in whole.listed}
+        for row, _, _ in whole.listed} | described
     o = whole.opened.layout.objects.get(checking.DEFINITION)
     if o is None:
         return out

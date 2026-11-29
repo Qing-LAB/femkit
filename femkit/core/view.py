@@ -574,6 +574,10 @@ class GraphNode(Model):
                                                           "a condition's kind, a mesh stage's mesher")
     part: str | None = Describe(default=None, description="for an object, the address of the part holding it")
     label: str = Describe(description="what a person calls it")
+    note: str | None = Describe(default=None, description="the person's note on it, as its file writes it — a "
+                                "part's in its own file, a definition's in its table — which femkit never writes; "
+                                "none where none is written, nor for a stage",
+                                json_schema_extra={"doc": "web.md § 2.2"})
     rank: int | None = Describe(default=None, description="its place in the chain's order, its kind's — an object's "
                                                           "its part's: what it is made from comes first; none for a "
                                                           "stage", json_schema_extra={"doc": "projects.md § 4"})

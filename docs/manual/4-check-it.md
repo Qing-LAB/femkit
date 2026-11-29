@@ -77,7 +77,7 @@ $ femkit project check
   Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
 ```
@@ -183,22 +183,22 @@ $ femkit project check
   Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  errors
   x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
-      components/slab/component.toml, line 67: assign.high.material
+      components/slab/component.toml, line 70: assign.high.material
       right: "dielectric_2"
   x `energy_low` reads `case.groups.low` (observe.py, line 31), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 86: observables.energy_low.takes.groups
+      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `benchmark` solves promises no `lower`; did you mean `low`?
-      observables/benchmark/observables.toml, line 86: observables.energy_low.takes.groups
+      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
   ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
-      project.toml, line 19: studies
+      project.toml, line 22: studies
       right: ["benchmark", "fine"]
   ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 13: component
+      studies/fine.toml, line 16: component
 ```
 
 The first error says where femkit looked for the material — in both places
@@ -225,19 +225,19 @@ $ femkit project check
   Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  errors
   x `energy_low` reads `case.groups.low` (observe.py, line 31), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 86: observables.energy_low.takes.groups
+      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `benchmark` solves promises no `lower`; did you mean `low`?
-      observables/benchmark/observables.toml, line 86: observables.energy_low.takes.groups
+      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
   ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
-      project.toml, line 19: studies
+      project.toml, line 22: studies
       right: ["benchmark", "fine"]
   ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 13: component
+      studies/fine.toml, line 16: component
 ```
 
 Now the first two are the observable's group: its function reads
@@ -278,9 +278,9 @@ $ femkit project check
   Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 13: component
+      studies/fine.toml, line 16: component
 next -- what the parts' states allow:
     femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
     femkit study prep --project layers fine --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
@@ -318,15 +318,15 @@ $ femkit project check
   Study        study:fine              studies/fine.toml                       unchecked
   Results      observables:benchmark   observables/benchmark/observables.toml  complete
   x a table opened with `{` is not closed with `}`
-      mesh/uniform.toml, line 12
+      mesh/uniform.toml, line 15
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/benchmark.toml, line 16: mesh
+      studies/benchmark.toml, line 19: mesh
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 13: component
+      studies/benchmark.toml, line 16: component
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/fine.toml, line 16: mesh
+      studies/fine.toml, line 19: mesh
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 13: component
+      studies/fine.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/mesh/uniform.toml -->
@@ -485,7 +485,7 @@ draw it:
 $ femkit project graph --project square --mermaid
 flowchart LR
     subgraph n0box["project"]
-        n0["project<br/>project"]
+        n0["square<br/>project"]
         n1["side<br/>definition"]
         n2["bias<br/>definition"]
     end

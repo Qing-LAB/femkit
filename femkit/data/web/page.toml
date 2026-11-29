@@ -446,6 +446,21 @@ label = "Legend"
 icon = "map"
 help = "Show what each card's shape, colour and icon, and each wire's colour, stand for."
 
+[controls.note]
+label = "Note"
+icon = "pencil"
+help = "Your own note on this part, written in its file as `note = \"...\"`: femkit shows it and never writes it."
+
+[controls.banner-fold]
+label = "Fold"
+icon = "panel-top-close"
+help = "Fold the project's banner to its name, leaving the canvas free."
+
+[controls.banner-open]
+label = "Open"
+icon = "panel-top-open"
+help = "Show the project's banner: its note, what it says of itself, and how many cards each section holds."
+
 [controls.duplicate]
 label = "Duplicate here"
 icon = "copy-plus"

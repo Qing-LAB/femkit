@@ -186,5 +186,6 @@ def declared(ctx: Context) -> env_state.Declared:
     return env_state.Declared(packages=packages, notes=notes)
 
 
-REGISTERS = Registration(schemas={"models.project": ProjectFile}, checks={"models.project": check},
-                         packages=declared)
+KEY = "models.project"   # the key the layout names this schema by (projects.md § 4)
+
+REGISTERS = Registration(schemas={KEY: ProjectFile}, checks={KEY: check}, packages=declared)

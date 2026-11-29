@@ -74,7 +74,18 @@ A change that crosses a public or persisted boundary then continues:
    aspect — the documents' rules and consistency, the fit with the framework,
    scientific soundness, security for anything that serves requests or runs a
    person's code, and the person's workflow — and the documents and code, not
-   the author's conclusions. At every milestone's end, and before work that
+   the author's conclusions. At the milestones the plan marks (§ 3 of the
+   plan; not every milestone — the person, 2026-11-29: "with reasonable
+   pace"), the review is **systematic**: one reviewer for each part of the
+   system — the page; the configuration framework; the workflow and the
+   flowchart's design; the translation layer; the engine environments; the
+   jobs and their scheduling; the documentation; the manual — each reading
+   its part and everything it touches whole, never a diff or a patch, for
+   the quality of the design and of the code: a contract and its
+   implementation that disagree; an obsolete design still standing;
+   redundant or duplicated code; code written by hand that belongs in the
+   framework behind one API; a layer imported against its order or a
+   framework dependency out of place; two API shapes where one belongs. At every milestone's end, and before work that
    builds on existing code, a review of the whole system joins it: every domain
    against its contract and the framework, for what a review of one milestone
    cannot see — a rule kept in one domain and broken in another, a fact held
@@ -201,9 +212,15 @@ These hold for every change; a review checks each.
 - The repository holds no user, machine or environment data: no home paths,
   host names, user names, GPU models, credentials or probe output
   ([`config.md`](../contracts/config.md) § 1).
-- Environments, machine records, user configuration, caches and logs live in
-  the person's XDG directories, each overridable by a `FEMKIT_*` variable
-  ([`config.md`](../contracts/config.md)).
+- Machine records, user configuration, locks, caches and logs live in
+  femkit's one home, `FEMKIT_HOME`, every folder derived from it; the
+  environments are the package manager's
+  ([`config.md`](../contracts/config.md) § 2).
+- A test and a check by hand give femkit a home of its own by `FEMKIT_HOME`,
+  the manual's tool a home folder of its own with `FEMKIT_HOME` unset, and a
+  test definitions of its own through its context:
+  another folder for the same code, never a variable or a branch of femkit's
+  for a test ([`testing.md`](../contracts/testing.md) § 2.1).
 - Scopes never merge: a person's preference, a probed machine fact and a
   project's intent each have their own file, and a reader reports the one file
   it used. A probe writes facts, never preferences; nothing guesses the

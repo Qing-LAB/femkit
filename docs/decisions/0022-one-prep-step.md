@@ -41,7 +41,7 @@ The person, 2026-11-26: "there is a prep step which should be probably be
 either before or in the same study expand step, which is right before the run
 job would be deployable to HPC or workstation for execution. this prep step is
 to get every parameter finalized/validated for all downstream"; "you can check
-molbuilder's jobset, which has a prep step"; and, given the two designs below,
+… [the earlier tool's] jobset, which has a prep step"; and, given the two designs below,
 "you do the investigation and do the correct logical decision. we want UI and
 command cli to work together to present the higher level flowchart, while
 provide correct and easy steps to prep for actual execution".

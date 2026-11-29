@@ -15,7 +15,7 @@ and the boundary between declared data and engine code
 | Unknown keys, wrong types and dangling references fail **at load**, before any plan or process | 2.2 |
 | The control environment is two plain lists, **`channels.txt`** and **`control.txt`**, read by the install script, the package manager and Python alike | 3 |
 | An engine environment declares packages, sources, builds and checks; nothing about a machine | 4, 5 |
-| Everything in an environment comes from **conda-forge in one solve**, unless femkit builds it from a pinned source; nothing comes from the host, and pip installs nothing yet | 4.1 |
+| Everything in an environment comes from **conda-forge in one solve**, unless femkit builds it from a pinned source; nothing comes from the host, and pip installs nothing — but an opt-in record of test tooling, by the environment's own pip, when asked | 4.1 |
 | How to drive a package manager or a scheduler is a **kind** file; adding a scheduler, or a manager of the conda family, is data plus, at most, a reader | 6 |
 
 What is configured per user or per machine is not here: it is
@@ -34,6 +34,8 @@ femkit/data/
 ├── launcher.sh                the `femkit` command's text, which the install script fills and writes (envs.md § 7)
 ├── process.toml               how every process femkit starts for an environment begins — femkit's own Python too: the variables it passes and removes, how a shell function a scheduler kind declares is passed, the system PATH, what it sets (envs.md § 4.4)
 ├── naming.toml                every environment's name with the package manager: `femkit`, `femkit-<name>` (envs.md § 1)
+├── setup.toml                 the next steps `env bootstrap` ends with, each an operation by its verb, checked against the registry at load — `project demos` (envs.md § 6.2; not built yet, plan § 4, F)
+├── home.toml                  femkit's home: its variable, its default, each folder's place, the withdrawn variables — read by core/dirs.py and the install script (config.md § 2; not built yet, plan § 4, F)
 ├── environments/<name>.toml   one per environment, an engine's or a tool's (§ 4.7): today ngsolve,
 │                              elmer, and the tools gmsh — geometry scripts and Gmsh's meshing —
 │                              model_prep — a project's definitions.py, and nothing else — postprocess
@@ -69,7 +71,8 @@ femkit/data/
 ├── states/<machine>.toml      each state machine declared as data (core.md § 7)
 ├── project/layout.toml        a project's parts, folders and object types (projects.md § 4)
 ├── web/page.toml              the web page's own structure (web.md § 8.1)
-├── web/theme.toml             every design value of the page, both themes (web.md § 10.1)
+├── web/theme.toml             every design value of the page, both schemes, each colour with its help (web.md § 10.1)
+├── web/colorblind.toml        the colour-blind preset: the theme's own format, setting only the colours it changes (web.md § 10.3; not built yet, plan § 4, F)
 └── templates/                 the settings file's template, and the project templates (projects.md § 7)
 ```
 
@@ -142,10 +145,12 @@ catalogue — the place kinds' (`places.py`) and the property list's
 rules — since the catalogue sits below those packages ([`framework.md`](framework.md)
 § 1); a state table's is the core's (`StateTable`). A template has no model of
 its own: it is a project, read through the part schemas
-([`projects.md`](projects.md) § 7). The layout's model, the page's, the theme's
-and the jobs catalogue's live in the packages that read them (`projects`,
-`page.py`, `jobs/layout.py`), so `schema check` loads those four files beside
-the table rather than from it; each loads once per invocation (`ctx.cached`). A definition's identity is its file stem —
+([`projects.md`](projects.md) § 7). The layout's model, the page's and the
+jobs catalogue's live in the packages that read them (`projects`, `page.py`,
+`jobs/layout.py`), and the theme's here, in `definitions/`, below the
+`config` domain and the page, which both read it (not built yet, plan § 4,
+F); `schema check` loads the files of those beside the table rather than
+from it; each loads once per invocation (`ctx.cached`). A definition's identity is its file stem —
 `environments/ngsolve.toml` defines the environment `ngsolve` — and the stem is
 not repeated inside the file.
 
@@ -196,6 +201,48 @@ Loading reads only definition files, and the science documents a formulation
 names (`models.md` § 4.3). It probes nothing, starts no process and
 writes nothing; importing a schema module loads nothing.
 
+**The definitions an operation reads are its context's.** The folder of
+definitions is one field of the operation's context, `Context.definitions`
+([`api.md`](api.md) § 2.4), which femkit fills by one function,
+`Context.from_process`, from its shipped folder, `femkit/data/` — the
+checkout's, `dirs.definitions()` — for every surface: the command line, the
+page's server, a job's own femkit. No variable, setting or option fills it
+otherwise, and `catalogue.data_root()` is withdrawn into the context. **Every
+reader of shipped data reads under `ctx.definitions` alone**, none forming
+`femkit/data/` on its own — the one list:
+
+| reader | reads |
+|---|---|
+| the catalogue's loaders (`definitions/catalogue.py`), each once per invocation through `ctx.cached`, each loader it calls under the same folder | every type of its table (§ 2.1), the state tables among them |
+| the layout's (`projects/layout.py`) | `project/layout.toml` |
+| the page declaration's (`page.py`) | `web/page.toml` |
+| the one theme model and its writer of the tokens as custom properties (`definitions/`) | `web/theme.toml`, `web/colorblind.toml` (the person's `<config>/theme.toml` is user configuration, which `config theme` reads through the same model — [`config.md`](config.md) § 3.3) |
+| the jobs catalogue's (`jobs/layout.py`) | `jobs/files.toml` |
+| the templates' (`catalogue.templates`) and the settings file's template (`config/settings.py`) | `templates/` |
+| the shipped materials' — the door's seed of the global library (`projects/door.py`) and the materials domain's check of them | `materials/` |
+| the launcher's source (`envs/control.py`) | `launcher.sh` |
+| the `gmsh` environment's check (`engines/stages/environment_check.py`), which finds the Laplace template beside femkit's data from inside the environment — plan § 7's debt on a command check's files | `templates/laplace_square/` |
+| the next steps bootstrap ends with (`jobs/setup.py`) | `setup.toml` |
+| the reference (`reference.py`, `schema check|docs`) | every one above |
+
+One shipped file is read outside the context, since its readers run before
+or beside femkit's Python: `home.toml`, femkit's home rule
+([`config.md`](config.md) § 2) — read by `core/dirs.py` on every call, by
+`scripts/install-env.sh` before Python runs, and by `tools/manual.py`,
+which reads the data file, importing nothing of femkit's, to unset the
+withdrawn variables in a session; each reads the checkout's file, holding no
+copy. `naming.toml` and `process.toml` the install script reads so too
+([`envs.md`](envs.md) § 7).
+
+`schema.provide`'s givers and the registry's choices — the names a field
+may take from declared data — take the context they are asked under, so a
+help or a refusal built under a test's context names its definitions' names.
+A test builds its context by the same function with a folder of its own, a
+copy it edited, and femkit's one code reads that folder as it reads the
+shipped one ([`testing.md`](testing.md) § 2.1;
+[ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)). Not built
+yet (plan § 4, F).
+
 ### 2.3 Generated reference
 
 `femkit schema docs` (in `femkit/reference.py`, beside the registry, because it
@@ -211,7 +258,9 @@ as its one reader reads it — the part kind it `brings` one the layout
 declares, the file its program runs a stage program of femkit's or one every
 such part holds — since the layout's model and reader are the projects
 domain's, above the catalogue; each template a project named by one
-step of the name rule; the page's declaration ([`web.md`](web.md) § 8.1).
+step of the name rule; the page's declaration ([`web.md`](web.md) § 8.1);
+the theme, and the colour-blind preset by the same theme model, each key a
+colour the theme holds (not built yet, plan § 4, F).
 
 ## 3. `channels.txt` and `control.txt`
 
@@ -318,15 +367,74 @@ has one source:
 | the GPU compilers and libraries of the CUDA environment | `[cuda] packages` (§ 4.5) | the package manager, in the same solve | conda-forge |
 | each engine, and anything femkit needs at a version, option or patch conda-forge does not offer | `[[sources]]`, `[[builds]]` (§ 4.2) | femkit's build steps, inside the prefix, with its toolchain | an archive pinned by its commit and SHA-256 |
 | a package a project's observables scripts need, in `postprocess` (§ 4.7) | the project file's `[postprocess] packages` ([`models.md`](models.md) § 2) | the package manager, on each machine: in the create's solve, or into the prefix as it stands when a project adds it ([`envs.md`](envs.md) § 4.1) | conda-forge |
-| a Python package conda-forge does not have | `[packages] pip` | nothing: an environment that lists one is refused. What a geometry script imports is what the `gmsh` environment's definition lists ([`geometry.md`](geometry.md) § 2) | — |
+| a Python package conda-forge does not have | `[packages] pip` | nothing, unless the record is opt-in test tooling (below), which the environment's own pip installs inside the prefix when asked; any other pip record is refused. What a geometry script imports is what the `gmsh` environment's definition lists ([`geometry.md`](geometry.md) § 2) | PyPI, for an opt-in record alone |
 
 The rule: everything comes from conda-forge, solved once and together, unless
 femkit must build it. pip itself is in every environment with Python, but
-femkit installs nothing with it, because a package pip installs sits outside the
+femkit installs nothing with it — but an opt-in record of test tooling
+(below) — because a package pip installs sits outside the
 solve: the manager cannot pin it with the rest, rebuild it exactly, or keep it
 from replacing a library the solve chose. The first install records the exact
 solution (the lock, [`envs.md`](envs.md) § 4); `forbid` names what must be
 absent from it, and is checked against that lock, never against the host.
+
+**Opt-in records: test tooling a plain install leaves out.** A package or a
+step that nothing needs to use femkit — the test tooling of the environment
+the tests run in — is declared on its own record with `opt_in`, the reason a
+plain install leaves it out, never in a second list beside the packages:
+`opt_in` is a field on the record, of two kinds alone
+([ADR 0030](../decisions/0030-developer-tools-opt-in.md)):
+
+- a pip package of `[packages] pip`, `{ spec = "…", opt_in = "…" }` — the one
+  exception to "femkit installs nothing with pip": an opt-in record may be a
+  pip package, installed by the environment's own pip inside the prefix,
+  since what it brings a plain install never holds. A pip record without
+  `opt_in` is refused, as before. No conda package is opt-in: one would
+  change the solve, and the saved lock with it;
+- a step, `[[steps]]`, for what the packages alone cannot put down — a
+  browser download: an `argv`, run inside the prefix through the manager's
+  own `run` ([`envs.md`](envs.md) § 4.4), and, where the step's effect must
+  hold whenever the environment is entered, the activation `hook` it leaves
+  — the variables the hook sets, by name and value, a value naming the
+  prefix by `{prefix}` — which femkit's code writes, as a file, where the
+  manager kind says activation hooks go (`activate.hooks`, § 6). No shell
+  string is data: an `argv` is a list of words, and a hook its variables.
+
+The `web` environment, the one the web tier's tests run in
+([`testing.md`](testing.md) § 1), declares today's test tooling, as the
+person's earlier tool declares its own:
+
+```toml
+[packages]
+conda = ["flask>=3,<4", "nodejs=22.23.5"]
+pip = [
+  { spec = "playwright", opt_in = "test tooling: drives headless chromium for the web tier's browser tests" },
+  { spec = "pytest-playwright", opt_in = "test tooling: drives headless chromium for the web tier's browser tests" },
+]
+
+[[steps]]                              # chromium inside the prefix, never in ~/.cache
+argv = ["python", "-m", "playwright", "install", "chromium"]
+hook = { PLAYWRIGHT_BROWSERS_PATH = "{prefix}/share/ms-playwright" }
+opt_in = "test tooling: a browser download of about 115 MB, which nobody should pay for by accident"
+```
+
+- **The browser goes inside the prefix.** `playwright install` writes to
+  `~/.cache/ms-playwright` by default, outside every environment and kept
+  after it is removed; the step runs with its hook's variables set, so the
+  browser lands in the prefix's own `share/ms-playwright`, and the hook keeps
+  them set whenever the environment is entered, written with the prefix as
+  the manager's own variable names it, so a moved or cloned environment
+  stays right. Removing the environment removes the browser.
+- **No elevated privilege, ever.** `playwright install-deps`, which installs
+  the system's packages as root, is never run; a system library the browser
+  needs and the host lacks is a host prerequisite, like the package manager
+  itself.
+- **Outside the install fingerprint**, since a plain install never takes
+  them; `forbid` holds the lock as before — a pip package is no part of it —
+  and the manifest records the opt-in items an install took
+  ([`envs.md`](envs.md) § 4.3).
+
+Not built yet (plan § 4, F).
 
 ### 4.2 Builds
 
@@ -675,7 +783,11 @@ by ID and named in the kind.
 
 | directory | one file per | declares |
 |---|---|---|
-| `managers/` | conda; mamba, 1.x and 2.x (every form measured on 1.5.9 and 2.9.0 by prefix; by name, the `environments` and `envs_dirs` queries, its shell hook and channels by their full addresses, not measured yet, plan § 4, J); micromamba once measured (plan § 4, M1) | each command on one environment by its name, `{name}` — the manager decides where it lies ([`envs.md`](envs.md) § 1): create from constraints (the control environment's: `--file control.txt`) / from a lock; run in an environment (and, not built yet, the text its `run` prints when it cannot start a command, [`envs.md`](envs.md) § 4.4); export the lock; create from a lock and remove, each naming the declared channels as a create does where the kind needs them (`channels_named`: conda does, mamba refuses them on a removal) ([`envs.md`](envs.md) § 4.4); `channel`, how one declared channel is named — by its full address, `https://conda.anaconda.org/{channel}`, which no channel alias or custom channel of the person's re-routes; report version, root and platform; `environments`: every environment the manager lists, by prefix, as JSON; `names`, where the manager says its own name for each (conda's `envs_details`), and `envs_dirs`, the folders where it keeps environments by their names — together where femkit takes an environment's prefix, the one the manager names so, and where it finds a folder in the way it does not list ([`envs.md`](envs.md) §§ 1, 3); `install`: the constraints that follow installed into an environment as it stands, naming the declared channels — what delivers a package a project adds into `postprocess` ([`envs.md`](envs.md) § 4.1; not measured yet on either kind); `settings`: the manager's own answer of which of the person's settings it read where (conda's `config --show-sources --json`), each of those that would change what goes into an environment set aside by the flags its solving commands carry (`neutralised`, saying how) or refused before any create (`refused`, with the value refused and what to change) ([`envs.md`](envs.md) § 4.4; none declared for mamba, not measured); `activate`: the kind's two ways a shell enters an environment by its name, between which this machine's `activation.command` chooses ([`config.md`](config.md) § 3.1) — the shell function, with the manager's own command that prints its hook for bash (`{exe} shell.bash hook` for conda), evaluated first, never a file derived from the binary's path, which on a cluster may be a module's wrapper; and the activate script (`source activate {name}`) and the `script` it finds on `PATH` ([`envs.md`](envs.md) § 6.2); and `active`, the variable either form sets to the prefix it entered, which a run script reads to verify it entered the environment it was prepared for ([`jobs.md`](jobs.md) § 4) — `CONDA_PREFIX` for both kinds, the variable conda's activation sets; that mamba's forms set it is not measured. A kind sets none of the manager's own variables: the manager runs as the person set it up ([`envs.md`](envs.md) § 4.4) |
+| `managers/` | conda; mamba, 1.x and 2.x (every form measured on 1.5.9 and 2.9.0 by prefix; by name, the `environments` and `envs_dirs` queries, its shell hook and channels by their full addresses, not measured yet, plan § 4, J); micromamba once measured (plan § 4, M1) | each command on one environment by its name, `{name}` — the manager decides where it lies ([`envs.md`](envs.md) § 1): create from constraints (the control environment's: `--file control.txt`) / from a lock; run in an environment (and, not built yet, the text its `run` prints when it cannot start a command, [`envs.md`](envs.md) § 4.4); export the lock; create from a lock and remove, each naming the declared channels as a create does where the kind needs them (`channels_named`: conda does, mamba refuses them on a removal) ([`envs.md`](envs.md) § 4.4); `channel`, how one declared channel is named — by its full address, `https://conda.anaconda.org/{channel}`, which no channel alias or custom channel of the person's re-routes; report version, root and platform; `environments`: every environment the manager lists, by prefix, as JSON; `names`, where the manager says its own name for each (conda's `envs_details`), and `envs_dirs`, the folders where it keeps environments by their names — together where femkit takes an environment's prefix, the one the manager names so, and where it finds a folder in the way it does not list ([`envs.md`](envs.md) §§ 1, 3); `install`: the constraints that follow installed into an environment as it stands, naming the declared channels — what delivers a package a project adds into `postprocess` ([`envs.md`](envs.md) § 4.1; not measured yet on either kind); `settings`: the manager's own answer of which of the person's settings it read where (conda's `config --show-sources --json`), each of those that would change what goes into an environment set aside by the flags its solving commands carry (`neutralised`, saying how) or refused before any create (`refused`, with the value refused and what to change) ([`envs.md`](envs.md) § 4.4; none declared for mamba, not measured); `activate`: the kind's two ways a shell enters an environment by its name, between which this machine's `activation.command` chooses ([`config.md`](config.md) § 3.1) — the shell function, with the manager's own command that prints its hook for bash (`{exe} shell.bash hook` for conda), evaluated first, never a file derived from the binary's path, which on a cluster may be a module's wrapper; and the activate script (`source activate {name}`) and the `script` it finds on `PATH` ([`envs.md`](envs.md) § 6.2); `activate.hooks`, where in an environment's prefix the manager runs a
+hook on entering it — `etc/conda/activate.d/` for conda, as the earlier tool's
+hook is written there; for mamba, not measured — and how a hook names the
+prefix, `$CONDA_PREFIX`: where femkit's code writes an opt-in step's hook
+(§ 4.1; not built yet, plan § 4, F); and `active`, the variable either form sets to the prefix it entered, which a run script reads to verify it entered the environment it was prepared for ([`jobs.md`](jobs.md) § 4) — `CONDA_PREFIX` for both kinds, the variable conda's activation sets; that mamba's forms set it is not measured. A kind sets none of the manager's own variables: the manager runs as the person set it up ([`envs.md`](envs.md) § 4.4) |
 | `schedulers/` | local, slurm | the parts of the `SchedulerKind` model (`docs/reference/`) — its `passes` among them, the variables a job of the kind sees that a clean start passes, and its `functions`, the shell functions it needs passed ([`envs.md`](envs.md) § 4.4); [`jobs.md`](jobs.md) § 7 says what each is for |
 
 The manager in use and the scheduler a machine has are facts of that machine

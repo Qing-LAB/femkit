@@ -174,10 +174,13 @@ What this contract adds:
   their runs.
 - **Benchmarks** (§ 4, § 6.3) are femkit's project templates
   ([`projects.md`](projects.md) § 7) that a formulation names, each holding its
-  materials as its own so a proof never depends on a person's library;
-  `formulation verify` copies them into the projects root, as projects
-  named like any other, `benchmarks/<formulation>/<benchmark>`, to prepare
-  and run them there ([`projects.md`](projects.md) § 1). A benchmark names
+  materials as its own so a proof never depends on a person's library; they
+  are run where the person finds every template, in its demo,
+  `demos/<template>` under the projects root — one place, the person's
+  choice ([`projects.md`](projects.md) §§ 1, 7;
+  [ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
+  5) — and the templates themselves stay inside femkit's package, never
+  edited. A benchmark names
   its template and, where the template holds more than one study, the study
   it solves (§ 4.3). What a benchmark's reference rests on is a definition of its
   template — the two-material slab's interface position is `interface` in its
@@ -1354,25 +1357,30 @@ input writer and solve have reproduced the formulation's benchmarks that
 exercise it (§ 4.3) — each an easy problem's exact answer, held within its
 accuracy tolerance — in runs:
 
-1. `formulation verify FORMULATION --engine E` writes the projects of the
-   formulation's benchmarks into the projects root, each a project named
-   like any other, `benchmarks/FORMULATION/<benchmark>`, which every command
-   that reads a project reads ([`projects.md`](projects.md) § 1), and preps
-   each benchmark's study in the engine `--engine` names, one engine a run,
-   as `study prep --engine` does (§ 11.1), for this machine — another
-   target's with M4 (plan § 4, M4). It records what it copied — each file
-   by its SHA-256 — in the copy's `.femkit/copied.json`, as the library
-   records femkit's shipped materials ([`materials.md`](materials.md) § 4).
-   **A second verify never overwrites the person's edits**: its plan shows
-   what it would refresh — each file whose template changed and whose copy
-   is still what it copied — and a file whose copy differs from what it
-   copied is the person's, left as it is and named, the copy's cases and
-   runs kept. Its `[solve]`'s resources choose
+1. `formulation verify FORMULATION --engine E` preps the study of each of
+   the formulation's benchmarks in the demo of its template,
+   `demos/<template>` ([`projects.md`](projects.md) § 7), in the engine
+   `--engine` names, one engine a run, as `study prep --engine` does
+   (§ 11.1), for this machine — another target's with M4 (plan § 4, M4).
+   **Before it preps, it holds each such demo to femkit's shipped template**
+   by the demo's state ([`projects.md`](projects.md) § 7), read from its
+   record, `.femkit/demo.json`, and places none — `project demos` is the one
+   placer: a demo `missing`, `out_of_date`, `changed` or `not_a_demo` is
+   refused, `Refused` · `demo-not-current`, naming each with `project demos
+   <template>` for that demo alone, whose own plan places it or shows what
+   replacing it moves aside and waits for the person's yes — one consent for
+   one plan ([`api.md`](api.md) §§ 3, 4.2); a demo `held` is refused naming
+   its job. The rule that a second verify never
+   overwrites a file the person changed is withdrawn with the benchmark
+   projects' own folder
+   ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
+   5). Its `[solve]`'s resources choose
    the engine's environment — the `-cuda` twin where they ask GPUs (§ 5.1) —
    so an environment's `-cuda` twin is proven by a benchmark study asking
    GPUs. Like prep, it writes every stage of each benchmark at once (§ 9.3)
    — its meshing, solve and observe jobs, which its outcome names. A
-   benchmark is exempt
+   benchmark — the study a formulation's benchmark names, in its template's
+   demo, whichever command preps it — is exempt
    from the proof rule, from decisions and from the comparison refusal of
    § 10 — it is how an ability and its approximation are measured — and from
    nothing else: so a benchmark study's solves hold no proof digest in
@@ -1382,14 +1390,19 @@ accuracy tolerance — in runs:
    solve job, then its observe job, each offered by its stages' states once
    the one before finished — one job per launch ([`jobs.md`](jobs.md)).
 3. `formulation record FORMULATION --engine E` — a verb of its own, since it
-   writes into an environment's prefix where `verify` writes benchmark
-   projects ([ADR 0027](../decisions/0027-the-translation.md) decision 12) —
+   writes into an environment's prefix where `verify` writes into the
+   projects root ([ADR 0027](../decisions/0027-the-translation.md) decision
+   12) —
    reads each benchmark study's observables in that engine, computed by its
    observables part from the finished runs (§ 10.1), holds each to its exact
    reference within the benchmark's accuracy tolerance — never a rate over
    a mesh ladder — and records each ability whose benchmarks all
    passed in the environment each study solved in, in that environment's
-   `<prefix>/.femkit/proofs.json`, citing the runs. It is the next step the
+   `<prefix>/.femkit/proofs.json`, citing the runs — each by its demo, its
+   stage's ID and its run, so a run of a demo replaced since is found where
+   the replacement moved it, observed in the demo's `replaced/<moment>/`:
+   the evidence a proof cites is moved aside, never deleted
+   ([`projects.md`](projects.md) § 7). It is the next step the
    benchmark jobs end with, offered once every benchmark of the formulation
    has its observe stages in the engine finished
    ([`workflow.md`](workflow.md) § 5). **Its outcome**: for each benchmark,
@@ -1398,14 +1411,16 @@ accuracy tolerance — in runs:
    left unproven with the benchmark that failed it; `ok()` true, exit 0,
    when every benchmark passed, and false, exit 1, when one did not, the
    abilities it exercises left unproven and every other recorded
-   ([`api.md`](api.md) § 4.3). **Refused**, writing nothing: a benchmark
-   project not there, `Unstated` · `not-verified`, next `formulation verify
-   FORMULATION --engine E`; a benchmark whose observe stages in the engine
-   have not all finished, `Refused` · `benchmarks-unfinished`, naming each
-   with its state and its next step; a benchmark whose project differs from
-   what verify copied — a file the person changed, whose proof would rest on
+   ([`api.md`](api.md) § 4.3). **Refused**, writing nothing: a benchmark's
+   demo not there, or its study never prepped in the engine, `Unstated` ·
+   `not-verified`, next `formulation verify FORMULATION --engine E`; a
+   benchmark whose observe stages in the engine have not all finished,
+   `Refused` · `benchmarks-unfinished`, naming each with its state and its
+   next step; a benchmark whose demo differs from what was placed — a file
+   whose SHA-256 is not its record's, or one added, whose proof would rest on
    a problem femkit's reference does not answer — `Refused` ·
-   `benchmark-changed`, naming each file, next `formulation verify`.
+   `benchmark-changed`, naming each file, next `project demos <template>`,
+   whose plan replaces the demo, then `formulation verify`.
 
 **A proof is per machine**: it lies in the prefix of the machine whose
 environment ran the benchmarks, and the match reads this machine's. A job
@@ -1939,7 +1954,7 @@ as it prepares it (a write to the global library: [`materials.md`](materials.md)
 path in the request ([`core.md`](core.md) § 5). A calculation folder in a
 project is written by the jobs domain alone, under the folder's own lock, and
 a run's records by their one writer each ([`jobs.md`](jobs.md) §§ 5, 5.1).
-`formulation verify` holds the benchmark projects' locks, and `formulation
+`formulation verify` holds the locks of the demos it preps or places, and `formulation
 record` each environment's whose proofs it records (`env-<name>`), since it
 writes into the prefix.
 
@@ -2074,7 +2089,8 @@ femkit's own outputs.
 
 | command | does | changes | declared in |
 |---|---|---|---|
-| `project new NAME --from SOURCE`, `project list` | a new project, a copy of one of femkit's templates or of one of the person's projects ([`projects.md`](projects.md) § 7); the projects under the root | the new project; the root when it does not exist yet; the root's global library, holding femkit's shipped materials and its record of them, when the root has none ([`materials.md`](materials.md) § 4); nothing | `projects` |
+| `project new NAME --from SOURCE`, `project list` | a new project, a copy of one of femkit's templates or of one of the person's projects ([`projects.md`](projects.md) § 7); the projects under the root, each with its studies and, for a demo, that it is one and whether femkit's template is newer (not built yet, plan § 4, F) | the new project; the root when it does not exist yet; the root's global library, holding femkit's shipped materials and its record of them, when the root has none ([`materials.md`](materials.md) § 4); nothing | `projects` |
+| `project demos [NAME…]` | the one placer of demos, `demos/<template>`: with no name, every demo missing placed and every one out of date — femkit's template changed — replaced; a demo the person changed, femkit's template unchanged, replaced only when named; its plan naming what replacing moves aside, into the demo's `replaced/<moment>/`, never deleted ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | each demo placed or replaced, with its record; the root and its global library where they are not there yet | `projects` |
 | `project check` | every rule of § 3 and the formulation's; each study's pairing; kinds and coverage ([`geometry.md`](geometry.md) § 7) once a geometry exists; each finding with its file, its key and what would be right ([`core.md`](core.md) § 10) — the structure alone, nothing of an engine ([`workflow.md`](workflow.md) § 1) | no file | `models`, beside `project graph` — its verb beside its request in `projects` — the one check both run; a built geometry's groups are checked by a part check the workflow registers ([`workflow.md`](workflow.md) § 7) |
 | `project graph [--study S] [--mermaid]` | the project as a graph (§ 11.2), with its issues — the very check `project check` runs, its definitions computed — and, with a study, each group wired through the study's pairing ([`web.md`](web.md) § 7.6) — the structure, engine-neutral: no engine, stage or match line on it ([`workflow.md`](workflow.md) § 1) | nothing | `models` |
 | `material import SOURCE FILE --as NAME --into library\|project [--project P]` | a new material from another source's file, never over or into one ([`materials.md`](materials.md) § 7) | the new material's folder, in the library or the project's `materials/` | `materials` |
@@ -2083,7 +2099,7 @@ femkit's own outputs.
 | `study flow [--engine E]` | the study's workflow graph, drawn for the engine `--engine` names, every stage its plan composes; without it, no stage ([`workflow.md`](workflow.md) §§ 1, 7) | nothing | `workflow` |
 | `case list` | each study's cases under it, their axis values, whether the study makes each now and, for one it no longer makes, the material data that changed; each case's materials, where each name finds its material now, the dataset and its source ([`materials.md`](materials.md) §§ 4, 6); each case's stages and their states ([`workflow.md`](workflow.md) § 6); their match and preparation state in each engine that solves them; a study whose cases prep cannot make now, and why | no file — but a job's word ([`jobs.md`](jobs.md) § 5.1) | `workflow`, which reads stages ([`workflow.md`](workflow.md) § 7) |
 | `case match CASE --study S --engine E`, `study match STUDY --engine E` | the match report in that engine (§ 6.2) | nothing | `models` |
-| `formulation verify FORMULATION --engine E`, `formulation record FORMULATION --engine E` | copy a benchmark set's projects into the projects root and prep their studies in that engine, on this machine, a second verify never overwriting a file the person changed; record its proofs from their finished runs' observables, each held to its exact reference within its accuracy tolerance, its outcome each value against its reference, its exit 1 where one failed (§ 6.3) | the benchmark projects, `benchmarks/<formulation>/<benchmark>` under the projects root; the proof record in the engine's environment | `results` |
+| `formulation verify FORMULATION --engine E`, `formulation record FORMULATION --engine E` | prep a benchmark set's studies in that engine, on this machine, each in its template's demo, a demo missing, out of date, changed or no demo refused, naming `project demos <template>` ([`projects.md`](projects.md) § 7); record its proofs from their finished runs' observables, each held to its exact reference within its accuracy tolerance, its outcome each value against its reference, its exit 1 where one failed (§ 6.3) | the benchmarks' stages in their demos; the proof record in the engine's environment | `results` |
 | `analysis run` | an analysis (§ 10.2) | `results/` | `results` |
 | `result show --study S --engine E [CASE] [--target NAME]`, `result compare --study S --engine A --engine B [--target NAME]` | a study's observables in one engine — one case's, or every case's; one study's two engines' solves compared, case by case (§ 10.1, below) — each finding the study's observe stages for the machine `--target` names, chosen as `study prep` chooses it ([`workflow.md`](workflow.md) § 7) | nothing | `results` |
 | `case show CASE --study S` | one case in full: each stage, the run each of its runs read and what it was prepared with, in words ([`workflow.md`](workflow.md) § 7) | nothing — but a job's word | `workflow` |
@@ -2151,8 +2167,8 @@ runs, once the case's solve has run (§ 10.1; plan § 4, T).
   either side (§ 10.1), naming the side, and changes nothing.
 
 - **Each command is declared in the lowest package that can do it**
-  ([`api.md`](api.md) § 6): `project new` and `project list` need nothing
-  above the door, so `projects` declares them; `project graph`
+  ([`api.md`](api.md) § 6): `project new`, `project list` and `project
+  demos` need nothing above the door, so `projects` declares them; `project graph`
   reads every part's rules, which live above the door — the door cannot
   import them — so `models` declares it, and `project check`, which runs the
   very check it runs — a built geometry's groups checked by a part check the
@@ -2257,7 +2273,7 @@ these operations, and writes a part only as the person typed it in its text edit
 | a field's formula: its grammar and its functions | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11.1) |
 | the netCDF files of a field's data the person brings | the project's `data/` ([`projects.md`](projects.md) § 2) |
 | the proof record | `<prefix>/.femkit/proofs.json` ([`envs.md`](envs.md) § 4.3) |
-| benchmark projects | `benchmarks/<formulation>/<benchmark>/` under the projects root, projects like any other ([`projects.md`](projects.md) § 1) |
+| a benchmark's project | its template's demo, `demos/<template>/` under the projects root, a project like any other ([`projects.md`](projects.md) §§ 1, 7) |
 | femkit's record of each decision's ability digest and engine version, kept when first used | `computed/<study>/decisions.json` ([`projects.md`](projects.md) § 2; § 7) |
 
 ## 13. Refusals
@@ -2300,7 +2316,8 @@ marked (T), (M8) or (M9) is not built yet (plan § 4).
 | a value varying in space in a form its field does not accept; a field's formula its grammar refuses ([`core.md`](core.md) § 11.1) or naming a coordinate the frame lacks; an array over a dimension that is no coordinate of the frame, or of another dimension than the field's; a file whose SHA-256 differs; once the geometry is built, a grid not covering the groups the field stands on (§ 3) | error · `form-not-accepted`, `formula-refused`, `data-invalid`, `digest-differs`, `data-uncovered` (T) | the field's key | a form the field accepts; the formula's term; the array's dimensions or unit; the digest the file has now; a grid that covers them |
 | an input femkit rendered from a form, in which the check does not find a line femkit's list holds, or which lacks an entry the engine's definition says every input states or holds one it says none states (§ 9.1) | defect, exit 1 (T) | each line missing or entry wrong, and the solve | — : femkit's renderer, a finalizer, an input writer or an engine's definition, femkit's own |
 | a solve whose input names a group its mesh's names lack, found by its names check before the engine starts (§ 9.1) | its run `failed`, *stopped before the command*, the check's reason (T) | each name missing, and the solve | — : the engine's conversion or meshing, or the input writer, femkit's own, since `project check` held the names to the promised groups |
-| `formulation record` with no benchmark project there; with a benchmark's observe stages in the engine not all finished; with a benchmark's project differing from what verify copied (§ 6.3) | `Unstated` · `not-verified`; `Refused` · `benchmarks-unfinished`; `Refused` · `benchmark-changed` (T) | the formulation; each benchmark and its stages' state; each file changed | `formulation verify`; the benchmark's jobs launched; `formulation verify` |
+| `formulation verify` with a benchmark's demo missing, out of date, changed, no demo of femkit's, or held by a job (§ 6.3) | `Refused` · `demo-not-current` (T) | each demo and its state | `project demos <template>`, for that demo; the job's `job cancel` |
+| `formulation record` with a benchmark's demo not there or its study never prepped in the engine; with a benchmark's observe stages in the engine not all finished; with a benchmark's demo differing from what was placed (§ 6.3) | `Unstated` · `not-verified`; `Refused` · `benchmarks-unfinished`; `Refused` · `benchmark-changed` (T) | the formulation; each benchmark and its stages' state; each file changed or added | `formulation verify`; the benchmark's jobs launched; `project demos <template>`, whose plan replaces the demo, then `formulation verify` |
 | a benchmark whose observable is outside its tolerance of its reference, at `formulation record` — not refused: the abilities it exercises left unproven, every other recorded, the outcome's `ok()` false, exit 1 (§ 6.3) | — (T) | the benchmark, the observable, its value, its reference and the tolerance | the engine's input writer, or the engine |
 | an input writer refusing an element its engine's abilities declare it writes (§ 9.1) | defect, exit 1 (T) | the element | — : the engine's declaration or its input writer, femkit's own code |
 | a stale decision, at prep — not refused: the solves it concerns are held back, `held_back`, prep exiting 0 (§ 7) | warning of prep's plan · `decision-stale` (T) | the decision, what it accepted and what is declared now | answering it again |

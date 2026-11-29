@@ -50,7 +50,14 @@ amended it (decision 1: each engine's meshes its own again, the geometry
 shared); and it sharpens
 [ADR 0018](0018-one-graph-from-description-to-execution.md) decision 2
 (the two layers: the description is the structure, the workflow and the
-execution its translation)
+execution its translation). Its decision 18 is amended by
+[ADR 0028](0028-one-root-demos-no-test-switches.md) decision 5
+(2026-11-29): the benchmark projects are the demos, `demos/<template>`, and
+`benchmarks/<formulation>/<benchmark>` is withdrawn; verify places no
+demo and refuses one missing, out of date or changed, naming `project demos
+<template>`, the one placer, whose plan replaces it on the person's yes,
+moving aside what it takes out; the rule that a second verify never
+overwrites the person's edits is withdrawn with it
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),
