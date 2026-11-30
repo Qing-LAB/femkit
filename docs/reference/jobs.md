@@ -86,7 +86,7 @@ A file another calculation folder made, read where it was made (jobs.md § 2).
 | `files` | table of text → text | required | each script, program and module it wrote, and machine.toml, with its SHA-256: a launch refuses any changed since |
 | `launch` | text, optional | — | for a member of a batch or a part of a sequence, the launch folder it is prepared with, by its path from here |
 
-## Maker
+## MakerAction
 
 `maker.json`, a launch folder's maker's file: the action that writes it again, which `job status` and a launch refused once it was launched offer, knowing nothing of what wrote it (jobs.md § 1.2).
 

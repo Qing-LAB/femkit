@@ -34,7 +34,6 @@ femkit/data/
 ├── launcher.sh                the `femkit` command's text, which the install script fills and writes (envs.md § 7)
 ├── process.toml               how every process femkit starts for an environment begins — femkit's own Python too: the variables it passes and removes, how a shell function a scheduler kind declares is passed, the system PATH, what it sets (envs.md § 4.4)
 ├── naming.toml                every environment's name with the package manager: `femkit`, `femkit-<name>` (envs.md § 1)
-├── setup.toml                 the next steps `env bootstrap` ends with, each an operation by its verb, checked against the registry at load — `project demos` (envs.md § 6.2; not built yet, plan § 4, F)
 ├── home.toml                  femkit's home: its variable, its default, each folder's place, the withdrawn variables — read by core/dirs.py and the install script (config.md § 2; not built yet, plan § 4, F)
 ├── environments/<name>.toml   one per environment, an engine's or a tool's (§ 4.7): today ngsolve,
 │                              elmer, and the tools gmsh — geometry scripts and Gmsh's meshing —
@@ -63,7 +62,7 @@ femkit/data/
 ├── schedulers/<kind>.toml     how to talk to a scheduler (local, slurm)
 ├── units.toml                 the units a value may be written in, with exact factors, and the functions a formula may call (core.md §§ 11, 11.1)
 ├── geometry/kinds.toml        the kinds of place a group may be (geometry.md § 7)
-├── properties.toml            the property list: names in femkit, each engine and each source (materials.md § 1)
+├── properties.toml            the property list: names in femkit and each source (materials.md § 1)
 ├── dispersion.toml            the variables a material's data may vary with, and the dispersion models (materials.md § 2)
 ├── step_kinds.toml            the kinds of calculation and the variables each supplies (models.md § 4.2)
 ├── materials/<name>/          the shipped materials, seeding the global library (materials.md § 4)
@@ -131,9 +130,10 @@ Engine code lives in `femkit/engines/<engine>/` and provides only:
   holds, the entries every input of it states and those none states, its
   **translation** of femkit's convention — `[inputs.conditions]` and
   `[inputs.sources]`, for each kind it takes each parameter's keyword, the
-  sign femkit's value takes there and the unit the keyword takes, every
-  field written out and every row measured, a kind with no row one it
-  cannot take — its
+  sign femkit's value takes there and the unit the keyword takes, and
+  `[inputs.properties]`, the same for each material property it takes,
+  by its name in the property list — every field written out and every
+  row measured, a kind or a property with no row one it cannot take — its
   syntax table for a field's formula, how what it used is read — its own
   reading of its input before its solve, or its log after — and its
   `parser`: the path of its parser in `programs.toml` and the environment
@@ -242,7 +242,6 @@ reader of shipped data reads under `ctx.definitions` alone**, none forming
 | the shipped materials' — the door's seed of the global library (`projects/door.py`) and the materials domain's check of them | `materials/` |
 | the launcher's source (`envs/control.py`) | `launcher.sh` |
 | the `gmsh` environment's check (`engines/stages/environment_check.py`), which finds the Laplace template beside femkit's data from inside the environment — plan § 7's debt on a command check's files | `templates/laplace_square/` |
-| the next steps bootstrap ends with (`jobs/setup.py`) | `setup.toml` |
 | the reference (`reference.py`, `schema check|docs`) | every one above |
 
 One shipped file is read outside the context, since its readers run before
@@ -405,15 +404,19 @@ absent from it, and is checked against that lock, never against the host.
 step that nothing needs to use femkit — the test tooling of the environment
 the tests run in — is declared on its own record with `opt_in`, the reason a
 plain install leaves it out, never in a second list beside the packages:
-`opt_in` is a field on the record, of two kinds alone
+`opt_in` is a field on any record kind
 ([ADR 0030](../decisions/0030-developer-tools-opt-in.md)):
 
+- a conda package of `[packages] conda`, `{ spec = "…", opt_in = "…" }` —
+  never in the create's solve, so the saved lock and the install fingerprint
+  stay the plain install's; delivered, when asked, by the manager's own
+  `install` into the prefix as it stands, after the create, as a project's
+  packages are ([`envs.md`](envs.md) § 4.1);
 - a pip package of `[packages] pip`, `{ spec = "…", opt_in = "…" }` — the one
   exception to "femkit installs nothing with pip": an opt-in record may be a
   pip package, installed by the environment's own pip inside the prefix,
   since what it brings a plain install never holds. A pip record without
-  `opt_in` is refused, as before. No conda package is opt-in: one would
-  change the solve, and the saved lock with it;
+  `opt_in` is refused, as before;
 - a step, `[[steps]]`, for what the packages alone cannot put down — a
   browser download: an `argv`, run inside the prefix through the manager's
   own `run` ([`envs.md`](envs.md) § 4.4), and, where the step's effect must
@@ -422,6 +425,11 @@ plain install leaves it out, never in a second list beside the packages:
   prefix by `{prefix}` — which femkit's code writes, as a file, where the
   manager kind says activation hooks go (`activate.hooks`, § 6). No shell
   string is data: an `argv` is a list of words, and a hook its variables.
+  What every step inside a prefix runs with beyond its activation — its
+  temporary folder, pip's cache and npm's, each inside the prefix, so
+  removing the environment removes them — is declared once, for every step,
+  in `process.toml`'s step variables ([`envs.md`](envs.md) § 4.4), never by
+  a step.
 
 The `web` environment, the one the web tier's tests run in
 ([`testing.md`](testing.md) § 1), declares today's test tooling, as the
@@ -453,9 +461,10 @@ opt_in = "test tooling: a browser download of about 115 MB, which nobody should 
   needs and the host lacks is a host prerequisite, like the package manager
   itself.
 - **Outside the install fingerprint**, since a plain install never takes
-  them; `forbid` holds the lock as before — a pip package is no part of it —
-  and the manifest records the opt-in items an install took
-  ([`envs.md`](envs.md) § 4.3).
+  them; `forbid` holds the lock as before. Whether each opt-in package is
+  there is read off disk — a conda package's record in `conda-meta/`, a pip
+  package's `*.dist-info` — never recorded in the manifest
+  ([`envs.md`](envs.md) § 3.1).
 
 Not built yet (plan § 4, F).
 

@@ -70,15 +70,15 @@ def test_a_dataset_held_under_an_equivalent_form_is_an_error_at_the_assignment_b
     with kit.refused(Refused, "has-findings", "component:slab"):
         kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution")
     assert not (slab / "cases").exists()
-    holding(slab, value("benchmark"), value("johnson", "2", "refractive_index"), named="johnson")
-    assert at_assignment(slab) == [("error", "form-unconverted", AT, None, ('"benchmark"',))]
+    holding(slab, value("constant"), value("johnson", "2", "refractive_index"), named="johnson")
+    assert at_assignment(slab) == [("error", "form-unconverted", AT, None, ('"constant"',))]
 
 
 @pytest.mark.parametrize("datasets, named, choices", [
     ((table("measured"),), None, ()),
-    ((value("benchmark"), table("measured")), "measured", ('"benchmark"',)),
-    ((value("benchmark", range_='{value = [400, 800], unit = "nm"}'),), None, ()),
-    ((value("benchmark", range_='{value = [400, 800], unit = "nm"}'), value("static"), table("measured")), "benchmark",
+    ((value("constant"), table("measured")), "measured", ('"constant"',)),
+    ((value("constant", range_='{value = [400, 800], unit = "nm"}'),), None, ()),
+    ((value("constant", range_='{value = [400, 800], unit = "nm"}'), value("static"), table("measured")), "constant",
      ('"static"',)),
 ], ids=["a table alone", "a table, a value beside it", "a value over a range", "a value over a range, beside others"])
 def test_a_dataset_that_does_not_hold_under_a_stationary_step_is_an_error_naming_those_that_would(slab, datasets,
@@ -93,5 +93,5 @@ def test_a_dataset_that_does_not_hold_under_a_stationary_step_is_an_error_naming
     is refused under a static step the same way"; material-data.md § 7)."""
     holding(slab, *datasets, named=named)
     assert at_assignment(slab) == [("error", "dataset-varies", AT, None, choices)]
-    holding(slab, value("benchmark"))
+    holding(slab, value("constant"))
     assert at_assignment(slab) == []

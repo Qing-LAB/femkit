@@ -127,13 +127,17 @@ def tasks() -> dict[str, str]:
 SIDE_AXIS = '[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "m"\n'
 
 
-def sweep_side(folder: Path) -> None:
-    """The Laplace study swept over the definition its script reads, instead of the mesh's size."""
+BIAS_AXIS = '[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "V"\n'
+
+
+def sweep_side(folder: Path, axis: str = SIDE_AXIS) -> None:
+    """The Laplace study swept over the definition its script reads — or the one ``axis`` sweeps —
+    instead of the mesh's size."""
     study = folder / "studies" / "potential_distribution.toml"
     text = study.read_text()
     start = text.index('[axes."mesh:uniform:size"]')
     end = text.index("\n\n", start)
-    study.write_text(text[:start] + SIDE_AXIS + text[end:])
+    study.write_text(text[:start] + axis + text[end:])
 
 
 # ------------------------------------------------------------------ one graph document (web.md § 7.6)
@@ -1650,9 +1654,11 @@ def test_the_preview_shows_each_solves_input_with_its_origins_and_a_sweeps_other
                                                                                                         here):
     """Fails if prep's preview does not show one solve's input as femkit rendered it, each value's
     origin directly above its line and the parameters block, and for each other case of the sweep
-    what differs from it (models.md § 9.6: "the input as femkit rendered it — each value's origin
-    above it and its parameters block … for a sweep, one case's input whole and, for each other case,
-    what differs from it"; workflow.md § 7)."""
+    what differs from it — `no difference` where its input is the first's, as each size of a mesh
+    sweep's is, never a heading over nothing (models.md § 9.6: "the input as femkit rendered it —
+    each value's origin above it and its parameters block … for a sweep, one case's input whole
+    and, for each other case, what differs from it"; workflow.md § 7); swept over the bias, each
+    other case shows the line that differs."""
     from femkit.engines import form
     _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     codes = [b.text for b in plan.report.blocks if isinstance(b, view.Code)]
@@ -1660,7 +1666,12 @@ def test_the_preview_shows_each_solves_input_with_its_origins_and_a_sweeps_other
     assert codes and f" {form.ORIGIN} " in codes[0] and first in codes[0] and last in codes[0]
     said = plan.text()
     whole = said.count("each value under its origin, and its parameters")
-    assert whole >= 1 and said.count("what differs from") == 2 * whole          # three cases: one whole, two differ
+    assert whole >= 1 and len(codes) == whole                                   # the mesh sizes: the input the same
+    assert said.count("no difference from") == 2 * whole and "what differs from" not in said
+    sweep_side(laplace, BIAS_AXIS)
+    _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    said = plan.text()
+    assert said.count("what differs from") == 2 * whole and "no difference from" not in said
 
 
 def test_one_failed_conversion_never_holds_back_the_other_solves(laplace, here):
@@ -2367,6 +2378,63 @@ def test_a_condition_its_engine_has_no_row_for_is_refused_at_prep_by_name(laplac
     with kit.refused(Refused, "unsupported", "condition:right:value"):
         prepped()
     assert not (laplace / "runs").exists()
+
+
+def _input(laplace: Path) -> list[str]:
+    """The lines of the first solve's input `study prep` wrote."""
+    solve = sorted((laplace / "runs" / "potential_distribution" / "solve").iterdir())[0]
+    return (solve / "case.sif").read_text().splitlines()
+
+
+def test_the_rendered_input_shows_a_propertys_name_in_femkit_and_the_engines_keyword(laplace, here):
+    """Fails if the comment above a material property's line in a solve's input does not name the
+    dataset, the property as femkit names it and the keyword the engine's translation table gives
+    it, or if that line is not the table's keyword (materials.md § 8: "its origin naming the
+    dataset, femkit's property and the engine's keyword"; models.md § 9.1)."""
+    assert prepped().ok()
+    lines = _input(laplace)
+    at = lines.index("  Relative Permittivity = 1.0")
+    assert lines[at - 1].strip() == ("! from material:vacuum, its dataset definition: relative_permittivity = value "
+                                     "(femkit); Relative Permittivity = value (elmer)"), lines[at - 1]
+
+
+def test_a_property_its_engine_has_no_row_for_is_refused_at_prep_by_name(laplace, here, definitions):
+    """Fails if `study prep` writes a solve whose material property its engine's translation table
+    has no row for — passing it under another name or skipping it — rather than refusing the case,
+    `Refused` · `unsupported`, naming the body's property (materials.md § 8: "A property with no row
+    is one the engine cannot take: its writer refuses it by name, and prep refuses the case")."""
+    kit.rewrite(definitions / "environments" / "elmer.toml",
+                'relative_permittivity = { keyword = "Relative Permittivity", sign = 1, unit = "1" }\n', "")
+    with kit.refused(Refused, "unsupported", "material:domain:relative_permittivity"):
+        prepped()
+    assert not (laplace / "runs").exists()
+
+
+def test_an_element_family_its_engine_cannot_write_is_refused_at_prep_by_name(laplace, here):
+    """Fails if `study prep` of a study whose element family its engine's writer cannot write
+    writes the solve with another family — Elmer's nodal element for a Nedelec one — rather than
+    refusing the case, `Refused` · `unsupported`, naming the study's family (models.md § 9.1: the
+    element's family and its degree, each handed, "so a writer refuses by name a family it cannot
+    write, never assuming one")."""
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", 'family = "lagrange"', 'family = "nedelec"')
+    with kit.refused(Refused, "unsupported", "numerics:element.family"):
+        prepped()
+    assert not (laplace / "runs").exists()
+
+
+def test_a_solve_names_its_outputs_by_the_file_its_artifact_type_declares(laplace, here, definitions):
+    """Fails if Elmer's input names its results folder and its output otherwise than the file
+    `artifacts.toml` declares for the VTU its solve writes — the one home of that path — or if a file
+    Elmer cannot write under that name is not refused by name (models.md § 9.1: "by which the writer
+    names its solve's outputs"; "refusing by name a file not of that form")."""
+    kit.rewrite(definitions / "artifacts.toml", 'file = "results/case_t0001.vtu"', 'file = "out/field_t0001.vtu"')
+    assert prepped().ok()
+    lines = [line.strip() for line in _input(laplace)]
+    assert 'Results Directory "out"' in lines and 'Output File Name = "field"' in lines
+    assert 'Results Directory "results"' not in lines and 'Output File Name = "case"' not in lines
+    kit.rewrite(definitions / "artifacts.toml", 'file = "out/field_t0001.vtu"', 'file = "out/field.vtu"')
+    with kit.refused(Refused, "unsupported", "writes:solve/elmer-vtu"):
+        prepped()
 
 
 def test_a_physics_source_the_engines_input_cannot_hold_refuses_the_case_naming_it(laplace, here):

@@ -193,7 +193,7 @@ launch is offered:
 |---|---|---|
 | `prepared` | *needs update* | written and prepared, never launched: launch it |
 | `unready` | *waiting* | none of its stages has what it takes from finished yet — the solve job while no conversion has finished: launch the job before it first |
-| `launched` | *running* | launched; its stages' states say how it goes. Launched again, it goes on: the stages that finished are kept, the rest run anew |
+| `launched` | *running* | launched; its stages' states say how it goes. Launched again, it goes on: the stages that finished are kept, the rest run anew. Where one of its stages waits on a stage outside it that has not finished — a solve whose conversion failed — its next steps are that stage's, which runs first |
 | `done` | *up to date* | every stage in it finished: its next step is the next job's launch, or `result show` |
 | `regrouped` | *needs update* | one of its stages was prepared apart from it since: `study prep` writes the job again |
 
@@ -250,16 +250,18 @@ the very text prep's preview showed before anything was written. Above
 each line that spells one of your values, a comment starting `! from`
 says where it comes from: the key of your component, physics, study or
 material that states it — written as the kind of file, its name and the
-key — and, where that key names a definition, the definition. A value
-your files do not state is a default femkit declares for Elmer, and its
-comment says why it holds. Part of the input of the case of size 0.1 m,
-its right side held at the bias:
+key — and, where that key names a definition, the definition; for a
+condition or a material's property, what the value is in femkit's terms
+and the keyword Elmer takes it under, as Elmer's translation gives it. A
+value your files do not state is a default femkit declares for Elmer, and
+its comment says why it holds. Part of the input of the case of size
+0.1 m, its right side held at the bias:
 
 ```text
 Boundary Condition 2
   ! from component:square:groups.right
   Name = "right"
-  ! from physics:electrostatics:conditions.right.value, from project:definitions.bias
+  ! from physics:electrostatics:conditions.right.value, from project:definitions.bias: potential, phi = value (femkit); Potential = value (elmer)
   Potential = 1.0
 End
 ```
@@ -268,11 +270,13 @@ At the input's end, the **parameters block** lists each parameter Elmer
 reads that your files name, with its default and what the case asks —
 `!   boundary condition 2: potential — default none, asked 1.0`. For a
 sweep, prep's preview shows the first case's input whole and, for each
-other case, only the lines that differ from it.
+other case, only the lines that differ from it — or `no difference`, where
+none does: each size of a mesh sweep solves the same input on its own mesh.
 
 Before a solve runs, `bash run.sh --dry-run`, typed in its folder, enters
 its environment as the run would and prints what it would run — Elmer's
-command, the names check before it, and each line of the input with where
+command, the names check before it with the names it holds to the mesh's
+(its `names.json`, printed whole), and each line of the input with where
 its value comes from, and the parameters block — and runs nothing.
 
 ## Running the jobs
@@ -343,17 +347,20 @@ the input names `left`, which the mesh it reads lacks: the engine would drop eac
 component promises, so this stop is never your files' doing but femkit's
 own: its conversion, or its writing of the input.
 
-`result show` shows each case's observables in the engine, each value in
-your study's display units, whether its solve converged, and its fidelity —
-`not matched`, until the match of each solve's input to the engine's own
-is built ([plan](../plans/plan.md) § 4, T):
+`result show` shows each case's observables in the engine, a row for each
+case and a column for each observable, each value in your study's display
+units, whether its solve converged, and its fidelity — `not matched`, until
+the match of each solve's input to the engine's own is built
+([plan](../plans/plan.md) § 4, T). The first digits of a case's ID after
+the command — `156e8ac8` — show that case alone, a row for each of its
+observables and each array whole:
 
 ```text
 [result show] potential_distribution in elmer: 3 cases with results
-  case          point                        observable        value                 fidelity     converged
-  156e8ac89307  mesh:uniform:size = 0.1 m    potential_centre  0.5000000000000004 V  not matched  yes
-  ef05773679c6  mesh:uniform:size = 0.05 m   potential_centre  0.500000000000002 V   not matched  yes
-  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  potential_centre  0.5000000000000002 V  not matched  yes
+  case          point                        potential_centre      fidelity     converged
+  156e8ac89307  mesh:uniform:size = 0.1 m    0.5000000000000004 V  not matched  yes
+  ef05773679c6  mesh:uniform:size = 0.05 m   0.500000000000002 V   not matched  yes
+  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  0.5000000000000002 V  not matched  yes
 ```
 
 The exact potential at the square's centre is half the bias, 0.5 V, for

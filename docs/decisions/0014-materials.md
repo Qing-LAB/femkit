@@ -4,7 +4,10 @@
 
 **Status:** accepted (2026-11-23); its translators are what
 [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 10)
-names the engines' input writers
+names the engines' input writers; decision 1's names in each engine, and
+its first consequence, amended by
+[ADR 0027](0027-the-translation.md) decision 25 (2026-11-29): an engine's
+name for a property is a row of that engine's translation table
 
 **Authority:** the reasons and the alternatives only;
 [`materials.md`](../contracts/materials.md) owns the rules

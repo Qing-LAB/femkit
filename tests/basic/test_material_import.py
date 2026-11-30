@@ -453,8 +453,8 @@ def test_a_source_is_read_by_its_declaration_and_a_new_source_is_a_new_file(defi
     other = shipped.replace('records = "DATA"', 'records = "POINTS"').replace(
         table, '[records."eps table"]\nproperty = "eps"\ndata = "data"\ncolumns = ["e1", "e2"]')
     (definitions / "importers" / "another_source.toml").write_text(other, encoding="utf-8")
-    kit.rewrite(definitions / "properties.toml", 'names = { elmer = "Relative Permittivity" }',
-                'names = { elmer = "Relative Permittivity", another_source = "eps" }')
+    kit.rewrite(definitions / "properties.toml", 'equivalents = ["refractive_index"]\n',
+                'equivalents = ["refractive_index"]\nnames = { another_source = "eps" }\n')
     kit.rewrite(definitions / "properties.toml", 'names = { refractiveindex_info = "nk" }',
                 'names = { refractiveindex_info = "nk", another_source = "nk" }')
     file = tmp_path / "Theirs.yml"

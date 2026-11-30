@@ -482,7 +482,8 @@ class PrepInput(Model):
                       json_schema_extra={"doc": "models.md § 9.1"})
     against: str = Field(default="", description="for each other solve, the solve it is shown against: the first")
     differs: list[str] = Field(default_factory=list, description="for each other solve, what differs from the first "
-                               "solve's file, line by line: `-` its line, `+` this one's; none where nothing does")
+                               "solve's file, line by line: `-` its line, `+` this one's; none where nothing does, "
+                               "which its report says, `no difference`")
 
 
 class PrepJob(Model):
@@ -568,10 +569,11 @@ class PrepOutcome(Outcome):
             if not i.against:
                 blocks += [view.Text(text=f"the input of {i.stage}, {i.file}: each value under its origin, and its "
                                           "parameters"), view.Code(text=i.text)]
+            elif i.differs:
+                blocks += [view.Text(text=f"the input of {i.stage}, {i.file}: what differs from {i.against}'s"),
+                           view.Code(text="\n".join(i.differs))]
             else:
-                blocks += [view.Text(text=f"the input of {i.stage}, {i.file}: what differs from {i.against}'s"
-                                          + ("" if i.differs else " — nothing")),
-                           *([view.Code(text="\n".join(i.differs))] if i.differs else [])]
+                blocks.append(view.Text(text=f"the input of {i.stage}, {i.file}: no difference from {i.against}'s"))
         if self.next:
             blocks.append(view.Next(label=self.heading, actions=self.next))
         return view.Report(blocks=blocks)
@@ -1025,7 +1027,7 @@ def after_job(ctx: Context, action: view.Action) -> list[view.Action]:
 
 #: The makers of launch folders this module declares (framework.md § 5; api.md § 6): `study prep`,
 #: whose next steps at a job's end are `after_job`'s — handed to the jobs domain by femkit's start.
-MAKERS = (makers.Maker(STUDY_PREP.name, after_job),)
+MAKERS = (makers.MakerSteps(STUDY_PREP.name, after_job),)
 
 
 def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.Target, req: StagesRequest

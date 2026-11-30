@@ -9,8 +9,9 @@ field that states it and the definition it names, or the engine's declared defau
 holds. The writer reads what it needs and leaves the rest unread.
 
 **What it returns** (`Form`): each file of its input as its members in order — a `Section`, its
-heading and its entries, each `Entry` the line spelling one handed value by its handle, or a fixed
-line of the engine's syntax that spells none; or a `Block`, text no entry says — with the file's
+heading and its entries, each `Entry` the line spelling handed values by their handles — one, or
+several where one line of the engine's spells several — or a fixed line of the engine's syntax that
+spells none; or a `Block`, text no entry says — with the file's
 comment marker, its indent and the line that closes a section; the command; the artifact types this
 solve writes, of those its engine's definition declares; each parameter's row — its name in the
 engine, its default and what the case asks; and what it refuses, each element by its address and
@@ -31,7 +32,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Union
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 1
+SCHEMA = 2
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -75,10 +76,10 @@ class Condition:
 
 @dataclass(frozen=True)
 class Translation:
-    """How one parameter of a condition or source kind reaches the engine's input from femkit's
-    convention, as the engine's definition declares it: the keyword that holds it, the sign
-    femkit's value takes there (`1` or `-1`), and the unit the keyword takes, which femkit has
-    converted the value into."""
+    """How one parameter of a condition or source kind, or one material property, reaches the
+    engine's input from femkit's convention, as the engine's definition declares it: the keyword
+    that holds it, the sign femkit's value takes there (`1` or `-1`), and the unit the keyword
+    takes, which femkit has converted the value into."""
 
     keyword: str
     sign: int
@@ -100,12 +101,16 @@ class Handed:
     materials: dict[str, dict[str, Value]]    # each body group's properties, by the property list's name
     conditions: tuple[Condition, ...]
     sources: tuple[Condition, ...]
-    numerics: dict[str, Value]
+    numerics: dict[str, Value]           # the element's family and degree, each; the solver's kind and tolerance
     constants: dict[str, Value]
     defaults: dict[str, Value]           # each parameter no field states: the engine's declared default
     statements: dict[str, Value]         # what the study states under the engine's name
+    writes: dict[str, Value] = field(default_factory=dict)   # each artifact type a solve of the formulation
+    #   may write, by its type: its file, as artifacts.toml declares it, which the writer names its outputs by
     translation: dict[str, dict[str, Translation]] = field(default_factory=dict)   # each condition and source
     #   kind the engine takes, by its name: each parameter's row of the engine's definition's table
+    properties: dict[str, Translation] = field(default_factory=dict)   # each material property the engine
+    #   takes, by the property list's name: its row of the engine's definition's table
     schema: int = SCHEMA
 
     def values(self) -> list[Value]:
@@ -114,17 +119,17 @@ class Handed:
         out += [v for props in self.materials.values() for v in props.values()]
         out += [v for c in (*self.conditions, *self.sources) for v in c.values.values()]
         out += [*self.numerics.values(), *self.constants.values(), *self.defaults.values(),
-                *self.statements.values()]
+                *self.statements.values(), *self.writes.values()]
         return out
 
 
 @dataclass(frozen=True)
 class Entry:
-    """A line of a section: the handled value it spells, by its handle, or none for a fixed line of
-    the engine's syntax."""
+    """A line of a section: the handed values it spells, by their handles — one, or several where
+    one line of the engine's spells several — or none, for a fixed line of the engine's syntax."""
 
     line: str
-    handle: str | None = None
+    handles: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -200,5 +205,8 @@ def handed_of(held: dict) -> Handed:
                   conditions=conditions(held["conditions"]), sources=conditions(held["sources"]),
                   numerics=table(held["numerics"]), constants=table(held["constants"]),
                   defaults=table(held["defaults"]), statements=table(held["statements"]),
+                  writes=table(held.get("writes", {})),
                   translation={k: {p: Translation(**t) for p, t in rows.items()}
-                               for k, rows in held.get("translation", {}).items()}, schema=held["schema"])
+                               for k, rows in held.get("translation", {}).items()},
+                  properties={p: Translation(**t) for p, t in held.get("properties", {}).items()},
+                  schema=held["schema"])

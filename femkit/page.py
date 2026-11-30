@@ -172,6 +172,10 @@ class ContextPart(Model):
     value_key: str | None = Field(default=None, description="each row's key holding the choice; none: the row is it")
     label_key: str | None = Field(default=None, description="each row's key a person reads; none: the value")
     depends: list[Context] = Field(default_factory=list, description="what must be chosen first")
+    empty: str | None = Field(default=None, description="what its chooser says where it has no choice to offer, and "
+                                                        "why — stated for a context `within` another, whose row chosen "
+                                                        "there may hold none: the engine's, where no engine can solve "
+                                                        "the study chosen", json_schema_extra={"doc": "web.md § 8.1"})
 
     @model_validator(mode="after")
     def _listed(self) -> "ContextPart":
@@ -373,7 +377,7 @@ class Editor(Model):
 class Page(Model):
     """`femkit/data/web/page.toml`."""
 
-    schema_: Literal[5] = Field(alias="schema", description="this file's shape; raised when it changes")
+    schema_: Literal[6] = Field(alias="schema", description="this file's shape; raised when it changes")
     app: App
     workspaces: list[Workspace] = Field(min_length=1)
     context: list[ContextPart]
@@ -432,8 +436,9 @@ def load(ops: Mapping[str, Operation]) -> Page:
     page is served with: each workspace's document, each panel's and each context's choices a
     read-only operation, each workspace's first step an operation it is served with, each context's
     rows and keys in that operation's result — or, for a context `within` another, a context it
-    depends on whose own operation lists choices, its rows a list that operation's rows hold, and its
-    keys in that list's items — each dependence a declared context, each of the
+    depends on whose own operation lists choices, its rows a list that operation's rows hold, its
+    keys in that list's items, and what its chooser says where that list is empty, and why — each
+    dependence a declared context, each of the
     registry's groups of operations with its title, icon and accent and no other group, each part
     kind and object type of the project layout and each stage kind with its icon, under its family,
     and no icon of a kind there is none of — the layout's own refusal when it does not load, as no
@@ -494,6 +499,9 @@ def load(ops: Mapping[str, Operation]) -> Page:
         problems += [(key_path(("context", i, "depends")), f"{d!r} is not another declared context")
                      for d in set(c.depends) - (contexts - {c.key})]
         source = c if c.within is None else parts.get(c.within)          # the context whose operation lists them
+        if c.within is not None and c.empty is None:
+            problems.append((key_path(("context", i, "empty")), f"the row chosen of {c.within!r} may hold no "
+                                                                "choice of it: what its chooser says then is unsaid"))
         if c.within is not None and (c.within not in c.depends or source is None or source.choices is None):
             problems.append((key_path(("context", i, "within")), f"{c.within!r} is no other context it depends on "
                                                                  "whose own operation lists its choices"))

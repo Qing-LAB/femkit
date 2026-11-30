@@ -39,3 +39,27 @@ def test_a_complex_value_is_its_real_and_imaginary_parts_in_one_display_unit_and
     shown = results.ResultShow(project="p", study="s", engine="elmer", arrays=[array]).report
     (table,) = [b for b in shown.blocks if isinstance(b, view.Table)]
     assert [col.key for col in table.columns] == ["x", "y", "value"] and len(table.rows) == 4
+
+
+def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and_one_cases_a_row_for_each():
+    """Fails if `result show` without a case shows a row for each observable of each case, rather than
+    a row for each case — its point, each observable a column of its own in the reading order, its
+    fidelity and whether its solve converged — or, for one case, anything but a row for each of its
+    observables (models.md § 11.1: "for one case, a row for each observable … Without a case, a row
+    for each case of the study the engine has solved, its axis values and each number-valued
+    observable a column")."""
+    a, b = "a" * 64, "b" * 64
+    rows = [results.ResultRow(case=c, point=point, observable=name, value=value, fidelity="not matched",
+                              converged="yes")
+            for c, point in ((a, "mesh:uniform:size = 0.1 m"), (b, "mesh:uniform:size = 0.05 m"))
+            for name, value in (("potential_centre", "0.5 V"), ("field_centre", "1 V/m"))]
+    every = results.ResultShow(project="p", study="s", engine="elmer", rows=rows).report
+    (table,) = [x for x in every.blocks if isinstance(x, view.Table)]
+    assert [col.label for col in table.columns] == ["case", "point", "potential_centre", "field_centre", "fidelity",
+                                                    "converged"]
+    assert [[row.get(col.key) for col in table.columns] for row in table.rows] == [
+        ["a" * 12, "mesh:uniform:size = 0.1 m", "0.5 V", "1 V/m", "not matched", "yes"],
+        ["b" * 12, "mesh:uniform:size = 0.05 m", "0.5 V", "1 V/m", "not matched", "yes"]]
+    one = results.ResultShow(project="p", study="s", engine="elmer", case="aaaa", rows=rows[:2]).report
+    (table,) = [x for x in one.blocks if isinstance(x, view.Table)]
+    assert [row["observable"] for row in table.rows] == ["potential_centre", "field_centre"]

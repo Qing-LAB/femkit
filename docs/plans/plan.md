@@ -234,15 +234,15 @@ has not given yet; such an item is built only after it.
 
 **Finish what is in flight**
 
-1. [ ] What T's slice 1 left (it landed 2026-11-29: Elmer end to end, its
-   review's findings fixed, the Runs page's engine selector, the demos
-   renamed): `result show` without a case giving one row per case
-   (`models.md` § 11.1); the preview saying "no difference" where a sweep's
-   inputs are the same; the dry run naming the names it checks; one name for
-   the two `Maker` classes; `unready`'s row 5 (that input's folder's next
-   steps, `jobs.md` § 5.5); the Runs header's Prepare after the selectors,
-   as the person's mockup shows, and saying why when no engine can solve the
-   chosen study. S.
+1. [ ] What slice 1's leftovers left (they landed 2026-11-30: each engine's
+   property names in its own table, `result show` one row per case, the
+   preview's "no difference", the Runs header in the mockup's order): the
+   Prepare control worded "Prepare", as the person's mockup shows; the
+   property list's `names` keys held to its declared sources; `jobs.md`
+   § 5.5 row 5 declared in the state table (core.md § 7 letting a state
+   offer another subject's next steps beside its own) — with J; the demo
+   dielectrics' dataset `constant` renamed by its source, as the rule says
+   (the person, 2026-11-30: datasets by source), e.g. `demo_value`. S.
 3. [ ] A commit, when the person asks.
 
 **Foundations, which every later item rests on (F, its text written with
@@ -272,7 +272,9 @@ its contract)**
     list; `project rename`, its folder moved through a plan, refused while a
     job of it runs; `project remove`, the folder moved to
     `<projects>/.trash/<name>-<moment>/`, never deleted by femkit; copying
-    a project on the page (`project new --from <project>`); an upload into a
+    a project on the page (`project new --from <project>`); `project
+    restore`, a removed project brought back from `.trash/` on the page or
+    the command line (the person's yes, 2026-11-30); an upload into a
     folder of the project the person picks, the plan saying what it writes,
     a file replaced only on the person's confirmation; a project downloaded
     as one zip — its own files, or with its runs, cases and results when
@@ -286,7 +288,7 @@ its contract)**
     `benchmarks/` withdrawn. The scratch demo server retired. After 4.
     M.
 
-**The page, beside T (G)**
+**The page and the developer tools (F)**
 
 11. [ ] Copies balanced: one card at each end of a wire; a card carries a
     second wire of its node only when its node has fewer cards than wires;
@@ -312,7 +314,7 @@ its contract)**
     it. M.
 
 **R1, the first systematic review** (§ 3): the eight parts, read whole,
-after 1, 4–7, 10 and 10b, before slice 2. M.
+after F (items 4–7, 10, 10b and 11–14) and item 1, before slice 2. M.
 
 **The translation, the rest (T)**
 
@@ -339,78 +341,100 @@ after 1, 4–7, 10 and 10b, before slice 2. M.
     the fourth systematic review**, before the bowtie; the bowtie; M7's
     remainder.
 
-### F — One root, no test-only switch, the demos, the person's colours, developer tools
+### F — One root, the demos, managing projects, the person's theme, developer tools
 
 **Purpose.** Everything femkit writes on its own account stands under one
 root, so no run can split it (the person, 2026-11-29: "one root would solve
 the split of dir, and all dir should derive from there"); a test, the
 manual's tool and every run by hand differ from the person's only by which
 folders femkit reads — its home by `FEMKIT_HOME`, its definitions by its
-context — never by a switch or a branch ("your tset, scratch, whatever
-should not be a hack to the framework"); femkit's examples stand in the
-person's projects folder as demos, ready to open and run, and are the
-formulations' benchmark projects too, in one place; the person tunes the
-page's colours, with a preset safe for red–green colour blindness and
-copies of femkit's defaults to restore from; and the developer tools —
-Playwright and its Chromium, inside the web environment — are installed
-only when asked ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md),
-[ADR 0029](../decisions/0029-the-persons-theme.md), [ADR 0030](../decisions/0030-developer-tools-opt-in.md); their
-contract text, reviewed, in `config.md`, `core.md`, `api.md`, `envs.md`,
-`definitions.md`, `projects.md`, `models.md`, `testing.md`, `web.md` and
-`framework.md`).
+context — never a switch or a branch ("your tset, scratch, whatever should
+not be a hack to the framework"); femkit's examples stand in the projects
+root as demos, ready to open and run, the formulations' benchmark projects
+too; the person manages their projects from the page and the command line
+— back to the list, rename, remove to a trash and restore, copy, upload,
+download as one zip ("there is no way to go back to project list, and/or
+manage projects … or upload files to a project"; "and of course, zip and
+download of the project dir"); the person's theme over femkit's; and the
+developer tools — Playwright and its Chromium in the web environment —
+installed only when asked ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md),
+[ADR 0029](../decisions/0029-the-persons-theme.md),
+[ADR 0030](../decisions/0030-developer-tools-opt-in.md),
+[ADR 0031](../decisions/0031-managing-projects.md); their contract text,
+reviewed three times, in `config.md`, `core.md`, `api.md`, `envs.md`,
+`definitions.md`, `projects.md`, `models.md`, `jobs.md`, `workflow.md`,
+`testing.md`, `web.md` and `framework.md`).
 
-**Builds.** `core/dirs.py` to the one root, its rule and the withdrawn
-variables one data file `dirs` and the install script both read; the
-install script's `--bin`, its link record in the home; definitions read
-through the context by every reader, `schema.provide` and the registry's
-choices among them; `FEMKIT_DEFINITIONS_DIR` and `catalogue.data_root()`
-withdrawn; the tests rebuilt on a home and a context of their own, the
-canaries on the person's root; `tools/manual.py` on a home of its own (its own `HOME`, `FEMKIT_HOME` unset, so what femkit prints reads as the person's); the
-demos — `project demos`, its plan and consent, `demos/<name>`, the demo
-state table, one copy record shared with the materials library's seed, a
-replaced demo's runs, cases, results and edited files moved aside, never
-deleted (the person: "move runs aside"), bootstrap placing none and
-naming `project demos`, `formulation verify` on the demos, refusing one
-missing or not current with `project demos <name>` as its next step (with
-T's slice 5); the person's `theme.toml`, femkit's theme's own
-format read by the one theme model and overriding whatever it sets —
-colours, sizes, type (the person: "allow all of it") —
-`theme.toml.default` and `theme-colorblind.toml.default` written when
-absent or changed, the colour-blind preset held by its test, one read-only
-operation serving the theme to the page and the command line; the web
-environment's opt-in records — `playwright`, `pytest-playwright` by the
-environment's own pip, `python -m playwright install chromium` into the
-environment's `share/ms-playwright` with its activation hook —
-`--with-dev-tools` on `env install` and `env bootstrap`, doctor's opt-in
-row, the page's checks as web-tier browser tests that skip naming the
-command — `tests/web/test_canvas.py`, the copies rule's test, rewritten
-from its withdrawn Firefox/Selenium draft onto Playwright; the switch for the person: every server stopped with the femkit
-that started it, before femkit is updated, their folders moved once by
-hand as the manual's section says, then the install script and `doctor`. Rebuilt
-after it: the schema docs, the page bundle, the manual's examples.
+**Builds.**
+- `home.toml`, read by `dirs`, the install script and `tools/manual.py`; the
+  six withdrawn variables and the old default folders refused, naming the
+  manual's switch section; the link's record beside the launcher.
+- Definitions through the context for every reader, the registry's choices
+  among them; tests that replaced femkit's names converted to registering
+  through the registry; `FEMKIT_DEFINITIONS_DIR` and `catalogue.data_root()`
+  withdrawn.
+- `project demos [NAME…]` and `demo.toml`; `project.toml`, the project
+  folder's table, whose actions every `project list` row carries, drawn by
+  the one `Actions` element; one copy record shared with the library's seed
+  (`shipped.json` read from shape 1).
+- `project rename`, `remove` (to `.trash/`), `restore` (the person's yes,
+  2026-11-30) and `list --trash`; `persist.move(…, replace=)`,
+  `clock.moment_name`, `names.flat`, `jobs.addresses.inside` and `moved`;
+  `maker.json` without its project, so a moved project's jobs keep their
+  next steps.
+- `project archive --to FILE [--with-runs]`: a stored zip in femkit's own
+  place, its plan showing size, links and the `rsync` line, downloaded on
+  the page through a one-time address; `project upload` into any folder of
+  the person's, its description at plan and its stream at apply, under
+  `web.upload_max_mb`, a part's own file replaced only through `project
+  save`'s impact plan.
+- The breadcrumb; a page newer than its server saying `serve restart`; the
+  person's `theme.toml`, `theme.toml.default`, `theme-colorblind.toml.default`
+  and `config.toml.default`, the colour-blind preset held by its test.
+- Opt-in records of any kind (conda by the manager's `install`, pip, a step
+  with its hook) and `--with-dev-tools` on `env install` and `env bootstrap`
+  (which also installs `web`, the person's yes, 2026-11-30); presence read
+  off disk; the web tier run by `<manager> run -n femkit-web`, its browser
+  tests — `tests/web/test_canvas.py`, the copies rule's, rewritten on
+  Playwright — skipping with the command where the tools are absent;
+  `tools/testrun.py`'s docstring matching.
+- The switch for the person: every server stopped with the femkit that
+  started it, jobs ended or cancelled, before femkit is updated; their
+  folders moved once by hand as the manual's section says; the install
+  script; `doctor`. Rebuilt after it: the schema docs, the page bundle, the
+  manual's examples.
 
 **Order.** Now that T's slice 1 has landed — F touches every test — and
-before slice 2; the demos are placed under their final names, renamed with
-slice 1.
+before slice 2; the developer tools installed into `femkit-web` on the
+person's word when the build reaches them.
 
-**Acceptance.** No folder of femkit's outside the root but the projects
-root and the link; a withdrawn variable still set refused by name with what
-to use instead; the basic tier run on a home and a context of its own, the
-person's root untouched by it (the canary); a test proving an operation
-follows a declaration by changing its own copy, its choices following too;
-after a fresh bootstrap, `project demos` placing both, `project list`
-showing them as demos, each opened, checked and run; a demo whose example changed replaced only
-through `project demos`' plan, its runs moved aside and named in the plan;
-`config init` with nothing to change asking nothing; the person's
-`theme.toml` read at the page's next load, a wrong name or colour a
-finding with its line; the colour-blind preset passing its test; a plain
-install with no Playwright, `--with-dev-tools` putting it inside
-`femkit-web` and nothing in `~/.cache`; the copies rule's browser test
-passing; the breadcrumb leading back to the projects list; a project
-renamed, removed into `.trash/` and copied, each refused while a job of it
-runs; an upload into the folder picked, one outside the project refused, a
-file replaced only on confirmation; a project downloaded as one zip, its
-own files or with its runs, a running run left out and named; the person's folders switched and `doctor` ready.
+**Acceptance.**
+- No folder of femkit's outside the root but the projects root and the
+  link; a withdrawn variable, or old default folders left behind, refused
+  by name with the switch section named.
+- The basic tier run on a home and a context of its own, the person's root
+  untouched (the canary); a test proving an operation follows a declaration
+  by changing its own copy, its choices following too.
+- After a fresh bootstrap, `project demos` placing both demos, each opened,
+  checked and run; a demo changed and out of date replaced only when named,
+  its runs moved aside.
+- A rename keeps the project's jobs' next steps; remove then restore round
+  trips; each refused while a job runs and for a demo; the breadcrumb leading
+  back to the projects list.
+- An archive's plan shows its exact size, the links that cannot travel and
+  the `rsync` line; its zip is stored, a running run left out and named;
+  `--to` over an existing file refused; a page download cut short reads as
+  failed.
+- An upload whose size or digest differs from its plan refused; replacing a
+  part's own file shows its impact first.
+- `config init` with nothing to change asking nothing; the person's
+  `theme.toml` read at the page's next load, a wrong name or value a finding
+  with its line; the colour-blind preset passing its test.
+- A plain install with no Playwright; `--with-dev-tools` putting it inside
+  `femkit-web`, nothing in `~/.cache`; `--with-dev-tools` on an environment
+  with no opt-in item refused; doctor's `opt-in:` row; the copies rule's
+  browser test passing; a page newer than its server saying `serve restart`.
+- The person's folders switched and `doctor` ready.
 
 ### T — The translation: every stage folder, per engine, run as its study's jobs and proven
 
@@ -604,8 +628,8 @@ what an interface, a body's material and a reading part's own translators
 need.
 
 - *Materials and groups in the input*: each body's properties taken at the
-  case under the property list's names for each engine (`materials.md`
-  § 8); a condition on an interface; each group's place read back.
+  case under each engine's own translation table (`materials.md`
+  § 8; ADR 0027 decision 25); a condition on an interface; each group's place read back.
 - *A built geometry read back* (`geometry.md` § 7): `project check` reading
   a built geometry's `groups.json` — each group's place as the geometry's
   check recorded it, and the coverage — a material on an outer face refused.

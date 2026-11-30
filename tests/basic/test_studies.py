@@ -433,14 +433,16 @@ def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
 #: mesher, its mesh holding none — the one change, each case's earlier ID that of its content with
 #: `mesher = "gmsh"` put back (ADR 0027; geometry.md § 6); and taken again once the layered
 #: capacitor's template was named so, its materials' `source` naming it — the one change, its
-#: case's earlier ID that of its content with the earlier name put back.
+#: case's earlier ID that of its content with the earlier name put back; and taken again once its
+#: materials' dataset was named by what it is, `constant` — the one change, its case's earlier ID,
+#: 0e7ad8f7…, that of its content with the dataset's earlier name put back.
 BEFORE = {
     ("laplace_square", "potential_distribution"): [
         "ba9827e0fb7c950cccb625a1b56adc74209ee02818167f73c0e3dbb166bdbf09",
         "bb71a2cda232e717df78037d710a341d21a98f205a2a1d5f4669e5d1cf79ad28",
         "cbd144ec33816ef9038251ce077b8a27ae940a3739241d96e07d07d10fdc9ccd"],
     ("layered_capacitor", "potential_distribution"): [
-        "0e7ad8f760f0fb2652b70c37ebbcbb2aaaf60451ff5433417c422e14407e4bbc"],
+        "230d3b1c41f7a040cbcdefac2ab3bcebf07468cdde8d70675702772b531cac4c"],
 }
 
 
@@ -461,15 +463,16 @@ def test_each_templates_cases_hold_the_values_they_held_before_the_one_quantity_
 
 #: Each template's cases as `study prep` wrote them before `case.json` was read through a typed model
 #: of its component, steps, mesh, numerics and point: the SHA-256 of each one's canonical JSON —
-#: taken again at `case.json`'s second shape, once the recipe named no mesher, and once the layered
-#: capacitor's template was named so — its script naming it too — as `BEFORE` was.
+#: taken again at `case.json`'s second shape, once the recipe named no mesher, once the layered
+#: capacitor's template was named so — its script naming it too — and once its materials' dataset
+#: was named `constant`, its earlier ID af26deb0…, as `BEFORE` was.
 TYPED = {
     ("laplace_square", "potential_distribution"): [
         "156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1",
         "a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08",
         "ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21"],
     ("layered_capacitor", "potential_distribution"): [
-        "af26deb0b1dfb55eec6a48c9c482341189de85c1380e6fd7dff4f5e4b5603606"],
+        "ea745c0fb992435429ed417f546f119df33db343d2bc5c775db577a974703cc6"],
 }
 
 

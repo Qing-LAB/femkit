@@ -2,6 +2,7 @@
   "engine": "Elmer 26.2",
   "measured": "2026-11-29",
   "square": "the unit square meshed by Gmsh at 0.1 m, eps_r 1, its left side held at 0 V by `Potential = 0.0`, its top and bottom insulating, each run's condition on its right side, written by femkit's renderer of Elmer's form: the potential Elmer's VTU holds along the right side, one value on each of its 11 nodes",
+  "bodies": {"square": {"relative_permittivity": {"value": 1.0, "line": "Relative Permittivity = 1.0"}}},
   "runs": [
     {"kind": "potential", "value": 1.0, "line": "Potential = 1.0", "potential": 1.0},
     {"kind": "surface_charge", "value": 8.8541878188e-12, "line": "Surface Charge Density = 8.8541878188e-12",
@@ -10,6 +11,8 @@
      "line": "Surface Charge Density = Real $ -(8.8541878188e-12)", "potential": -1.0}
   ],
   "layered": "the same square, eps_r 1 for x < 0.5 m and 4 beyond, its left side at 0 V and its right at 1 V, its top and bottom insulating, the face x = 0.5 m an interface whose section names it alone: the potential along the face, one value on each of its 11 nodes",
+  "layered_bodies": {"low": {"relative_permittivity": {"value": 1.0, "line": "Relative Permittivity = 1.0"}},
+                     "high": {"relative_permittivity": {"value": 4.0, "line": "Relative Permittivity = 4.0"}}},
   "faces": [
     {"kind": "interface", "potential": 0.8}
   ],

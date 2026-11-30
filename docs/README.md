@@ -157,11 +157,13 @@ Moving or merging a document is a review, not a file move:
   idea to a result, how to read its examples, and the words femkit uses.
 - [`manual/1-install.md`](manual/1-install.md) — installing femkit and its
   engines, the commands typed every day, settings, where femkit keeps its
-  files — one folder, `FEMKIT_HOME` — and every command for environments, the
-  machine record and the web page, its theme yours to choose.
+  files, and every command for environments, the machine record and the web
+  page; with F, not built yet: one folder, `FEMKIT_HOME`, the switch from the
+  split layout, the person's theme and the developer tools.
 - [`manual/2-start-a-project.md`](manual/2-start-a-project.md) — the projects
-  root, the demos in it, the templates, project names, a copy of one of your
-  projects, and renaming, removing to the trash and downloading a project.
+  root, the templates, project names and a copy of one of your projects;
+  with F, not built yet: the demos, and renaming, removing to the trash,
+  restoring, downloading and uploading.
 - [`manual/3-write-each-part.md`](manual/3-write-each-part.md) — each part of
   a project, a whole example and a mistake for each: the project file, a
   material, a component, the physics, a mesh recipe, observables, a study.
@@ -208,8 +210,7 @@ Moving or merging a document is a review, not a file move:
   every read and write passes through, and the check frame.
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
   material format, the global and local libraries, importers; built but a
-  case taking a dataset at a variable's value (plan § 4, M9) and a
-  property's name in an engine's input (T).
+  case taking a dataset at a variable's value (plan § 4, M9).
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
   contract, the mesh recipe as an engine-neutral description naming no
   mesher, the six places, the mesh's check, and each engine's plan for the
@@ -439,17 +440,22 @@ Moving or merging a document is a review, not a file move:
   preset and the settings file's template written at every install as files
   to copy, never read.
 - [`decisions/0030-developer-tools-opt-in.md`](decisions/0030-developer-tools-opt-in.md)
-  — test tooling as opt-in records of the environment the tests run in, the
-  person's earlier tool's shape copied: `web`'s Playwright and
-  pytest-playwright, by its own pip, and a step putting chromium inside the
-  prefix, taken only with `--with-dev-tools`; doctor's `opt-in:` row; a
-  browser test skipping, naming the command.
+  — test tooling as opt-in records of any kind — conda, pip, step — of the
+  environment the tests run in, the person's earlier tool's shape copied:
+  `web`'s Playwright and pytest-playwright, by its own pip, and a step
+  putting chromium inside the prefix, taken only with `--with-dev-tools`,
+  bootstrap's too installing the web environment; presence read off disk;
+  doctor's `opt-in:` row; the web tier run through the environment's own
+  activation; a browser test skipping, naming the command.
 - [`decisions/0031-managing-projects.md`](decisions/0031-managing-projects.md)
-  — managing projects from the page and the command line: a breadcrumb back
-  to the projects list; `project rename`; `project remove`, to the trash,
-  never deleted; copy from a card; `project archive`, a zip of the project,
-  with its runs when asked; `project upload`, one file into a folder the
-  person picks, a file replaced only on their confirmation; widens 0015.
+  — managing projects from the page and the command line, the earlier
+  tool's shapes copied: a breadcrumb back to the projects list; `project
+  rename`; `project remove`, to the trash, never deleted, and `project
+  restore`; a project folder's actions from one declared table; copy from a
+  card; `project archive`, a stored zip, its size and what cannot travel
+  shown first, written then copied or downloaded through a one-time address;
+  `project upload`, one file into a folder the person picks, a file replaced
+  only on their confirmation; widens 0015.
 
 ### Plan
 

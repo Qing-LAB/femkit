@@ -1,7 +1,7 @@
 {
   "formulation": "electrostatics",
   "unknown": "potential",
-  "schema": 1,
+  "schema": 2,
   "dimension": 2,
   "step": {"handle": "step", "origin": "the fixture's step", "unit": "1", "value": "stationary"},
   "meaning": {"handle": "meaning", "origin": "the fixture's meaning", "unit": "1", "value": "per unit depth"},
@@ -20,7 +20,7 @@
      "value": {"handle": "group:top", "origin": "the fixture's group:top", "unit": "1", "value": "top"}}
   ],
   "materials": {
-    "square": {"Relative Permittivity": {"handle": "material:square:relative_permittivity",
+    "square": {"relative_permittivity": {"handle": "material:square:relative_permittivity",
                                          "origin": "the fixture's relative permittivity", "unit": "1", "value": 1.0}}
   },
   "conditions": [
@@ -36,6 +36,8 @@
   ],
   "sources": [],
   "numerics": {
+    "element.family": {"handle": "numerics:element.family", "origin": "the fixture's family", "unit": "1",
+                       "value": "lagrange"},
     "element.degree": {"handle": "numerics:element.degree", "origin": "the fixture's degree", "unit": "1", "value": 1},
     "solver.kind": {"handle": "numerics:solver.kind", "origin": "the fixture's solver", "unit": "1", "value": "direct"}
   },

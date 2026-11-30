@@ -47,7 +47,8 @@ schema). The reasons for the page's form are
 | `GET /api/page` | the page declaration (§ 8.1), loaded against the operations the server serves |
 | `POST /api/<name>` | a read-only operation: request JSON in, result JSON out |
 | `POST /api/<name>/plan` | a changing operation: request JSON in, plan JSON out |
-| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw, then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>"}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take; an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file, each the operation's own ([`api.md`](api.md) § 2.3): for an operation whose request declares a file, the apply's body is the file itself, streamed, its request and digest in the query — `project upload`; for one whose outcome is a file, the answer is the file, streamed as a download under the outcome's name — the plan the person saw already says what it holds; a failure before the first byte is answered as any refusal or defect, one after it cuts the download short, which the browser shows as failed — `project archive` (not built yet, plan § 4, F) |
+| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw, then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>"}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take; an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file, each the operation's own ([`api.md`](api.md) § 2.3): for an operation whose request declares an `upload`, the apply's body is the file itself, streamed, its request and digest in the query, handed to the apply as the stream beside its request — `project upload`; for one whose outcome is a file, the outcome, as its last line, carries a one-time download address beside the file's name and size — `project archive` (not built yet, plan § 4, F) |
+| `GET /api/download/<one-time token>` | the file a `FileOutcome` names, streamed from femkit's operation folder through `persist.read_stream`, its exact length as `Content-Length`, under its name: the token, made for that outcome alone, is good once and for a short while, so the session's token never stands in an address a browser may keep or log; a cut connection reads as a failed download, never a short zip taken for whole (not built yet, plan § 4, F) |
 | `GET /api/events/<subject>/<time>` | the event log of the operation in `<state>/operations/<subject>/<time>/`, as a stream of its fold (`LogState`, [`core.md`](core.md) § 6) each time it changes, ending when the operation ends or is found interrupted: how a long apply's progress reaches the page; the address must keep its grammar (core.md §§ 5–6) and lie inside `<state>/operations/` |
 | `GET /api/health?nonce=<n>` | that the server is up, and an HMAC of the client's nonce keyed with the server's token, which proves the answer comes from this server without the client sending the token; the one `/api` route that needs no token (§ 5) |
 | `GET /auth/start/<provider>`, `GET /auth/callback/<provider>`, `POST /auth/sign-out` | sign-in, with sign-in configured (§ 5) |
@@ -145,9 +146,11 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 
 - **The top bar** opens with a breadcrumb — `Projects > <project> >
   <workspace>`, the person's design
-  ([ADR 0031](../decisions/0031-managing-projects.md)) — whose first step
-  returns to the projects list from anywhere, its second to the project's
-  first workspace; its words are the declaration's (§ 8.1). It chooses the
+  ([ADR 0031](../decisions/0031-managing-projects.md)) — its project shown
+  only in a project's workspaces, its third step the workspace's title as
+  the declaration gives it; its first step returns to the projects list
+  from anywhere, its second to the project's first workspace; its words are
+  the declaration's (§ 8.1). It chooses the
   project, the study, the machine its stages are for and, in Runs alone, the
   engine that solves it. A study chosen wires each group through its pairing
   ([`models.md`](models.md) § 11.2); the Project workspace's canvas is the
@@ -298,11 +301,12 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   with their axis values and their match and preparation
   state (`case list`), and `study prep`; and the progress of the running
   operation (§ 2.1) — so the canvas fills the height under one header row
-  holding the workspace's title, its document's summary, its next step and
-  the context's choosers; the canvas's own controls in a toolbar above it,
-  over no node. The fit shows the whole graph, never at a zoom below the
-  readable minimum (`size.readable` over the smallest type, tokens): past it,
-  the graph opens at that zoom on its content's top-left and the person pans.
+  holding, in this order, the workspace's title, the context's choosers, its
+  next step — after the choosers it acts on, as the person's mockup of Runs
+  shows it (2026-11-29) — and its document's summary; the canvas's own
+  controls in a toolbar above it, over no node. The fit shows the whole
+  graph, never at a zoom below the readable minimum (`size.readable` over
+  the smallest type, tokens): past it, the graph opens at that zoom on its content's top-left and the person pans.
   On a narrow screen the column becomes drawers.
 - **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 9)
   in the engine chosen in its header, beside the study (the person,
@@ -310,11 +314,13 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   can solve the study chosen, as the study's own row of `study list` lists
   them (`engines`, by the one rule `solvers`, [`models.md`](models.md)
   § 5.1), one chosen without asking where only one can, and chosen again
-  when the study changes; until one is chosen, no stage is drawn — and for
-  the machine chosen beside them:
+  when the study changes; where none can, its chooser says why, in the
+  declaration's words (`empty`, § 8.1); until one is chosen, no stage is
+  drawn — and for the machine chosen beside them; its next step stands after
+  the choosers it acts on — `study prep`, while the stages are to make:
 
   ```text
-  Runs   study [check ▾]   engine [elmer ▾]   machine [this machine ▾]
+  Runs   study [check ▾]   engine [elmer ▾]   machine [this machine ▾]   (study prep)
   ┌──────────────────────────────────────────────────────────┐
   │ [geometry]──▶[mesh ×3]──▶[convert ×3]                    │
   │      └─────▶[solve ×3]──▶[read ×3]──▶[observe]           │
@@ -776,31 +782,17 @@ the machine it is forwarded to, and never with `web.trust_proxy` — and the
 server says when it starts that every account on this machine can then reach
 it.
 
-**Uploads.** A file reaches the server only through `project upload`, an
-operation of the page alone whose request names the project, the folder of it
-the person picked, the file's name, its size and its SHA-256, and whose apply
-streams the file as its body (§ 1; [`api.md`](api.md) § 2.3), into a folder
-the person picks ([ADR 0031](../decisions/0031-managing-projects.md)). The
-page asks which folder, offering those the layout declares the person writes
-— a part's folder, `data/`, `custom/` — and shows the plan: the file, its
-size, its digest, the folder, and whether it would replace a file there,
-which it does only when the person confirms. The project is checked as a path
-inside the projects root (`paths.projects`) and the folder as one inside the
-project, each opened without following links; the file is streamed, under its
-own size limit and the project's total quota (`web.upload_max_mb`), to a
-temporary file beside its place, its size and SHA-256 held to the plan's, and
-renamed in whole ([`projects.md`](projects.md) § 7). While `paths.projects`
-or `web.upload_max_mb` is unset, uploads are refused, naming the key. Nothing
-uploaded runs except in a job the person reviewed
-([`models.md`](models.md) § 8.4), and nothing uploaded is read until a part
-names it. The page shows code as text inside JSON, never as a document of its
-own. Not built yet (plan § 4, F, in token mode; sign-in and TLS stay M7's
-remainder).
-
-**A download** is the outcome of `project archive` (§ 1): the zip streamed
-to the browser as it is written, never held whole, the project checked as a
-path inside the projects root and each file opened without following links
-([`projects.md`](projects.md) § 7). Not built yet (plan § 4, F).
+**Uploads and downloads** are operations, `project upload` and `project
+archive`, whose rules are [`projects.md`](projects.md) § 7's alone
+([ADR 0031](../decisions/0031-managing-projects.md)). What the web adapter
+adds: an upload's body streamed to the apply (§ 1), its request's project
+and folder checked as paths inside the projects root, each opened without
+following links, the body capped by `web.upload_max_mb`, 413 past it; and a
+download's one-time address (§ 1). The page asks an upload's folder from the
+choices the server gives (`Fill` choices, § 7.2), shows its plan, and sends
+the body on the person's press. The page shows code as text inside JSON,
+never as a document of its own. Not built yet (plan § 4, F, in token mode;
+sign-in and TLS stay M7's remainder).
 
 ## 6. The page's framework
 
@@ -1084,7 +1076,11 @@ shows on both with no code of its own on either.
   choice, the context it is `within`: its choices then the list the row
   chosen there holds under `rows` — `engine` within `study`, its choices the
   `engines` of the study's own row of `study list` — a context it depends on,
-  whose own operation lists its choices, each checked at load; what it
+  whose own operation lists its choices, each checked at load, and what its
+  chooser says where the row chosen there holds none, and why (`empty`,
+  required of such a context: the engine's, that no engine's plan makes the
+  mesh the study's recipe asks for at its cases' geometry orders, the one
+  rule `solvers`); what it
   depends on, a change of it clearing the choice; and, where the request field has
   a default, the word its empty choice shows (`unset`: `target`, "this
   machine"); a request field that takes one carries the `context` annotation
@@ -1097,13 +1093,9 @@ shows on both with no code of its own on either.
   it offers as cards — the rows of the operation that lists a context's
   choices (`cards`, `project`), each its `detail` (its studies), opening it on
   a click — and a card for each declared value of the field that starts a new
-  one (`starts`, `project new`'s `source`), each checked at load; and each
-  card's actions (`actions`): the operations offered on a project — its copy,
-  `project new` with the card's project as `source` and its name asked; its
-  rename; its move to the trash; its archive, with or without its runs — and
-  on a demo its state's next step, each an operation of the registry,
-  checked at load, never named in the page's code (not built yet, plan § 4,
-  F);
+  one (`starts`, `project new`'s `source`), each checked at load; a card's
+  actions are no list of the declaration's but its row's own, built by the
+  server (§ 8.6);
 - **the breadcrumb** (`breadcrumb`): its first step's word, `Projects`, and
   the separator, each a word of the declaration (not built yet, plan § 4,
   F);
@@ -1130,7 +1122,10 @@ shows on both with no code of its own on either.
   layout and each stage kind its colour, its shape — a word of a closed list
   (`tab`, `square`, `round`, `notch`, `double`, `rounded`) — and its icon,
   none missing, none for what does not exist, each colour held to its
-  contrast; **what a wire carries** (`wires`): each part kind and artifact
+  contrast; a stage kind the colour and the shape of the section it is made
+  from, and an icon of its own — the solve the study's (the person,
+  2026-11-29: "the stage cards' shape follows its section as its colour
+  does"); **what a wire carries** (`wires`): each part kind and artifact
   type a wire may carry its colour token; **the tags** (`tags`): the colours a
   box's tag takes in turn — a case's, on its stages; **the canvas's reading
   of the layout** (`canvas`): the part kind that is the master list, listed
@@ -1231,13 +1226,16 @@ template changed — or changed by the person, each with its state's next step
 as its action, `project demos` or `project demos <template>`, its plan shown
 first
 ([`projects.md`](projects.md) § 7): shown as demos, how they look the
-person's, mocked up before it is built. Each card carries the actions the
-declaration's landing gives it (§ 8.1) — copy, rename, move to the trash,
-download as a zip — each shown as its plan first and applied on the
-person's press, as every changing action is (§ 9.1); a demo's card offers
-neither rename nor removal but its own next step. A project's archive comes
-as the browser's download once its plan is applied. Not built yet (plan
-§ 4, F).
+person's, mocked up before it is built. Each card carries its row's own
+actions, which the server builds from the project folder's table
+(`project.toml`, [`projects.md`](projects.md) § 7) as it builds a graph
+node's (`GraphNode.actions`, § 7.6) — copy, rename, move to the trash,
+download as a zip, upload, or a demo's next step — and the page draws them
+with the one `Actions` element (§ 9.2), branching on no kind of project;
+each is shown as its plan first and applied on the person's press, as
+every changing action is (§ 9.1). The trash's entries are listed by
+`project list --trash`, each with its restore. A project's archive comes as
+the browser's download once its apply ends. Not built yet (plan § 4, F).
 
 ### 8.7 Schemas for the page
 
@@ -1267,6 +1265,15 @@ holds it ([`testing.md`](testing.md) § 3).
   view that still cannot be drawn says so (`says.cannot-draw`), with its error
   and the control to read the page again (`controls.redraw`), in the shell's
   one holder around each workspace (`shell/Recover.tsx`).
+- **A page newer than its server says so.** The page is rebuilt while a
+  server started before still serves the older declaration and schemas: the
+  bundle carries the digest of the declaration and schemas it was built
+  from (`bundle.json`, § 8.1), and the server answers its own with the
+  declaration (`GET /api/page`); where the two differ, the page draws
+  nothing it cannot trust and says, in the declaration's words
+  (`says.server-older`), that the server is older than the page, with its
+  next step `serve restart` as a line to copy — never failing to draw for a
+  reason it does not say. Not built yet (plan § 4, F).
 - **The action machine** — one machine for every action, in every view,
   declared as a table in the declaration (`action`: each state with what it
   shows and offers, each event's move), run generically by `kernel/action.ts`
@@ -1329,7 +1336,7 @@ as the event log's fold, a stage's facts built by `study flow`. `Keys`,
 | `TextEditor` | a `File` and its node's keys | a file's text, read-only where shown and plain text where edited, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)): each finding at its line and key, each key's help on hover, its allowed values and the keys the part may hold suggested as the person types — the file always exactly what was typed; its save shows its plan — the change's impact — before it writes ([`workflow.md`](workflow.md) § 10) |
 | `Field` | a `Fill` | one request field from its schema fragment: text, number, choice, boolean, list, record |
 | `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | a plan's steps, its Preview and its findings; a run's steps as they go, the running step said |
-| `Help`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `ContextPart`, a run's end, a document | a sentence on hover and `?` to its section; the context's choosers; the one stack of what applied and what failed; a document of the viewer |
+| `Help`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `ContextPart`, a run's end, a document | a sentence on hover and `?` to its section; the context's choosers, one with no choice to offer saying its `empty`; the one stack of what applied and what failed; a document of the viewer |
 | `Keys` | a node's keys | the help of every key an object may hold; not built yet |
 | `Button`, `Icon`, `Tabs`, `Dialog`, `Drawer`, `Card`, `Badge`, `Empty`, `Banner` | — (primitives) | a press — primary, quiet or danger; an icon the declaration names; one tab strip, one tab stop, the arrow keys; the one dialog, never the browser's; a side panel on a narrow screen; a surface; a word toned by its ancestor's binding; what to do first; the mark, name and tagline |
 | `Confirm`, `Busy` | — | the one confirmation; one cover for a long action; not built yet |
@@ -1354,7 +1361,7 @@ screen. The context's choosers are elements (`Context`), imported downward.
 
 | layer | owns |
 |---|---|
-| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, in `femkit/definitions/` below every domain that reads it, with its one writer of the tokens as custom properties; `page.py` keeps only the bindings page.toml declares — with F; `schema check` loads it): under `color` a palette scale, `[color.named]` — each named colour, its light and its dark, the table once called `color.theme`, so "theme" names only this file (renamed in the data with F) — each token with its help — one sentence saying what it colours (not built yet, plan § 4, F) — the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
+| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, in `femkit/definitions/` below every domain that reads it, with its one writer of the tokens as custom properties; `page.py` keeps only the bindings page.toml declares — with F; `schema check` loads it): under `color` a palette scale, `[color.named]` — each named colour, its light and its dark (with F) — each token with its help — one sentence saying what it colours (not built yet, plan § 4, F) — the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
 | `frontend/src/generated/tokens.css` | generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3) — each value a custom property, `--color-*`, `--space-*`, …, both schemes, and the bindings of `data-shows`, `data-group` and `data-severity` to `--shows`, `--group` and `--severity`, so no page code names a colour — never written by hand: the reference test refuses one that differs from what they give; nothing else. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |

@@ -16,9 +16,10 @@ read when a project names one of its parts (§§ 1, 6, 7); the observables
 part as a folder holding `observe.py`, ranked after the studies it reads,
 and a file of its first shape told so (§§ 2–4;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)); the
-project file's `[postprocess] packages` (§ 2); the demos, each template
-placed in the projects root by `project demos` and replaced through its plan,
-not built yet (§§ 1, 7; plan § 4, F). The part kinds'
+project file's `[postprocess] packages` (§ 2); not built yet (plan § 4, F):
+the demos, each template placed in the projects root by `project demos` and
+replaced through its plan, and managing projects — rename, remove to the
+trash, restore, archive, upload (§§ 1, 4, 7). The part kinds'
 schemas are their owners' ([`models.md`](models.md),
 [`geometry.md`](geometry.md), [`materials.md`](materials.md))
 **Authority:** where projects live; the tree of a project — every folder and
@@ -78,6 +79,10 @@ projects root. It holds:
   femkit's: `project new` makes no project of the person's in it, and
   neither `project demos` nor `formulation verify` places or replaces a
   project of the person's. Not built yet (plan § 4, F);
+- `.trash/` — the projects removed, each moved whole by `project remove` to
+  `.trash/<name>-<moment>/`, never deleted by femkit, brought back by
+  `project restore`; never a project, never listed by `project list` but
+  with `--trash` (§§ 4, 7). Not built yet (plan § 4, F);
 - one folder per project, perhaps inside the person's grouping folders —
   the person's alone: no folder of femkit's holds a benchmark's project
   apart from the demos (above).
@@ -337,6 +342,11 @@ holds = { moment = "{moment}" }
   for projects passes it by, and only a name of that kind may open with
   `GLOBAL/` (§ 5). Materials are the one such kind
   ([`materials.md`](materials.md) § 4).
+- **The trash's folder.** The layout names the projects root's folder a
+  removed project is moved to, `trash = ".trash"`, the one home of its name:
+  the name rule keeps it from ever being a project's name, the root's search
+  for projects passes it by, and `project remove` and `project restore` alone
+  move into and out of it (§ 7). Not built yet (plan § 4, F).
 - **The demos' folder.** The layout names the projects root's folder that
   holds femkit's demos, `demos = "demos"`, the one home of its name: the
   root's search for projects finds each demo in it as a project, `project
@@ -633,23 +643,29 @@ finding then.
     takes, by its path, with that file's SHA-256
     (`persist.canonical_sha256`); and each placed file's SHA-256. Nothing
     else: what a replacement moved aside is observed in the demo's folder,
-    never listed in the record.
+    never listed in the record. The record's shape is 2; the library's
+    `shipped.json` a root already holds, written at shape 1 — a name and a
+    digest per material, no file's SHA-256 — reads under it by the schema's
+    rule for an earlier shape (`CHANGES`, [`core.md`](core.md) § 2): what
+    shape 2 added is said not known, and a material whose files' digests are
+    not known reads as changed only where its digest differs.
   - **Its state, declared as data.** A demo's state is observed, never
     stored, by `femkit/data/states/demo.toml` ([`core.md`](core.md) § 7) over
     the facts of its folder and its record — the record there, the shipped
     template's digest against the record's, each placed file's SHA-256
-    against the record's, a job launched from this machine whose folder lies
-    inside it (`jobs.addresses.running`, [`jobs.md`](jobs.md) § 5.4):
-    `missing` — no folder; `not_a_demo` — a folder with no record, whatever
-    it holds, never placed over or replaced; `held` — a running job inside
-    it; `out_of_date` — femkit's template changed since it was placed;
-    `changed` — femkit's template unchanged, a file the person changed or
-    added since; otherwise `current`. Each state's next steps are its row's:
-    `project demos` for `missing` and `out_of_date`; `project demos
-    <template>` for `changed`, which only naming it replaces; the job's `job
-    cancel` for `held`; none for `current` and `not_a_demo` — read by
-    `project list`, the page, `project demos`' plan and `formulation verify`
-    alike.
+    against the record's — and, for a folder `held` by a running job, the
+    project folder's table above it (below, managing projects): `missing` —
+    no folder; `not_a_demo` — a folder with no record, whatever it holds,
+    never placed over or replaced; `out_of_date` — femkit's template changed
+    since it was placed; `changed` — femkit's template unchanged, a file the
+    person changed or added since in a place the layout declares as the
+    person's, femkit's own outputs never counted; otherwise `current`. Each
+    state's next steps are its row's: `project demos` for `missing` and
+    `out_of_date`; `project demos <template>` for `changed`, which only
+    naming it replaces; for `not_a_demo`, `project rename NEW --project
+    demos/<template>`, which moves the person's folder out of the way; none
+    for `current` — read by `project list`, the page, `project demos`' plan
+    and `formulation verify` alike.
   - **`project demos [NAME…]`** — the one command that places or replaces a
     demo — declared in `projects` beside `project new`, a changing operation
     ([`api.md`](api.md) § 2), its lock subjects named by its plan: each
@@ -657,8 +673,9 @@ finding then.
     by name, each a template's name (`laplace_square`); a name that is no
     template femkit ships is refused, `UsageError` · `no-such-demo`, naming
     the templates. With no name it places every demo `missing` and replaces
-    every one `out_of_date`; a demo `changed` — only the person's edits,
-    femkit's example unchanged — it replaces only when named. So placing one
+    every one `out_of_date` that the person has not changed; a demo
+    `changed` — the person's edits, femkit's example changed or not — it
+    replaces only when named. So placing one
     missing demo never makes the person accept replacing another they edited
     under one consent. Its plan says, for each demo it acts on, which it
     does, and for each it replaces, what replacing moves aside and where
@@ -674,8 +691,8 @@ finding then.
     values, runs and results — is moved, as it stood, into the folder the
     layout declares inside the demo for it, `replaced/<moment>/` (§ 4,
     `[folders.replaced]`: femkit its writer, project data that moves with the
-    project, never read as parts), `<moment>` when it was replaced, as
-    `core/clock.py` writes one; the earlier moments there are kept, and
+    project, never read as parts), `<moment>` by `clock.moment_name`; the
+    ended jobs' addresses under it relocated (below, managing projects); the earlier moments there are kept, and
     femkit never deletes one — the person removes a moment they no longer
     want, as any folder of theirs. Then the shipped example's files are
     placed afresh and the record written last. So raw solver output is
@@ -689,14 +706,15 @@ finding then.
     command refuses it (§ 1); a root that is no folder, `Refused` ·
     `no-root`; a `demos` at the root that is a file or a project, `Refused`
     · `demos-taken`, naming it, so no demo can be placed
-    ([`core.md`](core.md) § 9). A demo `held` is a warning `job-running` in
-    the plan, naming the job and its `job cancel`, that demo left as it is
+    ([`core.md`](core.md) § 9). A demo `held` — the project folder's state
+    (below) — is a warning `job-running` in the plan, naming the job and its
+    `job cancel`, that demo left as it is
     and every other placed or replaced; one `not_a_demo` an `info` finding
     `not-a-demo`, naming it, left as it is.
   - **Who places them.** `project demos` alone. `env bootstrap` lies below
     the `projects` domain and places none: its outcome ends with `project
-    demos` as its next step, a declared row naming the operation by its verb
-    ([`envs.md`](envs.md) § 6.2). `formulation verify` places none: it
+    demos` as its next step, handed down by the registry as a maker's next
+    steps are ([`envs.md`](envs.md) § 6.2). `formulation verify` places none: it
     refuses a benchmark's demo that is `missing`, `out_of_date`, `changed` or
     `not_a_demo`, naming `project demos <template>` for it, since a proof
     rests on femkit's problem as it ships ([`models.md`](models.md) § 6.3;
@@ -711,78 +729,124 @@ finding then.
     demo; `--from demos/<template>` copies a demo as any project of theirs —
     what the person wrote, never its cases, runs or `replaced/`, as every
     copy (above).
-- **Managing projects** — the person's
-  ([ADR 0031](../decisions/0031-managing-projects.md)). Each is
-  an operation of `projects`, beside `project new`, through plan and apply,
-  the page and the command line calling the same one
-  ([`api.md`](api.md) § 2); none edits a file inside a project. A demo is
-  none of theirs to move: `project rename` and `project remove` refuse one,
-  `Refused` · `demo`, naming `project demos <template>`, its own command
-  (§ 7, demos), and `demos/` and the library's `materials/` are never a
-  name they take. Not built yet (plan § 4, F).
-  - **A job still running refuses a move.** `project rename` and `project
-    remove` refuse a project a job launched from this machine still runs in
-    — a job whose folder lies inside it (`jobs.addresses.running`,
-    [`jobs.md`](jobs.md) § 5.4) — `Refused` · `job-running`, naming each job
-    and its next step, `job cancel`. An ended job's address that names the
-    project's folder by its old path is removed by the move's apply, as any
-    reader of an ended job removes it.
-  - **`project rename OLD NEW`** moves the project's folder to the place
-    `NEW` names under the projects root, in one rename on one file system,
-    never over anything there (`persist.move_folder`), under both names'
-    locks. Nothing inside is
-    rewritten: every path inside a project is relative (§ 1), and a run's
-    shares are relative links ([`jobs.md`](jobs.md) § 2), so the project
-    works under its new name as before. `NEW` is held to the name rule and
-    refused as `project new` refuses its name — breaking the rule, opening
-    with a library's folder or `demos/`, lying inside another project, or
-    where a file or folder already is (below, `project new`). Its plan names
-    both folders.
-  - **`project remove NAME`** moves the project's folder whole, by the same
-    folder move, to the trash,
-    `<projects>/.trash/<name>-<moment>/` — `<name>` its name with each `/` a
-    `.`, `<moment>` when it was moved, as `core/clock.py` writes one — never
-    deleting a file: femkit never empties the trash; the person deletes a
-    folder there, or restores it by moving it back to a free name. `.trash/`
-    is femkit's folder at the root, which the name rule keeps from ever being
-    a project's name and the root's search for projects passes by, so
-    `project list` never lists it. Its plan names the project, how many
-    files it holds, and where it goes.
-  - **`project new NAME --from <project>`**, the copy (below), is offered on
-    the page from a project's card, its name asked, as from the projects
-    view ([`web.md`](web.md) § 8.6).
-  - **`project archive NAME [--to FILE] [--with-runs]`** writes the project
-    as one zip, changing nothing in it: by default its own files — what the
-    person writes, as the layout declares it, every part with the files it
-    fixes and declares, `custom/` and `data/`, exactly what `project new`
-    copies (below); with `--with-runs`, its cases, computed values, runs and
-    results too, and in a demo its `replaced/`. Never `.femkit/`, which is
-    local (§ 2), nor `.trash/`, which lies outside every project. Its plan
-    lists what goes in and the total size before anything is written or
-    sent; the person's yes applies it. A run still going — a job launched
-    from this machine runs in its folder — is left out whole, named in the
-    plan and the outcome, never written half; every other file is read as
-    it is, under the project's lock held shared. Each entry is the file's
-    path under the project's last name, a link stored as the link it is,
-    never followed. Its outcome is a file ([`api.md`](api.md) § 2.3): the
-    command line writes it where `--to` names, by default `<name>.zip` in
-    the folder it runs in, never over a file already there; the page sends
-    it as a download ([`web.md`](web.md) § 8.6) — streamed, never held whole.
+- **Managing projects**
+  ([ADR 0031](../decisions/0031-managing-projects.md)): each an operation of
+  `projects`, beside `project new`, through plan and apply, the page and the
+  command line calling the same one ([`api.md`](api.md) § 2); none edits a
+  file inside a project. Each names its project as every project command
+  does, `ProjectRequest.project` — `--project`, or the folder it runs in —
+  and takes a positional only for a new name. Not built yet (plan § 4, F).
+  - **A project folder's state and its actions, one declared table.** What
+    may be done to a project folder is read from its state, observed by
+    `femkit/data/states/project.toml` ([`core.md`](core.md) § 7) over its
+    facts: `held` — a job launched from this machine still runs in it, the
+    one containment test, `jobs.addresses.inside(folder)`, the jobs
+    domain's ([`jobs.md`](jobs.md) § 5.4); past that, for a folder under
+    `demos/`, a demo's states (`demo.toml`, below); otherwise `free`. Each
+    state's row is its actions and next steps — the one source a project's
+    row in `project list`, its card on the page and every refusal below
+    read: `free` offers copy, rename, archive, upload and remove; `held`
+    offers archive, leaving the running run out, and the job's `job cancel`,
+    and refuses rename, remove and upload, `Refused` · `job-running`, naming
+    each job; a demo offers copy, archive and upload and its own state's next
+    step, and refuses rename and remove, `Refused` · `demo`, naming `project
+    demos <template>`. `project list`'s rows carry these actions, built by
+    the server from the table as a graph node's are (`GraphNode.actions`,
+    [`web.md`](web.md) § 7.6) — never a list of the page's.
+  - **Its jobs follow a move.** A move — rename, remove, restore, or a demo's
+    replacement — keeps a launch folder's next steps: its `maker.json` holds
+    each action without its project, and the maker finds the project from
+    the launch folder's own place, through the door
+    ([`workflow.md`](workflow.md) § 5; [`jobs.md`](jobs.md) § 1.1). The jobs
+    domain's one function `jobs.addresses.moved(folder, to)` relocates the
+    address of each ended job whose folder lies under the folder moved — or
+    forgets it, for one moved to the trash — a step of each move's plan,
+    named there.
+  - **`project rename NEW`** moves the project's folder to the place `NEW`
+    names under the projects root, in one rename on one file system, never
+    over anything there (`persist.move(…, replace=False)`), under both
+    names' locks. Nothing inside is rewritten: every path inside a project
+    is relative (§ 1), and a run's shares are relative links
+    ([`jobs.md`](jobs.md) § 2), so the project works under its new name as
+    before. Its plan names both folders and the job addresses it relocates.
+  - **`project remove`** moves the project's folder whole, by the same move,
+    to the trash — the projects root's folder the layout declares for it,
+    `trash = ".trash"` (§ 4), at `.trash/<flat name>-<moment>/`, its name
+    flattened by the one function that writes a project's name with each
+    `/` a `.` (`names.flat`, which a project's lock subject uses too) and
+    `<moment>` by the one function that writes a moment for a name
+    (`clock.moment_name`: to the microsecond, safe in any file system). It
+    deletes nothing: femkit never empties the trash. Its plan names the
+    project, how many files it holds, and where it goes.
+  - **`project restore --trashed ENTRY [--as NEW]`** moves one entry of the
+    trash back under the projects root — under the name it was removed from,
+    or the one `--as` gives — by the same move, through plan and apply.
+    `project list --trash` lists the trash's entries, each with its name and
+    when it was removed; `project list` alone never does. The page offers
+    the same.
+  - **The copy**, `project new NAME --from <project>`, is one of a project's
+    actions on the page as on the command line (§ 7, below).
+  - **`project archive --to FILE [--with-runs]`** — a changing operation, for
+    it writes a file in femkit's own place. Its plan lists what goes in and
+    its exact size — every file of the project but what femkit or a run
+    writes (`.femkit/`, `cases/`, `computed/`, `runs/`, `results/` and a
+    demo's `replaced/`), so a file the person put anywhere in it is never
+    left out; with `--with-runs`, those folders too but `.femkit/`, which is
+    local (§ 2) — and what it leaves out and how much; the links that
+    cannot travel, counted, a link whose target lies outside the project,
+    never dropped in silence; and the line that copies the same folder
+    without a zip, `rsync -a` with the same exclusions, from this machine's
+    account and address — for a large project, the better tool. On the
+    person's yes its apply writes the zip into its own operation folder
+    ([`core.md`](core.md) § 6) under the project's lock held shared, by
+    `persist.write_zip` — the projects domain opening no file itself — each
+    file stored, not compressed, so its length is exact before a byte is
+    written; a file shorter when it is read than when it was measured fails
+    the apply. A run still going — `held` — is left out whole, named in the
+    plan and the outcome, never written half. Its outcome names the file
+    ([`api.md`](api.md) § 2.3): the command line copies it to `--to`, which
+    it requires — never a default, never inside the project, never over a
+    file already there; the page downloads it through the one-time address
+    its outcome carries ([`web.md`](web.md) § 5).
   - **`project upload`**, the page's alone ([`api.md`](api.md) § 2,
     `surfaces`), writes one file the person sends from the page into a
-    folder of the project they pick — any folder of the project the layout declares the person writes: a
-    part's folder (a component's, a material's, an observables part's),
-    `data/` or `custom/` (§§ 2, 4). Its plan says what it writes — the file,
-    its size and its SHA-256, and the folder — and whether it would replace a
-    file there, which it does only when the person confirms that plan; a
-    file replaced is one the person asked to replace, shown first. The file
-    is written beside its place and renamed in whole, under the project's
-    lock, checked as a path inside the projects root, opened without
-    following links, under its size limit (`web.upload_max_mb`); a file whose
-    SHA-256 or size differs from its plan's is refused, nothing written.
-    Nothing uploaded runs but in a job the person reviewed
-    ([`models.md`](models.md) § 8.4), and nothing uploaded is read until a
-    part names it, as any file the person writes.
+    folder of the project they pick — any folder the layout declares as the
+    person's: the project's own folder, a part kind's folder (so a remote
+    project can gain a new part), a part's folder, `data/`, `custom/`
+    (§§ 2, 4) — the folder field's choices the server's, from the project's
+    state (`Fill` choices, [`web.md`](web.md) § 7.2). Its name is held to
+    the rule of a file's name — letters, digits, `.`, `_` and `-`, starting
+    with a letter or a digit — and is refused where it is a folder or a link.
+    Its plan says what it writes — the file, its size, its SHA-256 and the
+    folder — and whether it replaces a file there, which it does only when
+    the person confirms that plan; a file that would replace one of a part's
+    own files goes through `project save`'s plan, the change's impact shown
+    first ([`workflow.md`](workflow.md) § 10), the one way the person's file
+    is written. Its request's file field holds at plan the file's
+    description — its name, size and SHA-256 — and at apply the same, with
+    the body the surface streams ([`api.md`](api.md) § 2.3); the apply
+    writes it beside its place by `persist.write_stream`, taken in only when
+    its size and SHA-256 are its plan's, under the project's lock, the path
+    checked inside the projects root and opened without following links,
+    under `web.upload_max_mb`, a file's size limit
+    ([`config.md`](config.md) § 3.1). Nothing uploaded runs but in a job the
+    person reviewed ([`models.md`](models.md) § 8.4), and nothing uploaded
+    is read until a part names it, as any file the person writes.
+  - **What each refuses**, each with its next step:
+
+    | refusal | kind · code | next |
+    |---|---|---|
+    | a new name that breaks the name rule, opens with a library's folder, `demos/` or `.trash/`, or lies inside another project (rename, restore) | `UsageError` · `bad-name`, `in-library`, `in-demos`, `in-trash`, `inside-project` | the same command with another name |
+    | a new name where a file or folder already is (rename, restore) | `Refused` · `exists` | the same command with another name |
+    | a move from one file system to another, which would not be one rename (rename, remove, restore) | `Refused` · `cross-device`, naming both folders | moving the folder by hand |
+    | a project `held` (rename, remove, upload) | `Refused` · `job-running`, naming each job | its `job cancel` |
+    | a demo (rename, remove) | `Refused` · `demo` | `project demos <template>` |
+    | a trash entry not there (restore) | `UsageError` · `no-such-trashed` | `project list --trash` |
+    | `--to` where a file already is, or inside the project (archive) | `Refused` · `to-exists`; `UsageError` · `to-inside` | the same command with another `--to` |
+    | a folder outside the project, or not the person's (upload) | `UsageError` · `not-a-folder-of-yours`, its choices the person's folders | the upload into one of them |
+    | a file's name breaking the rule, or naming a folder or a link (upload) | `UsageError` · `bad-file-name` | the upload under another name |
+    | a file over `web.upload_max_mb`, or that limit unset (upload) | `Refused` · `too-large`; `Unstated` · `upload-limit-unset` | `config set web.upload_max_mb` |
+    | a file whose size or SHA-256 differs from its plan's (upload) | `Refused` · `upload-differs`, nothing written | the upload again |
 - **One set of templates** ([ADR 0015](../decisions/0015-the-persons-files.md)):
   `femkit/data/templates/` holds the settings file's template
   ([`config.md`](config.md) § 3.2) and the project templates, one folder each,

@@ -7,14 +7,14 @@ the property list and its equivalent forms (§ 1), the variables and dispersion
 models (§ 2), materials with their values, tables and models and their checks
 (§ 3), the global library (§ 4), the assignment and its check (§ 5), a case's
 data under a step that supplies no variable, and the conversions of § 6 as
-functions, and the first importer (§ 7). Not built: a case taking a dataset at
-a variable's value (§ 6; plan § 4, M9); a property's name in an engine's
-input (§ 8; plan § 4, T)
-**Authority:** the property list and its names in each engine and source;
+functions, the first importer (§ 7), and a property in Elmer's input (§ 8).
+Not built: a case taking a dataset at a variable's value (§ 6; plan § 4, M9)
+**Authority:** the property list and its names in each source;
 the variables a dataset may vary with; dispersion models; the material format;
 the global library and a project's own, and how a material is found; the
 material assignment of a component; working out a property's data for a case;
-importers; how an engine's input writer names a property. Where a material folder sits in
+importers. An engine's keyword for a property is a row of its translation
+table ([`models.md`](models.md) §§ 6.1, 9.1). Where a material folder sits in
 a project is [`projects.md`](projects.md) § 2; the physics a property enters
 is the formulation's ([`models.md`](models.md) § 4); what the data means — the
 conventions, the conversions, each model's formula — is
@@ -25,14 +25,14 @@ conventions, the conversions, each model's formula — is
 
 | rule | § |
 |---|---|
-| One **property list** names every property once, with its unit, its form, and its name in each engine and each source | 1 |
+| One **property list** names every property once, with its unit, its form, and its name in each source | 1 |
 | The **variables** a dataset may vary with, and the **dispersion models**, are closed lists, declared as data | 2 |
 | A **material** is a folder: `material.toml` and its tables; each property holds datasets, each named by its source: a value, a table or a model | 3 |
 | A material is found in the **project first, then the global library**; `GLOBAL/` names the global one explicitly; where each came from is shown | 4 |
 | A component **assigns** a material, and a dataset per property, to each body group its contract promises | 5 |
 | A case holds the **data it used**, never where it was found; a changed material makes new cases, and the old ones keep their runs | 6 |
 | **Importers**, one per source, declared as data, each writing a **new** material; a value without a source is refused | 7 |
-| An engine's input writer writes a property under **the list's name for its engine** | 8 |
+| An engine's input writer writes a property under **the keyword its engine's translation table gives it**; a property with no row is refused by name | 8 |
 
 ## 1. The property list — `femkit/data/properties.toml`
 
@@ -46,7 +46,6 @@ values = "complex"                 # real | complex
 shape = "scalar"                   # scalar | tensor (3 x 3, in the component's frame)
 depends_on = ["wavelength", "frequency", "photon_energy", "temperature"]   # the variables (§ 2) a dataset may vary with
 equivalents = ["refractive_index"] # forms convertible to it, by material-data.md § 3
-names = { elmer = "Relative Permittivity" }  # its name in each engine and source that has one
 
 [refractive_index]
 description = "the complex refractive index"
@@ -54,17 +53,15 @@ unit = "1"
 values = "complex"
 shape = "scalar"
 depends_on = ["wavelength", "frequency", "photon_energy", "temperature"]
-names = { refractiveindex_info = "nk" }
+names = { refractiveindex_info = "nk" }  # its name in each source that has one
 ```
 
 - **A name** is the property's plain name with underscores; a symbol is never
   a name.
-- **`names`** is read in both directions: an importer reads a source's name
-  to find the property (§ 7), an engine's input writer writes the engine's name (§ 8). A
-  new engine or source is a key here, not code. A name may be a table of
-  keywords where an engine writes one value as several — a complex value's real
-  and imaginary parts, a tensor's components; which engines do so is not
-  measured yet.
+- **`names`** gives each source's name for the property, which an importer
+  reads to find it (§ 7). A new source is a key here, not code. An engine's
+  keyword for a property is no name of the list's: it is a row of that
+  engine's translation table, beside its conditions (§ 8).
 - **A formulation** lists the property names it reads, and whether it needs
   them real or allows them complex ([`models.md`](models.md) § 4); it never
   defines a property of its own.
@@ -199,7 +196,7 @@ johnson = "Room temperature"
   schema = 1
   display = "Dielectric 2"
 
-  [properties.relative_permittivity.benchmark]
+  [properties.relative_permittivity.constant]
   value = 4
   convention = "real"
   source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
@@ -406,10 +403,20 @@ a root that has none is refused, saying that the next `project new` or
 ## 8. A property in an engine's input
 
 An engine's input writer ([`models.md`](models.md) § 9.1) writes each
-property of a case under the property list's name for its engine, which
-reaches it with the engine chosen to solve, `study prep --engine` — the form
-its input writer is handed carries the names for that engine
-([`models.md`](models.md) § 9.1) — never from a material file or
-a library. An engine
-with no name of its own for a property — NGSolve, whose script femkit writes —
-uses femkit's name.
+property of a case under the keyword its engine's **translation table**
+gives it — `[inputs.properties]` in the engine's definition, beside its
+conditions: for each property it takes, by its name in the property list,
+the keyword, the sign femkit's value takes there and the unit the keyword
+takes, every field written out and every row held by a measured run
+([`models.md`](models.md) § 6.1; [ADR 0027](../decisions/0027-the-translation.md)
+decision 25) — never from a material file or a library. The writer is
+handed each property in femkit's name, in the unit its row says, its origin
+naming the dataset, femkit's property and the engine's keyword —
+`relative_permittivity = value (femkit); Relative Permittivity = value
+(elmer)` — and applies the row as it applies a condition's. A property with
+no row is one the engine cannot take: its writer refuses it by name, and
+prep refuses the case, `unsupported`. An engine whose input femkit writes as
+a script — NGSolve's — states its rows all the same, with its parser (plan
+§ 4, T). Which engines write one value as several keywords — a complex
+value's real and imaginary parts, a tensor's components — is not measured
+yet; such a row joins its engine's table when it is.

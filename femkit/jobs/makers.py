@@ -1,11 +1,11 @@
 """Each maker's next steps (framework.md § 5; api.md § 6; jobs.md § 1.1): the operation that writes
 launch folders — `study prep`, the workflow's; `formulation verify`, the results domain's — states
-its one function of next steps in its module's `MAKERS`, each a `Maker`, which femkit's start hands
-here (`provide`, from the registry), keyed by the operation a launch folder's `maker.json` names. So
-`job launch`, `job status`, `job list` and a `done` launch folder end with the steps its maker
-gives now (`after`), read from the states of what the job made, the jobs domain importing no maker
-and no launch folder storing an answer. A maker's refusal is said, a warning carrying its code,
-subject and steps, never swallowed into no steps.
+its one function of next steps in its module's `MAKERS`, each a `MakerSteps`, which femkit's start
+hands here (`provide`, from the registry), keyed by the operation a launch folder's `maker.json`
+names. So `job launch`, `job status`, `job list` and a `done` launch folder end with the steps its
+maker gives now (`after`), read from the states of what the job made, the jobs domain importing no
+maker and no launch folder storing an answer. A maker's refusal is said, a warning carrying its
+code, subject and steps, never swallowed into no steps.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ from femkit.jobs import folders
 
 
 @dataclass(frozen=True)
-class Maker:
-    """One maker of launch folders, as its module's `MAKERS` declares it: the operation a launch
+class MakerSteps:
+    """One maker's next steps, as its module's `MAKERS` declares them: the operation a launch
     folder's `maker.json` names, by its registered name, and its one function of next steps —
     given the context and the action `maker.json` holds, the steps that follow the job now."""
 
@@ -31,14 +31,14 @@ class Maker:
     steps: Callable[[Context, view.Action], list[view.Action]]
 
 
-#: Each maker, by its operation's name, as femkit's start handed them (`provide`).
-_MAKERS: dict[str, Maker] = {}
+#: Each maker's next steps, by its operation's name, as femkit's start handed them (`provide`).
+_MAKERS: dict[str, MakerSteps] = {}
 
 
-def provide(makers: Iterable[Maker]) -> None:
-    """Hand the jobs domain every maker of launch folders, at femkit's start (api.md § 6);
-    providing them again replaces them. Two makers of one operation are a defect."""
-    found: dict[str, Maker] = {}
+def provide(makers: Iterable[MakerSteps]) -> None:
+    """Hand the jobs domain every maker's next steps, at femkit's start (api.md § 6); providing
+    them again replaces them. Two of one operation are a defect."""
+    found: dict[str, MakerSteps] = {}
     for m in makers:
         if m.operation in found:
             raise RuntimeError(f"the operation {m.operation!r} has two makers of launch folders")

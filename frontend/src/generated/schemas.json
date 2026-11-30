@@ -1225,6 +1225,19 @@
           },
           "type": "array"
         },
+        "empty": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "what its chooser says where it has no choice to offer, and why \u2014 stated for a context `within` another, whose row chosen there may hold none: the engine's, where no engine can solve the study chosen",
+          "doc": "web.md \u00a7 8.1"
+        },
         "help": {
           "description": "what it is",
           "type": "string"
@@ -1312,7 +1325,8 @@
         "rows",
         "value_key",
         "label_key",
-        "depends"
+        "depends",
+        "empty"
       ],
       "title": "ContextPart",
       "type": "object"
@@ -4587,7 +4601,7 @@
           "type": "object"
         },
         "schema": {
-          "const": 5,
+          "const": 6,
           "description": "this file's shape; raised when it changes",
           "type": "integer"
         },
@@ -5094,7 +5108,7 @@
           "type": "string"
         },
         "differs": {
-          "description": "for each other solve, what differs from the first solve's file, line by line: `-` its line, `+` this one's; none where nothing does",
+          "description": "for each other solve, what differs from the first solve's file, line by line: `-` its line, `+` this one's; none where nothing does, which its report says, `no difference`",
           "items": {
             "type": "string"
           },
@@ -6113,6 +6127,19 @@
           },
           "type": "array"
         },
+        "case": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the case shown alone, as it was named: its ID or a prefix of it; none: every case",
+          "doc": "models.md \u00a7 11.1"
+        },
         "engine": {
           "description": "the engine whose solves' results are shown",
           "type": "string"
@@ -6158,6 +6185,7 @@
         "project",
         "study",
         "engine",
+        "case",
         "rows",
         "arrays",
         "next",

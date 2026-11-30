@@ -76,14 +76,15 @@ def _definition(engine: str):
     return next(e for e in catalogue.load_environments().values() if e.engine == engine and e.parser is not None)
 
 
-def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, float], engine) -> form.Handed:
+def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine) -> form.Handed:
     """What a writer is handed for a case on the unit square — each group with the condition kind and
-    value ``kinds`` gives it, each body with its relative permittivity — beside the engine's declared
-    defaults and its translation table, as the framework hands them."""
+    value ``kinds`` gives it, each body with its properties by their names in the property list —
+    beside the engine's declared defaults, the files its solve may write and its translation table,
+    as the framework hands them."""
     def v(handle, value, unit="1"):
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
     d = _definition(engine)
-    rows = solving.translation(d)
+    rows, props = solving.translation(d), solving.properties(d)
     groups = [form.Group(b, "body", 2, v(f"group:{b}", b)) for b in bodies]
     groups += [form.Group(g, "outer_boundary", 1, v(f"group:{g}", g)) for g in kinds]
     conditions = tuple(form.Condition(g, kind, {} if value is None else {"value": v(
@@ -92,57 +93,78 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, float]
         formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
         meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
         groups=tuple(sorted(groups, key=lambda g: g.name)),
-        materials={b: {"Relative Permittivity": v(f"material:{b}:relative_permittivity", e)} for b, e in bodies.items()},
-        conditions=conditions, sources=(), numerics={"element.degree": v("numerics:element.degree", 1),
+        materials={b: {p: v(f"material:{b}:{p}", e, props[p].unit) for p, e in held.items()}
+                   for b, held in bodies.items()},
+        conditions=conditions, sources=(), numerics={"element.family": v("numerics:element.family", "lagrange"),
+                                                     "element.degree": v("numerics:element.degree", 1),
                                                      "solver.kind": v("numerics:solver.kind", "direct")},
         constants={"vacuum_permittivity": v("constant:vacuum_permittivity", EPS0)},
-        defaults=solving.defaults(d), statements={}, translation=rows)
+        defaults=solving.defaults(d), statements={},
+        writes=solving.writes(d, "electrostatics", catalogue.load_artifacts()), translation=rows, properties=props)
 
 
 EPS0 = 8.8541878188e-12
 
 
 def _sections(f: form.Form) -> dict[str, list[str]]:
-    """Each section of a form by the name its group's entry spells: its entries' lines."""
+    """Each section of a form by the name its group's entry spells — a body's its material's
+    section's entries beside its own: its entries' lines."""
     out = {}
     for file in f.files.values():
-        for m in (m for m in file.members if isinstance(m, form.Section)):
+        sections = {m.heading: m for m in file.members if isinstance(m, form.Section)}
+        for m in sections.values():
             named = [e.line for e in m.entries if e.line.startswith("Name = ")]
+            material = [e.line.split(" = ")[1] for e in m.entries if e.line.startswith("Material = ")]
             if named:
-                out[named[0].split('"')[1]] = [e.line for e in m.entries]
+                out[named[0].split('"')[1]] = [e.line for e in m.entries] + [
+                    e.line for n in material for e in sections[f"Material {n}"].entries]
     return out
+
+
+def _bodies(held: dict) -> dict[str, dict[str, float]]:
+    """Each body of a measured run by its name: each property's value, by its name in the list."""
+    return {b: {p: m["value"] for p, m in props.items()} for b, props in held.items()}
 
 
 @pytest.mark.parametrize("engine,fixture", _write_fixtures("measured"), ids=lambda v: v if isinstance(v, str) else "")
 def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fixture):
-    """Fails if a condition kind an engine's definition takes has no run measuring its row; if the
-    engine's writer, handed a measured run's case, writes another line than the one measured; or if
-    what was measured differs from the exact solution femkit's own convention gives — the
-    formulation's `defines` — so a wrong sign, in the formulation or in the engine's table, fails
-    here and never in a run (models.md §§ 6.1, 9.1: the writer is handed femkit's convention, and
-    the engine's table translates it)."""
+    """Fails if a condition kind or a material property an engine's definition takes has no run
+    measuring its row; if the engine's writer, handed a measured run's case, writes another line
+    than the one measured — a condition's or a body's property's; or if what was measured differs
+    from the exact solution femkit's own convention gives — the formulation's `defines`, each
+    relative permittivity as femkit states it — so a wrong sign or scale, in the formulation or in
+    the engine's table, fails here and never in a run (models.md §§ 6.1, 9.1: the writer is handed
+    femkit's convention, and the engine's table translates it; materials.md § 8)."""
     p, d = dict(_parsers())[engine], _definition(engine)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["measured"]).read_text(encoding="utf-8"))
     defines = {k: s.defines for k, s in catalogue.load_formulations()["electrostatics"].conditions.items()}
     covered = {r["kind"] for r in held["runs"]} | {r["kind"] for r in held["faces"]} | set(held["natural"])
     assert set(d.inputs.conditions) <= covered, set(d.inputs.conditions) - covered
+    measured = {p for bodies in (held["bodies"], held["layered_bodies"]) for props in bodies.values() for p in props}
+    assert set(d.inputs.properties) <= measured, set(d.inputs.properties) - measured
     for run in held["runs"]:
         h = _square({"left": ("potential", 0.0), "right": (run["kind"], run["value"]), "bottom": ("insulating", None),
-                     "top": ("insulating", None)}, {"square": 1.0}, engine)
+                     "top": ("insulating", None)}, _bodies(held["bodies"]), engine)
         f = p.write(h)
         solving.check(h, f, solving.render(f, h), d)
         assert run["line"] in _sections(f)["right"], (run["kind"], _sections(f)["right"])
-        fixes = defines[run["kind"]]
-        exact = fixes.sign * run["value"] if fixes.quantity == "phi" else -fixes.sign * run["value"] / EPS0
-        assert run["potential"] == pytest.approx(exact, rel=1e-12), run["kind"]   # phi = a x; n . D = -eps0 a at x = 1
+        for body, props in held["bodies"].items():
+            assert {m["line"] for m in props.values()} <= set(_sections(f)[body]), (body, _sections(f)[body])
+        fixes, eps_r = defines[run["kind"]], held["bodies"]["square"]["relative_permittivity"]["value"]
+        exact = fixes.sign * run["value"] if fixes.quantity == "phi" else -fixes.sign * run["value"] / (EPS0 * eps_r)
+        assert run["potential"] == pytest.approx(exact, rel=1e-12), run["kind"]   # phi = a x; n . D = -eps0 eps_r a
     for face in held["faces"]:
         h = _square({"left": ("potential", 0.0), "right": ("potential", 1.0), "bottom": ("insulating", None),
-                     "top": ("insulating", None), face["kind"]: (face["kind"], None)}, {"low": 1.0, "high": 4.0}, engine)
+                     "top": ("insulating", None), face["kind"]: (face["kind"], None)},
+                    _bodies(held["layered_bodies"]), engine)
         f = p.write(h)
         solving.check(h, f, solving.render(f, h), d)
         assert _sections(f)[face["kind"]] == [f'Name = "{face["kind"]}"'], _sections(f)[face["kind"]]
+        for body, props in held["layered_bodies"].items():
+            assert {m["line"] for m in props.values()} <= set(_sections(f)[body]), (body, _sections(f)[body])
         assert defines[face["kind"]].quantity == "[n.D]"
-        assert face["potential"] == pytest.approx((0.5 / 1.0) / (0.5 / 1.0 + 0.5 / 4.0), rel=1e-12)  # in series
+        low, high = (held["layered_bodies"][b]["relative_permittivity"]["value"] for b in ("low", "high"))
+        assert face["potential"] == pytest.approx((0.5 / low) / (0.5 / low + 0.5 / high), rel=1e-12)  # in series
 
 
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
@@ -157,7 +179,9 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     p = dict(_parsers())[engine]
     d = next(e for e in catalogue.load_environments().values() if e.engine == engine and e.parser is not None)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
-    h = dataclasses.replace(form.handed_of(held), defaults=solving.defaults(d), translation=solving.translation(d))
+    h = dataclasses.replace(form.handed_of(held), defaults=solving.defaults(d), translation=solving.translation(d),
+                            properties=solving.properties(d),
+                            writes=solving.writes(d, held["formulation"], catalogue.load_artifacts()))
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
@@ -196,19 +220,21 @@ def test_every_parser_declares_fixtures_of_each_of_its_functions():
 def _handed() -> form.Handed:
     def v(handle, value):
         return form.Value(handle=handle, value=value, unit="1", origin=f"the test's {handle}")
+    elmer = catalogue.load_environments()["elmer"]
     return form.Handed(
         formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
         meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
         groups=(form.Group("domain", "body", 2, v("group:domain", "domain")),
                 form.Group("left", "outer_boundary", 1, v("group:left", "left"))),
-        materials={"domain": {"Relative Permittivity": v("material:domain:relative_permittivity", 1.0)}},
+        materials={"domain": {"relative_permittivity": v("material:domain:relative_permittivity", 1.0)}},
         conditions=(form.Condition("left", "potential", {"value": v("condition:left:value", 0.0)}),),
-        sources=(), numerics={"element.degree": v("numerics:element.degree", 1),
+        sources=(), numerics={"element.family": v("numerics:element.family", "lagrange"),
+                              "element.degree": v("numerics:element.degree", 1),
                               "solver.kind": v("numerics:solver.kind", "direct")},
         constants={"vacuum_permittivity": v("constant:vacuum_permittivity", 8.8541878188e-12)},
-        defaults={name: v(f"default:{name}", d.value)
-                  for name, d in catalogue.load_environments()["elmer"].inputs.defaults.items()},
-        statements={}, translation=solving.translation(catalogue.load_environments()["elmer"]))
+        defaults={name: v(f"default:{name}", d.value) for name, d in elmer.inputs.defaults.items()},
+        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.load_artifacts()),
+        translation=solving.translation(elmer), properties=solving.properties(elmer))
 
 
 def _elmer():
@@ -218,8 +244,10 @@ def _elmer():
 
 def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passes_the_check():
     """Fails if femkit's renderer does not write each handed value's origin as a comment directly
-    above the line spelling it, or its check refuses an input rendered whole (models.md § 9.1:
-    "its origin written as a comment directly above it")."""
+    above the line spelling it — one comment, each origin in turn, above a line spelling two values,
+    the element's family and its degree — or its check refuses an input rendered whole (models.md
+    § 9.1: "its origin written as a comment directly above it … one comment line, each value's
+    origin in turn where the line spells several")."""
     d, p = _elmer()
     h = _handed()
     f = p.write(h)
@@ -228,6 +256,9 @@ def test_the_rendered_input_writes_each_origin_directly_above_its_line_and_passe
     lines = rendered["case.sif"].text.splitlines()
     at = next(i for i, line in enumerate(lines) if line.strip() == "Potential = 0.0")
     assert lines[at - 1].strip() == "! from the test's condition:left:value"
+    at = next(i for i, line in enumerate(lines) if line.strip() == 'Element = "n:1"')   # one line spelling two values
+    assert lines[at - 1].strip() == ("! from the test's numerics:element.family; from the test's "
+                                     "numerics:element.degree"), lines[at - 1]
 
 
 def test_a_renderer_dropping_a_line_is_femkits_defect():
@@ -253,7 +284,7 @@ def test_a_writer_leaving_a_value_unspelled_or_stating_an_output_file_is_femkits
     h = _handed()
     f = p.write(h)
     unspelled = dataclasses.replace(f, files={"case.sif": dataclasses.replace(f.files["case.sif"], members=tuple(
-        dataclasses.replace(m, entries=tuple(e for e in m.entries if e.handle != "condition:left:value"))
+        dataclasses.replace(m, entries=tuple(e for e in m.entries if "condition:left:value" not in e.handles))
         if isinstance(m, form.Section) else m for m in f.files["case.sif"].members))})
     with pytest.raises(solving.Defect, match="condition:left:value"):
         solving.check(h, unspelled, solving.render(unspelled, h), d)

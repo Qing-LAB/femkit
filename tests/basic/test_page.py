@@ -123,6 +123,20 @@ def test_a_context_within_another_whose_choices_cannot_be_read_is_refused(defini
     assert where in [p for p, _ in refused.value.problems]
 
 
+def test_a_context_within_another_says_why_where_the_row_chosen_there_holds_no_choice(definitions):
+    """Fails if the engine's context, whose choices the study chosen holds, gives its chooser nothing
+    to say where that study holds none — no engine can solve it — or a declaration loads whose
+    context within another says nothing then: the chooser would stand empty, saying nothing of why
+    (web.md § 8.1: "what its chooser says where the row chosen there holds none, and why"; the
+    person, 2026-11-29: Runs "saying why when no engine can solve the chosen study")."""
+    (engine,) = [c for c in page.load(registry.operations()).context if c.key == "engine"]
+    assert getattr(engine, "empty", None), "the engine's chooser says nothing where no engine can solve the study"
+    rewrite(definitions / "web" / "page.toml", f"{WITHIN}\nempty = ", f"{WITHIN}\n# empty = ")
+    with pytest.raises(DefinitionError) as refused:
+        page.load(registry.operations())
+    assert "context[2].empty" in [p for p, _ in refused.value.problems]
+
+
 class Where(Model):
     where: str = Field(description="a context the page does not declare", json_schema_extra={"context": "galaxy"})
 
@@ -227,6 +241,24 @@ def test_the_shipped_theme_loads_and_names_every_colour_the_declaration_names():
     named = {g.accent for g in declared.groups.values()} | set(declared.shows.values()) \
         | {s.color for s in declared.severities.values()}
     assert named <= set(theme.color.theme)
+
+
+def test_each_stage_kind_takes_the_shape_of_the_section_whose_colour_it_wears():
+    """Fails if a stage kind's card wears the colour of the section it is made from in another shape
+    than that section's — the solve in the study's colour and the component's square — so the
+    canvas's groups would read one way by colour and another by shape (web.md § 8.1: "a stage kind
+    the colour and the shape of the section it is made from"; the person, 2026-11-29: "the stage
+    cards' shape follows its section as its colour does: solve takes the study section's shape")."""
+    theme, declared = page.load_theme(), page.load(registry.operations())
+
+    def seen(token: str) -> tuple[str, ...]:
+        return tuple(theme.color.value(token, t) for t in theme.themes)
+
+    sections = {seen(s.colour): (name, s) for name, s in declared.sections.items()}
+    for kind, stage in declared.stages.items():
+        assert seen(stage.colour) in sections, f"the stage {kind} wears no section's colour"
+        name, section = sections[seen(stage.colour)]
+        assert stage.shape == section.shape, f"the stage {kind} wears {name}'s colour in another shape"
 
 
 def _luminance(hex_: str) -> float:

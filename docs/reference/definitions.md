@@ -206,13 +206,14 @@ An engine's parser (models.md § 9.1): its path in `programs.toml`, and the envi
 
 ## Inputs
 
-How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the parameters no field states, the lines every input states and the keywords none states, the artifact types a solve of each formulation may write, and how each condition and source kind it takes reaches its input from femkit's convention.
+How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the parameters no field states, the lines every input states and the keywords none states, the artifact types a solve of each formulation may write, and how each condition and source kind and each material property it takes reaches its input from femkit's convention.
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `units` | table of text → text | required | each base dimension's unit its input is written in |
 | `conditions` | table of text → table of text → [Translation](#translation) | empty | each condition kind it takes, by its name: each parameter's keyword, sign and unit, from femkit's convention (the formulation's `defines`); none for a kind with no parameter, whose section names its group alone — a kind with no row is one it cannot take, refused at prep by name (see models.md § 9.1) |
 | `sources` | table of text → table of text → [Translation](#translation) | empty | each source kind it takes, by its name: each parameter's keyword, sign and unit — a kind with no row refused at prep by name (see models.md § 9.1) |
+| `properties` | table of text → [Translation](#translation) | empty | each material property it takes, by its name in the property list: its keyword, sign and unit, from femkit's convention — the one home of the engine's name for it; a property with no row is one it cannot take, refused at prep by name (see materials.md § 8) |
 | `defaults` | table of text → [Default](#default) | empty | each parameter no field states, by its handle, with its default and why |
 | `states` | list of text | empty | what every input of it states: each handed value an entry spells, by its handle — `mesh`, `default:&lt;name&gt;` — its line rendered from the value femkit hands |
 | `forbids` | list of text | empty | the keywords no input of it states |
@@ -220,7 +221,7 @@ How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defau
 
 ## Translation
 
-How one parameter of a condition or source kind, in femkit's convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the sign its value takes there, and the unit the keyword takes — each written out, none assumed.
+How one parameter of a condition or source kind, or one material property, in femkit's convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the sign its value takes there, and the unit the keyword takes — each written out, none assumed.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -694,7 +695,7 @@ One material property (materials.md § 1).
 | `shape` | `scalar` \| `tensor` | required | one value, or a 3 x 3 tensor in the component's frame: one of `scalar`, `tensor` |
 | `depends_on` | list of text | empty | the variables a dataset of it may vary with, each by its name in femkit's list of variables (see materials.md § 2) |
 | `equivalents` | list of text | empty | the properties of this list convertible to it, each by its name; the science documents state each conversion and its sign |
-| `names` | table of text → text or table of text → text | empty | its name in each engine and each source that has one, by the engine's or source's ID; a table of names where one writes the value as several |
+| `names` | table of text → text | empty | its name in each source that has one, by the source's ID; an engine's keyword for it is a row of that engine's translation table (see materials.md § 8) |
 
 ## Dispersion
 
@@ -963,7 +964,7 @@ A type of object inside a part (projects.md § 4): a condition of a physics, a p
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `schema` | `5` | required | this file's shape; raised when it changes: one of `5` |
+| `schema` | `6` | required | this file's shape; raised when it changes: one of `6` |
 | `app` | [App](#app) | required |  |
 | `workspaces` | list of [Workspace](#workspace) | required |  |
 | `context` | list of [ContextPart](#contextpart) | required |  |
@@ -1043,6 +1044,7 @@ One context of the page (web.md § 8.1): what a person chooses once for every do
 | `value_key` | text, optional | — | each row's key holding the choice; none: the row is it |
 | `label_key` | text, optional | — | each row's key a person reads; none: the value |
 | `depends` | list of `project` \| `study` \| `engine` \| `target` | empty | what must be chosen first |
+| `empty` | text, optional | — | what its chooser says where it has no choice to offer, and why — stated for a context `within` another, whose row chosen there may hold none: the engine's, where no engine can solve the study chosen (see web.md § 8.1) |
 
 ## OperationGroup
 
