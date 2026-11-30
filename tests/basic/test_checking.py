@@ -59,7 +59,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
         ("wrong-kind", "physics:electrostatics:conditions.left.kind", "physics/electrostatics.toml",
          "conditions.left.kind", '"potential"', (), "error"),
         ("unloadable", "mesh:uniform", "mesh/uniform.toml", None, None, (), "error"),
-        ("no-such-kind", "study:benchmark:steps.potential.kind", "studies/benchmark.toml",
+        ("no-such-kind", "study:potential_distribution:steps.potential.kind", "studies/potential_distribution.toml",
          "steps.potential.kind", None, ('"stationary"',), "error"),
         ("a-warning", "material:dielectric_1:display", "materials/dielectric_1/material.toml", "display", None, (),
          "warning"),
@@ -70,7 +70,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
          None, (), "info")]
     assert [i.severity for i in found] == sorted((i.severity for i in found), key=checking.SEVERITIES.index)
     assert sorted(seen) == ["material:dielectric_1", "material:dielectric_2", "physics:electrostatics",
-                            "study:benchmark"]
+                            "study:potential_distribution"]
     assert (states["material:dielectric_1"][:2], states["mesh:uniform"][:2], states["physics:electrostatics"][:2]) == (
         ("unchecked", "waiting"), ("unloadable", "needs attention"), ("errors", "needs attention"))
 
@@ -124,13 +124,13 @@ def test_a_refusal_becomes_a_finding_one_way_placed_where_the_person_opens_its_p
     from femkit.projects.requests import PROJECT_CHECK
     opened = kit.opened(slab)
     about = Unstated("no engine takes the mesh", (view.command(PROJECT_CHECK, project="slab"),),
-                     code="no-input", subject="study:benchmark:mesh")
+                     code="no-input", subject="study:potential_distribution:mesh")
     found = door.finding_of(opened, about, "warning", "its stages wait")
-    lines = (slab / "studies/benchmark.toml").read_text().splitlines()
+    lines = (slab / "studies/potential_distribution.toml").read_text().splitlines()
     assert (found.severity, found.code, found.subject, found.message, found.next) == (
-        "warning", "no-input", "study:benchmark:mesh", "its stages wait", about.next)
+        "warning", "no-input", "study:potential_distribution:mesh", "its stages wait", about.next)
     assert (found.file, found.key, found.line) == (
-        "studies/benchmark.toml", "mesh", lines.index('mesh = "uniform"') + 1)
+        "studies/potential_distribution.toml", "mesh", lines.index('mesh = "uniform"') + 1)
     elsewhere = door.finding_of(opened, Refused("the record is stale", code="stale", subject="local"), "warning")
     assert (elsewhere.subject, elsewhere.file, elsewhere.key, elsewhere.line) == ("local", None, None, None)
     with pytest.raises(TypeError):

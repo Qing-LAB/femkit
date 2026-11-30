@@ -547,9 +547,9 @@ def test_a_step_on_another_machine_is_a_line_for_that_machine_never_run_here():
     the machine it runs on … a surface writes it as a line for that machine, its paths — the
     request's fields declared `path` — from the project's folder, and never runs it here")."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST
-    here = view.command(JOB_LAUNCH, dir="runs/check/launch/mesh-elmer-001")
+    here = view.command(JOB_LAUNCH, dir="runs/potential_distribution/launch/mesh-elmer-001")
     there = here.model_copy(update={"on": "cluster"})
-    assert there.command == here.command == "femkit job launch runs/check/launch/mesh-elmer-001"
+    assert there.command == here.command == "femkit job launch runs/potential_distribution/launch/mesh-elmer-001"
     assert "cluster" not in str(here) and "cluster" in str(there).partition("   # ")[2]
     assert "project" in str(there).partition("   # ")[2]                       # a path field: from the project's folder
     assert "project" not in str(view.command(JOB_LIST).model_copy(update={"on": "cluster"}))
@@ -560,6 +560,7 @@ def test_a_step_on_another_machine_is_a_line_for_that_machine_never_run_here():
 #: § 7.2); one that does not runs here for any target. An operation is added here as it is declared.
 ACTS_ON_ITS_MACHINE = {
     "case.list": (False, "a project's cases and their stages, read from the project wherever it is"),
+    "case.show": (False, "one case's stages and runs, read from the project wherever it is (workflow.md § 7)"),
     "config.init": (True, "writes this machine's config.toml"),
     "config.path": (True, "where this machine's config.toml is"),
     "config.set": (True, "writes this machine's config.toml"),
@@ -584,6 +585,8 @@ ACTS_ON_ITS_MACHINE = {
     "project.list": (False, "the projects under the projects root"),
     "project.new": (False, "a project written under the projects root"),
     "project.save": (False, "a file of a project written as typed, the project wherever it is"),
+    "result.show": (False, "a study's observables in one engine, read from the project wherever it is "
+                           "(models.md § 11.1)"),
     "schema.check": (False, "femkit's shipped definitions, the same on every machine"),
     "schema.docs": (False, "the reference pages, rendered from the shipped definitions"),
     "serve.foreground": (True, "a web server on this machine"),
@@ -720,9 +723,9 @@ def test_a_steps_label_is_said_by_the_one_rendering_of_an_action_wherever_it_sta
     label carries (api.md § 4.4: "the commands, one a line, indented, prose after `#`"; web.md § 7.2:
     `label`, "what a person reads on it")."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST
-    labelled = view.command(JOB_LAUNCH, dir="/p/runs/check/launch/mesh-elmer-001", label="launch it",
+    labelled = view.command(JOB_LAUNCH, dir="/p/runs/potential_distribution/launch/mesh-elmer-001", label="launch it",
                             note="on this machine")
-    line = "femkit job launch /p/runs/check/launch/mesh-elmer-001   # launch it; on this machine"
+    line = "femkit job launch /p/runs/potential_distribution/launch/mesh-elmer-001   # launch it; on this machine"
     steps = [labelled, view.command(JOB_LIST), view.shell("ss -ltn")]
     lines = text.report(view.Report(blocks=[view.Next(label="what to do", actions=steps)])).splitlines()
     assert lines == ["next -- what to do:", f"    {line}", "    femkit job list", "    ss -ltn"]
@@ -877,9 +880,9 @@ def test_a_key_the_request_does_not_take_is_said_in_the_persons_words_with_the_r
     refused in pydantic's words, or without the request offered again, what was given right kept
     (core.md § 2: "an unknown key is one problem at it … did you mean"; § 9)."""
     with refused(UsageError, "invalid-request", "study.prep") as caught:
-        operations()["study.prep"].request_from({"study": "check", "studdy": "x"})
+        operations()["study.prep"].request_from({"study": "potential_distribution", "studdy": "x"})
     assert "Extra inputs" not in str(caught.value) and "`studdy` is no key here" in str(caught.value)
-    assert [a.call.request for a in caught.value.next] == [{"study": "check"}]
+    assert [a.call.request for a in caught.value.next] == [{"study": "potential_distribution"}]
 
 
 def test_a_plan_whose_facts_changed_is_refused_before_any_step_and_offered_again():
@@ -1029,8 +1032,8 @@ def test_a_value_a_declaration_holds_is_named_in_its_help_and_its_refusal_as_dec
            "`refractiveindex_info` (manual: 6 · Materials)" in said("material", "import", "--help")
     assert "the environments to install; the environments: `elmer`, `elmer-cuda`, `gmsh`, `model_prep`, " \
            "`ngsolve`, `ngsolve-cuda`, `postprocess`, `tools`, `web`" in said("env", "install", "--help")
-    assert "your projects by its path from the projects root; the templates: `laplace_square`, `square_too`, " \
-           "`two_material`" in said("project", "new", "--help")
+    assert "your projects by its path from the projects root; the templates: `laplace_square`, " \
+           "`layered_capacitor`, `square_too`" in said("project", "new", "--help")
     assert "SOURCE is missing: the source the file comes from, by its importer's name; the importers: `another`, " \
            "`refractiveindex_info`" in refusal("material", "import")
     assert "NAMES... is missing: the environments to install; the environments: `elmer`, `elmer-cuda`, `gmsh`, " \
@@ -1118,10 +1121,10 @@ def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_ve
     as it is — or if a step for this machine is changed (web.md § 7.2)."""
     from femkit.jobs.requests import JOB_LAUNCH, JOB_PREPARE
     project = Path("/p/square")
-    folder = project / "runs/check/launch/mesh-elmer-001"
+    folder = project / "runs/potential_distribution/launch/mesh-elmer-001"
     cluster = view.Machine("cluster", project)
     launched = view.command(JOB_LAUNCH, dir=str(folder), machine=cluster)
-    assert (launched.on, launched.call.request["dir"]) == ("cluster", "runs/check/launch/mesh-elmer-001")
+    assert (launched.on, launched.call.request["dir"]) == ("cluster", "runs/potential_distribution/launch/mesh-elmer-001")
     prepared = view.command(JOB_PREPARE, dir=str(folder), machine=cluster)
     assert (prepared.on, prepared.call.request["dir"]) == (None, str(folder))
     assert view.shell("gmsh mesh.msh", machine=cluster).on == "cluster"

@@ -1,7 +1,7 @@
 # Jobs — requests, run scripts, runs and schedulers
 
 **Role:** contract
-**Status:** current; built: §§ 1–6 and § 8's `job prepare`, `launch`, `status`, `list` and `cancel` for a machine without a scheduler, machine records and the probe (§ 9), and the scheduler kinds' probe commands and readers, each kind checked against its reader when it loads (§ 7) — but the review's fixes written into §§ 1–5.5, parked, each to be read again against the stage folders the translation makes (plan § 4, J); and what the translation adds ([ADR 0027](../decisions/0027-the-translation.md)) — a program's entry in `programs.toml` with its modules, the monitor's and the two modules every program has among them, the `done` state and every job ending with its maker's next steps, a launch taking the members whose inputs finished and the launch folder's state reading their readiness, a launched launch folder launched again to continue, the run each share was read in recorded and `--from` naming another, a share read through the run another share's run read, a share placed by its fixed name, a request's `before`, a check's warnings, a prepared case's request, the dry run typed inside its folder after the environment is entered, and a check run after a failure (plan § 4, T). Not built: § 7's header, submit, check, query and cancel (plan § 4, M4)
+**Status:** current; built: §§ 1–6 and § 8's `job prepare`, `launch`, `status`, `list` and `cancel` for a machine without a scheduler, machine records and the probe (§ 9), and the scheduler kinds' probe commands and readers, each kind checked against its reader when it loads (§ 7), with what the translation adds ([ADR 0027](../decisions/0027-the-translation.md)) — a program's entry in `programs.toml` with its modules, the monitor's and the two modules every program has among them, the `done` state and every job ending with its maker's next steps, a launch taking the members whose inputs finished and the launch folder's state reading their readiness, a launched launch folder launched again to continue, the run each share was read in recorded and `--from` naming another, a share read through the run another share's run read, a share placed by its fixed name, a request's `before`, a check's warnings, the dry run typed inside its folder after the environment is entered, and a check run after a failure — but the review's fixes written into §§ 1–5.5, parked, each to be read again against the stage folders the translation makes (plan § 4, J). Not built: a prepared case's request (§ 2) and the monitor reading a run's progress in an engine's own words (§ 4.3), plan § 4, T; § 7's header, submit, check, query and cancel (plan § 4, M4)
 **Authority:** machine records and the probe, the job request, preparation,
 the run script, the run state machine, and how femkit uses a scheduler
 
@@ -78,7 +78,9 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   it at femkit's start by the maker's domain and keyed by the operation
   ([`framework.md`](framework.md) § 5), as the earlier tool's `launch` and
   `status` end with the task's next step — a maker femkit does not have
-  saying so, `maker-unknown` (§ 1.2); a stage's `stage.json`, declared by the workflow in `stages.toml`
+  saying so, `maker-unknown` (§ 1.2), and a maker that refuses saying why,
+  a warning carrying its refusal's code and steps, never taken for no
+  steps; a stage's `stage.json`, declared by the workflow in `stages.toml`
   (`made_from`), the catalogue holding only its slot — before its first prepare; nothing else
   writes into a calculation folder but `job prepare`, `job launch`, a run's
   script and the records of § 5.1. The maker writes its request again, its
@@ -225,8 +227,9 @@ a batch's or a sequence's request, in its launch folder, holds `members` or
 `sequence` — paths from its folder — and its job's resources (§ 1.2):
 
 ```toml
-name = "mesh-elmer-check-001"
-sequence = ["../geometries-check-001", "../meshes-elmer-check-001", "../conversions-elmer-check-001"]
+name = "mesh-elmer-potential_distribution-001"
+sequence = ["../geometries-potential_distribution-001", "../meshes-elmer-potential_distribution-001",
+            "../conversions-elmer-potential_distribution-001"]
 [resources]
 …
 ```
@@ -320,9 +323,12 @@ request holds only what this calculation asks for; nothing about a machine.
   **`job launch DIR --from RUN`** names another run to read, as the earlier
   tool's `--from` names the run a stage continues from: for a calculation
   folder launched alone, `RUN`, a run of a folder its request shares from,
-  by its path, is read in place of that folder's newest run — finished, and
-  each file checked against its `outputs.json` as any share is — and
-  recorded so; a share read through it follows from it. A request names a
+  by its path, is read in place of that folder's newest run — any run of
+  it, finished or not, as the earlier tool's `--from` takes the run it
+  names: one not finished is a warning of the launch, naming its state,
+  and each file it holds is checked against its `outputs.json` where it
+  has one, as any share is — and recorded so; a share read through it
+  follows from it. A request names a
   share by its folder alone, never a run of it. An output whose artifact is
   a folder is shared file by file, each recorded in `outputs.json` by its
   path from the run.
@@ -343,7 +349,10 @@ request holds only what this calculation asks for; nothing about a machine.
   sentence, which every reader shows beside the run's `finished` — a solve
   whose solver did not converge (`not-converged`,
   [`models.md`](models.md) § 9.1) — and, when passed, each output's SHA-256 into `outputs.json`,
-  exactly the outputs the request lists, and makes them read-only, in the
+  exactly the outputs the request lists — an output that is a folder, as an
+  artifact type may be ([`workflow.md`](workflow.md) § 2.2), listed in the
+  request by the folder's name and recorded file by file, each by its path
+  from the run under that folder, at least one — and makes them read-only, in the
   shapes `femkit/engines/stages/documents.py` declares: a check that only
   exits 0 leaves its run `failed` (§ 5.2). femkit's own checks write them
   through that module.
@@ -502,7 +511,7 @@ to this contract:
 | 6 | traps. One EXIT trap, run however the script ends: when the script stopped on its own before writing `ended.json` — a block that failed under `set -e`, or stopped with a reason — it writes it, with that status and its reason, *stopped before its end*; then it stops the monitor — waiting, within the same 10 seconds, for the monitor to have opened its log, so a run that ends at once still leaves a closing record — and waits up to 10 seconds for its closing lines. One handler for every signal that stops a run — HUP, INT, QUIT, ALRM, TERM, XCPU, XFSZ, VTALRM, PROF: it logs the signal and exits 128 + its number **without** `ended.json`; a forced stop is told by the scheduler, by the job found gone, or by the monitor's closing record (§ 5.2), never by a record the script writes. USR1 and USR2 are logged and the run goes on |
 | 7 | with `gpus > 0`: the GPU model the driver reports, added to `started.json` (no count); and with no device visible — the scheduler's GPU grant, else `CUDA_VISIBLE_DEVICES`, else the driver's own list — stop with that reason. **It applies to a dry run**: the model is printed rather than recorded, and a dry run where no device is visible stops as a start would, saying why, exit 1 — so what a dry run prints was found where it would run |
 | 8 | start clean: every exported variable the declared start does not pass, or removes, is unset, every exported shell function the target's scheduler kind does not declare is no longer exported — the shell keeps it, a preamble's `module` may call it — and `PATH` is the system's own ([`envs.md`](envs.md) § 4.4) — the lines `envs/start.py` writes from `process.toml` and the target's scheduler kind's `passes` and `functions`. Then enter the environment, with unset variables allowed (`set +u`; `-e` stays on), since a site's or a package's activation scripts read variables that may be unset: the target's `activation.preamble`, from the record's `settings`, verbatim — every absolute path a bare `source X` or `. X` line of it names checked readable first, and a missing one stops the run naming it, so a preamble written for another machine fails here, not halfway; a relative path, or one built from a variable, is left as written — then the target's activation of the environment by its name with the manager, `femkit-<name>` ([`config.md`](config.md) § 3.1; [`envs.md`](envs.md) § 1): for the shell function, `conda activate`, the manager's own hook evaluated first, as the manager the record names prints it (`eval "$(<manager> shell.bash hook)"`), that manager checked there first, a missing one stopping the run naming it; for the activate script, `source activate`, its script found on `PATH` once the preamble ran, or the run stops saying that nothing put it there after the clean start; a failed activation stopping the run, naming the environment; then `set -u` again |
-| 9 | verify the environment entered: the variable the manager kind's activation sets (`activate.active`, [`definitions.md`](definitions.md) § 6) — `CONDA_PREFIX` — names an environment of the name entered, its last step that name; the environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2); the command's program — and with `ranks > 1` the launcher, `launch.mpi`'s first word — resolves inside the prefix. For a prepared case, also that the prefix's install fingerprint and lock hash are the request's `prepared_for`. Stop with the reason otherwise. With `--dry-run`, it then prints what it would run — the command as it would start it, through `launch.mpi` where it would, each count and its source, the environment it entered and its `python`, the check, and, for an input that carries them, the provenance and parameters blocks femkit rendered into it, read by their markers ([`models.md`](models.md) § 9.1) — and exits 0: what it prints was found where it would run, after the preamble and the activation; a dry run stops where a start would stop, from block 7 on, saying why and writing nothing |
+| 9 | verify the environment entered: the variable the manager kind's activation sets (`activate.active`, [`definitions.md`](definitions.md) § 6) — `CONDA_PREFIX` — names an environment of the name entered, its last step that name; the environment's own `python`, `$CONDA_PREFIX/bin/python`, is there, and is `{python}` from here on (§ 2); the command's program — and with `ranks > 1` the launcher, `launch.mpi`'s first word — resolves inside the prefix. For a prepared case, also that the prefix's install fingerprint and lock hash are the request's `prepared_for`. Stop with the reason otherwise. With `--dry-run`, it then prints what it would run — the command as it would start it, through `launch.mpi` where it would, each count and its source, the environment it entered and its `python`, the check, and, for an input femkit rendered, each entry with the origin femkit wrote directly above it and the parameters block, read by their markers ([`models.md`](models.md) § 9.1) — and the program run before the command where the request states `before` — a solve's names check, with the names it holds to the mesh's — and exits 0: what it prints was found where it would run, after the preamble and the activation; a dry run stops where a start would stop, from block 7 on, saying why and writing nothing |
 | 10 | export each of the environment's `thread_variables` set to `threads`, and its `fixed_variables` set to their values ([`definitions.md`](definitions.md) § 4.4): an engine's own settings are its environment's, which its activation and its definition give. Export the wall the job states in seconds, `FEMKIT_WALL_S` — a sent job's, or a run here's own `wall` when its request states one — counted from `FEMKIT_JOB_STARTED`, as the earlier tool tells a run its wall; a member or a part is told its job's. Whether an engine can stop on it is not measured |
 | 11 | **start the monitor** (§ 4.3) on `{python}`, at `nice 19`, in the background, watching the run script's own PID, given the cores the run uses — `ranks × threads` — its start and any error loading it written to `run.log` |
 | 12 | when the request states `before`: run it, on `{python}`, its output to the run's log — and where it does not exit 0, keep its status and reason for block 14 and go to block 13 without the command (§ 2). Then run the command as a child — through `launch.mpi` when `ranks > 1` — its output to the run's log, its exit status kept. Under a scheduler no binding or mapping options are added: the scheduler has placed the job. For a prepared case, the steps its request lists run before and after the command, each with its own log ([`models.md`](models.md) § 8.3; not built yet, plan § 4, M8) |
@@ -512,8 +521,8 @@ to this contract:
 The exit status alone never says a run did what was asked: measured
 2026-11-25, ElmerSolver 26.2 exits 0 when a solver module it names fails to
 load, its log ending with the loader's errors. A run's `check`, and for a
-solve the reader of its log and status ([`models.md`](models.md) § 9.1;
-plan § 4, T), is what makes `finished` mean finished.
+solve its engine's parser's status ([`models.md`](models.md) § 9.1), is
+what makes `finished` mean finished.
 
 ### 4.1 A batch's walk
 
@@ -594,9 +603,9 @@ reading moved by a tenth of its last or 300 seconds passed:
 
 It stops on `SIGTERM` from the run script's exit trap, or when the watched PID
 is gone. Reading a run's progress in an engine's own words, and warning when
-the wall is near by the steps it has taken, join with that engine's readers
-(plan § 4, T); telling channels outside the run — the earlier tool's
-notifications — is not scheduled.
+the wall is near by the steps it has taken, join with that engine's parser,
+not built yet (plan § 4, T); telling channels outside the run — the earlier
+tool's notifications — is not scheduled.
 
 ## 5. Runs
 
@@ -655,9 +664,11 @@ waited on reads them once its runs have ended.
 | an input the request lists is not in the folder | `UsageError` · `no-such-input` | the input |
 | a calculation folder launched alone that shares from a folder whose newest run has not finished, or a launch folder none of whose members' inputs finished — a member whose input did not finish is left out, never a refusal (§ 1.2) | `Refused` · `shares-unfinished` | the folder; next: what that folder's state allows |
 | `--from` on a launch folder: it speaks for one folder, as the earlier tool's does for one stage | `UsageError` · `from-in-job` | `--from`; next: the member launched alone again, once it ran |
-| `--from` naming no run of a folder the request shares from, or a run not `finished` | `UsageError` · `from-not-shared`; `Refused` · `from-unfinished` | `--from`; next: `job status` of that folder |
+| `--from` naming no run of a folder the request shares from | `UsageError` · `from-not-shared` | `--from`; next: `job status` of that folder |
+| `--from` naming a run not `finished` — not refused: a warning of the launch, `from-unfinished`, naming its state, the run read as named | — | `--from` |
 | a file it shares has no SHA-256 in that run's `outputs.json`, or another | `Refused` · `shares-changed` | the file |
-| a share read `through` another whose run's `shared.json` names no run of the folder it leads to — a run written before shares were recorded, or one read of another folder | `Refused` · `through-unrecorded` | the share; next: the run it is read through launched again || `--in-sequence` or `--in-job` without `--foreground`, or one without the other; `--foreground` with a scheduler, outside a job | `UsageError` · `in-sequence-alone`, `foreground-scheduler` | the flag |
+| a share read `through` another whose run's `shared.json` names no run of the folder it leads to — a run written before shares were recorded, or one read of another folder | `Refused` · `through-unrecorded` | the share; next: the run it is read through launched again |
+| `--in-sequence` or `--in-job` without `--foreground`, or one without the other; `--foreground` with a scheduler, outside a job | `UsageError` · `in-sequence-alone`, `foreground-scheduler` | the flag |
 | `--in-job` naming no process of this host that is still there | `UsageError` | `--in-job` |
 | a lock held | `Busy` | the folder's lock |
 
@@ -719,7 +730,7 @@ The earlier tool's order of evidence, declared as data,
 | # | when | state |
 |---|---|---|
 | 1 | `launched.json` is there and does not read | `unreadable`, naming the file |
-| 2 | `ended.json` with status 0, and `checked.json` passed with `outputs.json` recording exactly the outputs the run's own `job.toml` lists, or no check in it | `finished` — with each warning its check recorded beside it (§ 2) |
+| 2 | `ended.json` with status 0, and `checked.json` passed with `outputs.json` recording exactly the outputs the run's own `job.toml` lists — a folder it lists by the files under it, one at least (§ 2) — or no check in it | `finished` — with each warning its check recorded beside it (§ 2) |
 | 3 | `ended.json` with another status, or not reading; `checked.json` failed, or not reading; `outputs.json` missing, not reading, or recording other outputs than the request lists; or `ended.json` with status 0, a check stated and no `checked.json` — the check stopped before its verdict | `failed`, in words |
 | 4 | the job's word says it is over — `gone.json`, read or not, or the scheduler's line | `failed`: *stopped before its end*, with that word — *never started* when the run holds no `started.json`, *cancelled* where `cancel.json` is there |
 | 5 | the monitor's closing record | `failed`: *stopped before its end: no exit recorded* — *cancelled* where `cancel.json` is there |
@@ -779,7 +790,9 @@ sequence's launch record (§ 5.1), where `job list` reads them.
   status` line; for a sequence, each part not reached yet, *not launched
   yet*; and, while a job left in the background goes, its `job cancel` line —
   a job waited on is stopped at its terminal, and says so. A job that has ended is
-  shown once, with how each run ended, and its address is removed — the one
+  shown once, with how each run ended — and, for a launch folder's job, its
+  maker's next steps, asked of its maker as `job status` asks them (§ 1.1),
+  so the list ends with what follows each ended job — and its address is removed — the one
   other write a read makes ([`api.md`](api.md) § 2). A job launched on another
   host is said so, *on HOST: ask there*, and never removed or signalled here;
   an address that does not read is said, with its path, and kept.
@@ -810,7 +823,7 @@ Declared as data ([`core.md`](core.md) § 7), over the folder's facts —
 going (§ 5.4), its newest run's state (§ 5.2), and, for a launch folder, its
 members' **readiness**: which members have every input they share from
 outside their own job finished, in the newest run of the folder that makes
-it (T) — the first rule that matches; `job prepare`, `job launch`, `job
+it — the first rule that matches; `job prepare`, `job launch`, `job
 status` and every reader above the jobs domain read it:
 
 | # | when | state | allows — each its next step |
@@ -821,7 +834,7 @@ status` and every reader above the jobs domain read it:
 | 4 | a launch folder whose `launch.json` is there, every member and part it names its newest run `finished` | `done` | `job status`; and its maker's next steps, asked of its maker (§ 1.1) — the launch folder stores none |
 | 5 | a launch folder whose `launch.json` is there | `launched` | `job status`; `job launch`, again, which continues it (§ 1.2) — where a member it left out waits on an input not finished, that input's folder's next steps in its place |
 | 6 | a launch folder not launched yet, a member or part it names — at any level, a batch's member inside a sequence included — prepared apart since: its members changed, as the earlier tool's `ready.regrouped` | `regrouped` | the action its `maker.json` names (§ 1.2), which forms the job again — `calculation.toml`'s `again`, as `launched`'s; `job launch` refuses it `prepared-apart` |
-| 7 | a launch folder not launched yet none of whose members — of a sequence, none of its first part's — has its inputs finished | `unready` — named apart from a stage's `waiting`, since a stage past its own states reads this table, and two states of one name cannot share that chain ([`core.md`](core.md) § 7) | the next steps of the folders those inputs are made in (T) |
+| 7 | a launch folder not launched yet none of whose members — of a sequence, none of its first part's — has its inputs finished | `unready` — named apart from a stage's `waiting`, since a stage past its own states reads this table, and two states of one name cannot share that chain ([`core.md`](core.md) § 7) | `job prepare`, as a job not launched yet is prepared again when the study restates it ([`workflow.md`](workflow.md) § 5); `job launch` refused `shares-unfinished`, its next steps those of the folder the first such input is made in (§ 5) — a state's next steps are its own row's or another subject's, never both ([`core.md`](core.md) § 7) |
 | 8 | a member or part prepared with a launch folder that is there, whole — every member and part it names still prepared with it — and not launched yet, whatever runs it made before; one whose launch folder is not there or not whole — a prep cut short, a member taken out — is in no job, and placed again | `in_launch` — *goes in job <launch folder>* | `job launch` of the launch folder that holds it — for a batch inside a sequence, the sequence — never of the member alone: a group goes whole the first time, as in the earlier tool, and a member is launched alone only again, once it ran (row 10); and `job prepare`, which takes it out of that job, whose launch then refuses it `prepared-apart` |
 | 9 | no run | `prepared` | `job launch`, `job prepare` |
 | 10 | otherwise | `ran`: shown as its newest run's state | the run's (§ 5.3) |

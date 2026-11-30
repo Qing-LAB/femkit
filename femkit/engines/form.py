@@ -1,0 +1,204 @@
+"""The form of an engine's input (models.md § 9.1; framework.md § 5): what an engine's parser's
+`write` is handed, and what it returns — the one home of their schema — with the markers of what
+femkit renders into an input.
+
+**What it is handed** (`Handed`) is one fixed set of facts, the same for every engine, which the
+framework builds: every value of the case converted into the units the engine's definition
+declares, each a `Value` with its handle — the name the writer spells it by — and its origin, the
+field that states it and the definition it names, or the engine's declared default and why it
+holds. The writer reads what it needs and leaves the rest unread.
+
+**What it returns** (`Form`): each file of its input as its members in order — a `Section`, its
+heading and its entries, each `Entry` the line spelling one handed value by its handle, or a fixed
+line of the engine's syntax that spells none; or a `Block`, text no entry says — with the file's
+comment marker, its indent and the line that closes a section; the command; the artifact types this
+solve writes, of those its engine's definition declares; each parameter's row — its name in the
+engine, its default and what the case asks; and what it refuses, each element by its address and
+why. "Nothing" is an answer: an empty slot, never a slot left out.
+
+The renderer is femkit's (`femkit/models/inputs.py`); this module holds the markers it writes —
+the word before an origin (`ORIGIN`) and the parameters block's fences (`PARAMETERS`) — which the
+dry run reads them by (jobs.md § 4, block 9). The one speller of a field's formula by an engine's
+syntax table joins with the formula (plan § 4, T, slice 4).
+
+Standard library only: it lies beside an engine's parser in a job, and femkit's own process imports
+it as `femkit.engines.form` (framework.md § 1).
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Union
+
+#: The shape of what a writer is handed and returns (models.md § 2).
+SCHEMA = 1
+#: The word femkit writes before each value's origin, in the comment directly above the line that
+#: spells it (models.md § 9.1).
+ORIGIN = "from"
+#: The fences of the parameters block femkit renders at a file's end.
+PARAMETERS = ("femkit parameters: each one's default, and what the case asks", "end of femkit parameters")
+
+Number = Union[int, float, complex, bool, str]
+
+
+@dataclass(frozen=True)
+class Value:
+    """One value femkit hands a writer: its handle, its value in the engine's units, the unit it is
+    in, and its origin, in femkit's words."""
+
+    handle: str
+    value: Number
+    unit: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class Group:
+    """A group the case names: its name, which the engine resolves to its own numbers when it runs,
+    its place — by the one place rule, none where only the built geometry tells which of several
+    faces it is — and its dimension."""
+
+    name: str
+    place: str | None
+    dimension: int
+    value: Value                 # its name as a handed value, with the address naming it
+
+
+@dataclass(frozen=True)
+class Condition:
+    """A condition or a source the physics states on a group: its kind and its parameters."""
+
+    group: str
+    kind: str
+    values: dict[str, Value] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Translation:
+    """How one parameter of a condition or source kind reaches the engine's input from femkit's
+    convention, as the engine's definition declares it: the keyword that holds it, the sign
+    femkit's value takes there (`1` or `-1`), and the unit the keyword takes, which femkit has
+    converted the value into."""
+
+    keyword: str
+    sign: int
+    unit: str
+
+
+@dataclass(frozen=True)
+class Handed:
+    """What an engine's parser's write is handed (models.md § 9.1)."""
+
+    formulation: str
+    unknown: str                         # the formulation's declared name of its field: `potential`
+    step: Value                          # the step's kind: `stationary`
+    dimension: int
+    meaning: Value                       # what the dimension means for the formulation
+    scaling: Value                       # the coordinates' scaling, the frame's unit to the engine's length unit
+    mesh: Value                          # the name the solve's run reads its mesh by
+    groups: tuple[Group, ...]
+    materials: dict[str, dict[str, Value]]    # each body group's properties, by the property list's name
+    conditions: tuple[Condition, ...]
+    sources: tuple[Condition, ...]
+    numerics: dict[str, Value]
+    constants: dict[str, Value]
+    defaults: dict[str, Value]           # each parameter no field states: the engine's declared default
+    statements: dict[str, Value]         # what the study states under the engine's name
+    translation: dict[str, dict[str, Translation]] = field(default_factory=dict)   # each condition and source
+    #   kind the engine takes, by its name: each parameter's row of the engine's definition's table
+    schema: int = SCHEMA
+
+    def values(self) -> list[Value]:
+        """Every value handed, each spelled by an entry or refused by name (models.md § 9.1)."""
+        out = [self.step, self.meaning, self.scaling, self.mesh, *(g.value for g in self.groups)]
+        out += [v for props in self.materials.values() for v in props.values()]
+        out += [v for c in (*self.conditions, *self.sources) for v in c.values.values()]
+        out += [*self.numerics.values(), *self.constants.values(), *self.defaults.values(),
+                *self.statements.values()]
+        return out
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A line of a section: the handled value it spells, by its handle, or none for a fixed line of
+    the engine's syntax."""
+
+    line: str
+    handle: str | None = None
+
+
+@dataclass(frozen=True)
+class Section:
+    heading: str
+    entries: tuple[Entry, ...]
+
+
+@dataclass(frozen=True)
+class Block:
+    """Text no entry says, written as it is; it adds no line to the check's list."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class File:
+    """One file of an input: its members in order, the engine's comment marker, the indent of an
+    entry and the line that closes a section."""
+
+    members: tuple[Union[Section, Block], ...]
+    comment: str
+    indent: str = "  "
+    close: str | None = None
+
+
+@dataclass(frozen=True)
+class Row:
+    """One parameter as asked (the earlier tool's effective parameters): its handle, the section
+    and keyword the engine names it by, its default and what the case asks."""
+
+    handle: str
+    section: str
+    keyword: str
+    default: str | None
+    asked: str
+
+
+@dataclass(frozen=True)
+class Form:
+    """What an engine's parser's write returns (models.md § 9.1)."""
+
+    files: dict[str, File]
+    command: tuple[str, ...]
+    writes: tuple[str, ...]
+    parameters: tuple[Row, ...] = ()
+    refused: tuple[tuple[str, str], ...] = ()
+    schema: int = SCHEMA
+
+
+def rows(form: Form) -> list[dict]:
+    """The form's parameters as the `parameters` document holds them, for the solve's check."""
+    return [asdict(r) for r in form.parameters]
+
+
+def handed_of(held: dict) -> Handed:
+    """What a writer is handed, from its JSON — a `Handed` as `dataclasses.asdict` writes it — as a
+    parser's declared `write` fixture states it (models.md § 9.1)."""
+    def value(v: dict) -> Value:
+        return Value(**v)
+
+    def conditions(listed: list) -> tuple[Condition, ...]:
+        return tuple(Condition(c["group"], c["kind"], {k: value(v) for k, v in c["values"].items()}) for c in listed)
+
+    def table(named: dict) -> dict[str, Value]:
+        return {k: value(v) for k, v in named.items()}
+
+    return Handed(formulation=held["formulation"], unknown=held["unknown"], step=value(held["step"]),
+                  dimension=held["dimension"], meaning=value(held["meaning"]), scaling=value(held["scaling"]),
+                  mesh=value(held["mesh"]),
+                  groups=tuple(Group(g["name"], g["place"], g["dimension"], value(g["value"])) for g in held["groups"]),
+                  materials={g: table(p) for g, p in held["materials"].items()},
+                  conditions=conditions(held["conditions"]), sources=conditions(held["sources"]),
+                  numerics=table(held["numerics"]), constants=table(held["constants"]),
+                  defaults=table(held["defaults"]), statements=table(held["statements"]),
+                  translation={k: {p: Translation(**t) for p, t in rows.items()}
+                               for k, rows in held.get("translation", {}).items()}, schema=held["schema"])

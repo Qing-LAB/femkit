@@ -35,22 +35,23 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
     assert {a: (n.family, n.kind, n.rank, n.state) for a, n in nodes.items() if n.part is None} == {
         a: ("part", a.split(":")[0], kinds[a.split(":")[0]].rank, "unchecked" if a.startswith("study:") else "complete")
         for a in ("project", "material:vacuum", "component:square", "physics:electrostatics", "mesh:uniform",
-                  "observables:midpoint", "study:check")}
+                  "observables:midpoint_potential", "study:potential_distribution")}
     left = nodes["physics:electrostatics:conditions.left"]
     assert (left.family, left.kind, left.type, left.part) == ("object", "condition", "potential",
                                                              "physics:electrostatics")
     assert left.files == [] and left.part in nodes              # an object opens as its part's file, by `part`
     assert [f.address for f in nodes["component:square"].files] == ["component:square",
                                                                     "component:square@geometry.py"]
-    assert {"project:definitions.side", 'study:check:axes."mesh:uniform:size"',
-            "study:check:steps.potential", "component:square:groups.left"} <= set(nodes)
+    assert {"project:definitions.side", 'study:potential_distribution:axes."mesh:uniform:size"',
+            "study:potential_distribution:steps.potential", "component:square:groups.left"} <= set(nodes)
     wires = {(w.source, w.source_port, w.target, w.target_port, w.type, w.address) for w in result.graph.wires}
-    assert wires >= {("component:square", None, "study:check", "component", "component", "study:check:component"),
-                     ("study:check", None, "project", "studies", "study", "project:studies"),
-                     ("physics:electrostatics", None, "study:check:steps.potential", "physics", "physics",
-                      "study:check:steps.potential.physics"),
-                     ("study:check", None, "observables:midpoint", "studies", "study",
-                      "observables:midpoint:studies"),
+    assert wires >= {("component:square", None, "study:potential_distribution", "component", "component",
+                      "study:potential_distribution:component"),
+                     ("study:potential_distribution", None, "project", "studies", "study", "project:studies"),
+                     ("physics:electrostatics", None, "study:potential_distribution:steps.potential", "physics", "physics",
+                      "study:potential_distribution:steps.potential.physics"),
+                     ("study:potential_distribution", None, "observables:midpoint_potential", "studies", "study",
+                      "observables:midpoint_potential:studies"),
                      ("project:definitions.bias", None, "physics:electrostatics:conditions.right", None, "definition",
                       "physics:electrostatics:conditions.right.value")}
     assert all(w.checked for w in result.graph.wires)
@@ -80,7 +81,7 @@ def test_mermaid_draws_each_part_with_its_objects_and_the_wires(laplace):
     lines = result.text().splitlines()
     holding = {n.part for n in result.graph.nodes if n.part is not None}       # each part holding objects
     assert lines[0] == "flowchart LR" and sum(line.strip().startswith("subgraph") for line in lines) == len(holding)
-    assert len(holding) == 6 and "study:check" in holding
+    assert len(holding) == 6 and "study:potential_distribution" in holding
     assert sum("-->" in line for line in lines) == len(result.graph.wires)
 
 
@@ -97,7 +98,7 @@ def test_mermaid_is_a_rendering_of_the_one_graph_never_a_second_copy(laplace):
 def test_mermaid_counts_a_nodes_findings_as_every_count_is_written(laplace):
     """Fails if `--mermaid` writes the count of a node's findings in another plural than every
     count a person reads — `(1 findings)` (models.md § 11.2; api.md § 4.4)."""
-    kit.rewrite(laplace / "observables" / "midpoint" / "observables.toml", 'unit = "V"', 'unit = "Vx"')
+    kit.rewrite(laplace / "observables" / "midpoint_potential" / "observables.toml", 'unit = "V"', 'unit = "Vx"')
     result = kit.run("project.graph", project="laplace_square", mermaid=True)
     counted = {len(n.issues) for n in result.graph.nodes if n.issues}
     assert 1 in counted
@@ -130,28 +131,29 @@ def test_a_definition_an_observable_takes_is_wired_to_it(laplace):
     observable's (models.md § 11.2: "Inside an observables part: each observable, what it takes —
     its definitions and groups, each wired as any reference")."""
     result = kit.run("project.graph", project="laplace_square")
-    assert ("project:definitions.side", "observables:midpoint:observables.potential_middle", "takes.definitions",
+    assert ("project:definitions.side", "observables:midpoint_potential:observables.potential_centre", "takes.definitions",
             "definition") in {(w.source, w.target, w.target_port, w.type) for w in result.graph.wires}
 
 
 # ------------------------------------------------------------------ the reading order and the block words
 
 READING = ["project", "material:dielectric_1", "material:dielectric_2", "component:slab", "physics:electrostatics",
-           "mesh:uniform", "study:benchmark", "observables:benchmark"]
+           "mesh:uniform", "study:potential_distribution", "observables:layer_energies",
+           "observables:layer_potentials"]
 
 
 def test_the_parts_are_listed_by_section_in_the_sections_order_wherever_a_person_reads_them(slab):
-    """Fails if the two-material template's description graph, `project check`'s parts table or
+    """Fails if the layered capacitor template's description graph, `project check`'s parts table or
     `project graph`'s text and Mermaid text lists its parts in another order than the reading
     order — by section, Definitions, Component, Physics, Mesh, Study, Results, then rank, then the
-    kind's place, then name — the observables part under Results, after the studies it reads; or a
+    kind's place, then name — the observables parts under Results, after the studies they read; or a
     part's or an object's node lacks its section, an object its part's (projects.md § 4; models.md
     § 11.2)."""
     graph = kit.run("project.graph", project="slab").graph
     assert [n.address for n in graph.nodes if n.part is None] == READING
     sections = {n.address: n.section for n in graph.nodes}
     assert [sections[a] for a in READING] == ["Definitions", "Definitions", "Definitions", "Component", "Physics",
-                                              "Mesh", "Study", "Results"]
+                                              "Mesh", "Study", "Results", "Results"]
     assert all(n.section == sections[n.part] for n in graph.nodes if n.part is not None)
     checked = kit.run("project.check", project="slab")
     assert [p.part for p in checked.parts] == READING
@@ -169,12 +171,13 @@ def test_every_part_carries_one_word_and_one_with_an_error_needs_attention(slab)
     """Fails if a part's node carries no word of the vocabulary's closed list, or its word is not
     its state's as `part.toml` declares it — a part with an error *needs attention*, one checked
     whole *up to date* — or an object carries one (projects.md § 8; web.md § 7.6)."""
-    kit.rewrite(slab / "observables" / "benchmark" / "observables.toml", 'groups = ["high"]', 'groups = ["higher"]')
+    kit.rewrite(slab / "observables" / "layer_energies" / "observables.toml", 'groups = ["high"]',
+                'groups = ["higher"]')
     nodes = {n.address: n for n in kit.run("project.graph", project="slab").graph.nodes}
     words = set(get_args(view.Shows))
     assert all(nodes[a].shows in words for a in READING)
-    assert (nodes["observables:benchmark"].state, nodes["observables:benchmark"].shows) == ("errors",
-                                                                                          "needs attention")
+    assert (nodes["observables:layer_energies"].state, nodes["observables:layer_energies"].shows) == (
+        "errors", "needs attention")
     assert (nodes["mesh:uniform"].state, nodes["mesh:uniform"].shows) == ("complete", "up to date")
     assert all(n.shows is None for n in nodes.values() if n.part is not None)
 
@@ -184,13 +187,15 @@ def test_each_axis_is_wired_to_what_it_varies_and_a_group_to_each_axis_it_steps(
     it is, the definition — or a group of axes that step together none from each axis it names
     (models.md § 11.2: "its axes, each wired to what it varies ... and its groups that step
     together"; web.md § 7.6: from what is named to what names it)."""
-    kit.rewrite(laplace / "studies" / "check.toml", '# [together]\n',
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", '# [together]\n',
                 '[axes."project:definitions.bias"]\nclass = "numerical convergence"\nvalues = [1, 2, 3]\nunit = "V"\n\n'
                 '[together.paired]\naxes = ["mesh:uniform:size", "project:definitions.bias"]\nreason = "as measured"\n')
     wires = {(w.source, w.target, w.type) for w in kit.run("project.graph", project="laplace_square").graph.wires}
-    size, bias = 'study:check:axes."mesh:uniform:size"', 'study:check:axes."project:definitions.bias"'
+    size = 'study:potential_distribution:axes."mesh:uniform:size"'
+    bias = 'study:potential_distribution:axes."project:definitions.bias"'
     assert {("mesh:uniform", size, "mesh"), ("project:definitions.bias", bias, "definition"),
-            (size, "study:check:together.paired", "axis"), (bias, "study:check:together.paired", "axis")} <= wires
+            (size, "study:potential_distribution:together.paired", "axis"),
+            (bias, "study:potential_distribution:together.paired", "axis")} <= wires
 
 
 # ------------------------------------------------------------------ the graph's shape (web.md § 7.6)
@@ -232,23 +237,27 @@ def test_each_finding_at_a_file_is_at_one_its_node_or_its_part_opens_as_by_its_p
         assert issue.line is not None and file.text is not None and issue.line <= len(file.text.splitlines())
 
 
-def test_a_studys_node_says_its_cases_written_those_it_makes_now_and_the_engines_that_can_solve_it(laplace):
+def test_a_studys_node_says_its_cases_written_and_those_it_makes_now_and_nothing_of_an_engine(laplace):
     """Fails if a study's node does not carry, as facts its operation builds, how many of its cases
-    are written, how many `study prep` makes now and the engines that can solve it — or a part of
-    another kind carries them (web.md § 7.6: "`facts` what a person reads of it ... a study's cases
-    written and the cases `study prep` makes now, and the engines that can solve it"; models.md
-    § 11.2: "each study, with its cases prepared and done and the engines that can solve it, as
-    facts")."""
+    are written and how many `study prep` makes now — or a part of another kind carries them — or
+    any part's node says anything of an engine, the engines that can solve a study among them, which
+    are the translation's: `project check`, `study list`, the workflow view (web.md § 7.6: "`facts`
+    … in `project graph`, what the project's files give: … a study's cases written and the cases
+    `study prep` makes now"; models.md § 11.2: "no mark of the translation: no engine on it … the
+    engines that can solve a study are a fact `project check` shows … and `study list`, never a
+    node, wire or tag of the flowchart")."""
 
     def facts() -> dict[str, list[tuple[str, str]]]:
         return {n.address: [(f.label, f.value) for f in n.facts]
                 for n in kit.run("project.graph", project="laplace_square").graph.nodes if n.family == "part" and n.facts}
 
     before = facts()
-    assert list(before) == ["project", "study:check"]
-    assert [v for _, v in before["study:check"]] == ["0", "3", "elmer, ngsolve"]
-    kit.apply("study.prep", project="laplace_square", study="check")
-    assert [v for _, v in facts()["study:check"]] == ["3", "3", "elmer, ngsolve"]
+    assert list(before) == ["project", "study:potential_distribution"]
+    assert [v for _, v in before["study:potential_distribution"]] == ["0", "3"]
+    kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
+    after = facts()
+    assert [v for _, v in after["study:potential_distribution"]] == ["3", "3"]
+    assert not [(a, said) for a, held in after.items() for said in held if "engine" in " ".join(said) or "elmer" in said[1]]
 
 
 def test_the_projects_node_is_called_by_the_projects_name_and_says_its_description(slab):
@@ -310,7 +319,7 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
     assert out["low"] == ("out", ["group:body"])
     assert set(out["middle"][1]) == {"group:outer_boundary", "group:interface", "group:embedded"}
     assert set(out) == {"low", "high", "middle", "left", "right", "sides"}
-    group = {p.name: p.side for p in nodes["observables:benchmark:observables.energy_low"].ports}
+    group = {p.name: p.side for p in nodes["observables:layer_energies:observables.energy_low"].ports}
     assert group["takes.groups"] == "in"
     assert not [w for w in graph.wires if w.source == "component:slab" and w.source_port is not None
                 and not w.target.startswith("observables:")]
@@ -319,25 +328,25 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
 def test_each_group_an_observable_takes_is_wired_from_the_component_of_the_studies_it_reads(slab):
     """Fails if, with no study in view, each group an observable takes is not wired from the
     group's port on the component of the studies its part reads to its `takes.groups`: the part names its studies, so its pairing is its own (web.md § 7.6;
-    models.md § 11.2; the person's page, 2026-11-27: two_material's `energy_low` and `energy_high`)."""
+    models.md § 11.2; the person's page, 2026-11-27: the layered capacitor's `energy_low` and `energy_high`)."""
     graph = kit.run("project.graph", project="slab").graph
     wired = [(w.source_port, w.target, w.target_port) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]
-    assert sorted(wired) == [("high", "observables:benchmark:observables.energy_high", "takes.groups"),
-                             ("low", "observables:benchmark:observables.energy_low", "takes.groups")]
+    assert sorted(wired) == [("high", "observables:layer_energies:observables.energy_high", "takes.groups"),
+                             ("low", "observables:layer_energies:observables.energy_low", "takes.groups")]
 
 
 def test_a_study_names_no_engine_so_its_node_has_no_engine_port(laplace):
     """Fails if a study's node holds a port, or a tag, naming an engine — a study names none, the
     engine chosen when it is solved — or the command line's graph writes an engine beside it, while
-    what a port names that is no node, a recipe's mesher, is still written so (web.md § 7.6: `engine`
-    "none for a study, which names none"; ADR 0025 decision 1)."""
+    what a node's tag names that is no node, a condition's kind, is still written so (web.md § 7.6:
+    `engine` "none for a study, which names none"; ADR 0025 decision 1)."""
     result = kit.run("project.graph", project="laplace_square")
-    (study,) = [n for n in result.graph.nodes if n.address == "study:check"]
+    (study,) = [n for n in result.graph.nodes if n.address == "study:potential_distribution"]
     assert study.engine is None and "engine" not in {p.name for p in study.ports}
     lines = result.text().splitlines()
     assert not any("engine:" in line for line in lines)
-    assert any("mesh:uniform" in line and "mesher: gmsh" in line for line in lines)
+    assert any("physics:electrostatics:conditions.left" in line and "condition: potential" in line for line in lines)
 
 
 def test_with_a_study_each_group_its_pairing_names_is_wired_and_one_its_geometry_must_tell_not_checked(slab):
@@ -349,7 +358,7 @@ def test_with_a_study_each_group_its_pairing_names_is_wired_and_one_its_geometry
     for a wire through a group whose kind waits on the built geometry"; models.md §§ 5.1, 11.2)."""
     kit.rewrite(slab / "mesh" / "uniform.toml", "tolerance = 1e-9\n",
                 'tolerance = 1e-9\n\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
-    graph = kit.run("project.graph", project="slab", study="benchmark").graph
+    graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wired = {(w.source_port, w.target, w.target_port, w.address): w.checked for w in graph.wires
              if w.source == "component:slab" and w.source_port is not None}
     assert wired == {
@@ -358,10 +367,10 @@ def test_with_a_study_each_group_its_pairing_names_is_wired_and_one_its_geometry
         ("sides", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.sides"): False,
         ("middle", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.middle"): False,
         ("middle", "mesh:uniform", "sizes", "mesh:uniform:sizes.middle"): True,
-        ("low", "observables:benchmark:observables.energy_low", "takes.groups",
-         "observables:benchmark:observables.energy_low.takes.groups"): True,
-        ("high", "observables:benchmark:observables.energy_high", "takes.groups",
-         "observables:benchmark:observables.energy_high.takes.groups"): True}
+        ("low", "observables:layer_energies:observables.energy_low", "takes.groups",
+         "observables:layer_energies:observables.energy_low.takes.groups"): True,
+        ("high", "observables:layer_energies:observables.energy_high", "takes.groups",
+         "observables:layer_energies:observables.energy_high.takes.groups"): True}
 
 
 def test_the_command_line_says_each_wire_not_checked_yet_and_mermaid_dashes_it(slab):
@@ -370,7 +379,7 @@ def test_the_command_line_says_each_wire_not_checked_yet_and_mermaid_dashes_it(s
     wire as it draws a checked one (web.md § 7.5: "On the command line a graph is written as its
     tables"; § 7.6: `checked`; models.md § 11.2: a wire not checked yet "is shown as not checked yet,
     never hidden")."""
-    graph = kit.run("project.graph", project="slab", study="benchmark").graph
+    graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wires = text.drawn(graph)[1]
     assert [row.get("checked", "") for row in wires.rows] == ["" if w.checked else "not checked yet"
                                                               for w in graph.wires]
@@ -387,7 +396,7 @@ def test_the_command_lines_wire_table_names_the_ports_a_wire_joins(slab):
     the one it reaches, where a wire has them — so the wires a study's pairing draws from one
     component's groups to one physics read alike, the group each runs through unsaid (web.md § 7.5: a
     graph "written as its tables"; § 7.6: `Wire {source, source_port, target, target_port, …}`)."""
-    graph = kit.run("project.graph", project="slab", study="benchmark").graph
+    graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wires = text.drawn(graph)[1]
     assert [(row.get("source_port", ""), row.get("target_port", "")) for row in wires.rows] == [
         (w.source_port or "", w.target_port or "") for w in graph.wires]
@@ -436,7 +445,7 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
     assert not held["sources"].required and held["sources"].value is None
 
 
-@pytest.mark.parametrize("template", ["laplace_square", "two_material"])
+@pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor"])
 def test_the_help_beside_each_key_is_the_help_its_templates_comment_shows(tmp_path, template):
     """Fails if, for any key of any part of a template that carries its help as the comment above
     it, the node's field for that key says another help — its sentence, then where the manual
@@ -471,7 +480,7 @@ def test_a_key_the_property_list_or_the_step_kinds_declare_is_a_key_like_any_oth
     assert permittivity.help.sentence == "the material's relative permittivity, in 1"
     assert permittivity.json_schema["unit"] == "1" and not permittivity.required and permittivity.value is None
     assert held["properties.relative_permittivity.definition.value"].required
-    step = keys("laplace_square", "study:check")["steps.potential.kind"]
+    step = keys("laplace_square", "study:potential_distribution")["steps.potential.kind"]
     assert step.json_schema["enum"] == ["stationary"] and step.required and step.value == '"stationary"'
 
 
@@ -520,8 +529,8 @@ def test_each_reference_wire_says_the_key_that_names_it_within_its_file_as_a_fin
     """Fails if a wire for a reference does not carry the key that names it within the naming part's
     file, written as a finding writes its key — so the page would say a wire by its whole address, or
     cut the address's grammar itself (web.md § 7.6, `Wire.key`; core.md § 10, `Issue.key`)."""
-    graph = kit.run("project.graph", project="laplace_square", study="check").graph
+    graph = kit.run("project.graph", project="laplace_square", study="potential_distribution").graph
     held = {(w.source, w.address): w.key for w in graph.wires if w.address}
     assert held[("project:definitions.side", "component:square:inputs.definitions.side")] == "inputs.definitions.side"
-    assert held[("mesh:uniform", 'study:check:axes."mesh:uniform:size"')] == 'axes."mesh:uniform:size"'
+    assert held[("mesh:uniform", 'study:potential_distribution:axes."mesh:uniform:size"')] == 'axes."mesh:uniform:size"'
     assert all(key for key in held.values())

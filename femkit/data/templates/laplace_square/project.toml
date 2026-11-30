@@ -1,6 +1,6 @@
 # Laplace on a square: the potential between two held sides, with nothing between them but
 # vacuum. Its exact answer is a potential that rises linearly from 0 V on the left to the bias
-# on the right, so the midpoint holds half the bias at any mesh.
+# on the right, so the square's centre holds half the bias at any mesh.
 #
 # This is the project file (manual: 3 · Write each part). Every key's help is the comment
 # directly above it; a key shown commented out is one you may set.
@@ -18,7 +18,7 @@ description = "Laplace on a square: 0 V on the left side, the bias on the right,
 components = ["square"]
 
 # the project's studies, by name: each the file `studies/<name>.toml`
-studies = ["check"]
+studies = ["potential_distribution"]
 
 # what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
 # [postprocess]

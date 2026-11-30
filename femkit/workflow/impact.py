@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from femkit.definitions import catalogue
 from femkit.core import view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
@@ -170,7 +171,7 @@ def _promise(ctx: Context, after: Side, address: Address) -> list[Issue]:
     k = contract(after.opened, holder)
     if k is None:
         return []
-    first = graph.Definitions.of(after.c).made_first()
+    first = _first(ctx)
     keys = after.opened.layout.objects[GROUP].keys
     out: list[Issue] = []
     for name, part in sorted(after.studies().items()):
@@ -230,16 +231,33 @@ def _cases(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> lis
 
 # ------------------------------------------------------------------ each study's workflow
 
+def _first(ctx: Context) -> str:
+    """The kind of a case's first stage, the geometry's: the one its first conceptual step names
+    (workflow.md § 2.1)."""
+    return next(iter(catalogue.stages(ctx).steps.values())).kinds[0]
+
+
+def _engines(ctx: Context, after: Side, name: str) -> list[str]:
+    """Each engine whose stages study ``name`` has, as each `stage.json` names it (workflow.md § 4)."""
+    found = []
+    for (_, _), folder in sorted(door.stages(after.opened, name).items()):
+        held = identity.read(ctx, folder)
+        engine = held.value.made_from.engine if held.reads else None
+        if engine is not None and engine not in found and engine in after.c.plans:
+            found.append(engine)
+    return found
+
+
 def _machines(ctx: Context, after: Side, name: str) -> tuple[list[prepare.Target], list[str]]:
     """Each machine whose stages study ``name`` has — the target each `stage.json` names, by its
     record's identity of the host (workflow.md § 4) — by the first record here naming it; and those
     no record here names."""
-    first = graph.Definitions.of(after.c).made_first()
+    first = _first(ctx)
     wanted = []
     for (kind, _), folder in sorted(door.stages(after.opened, name).items()):
         held = identity.read(ctx, folder)
-        if kind == first and held.reads and held.value.target not in wanted:
-            wanted.append(held.value.target)
+        if kind == first and held.reads and held.value.made_from.target not in wanted:
+            wanted.append(held.value.made_from.target)
     named = {r.identity: n for n, _, r, _ in reversed(record.listing()) if r is not None}
     found, lacking = [], []
     for target in wanted:
@@ -253,15 +271,15 @@ def _machines(ctx: Context, after: Side, name: str) -> tuple[list[prepare.Target
     return found, lacking
 
 
-def _derived(ctx: Context, side: Side, study: Part, t: prepare.Target) -> graph.Derived | None:
-    """A study's workflow graph on one side for the machine ``t`` (workflow.md § 3); none where its
-    cases cannot be made, or no stage's identity can be formed."""
+def _derived(ctx: Context, side: Side, study: Part, t: prepare.Target, engine: str) -> graph.Derived | None:
+    """A study's workflow graph on one side for the machine ``t`` and the engine ``engine``
+    (workflow.md § 3); none where its cases cannot be made, or no stage's identity can be formed."""
     made = side.cases(ctx, study)
-    if isinstance(made, Refusal):
+    if isinstance(made, Refusal) or study.data is None or engine not in side.c.plans:
         return None
     try:
-        return graph.derive(ctx, side.opened, side.c, study, made[0], t)
-    except Refusal:
+        return graph.derive(ctx, side.opened, side.c, study, made[0], t, engine)
+    except (Refusal, KeyError, AttributeError):
         return None
 
 
@@ -291,22 +309,22 @@ def _workflow(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> 
                                 "is here")
            for machine in lacking]
     dropped: list[graph.Made] = []
-    for t in targets:
-        old, new = _derived(ctx, before, was, t), _derived(ctx, after, now, t)
+    for t, engine in [(t, e) for t in targets for e in _engines(ctx, after, name)]:
+        old, new = _derived(ctx, before, was, t, engine), _derived(ctx, after, now, t, engine)
         if old is None:
             continue
         stages, seen = (new.stages if new is not None else {}), graph.observed(ctx, old, t.name)
         old_points, new_points = _points(before, ctx, was, old), _points(after, ctx, now, new)
         impossible = next((i for i in part_state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
                           None)          # the study's error: its mesh has no input (§ 2.2)
-        prep = view.command(STUDY_PREP, project=project, study=name, target=t.name)
+        prep = view.command(STUDY_PREP, project=project, study=name, target=t.name, engine=engine)
 
         def finished(s: graph.Made) -> bool:
             return state.finished(ctx, seen[s.address])
 
         def replaced_by(s: graph.Made) -> list[graph.Made]:
             return [o for a, o in old.stages.items() if a not in stages
-                    and (o.kind, o.filled.environment) == (s.kind, s.filled.environment)
+                    and (o.kind, o.environment) == (s.kind, s.environment)
                     and old_points.get(a, set()) & new_points.get(s.address, set())]
 
         for address, s in stages.items():

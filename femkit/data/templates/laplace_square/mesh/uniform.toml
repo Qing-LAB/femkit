@@ -8,8 +8,6 @@ schema = 2
 # a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
 # note = ""
 
-# the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged; the meshers: `given`, `gmsh` (manual: 3 · Write each part)
-mesher = "gmsh"
 
 # the largest element size anywhere: a length above 0
 size = {value = 0.1, unit = "m"}
@@ -23,7 +21,7 @@ tolerance = 1e-9
 # how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes`
 # growth = 0.5
 
-# the smallest quality an element may have, by Gmsh's signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
+# the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
 # quality = 0.3
 
 # a finer size on and near named groups, keyed by the group: each a length above 0

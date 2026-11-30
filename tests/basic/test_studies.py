@@ -38,16 +38,16 @@ def by_name(result) -> dict:
     return {s.name: s for s in result.studies}
 
 
-def written(folder: Path, study: str = "check") -> dict[str, dict]:
+def written(folder: Path, study: str = "potential_distribution") -> dict[str, dict]:
     """Every case.json in the study's folder of the project's cases/, by the folder it is in."""
     return {p.parent.name: json.loads(p.read_text())
             for p in sorted((folder / "cases" / study).glob("*/case.json"))}
 
 
-def prepped(name: str = "laplace_square", study: str = "check"):
+def prepped(name: str = "laplace_square", study: str = "potential_distribution"):
     """`study prep` of the study, on a machine with no record: its cases written, its stages left
     waiting for one (workflow.md § 7)."""
-    return kit.apply("study.prep", project=name, study=study)
+    return kit.apply("study.prep", engine="elmer", project=name, study=study)
 
 
 def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace):
@@ -59,12 +59,13 @@ def test_prep_writes_one_complete_case_per_point_named_by_its_content(laplace):
     cases_there = written(laplace)
     assert outcome.ok() and sorted(outcome.added) == sorted(cases_there) and len(cases_there) == 3
     assert sorted(p.relative_to(laplace).as_posix() for p in (laplace / "cases").rglob("case.json")) == sorted(
-        door.case_file(kit.opened(laplace), "check", i) for i in cases_there)
+        door.case_file(kit.opened(laplace), "potential_distribution", i) for i in cases_there)
     for name, data in cases_there.items():
         canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         assert hashlib.sha256(canonical).hexdigest() == name
         assert sorted(data) == ["component", "mesh", "numerics", "point", "schema", "steps"]
-        assert door.read_record(kit.opened(laplace), door.case_file(kit.opened(laplace), "check", name),
+        assert door.read_record(kit.opened(laplace),
+                                door.case_file(kit.opened(laplace), "potential_distribution", name),
                                 cases.Case).value.schema_ == cases.SHAPE
     assert len({json.dumps(d["point"]) for d in cases_there.values()}) == 3
     one = next(iter(cases_there.values()))
@@ -92,7 +93,7 @@ def test_two_spellings_of_one_value_give_one_case(laplace, values, cases_made):
     """Fails if 500 and 500.0 nm give two cases of one study — a value read through a binary float,
     or held as it is spelled — or two different lengths give one (models.md § 5.3: "500 nm" and
     "0.5 µm" give the same ID)."""
-    kit.rewrite(laplace / "studies" / "check.toml", AXIS,
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", AXIS,
                 f'[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = {values}\nunit = "nm"\n')
     assert len(prepped().added) == cases_made == len(written(laplace))
 
@@ -104,8 +105,8 @@ def test_one_length_in_two_units_gives_one_case(tmp_path):
     made = []
     for name, values, unit in (("a", "[500]", "nm"), ("b", "[0.5]", "µm")):
         folder = kit.copy_template(tmp_path / "projects", "laplace_square", name)
-        kit.rewrite(folder / "studies" / "check.toml", AXIS, f'[axes."project:definitions.side"]\nclass = '
-                                                             f'"physical sweep"\nvalues = {values}\nunit = "{unit}"\n')
+        kit.rewrite(folder / "studies" / "potential_distribution.toml", AXIS,
+                    f'[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = {values}\nunit = "{unit}"\n')
         made.append(prepped(name).added)
     assert made[0] == made[1] and len(made[0]) == 1
 
@@ -114,13 +115,15 @@ def test_two_studies_of_one_content_each_write_their_own_cases(laplace):
     """Fails if two studies whose cases have the same content share a case folder, or if
     prepping one keeps, rather than writes, a case the other wrote (models.md § 5.3: each
     study's cases are its own; nothing is shared between studies)."""
-    (laplace / "studies" / "again.toml").write_text((laplace / "studies" / "check.toml").read_text())
-    kit.rewrite(laplace / "project.toml", 'studies = ["check"]', 'studies = ["check", "again"]')
-    first, second = prepped(study="check"), prepped(study="again")
+    (laplace / "studies" / "again.toml").write_text((laplace / "studies" / "potential_distribution.toml").read_text())
+    kit.rewrite(laplace / "project.toml", 'studies = ["potential_distribution"]',
+                'studies = ["potential_distribution", "again"]')
+    first, second = prepped(study="potential_distribution"), prepped(study="again")
     assert len(first.added) == len(second.added) == 3 and second.kept == []
-    assert sorted(written(laplace, "check")) == sorted(written(laplace, "again")) == sorted(first.added)
+    assert sorted(written(laplace, "potential_distribution")) == sorted(written(laplace, "again")) \
+        == sorted(first.added)
     listed = {s.name: sorted(c.id for c in s.written) for s in kit.run("case.list", project="laplace_square").studies}
-    assert listed == {"again": sorted(second.added), "check": sorted(first.added)}
+    assert listed == {"again": sorted(second.added), "potential_distribution": sorted(first.added)}
 
 
 def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_path):
@@ -132,10 +135,10 @@ def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_pat
     b = kit.copy_template(tmp_path / "projects", "laplace_square", "b")
     kit.rewrite(b / "mesh" / "uniform.toml", "tolerance = 1e-9", "tolerance = 1.0e-9")
     kit.rewrite(b / "materials" / "vacuum" / "material.toml", "value = 1", "value = 1.0")
-    kit.rewrite(b / "observables" / "midpoint" / "observables.toml", "[observables.potential_middle]\n",
+    kit.rewrite(b / "observables" / "midpoint_potential" / "observables.toml", "[observables.potential_centre]\n",
                 '[observables.field]\nfunction = "field"\ntype = "float"\nunit = "V/m"\n\n'
-                '[observables.potential_middle]\n')
-    with (b / "observables" / "midpoint" / "observe.py").open("a") as f:
+                '[observables.potential_centre]\n')
+    with (b / "observables" / "midpoint_potential" / "observe.py").open("a") as f:
         f.write("\n\ndef field(case):\n    return 0.0\n")
     assert sorted(prepped("a").added) == sorted(prepped("b").added)
     kit.rewrite(b / "materials" / "vacuum" / "material.toml", "value = 1.0", "value = 2")
@@ -146,9 +149,11 @@ def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_pat
 @pytest.mark.parametrize("file, old, new, code, subject", [
     ("physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "has-findings",
      "physics:electrostatics"),
-    ("studies/check.toml", AXIS, AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\n'
-                                         'values = [1, 2]\nunit = "V"\n', "has-findings", "study:check"),
-    ("project.toml", 'studies = ["check"]', "studies = []", "not-named", "study:check"),
+    ("studies/potential_distribution.toml", AXIS,
+     AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n',
+     "has-findings", "study:potential_distribution"),
+    ("project.toml", 'studies = ["potential_distribution"]', "studies = []", "not-named",
+     "study:potential_distribution"),
     ("project.toml", 'components = ["square"]', "components = []", "not-named", "component:square"),
     ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "unloadable", "physics:electrostatics"),
     ("mesh/uniform.toml", SIZE, SIZE.replace("size", "sise", 1), "unloadable", "mesh:uniform"),
@@ -184,9 +189,9 @@ def test_a_study_using_a_part_that_does_not_load_lists_as_making_no_case_and_is_
     kit.rewrite(laplace / file, old, new)
     for verb in ("study.list", "case.list"):
         assert [(s.name, s.makes, s.why) for s in kit.run(verb, project="laplace_square").studies] == [
-            ("check", False, why)]
-    assert {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}["study:check"] \
-        == "unchecked"
+            ("potential_distribution", False, why)]
+    states = {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}
+    assert states["study:potential_distribution"] == "unchecked"
 
 
 def test_case_list_shows_each_studys_cases_their_point_and_a_study_whose_cases_prep_cannot_make(laplace):
@@ -195,20 +200,20 @@ def test_case_list_shows_each_studys_cases_their_point_and_a_study_whose_cases_p
     it, exactly, its decimal where it has one, so the same value reads the same — or a study whose
     cases `study prep` cannot make now, and why (models.md § 5.3, § 11.1; core.md § 11)."""
     prepped()
-    study = by_name(kit.run("case.list", project="laplace_square"))["check"]
-    assert (study.name, study.makes, study.cases) == ("check", True, 3)
+    study = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"]
+    assert (study.name, study.makes, study.cases) == ("potential_distribution", True, 3)
     assert sorted((c.point["mesh:uniform:size"], c.made) for c in study.written) == [
         (v, True) for v in ("0.025 m", "0.05 m", "0.1 m")]
-    kit.rewrite(laplace / "studies" / "check.toml", 'mesh = "uniform"', 'mesh = "fine"')
-    study = by_name(kit.run("case.list", project="laplace_square"))["check"]
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", 'mesh = "uniform"', 'mesh = "fine"')
+    study = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"]
     units = catalogue.units(kit.ctx())
     assert sorted((c.id, c.point, c.made) for c in study.written) == [
         (i, {k: cases.shown(v, units) for k, v in cases.Case.model_validate(d).point.items()}, False)
         for i, d in written(laplace).items()]
     assert sorted(c.point["mesh:uniform:size"] for c in study.written) == ["0.025 m", "0.05 m", "0.1 m"]
-    assert (study.name, study.makes, study.cases) == ("check", False, 0) and study.why
+    assert (study.name, study.makes, study.cases) == ("potential_distribution", False, 0) and study.why
     assert [(s.name, s.makes) for s in kit.run("study.list", project="laplace_square").studies] == [
-        ("check", False)]
+        ("potential_distribution", False)]
     for verb in ("study.list", "case.list"):     # said by what `study prep` can do, never by a command withdrawn
         assert "expand" not in kit.run(verb, project="laplace_square").text()
 
@@ -218,15 +223,15 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
     the study declares its axes, each value where the study lists it, neither by ID nor by value —
     those the study makes now first, then those it no longer makes in that order, a value it no
     longer lists after those it does, by its value (models.md § 5.3)."""
-    size, degree = "mesh:uniform:size", "study:check:numerics.element.degree"
-    study = laplace / "studies" / "check.toml"
+    size, degree = "mesh:uniform:size", "study:potential_distribution:numerics.element.degree"
+    study = laplace / "studies" / "potential_distribution.toml"
     kit.rewrite(study, f'[axes."{size}"]',                             # declared first, though it sorts last
                 f'[axes."{degree}"]\nclass = "numerical convergence"\nvalues = [2, 1]\n\n[axes."{size}"]')
     kit.rewrite(study, "[0.1, 0.05, 0.025]", "[0.05, 0.1, 0.025]")
     prepped()
 
     def listed() -> list[tuple[str, str, bool]]:
-        held = by_name(kit.run("case.list", project="laplace_square"))["check"]
+        held = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"]
         return [(c.point[degree], c.point[size], c.made) for c in held.written]
 
     points = [(d, s) for d in ("2", "1") for s in ("0.05 m", "0.1 m", "0.025 m")]
@@ -245,8 +250,9 @@ def test_a_recipe_value_an_axis_varies_is_exact_in_the_case_and_in_its_dimension
     the dimension of the value it replaces, or the case holds it — in its point and its recipe —
     as it is spelled rather than exactly: 100 and 100.0 mm one case, 0.1 m (models.md §§ 5.1,
     5.3)."""
-    kit.rewrite(laplace / "studies" / "check.toml", "values = [0.1, 0.05, 0.025]", "values = [100, 100.0, 50]")
-    kit.rewrite(laplace / "studies" / "check.toml", 'unit = "m"\n\n# groups', 'unit = "mm"\n\n# groups')
+    study = laplace / "studies" / "potential_distribution.toml"
+    kit.rewrite(study, "values = [0.1, 0.05, 0.025]", "values = [100, 100.0, 50]")
+    kit.rewrite(study, 'unit = "m"\n\n# groups', 'unit = "mm"\n\n# groups')
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
     assert len(prepped().added) == 2
     tenth = {"value": "1/10", "dimension": {"length": 1}}
@@ -259,10 +265,10 @@ def test_an_axis_value_out_of_its_recipes_range_is_a_finding_and_prep_makes_noth
     """Fails if an axis giving a recipe's size a value its recipe's own rules refuse — 0 m — passes
     `project check` and `study prep`, to fail only once the mesh step runs (models.md § 5.1: a
     recipe's value "checked again by its own rules at that key"; geometry.md § 6)."""
-    kit.rewrite(laplace / "studies" / "check.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     issues = kit.run("project.check", project="laplace_square").issues
     assert [(i.code, i.label) for i in issues if i.severity == "error"] == [("bad-axis-value", "0 m")]
-    with kit.refused(Refused, "has-findings", "study:check"):
+    with kit.refused(Refused, "has-findings", "study:potential_distribution"):
         prepped()
 
 
@@ -298,7 +304,7 @@ TOGETHER = ('[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues
 def step_together(folder: Path, text: str = TOGETHER) -> None:
     """The Laplace study's mesh axis taken out, and ``text`` — two axes stepping together — written
     in its place."""
-    study = folder / "studies" / "check.toml"
+    study = folder / "studies" / "potential_distribution.toml"
     held = study.read_text()
     start = held.index('[axes."mesh:uniform:size"]')
     study.write_text(held[:start] + text + held[held.index("\n\n", start):])
@@ -315,7 +321,7 @@ def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_a
     points = sorted((p["project:definitions.side"]["value"], p["project:definitions.bias"]["value"])
                     for p in (case["point"] for case in written(laplace).values()))
     assert points == [("1", "1"), ("1", "1"), ("2", "2"), ("2", "2"), ("3", "3"), ("3", "3")]
-    listed = by_name(kit.run("case.list", project="laplace_square"))["check"].written
+    listed = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"].written
     assert [(w.point["project:definitions.side"], w.point["mesh:uniform:size"]) for w in listed] == [
         ("1 m", "0.1 m"), ("1 m", "0.2 m"), ("2 m", "0.1 m"), ("2 m", "0.2 m"), ("3 m", "0.1 m"), ("3 m", "0.2 m")]
 
@@ -349,27 +355,29 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace):
     a dimensionless numerics field as itself, a dataset by its name; or if `case list` does not
     show each value with its axis's unit (models.md § 5.1: "its values plain numbers and its
     `unit` stated once on the axis"; core.md § 11)."""
-    kit.rewrite(laplace / "studies" / "check.toml", 'values = [0.1, 0.05, 0.025]\n# the unit its values are in, '
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml",
+                'values = [0.1, 0.05, 0.025]\n# the unit its values are in, '
                 'where what it varies has one: a unit of its dimension\nunit = "m"',
                 'values = [100, 50]\nunit = "mm"\n\n[axes."project:definitions.bias"]\nclass = "physical sweep"\n'
-                'values = [1, 2.5]\nunit = "kV"\n\n[axes."study:check:numerics.element.degree"]\n'
+                'values = [1, 2.5]\nunit = "kV"\n\n[axes."study:potential_distribution:numerics.element.degree"]\n'
                 'class = "numerical convergence"\nvalues = [2]\n\n'
                 '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "physical sweep"\n'
                 'values = ["definition"]\n\n[crossing]\naxes = ["mesh:uniform:size", "project:definitions.bias", '
-                '"study:check:numerics.element.degree", '
+                '"study:potential_distribution:numerics.element.degree", '
                 '"component:square:assign.domain.datasets.relative_permittivity"]\nreason = "every pairing"\n')
     assert not [i for i in kit.run("project.check", project="laplace_square").issues
-                if i.severity == "error" and i.file == "studies/check.toml"]
+                if i.severity == "error" and i.file == "studies/potential_distribution.toml"]
     prepped()
     held = sorted((d["point"]["mesh:uniform:size"]["value"], d["mesh"]["size"]["value"],
                    d["point"]["project:definitions.bias"]["value"],
                    d["steps"]["potential"]["physics"]["conditions"]["right"]["value"]["value"],
-                   d["numerics"]["element"]["degree"], d["point"]["study:check:numerics.element.degree"],
+                   d["numerics"]["element"]["degree"],
+                   d["point"]["study:potential_distribution:numerics.element.degree"],
                    d["point"]["component:square:assign.domain.datasets.relative_permittivity"])
                   for d in written(laplace).values())
     assert held == [(size, size, bias, bias, "2", "2", "definition")
                     for size in ("1/10", "1/20") for bias in ("1000", "2500")]
-    listed = by_name(kit.run("case.list", project="laplace_square"))["check"].written
+    listed = by_name(kit.run("case.list", project="laplace_square"))["potential_distribution"].written
     assert [(w.point["mesh:uniform:size"], w.point["project:definitions.bias"]) for w in listed] == [
         ("100 mm", "1 kV"), ("100 mm", "2.5 kV"), ("50 mm", "1 kV"), ("50 mm", "2.5 kV")]
 
@@ -386,7 +394,7 @@ def test_an_axis_whose_unit_or_value_does_not_fit_what_it_varies_is_a_finding_at
     unit what it varies is written in its right value (models.md § 5.1: "an axis over a
     definition in a unit of its dimension, over a dataset its names, over a dimensionless field
     plain numbers with no unit"; core.md § 11: no quantity is written as a text)."""
-    study = laplace / "studies" / "check.toml"
+    study = laplace / "studies" / "potential_distribution.toml"
     text = study.read_text()
     start = text.index("values = [0.1")
     study.write_text(text[:start] + axis + text[text.index('unit = "m"\n', start) + len('unit = "m"\n'):])
@@ -401,17 +409,18 @@ def test_an_axis_whose_unit_or_value_does_not_fit_what_it_varies_is_a_finding_at
 @pytest.mark.parametrize("axis", [
     '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "physical sweep"\n'
     'values = ["definition"]\nunit = "m"\n',
-    '[axes."study:check:numerics.element.degree"]\nclass = "numerical convergence"\nvalues = [1, 2]\nunit = "m"\n',
+    '[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\n'
+    'values = [1, 2]\nunit = "m"\n',
 ], ids=["over a dataset", "over a dimensionless field"])
 def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
     """Fails if an axis over a dataset, or over a field with no dimension, states a unit and
     `project check` takes it (models.md § 5.1: "over a dataset its names, over a dimensionless
     field plain numbers with no unit")."""
-    kit.rewrite(laplace / "studies" / "check.toml", "[solve]\n", axis + "\n[crossing]\naxes = ["
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "[solve]\n", axis + "\n[crossing]\naxes = ["
                 '"mesh:uniform:size", ' + f'"{axis[7:axis.index("]") - 1]}"]\nreason = "every pairing"\n\n'
                 "[solve]\n")
     issues = [i for i in kit.run("project.check", project="laplace_square").issues
-              if i.severity == "error" and i.file == "studies/check.toml"]
+              if i.severity == "error" and i.file == "studies/potential_distribution.toml"]
     assert [(i.code, i.key) for i in issues] == [("bad-axis-unit", f'axes."{axis[7:axis.index("]") - 1]}".unit')]
 
 
@@ -420,12 +429,18 @@ def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
 #: canonical JSON with its script's digest left out, which changed only as each script reads its
 #: inputs as `definitions` (geometry.md §§ 2, 3); taken again at `case.json`'s second shape, its
 #: step `potential` taking from others under `takes_from` and its mesh holding the recipe's mesher,
-#: the content of the cases changed (models.md § 5.3).
+#: the content of the cases changed (models.md § 5.3); and taken again once the recipe named no
+#: mesher, its mesh holding none — the one change, each case's earlier ID that of its content with
+#: `mesher = "gmsh"` put back (ADR 0027; geometry.md § 6); and taken again once the layered
+#: capacitor's template was named so, its materials' `source` naming it — the one change, its
+#: case's earlier ID that of its content with the earlier name put back.
 BEFORE = {
-    ("laplace_square", "check"): ["3c541c14a7d20abfe8dd9718123e53eb903b53f11d08ab628cfc100bade6e558",
-                                        "60b5326ffc395ccbff6cb2dda8aad69024ee3ac8de4e1e708af3474e31b3899e",
-                                        "d000dfcd377d1d7b6d0a0954d42bcdaa15c93db4f17236002f85ee98aa9d3632"],
-    ("two_material", "benchmark"): ["6e9b4a42f11c9b9405d60c4057e18ca7ee6e613e91dfda0e26c8c7ac886ac3e1"],
+    ("laplace_square", "potential_distribution"): [
+        "ba9827e0fb7c950cccb625a1b56adc74209ee02818167f73c0e3dbb166bdbf09",
+        "bb71a2cda232e717df78037d710a341d21a98f205a2a1d5f4669e5d1cf79ad28",
+        "cbd144ec33816ef9038251ce077b8a27ae940a3739241d96e07d07d10fdc9ccd"],
+    ("layered_capacitor", "potential_distribution"): [
+        "0e7ad8f760f0fb2652b70c37ebbcbb2aaaf60451ff5433417c422e14407e4bbc"],
 }
 
 
@@ -436,7 +451,7 @@ def test_each_templates_cases_hold_the_values_they_held_before_the_one_quantity_
     dimensions, every default (models.md § 5.3: "Every value in exact form"; core.md § 11, "One
     quantity form")."""
     folder = kit.copy_template(tmp_path / "projects", template)
-    kit.apply("study.prep", project=template, study=study)
+    kit.apply("study.prep", engine="elmer", project=template, study=study)
     content = []
     for name, data in written(folder, study).items():
         data["component"]["files"].pop("geometry.py")
@@ -446,12 +461,15 @@ def test_each_templates_cases_hold_the_values_they_held_before_the_one_quantity_
 
 #: Each template's cases as `study prep` wrote them before `case.json` was read through a typed model
 #: of its component, steps, mesh, numerics and point: the SHA-256 of each one's canonical JSON —
-#: taken again at `case.json`'s second shape, as `BEFORE` was.
+#: taken again at `case.json`'s second shape, once the recipe named no mesher, and once the layered
+#: capacitor's template was named so — its script naming it too — as `BEFORE` was.
 TYPED = {
-    ("laplace_square", "check"): ["a7bd2bbbd6240462207b1fd80387c174672506d512c01c0f09c8ef07ddbc2fb7",
-                                        "bbcdf9cfa4fae5c404e6ee6489f806560e4bcba96614d8521f41bd003dd056bb",
-                                        "d69ecd9977189415ff0e6960c048165d1a2656159b2e7dde8ead86016bb22ceb"],
-    ("two_material", "benchmark"): ["e3eea3efb026bbab7251ea8e7ecf07d18350ae4bb942d334e3aa1d34b2ae2f1f"],
+    ("laplace_square", "potential_distribution"): [
+        "156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1",
+        "a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08",
+        "ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21"],
+    ("layered_capacitor", "potential_distribution"): [
+        "af26deb0b1dfb55eec6a48c9c482341189de85c1380e6fd7dff4f5e4b5603606"],
 }
 
 
@@ -463,7 +481,7 @@ def test_each_templates_case_ids_are_those_written_before_the_case_was_a_typed_m
     preparations `orphaned` (models.md § 5.3: "the case ID is the SHA-256 of `case.json`'s
     canonical JSON"; "`case.json` is a typed model")."""
     kit.copy_template(tmp_path / "projects", template)
-    assert sorted(kit.apply("study.prep", project=template, study=study).added) == TYPED[(template, study)]
+    assert sorted(kit.apply("study.prep", engine="elmer", project=template, study=study).added) == TYPED[(template, study)]
 
 
 #: What a JSON schema node states that types its value: without one of these, it takes any value.
@@ -515,7 +533,7 @@ def test_a_projects_next_steps_are_its_parts_states_prep_for_each_study_whose_ca
 
     names = ("project.check", "study.list", "case.list", "project.graph")
     assert offered() == dict.fromkeys(names, [("study.prep", {"project": "laplace_square", "study": s})
-                                              for s in ("check",)])
+                                              for s in ("potential_distribution",)])
     kit.rewrite(laplace / "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"')
     assert offered() == dict.fromkeys(names, [])
 
@@ -525,7 +543,7 @@ def test_a_refusal_on_findings_carries_every_finding_it_rests_on(laplace):
     of them, or none, so the person learns of them one at a time (core.md § 9: `Refusal.issues`, "the
     findings it rests on")."""
     kit.rewrite(laplace / "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"')
-    kit.rewrite(laplace / "studies" / "check.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "values = [0.1, 0.05, 0.025]", "values = [0.1, 0]")
     errors = [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
     with kit.refused(Refused, "has-findings") as caught:
         prepped()

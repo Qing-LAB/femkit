@@ -13,7 +13,11 @@ geometry and a mesh stage are their study's and hold nothing of an engine —
 a study names no engine, so every engine that solves it solves from the
 same ones — and a study turned to GPUs, or to another engine, reuses them;
 a solve stage is keyed by the engine chosen and serves the environment it
-resolves to
+resolves to. Amended again by [ADR 0027](0027-the-translation.md)
+(decision 1): the geometry alone serves every engine; each engine's meshes
+are its own again, realised by its plan, and no hand-over stage stands
+between a mesh and a solve — what a hand-over did is a conversion block a
+plan may compose
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) §§ 3–5 own the rule

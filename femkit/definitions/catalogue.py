@@ -22,11 +22,11 @@ from femkit.engines import package_dir, registered
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
 from femkit.definitions.importers import Importer, TableRecord, property_of
-from femkit.definitions.meshers import HandOver, MesherDefinition
+from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, plan as plan_of
 from femkit.definitions.places import PlaceKind, PlaceList
-from femkit.definitions.programs import Program, ProgramList
+from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import PYTHON, RECORDS, Artifact, ArtifactList, StageKind, Stages, late_why, taken_late
+from femkit.definitions.stages import Artifact, ArtifactList, Stages
 from femkit.engines.stages import documents
 from femkit.schedulers import readers as scheduler_readers
 from femkit.definitions.models import (ControlDefinition, EnvironmentDefinition, ManagerKind, Naming, ProcessStart,
@@ -285,6 +285,25 @@ def _cached(ctx: Context, kind: str) -> Any:
     return ctx.cached(f"definitions/{kind}", _loader(kind))
 
 
+def declared(ctx: Context, kind: str) -> Any:
+    """One type of shipped definition by its name in the catalogue, loaded once per invocation —
+    what a filler type's `declarations` names (workflow.md § 2.1)."""
+    if kind not in {f.name for f in fields(Catalogue)}:
+        raise KeyError(f"{kind!r} is no type of shipped definition")
+    return _cached(ctx, kind)
+
+
+def located(kind: str, name: str | None = None) -> Path:
+    """Where one type of shipped definition lies, by its name in the catalogue, as the catalogue's
+    one list says (`Catalogue`, its `files`): its file, or, given ``name``, that definition's file
+    in its folder (definitions.md § 2.1)."""
+    files = next(f.metadata["files"] for f in fields(Catalogue) if f.name == kind)
+    if name is None:
+        return data_root() / (files.split("/<", 1)[0] if "/<" in files else files)
+    folder, _, pattern = files.partition("/<")
+    return data_root() / folder / (name + pattern.partition(">")[2])
+
+
 def _loader(kind: str) -> Callable[[], Any]:
     """The loader of one type of shipped definition, by its field of `Catalogue`."""
     return next(f.metadata["load"] for f in fields(Catalogue) if f.name == kind)
@@ -312,10 +331,13 @@ def _of_the_checkout(module: str) -> bool:
 
 
 def load_programs() -> dict[str, Program]:
-    """Every femkit program that runs inside an environment (envs.md § 4.4): each in an environment
-    that exists, its module one of the checkout."""
+    """Every femkit program that runs inside an environment (envs.md § 4.4; workflow.md § 2.1):
+    each in an environment that exists, its module one of the checkout; each a stage's job runs,
+    and each module it runs with, a file of `femkit/engines/` but the one path outside it the rule
+    admits."""
     return dict(load_toml(data_root() / "programs.toml", ProgramList,
-                          {"environments": _environment_names(), "modules": _of_the_checkout}).root)
+                          {"environments": _environment_names(), "modules": _of_the_checkout,
+                           "engines": lambda path: program_source(path).is_file()}).root)
 
 
 def programs(ctx: Context) -> dict[str, Program]:
@@ -323,11 +345,18 @@ def programs(ctx: Context) -> dict[str, Program]:
     return _cached(ctx, "programs")
 
 
+def program_source(path: str) -> Path:
+    """Where a program a stage's job runs lies, by its path (workflow.md § 2.1): under
+    `femkit/engines/`, but the one path the rule admits, from the femkit package."""
+    package = Path(documents.__file__).resolve().parent.parent.parent
+    return package / path if path == OUTSIDE else package / "engines" / path
+
+
 def stage_programs() -> frozenset[str]:
-    """femkit's stage programs, by their files' names (framework.md § 1): the programs of
-    `femkit/engines/stages/`, the documents they share beside them aside."""
-    shared = Path(documents.__file__)
-    return frozenset(p.name for p in shared.parent.glob("*.py") if p != shared)
+    """femkit's programs a stage's job runs, by their paths (workflow.md § 2.1): the keys of
+    `programs.toml` that are paths; none while it does not load — its own loading says why."""
+    held = _loaded("programs", load_programs).get("programs")
+    return frozenset(n for n in (held or {}) if is_path(n))
 
 
 def load_artifacts() -> dict[str, Artifact]:
@@ -341,96 +370,137 @@ def artifacts(ctx: Context) -> dict[str, Artifact]:
 
 
 def load_stages(parts: dict[str, list[str]] | None = None) -> Stages:
-    """The stage kinds (workflow.md § 2.1), and the name of a study's meshing sequence (§ 7): each
-    environment, artifact type, document and check program the kinds name is one that exists; and,
-    given ``parts`` — the project layout's part kinds, each with the files every part of it holds by
-    a fixed name, as the layout's one reader reads it — each part a kind brings one the layout
-    declares, its program a stage program of femkit's or a file every such part holds. The layout's
-    model and reader are the projects domain's, above this one, so `schema check` gives them
-    (definitions.md §§ 2.2, 2.3)."""
-    return load_toml(data_root() / "stages.toml", Stages,
+    """The stage kinds, the conceptual steps, the filler types, the jobs and the closing step
+    (workflow.md §§ 2.1, 5): each environment, artifact type, document and program the kinds name
+    one that exists; and, given ``parts`` — the project layout's part kinds, each with the files
+    every part of it holds by a fixed name, as the layout's one reader reads it — each part a kind
+    brings one the layout declares. The layout's model and reader are the projects domain's, above
+    this one, so `schema check` gives them (definitions.md §§ 2.2, 2.3)."""
+    return load_toml(located("stages"), Stages,
                      {"environments": _environment_names(), **_names("artifacts", load_artifacts),
                       "programs": stage_programs(), "documents": frozenset(documents.SHAPES),
+                      "types": frozenset(f.name for f in fields(Catalogue)),
                       **({"parts": parts} if parts is not None else {})})
 
 
 def stages(ctx: Context) -> Stages:
-    """The stage kinds and the meshing sequence's name, loaded once per invocation."""
+    """The stage declarations, loaded once per invocation."""
     return _cached(ctx, "stages")
 
 
-def load_handovers() -> dict[str, HandOver]:
-    """Every hand-over (geometry.md § 8): each reads an artifact type that exists, hands an engine
-    an adapter registers through a program of its package, and keeps places of the vocabulary;
-    two that give one engine one type at one order are refused, each in its file."""
-    directory = data_root() / "handovers"
-    found = _load_dir(directory, HandOver, {**_names("artifacts", load_artifacts), **_names("places", load_places),
-                                            "engine_packages": {e: package_dir(e) for e in registered()}})
-    taken: dict[tuple[str, str, int], list[str]] = {}
-    for name, h in found.items():
-        for order in h.orders:
-            taken.setdefault((h.engine, h.reads, order), []).append(name)
-    clashes: dict[str, list[str]] = {}
-    for (engine, typ, order), names in taken.items():
-        for name in names if len(names) > 1 else ():
-            clashes.setdefault(name, []).append(f"{' and '.join(names)} both give {engine} the type {typ} at order "
-                                                f"{order}: the order a case asks for would not choose one")
-    if clashes:
-        raise CatalogueError([DefinitionError(directory / f"{n}.toml", [("orders", "; ".join(w))])
-                              for n, w in sorted(clashes.items())])
-    return found
+def _filling(held, declarations: str) -> list:
+    """The kinds a filler type whose declarations are the catalogue's type ``declarations`` fills
+    (`stages.toml`'s `[fillers]`, workflow.md § 2.1)."""
+    types = {name for name, f in held.fillers.items() if f.declarations == declarations}
+    return [k for k in held.kinds.values() if k.filled_by in types]
 
 
-def handovers(ctx: Context) -> dict[str, HandOver]:
-    """The hand-overs, loaded once per invocation."""
-    return _cached(ctx, "handovers")
+def _blocks(declarations: str, model) -> dict:
+    """Every declaration of a filler of a meshing block, of the catalogue's type ``declarations``:
+    each names the environment that provides it, femkit's programs and artifact types that exist,
+    and hands its program only the documents the kind it fills is handed (definitions.md § 2.2)."""
+    held = _loaded("stages", load_stages).get("stages")
+    kinds = _filling(held, declarations) if held is not None else None
+    return _load_dir(located(declarations), model, {
+        "environments": _environment_names(), **_names("artifacts", load_artifacts), "programs": stage_programs(),
+        **({"documents": frozenset(d for k in kinds for d in k.documents)} if kinds is not None else {})})
 
 
 def load_meshers() -> dict[str, MesherDefinition]:
-    """Every mesher (workflow.md § 2.3): each names the environment that provides it, one of
-    femkit's stage programs and artifact types that exist, hands its program only the documents
-    the stage kind it fills is handed, and writes every file that kind's check names
-    (definitions.md § 2.2)."""
-    directory = data_root() / "meshers"
+    """Every mesher (workflow.md § 2.3); and the kind they fill declared after every kind whose
+    outputs they read, since a job runs its batches in the kinds' order (workflow.md § 7)."""
+    found = _blocks("meshers", MesherDefinition)
     held = _loaded("stages", load_stages).get("stages")
-    kinds = held.kinds if held is not None else None
-    filled = [k for k in kinds.values() if k.filled_by == "mesher"] if kinds is not None else []
-    found = _load_dir(directory, MesherDefinition, {
-        "environments": _environment_names(), **_names("artifacts", load_artifacts), "programs": stage_programs(),
-        **({"documents": frozenset(d for k in filled for d in k.documents)} if kinds is not None else {})})
-    wanted = {p.name for k in filled for a in k.check for p in parsed(a)} - {*RECORDS, PYTHON} \
-        - {d for k in filled for d in k.documents}
-    problems: dict[str, list[tuple[str, str]]] = {}
-    for name, m in found.items():
-        if wanted - set(m.writes):
-            problems.setdefault(name, []).append(("writes", f"the mesh stage's check reads "
-                                                  f"{', '.join('{%s}' % r for r in sorted(wanted - set(m.writes)))}: "
-                                                  "every mesher writes it by that name"))
-    errors = [DefinitionError(directory / f"{n}.toml", sorted(set(p))) for n, p in sorted(problems.items())]
-    if kinds is not None:
-        errors += _taken_late(kinds, found)
-    if errors:
-        raise CatalogueError(errors)
+    if held is not None:
+        filled = [id(k) for k in _filling(held, "meshers")]
+        given: set[str] = set()
+        for name, kind in held.kinds.items():
+            reads = {t for m in found.values() for t in m.reads.values()} if id(kind) in filled else set()
+            if reads - given:
+                raise CatalogueError([DefinitionError(located("stages"), [(
+                    f"kinds.{name}", f"its meshers read {', '.join(sorted(reads - given))}, which no kind declared "
+                                     "before it gives: a job runs its batches in the kinds' order")])])
+            given |= {*kind.stated_outputs().values(), *kind.asked.values()}
+            given |= {t for m in found.values() for t in m.writes.values()} if id(kind) in filled else set()
     return found
-
-
-def _taken_late(kinds: dict[str, StageKind], meshers: dict[str, MesherDefinition]) -> list[DefinitionError]:
-    """`stages.toml`'s kinds held to their order, the kind the meshers fill among them: each kind
-    takes only from kinds before it (workflow.md § 7) — the kind a mesher fills taking what every
-    mesher reads, and writing what every mesher writes. Its own kinds alone, `Stages` holds."""
-    filled = {n for n, k in kinds.items() if k.filled_by == "mesher"}
-    reads = {n: {*(k.inputs or {}).values()} | ({t for m in meshers.values() for t in m.reads.values()}
-                                                  if n in filled else set()) for n, k in kinds.items()}
-    writes = {n: k.writes() | ({t for m in meshers.values() for t in m.writes.values()} if n in filled else set())
-              for n, k in kinds.items()}
-    problems = [(f"kinds.{name}", late_why(later, types))
-                for name, later, types in taken_late(list(kinds), reads, writes) if name in filled or later in filled]
-    return [DefinitionError(data_root() / "stages.toml", problems)] if problems else []
 
 
 def meshers(ctx: Context) -> dict[str, MesherDefinition]:
     """The meshers, loaded once per invocation."""
     return _cached(ctx, "meshers")
+
+
+def load_converters() -> dict[str, ConverterDefinition]:
+    """Every converter (geometry.md § 8), each keeping places of the vocabulary; and every engine's
+    plan held to them (definitions.md § 2.2): each block a kind the plan composes, filled by a
+    declaration of its kind's filler type, whose inputs the geometry or a block before it gives by
+    type, no kind twice in one route, and the solve's kind one `stages.toml` declares."""
+    found = _blocks("converters", ConverterDefinition)
+    places = _names("places", load_places).get("places")
+    errors = [DefinitionError(located("converters", n), [("names", f"{p!r} is no place")])
+              for n, c in found.items() for p in c.names if places is not None and p not in places]
+    errors += _plans(found)
+    if errors:
+        raise CatalogueError(errors)
+    return found
+
+
+def _plans(converters: dict[str, ConverterDefinition]) -> list[DefinitionError]:
+    """What is wrong with each engine's plan (definitions.md § 2.2)."""
+    held = _loaded("stages", load_stages).get("stages")
+    environments = _loaded("environments", load_environments).get("environments")
+    if held is None or environments is None:
+        return []
+    own = {"converters": converters}             # what this loader loads, handed to it
+    fillers = {name: own[f.declarations] if f.declarations in own else
+               _loaded(f.declarations, _loader(f.declarations)).get(f.declarations)
+               for name, f in held.fillers.items() if f.rule == "plan"}
+    if any(d is None for d in fillers.values()):
+        return []
+    before: list[str] = []                       # the kinds every engine's stages begin with, before its plan's
+    for step in held.steps.values():
+        if step.plan:
+            break
+        before += step.kinds or []
+    geometry = {t for k in before for t in {*held.kinds[k].stated_outputs().values(), *held.kinds[k].asked.values()}}
+    errors = []
+    for name, d in environments.items():
+        p = plan_of(d)
+        if p is None or name.endswith(CUDA_SUFFIX):
+            continue
+        problems = []
+        if p.solve.kind not in held.kinds:
+            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind `stages.toml` declares"))
+        for route_name in ("geometry", "given"):
+            route = getattr(p.mesh, route_name)
+            given = set(geometry)
+            seen = set()
+            for i, b in enumerate(route.blocks):
+                at = f"plan.mesh.{route_name}.blocks.{i}"
+                kind = held.kinds.get(b.kind)
+                if kind is None or b.kind not in held.planned():
+                    problems.append((at, f"{b.kind!r} is no kind the engine's plan composes"))
+                    continue
+                if b.kind in seen:
+                    problems.append((at, f"the kind {b.kind} twice in one route"))
+                seen.add(b.kind)
+                decl = fillers.get(kind.filled_by, {}).get(b.filler)
+                if decl is None:
+                    problems.append((at, f"{b.filler!r} is no {kind.filled_by}"))
+                    continue
+                lacking = sorted(set(decl.reads.values()) - given)
+                if lacking:
+                    problems.append((at, f"{b.filler} reads {', '.join(lacking)}, which neither the geometry nor a "
+                                         "block before it gives"))
+                given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
+        if problems:
+            errors.append(DefinitionError(located("environments", name), problems))
+    return errors
+
+
+def converters(ctx: Context) -> dict[str, ConverterDefinition]:
+    """The converters, loaded once per invocation."""
+    return _cached(ctx, "converters")
 
 
 def formulations(ctx: Context) -> dict[str, FormulationDefinition]:
@@ -589,8 +659,8 @@ class Catalogue:
                                                            load_formulations)
     artifacts: dict[str, Artifact] = _type("artifacts.toml", Artifact, load_artifacts)
     stages: Stages = _type("stages.toml", Stages, load_stages)
-    handovers: dict[str, HandOver] = _type("handovers/<name>.toml", HandOver, load_handovers)
     meshers: dict[str, MesherDefinition] = _type("meshers/<id>.toml", MesherDefinition, load_meshers)
+    converters: dict[str, ConverterDefinition] = _type("converters/<id>.toml", ConverterDefinition, load_converters)
     places: dict[str, PlaceKind] = _type("geometry/kinds.toml", PlaceKind, load_places)
     properties: dict[str, Property] = _type("properties.toml", Property, load_properties)
     dispersion: Dispersion = _type("dispersion.toml", Dispersion, load_dispersion)

@@ -231,6 +231,9 @@ class FolderFacts:
     apart: Path | None                      # a member or part it names — or one of theirs — prepared apart
     launch: Path | None                     # the launch folder that holds it, not launched yet
     newest: runs.Seen | None                # its newest run, observed
+    all_finished: bool = False              # a launch folder: each member or part it names finished
+    waits_on: Path | None = None            # a launch folder not launched yet none of whose members has its
+                                            # inputs finished: the folder the first such input is made in
 
     def newest_is(self, state: str) -> bool:
         return self.newest is not None and self.newest.state.value == state
@@ -244,13 +247,15 @@ BINDING = states.Binding("calculation", {
     "regrouped": lambda f: f.apart is not None,
     "in_launch": lambda f: f.launch is not None,
     "no_run": lambda f: f.newest is None,
+    "all_finished": lambda f: f.all_finished,
+    "none_ready": lambda f: f.waits_on is not None,
     **{f"newest_{s}": (lambda s: lambda f: f.newest_is(s))(s)
        for s in ("pending", "queued", "running", "finished", "failed", "unreadable")},
 }, values={"dir": lambda f: str(f.folder),                                  # by its full path (jobs.md § 1)
            "job": lambda f: f.holding.address.id if f.holding else None,    # what `job cancel` names
            "launch": lambda f: str(f.launch) if f.launch else None},        # the launch folder that holds it
-   reads=frozenset({"unprepared", "stale", "held", "launched", "regrouped", "in_launch", "prepared", "pending",
-                    "queued", "running", "finished", "failed", "unreadable"}),
+   reads=frozenset({"unprepared", "stale", "held", "done", "launched", "regrouped", "unready", "in_launch",
+                    "prepared", "pending", "queued", "running", "finished", "failed", "unreadable"}),
    acts=frozenset({PREPARE, LAUNCH}), drawn=True)     # what `job prepare`, `restate` and `job launch` ask
 
 
@@ -357,13 +362,83 @@ def holder(ctx: Context, folder: Path, p: persist.Read) -> Path | None:
     return None
 
 
+def top(ctx: Context, folder: Path) -> Path:
+    """The launch folder of the job ``folder`` goes in — the one its prepared.json names, and on up
+    each launch folder that one is prepared with — or ``folder`` itself, prepared apart."""
+    here, seen = at(folder, "."), set()
+    while here not in seen:
+        seen.add(here)
+        p = prepared(ctx, here)
+        if not (p.reads and p.value.launch):
+            break
+        here = at(here, p.value.launch)
+    return here
+
+
+def all_finished(ctx: Context, folder: Path) -> bool:
+    """Whether each member or part the launch folder ``folder`` names finished (jobs.md § 5.5,
+    `done`): a calculation folder its newest run, a launch folder every one of its own."""
+    m, found = machine(ctx), listed(ctx, folder)
+    return bool(found) and all(observe(ctx, member)[1] in (m.states.finished, m.states.done) for member in found)
+
+
+def unfinished_input(ctx: Context, folder: Path, job: set[Path]) -> Path | None:
+    """The folder the first input of the calculation folder ``folder`` is made in that it shares
+    from outside its job — ``job``, every folder of it — whose newest run has not finished (jobs.md
+    § 5.5, readiness), a share read `through` others by the first folder it is read through; none
+    where every such input finished."""
+    try:
+        req = runs.request_of(ctx, folder)
+    except DefinitionError:
+        return None
+    finished = runs.machine(ctx).states.finished
+    for share in req.shares:
+        made = at(folder, (share.through or [share.folder])[0])
+        if made in job:
+            continue
+        newest = runs.newest(ctx, made)
+        if newest is None or newest.state is not finished:
+            return made
+    return None
+
+
+def waits_on(ctx: Context, folder: Path) -> Path | None:
+    """For a launch folder none of whose members — of a sequence, none of its first part's — has
+    every input it shares from outside its job finished, the folder the first such input is made in
+    (jobs.md § 5.5, `unready`); none where one member has, or for a calculation folder."""
+    try:
+        req = runs.request_of(ctx, folder)
+    except DefinitionError:
+        return None
+    if req.walk is None:
+        return None
+    members = [at(folder, name) for name in req.listed]
+    if req.sequence is not None:
+        members = (listed(ctx, members[0]) or members[:1]) if members else []
+    job = set(tree(ctx, top(ctx, folder)))
+    waited = [unfinished_input(ctx, member, job) for member in members]
+    return waited[0] if waited and all(w is not None for w in waited) else None
+
+
+def going(ctx: Context, folder: Path) -> bool:
+    """Whether a job still going holds or runs ``folder`` or a folder of its tree (`walk`): one of
+    them held, or its newest run queued or running (jobs.md § 5.5) — what a launch folder's job
+    being over is told by."""
+    m = machine(ctx)
+    return any(observe(ctx, v.folder)[1] in (m.states.held, m.states.queued, m.states.running)
+               for v in walk(ctx, folder))
+
+
 def facts(ctx: Context, folder: Path) -> FolderFacts:
     p = prepared(ctx, folder)
+    launched = (folder / layout.read_once(ctx).name("launch_record")).exists()
+    waited = waits_on(ctx, folder) if p.reads and not launched else None
     return FolderFacts(folder=folder, prepared=p, differs=differs(ctx, folder, p.value) if p.reads else None,
-                       holding=addresses.holding(ctx, folder, record.host_identity()),
-                       launched=(folder / layout.read_once(ctx).name("launch_record")).exists(),
+                       holding=addresses.holding(ctx, folder, record.host_identity()), launched=launched,
                        apart=apart(ctx, folder) if p.reads else None,
-                       launch=holder(ctx, folder, p), newest=runs.newest(ctx, folder))
+                       launch=holder(ctx, folder, p), newest=runs.newest(ctx, folder),
+                       all_finished=launched and all_finished(ctx, folder),
+                       waits_on=waited)
 
 
 def observe(ctx: Context, folder: Path) -> tuple[FolderFacts, Enum]:
@@ -374,13 +449,13 @@ def observe(ctx: Context, folder: Path) -> tuple[FolderFacts, Enum]:
 
 def next_steps(ctx: Context, state: Enum, f: FolderFacts) -> tuple[view.Action, ...]:
     """What a folder's state allows (jobs.md § 5.5): its table's next steps — and, where a row of the
-    state says its operation is its subject's (`subject`, core.md § 7), a launch folder launched or
-    whose members changed, beside them the action its `maker.json` names, which writes it again,
-    offered without knowing what wrote it (§ 1.2)."""
-    allowed = machine(ctx).allowed(state).values()
-    steps = [a.next(f) for a in allowed]
+    state says its operation is its subject's (`subject`, core.md § 7), a launch folder whose members
+    changed, beside them the action its `maker.json` names, which writes it again, offered without
+    knowing what wrote it (§ 1.2)."""
+    m = machine(ctx)
+    allowed = m.allowed(state).values()
     again = maker(ctx, f.folder).action if any(a.subject for a in allowed) else None
-    return tuple({s.command: s for s in [*steps, again] if s is not None}.values())
+    return tuple({s.command: s for s in [*m.next(state, f), again] if s is not None}.values())
 
 
 def launch_step(ctx: Context, state: Enum, f: FolderFacts) -> view.Action | None:

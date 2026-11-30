@@ -3,31 +3,33 @@ its jobs (framework.md § 1).
 
 Its modules, each the one home of what it names:
 
-- `graph`      — a study's workflow graph for one machine's record, from the cases the study makes
-                 now: each case's geometry and mesh, the study's own, holding nothing of an engine
-                 and shared by identity within it, their typed ports and wires, each case a box;
-                 the mesher its recipe states; the finding at the study's `mesh` where a mesh has
-                 no input, at each case's geometry order, and why an engine chosen takes it not
-                 (§§ 2.2, 2.3, 3, 7)
+- `graph`      — a study's workflow graph for one machine's record and the engine chosen, from
+                 the cases the study makes now: each case's stages as that engine's plan composes
+                 them — its geometry, the study's own and every engine's, then the engine's own,
+                 keyed by it — shared by identity within the study, their typed ports and wires,
+                 each case a box; the finding at the study's `mesh` where the engine's plan makes
+                 no mesh at a case's geometry order (§§ 2.2, 3, 7)
 - `identity`   — what a stage is made from — `stage.json`, its model, written and read there
                  alone — and its ID (§ 4)
 - `folder_writing` — a stage to a calculation folder's request and files, which `study prep`
-                 writes through the jobs domain's one writer; a study's stages to its meshing job's
-                 batches and sequence, each launch folder named by the study (§§ 5, 7)
+                 writes through the jobs domain's one writer; a study's stages to its three jobs'
+                 batches and sequences, each launch folder named by its batch or sequence, the
+                 engine and the study (§§ 5, 7)
 - `state`      — a stage's own states, and past them its folder's, by the rules
                  `femkit/data/states/stage.toml` declares; what `study prep` does in each, the
                  table's own tasks (§ 6)
 - `impact`     — a change's impact: one file's new text against the project as it is, by the
                  table of comparisons, each its owner's — the file, the findings, a built
                  geometry's promise, each study's cases and workflow, the jobs going (§ 10)
-- `operations` — `case list` with each case's stages, `study flow` with each
+- `operations` — `case list` with each case's stages, `case show`, `study flow` with each
                  stage's outputs and the lines that open them, `study prep`, its five steps one
-                 table, which conducts folder writing, and `project save`, of the page alone, its
-                 plan the change's impact (§§ 7, 8, 10)
+                 table, which conducts folder writing, each of its jobs' next steps, and `project
+                 save`, of the page alone, its plan the change's impact (§§ 5, 7, 8, 10)
 - `requests`   — the requests of its operations and their verbs
 
-The stage kinds, artifacts, meshers and hand-overs it reads are the shipped definitions
-(`femkit/definitions/stages.py`, `meshers.py`); the programs a stage runs, `femkit/engines/stages/`.
-`project check` reads no stage: the models domain declares it (models.md § 11.1). Not built yet:
-the solve stage (plan § 4, T).
+The stage kinds, artifacts, meshers, converters and each engine's plan it reads are the shipped
+definitions (`femkit/definitions/stages.py`, `meshers.py`); the programs a stage runs, by their
+paths in `programs.toml`, under `femkit/engines/`. `project check` reads no stage: the models domain
+declares it (models.md § 11.1). Not built yet: the translate stages and the held-back stages (plan
+§ 4, T).
 """

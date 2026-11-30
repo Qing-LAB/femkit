@@ -338,7 +338,7 @@ def test_a_manager_command_names_exactly_the_values_femkit_renders_it_with(tmp_p
 
 DERIVED = {"description": "d", "section": "7-derived-quantities"}
 KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary", "on": ["outer_boundary"],
-        "parameters": {"value": {"unit": "V", "description": "d"}}}
+        "defines": {"quantity": "phi", "normal": "none", "sign": 1}, "parameters": {"value": {"unit": "V", "description": "d"}}}
 
 
 @pytest.mark.parametrize("change, at", [
@@ -348,12 +348,17 @@ KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary", "on"
     ({"derived": {"electric_field": DERIVED | {"unit": "V/m"}}}, "derived"),            # the unknown not observable
     ({"conditions": {"potential": KIND | {"on": ["boundary"]}}}, "conditions.potential.on[0]"),   # no such place
     ({"conditions": {"potential": KIND | {"section": "9-nowhere"}}}, "conditions.potential.section"),
+    ({"conditions": {"potential": {k: v for k, v in KIND.items() if k != "defines"}}},          # what it fixes unstated
+     "conditions.potential"),
+    ({"conditions": {"potential": KIND | {"defines": {"quantity": "phi", "normal": "none"}}}},  # its sign unstated
+     "conditions.potential.defines"),
 ])
 def test_a_formulation_that_misstates_itself_does_not_load(change, at):
     """Fails if a formulation loads with a science document that does not exist, a unit the
     grammar does not read, its unknown not among what an observable may name, a condition on
-    a place the vocabulary of places does not name, or a description pointing to a section its science
-    document lacks (models.md § 4)."""
+    a place the vocabulary of places does not name, a description pointing to a section its science
+    document lacks, or a condition kind that leaves unstated what it fixes in femkit's convention —
+    its quantity, its normal or its sign, written out (models.md §§ 4, 9.1)."""
     from femkit.core.schema import validate
     from femkit.core.units import Units
     from femkit.definitions.catalogue import load_places, load_units
@@ -397,7 +402,7 @@ def _shipped_toml(relative: str) -> dict:
 
 
 def _context() -> dict:
-    """What the catalogue gives a stage kind, an artifact type, a mesher or a hand-over beside its
+    """What the catalogue gives a stage kind, an artifact type, a mesher or a converter beside its
     file (core.md § 2): the environments femkit declares, the artifact types, femkit's stage programs, the
     documents a stage is handed, the places, the engines' packages and the project layout's part
     kinds with the files each holds by a fixed name."""
@@ -422,7 +427,7 @@ def _context() -> dict:
     ({"arguments": ["{recipe}", "{geometry}", "{writes:mesh}", "{regions}"]}, "arguments"),
     ({"writes": {"mesh": "mesh/msh-2.2", "regions": "mesh/regions", "recipe": "mesh/regions"}}, "writes.recipe"),
     ({"order": "script"}, "order"),                                        # neither the recipe's nor the contract's
-    ({"routes": {}}, "routes"),                                            # hand-overs are files of their own
+    ({"routes": {}}, "routes"),                                            # a route is an engine's plan's, never a mesher's
     ({"builds": ["rectangle"]}, "builds"),                                 # a shape kind: no key of a mesher
 ])
 def test_a_mesher_that_misstates_itself_does_not_load(change, at):
@@ -431,48 +436,68 @@ def test_a_mesher_that_misstates_itself_does_not_load(change, at):
     and one it writes by one name, or one like a document or a check's record; hands its program a
     file it neither reads nor writes, leaves one
     it writes unnamed, or names one as optional or by an argument; takes its mesh's geometry order
-    from neither the recipe nor the contract; or keeps the hand-overs, or a list of shape kinds,
-    which no model of it has (definitions.md § 2.2; workflow.md § 2.3; ADR 0013)."""
+    from neither the recipe nor the contract; or states routes, which an engine's plan holds, or a
+    list of shape kinds, which no model of it has (definitions.md §§ 2.2, 4.8; workflow.md § 2.3;
+    ADR 0013)."""
     from femkit.definitions.meshers import MesherDefinition
     data = _shipped_toml("meshers/gmsh.toml") | change
     with pytest.raises(DefinitionError) as caught:
-        validate(MesherDefinition, data, "m.toml", _context())
+        validate(MesherDefinition, data, "m.toml", _filled_by("mesher"))
     assert at in [path for path, _ in caught.value.problems], caught.value.problems
+
+
+def _filled_by(filler: str) -> dict:
+    """What the catalogue gives a filler of a meshing block beside its file: the context of every
+    definition, its documents those the kinds its filler type fills are handed (definitions.md
+    § 2.2)."""
+    kinds = _shipped_toml("stages.toml")["kinds"].values()
+    return _context() | {"documents": frozenset(d for k in kinds if k.get("filled_by") == filler
+                                                for d in k.get("documents", {}))}
 
 
 @pytest.mark.parametrize("change, at", [
-    ({"engine": "nosuch"}, "engine"),                                      # no such engine
-    ({"program": "nowhere.py"}, "program"),                                # no such file in its package
-    ({"names": ["body", "volume"]}, "names"),                              # no such place
-    ({"reads": "mesh/vtk"}, "reads"),                                      # no such artifact type
-    ({"arguments": ["{mesh}", "mesh"]}, "arguments"),                      # the groups it hands, read nowhere
-    ({"arguments": ["{mesh}", "{handover}", "{out}"]}, "arguments"),       # no such placeholder
+    ({"provided_by": "nosuch"}, "provided_by"),                            # no such environment
+    ({"program": "nowhere.py"}, "program"),                                # none of femkit's programs
+    ({"reads": {"given": "mesh/vtk", "regions": "mesh/regions"}}, "reads.given"),   # no such artifact type
+    ({"arguments": ["{given}", "{handed}", "{ranks}", "{mesh}"]}, "arguments"),     # its report, named nowhere
+    ({"arguments": ["{given}", "{handed}", "{ranks}", "{mesh}", "{report}", "{out}"]}, "arguments"),
+    ({"writes": {"mesh": "mesh/elmer", "report": "mesh/report", "handed": "mesh/report"}}, "writes.handed"),
 ])
-def test_a_hand_over_that_misstates_itself_does_not_load(change, at):
-    """Fails if a hand-over names an engine no adapter registers, a program its engine's package
-    does not hold, a place that is none, or an artifact type no `artifacts.toml` declares; or
-    arguments that do not name the mesh and the groups it hands, or name another file
-    (definitions.md § 2.2; geometry.md § 8)."""
-    from femkit.definitions.meshers import HandOver
-    data = _shipped_toml("handovers/elmergrid.toml") | change
+def test_a_converter_that_misstates_itself_does_not_load(change, at):
+    """Fails if a converter names an environment that does not exist, a program femkit's stage
+    programs do not hold, or an artifact type no `artifacts.toml` declares; leaves a file it writes
+    unnamed among its program's arguments, or names one that is neither a file it reads or writes
+    nor a document its stage is handed; or calls a file it writes by a document's name, so one
+    placeholder would name two (definitions.md § 2.2; geometry.md § 8)."""
+    from femkit.definitions.meshers import ConverterDefinition
+    data = _shipped_toml("converters/elmergrid.toml") | change
     with pytest.raises(DefinitionError) as caught:
-        validate(HandOver, data, "h.toml", _context())
+        validate(ConverterDefinition, data, "c.toml", _filled_by("converter"))
     assert at in [path for path, _ in caught.value.problems], caught.value.problems
+
+
+def test_a_converter_handing_a_place_that_is_none_does_not_load(definitions):
+    """Fails if a converter may name, among the places whose groups it hands the engine, a place no
+    `kinds.toml` declares, or the catalogue refuses it elsewhere than at its `names`
+    (definitions.md § 2.2: "a place no `kinds.toml` declares"; geometry.md § 8)."""
+    kit.rewrite(definitions / "converters" / "elmergrid.toml", '"embedded"]', '"embedded", "volume"]')
+    assert _refused_in(definitions, catalogue.load_converters) == {"converters/elmergrid.toml": ["names"]}
 
 
 @pytest.mark.parametrize("kind, change, at", [
     ("geometry", {"environment": "nosuch"}, "geometry.environment"),             # no such environment
-    ("geometry", {"outputs": {"output": "geometry/step"}}, "geometry.outputs.output"),   # no such artifact type
+    ("geometry", {"outputs": {"output": "geometry/step"}}, "geometry.outputs"),   # no such artifact type
     ("geometry", {"documents": ["inputs", "drawing"]}, "geometry.documents"),    # no such document
     ("geometry", {"check": ["{python}", "nowhere.py", "{contract}"]}, "geometry.check"),   # no stage program
     ("geometry", {"check": ["check_geometry.py", "{contract}"]}, "geometry.check"),      # not on its own python
     ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output}", "{shape}"]}, "geometry.program"),
     ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh}"]}, "geometry.program"),
     ("geometry", {"program": ["{python}", "geometry.py", "{inputs}", "{output?}", "{mesh?}"]}, "geometry.program"),
-    ("geometry", {"program": None}, "geometry"),                                 # no filler, and no program
+    ("geometry", {"program": None}, "geometry.program"),                         # no filler, and no program
     ("geometry", {"asked": {"brep": "geometry/brep", "outputs": "mesh/msh-2.2"}}, "geometry.asked.outputs"),
-    ("mesh", {"environment": "gmsh"}, "mesh"),                                   # a slot its mesher fills
-    ("mesh", {"filled_by": "engine"}, "mesh.filled_by"),                         # no such filler
+    ("mesh", {"filled_by": "nosuch"}, "mesh.filled_by"),                         # no such filler type
+    ("mesh", {"filled_by": None}, "mesh.environment"),                           # a `filler` source, no filler
+    ("geometry", {"environment": {"source": "form"}}, "geometry.environment"),   # a `form` source, no engine
     ("geometry", {"environment": "the engine"}, "geometry.environment"),         # neither one nor `engine`
     ("geometry", {"brings": "script"}, "geometry.brings"),                       # no part kind of the layout
     ("geometry", {"brings": "physics"}, "geometry.program"),                     # a file no physics holds
@@ -482,9 +507,10 @@ def test_a_stage_kind_that_misstates_itself_does_not_load(kind, change, at):
     exist; a check that is not one of femkit's stage programs on the environment's own python; a
     file named like a document or a check's record, so one placeholder would name two; a
     placeholder naming none of its files, documents or records, a file it writes only when asked
-    as one it is always handed, or one always written as one it may lack; or if a kind no filler
-    fills leaves a slot unset, or one its mesher fills states it — two homes for one fact
-    (definitions.md § 2.2; workflow.md § 2.1)."""
+    as one it is always handed, or one always written as one it may lack; or if a kind names a
+    filler type `stages.toml` does not declare, leaves a slot neither stated nor sourced, or names
+    a source its kind has not — a `filler` source with no filler, a `form` source on a kind no
+    engine fills (definitions.md § 2.2; workflow.md § 2.1)."""
     from femkit.definitions.stages import Stages
     data = _shipped_toml("stages.toml")
     data["kinds"][kind] = {k: v for k, v in (data["kinds"][kind] | change).items() if v is not None}
@@ -522,11 +548,11 @@ def test_a_stage_kind_declared_before_a_kind_it_takes_from_does_not_load():
     checks when it loads")."""
     from femkit.definitions.stages import Stages
     data = _shipped_toml("stages.toml")
-    view = {**data["kinds"]["geometry"], "batch": "views", "inputs": {"shapes": "geometry/xao"}}
+    view = {**data["kinds"]["geometry"], "batch": "views", "inputs": {"shapes": {"type": "geometry/xao"}}}
     data["kinds"] = {"view": view, **data["kinds"]}
     with pytest.raises(DefinitionError) as caught:
         validate(Stages, data, "stages.toml", _context())
-    assert [path for path, _ in caught.value.problems] == ["kinds.view.inputs.shapes"], caught.value.problems
+    assert [path for path, _ in caught.value.problems] == ["kinds.view.inputs"], caught.value.problems
 
 
 def test_the_mesh_kind_declared_before_the_geometry_its_meshers_read_does_not_load(definitions):
@@ -543,7 +569,7 @@ def test_the_mesh_kind_declared_before_the_geometry_its_meshers_read_does_not_lo
 
 @pytest.mark.parametrize("change, at", [
     ({"mesh": {"file": "mesh.msh", "format": "f"}}, "mesh"),                          # a type with no form
-    ({"mesh/msh-2.2": {"file": "meshes/mesh.msh", "format": "f"}}, '"mesh/msh-2.2".file'),   # a file in a folder
+    ({"mesh/msh-2.2": {"file": "../mesh.msh", "format": "f"}}, '"mesh/msh-2.2".file'),   # a path out of its run
     ({"mesh/msh-2.2": {"file": "mesh.msh", "format": "f", "opened": {"environment": "nosuch",
                                                                      "command": ["c", "{file}"]}}},
      '"mesh/msh-2.2".opened.environment'),
@@ -552,9 +578,10 @@ def test_the_mesh_kind_declared_before_the_geometry_its_meshers_read_does_not_lo
      '"mesh/msh-2.2".opened.command'),
 ])
 def test_an_artifact_type_that_misstates_itself_does_not_load(change, at):
-    """Fails if an artifact type is named otherwise than `<what>/<form>`, its file is not one name
-    in its stage's run, or it is opened in an environment that does not exist or by a command
-    naming another placeholder than its file (workflow.md § 2.2)."""
+    """Fails if an artifact type is named otherwise than `<what>/<form>`, its file is not a path in
+    its stage's run — steps of a file's name, none hidden, so none leaves the run — or it is opened
+    in an environment that does not exist or by a command naming another placeholder than its file
+    (workflow.md § 2.2: "`file` is its path in the run")."""
     from femkit.definitions.stages import ArtifactList
     data = _shipped_toml("artifacts.toml") | change
     with pytest.raises(DefinitionError) as caught:
@@ -602,14 +629,33 @@ def test_a_studys_engine_resolves_to_its_definitions_environment_or_its_cuda_twi
     assert "gmsh" not in engines and set(engines) == {"elmer", "ngsolve"}
 
 
-def test_two_hand_overs_for_one_engine_type_and_order_are_refused_across_files(definitions):
-    """Fails if two hand-overs, each in its own file, may both give one engine the same mesh type
-    at one geometry order — the order a case asks for would not choose one — or the refusal names
-    but one of them (definitions.md § 2.2; geometry.md § 8)."""
-    elmergrid = (definitions / "handovers" / "elmergrid.toml").read_text()
-    (definitions / "handovers" / "again.toml").write_text(elmergrid.replace("orders = [1, 2]", "orders = [2]"))
-    assert _refused_in(definitions, catalogue.load_handovers) == {
-        "handovers/again.toml": ["orders"], "handovers/elmergrid.toml": ["orders"]}
+ELMER_GEOMETRY_ROUTE = 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]'
+
+
+@pytest.mark.parametrize("blocks, why", [
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "nosuch" }]', "no converter"),
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "gmsh" }]', "no converter"),
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "mesh", filler = "gmsh" }]', "twice in one route"),
+    ('blocks = [{ kind = "convert", filler = "elmergrid" }, { kind = "mesh", filler = "gmsh" }]',
+     "neither the geometry nor a block before it gives"),
+    ('blocks = [{ kind = "observe", filler = "gmsh" }]', "no kind the engine's plan composes"),
+], ids=["a filler no declaration holds", "a filler of another type than its kind's", "a kind twice",
+        "a block before the one whose output it reads", "a kind its step leaves to no plan"])
+def test_an_engines_plan_that_misstates_its_route_does_not_load(definitions, blocks, why):
+    """Fails if an engine's plan may name, in a route for the mesh, a filler no declaration holds or
+    one of another filler type than its kind's, a kind twice, a block whose inputs neither the
+    geometry nor a block before it gives by type, or a kind no conceptual step leaves to the plan —
+    or the catalogue refuses it elsewhere than at that block of the engine's definition
+    (definitions.md § 2.2: "an engine's plan (§ 4.8) names … a filler no declaration holds or of
+    another filler type than its kind's, a kind twice in one route, a block whose inputs neither the
+    geometry nor a block before it gives by type")."""
+    kit.rewrite(definitions / "environments" / "elmer.toml", ELMER_GEOMETRY_ROUTE, blocks)
+    with pytest.raises(CatalogueError) as caught:
+        catalogue.load_converters()
+    found = {Path(e.file).relative_to(definitions).as_posix(): e.problems for e in caught.value.errors}
+    assert list(found) == ["environments/elmer.toml"], found
+    assert [w for w, _ in found["environments/elmer.toml"]][0].startswith("plan.mesh.geometry.blocks.")
+    assert any(why in reason for _, reason in found["environments/elmer.toml"]), found
 
 
 GIVEN_ARGUMENTS = 'arguments = ["{given}", "{groups}", "{mesh}", "{regions}"]'
@@ -618,37 +664,25 @@ GIVEN_WRITES = 'writes = { mesh = "mesh/msh-2.2", regions = "mesh/regions" }'
 
 @pytest.mark.parametrize("changes, at", [
     ([(GIVEN_ARGUMENTS, GIVEN_ARGUMENTS.replace("regions", "map")),
-      (GIVEN_WRITES, GIVEN_WRITES.replace("regions =", "map ="))], "writes"),
+      (GIVEN_WRITES, GIVEN_WRITES.replace("regions =", "map ="))], "check"),
     ([(GIVEN_ARGUMENTS, GIVEN_ARGUMENTS.replace('"]', '", "{contract}"]'))], "arguments"),
-], ids=["a file the mesh check reads, written by no name it knows", "a document its stage is not handed"])
+], ids=["a file its check reads, written by no name it knows", "a document its stage is not handed"])
 def test_a_mesher_is_held_to_the_stage_kind_it_fills(definitions, changes, at):
-    """Fails if a mesher may write no file the mesh stage's check names — the region map it reads,
-    the mesh it records — or hand its program a document its stage is not handed (workflow.md
-    §§ 2.1, 2.3)."""
+    """Fails if a mesher's check may name a file the mesher neither reads nor writes — the region
+    map it reads, renamed in the mesher's arguments and writes, its check still reading `regions` —
+    or a mesher may hand its program a document its stage is not handed (workflow.md §§ 2.1, 2.3;
+    definitions.md § 2.2: "a placeholder is not one its field accepts")."""
     for old, new in changes:
         kit.rewrite(definitions / "meshers" / "given.toml", old, new)
     assert _refused_in(definitions, catalogue.load_meshers) == {"meshers/given.toml": [at]}
 
 
-def test_an_engine_may_have_a_hand_over_per_geometry_order():
-    """Fails if a second hand-over for an engine, at an order no other of its hand-overs reads its
-    type at — Netgen's for NGSolve beside femkit's layer (ADR 0017) — is refused, or the order
-    asked does not choose it (geometry.md § 8)."""
-    from femkit.definitions.meshers import HandOver, handover
-    handovers = dict(catalogue.handovers(kit_ctx()))
-    handovers["netgen"] = validate(HandOver, _shipped_toml("handovers/layer.toml") | {"orders": [2]}, "n.toml")
-    msh = ["mesh/msh-2.2"]
-    assert [handover(handovers, "ngsolve", order, msh) for order in (1, 2)] == ["layer", "netgen"]
-    assert handover(handovers, "elmer", 2, msh) == "elmergrid" and handover(handovers, "nosuch", 1, msh) is None
-    assert handover(handovers, "elmer", 1, ["mesh/netgen-vol"]) is None     # keyed by the type it reads too
-
-
 @pytest.mark.parametrize("change, at", [
-    ({"exercises": ["potential", "tunneling"]}, "benchmarks.two_material.exercises[1]"),   # no such kind
-    ({"project": "nowhere"}, "benchmarks.two_material.project"),                          # no such template
+    ({"exercises": ["potential", "tunneling"]}, "benchmarks.layered_capacitor.exercises[1]"),  # no such kind
+    ({"project": "nowhere"}, "benchmarks.layered_capacitor.project"),                         # no such template
     ({"reference": {"potential_low": {"value": 2, "unit": "VV"}}},
-     "benchmarks.two_material.reference.potential_low.unit"),
-    ({"reference": {"potential_low": "2/5 V"}}, "benchmarks.two_material.reference.potential_low"),
+     "benchmarks.layered_capacitor.reference.potential_low.unit"),
+    ({"reference": {"potential_low": "2/5 V"}}, "benchmarks.layered_capacitor.reference.potential_low"),
 ])
 def test_a_benchmark_that_misstates_itself_does_not_load(change, at):
     """Fails if a benchmark exercises a kind its formulation lacks, names a project that does not
@@ -659,7 +693,7 @@ def test_a_benchmark_that_misstates_itself_does_not_load(change, at):
     from femkit.definitions.catalogue import load_places, load_templates, load_units
     from femkit.definitions.formulations import FormulationDefinition
     data = tomllib.loads((data_root() / "formulations" / "electrostatics.toml").read_text(), parse_float=exact_number)
-    data["benchmarks"]["two_material"] |= change
+    data["benchmarks"]["layered_capacitor"] |= change
     with pytest.raises(DefinitionError) as caught:
         validate(FormulationDefinition, data, "f.toml", {"units": Units(load_units()), "places": frozenset(load_places()),
                                                          "templates": load_templates()})
@@ -782,7 +816,7 @@ def test_a_property_that_misstates_itself_does_not_load(definitions, change, at)
      "does.mended"),
     ("states/stage.toml", 'pending = ["restate", "place"]\n', "", "does"),
     ("states/stage.toml", 'prepared = ["restate", "place"]', 'prepared = ["launch"]', "does.prepared"),
-    ("states/stage.toml", 'when = "not held_back"', 'when = "not behind"', "tasks.place.when"),
+    ("states/stage.toml", 'when = "not in_launch"', 'when = "not behind"', "tasks.place.when"),
 ], ids=["an action naming no registered operation", "a machine that could fall through",
         "a layout putting two kinds in one folder", "what prep does in a state no table of the chain has",
         "what prep does in one of its folder's states unnamed",
@@ -834,7 +868,7 @@ def test_femkits_own_data_writes_each_quantity_in_the_one_form_read_exactly():
     assert held(constants["speed_of_light"].value) == (299792458, "m/s")
     f = catalogue.formulations(c)["electrostatics"]
     assert held(f.constants["vacuum_permittivity"].value) == (Fraction(88541878188, 10 ** 22), "F/m")
-    bench = f.benchmarks["two_material"]
+    bench = f.benchmarks["layered_capacitor"]
     assert bench.tolerance == Fraction(1, 10 ** 9) and not isinstance(bench.tolerance, float)
     assert held(bench.reference["potential_low"]) == (Fraction(2, 5), "V")
 
@@ -848,3 +882,44 @@ def test_a_clean_start_that_removes_what_no_pattern_passes_is_refused_when_it_lo
     with pytest.raises(DefinitionError) as caught:
         load_toml(definitions / "process.toml", ProcessStart)
     assert any("LD_PRELOAD" in reason for _, reason in caught.value.problems), caught.value.problems
+
+
+def test_a_filler_type_whose_declarations_lie_in_no_type_of_definition_does_not_load(definitions):
+    """Fails if a filler type of `stages.toml` may say its declarations lie in a type of shipped
+    definition the catalogue holds not — the stages it fills would find no declaration — or the
+    meshers load from anywhere but where their filler type says they lie (workflow.md § 2.1: each
+    filler type "declares where its declarations lie"; definitions.md §§ 2.1, 2.2)."""
+    kit.rewrite(definitions / "stages.toml", 'declarations = "meshers"', 'declarations = "mesh_makers"')
+    with pytest.raises(DefinitionError) as caught:
+        catalogue.load_stages()
+    assert "fillers.mesher.declarations" in [path for path, _ in caught.value.problems], caught.value.problems
+
+
+@pytest.mark.parametrize("field", ["keyword", "sign", "unit"])
+def test_an_engines_translation_row_missing_a_field_does_not_load(definitions, field):
+    """Fails if a row of an engine's translation table loads without its keyword, its sign or its
+    unit — each written out, none assumed (models.md § 9.1; definitions.md § 1)."""
+    row = {"keyword": '"Surface Charge Density"', "sign": "-1", "unit": '"C/m^2"'}
+    written = ", ".join(f"{k} = {v}" for k, v in row.items())
+    kept = ", ".join(f"{k} = {v}" for k, v in row.items() if k != field)
+    kit.rewrite(definitions / "environments" / "elmer.toml", f"normal_flux = {{ value = {{ {written} }} }}",
+                f"normal_flux = {{ value = {{ {kept} }} }}")
+    with pytest.raises(DefinitionError) as caught:
+        catalogue.load_environments()
+    assert any(path.endswith("inputs.conditions.normal_flux.value") and f"`{field}`" in why
+               for e in getattr(caught.value, "errors", [caught.value]) for path, why in e.problems), caught.value
+
+
+def test_elmers_log_reader_refuses_a_log_holding_no_norm_naming_it():
+    """Fails if Elmer's reader of a CTest case's log, handed a log of the pinned version that holds
+    no `Norm / RefNorm` line, does anything but refuse it naming the log — a reader turns a check's
+    output into quantities or refuses it with the reason (definitions.md § 5.3). Elmer's two logs
+    keep two homes, each its own format: a CTest case's harness log here, in the readers; a solve's
+    run log in its parser (models.md § 9.1)."""
+    from femkit.engines import Output
+    from femkit.engines.elmer.readers import solver_log
+    log = b"MAIN: Version: 26.2-unknown (Rev: unknown)\nMAIN: nothing solved\n"
+    output = Output(written=lambda pattern: {"test-stdout.log": log} if pattern == "test-stdout.log" else {},
+                    ranks=1, threads=1, product="elmer", version="26.2", upstream_verdict=False)
+    with pytest.raises(ValueError, match="test-stdout.log holds no Norm"):
+        solver_log(output)

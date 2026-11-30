@@ -14,7 +14,7 @@ from femkit.core.errors import Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
-from femkit.jobs import addresses, folders, launch, layout, prepare, probe, record, runs
+from femkit.jobs import addresses, folders, launch, layout, makers, prepare, probe, record, runs
 from femkit.jobs.record import LOCAL, Record, shown
 from femkit.jobs.request import JobRequest
 from femkit.jobs.requests import (CancelRequest, LaunchRequest, ListRequest, MachinesRequest, PrepareRequest,
@@ -346,7 +346,7 @@ class JobPrepare:
         """The folders it prepares, every machine record and every program it copies, as they are now."""
         return {"folders": _basis(ctx, folders.tree(ctx, Path(req.dir).resolve())),
                 "records": {name: record.sha256(file) for name, file, *_ in record.listing()},
-                "programs": {str(s): persist.sha256(s) for s in layout.read_once(ctx).beside().values()}}
+                "programs": {str(s): persist.sha256(s) for s in prepare.beside(ctx).values()}}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> PrepareOutcome:
         held, files = plan.holds["folders"], layout.read_once(ctx)
@@ -394,15 +394,18 @@ class LaunchOutcome(Outcome):
     job: str = Field(default="", description="the job, as `job list` names it")
     runs: list[RunRow] = Field(default_factory=list, description="each run it started; waited on, as each ended")
     closed: bool = Field(default=True, description="waited on: whether its runs closed before the launch read them")
-    next: list[view.Action] = Field(default_factory=list, description="to follow it: `job status` of its folder, by "
-                                    "its full path, and, for a job in the background, the line that stops it — for "
-                                    "one not closed at its terminal, `job list`",
+    finished: bool = Field(default=True, description="waited on: whether every run it started finished",
+                           json_schema_extra={"doc": "jobs.md § 5"})
+    next: list[view.Action] = Field(default_factory=list, description="to follow it: for a launch folder, its maker's "
+                                    "next steps; `job status` of its folder, by its full path; and, for a job in the "
+                                    "background, the line that stops it — for one not closed at its terminal, `job "
+                                    "list`",
                                     json_schema_extra={"doc": "jobs.md § 5"})
 
     def ok(self) -> bool:
         if self.how != "waited on":
             return super().ok()
-        return super().ok() and self.closed and all(r.state == "finished" for r in self.runs)
+        return super().ok() and self.closed and self.finished
 
     @property
     def report(self) -> view.Report:
@@ -424,7 +427,8 @@ class LaunchOutcome(Outcome):
 
 def _opening(o: dict) -> launch.Opening:
     return launch.Opening(folder=Path(o["folder"]), named=o["named"], run=Path(o["run"]), refill=o["refill"],
-                          files={n: Path(s) for n, s in o["files"].items()}, script=o["script"])
+                          files={n: Path(s) for n, s in o["files"].items()}, script=o["script"],
+                          links=o["links"], shared=o["shared"])
 
 
 @operation(JOB_LAUNCH, result=LaunchOutcome, subject="plan")
@@ -437,7 +441,7 @@ class JobLaunch:
                                                f"{text.count(len(o.files) + 1, 'file')} copied in")
                  for i, o in enumerate(l.openings)]
         how = "waited on" if req.foreground else "in the background"
-        if l.request.walk is not None or l.openings:
+        if l.starts:
             where = l.started
             script = where / layout.read_once(ctx).name("script")
             steps.append(Step(id="start", describe=f"start {text.path(script)} {how}",
@@ -449,9 +453,11 @@ class JobLaunch:
                 "inside": {"folder": str(l.inside.folder), "record": l.inside.record.model_dump(mode="json")}
                 if l.inside else None,
                 "openings": [{"folder": str(o.folder), "named": o.named, "run": str(o.run), "refill": o.refill,
-                              "files": {n: str(s) for n, s in o.files.items()}, "script": o.script}
+                              "files": {n: str(s) for n, s in o.files.items()}, "script": o.script,
+                              "links": o.links, "shared": o.shared}
                              for o in l.openings]}
-        issues = [Issue(severity="info", code="left-out", subject=x.named, message=x.why) for x in l.left]
+        issues = [*l.warnings, *(Issue(severity="info", code="left-out", subject=x.named, message=x.why)
+                                 for x in l.left)]
         return Plan(subjects=_subjects([l.folder, *(p for _, p in l.listed), *(o.folder for o in l.openings)]),
                     steps=tuple(steps), holds=held, issues=issues)
 
@@ -471,7 +477,7 @@ class JobLaunch:
                              inside=launch.Inside(Path(inside["folder"]), folders.LaunchRecord.model_validate(
                                  inside["record"])) if inside else None)
         how = "in a sequence" if l.inside else "waited on" if req.foreground else "background"
-        got: dict = {"job": "", "runs": [], "closed": True}
+        got: dict = {"job": "", "runs": [], "closed": True, "finished": True}
 
         def do(step: Step, where: Path):
             if step.id.startswith("open:"):
@@ -481,27 +487,31 @@ class JobLaunch:
             got.update(job=s.job.id, runs=[RunRow(run=str(r), state="") for r in s.runs])
             ctx.release()            # every write done: the hold ends before it waits (api.md § 3)
             if req.foreground:
-                seen, closed = launch.waited(ctx, s)
-                got.update(closed=closed, runs=[RunRow(run=str(x.run), state=x.state.value, words=x.words)
-                                                for x in seen])
+                seen, closed, finished = launch.waited(ctx, s)
+                got.update(closed=closed, finished=finished,
+                           runs=[RunRow(run=str(x.run), state=x.state.value, words=x.words) for x in seen])
             return "done", None
 
         status, where = run_steps(plan, ctx, observer, do)
-        return LaunchOutcome(plan=plan, status=status, log=str(where), folder=l.named, how=how,
-                             next=_following(l.folder, how, got["job"], got["closed"]) if status == "done" else [],
-                             **got)
+        steps, said = _following(ctx, l.folder, how, got["job"], got["closed"]) if status == "done" else ([], [])
+        return LaunchOutcome(plan=plan, status=status, log=str(where), folder=l.named, how=how, next=steps,
+                             issues=said, **got)
 
 
-def _following(folder: Path, how: str, job: str, closed: bool) -> list[view.Action]:
-    """What follows a launch (jobs.md § 5): `job status` of its folder, by its full path; for a job
-    left in the background, the line that stops it; for one waited on and not closed at its
-    terminal, `job list`, which keeps its address."""
-    steps = [view.command(JOB_STATUS, dir=str(folder))]
+def _following(ctx: Context, folder: Path, how: str, job: str, closed: bool) -> tuple[list[view.Action], list[Issue]]:
+    """What follows a launch (jobs.md § 5): for a launch folder, its maker's next steps first, read
+    as its folders are now — once its runs ended, for one waited on — and where its maker refuses,
+    why (`makers.after`; workflow.md § 5); none for a part's launch inside a sequence, whose walk
+    goes on; `job status` of its folder, by its full path; for a job left in the background, the line
+    that stops it; for one waited on and not closed at its terminal, `job list`, which keeps its
+    address."""
+    given, said = makers.after(ctx.fresh(), folder) if how != "in a sequence" else ([], [])
+    steps = [*given, view.command(JOB_STATUS, dir=str(folder))]
     if how == "background":
         steps.append(view.command(JOB_CANCEL, id=job))
     elif not closed:
         steps.append(view.command(JOB_LIST))
-    return steps
+    return steps, said
 
 
 # ------------------------------------------------------------------ job status
@@ -565,8 +575,10 @@ def job_status(req: StatusRequest, ctx: Context) -> JobStatusResult:
     said = [Issue(severity="warning", code="maker-unknown", subject=str(folder / layout.read_once(ctx).name(
         "maker_action")), message=f"{req.dir} was written by `{unknown}`, an operation femkit does not have: nothing "
                                   "is offered to write it again")] if unknown else []
+    over = state is m.states.done or (state is m.states.launched and not folders.going(ctx, folder))
+    given, refused = makers.after(ctx, folder) if over else ([], [])
     return JobStatusResult(folder=req.dir, state=state.value, describe=_said(m, state, f), runs=rows, members=members,
-                           next=list(folders.next_steps(ctx, state, f)), issues=said)
+                           next=[*given, *folders.next_steps(ctx, state, f)], issues=[*said, *refused])
 
 
 def _said(m, state, f: folders.FolderFacts) -> str:
@@ -588,7 +600,9 @@ class JobRow(Model):
     going: str = Field(description="whether it still goes: going, ended, or asked on another host")
     runs: list[RunRow] = Field(default_factory=list, description="each run it started, with its state")
     waiting: list[str] = Field(default_factory=list, description="a sequence's parts not launched yet")
-    next: list[view.Action] = Field(default_factory=list, description="its `job status`, and while it goes its cancel")
+    next: list[view.Action] = Field(default_factory=list, description="for a job that has ended, its maker's next "
+                                    "steps; its `job status`; and while it goes its cancel",
+                                    json_schema_extra={"doc": "jobs.md § 5.4"})
 
 
 class JobListResult(Result):
@@ -614,9 +628,9 @@ class JobListResult(Result):
 
 @operation(JOB_LIST, result=JobListResult)
 def job_list(req: ListRequest, ctx: Context) -> JobListResult:
-    """Every job launched from this machine, and each of its runs' states; a job that has ended is shown once, and its address removed."""
+    """Every job launched from this machine, and each of its runs' states; a job that has ended is shown once, with what follows it, and its address removed."""
     here = record.host_identity()
-    jobs, unreadable = [], []
+    jobs, unreadable, said = [], [], []
     for file, held in addresses.listing():
         if not held.reads:
             unreadable.append(str(file))
@@ -629,16 +643,18 @@ def job_list(req: ListRequest, ctx: Context) -> JobListResult:
         seen = [runs.observe(ctx, Path(r)) for r in a.runs]
         reached = {Path(r).parent for r in a.runs}
         waiting = [p for p in a.sequence or [] if not _reached(ctx, Path(p), reached)]
-        steps = [view.command(JOB_STATUS, dir=a.folder)]
+        given, refused = ([], []) if going else makers.after(ctx.fresh(), Path(a.folder))
+        steps = [*given, view.command(JOB_STATUS, dir=a.folder)]
         if going:
             steps.append(view.command(JOB_CANCEL, id=a.id))
+        said += refused
         jobs.append(JobRow(id=a.id, how=f"{a.how}, {a.time}", folder=a.folder,
                            going="going" if going else "ended -- said once; its address is removed",
                            runs=[RunRow(run=str(x.run), state=x.state.value, words=x.words) for x in seen],
                            waiting=waiting, next=steps))
         if not going:
             addresses.remove(a.id)
-    return JobListResult(jobs=jobs, unreadable=unreadable)
+    return JobListResult(jobs=jobs, unreadable=unreadable, issues=said)
 
 
 def _reached(ctx: Context, part: Path, reached: set[Path]) -> bool:

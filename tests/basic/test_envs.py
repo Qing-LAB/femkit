@@ -298,7 +298,7 @@ def test_where_an_environment_may_not_be_used_each_step_offered_is_one_its_table
             offered = [a for i in found if i.subject in (name, layout.subject(name)) for a in i.next]
         else:
             first = run("study.list", project=laplace.name).studies[0].name if user == "study.prep" else None
-            request = {"project": laplace.name, "study": first} if user == "study.prep" else {}
+            request = {"project": laplace.name, "study": first, "engine": "elmer"} if user == "study.prep" else {}
             with pytest.raises(Busy if held == "busy" else Refused) as caught:
                 planned(user, **request)
             offered = list(caught.value.next)
@@ -367,7 +367,7 @@ def test_an_environments_report_writes_a_path_under_home_from_tilde(manager, mon
 def test_the_check_fingerprint_covers_what_each_check_runs_and_reads_and_nothing_else():
     """Fails if the code a check fingerprint covers misses a file of the package a check's program
     is in — the `gmsh` environment's, in no engine's package — or a reader a check names, or takes
-    in a file no check runs or reads: an engine's hand-over (envs.md § 2)."""
+    in a file no check runs or reads: an engine's conversion, a program of its stages (envs.md § 2)."""
     envs, root = load_environments(), dirs.checkout()
     (check,) = envs["gmsh"].checks
     package = root.joinpath(*check.run[check.run.index("-m") + 1].split(".")).parent
@@ -375,7 +375,7 @@ def test_the_check_fingerprint_covers_what_each_check_runs_and_reads_and_nothing
     runner = str(Path(checks.__file__).resolve().relative_to(root))
     reader = str(Path(summary.__file__).resolve().relative_to(root))
     assert runs | {runner, reader} <= set(checks.code(envs["gmsh"]))
-    assert str((package_dir("ngsolve") / "handover.py").relative_to(root)) not in checks.code(envs["ngsolve"])
+    assert str((package_dir("elmer") / "convert.py").relative_to(root)) not in checks.code(envs["elmer"])
     assert set(checks.code(envs["web"])) == {runner}             # no check: the runner alone
 
 

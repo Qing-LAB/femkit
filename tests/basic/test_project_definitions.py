@@ -217,7 +217,7 @@ def document(definitions_: dict, order: list[str], sets: list[dict]) -> dict:
     """The document femkit hands the program, in its one shape (`program.document`)."""
     from femkit.engines.person import definitions as program_
     return program_.document("definitions.py", definitions_, order, sets,
-                             {"study": "check", "script_sha256": "a" * 64, "definitions_sha256": "b" * 64,
+                             {"study": "potential_distribution", "script_sha256": "a" * 64, "definitions_sha256": "b" * 64,
                               "environment": "model_prep", "fingerprint": "c" * 64})
 
 
@@ -305,7 +305,7 @@ def test_a_call_past_the_time_limit_is_a_finding_at_its_definition(definitions, 
     program in `model_prep` states is not stopped there, and said as a finding at its definition's
     key (models.md § 3: "a call past the time limit ... a finding at the definition's key", "within
     the time limit its declaration states")."""
-    kit.rewrite(definitions / "programs.toml", "timeout = 60", "timeout = 1")
+    kit.rewrite(definitions / "programs.toml", "timeout = 60\n", "timeout = 1\n")
     define(laplace, COMPUTED[0], "def half():\n    while True:\n        pass\n")
     started = time.monotonic()
     (failure,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "function-failed"]
@@ -328,8 +328,8 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
     from a swept constant is computed again by its function — or an axis of a constant is
     (models.md § 3: "an axis sweeps a constant, never a computed definition")."""
     define(laplace, *COMPUTED)
-    study = laplace / "studies" / "check.toml"
+    study = laplace / "studies" / "potential_distribution.toml"
     kit.rewrite(study, '[axes."mesh:uniform:size"]', '[axes."project:definitions.half"]')
-    assert ("bad-axis", "studies/check.toml", 'axes."project:definitions.half"') in check()
+    assert ("bad-axis", "studies/potential_distribution.toml", 'axes."project:definitions.half"') in check()
     kit.rewrite(study, '[axes."project:definitions.half"]', '[axes."project:definitions.side"]')
-    assert not [i for i in check() if i[1] == "studies/check.toml" and i[0].startswith("bad-axis")]
+    assert not [i for i in check() if i[1] == "studies/potential_distribution.toml" and i[0].startswith("bad-axis")]

@@ -36,12 +36,6 @@ class FileRow(Model):
                                                     "into each run")
     own: bool = Field(default=False, description="a write of the run's own, made while it runs: what tells how "
                                                  "long ago a run last wrote (jobs.md § 5.2, rule 6)")
-    source: str | None = Field(default=None, description="for a program of femkit's, where `job prepare` copies it "
-                                                         "from: its path from the femkit package")
-    module: bool = Field(default=False, description="a module femkit's programs run with, beside them: hashed with "
-                                                    "them into a stage's identity — the monitor, which watches a run "
-                                                    "and makes nothing, is none", json_schema_extra={
-                                                        "doc": "workflow.md § 4"})
     document: str | None = Field(default=None, description="for a record a stage's check writes, the stage programs' "
                                                            "document it holds, by its kind (`documents.py`): what "
                                                            "a stage's check names it by", json_schema_extra={
@@ -52,8 +46,6 @@ class FileRow(Model):
 class Catalogue(Model):
     """`femkit/data/jobs/files.toml`: every file of a calculation folder, a launch folder and a run."""
 
-    programs: str = Field(description="the folder of femkit's own programs, by its path from the femkit package: a "
-                                      "request's `programs` name theirs in it")
     files: dict[str, FileRow] = Field(description="each file by its role, the name the jobs domain looks it up by")
 
     @model_validator(mode="after")
@@ -77,20 +69,6 @@ class Catalogue(Model):
     def name(self, role: str) -> str:
         """The name of the file of ``role``."""
         return self.row(role).name
-
-    def programs_folder(self) -> Path:
-        """The folder of femkit's own programs (framework.md § 1)."""
-        return package() / self.programs
-
-    def beside(self) -> dict[str, Path]:
-        """Every file `job prepare` copies into a calculation folder from femkit itself — the monitor
-        and the modules every program runs with — by its name there, with its source."""
-        return {r.name: package() / r.source for r in self.files.values() if r.source is not None}
-
-    def modules(self) -> frozenset[str]:
-        """The names of the modules femkit's programs run with, which `beside` copies with them: what a
-        stage's identity hashes beside its programs, never the monitor (workflow.md § 4)."""
-        return frozenset(r.name for r in self.files.values() if r.module and r.source is not None)
 
     def copied(self) -> list[str]:
         """The names of the files of a calculation folder a run holds a copy of, those the catalogue

@@ -29,16 +29,16 @@ $ femkit config set paths.projects '"~/femkit-projects"' --yes
 [config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T181958.855675Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
-$ femkit project new layers --from two_material --yes
+$ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
-  3. copy 11 files of two_material to ~/femkit-projects/layers
+  3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] 3 steps; logs in ~/.local/state/femkit/operations/project-layers/20261128T040300.997452Z
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
-[3/3] copy 11 files of two_material to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from two_material: 11 files
+[3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
+[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -46,11 +46,13 @@ $ femkit project new layers --from two_material --yes
   materials/dielectric_1/material.toml
   materials/dielectric_2/material.toml
   mesh/uniform.toml
-  observables/benchmark/observables.toml
-  observables/benchmark/observe.py
+  observables/layer_energies/observables.toml
+  observables/layer_energies/observe.py
+  observables/layer_potentials/observables.toml
+  observables/layer_potentials/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/benchmark.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project layers
 ```
@@ -67,25 +69,26 @@ $ cd ~/femkit-projects/layers
 ```console
 $ femkit project check
 [project check] layers: every part loads and checks; 1 note
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 next -- what the parts' states allow:
-    femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
 ```
 
 The first line sums up the project. Then each part, one line each, in the
 order they build on each other: what it is — `material:dielectric_1` is the
-material named `dielectric_1`, `study:benchmark` the study named
-`benchmark` — its file, and its **state**:
+material named `dielectric_1`, `study:potential_distribution` the study
+named `potential_distribution` — its file, and its **state**:
 
 | state | means |
 |---|---|
@@ -95,19 +98,19 @@ material named `dielectric_1`, `study:benchmark` the study named
 | `unchecked` | nothing is wrong so far, but something it depends on cannot be checked yet |
 
 For each study, the last column names the engines that can solve it: those
-that take the mesh its recipe makes (chapter 3). The study names none
-itself; you choose one when you prep it — the next step, at the end, where
-`--engine ENGINE` stands for one of them, and may be left out until you
-solve (chapter 5).
+whose plan makes the mesh its recipe asks for (chapter 3). The study names
+none itself; you choose one when you prep it — the next step, at the end,
+where `--engine ENGINE` stands for one of them (chapter 5).
 
 Under the table come the findings. Here there is one **note**: whether the
 faces the physics puts its conditions on — `left`, `right`, `sides` — are on
 the outside of the slab, and whether `middle` lies between two bodies, can
-only be seen once the geometry is built. It is said for `benchmark`, the
-study that pairs the physics with the slab. `study prep` writes the job that builds the
-geometry (chapter 7); reading the built geometry back for this check is not
-built yet ([plan](../plans/plan.md) § 4, T), so this note stays, and it
-never stops `study prep`.
+only be seen once the geometry is built. It is said for
+`potential_distribution`, the study that pairs the physics with the slab.
+`study prep` writes the job that builds the geometry (chapter 7); reading
+the built geometry back for this check is not built yet
+([plan](../plans/plan.md) § 4, T), so this note stays, and it never stops
+`study prep`.
 
 ## Reading a finding
 
@@ -133,7 +136,7 @@ second-degree elements instead of first — made by copying it and changing
 the degree:
 
 ```console
-$ cp studies/benchmark.toml studies/fine.toml
+$ cp studies/potential_distribution.toml studies/fine.toml
 ```
 
 <!-- edit ~/femkit-projects/layers/studies/fine.toml -->
@@ -155,7 +158,7 @@ A misspelled material name:
 
 An observable taking a group the slab does not promise:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
  # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 -groups = ["low"]
@@ -172,33 +175,34 @@ the finer study: does degree 2 change the energies?
 ```console
 $ femkit project check
 [project check] layers: 3 errors, 2 warnings, 2 notes; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          errors
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  errors
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 errors
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:fine                    studies/fine.toml                              unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
       components/slab/component.toml, line 70: assign.high.material
       right: "dielectric_2"
-  x `energy_low` reads `case.groups.low` (observe.py, line 31), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
-  x `energy_low` takes the group `lower`, and the component `slab` the study `benchmark` solves promises no `lower`; did you mean `low`?
-      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
+  x `energy_low` reads `case.groups.low` (observe.py, line 13), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
+      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
+  x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
+      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
   ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
       project.toml, line 22: studies
-      right: ["benchmark", "fine"]
+      right: ["potential_distribution", "fine"]
   ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/fine.toml, line 16: component
+  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
+      studies/potential_distribution.toml, line 16: component
 ```
 
 The first error says where femkit looked for the material — in both places
@@ -214,30 +218,31 @@ and gives the closest name it found as `right:`. Fix it:
 ```console
 $ femkit project check
 [project check] layers: 2 errors, 2 warnings, 2 notes; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  errors
-  x `energy_low` reads `case.groups.low` (observe.py, line 31), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
-  x `energy_low` takes the group `lower`, and the component `slab` the study `benchmark` solves promises no `lower`; did you mean `low`?
-      observables/benchmark/observables.toml, line 89: observables.energy_low.takes.groups
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:fine                    studies/fine.toml                              unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  x `energy_low` reads `case.groups.low` (observe.py, line 13), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
+      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
+  x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
+      observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
   ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
       project.toml, line 22: studies
-      right: ["benchmark", "fine"]
+      right: ["potential_distribution", "fine"]
   ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/fine.toml, line 16: component
+  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
+      studies/potential_distribution.toml, line 16: component
 ```
 
 Now the first two are the observable's group: its function reads
@@ -249,7 +254,7 @@ which femkit calls **cases** (chapter 5) — and `right:` gives the whole list
 to write. The second warning is the notes file: femkit reads only the files
 a project is made of, and your own files go in `custom/`. Fix all three:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
 -groups = ["lower"]
 +groups = ["low"]
@@ -258,8 +263,8 @@ a project is made of, and your own files go in `custom/`. Fix all three:
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
  # the project's studies, by name: each the file `studies/<name>.toml`
--studies = ["benchmark"]
-+studies = ["benchmark", "fine"]
+-studies = ["potential_distribution"]
++studies = ["potential_distribution", "fine"]
 ```
 
 ```console
@@ -267,23 +272,24 @@ $ mkdir custom
 $ mv notes.txt custom/
 $ femkit project check
 [project check] layers: every part loads and checks; 2 notes
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Study        study:fine              studies/fine.toml                       unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:fine                    studies/fine.toml                              unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/fine.toml, line 16: component
+  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
+      studies/potential_distribution.toml, line 16: component
 next -- what the parts' states allow:
-    femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
-    femkit study prep --project layers fine --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
+    femkit study prep --project layers fine --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
 ```
 
 Only the notes are left, one for each study: each pairs the physics with
@@ -307,26 +313,27 @@ in a note:
 ```console
 $ femkit project check
 [project check] layers: 1 error, 4 notes; the first is the next step
-  section      part                    file                                    state       engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       unloadable
-  Study        study:benchmark         studies/benchmark.toml                  unchecked
-  Study        study:fine              studies/fine.toml                       unchecked
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state       engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              unloadable
+  Study        study:fine                    studies/fine.toml                              unchecked
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x a table opened with `{` is not closed with `}`
-      mesh/uniform.toml, line 15
-  - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/benchmark.toml, line 19: mesh
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      mesh/uniform.toml, line 13
   - what the study pairs with `mesh:uniform` is checked once that file loads
       studies/fine.toml, line 19: mesh
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/fine.toml, line 16: component
+  - what the study pairs with `mesh:uniform` is checked once that file loads
+      studies/potential_distribution.toml, line 19: mesh
+  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
+      studies/potential_distribution.toml, line 16: component
 ```
 
 <!-- edit ~/femkit-projects/layers/mesh/uniform.toml -->
@@ -359,60 +366,60 @@ $ femkit project new square --from laplace_square --yes
   definitions.py
   materials/vacuum/material.toml
   mesh/uniform.toml
-  observables/midpoint/observables.toml
-  observables/midpoint/observe.py
+  observables/midpoint_potential/observables.toml
+  observables/midpoint_potential/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/check.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project square
 $ femkit project graph --project square
 [project graph] square: 24 nodes, 11 wires
-  node                                               kind                         names         state      shows       findings
-  project                                            project                                    complete   up to date
-  project:definitions.side                           definition
-  project:definitions.bias                           definition
-  material:vacuum                                    material                                   complete   up to date
-  material:vacuum:properties.relative_permittivity   property
-  component:square                                   component                                  complete   up to date
-  component:square:frame                             frame
-  component:square:inputs.definitions.side           input
-  component:square:groups.domain                     group
-  component:square:groups.left                       group
-  component:square:groups.right                      group
-  component:square:groups.sides                      group
-  component:square:assign.domain                     assignment
-  physics:electrostatics                             physics                                    complete   up to date
-  physics:electrostatics:conditions.left             condition: potential
-  physics:electrostatics:conditions.right            condition: potential
-  physics:electrostatics:conditions.sides            condition: insulating
-  mesh:uniform                                       mesh                         mesher: gmsh  complete   up to date
-  study:check                                        study                                      unchecked  waiting     1
-  study:check:steps.potential                        step: stationary
-  study:check:numerics                               numerics
-  study:check:axes."mesh:uniform:size"               axis: numerical convergence
-  observables:midpoint                               observables                                complete   up to date
-  observables:midpoint:observables.potential_middle  observable: float
+  node                                                         kind                         state      shows       findings
+  project                                                      project                      complete   up to date
+  project:definitions.side                                     definition
+  project:definitions.bias                                     definition
+  material:vacuum                                              material                     complete   up to date
+  material:vacuum:properties.relative_permittivity             property
+  component:square                                             component                    complete   up to date
+  component:square:frame                                       frame
+  component:square:inputs.definitions.side                     input
+  component:square:groups.domain                               group
+  component:square:groups.left                                 group
+  component:square:groups.right                                group
+  component:square:groups.sides                                group
+  component:square:assign.domain                               assignment
+  physics:electrostatics                                       physics                      complete   up to date
+  physics:electrostatics:conditions.left                       condition: potential
+  physics:electrostatics:conditions.right                      condition: potential
+  physics:electrostatics:conditions.sides                      condition: insulating
+  mesh:uniform                                                 mesh                         complete   up to date
+  study:potential_distribution                                 study                        unchecked  waiting     1
+  study:potential_distribution:steps.potential                 step: stationary
+  study:potential_distribution:numerics                        numerics
+  study:potential_distribution:axes."mesh:uniform:size"        axis: numerical convergence
+  observables:midpoint_potential                               observables                  complete   up to date
+  observables:midpoint_potential:observables.potential_centre  observable: float
 
-  from                      to                                                 to port             written at
-  component:square          project                                            components          project:components
-  study:check               project                                            studies             project:studies
-  project:definitions.side  component:square                                   inputs.definitions  component:square:inputs.definitions.side
-  material:vacuum           component:square:assign.domain                     material            component:square:assign.domain.material
-  project:definitions.bias  physics:electrostatics:conditions.right                                physics:electrostatics:conditions.right.value
-  component:square          study:check                                        component           study:check:component
-  mesh:uniform              study:check                                        mesh                study:check:mesh
-  physics:electrostatics    study:check:steps.potential                        physics             study:check:steps.potential.physics
-  mesh:uniform              study:check:axes."mesh:uniform:size"                                   study:check:axes."mesh:uniform:size"
-  study:check               observables:midpoint                               studies             observables:midpoint:studies
-  project:definitions.side  observables:midpoint:observables.potential_middle  takes.definitions   observables:midpoint:observables.potential_middle.takes.definitions
+  from                          to                                                           to port             written at
+  component:square              project                                                      components          project:components
+  study:potential_distribution  project                                                      studies             project:studies
+  project:definitions.side      component:square                                             inputs.definitions  component:square:inputs.definitions.side
+  material:vacuum               component:square:assign.domain                               material            component:square:assign.domain.material
+  project:definitions.bias      physics:electrostatics:conditions.right                                          physics:electrostatics:conditions.right.value
+  component:square              study:potential_distribution                                 component           study:potential_distribution:component
+  mesh:uniform                  study:potential_distribution                                 mesh                study:potential_distribution:mesh
+  physics:electrostatics        study:potential_distribution:steps.potential                 physics             study:potential_distribution:steps.potential.physics
+  mesh:uniform                  study:potential_distribution:axes."mesh:uniform:size"                            study:potential_distribution:axes."mesh:uniform:size"
+  study:potential_distribution  observables:midpoint_potential                               studies             observables:midpoint_potential:studies
+  project:definitions.side      observables:midpoint_potential:observables.potential_centre  takes.definitions   observables:midpoint_potential:observables.potential_centre.takes.definitions
 ```
 
 Each line of the first table is one **node** — a part, or a thing inside
 it, named by its part and its key — with its kind, its state, and how many
-findings name it: `study:check:steps.potential` is the step
-`potential` of the study `check`. Where a part names something that is no
-node of the graph — the recipe's mesher — `names` says it; a study names no
+findings name it: `study:potential_distribution:steps.potential` is the step
+`potential` of the study `potential_distribution`. Where a part names something that is no
+node of the graph, `names` says it; a study names no
 engine, so it shows none, on the page as here. `shows` is the one plain word the page colors a block by
 — *up to date*, *needs update*, *needs attention*, *waiting* — beside the
 part's own state. Each line of the second is one wire: from the thing named,
@@ -428,49 +435,49 @@ observable names is wired from the component's group of that name, through
 the study you name:
 
 ```console
-$ femkit project graph --project square --study check
+$ femkit project graph --project square --study potential_distribution
 [project graph] square: 24 nodes, 14 wires
-  node                                               kind                         names         state      shows       findings
-  project                                            project                                    complete   up to date
-  project:definitions.side                           definition
-  project:definitions.bias                           definition
-  material:vacuum                                    material                                   complete   up to date
-  material:vacuum:properties.relative_permittivity   property
-  component:square                                   component                                  complete   up to date
-  component:square:frame                             frame
-  component:square:inputs.definitions.side           input
-  component:square:groups.domain                     group
-  component:square:groups.left                       group
-  component:square:groups.right                      group
-  component:square:groups.sides                      group
-  component:square:assign.domain                     assignment
-  physics:electrostatics                             physics                                    complete   up to date
-  physics:electrostatics:conditions.left             condition: potential
-  physics:electrostatics:conditions.right            condition: potential
-  physics:electrostatics:conditions.sides            condition: insulating
-  mesh:uniform                                       mesh                         mesher: gmsh  complete   up to date
-  study:check                                        study                                      unchecked  waiting     1
-  study:check:steps.potential                        step: stationary
-  study:check:numerics                               numerics
-  study:check:axes."mesh:uniform:size"               axis: numerical convergence
-  observables:midpoint                               observables                                complete   up to date
-  observables:midpoint:observables.potential_middle  observable: float
+  node                                                         kind                         state      shows       findings
+  project                                                      project                      complete   up to date
+  project:definitions.side                                     definition
+  project:definitions.bias                                     definition
+  material:vacuum                                              material                     complete   up to date
+  material:vacuum:properties.relative_permittivity             property
+  component:square                                             component                    complete   up to date
+  component:square:frame                                       frame
+  component:square:inputs.definitions.side                     input
+  component:square:groups.domain                               group
+  component:square:groups.left                                 group
+  component:square:groups.right                                group
+  component:square:groups.sides                                group
+  component:square:assign.domain                               assignment
+  physics:electrostatics                                       physics                      complete   up to date
+  physics:electrostatics:conditions.left                       condition: potential
+  physics:electrostatics:conditions.right                      condition: potential
+  physics:electrostatics:conditions.sides                      condition: insulating
+  mesh:uniform                                                 mesh                         complete   up to date
+  study:potential_distribution                                 study                        unchecked  waiting     1
+  study:potential_distribution:steps.potential                 step: stationary
+  study:potential_distribution:numerics                        numerics
+  study:potential_distribution:axes."mesh:uniform:size"        axis: numerical convergence
+  observables:midpoint_potential                               observables                  complete   up to date
+  observables:midpoint_potential:observables.potential_centre  observable: float
 
-  from                      from port  to                                                 to port             written at                                                           checked
-  component:square                     project                                            components          project:components
-  study:check                          project                                            studies             project:studies
-  project:definitions.side             component:square                                   inputs.definitions  component:square:inputs.definitions.side
-  material:vacuum                      component:square:assign.domain                     material            component:square:assign.domain.material
-  project:definitions.bias             physics:electrostatics:conditions.right                                physics:electrostatics:conditions.right.value
-  component:square                     study:check                                        component           study:check:component
-  mesh:uniform                         study:check                                        mesh                study:check:mesh
-  physics:electrostatics               study:check:steps.potential                        physics             study:check:steps.potential.physics
-  mesh:uniform                         study:check:axes."mesh:uniform:size"                                   study:check:axes."mesh:uniform:size"
-  study:check                          observables:midpoint                               studies             observables:midpoint:studies
-  project:definitions.side             observables:midpoint:observables.potential_middle  takes.definitions   observables:midpoint:observables.potential_middle.takes.definitions
-  component:square          left       physics:electrostatics                             conditions          physics:electrostatics:conditions.left                               not checked yet
-  component:square          right      physics:electrostatics                             conditions          physics:electrostatics:conditions.right                              not checked yet
-  component:square          sides      physics:electrostatics                             conditions          physics:electrostatics:conditions.sides                              not checked yet
+  from                          from port  to                                                           to port             written at                                                                     checked
+  component:square                         project                                                      components          project:components
+  study:potential_distribution             project                                                      studies             project:studies
+  project:definitions.side                 component:square                                             inputs.definitions  component:square:inputs.definitions.side
+  material:vacuum                          component:square:assign.domain                               material            component:square:assign.domain.material
+  project:definitions.bias                 physics:electrostatics:conditions.right                                          physics:electrostatics:conditions.right.value
+  component:square                         study:potential_distribution                                 component           study:potential_distribution:component
+  mesh:uniform                             study:potential_distribution                                 mesh                study:potential_distribution:mesh
+  physics:electrostatics                   study:potential_distribution:steps.potential                 physics             study:potential_distribution:steps.potential.physics
+  mesh:uniform                             study:potential_distribution:axes."mesh:uniform:size"                            study:potential_distribution:axes."mesh:uniform:size"
+  study:potential_distribution             observables:midpoint_potential                               studies             observables:midpoint_potential:studies
+  project:definitions.side                 observables:midpoint_potential:observables.potential_centre  takes.definitions   observables:midpoint_potential:observables.potential_centre.takes.definitions
+  component:square              left       physics:electrostatics                                       conditions          physics:electrostatics:conditions.left                                         not checked yet
+  component:square              right      physics:electrostatics                                       conditions          physics:electrostatics:conditions.right                                        not checked yet
+  component:square              sides      physics:electrostatics                                       conditions          physics:electrostatics:conditions.sides                                        not checked yet
 ```
 
 The wires through a group are marked `not checked yet` where the group's
@@ -510,15 +517,15 @@ flowchart LR
         n16["sides<br/>condition: insulating"]
     end
     n17["uniform<br/>mesh"]
-    subgraph n18box["study:check"]
-        n18["check<br/>study (1 finding)"]
+    subgraph n18box["study:potential_distribution"]
+        n18["potential_distribution<br/>study (1 finding)"]
         n19["potential<br/>step: stationary"]
         n20["numerics<br/>numerics"]
         n21["mesh:uniform:size<br/>axis: numerical convergence"]
     end
-    subgraph n22box["observables:midpoint"]
-        n22["midpoint<br/>observables"]
-        n23["potential_middle<br/>observable: float"]
+    subgraph n22box["observables:midpoint_potential"]
+        n22["midpoint_potential<br/>observables"]
+        n23["potential_centre<br/>observable: float"]
     end
     n5 -->|components| n0
     n18 -->|studies| n0

@@ -2,7 +2,7 @@
 # never installed (docs/contracts/envs.md § 7).
 
 [tool.pytest.ini_options]
-testpaths = ["tests/basic"]   # plain `pytest` runs the basic tier; tools/testrun.py runs each tier (testing.md § 4)
+testpaths = ["tests/basic"]   # tools/testrun.py runs every tier; pytest started any other way is refused (testing.md § 4.1)
 pythonpath = ["."]           # the checkout: femkit and tests/ import from it, with or without `python -m`
 norecursedirs = [".git", ".test-progress", "*.egg-info"]
 addopts = "-ra"

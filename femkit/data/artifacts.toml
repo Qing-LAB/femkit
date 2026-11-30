@@ -26,3 +26,39 @@ opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
 ["mesh/regions"]
 file = "regions.json"
 format = "the region map: each group's elements, its measure in the mesh against the geometry's, and its worst element"
+
+["mesh/elmer"]
+file = "mesh"
+format = "ElmerGrid's mesh, the folder ElmerSolver reads: mesh.nodes, mesh.elements, mesh.boundary, mesh.header, mesh.names and entities.sif, and partitioning.<ranks>/ where the solve runs on several ranks"
+folder = true
+
+["mesh/report"]
+file = "report.json"
+format = "each handed group's regions as the engine names them, its elements there and its measure as the engine holds it"
+
+["solve/status"]
+file = "status.json"
+format = "the run-status record the engine's parser's status writes: the outcome, the exit code, the steps, the residuals, whether each solve converged, the values the engine used and its result norm"
+
+["solve/elmer-vtu"]
+file = "results/case_t0001.vtu"
+format = "Elmer's VTU of a solve on one rank: each node's field values and each cell's GeometryIds"
+
+["form/nodes"]
+file = "nodes.nc"
+format = "the first standard form: a solve's values at its mesh's nodes, each node's coordinates and the groups it lies in, a file of the one store"
+
+# What the one check of a standard form holds a parser's read to (workflow.md § 2.4): its
+# dimension over which each field lies, its coordinates with their units — those a 2-D solve
+# leaves out among them — the coordinate of the groups' names, and the variable saying whether each
+# node lies in each group.
+["form/nodes".form]
+over = "node"
+coordinates = { x = "m", y = "m" }
+optional = { z = "m" }
+groups = "group"
+membership = "in_group"
+
+["observe/values"]
+file = "observables.nc"
+format = "a case's observables, a file of the one store"

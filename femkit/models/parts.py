@@ -140,7 +140,7 @@ def datasets(c: Checking, part: Part) -> dict[str, dict[str, Answer]]:
 
 def called(address: Address) -> str:
     """A part as a sentence names it: `the project file`; any other by its address, as a person
-    names it in a command and `project check` lists it — `` `observables:benchmark` `` — so a
+    names it in a command and `project check` lists it — `` `observables:layer_energies` `` — so a
     kind named in the plural, as an observables part's is, never reads as many (projects.md § 5)."""
     if address.name is None:
         return "the project file"

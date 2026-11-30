@@ -35,6 +35,79 @@ mpi = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its MPI's compiler
 executables = ["python", "mpirun", "ElmerGrid", "ElmerSolver", "ElmerSolver_mpi", "gmsh"]
 modules = ["meshio"]
 
+# Its plan (definitions.md § 4.8): Gmsh's meshing, then ElmerGrid's conversion, then the solve —
+# for a mesh from the geometry, and, with the pass-through, for one the component's script writes.
+[plan.mesh.geometry]
+blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]
+
+[plan.mesh.geometry.recipe]
+size = { status = "exact", setting = "Gmsh's largest element size, Mesh.MeshSizeMax, no size taken from points, curvature or the boundary" }
+order = { status = "exact", setting = "Gmsh's element order, a second-order mesh bent onto the geometry's true surfaces, which ElmerGrid keeps" }
+tolerance = { status = "exact", setting = "the mesh's check and the conversion's check, each group's measure held to the geometry's" }
+sizes = { status = "exact", setting = "a size field starting at each group: its distance from a point, an edge or a face, or a constant size inside a body" }
+growth = { status = "exact", setting = "each size field growing at this rate until it reaches the size, the smallest applying where they meet" }
+quality = { status = "exact", setting = "the mesh's check, against each element's signed inverse condition number" }
+
+[plan.mesh.given]
+blocks = [{ kind = "mesh", filler = "given" }, { kind = "convert", filler = "elmergrid" }]
+
+[plan.mesh.given.recipe]
+size = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
+order = { status = "unsupported", setting = "the script's own mesh, at the order its contract declares" }
+tolerance = { status = "exact", setting = "the mesh's check and the conversion's check, each group's measure held to the geometry's" }
+sizes = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
+growth = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
+quality = { status = "exact", setting = "the mesh's check, against each element's signed inverse condition number" }
+
+[plan.solve]
+kind = "solve"
+
+# Its parser (models.md § 9.1): its read of the VTU runs in postprocess, where meshio reads it.
+[parser]
+path = "elmer/parser.py"
+read = "postprocess"
+
+# How its input is written (models.md §§ 6.1, 9.1), each fact measured 2026-11-28 with Elmer 26.2.
+[inputs]
+units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
+# What every input states, each the handed value an entry spells, by its handle: its line rendered from
+# the value femkit hands, never restated here.
+states = ["mesh", "default:results", "default:names", "default:output_level", "default:echo"]
+forbids = ["Output File", "Restart File", "Post File"]
+writes = { electrostatics = ["solve/elmer-vtu"] }   # beside the run-status record every solve's check writes (stages.toml)
+
+# How each condition kind of femkit's convention (formulations/electrostatics.toml, `defines`)
+# reaches Elmer's input: each parameter's keyword, the sign femkit's value takes there and the unit
+# the keyword takes; a kind with no parameter, an empty row — its Boundary Condition section names
+# its group alone. Every row is measured, on the unit square, eps_r = 1, its left side at 0 V, its
+# top and bottom insulating, the kind on its right side (fixtures/measured.json): Elmer 26.2's
+# `Potential = v` holds phi = v (2026-11-28, again 2026-11-29); its `Surface Charge Density = s`
+# holds n . D = -s, n outward (2026-11-29) — so surface_charge, n . D = -sigma, takes sigma as femkit
+# states it, and normal_flux, n . D = q, takes -q; a section naming an interface alone leaves phi and
+# n . D continuous across it (2026-11-29, two materials in series). A kind with no row — every
+# source, not measured — Elmer cannot take: refused at prep by name.
+[inputs.conditions]
+potential = { value = { keyword = "Potential", sign = 1, unit = "V" } }
+insulating = {}
+surface_charge = { value = { keyword = "Surface Charge Density", sign = 1, unit = "C/m^2" } }
+normal_flux = { value = { keyword = "Surface Charge Density", sign = -1, unit = "C/m^2" } }
+interface = {}
+
+[inputs.sources]
+
+[inputs.defaults]
+results = { value = "results", why = "Elmer writes its default outputs into its mesh folder, the link's target, unless its input names a results folder" }
+output_level = { value = 6, why = "from level 6 up, Elmer's log names a linear solve that stopped at its iteration limit, the marker of a solve that did not converge" }
+names = { value = true, why = "Elmer maps each Body and Boundary Condition section to the mesh's group of its name through mesh.names, whatever their numbers" }
+echo = { value = true, why = "Elmer prints every value it resolved after the solve, which its parser reads as the values it used" }
+direct_method = { value = "MUMPS", why = "the direct solver that runs on one rank and on several" }
+iterative_method = { value = "CG", why = "conjugate gradients, for the symmetric positive system electrostatics gives" }
+preconditioning = { value = "ILU0", why = "the incomplete factorisation Elmer's own examples pair with CG" }
+max_iterations = { value = 500, why = "the iteration limit at which Elmer's linear solve stops, aborting the run, as Elmer does by default" }
+steady_iterations = { value = 1, why = "a stationary step of a linear formulation is solved in one pass: one steady-state iteration" }
+nonlinear_iterations = { value = 1, why = "electrostatics is linear: one nonlinear iteration solves it" }
+steady_tolerance = { value = 1.0e-8, why = "stated so that no default of Elmer's applies unseen; one steady-state iteration is taken whatever it is" }
+
 [[sources]]
 id = "elmer"
 archive = "https://codeload.github.com/ElmerCSC/elmerfem/tar.gz/a19504ac53ec222e3355e182b08f2ff280c2203a"

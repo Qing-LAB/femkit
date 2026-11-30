@@ -44,7 +44,7 @@ SPEC = {"gap": {"type": "float", "units": "m", "declared_unit": "nm", "long_name
                     "function": "doubled", "line": 10, "needs": []},
         "count": {"type": "int", "units": "1", "declared_unit": "1", "long_name": "count", "function": "count",
                   "line": 14, "needs": []}}
-ATTRIBUTES = {"study": "check", "script_sha256": "a" * 64, "definitions_sha256": "b" * 64,
+ATTRIBUTES = {"study": "potential_distribution", "script_sha256": "a" * 64, "definitions_sha256": "b" * 64,
               "environment": "model_prep", "fingerprint": "c" * 64}
 
 

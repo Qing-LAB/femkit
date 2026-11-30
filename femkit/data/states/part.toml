@@ -36,8 +36,8 @@ complete = "up to date"
 # What each state allows (projects.md § 8): a study with no error whose cases `study prep` can
 # make, its prep — the part's `{study}`, which only such a study gives; a key the subject leaves
 # unset is left out, and an action whose operation then lacks a value it requires is no step for it
-# (core.md § 7) — asking the engine that solves it, one of those that can solve the study, which may
-# be left unset (workflow.md § 7). A
+# (core.md § 7) — asking the engine that solves it, one of those that can solve the study, which
+# prep requires (workflow.md § 7). A
 # study waiting for its component's geometry, `unchecked`, is offered it too: prep is what makes
 # that geometry. The person changes a part in their own editor (projects.md § 7).
 [actions]
@@ -45,7 +45,7 @@ unloadable = {}
 errors = {}
 
 [actions.unchecked]
-prep = { describe = "make its cases, geometries and meshes, and the jobs that make them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
+prep = { describe = "make its cases, each stage the engine composes, and the jobs that run them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
 
 [actions.complete]
-prep = { describe = "make its cases, geometries and meshes, and the jobs that make them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
+prep = { describe = "make its cases, each stage the engine composes, and the jobs that run them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }

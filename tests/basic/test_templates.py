@@ -22,14 +22,14 @@ from femkit.projects import checking, door, layout, schemas
 
 REPO = Path(__file__).resolve().parents[2]
 
-TEMPLATES = ("laplace_square", "two_material")
+TEMPLATES = ("laplace_square", "layered_capacitor")
 
 #: What each template's `project check` cannot check before its geometry exists, by the key it is
 #: at: whether the faces its conditions stand on are outer boundaries or interfaces (geometry.md
 #: § 7) — said once, on the study that pairs the physics with the component.
 NOT_CHECKED_YET = {
-    "laplace_square": [("studies/check.toml", "component")],
-    "two_material": [("studies/benchmark.toml", "component")],
+    "laplace_square": [("studies/potential_distribution.toml", "component")],
+    "layered_capacitor": [("studies/potential_distribution.toml", "component")],
 }
 
 
@@ -98,18 +98,18 @@ def test_the_comment_above_each_key_of_every_template_is_its_help():
              "its comment reads 'its permittivity'; its help is \"the material's relative permittivity, in 1\"")]
 
 
-def test_each_template_holds_one_study_naming_no_engine_and_its_observables_part_reads_it():
+def test_each_template_holds_one_study_naming_no_engine_and_each_of_its_observables_parts_reads_it():
     """Fails if a template holds more than one study, or a study naming an engine — one per engine,
-    written twice — or its observables part reads other than that study: a study is the problem's
-    design, the engine chosen when it is solved (ADR 0025 decision 1; projects.md § 7; models.md
-    § 5.1)."""
+    written twice — or holds no observables part, or one reading other than that study: a study is
+    the problem's design, the engine chosen when it is solved (ADR 0025 decision 1; projects.md § 7;
+    models.md § 5.1)."""
     for folder in catalogue.templates(kit.ctx()).values():
         opened = kit.opened(folder)
         studies = [p for p in opened.parts.values() if p.address.kind == "study"]
         (study,) = studies
         assert "engine" not in type(study.data).model_fields
         readers = [p.data.studies for p in opened.parts.values() if p.address.kind == "observables"]
-        assert readers == [[study.address.name]]
+        assert readers and all(read == [study.address.name] for read in readers)
 
 
 #: A contract or the plan, as a text a person reads would cite it: `models.md § 2`, `plan § 4`.

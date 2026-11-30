@@ -38,7 +38,7 @@ def test_the_first_project_new_makes_the_root_and_copies_a_template_whole(root):
     assert outcome.ok() and kit.tree(root / "first") == kit.tree(template) and outcome.copied == sorted(kit.tree(template))
     assert opened(root / "first") == opened(template)
     assert opened(root / "first")[1] == []
-    assert [s.id for s in kit.planned("project.new", name="groups/second", source="two_material")[1].steps] == ["copy"]
+    assert [s.id for s in kit.planned("project.new", name="groups/second", source="layered_capacitor")[1].steps] == ["copy"]
 
 
 def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it_leaves_out(root):
@@ -48,7 +48,7 @@ def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it
     `custom/`; or if its plan and its outcome do not name each file it leaves out, and why — a
     folder femkit or a run writes once, with how many files it holds (projects.md § 7: "What it
     copies"; § 4: the editor's own files)."""
-    kit.apply("project.new", name="source", source="two_material")
+    kit.apply("project.new", name="source", source="layered_capacitor")
     source = root / "source"
     kit.rewrite(source / "components/slab/component.toml", "[inputs]\n", '[inputs]\nfiles = { "data/tip.csv" = "x" }\n')
     theirs = {"components/slab/data/tip.csv": "x,y\n", "custom/solver.sif": "! mine\n", "custom/deep/note.txt": "n\n",
@@ -80,12 +80,12 @@ def test_a_part_kind_the_layout_says_femkit_writes_is_never_copied(definitions, 
     kit.rewrite(definitions / "project" / "layout.toml", 'schema = "models.study"\n',
                 'schema = "models.study"\nwriter = "femkit"\n')
     outcome = kit.apply("project.new", name="first", source="laplace_square")
-    assert outcome.ok() and "studies/check.toml" not in outcome.copied \
+    assert outcome.ok() and "studies/potential_distribution.toml" not in outcome.copied \
         and "physics/electrostatics.toml" in outcome.copied
     assert not (root / "first/studies").exists()
     assert [(i.code, i.subject, i.message) for i in outcome.issues] == [
         ("not-copied", f"studies/{name}.toml", "not copied: femkit writes this file")
-        for name in ("check",)]
+        for name in ("potential_distribution",)]
 
 
 def test_a_source_changed_between_plan_and_apply_is_refused_and_nothing_made(root):
@@ -137,13 +137,13 @@ def test_a_source_that_names_both_a_template_and_a_project_or_neither_is_refused
     projects picks one, or one that is neither is looked for elsewhere, instead of refusing,
     naming it, with nothing to do instead (projects.md § 7: "a name that is both is refused, naming
     both"; § 8: "the door's refusals fill their `next`")."""
-    kit.apply("project.new", name="laplace_square", source="two_material")
+    kit.apply("project.new", name="laplace_square", source="layered_capacitor")
     with kit.refused(UsageError, "ambiguous-source", "laplace_square") as caught:
         kit.planned("project.new", name="first", source="laplace_square")
     assert [a.call.operation for a in caught.value.next][0] == "project.list"
     with kit.refused(UsageError, "no-such-source", "nowhere"):
         kit.planned("project.new", name="first", source="nowhere")
-    kit.apply("project.new", name="first", source="two_material")        # a project alone: copied
+    kit.apply("project.new", name="first", source="layered_capacitor")        # a project alone: copied
     assert kit.tree(root / "first") == kit.tree(root / "laplace_square")
 
 
@@ -153,7 +153,7 @@ def test_a_refusal_writes_a_place_under_home_from_home(root, tmp_path, monkeypat
     home folder otherwise than from `~`, as every path a person reads is written (api.md § 4.4:
     "Paths under the home directory are written from `~`"; projects.md §§ 1, 7)."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    kit.apply("project.new", name="laplace_square", source="two_material")
+    kit.apply("project.new", name="laplace_square", source="layered_capacitor")
 
     def said(kind, code, subject, call) -> str:
         with kit.refused(kind, code, subject) as caught:
@@ -161,14 +161,14 @@ def test_a_refusal_writes_a_place_under_home_from_home(root, tmp_path, monkeypat
         return str(caught.value)
 
     for shown in (said(Refused, "exists", "laplace_square",
-                       lambda: kit.planned("project.new", name="laplace_square", source="two_material")),
+                       lambda: kit.planned("project.new", name="laplace_square", source="layered_capacitor")),
                   said(UsageError, "ambiguous-source", "laplace_square",
                        lambda: kit.planned("project.new", name="first", source="laplace_square")),
                   said(UsageError, "no-such-project", "nowhere", lambda: kit.run("project.check", project="nowhere"))):
         assert "~/projects" in shown and str(tmp_path) not in shown, shown
     (tmp_path / "a-file").write_text("")
     kit.set_root(tmp_path / "a-file")
-    for call in (lambda: kit.run("project.list"), lambda: kit.planned("project.new", name="x", source="two_material")):
+    for call in (lambda: kit.run("project.list"), lambda: kit.planned("project.new", name="x", source="layered_capacitor")):
         shown = said(Refused, "no-root", str(tmp_path / "a-file"), call)
         assert "~/a-file" in shown and str(tmp_path) not in shown, shown
 
@@ -180,14 +180,14 @@ def test_the_projects_are_listed_each_with_its_studies(root):
     with kit.refused(Refused, "no-root", str(root)):
         kit.run("project.list")
     kit.apply("project.new", name="square", source="laplace_square")
-    kit.apply("project.new", name="groups/slab", source="two_material")
+    kit.apply("project.new", name="groups/slab", source="layered_capacitor")
     (root / "groups/slab/studies/sweeps").mkdir()
     (root / "groups/slab/studies/sweeps/later.toml").write_text("schema = 1\n")
     listed = kit.run("project.list")
     assert listed.root == str(root)
     assert [(p.name, p.path, p.studies) for p in listed.projects] == [
-        ("groups/slab", str(root / "groups/slab"), ["benchmark", "sweeps/later"]),
-        ("square", str(root / "square"), ["check"])]
+        ("groups/slab", str(root / "groups/slab"), ["potential_distribution", "sweeps/later"]),
+        ("square", str(root / "square"), ["potential_distribution"])]
 
 
 def test_the_parts_named_beside_each_project_are_of_the_kind_the_layout_lists(definitions, root):

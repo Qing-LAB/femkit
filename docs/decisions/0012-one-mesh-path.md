@@ -15,7 +15,12 @@ mesh both engines solve amended by
 [ADR 0020](0020-each-engine-its-own-stages.md): each engine meshes its own
 copy, by the same path; the study's mesher binding withdrawn by
 [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1): the
-mesh recipe names its mesher, never the study
+mesh recipe names its mesher, never the study; and that mesher withdrawn
+from the recipe by [ADR 0027](0027-the-translation.md) (decision 1): the
+recipe names no mesher, and each engine's plan realises the mesh its own
+way — Gmsh's meshing then ElmerGrid's conversion for Elmer, Netgen for
+NGSolve — so decision 1's one path is Elmer's plan, and decision 2's
+hand-over a conversion block a plan composes
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) owns the rules

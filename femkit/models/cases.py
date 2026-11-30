@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import types
 import typing
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Iterable, Literal, Union
@@ -417,11 +417,14 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
 
 @dataclass(frozen=True)
 class MadeCase:
-    """One case a study makes: its ID, its point as the study writes it, and the case."""
+    """One case a study makes: its ID, its point as the study writes it, the case, and every real
+    definition's value at its point, in SI exactly — what an observable taking a definition is
+    handed (models.md § 5.2), never a part of the case."""
 
     id: str
     point: dict[str, Any]
     case: Case
+    definitions: dict[str, Quantity] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -509,7 +512,7 @@ def made(c: Checking, study: Part, valued: list[Valued]) -> tuple[list[MadeCase]
         except Waits as exc:
             waiting.append(replace(v, applied=replace(v.applied, waits=frozenset(exc.names))))
             continue
-        found.setdefault(case_id(case), MadeCase(case_id(case), v.point, case))
+        found.setdefault(case_id(case), MadeCase(case_id(case), v.point, case, dict(v.applied.definitions)))
     return list(found.values()), waiting
 
 

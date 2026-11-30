@@ -27,11 +27,18 @@ femkit runs from its checkout and is never installed.
 root inside that environment, through the runner:
 
 ```bash
-python tools/testrun.py run basic
+python tools/testrun.py run basic                           # the basic tier, over the cores
+python tools/testrun.py run tests/basic/test_x.py::test_y   # one file or one test
+python tools/testrun.py run tests/basic -- -k words         # pytest's own options after `--`
+python tools/testrun.py status --fails                      # what the run supports saying
 ```
 
-What earns a test, and how the runner reports, is
-[`testing.md`](docs/contracts/testing.md).
+The suite runs only through the runner: `pytest` started any other way is
+refused, and says which runner command does what it was asked. Every run's
+log is kept under `.test-progress/`. The discipline of running tests — the
+run that fits the moment, results read from the log, one run at a time per
+checkout — is [`testing.md`](docs/contracts/testing.md) § 4; what earns a
+test is § 3.
 
 ## Reporting a problem
 

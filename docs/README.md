@@ -160,8 +160,8 @@ Moving or merging a document is a review, not a file move:
   files — one folder, `FEMKIT_HOME` — and every command for environments, the
   machine record and the web page, its theme yours to choose.
 - [`manual/2-start-a-project.md`](manual/2-start-a-project.md) — the projects
-  root, the demos in it, the templates, project names, and a copy of one of
-  your projects.
+  root, the demos in it, the templates, project names, a copy of one of your
+  projects, and renaming, removing to the trash and downloading a project.
 - [`manual/3-write-each-part.md`](manual/3-write-each-part.md) — each part of
   a project, a whole example and a mistake for each: the project file, a
   material, a component, the physics, a mesh recipe, observables, a study.
@@ -176,10 +176,12 @@ Moving or merging a document is a review, not a file move:
   value, a table, a formula — refractive index or permittivity, data that
   varies under a static study, the library and `GLOBAL/`, and importing from
   refractiveindex.info.
-- [`manual/7-geometries-and-meshes.md`](manual/7-geometries-and-meshes.md) —
-  the stages each case needs before it is solved, `study prep` and `study
-  flow`, each study's own copies for the engine chosen, and the job that
-  makes them.
+- [`manual/7-run-a-study.md`](manual/7-run-a-study.md) —
+  running a study: the stages each case needs in the engine chosen — its
+  geometry, mesh, solve and observables — `study prep` and `study flow`,
+  each solve's input with where each value comes from, the three jobs that
+  run them, a solve that failed or did not converge, `result show` and
+  `case show`.
 
 ### Contracts
 
@@ -212,41 +214,51 @@ Moving or merging a document is a review, not a file move:
   contract, the mesh recipe as an engine-neutral description naming no
   mesher, the six places, the mesh's check, and each engine's plan for the
   mesh — its meshers and conversions, the report of each group's regions —
-  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured; built but
-  the recipe without its mesher, a built geometry read by `project check`,
-  each group's place written by the geometry's check, the engines' plans,
-  the converters, Netgen's meshing and importing (plan § 4, T).
+  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured; built with
+  Elmer's plan — Gmsh's meshing, ElmerGrid's conversion cut in place for
+  the solve's ranks, its report — and each group's place written by the
+  geometry's check; a built geometry read by `project check`, a group's
+  extent, NGSolve's plan — Netgen's meshing and its reader of a
+  component's own mesh — and importing not yet (plan § 4, T).
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
   solved, matched against that engine's declared and proven abilities —
   proven for accuracy on easy exact benchmarks, never a convergence rate —
   decided on, customized and prepared, its input writer handed each value in
   the engine's units with its origin, and its observables computed after
-  each case's solve by the person's script, kept in the one store; the
-  parts, their checks — a study's `[solve]`, the engines that can solve it,
-  the observables part among them — the cases, the graph and the one store
-  built, the rest not yet (T, M8, M9).
+  each case's solve by the person's script, kept in the one store; built:
+  the parts, their checks — a study's `[solve]`, the engines that can solve
+  it, the observables part among them — the cases, the graph, the one
+  store, and for Elmer the engine's parser — its input written, rendered
+  with each value's origin above its line and checked, its run-status
+  record, its read — the observe stage and `result show`; a value varying
+  in space, the match, its decisions and proof, NGSolve's parser, `result
+  compare`, customizations and analyses not yet (T, M8, M9).
 - [`contracts/workflow.md`](contracts/workflow.md) — the line between a
   study's structure, the flowchart, and its translation; the building
   blocks, declared as data, composed into a case's stages by the chosen
   engine's plan, each in an environment of its own; a study's workflow
   graph; a stage's identity, state, folder writing and its study's
   three jobs; one prep step from a project to what its jobs run, writing
-  every stage at once, each job ending with its next step; built for the
-  geometry and mesh stages — `study prep`, `study flow`, `case
-  list`, the definitions, a change's impact and `project save`; no stage
-  before an engine is chosen, the engines' plans, `project check` reading a
-  built geometry, the convert, solve, translate and observe stages and
-  `case show`, not yet (plan § 4, T).
+  every stage at once, each job ending with its next step; built for
+  Elmer's plan — the geometry, mesh, convert, solve, read and observe
+  stages, the three jobs, `study prep` and `study flow` with `--engine`
+  required, `case list`, `case show`, the definitions, a change's impact
+  and `project save`; the translate stages, the held-back stages and
+  their record, NGSolve's plan and `project check` reading a built
+  geometry not yet (plan § 4, T).
 - [`contracts/jobs.md`](contracts/jobs.md) — machine records and the probe;
   calculation folders, run scripts, runs, the jobs launched from a machine
-  and the monitor; built for a machine without a scheduler, a scheduler's
-  submission not yet (plan § 4, M4), nor a launch taking the members whose
-  inputs finished, a launch folder launched again, `--from`, a share placed
-  by its fixed name or read through another run, a request's `before` and
-  each job's next step (T).
+  and the monitor; built for a machine without a scheduler, with what the
+  translation adds — each program's entry, a launch taking the members
+  whose inputs finished, a launch folder launched again, `--from`, a share
+  placed by its fixed name or read through another run, a request's
+  `before`, each job's next step; a scheduler's submission (plan § 4, M4),
+  a prepared case's request and the monitor reading an engine's progress
+  (T) not yet.
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
-  earns a test, and the runner.
+  earns a test, and the runner: the one way the suite runs, and every run's
+  log kept.
 
 ### Reference (generated)
 
@@ -321,7 +333,9 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0015-the-persons-files.md`](decisions/0015-the-persons-files.md)
   — femkit changes no file the person wrote; one set of templates starts
   them; amended by 0028: a demo, femkit's, replaced only through a plan
-  naming what it removes, on the person's yes.
+  naming what it removes, on the person's yes; widened by 0031: a file
+  uploaded into a folder the person picks, and a project moved whole on
+  their command.
 - [`decisions/0016-every-step-runs-from-a-run-folder.md`](decisions/0016-every-step-runs-from-a-run-folder.md)
   — every step runs from a run folder by one machinery, the earlier tool's:
   judged by its check, made once per content, a case's geometry and mesh a sequence,
@@ -430,6 +444,12 @@ Moving or merging a document is a review, not a file move:
   pytest-playwright, by its own pip, and a step putting chromium inside the
   prefix, taken only with `--with-dev-tools`; doctor's `opt-in:` row; a
   browser test skipping, naming the command.
+- [`decisions/0031-managing-projects.md`](decisions/0031-managing-projects.md)
+  — managing projects from the page and the command line: a breadcrumb back
+  to the projects list; `project rename`; `project remove`, to the trash,
+  never deleted; copy from a card; `project archive`, a zip of the project,
+  with its runs when asked; `project upload`, one file into a folder the
+  person picks, a file replaced only on their confirmation; widens 0015.
 
 ### Plan
 

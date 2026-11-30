@@ -133,7 +133,7 @@ def stored(path: Path, schema: int = 2, **variables) -> Path:
             v[:] = array
             v.units = "m"
         ds.setncattr("schema", schema)
-        ds.setncattr("study", "check")
+        ds.setncattr("study", "potential_distribution")
     return path
 
 
@@ -146,7 +146,7 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
     file = stored(tmp_path / "values.nc", gap=[1e-8, 2e-8], layers=[2, 5], amplitude=[1 + 0.5j, -1j])
     held = persist.read_record(file, Stored)
     assert held.reads, held.problem
-    assert held.value.attributes.study == "check"
+    assert held.value.attributes.study == "potential_distribution"
     assert {n: v.values for n, v in held.value.variables.items()} == {
         "gap": [1e-8, 2e-8], "layers": [2, 5], "amplitude": [1 + 0.5j, -1j]}
     assert type(held.value.variables["layers"].values[0]) is int

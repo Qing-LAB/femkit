@@ -31,8 +31,8 @@ LETTERS = ", ".join(f"`{letter}`" for letter in list(MEMORY_LETTERS)[:-1]) + f" 
 _STEP = r"[A-Za-z0-9_+=,.-]+"
 #: A file of the calculation folder or of a run, by its path from it: never leaving it.
 FILE = re.compile(rf"{_STEP}(?:/{_STEP})*")
-#: A program of femkit's, by its name in femkit's programs' folder.
-PROGRAM = re.compile(_STEP)
+#: A program of femkit's, by its path in its one registry of programs (workflow.md § 2.1).
+PROGRAM = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: Another calculation folder, by its path from this one: it may step up, `../geometry/3f2a…`.
 FOLDER = re.compile(rf"{_STEP}(?:/{_STEP})*")
 #: A job's name, as a scheduler shows it.
@@ -138,9 +138,16 @@ class Share(Model):
     """A file another calculation folder made, read where it was made (jobs.md § 2)."""
 
     folder: Folder = Field(description="the calculation folder that made it, by its path from this one")
-    file: File = Field(description="the file, one of that folder's outputs: read in its newest run, which must be "
-                                   "finished, by its path from the run, checked by its SHA-256 at launch; a command "
-                                   "or a check names it `{share:FILE}`")
+    file: File = Field(description="the file, one of that folder's outputs — a folder's, shared file by file — read in "
+                                   "its newest run, which must be finished, by its path from the run, checked by its "
+                                   "SHA-256 at launch; a command or a check names it `{share:FILE}`")
+    placed: bool = Field(default=False, description="its program reads it by a fixed name: a link of its file's name "
+                                                    "in the run, made by `job launch`", json_schema_extra={
+                                                        "doc": "jobs.md § 2"})
+    through: list[Folder] = Field(default_factory=list, description="the folders whose runs lead to it, by their "
+                                  "paths from this one: read in the run of its folder the run read of the first names "
+                                  "in its record of what it shared, and on through each — never its folder's newest",
+                                  json_schema_extra={"doc": "jobs.md § 2"})
 
 
 def _arguments(words: list[str] | None) -> list[str] | None:
@@ -170,6 +177,10 @@ class JobRequest(Model):
     outputs: list[File] = Field(default_factory=list, description="what the command promises to leave: once its "
                                                                   "check passed, each recorded with its SHA-256 and "
                                                                   "made read-only")
+    before: list[str] | None = Field(default=None, min_length=1,
+                                     description="what runs before the command, in the same environment and run, "
+                                                 "word by word: where it does not exit 0, the command is not run — a "
+                                                 "solve's names check", json_schema_extra={"doc": "jobs.md § 2"})
     check: list[str] | None = Field(default=None, min_length=1,
                                     description="the contract's check of what the command left, word by word: run "
                                                 "after it, in the same environment and run, it exits 0 when it "
@@ -184,7 +195,7 @@ class JobRequest(Model):
                                                       "their paths from its launch folder: each launched in turn, "
                                                       "inside one job")
 
-    _command = field_validator("command", "check")(_arguments)
+    _command = field_validator("command", "before", "check")(_arguments)
 
     @model_validator(mode="after")
     def _one_shape(self, info: ValidationInfo) -> "JobRequest":
@@ -195,7 +206,8 @@ class JobRequest(Model):
                                             "not both"))
         if walks:
             problems += [((key,), f"a launch folder runs its {walks[0]}' own scripts and states no `{key}`")
-                         for key in ("environment", "command", "inputs", "programs", "outputs", "check", "shares")
+                         for key in ("environment", "command", "inputs", "programs", "outputs", "before", "check",
+                                     "shares")
                          if getattr(self, key)]
             if self.one_process:
                 problems.append((("one_process",), "a launch folder runs no process of its own"))
@@ -218,7 +230,8 @@ class JobRequest(Model):
         there: the shares are named one each among themselves alone, and a stage may share a file
         and write one of the same name (jobs.md § 2)."""
         problems: list[tuple[tuple, str]] = []
-        for group in ((("inputs", self.inputs), ("programs", self.programs), ("outputs", self.outputs)),
+        for group in ((("inputs", self.inputs), ("programs", [PurePosixPath(p).name for p in self.programs]),
+                       ("outputs", self.outputs), ("placed", [s.file for s in self.shares if s.placed])),
                       (("shares", [s.file for s in self.shares]),)):
             named: dict[str, str] = {}
             for key, values in group:
@@ -238,7 +251,7 @@ class JobRequest(Model):
         """Each `{share:FILE}` names a file the request shares; `{share}` names one."""
         shared = {s.file for s in self.shares}
         problems: list[tuple[tuple, str]] = []
-        for key in ("command", "check"):
+        for key in ("command", "before", "check"):
             for i, word in enumerate(getattr(self, key) or []):
                 for p in parsed(word):
                     if p.name == SHARE and p.argument not in shared:

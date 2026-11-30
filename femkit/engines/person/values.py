@@ -9,7 +9,13 @@ declared over named dimensions, an xarray DataArray of its type over exactly tho
 coordinate for each, every value finite. Never its physical dimension: that is the person's promise,
 written as its unit. What does not hold is `Failed`, with the line of the person's file and why.
 
-**The writer** (`write`) keeps every declared output femkit keeps as netCDF, through xarray, inside
+**The check of a standard form** (`formed`) holds a dataset a parser's read or a translator returns
+to the form's declaration in `artifacts.toml` (workflow.md § 2.4): its dimension, its coordinates
+with their units — an optional one where present — the coordinate of the groups' names, the
+membership over the dimension and the groups, and each other variable over the dimension with its
+`units`, every value finite.
+
+**The writer** (`write`, and `write_dataset` for a standard form) keeps every declared output femkit keeps as netCDF, through xarray, inside
 the environment that computed it (models.md § 3, "One store"): each variable its values in SI, its
 `units` — their SI unit — its `declared_unit`, its `long_name` and its `declared_type`, over its
 named dimensions, each coordinate its `units`; the file its `schema` and its provenance as global
@@ -126,4 +132,46 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
     part = path + ".part"
     dataset.to_netcdf(part, engine="netcdf4", auto_complex=True,           # one thread: the writer's own process
                       encoding={name: {"_FillValue": None} for name in [*data, *dataset.coords]})
+    os.replace(part, path)
+
+
+def formed(dataset: Any, form: Mapping[str, Any]) -> str | None:
+    """Why ``dataset`` is not of the standard form ``form`` declares, or None (workflow.md § 2.4)."""
+    import numpy
+    import xarray
+    if not isinstance(dataset, xarray.Dataset):
+        return f"returned {_said(dataset)}, of type {type(dataset).__name__}: an xarray Dataset"
+    over, groups, member = form["over"], form["groups"], form["membership"]
+    for name, unit in {**form["coordinates"], **{k: v for k, v in form.get("optional", {}).items()
+                                                  if k in dataset.variables}}.items():
+        if name not in dataset.variables:
+            return f"it holds no coordinate `{name}`"
+        if dataset[name].dims != (over,) or dataset[name].attrs.get("units") != unit:
+            return f"`{name}` is not over `{over}` in {unit}"
+    if groups not in dataset.variables or dataset[groups].dims != (groups,):
+        return f"it holds no coordinate `{groups}` of the groups' names"
+    if member not in dataset.variables or set(dataset[member].dims) != {over, groups}:
+        return f"it holds no `{member}` over `{over}` and `{groups}`"
+    known = {*form["coordinates"], *form.get("optional", {}), groups, member}
+    fields = [v for v in dataset.data_vars if v not in known]
+    if not fields:
+        return "it holds no field"
+    for name in fields:
+        held = dataset[name]
+        if held.dims != (over,) or "units" not in held.attrs:
+            return f"the field `{name}` is not over `{over}` with its units"
+        if not numpy.all(numpy.isfinite(numpy.asarray(held.values))):
+            return f"the field `{name}` holds a value that is no finite number"
+    return None
+
+
+def write_dataset(path: str, dataset: Any, attributes: Mapping[str, Any]) -> None:
+    """A standard form's file of the one store, written whole, through xarray: ``dataset`` with
+    ``attributes``, its provenance, as the file's own; no time."""
+    held = dataset.copy()
+    held.attrs = {**held.attrs, **dict(attributes)}
+    part = path + ".part"
+    held.to_netcdf(part, engine="netcdf4", encoding={name: {"_FillValue": None}
+                                                     for name in [*held.data_vars, *held.coords]
+                                                     if held[name].dtype.kind != "O"})
     os.replace(part, path)

@@ -56,7 +56,7 @@ def test_the_door_reads_one_parts_file_on_its_own(laplace):
     shape = layout.read_once(kit.ctx())
     alone, file = Project(laplace.parent, laplace.name), Address(shape.project_kind, None)
     declare(laplace)
-    (laplace / "studies" / "check.toml").write_text("schema = [\n")
+    (laplace / "studies" / "potential_distribution.toml").write_text("schema = [\n")
     assert door.read_alone(alone, shape, file) == (laplace / "project.toml").read_text()
     assert "meshio" in project.declared(kit.ctx()).packages
     (laplace / "project.toml").unlink()
@@ -81,7 +81,7 @@ def test_a_package_a_project_adds_is_delivered_into_postprocess_as_it_stands(lap
     kit.installed("postprocess", outcomes=[])
     assert _steps() == {}                                                  # ready, and nothing lacking
     declare(laplace)
-    other = kit.copy_template(laplace.parent, "two_material", "slab")
+    other = kit.copy_template(laplace.parent, "layered_capacitor", "slab")
     declare(other, '\n[postprocess]\npackages = ["pint", "meshio"]\n')
     assert {name: facts(kit.ctx(), name).install_fingerprint for name in alone} == alone
     assert observe(kit.ctx(), "postprocess")[1].value == "ready"
@@ -119,9 +119,9 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
     registry.operations()
     kit.installed("postprocess", outcomes=[])
     declare(laplace, '\n[postprocess]\npackages = ["mesh io"]\n')
-    other = kit.copy_template(laplace.parent, "two_material", "slab")
+    other = kit.copy_template(laplace.parent, "layered_capacitor", "slab")
     (other / "project.toml").write_text("description = \"unclosed\n")
-    third = kit.copy_template(laplace.parent, "two_material", "third")
+    third = kit.copy_template(laplace.parent, "layered_capacitor", "third")
     declare(third, '\nnot_a_key_of_the_project_file = 1\n[postprocess]\npackages = ["pint"]\n')
     assert observe(kit.ctx(), "postprocess")[1].value == "ready"
     plan = kit.planned("env.install", names=["postprocess"])[1]

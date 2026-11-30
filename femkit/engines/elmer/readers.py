@@ -68,7 +68,7 @@ def solver_log(output: Output) -> dict:
         errors.append(error)
         by_solver[f"norm_{match.group('solver')}"] = norm
     if not norms:
-        raise ValueError(f"{log.name} holds no Norm / RefNorm line")
+        raise ValueError(f"{name} holds no Norm / RefNorm line")
     quantities: dict = {"norms": norms, "reference_error": max(errors), **by_solver,
                         "mmg_runs": len(_MMG.findall(text)), "parmmg_runs": len(_PARMMG.findall(text)),
                         "adaptive_converged": len(_ADAPTIVE_CONVERGED.findall(text)),

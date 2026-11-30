@@ -8,21 +8,21 @@
 [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md),
 [ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)).
 Built in `femkit/geometry/`: the contract's schema and its check (§ 3), the
-templates' scripts written to the hand-over (§ 2), the recipe's schema and
-its check (§ 6), the places of § 7 as data, read before the geometry exists,
-and read from a built geometry's `groups.json`; in `femkit/engines/`: the
-geometry stage's check, Gmsh's meshing, the mesh's check and their documents
-(§§ 3–7), the script's mesh and its pass-through (§ 3), and ElmerGrid's and
-NGSolve's reading of Gmsh's mesh as data and programs of the hand-over this
-contract withdraws (§ 8); the recipe's second shape, with a `mesher` this
-contract withdraws (§ 6). Not built (plan § 4, T): the recipe naming no
-mesher (§ 6); `project check` reading a built geometry (§ 7), and the
-extent and each group's place `groups.json` records; each engine's plan
-for the mesh, its meshes keyed by it, the converters, the report the block
-that makes the engine's mesh writes, Elmer's partitioned mesh, NGSolve's
-reading of a component's own mesh by Netgen's reader, Netgen's meshing
-(§ 8), as [ADR 0027](../decisions/0027-the-translation.md) decides them;
-and, after it, importing (§ 9)
+templates' scripts written to the script's hand-over (§ 2), the recipe's
+schema and its check, the recipe naming no mesher — a file writing `mesher`
+told so at that key (§ 6) — the places of § 7 as data, read before the
+geometry exists, and read from a built geometry's `groups.json`, and the
+groups a conversion hands; in `femkit/engines/`: the geometry stage's
+check — each group's place written into `groups.json` by the one place
+rule — Gmsh's meshing, the mesh's check and their documents (§§ 3–7), the
+script's mesh and its pass-through (§ 3), and Elmer's plan for the mesh:
+its meshes keyed by the engine, ElmerGrid's conversion, the report it
+writes and Elmer's mesh cut in place for the solve's ranks (§ 8). Not
+built (plan § 4, T): `project check` reading a built geometry, and the
+extent `groups.json` records (§ 7); NGSolve's plan — Netgen's meshing and
+its reading of a component's own mesh by Netgen's reader (§ 8) — as
+[ADR 0027](../decisions/0027-the-translation.md) decides them; and, after
+it, importing (§ 9)
 **Authority:** what a component is; the geometry script and the contract that
 wraps it; the mesh's check; mesh recipes, the mesh's engine-neutral
 description; the kinds of geometry pieces and their coverage; how each
@@ -107,7 +107,7 @@ contract then declares (§ 3) and every engine's plan starts from.
   ([`definitions.md`](definitions.md) § 4.1).
 - **Where a script starts.** A new component starts from one in femkit's
   project templates ([`projects.md`](projects.md) § 7) — the Laplace square's
-  rectangle, the two-material slab's layers — each run by a test, so none
+  rectangle, the layered capacitor's two layers — each run by a test, so none
   goes stale. A geometry chapter of the manual, with worked examples each run
   by a test — naming faces again after a split, a finer size near a point, a
   structured layer by extrusion, a transfinite block, a rounded tip, a STEP
@@ -243,9 +243,21 @@ reads the region map and the recipe, and refuses the mesh, naming the group,
 for a group missing from it or empty, or measured unlike the geometry beyond
 the recipe's tolerance; and for an element below the recipe's `quality`, or
 inverted when it states none; and where its stage makes the engine's mesh
-and writes its report (§ 8), it holds the report to the region map, as a
-conversion's check does. What a recipe's value may be is the recipe's check's (§ 6), before
+and writes its report (§ 8), it holds the report to the region map by the
+one check of a report (below), as a conversion's check does. What a recipe's value may be is the recipe's check's (§ 6), before
 anything runs.
+
+**Holding a report to its region map is one check**, `stages/report.py`'s
+`held`, a module of femkit's stage programs that both run with — the
+mesh's check where its mesher makes the engine's mesh, and a converter's
+check: every handed group in the report, with at least one region and one
+element, and its measure there within the recipe's `tolerance`, relative,
+of the region map's `measure` — its refusal naming each group that is not.
+A converter names its check program by its path in `programs.toml`
+([`workflow.md`](workflow.md) § 2.1) — `stages/check_report.py`, the
+converter's check every converter femkit ships names, which holds the
+report by that one check and records the engine's mesh and the report as
+its stage's outputs.
 
 - **A measure is integrated over each element's own shape** — its Jacobian at
   Gauss points — never read from a mesher's per-element size: measured
@@ -363,8 +375,8 @@ boundary from an interface has one home, applied once, by the check. femkit
 reads the place from `groups.json` (`femkit/geometry/steps.py`,
 `places_of`) and never applies the rule again, and an observe stage, which
 shares `groups.json`, hands it as data ([`models.md`](models.md) § 5.2);
-the extent and the place not built (plan § 4, T). Measured 2026-11-25 on Gmsh
-4.15.2's adjacencies: the two-material slab's `middle` touches both its bodies
+the extent not built yet (plan § 4, T). Measured 2026-11-25 on Gmsh
+4.15.2's adjacencies: the layered capacitor's `middle` touches both its bodies
 (an interface), the square's sides one (outer boundaries), and a segment cut
 into a square touches none and is listed as embedded in it.
 
@@ -455,13 +467,15 @@ whose places, as far as the group's dimension tells (§ 7), is one it names
 (`femkit/geometry/steps.py`, `handed`), as the `handed` document; its
 program reads the mesh and that document, converts the engine's mesh from
 the handed groups alone where its engine needs one, and writes the report.
-Its check finds each handed group's name in the engine's mesh, holds the
-report to it — each group's regions there, its measure within the recipe's
-tolerance of `regions.json`'s, the region map of the mesh it converts,
-which its stage shares, the recipe given it as its document
-([`workflow.md`](workflow.md) § 5) — failing, naming each that is not, and
-records the mesh's files it writes and the report in `outputs.json`, as
-every check records its stage's outputs ([`jobs.md`](jobs.md) § 2). The
+Its check — its converter's `check`, by its path, `stages/check_report.py`
+for both converters femkit ships — holds the report, which its program
+wrote from the engine's mesh, by the one check of a report (§ 5) — each
+group's regions there, its measure within the recipe's tolerance of
+`regions.json`'s, the region map of the mesh it converts, which its stage
+shares, the recipe given it as its document ([`workflow.md`](workflow.md)
+§ 5) — failing, naming each that is not, and records the mesh's files it
+writes and the report in `outputs.json`, as every check records its
+stage's outputs ([`jobs.md`](jobs.md) § 2). The
 report is the one home of a group's regions in an engine's mesh, which
 nothing copies: the solve shares it, and its names check holds the group
 names its input uses to the names it lists before the engine starts
@@ -569,7 +583,7 @@ several ranks reads a mesh ElmerGrid partitioned, cut in place (below).
   between two bodies twice, 14 faces for Gmsh's 12 — so no position matches,
   while every one of Gmsh's pieces matched exactly one of Netgen's distinct
   pieces by centre and measure within 1e-9, in every dimension: the
-  two-material slab (2 faces, 7 edges, 6 points) and two boxes fragmented with
+  layered capacitor's slab (2 faces, 7 edges, 6 points) and two boxes fragmented with
   a sphere (3 bodies, 12 faces, 23 edges, 14 points). A piece that matches none,
   or more than one, is refused, naming it. The two engines solve different
   meshes of one geometry, each held to the exact answer and their results

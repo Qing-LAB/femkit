@@ -388,6 +388,22 @@ class Units:
                             f"of dimension {_show(one.dimension)}")
         return quantity.value / one.value
 
+    def in_base(self, quantity: Quantity, base: Mapping[str, str]) -> Fraction:
+        """The quantity's value in the base units ``base`` names for each base dimension — an
+        engine's declared units (framework.md § 5; models.md § 9.1) — exactly: the one function every
+        value an engine's parser's write is handed is converted by. Refused where ``base`` names no
+        unit for a dimension the quantity has, or one of another dimension."""
+        value = quantity.value
+        for name, power in quantity.dimension:
+            if name not in base:
+                raise UnitError(f"the engine declares no unit of {name}, and a value of dimension "
+                                f"{_show(quantity.dimension)} is handed it")
+            one = self.unit(base[name])
+            if one.dimension != ((name, 1),):
+                raise UnitError(f"{base[name]!r} is no unit of {name}")
+            value /= one.value ** power
+        return value
+
     def measure(self, written: Any, names: Mapping[str, Quantity] | None = None) -> Any:
         """A value written in the one quantity form, exactly (core.md § 11): `{value, unit}`, its
         number times one of its unit — each of its numbers, for a range, as a

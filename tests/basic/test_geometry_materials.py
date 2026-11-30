@@ -253,7 +253,7 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
     projects.md § 6: "nothing for one using a parameter that does not resolve, whose own finding
     says why")."""
     kit.rewrite(slab / "project.toml", *DEF)
-    (slab / MESH).write_text('schema = 2\nmesher = "gmsh"\nsize = "length"\norder = 2\ntolerance = {value = 1, unit = "m"}\n'
+    (slab / MESH).write_text('schema = 2\nsize = "length"\norder = 2\ntolerance = {value = 1, unit = "m"}\n'
                              'quality = 1.5\n[sizes]\nmiddle = 0.05\nleft = {value = 0.05, unit = "furlong"}\n'
                              'right = "broken"\nsides = "interface"\n')
     assert checked(slab) == [
@@ -262,7 +262,7 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
         ("wrong-dimension", MESH, "tolerance", None, ()),
         ("growth-required", MESH, "growth", None, ()),
         ("out-of-range", MESH, "quality", None, ())]
-    (slab / MESH).write_text('schema = 2\nmesher = "gmsh"\nsize = {value = 2, unit = "V"}\norder = 1\ntolerance = 1e-3\ngrowth = 0\n'
+    (slab / MESH).write_text('schema = 2\nsize = {value = 2, unit = "V"}\norder = 1\ntolerance = 1e-3\ngrowth = 0\n'
                              'quality = 1\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     assert checked(slab) == [("wrong-dimension", MESH, "size", None, ()),
                              ("out-of-range", MESH, "growth", None, ())]
@@ -273,12 +273,12 @@ def test_a_recipes_sizes_and_tolerance_out_of_their_range_are_findings_at_their_
     """Fails if a recipe's size or a size on a group not above 0, or a tolerance below 0, passes
     `project check` — to fail only once the mesh step runs — or is a finding at another key
     (geometry.md § 6: each rule of a recipe's values is the recipe's check's)."""
-    (slab / MESH).write_text('schema = 2\nmesher = "gmsh"\nsize = {value = 0, unit = "m"}\norder = 1\ntolerance = -1\ngrowth = 0.5\n'
+    (slab / MESH).write_text('schema = 2\nsize = {value = 0, unit = "m"}\norder = 1\ntolerance = -1\ngrowth = 0.5\n'
                              '[sizes]\nleft = {value = -0.02, unit = "m"}\nright = {value = 0.02, unit = "m"}\n')
     assert checked(slab) == [("out-of-range", MESH, "size", None, ()),
                              ("out-of-range", MESH, "sizes.left", None, ()),
                              ("out-of-range", MESH, "tolerance", None, ())]
-    (slab / MESH).write_text('schema = 2\nmesher = "gmsh"\nsize = {value = 0.1, unit = "m"}\norder = 1\ntolerance = 0\n')
+    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\ntolerance = 0\n')
     assert checked(slab) == []
 
 
@@ -338,15 +338,18 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, mesh: bool = Tr
     the modules beside it copied in — on the python running the tests, since it imports the
     standard library alone (framework.md § 1): its result, its verdict and its outputs' record."""
     import json
+    import shutil
     import subprocess
     import sys
     from femkit.engines.stages import documents
-    programs = kit.files().programs_folder
+    from femkit.jobs import prepare
+    for name, source in prepare.sources(kit.ctx(), ["stages/check_mesh.py"]).items():   # as `job prepare` copies it
+        shutil.copyfile(source, work / name)
     (work / "recipe.json").write_text(json.dumps(documents.make("recipe", **recipe)))
     (work / "regions.json").write_text(json.dumps({"schema": 1, **regions}))
     if mesh:
         (work / "mesh.msh").write_bytes(b"the mesher's mesh, which the check records and never reads\n")
-    result = subprocess.run([sys.executable, kit.program(programs() / "check_mesh.py", work), "recipe.json",
+    result = subprocess.run([sys.executable, "check_mesh.py", "recipe.json",
                              "regions.json", "checked.json", "outputs.json", "mesh.msh"],
                             cwd=work, capture_output=True, text=True)
     outputs = work / "outputs.json"
@@ -361,7 +364,7 @@ def test_the_mesh_check_passes_a_mesh_like_its_geometry_and_records_its_outputs(
     jobs.md § 2)."""
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
     assert result.returncode == 0, result.stderr
-    assert verdict == {"schema": 1, "passed": True, "reason": None}
+    assert verdict == {"schema": 2, "passed": True, "reason": None, "warnings": []}
     assert outputs == {"schema": 1, "files": {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest()
                                               for f in ("regions.json", "mesh.msh")}}
 
@@ -388,7 +391,7 @@ def test_the_mesh_check_refuses_a_mesh_unlike_its_geometry_naming_the_group(tmp_
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups}, RECIPE | recipe)
     assert result.returncode == 1 and result.stderr.splitlines()[-1] == said
-    assert verdict == {"schema": 1, "passed": False, "reason": said} and outputs is None
+    assert verdict == {"schema": 2, "passed": False, "reason": said, "warnings": []} and outputs is None
 
 
 def test_the_mesh_check_refuses_a_mesh_that_is_not_there_or_a_region_map_not_of_its_shape(tmp_path):
@@ -436,7 +439,7 @@ def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
     written may lack them, a finding of `project check`")."""
     for line in ('convention = "real"\n', 'range = "all"\n'):
         kit.rewrite(slab / HIGH, line, "")
-    kit.rewrite(slab / HIGH, 'source = "the two-material', '# source = "the two-material')
+    kit.rewrite(slab / HIGH, 'source = "the layered capacitor', '# source = "the layered capacitor')
     assert checked(slab) == [
         *[("not-stated", HIGH, f"properties.relative_permittivity.benchmark.{key}", None, ())
           for key in ("convention", "source", "range")]]

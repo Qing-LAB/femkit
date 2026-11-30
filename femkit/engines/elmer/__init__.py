@@ -1,5 +1,6 @@
 """The Elmer adapter: its log reader, the reader of its version command's irregular output, check
-programs and the hand-over of a mesh (`handover.py`, geometry.md § 8; definitions.md § 1)."""
+programs, its conversion of a mesh (`convert.py`, geometry.md § 8) and its parser (`parser.py`,
+models.md § 9.1; definitions.md § 1)."""
 
 from __future__ import annotations
 

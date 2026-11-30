@@ -49,7 +49,7 @@ def laplace(tmp_path) -> Path:
         f.write(HALF[1])
     kit.rewrite(folder / "components" / "square" / "component.toml", 'side = "length"',
                 'side = "length"\nhalf = "length"')
-    study = folder / "studies" / "check.toml"
+    study = folder / "studies" / "potential_distribution.toml"
     text = study.read_text()
     start = text.index('[axes."mesh:uniform:size"]')
     study.write_text(text[:start] + SIDE_AXIS + text[text.index("\n\n", start):])
@@ -74,22 +74,22 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     values it got — the one source of a case's values, a geometry script's included"; workflow.md
     § 7)."""
     from femkit.models import definitions
-    op, plan, c = kit.planned("study.prep", project="laplace_square", study="check")
+    op, plan, c = kit.planned("study.prep", project="laplace_square", study="potential_distribution")
     (step,) = [s for s in plan.steps if s.id.startswith("definitions:")]
-    assert step.describe == ("write computed/check/definitions.nc: at side = 1 m: half = 0.5 m; at side = 2 m: "
-                             "half = 1 m; at side = 3 m: half = 1.5 m")
+    assert step.describe == ("write computed/potential_distribution/definitions.nc: at side = 1 m: half = 0.5 m; "
+                             "at side = 2 m: half = 1 m; at side = 3 m: half = 1.5 m")
     ran = runs_kept()
     assert ran
     op.apply(plan, c)
     assert runs_kept() == ran
-    held = persist.read_record(laplace / "computed" / "check" / "definitions.nc", definitions.KeptValues)
+    held = persist.read_record(laplace / "computed" / "potential_distribution" / "definitions.nc", definitions.KeptValues)
     assert held.reads, held.problem
     values = held.value.entries()
     assert [v["half"] for v in values] == [0.5, 1.0, 1.5] and [v["side"] for v in values] == [1.0, 2.0, 3.0]
     inputs = [json.loads(f.read_text())["component"]["inputs"]["half"]
-              for f in (laplace / "cases" / "check").glob("*/case.json")]
+              for f in (laplace / "cases" / "potential_distribution").glob("*/case.json")]
     assert sorted(Fraction(h["value"]) for h in inputs) == [Fraction(1, 2), 1, Fraction(3, 2)]
-    again = kit.planned("study.prep", project="laplace_square", study="check")[1]
+    again = kit.planned("study.prep", project="laplace_square", study="potential_distribution")[1]
     assert not [s for s in again.steps if s.id.startswith("definitions:")] and runs_kept() == ran
 
 
@@ -100,18 +100,18 @@ def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(
     "Every other reader ... takes a computed value from the kept values where they are in sync";
     workflow.md § 3)."""
     def flow():
-        return kit.run("study.flow", project="laplace_square", study="check")
+        return kit.run("study.flow", project="laplace_square", study="potential_distribution")
 
     before = flow()
     assert [i.code for i in before.issues if i.code == "not-kept"] == ["not-kept"] and not before.graph.nodes
     assert "not-kept" in {i.code for i in kit.run("study.list", project="laplace_square").issues}
     assert runs_kept() == {}
-    kit.apply("study.prep", project="laplace_square", study="check")
+    kit.apply("study.prep", project="laplace_square", study="potential_distribution")
     ran = runs_kept()
     after = flow()
     assert not [i for i in after.issues if i.code == "not-kept"]
     assert len([b for b in after.graph.boxes if b.kind == "case"]) == 3
-    listed = {s.name: s for s in kit.run("case.list", project="laplace_square").studies}["check"]
+    listed = {s.name: s for s in kit.run("case.list", project="laplace_square").studies}["potential_distribution"]
     assert len(listed.written) == 3
     kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return defs.side * 0.5")
     assert [i.code for i in flow().issues if i.code == "not-kept"] == ["not-kept"]
@@ -124,7 +124,7 @@ def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_a
     and the cases that wait for it, or runs a function of `definitions.py` to find out (workflow.md
     § 10, "Quick": "it runs no tool — no ... function of `definitions.py`, whose computed values it
     takes as they are kept and names those the change will compute again"; models.md § 3)."""
-    kit.apply("study.prep", project="laplace_square", study="check")
+    kit.apply("study.prep", project="laplace_square", study="potential_distribution")
     ran = runs_kept()
     held = (laplace / "project.toml").read_text()
     at = held.index("value = 1", held.index("[definitions.bias]"))
@@ -134,5 +134,5 @@ def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_a
     (again,) = [i for i in plan.issues if i.code == "computed-again"]
     assert (again.severity, again.file, again.key) == ("info", "project.toml", "definitions.half")
     assert [(i.code, i.file) for i in plan.issues if i.code in ("cases-wait", "cases-no-longer-made")] == [
-        ("cases-wait", "studies/check.toml")]
+        ("cases-wait", "studies/potential_distribution.toml")]
     assert runs_kept() == ran

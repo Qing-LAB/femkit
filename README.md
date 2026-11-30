@@ -8,12 +8,12 @@
 
 **Role:** repository entry point
 **Status:** under construction — installing the solvers; writing and
-checking a project, its definitions computed; prepping a study — its cases,
-its geometry and mesh stages and the jobs that make them; the web
-page showing the project and a study's workflow; and running a job folder on
-a workstation are built; solving a study's cases and reading results are not
-yet
-([`docs/plans/plan.md`](docs/plans/plan.md))
+checking a project, its definitions computed; prepping a study for Elmer —
+its cases, every stage that meshes, solves and observes them, and the three
+jobs that run them; the web page showing the project and a study's
+workflow; running those jobs on a workstation, and each case's observables
+shown, are built; solving in NGSolve and comparing the two engines are not
+yet ([`docs/plans/plan.md`](docs/plans/plan.md))
 **Authority:** orientation only; [`PROJECT_CONTRACT.md`](PROJECT_CONTRACT.md)
 says which document governs what
 
@@ -42,14 +42,14 @@ Its first scientific use is frequency-domain electromagnetics of nanogaps.
 
 | | |
 |---|---|
-| **works today** | installing and proving the solvers (`env bootstrap`, `doctor`, `env …`, `job probe`); projects started from templates, written in your own editor — or in the web page's, which shows what a change does before it saves it — and checked (`project new / list / check / graph`), their shared values as definitions — typed numbers with units, and Python functions in `definitions.py` for what you calculate, run in femkit's `model_prep` environment; studies, naming no engine — the engine is chosen when a study is prepped, `study prep --engine`, which checks that it takes the study's mesh — and observables parts reading them, each observable computed by your function in `observe.py`, read and checked before anything runs; studies prepped in one step — the cases, the study's geometry and mesh stages, and the job that makes them, planned whole before anything is written (`study list / prep / flow`, `case list`); materials as values, tables and dispersion formulas, your material library, and imports from refractiveindex.info (`material import`); a job folder, prep's or one you write, run on this workstation (`job prepare / launch / status / list / cancel`) |
-| **not built yet** | solving a study's cases, computing their observables and comparing them; sending jobs through SLURM |
+| **works today** | installing and proving the solvers (`env bootstrap`, `doctor`, `env …`, `job probe`); projects started from templates, written in your own editor — or in the web page's, which shows what a change does before it saves it — and checked (`project new / list / check / graph`), their shared values as definitions — typed numbers with units, and Python functions in `definitions.py` for what you calculate, run in femkit's `model_prep` environment; studies, naming no engine — the engine is chosen when a study is prepped, `study prep --engine`, which checks that its plan makes the study's mesh — and observables parts reading them, each observable computed by your function in `observe.py`, read and checked before anything runs; studies prepped in one step for Elmer — the cases, every stage that meshes, solves and observes them, each solve's input with where each value comes from, and the three jobs that run them, planned whole before anything is written (`study list / prep / flow`, `case list / show`); each case's observables shown (`result show`); materials as values, tables and dispersion formulas, your material library, and imports from refractiveindex.info (`material import`); a job folder, prep's or one you write, run on this workstation (`job prepare / launch / status / list / cancel`) |
+| **not built yet** | solving in NGSolve, and comparing two engines' solves; matching a study against an engine's proven abilities; sending jobs through SLURM |
 
 ## Start here
 
 The [user manual](docs/manual/README.md) takes you from installing femkit to
-a checked project and its cases, every step an example of what you type and
-what femkit prints. In short:
+a checked project, its cases solved and their observables shown, every step
+an example of what you type and what femkit prints. In short:
 
 femkit runs from this checkout and is never installed. It needs Linux, Bash,
 `flock` and conda (on a cluster, load the manager's module in the shell first).
@@ -82,8 +82,8 @@ Every command takes `--help`, and every command that changes something takes
 ## Where to read next
 
 - [`docs/manual/`](docs/manual/README.md) — the user manual: install, start a
-  project, write and check it, studies and cases, materials, geometries and
-  meshes.
+  project, write and check it, studies and cases, materials, and running a
+  study.
 - [`docs/design.md`](docs/design.md) — what femkit is for, and the values behind it.
 - [`docs/contracts/`](docs/contracts/) — the design, one contract per package.
 - [`docs/README.md`](docs/README.md) — every document, one line each.

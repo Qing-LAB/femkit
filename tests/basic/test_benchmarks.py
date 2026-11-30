@@ -13,19 +13,19 @@ from femkit.projects import checking
 from femkit.projects.layout import held
 
 
-def test_the_two_material_reference_follows_from_its_own_template():
-    """Fails if a reference value of `two_material` is not what the physics of its own template
+def test_the_layered_capacitor_reference_follows_from_its_own_template():
+    """Fails if a reference value of `layered_capacitor` is not what the physics of its own template
     gives — the template's definitions `interface`, `length`, `height` and `bias`, the materials its
-    component assigns to each layer, and, for each observable of its observables part, where the
+    component assigns to each layer, and, for each observable of its observables parts, where the
     science document places it: a potential halfway up, in the middle of the first layer, on the
     interface, in the middle of the second; an energy over the group it takes — or names an
-    observable the part does not give — so a slip in the declaration, or in the template, would make
-    every engine's proof fail, or pass wrongly (docs/science/electrostatics.md § 9.1; models.md § 2:
-    "a test computes the reference from the template itself"; § 4.3: the reference names the
-    part's observables)."""
+    observable no part gives — so a slip in the declaration, or in the template, would make every
+    engine's proof fail, or pass wrongly (docs/science/electrostatics.md § 9.1; models.md § 2: "a
+    test computes the reference from the template itself"; § 4.3: the reference names the parts'
+    observables)."""
     ctx = kit.ctx()
     f = catalogue.formulations(ctx)["electrostatics"]
-    bench = f.benchmarks["two_material"]
+    bench = f.benchmarks["layered_capacitor"]
     opened = kit.opened(catalogue.templates(ctx)[bench.project])
     c = checking.Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=False))
     a, length, height, v = (c.definitions[n].value for n in ("interface", "length", "height", "bias"))
@@ -43,9 +43,10 @@ def test_the_two_material_reference_follows_from_its_own_template():
     phi = lambda x: d * x / eps["low"] if x <= a else d * a / eps["low"] + d * (x - a) / eps["high"]  # noqa: E731
     width = {"low": a, "high": length - a}
     where = {"potential_low": a / 2, "potential_middle": a, "potential_high": (a + length) / 2}   # § 9.1's table
-    (observed,) = [p.data for p in opened.parts.values() if p.address.kind == "observables"]
+    observed = {name: o for p in opened.parts.values() if p.address.kind == "observables"
+                for name, o in p.data.observables.items()}
     expected = {}
-    for name, o in observed.observables.items():
+    for name, o in observed.items():
         if o.takes.groups:                                                # (1/2) eps E^2 over the layer's area
             (group,) = o.takes.groups
             expected[name] = eps0 * eps[group] * (d / eps[group]) ** 2 / 2 * width[group] * height
@@ -57,7 +58,8 @@ def test_the_two_material_reference_follows_from_its_own_template():
 
 
 @pytest.mark.parametrize("file, old, new", [
-    ("templates/two_material/physics/electrostatics.toml", 'kind = "interface"', 'kind = "interfaces"'),  # a fault
+    ("templates/layered_capacitor/physics/electrostatics.toml", 'kind = "interface"',
+     'kind = "interfaces"'),                                                                       # a fault
     ("formulations/electrostatics.toml", 'potential_middle = {value = 0.8, unit = "V"}',
      'potential_middle = {value = 0.8, unit = "V"}\nnowhere = {value = 1, unit = "V"}'),
     ("formulations/electrostatics.toml", 'potential_low = {value = 0.4, unit = "V"}',
@@ -66,9 +68,9 @@ def test_the_two_material_reference_follows_from_its_own_template():
 def test_schema_check_refuses_a_benchmark_that_is_not_complete_or_misnames_its_reference(definitions, file, old,
                                                                                          new):
     """Fails if a benchmark whose template `project check` faults, or whose reference names no
-    observable of the observables part reading its studies, or is in another dimension, passes
+    observable of an observables part reading its studies, or is in another dimension, passes
     `schema check` (models.md § 4.3)."""
     kit.rewrite(definitions / file, old, new)
     result = kit.run("schema.check")
-    assert not result.ok() and any(i.code == "benchmark-invalid" and i.subject.endswith("benchmarks.two_material")
-                                   for i in result.issues)
+    assert not result.ok() and any(i.code == "benchmark-invalid"
+                                   and i.subject.endswith("benchmarks.layered_capacitor") for i in result.issues)

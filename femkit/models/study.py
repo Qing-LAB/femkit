@@ -6,10 +6,10 @@ its check: its own rules, and its pairing, read from the contracts before anythi
 
 A study is the problem's design and names no engine: the engine that solves it is chosen when it
 is solved, `study prep --engine` (ADR 0025 decision 1). A file writing `engine` is told so, in the
-schema's own words (`Study.WITHDRAWN`). Which engines can solve it — those a hand-over gives the mesh
-its recipe's mesher writes, at each geometry order of its cases (`solvers`, by `takes`) — is a fact
-`project check`, `study list`, the graph and `study prep --engine` read alike (models.md §§ 5.1,
-11.1; workflow.md § 2.2).
+schema's own words (`Study.WITHDRAWN`). Which engines can solve it — those whose plan's route for its
+mesh makes a mesh at each geometry order of its cases (`solvers`, by `takes`) — is a fact `project
+check` shows, and `study list` and `study prep --engine` read alike (models.md §§ 5.1, 11.1;
+workflow.md § 2.2).
 
 What the pairing finds wrong is said once, in the file that needs changing, at the key that names
 what is wrong (models.md § 5.1): a group the component does not promise at the physics' or the
@@ -62,7 +62,7 @@ from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_refe
                                 whole, written_keys)
 from femkit.core.units import UnitError
 from femkit.definitions.formulations import FormulationDefinition
-from femkit.definitions.meshers import MesherDefinition, handover
+from femkit.definitions.meshers import Plan, route
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
 from femkit.geometry.recipe import ORDER
 from femkit.jobs.request import Resources
@@ -173,6 +173,15 @@ class Meshing(Model):
                                  json_schema_extra={"doc": "workflow.md § 5"})
 
 
+class Observe(Model):
+    """The job that computes the study's observables, in each engine — its read and observe stages
+    (models.md § 5.1; workflow.md § 5): its resources alone."""
+
+    resources: Resources = Field(description="the resources of the job that computes the study's observables, each "
+                                             "stage in turn within it, stated, never derived",
+                                 json_schema_extra={"doc": "workflow.md § 5"})
+
+
 class Study(PartFile):
     """`studies/<s>.toml`: a component paired with the physics of its steps and a mesh recipe;
     what varies; what belongs to its solve, whatever engine solves it; and the job that makes its
@@ -189,8 +198,8 @@ class Study(PartFile):
                                 "when it changes how files of this kind are written",
                                 json_schema_extra={"doc": "models.md § 2"})
     component: str = as_reference("the component it solves, by name", "component")
-    mesh: str = as_reference("the mesh recipe it meshes with, by name: the recipe states the mesher that makes its "
-                             "mesh, which the engine chosen to solve the study must take", "mesh")
+    mesh: str = as_reference("the mesh recipe it meshes with, by name: what mesh is wanted, naming no mesher, which "
+                             "the engine chosen to solve the study meshes its own way", "mesh")
     display: list[str] = as_quantity("the units values are shown in: each value in the first listed unit of its "
                                      "dimension, else in SI units, angles in degrees", "unit", default_factory=list)
     steps: dict[StepName, Step] = Field(min_length=1, description="its steps, by name: each solves its physics as a "
@@ -218,6 +227,9 @@ class Study(PartFile):
                                 json_schema_extra={"doc": "models.md § 5.1"})
     meshing: Meshing = Field(description="the job that makes its geometries and meshes: its resources alone",
                              json_schema_extra={"doc": "models.md § 5.1"})
+    observe: Observe | None = Field(default=None, description="the job that computes its observables, where an "
+                                    "observables part reads it: its resources alone",
+                                    json_schema_extra={"doc": "models.md § 5.1"})
 
 
 #: The study's object type its steps are, by the name the layout declares it under; the layout's
@@ -624,33 +636,38 @@ def orders(c: Checking, study: Part, recipe: Part) -> list[int]:
     return list(dict.fromkeys(found))
 
 
-def meshed_order(m: MesherDefinition, order: int, contract: Component) -> int | None:
-    """The geometry order of a case's mesh, its recipe's at ``order``: the recipe's, or, for a mesher
-    whose order is the contract's — the pass-through — the order of the mesh the component's script
-    writes; None where the contract declares none (workflow.md § 2.3)."""
-    if m.order == "recipe":
-        return order
-    return contract.outputs.mesh.order if contract.outputs.mesh is not None else None
+def given(contract: Component) -> bool:
+    """Whether a case's mesh is the component's script's own, as its contract declares one: the
+    route of an engine's plan it takes (geometry.md §§ 3, 8)."""
+    return contract.outputs.mesh is not None
 
 
-def takes(handovers: Mapping[str, Any], engine: str, m: MesherDefinition, order: int | None) -> bool:
-    """Whether ``engine`` takes the mesh the mesher ``m`` writes at geometry ``order``: a hand-over
-    gives it that mesh (geometry.md § 8) — the one rule `solvers` and the workflow's prep read."""
-    return order is not None and handover(handovers, engine, order, m.writes.values()) is not None
+def meshed_order(order: int, contract: Component) -> int:
+    """The geometry order of a case's mesh, its recipe's at ``order`` — or, for the script's own
+    mesh, the order its contract declares (geometry.md § 3)."""
+    return contract.outputs.mesh.order if given(contract) else order
+
+
+def takes(c: Checking, p: Plan, contract: Component, order: int) -> bool:
+    """Whether the plan ``p`` makes a mesh at geometry ``order`` for ``contract``'s component: each
+    block of its route for the case's mesh makes that order (definitions.md § 4.8) — the one rule
+    `solvers` and the workflow's prep read."""
+    r = route(p, given(contract))
+    fillers = {**c.meshers, **c.converters}
+    return all(b.filler in fillers and meshed_order(order, contract) in fillers[b.filler].orders for b in r.blocks)
 
 
 def solvers(c: Checking, study: Part) -> list[str] | None:
-    """The engines that can solve ``study`` (models.md § 5.1): each engine femkit declares that takes
-    the mesh its recipe's mesher writes at every geometry order of its cases (`takes`), by name;
-    None where that cannot be told — its component or its recipe does not load, or the recipe names
-    a mesher femkit lacks, each its own finding."""
+    """The engines that can solve ``study`` (models.md § 5.1): each engine whose plan makes a mesh
+    at every geometry order of its cases (`takes`), by name; None where that cannot be told — its
+    component or its recipe does not load, each its own finding."""
     holder = cites(c, "component", study.data.component)
     recipe = cites(c, "mesh", study.data.mesh)
-    if holder is None or recipe is None or not isinstance(holder.data, Component) or recipe.data.mesher not in c.meshers:
+    if holder is None or recipe is None or not isinstance(holder.data, Component):
         return None
-    m = c.meshers[recipe.data.mesher]
-    used = [meshed_order(m, order, holder.data) for order in orders(c, study, recipe)]
-    return [engine for engine in sorted(c.engines) if all(takes(c.handovers, engine, m, u) for u in used)]
+    used = orders(c, study, recipe)
+    return [engine for engine in sorted(c.engines)
+            if engine in c.plans and all(takes(c, c.plans[engine], holder.data, u) for u in used)]
 
 
 KEY = "models.study"   # the key the layout names this schema by (projects.md § 4)

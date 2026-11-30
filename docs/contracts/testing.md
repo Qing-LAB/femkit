@@ -6,7 +6,8 @@
 machine — a home of its own, femkit's shipped definitions tested through its
 doors or its loader, no switch for a test — and its canaries, the admission
 rule for a test, and the test runner —
-its progress log, its one-run-per-tier-run lock and the states it reports
+the one way the suite runs, its progress log and kept history, its
+one-run-per-tier-run lock and the states it reports
 
 ## The short version
 
@@ -21,9 +22,12 @@ its progress log, its one-run-per-tier-run lock and the states it reports
 | A test exists only by naming the **failure it catches** that nothing else would; it says so, and which contract owns the rule, in its first lines | 3 |
 | Tests assert **results through the API**, never text grepped from source or a rendered file | 3 |
 | Scientific validation tests are **protected**: their design may change, their existence may not | 3 |
-| `tools/testrun.py` streams every result to a **progress log** that outlives the run; a log holding an unfinished run is never wiped | 4.2 |
-| **One run per tier run**: a second run of a tier run that is running is refused | 4.3 |
-| `status` prints a count as a result **only** when the log proves one complete run, and says when that run was of other code | 4.4, 4.5 |
+| **The discipline**: only through the runner, always spread, the run fits the moment, no waiting, results from the log, every log kept, one run per checkout | 4 |
+| femkit's tests run **only through `tools/testrun.py`**: the suite refuses a pytest session the runner did not start | 4.1 |
+| The runner streams every result to a **progress log** that outlives the run; **every run's log and console text is kept** in `history/`, finished or not, and nothing overwrites it | 4.2 |
+| **One run per tier run**: a second run of a tier run that is running is refused; the lock lives as long as the run | 4.3 |
+| `status` prints a count as a result **only** when the log proves one complete run, and says when that run was of other code; a killed, stopped, stalled or unwritable run says what it is | 4.4, 4.5 |
+| A spread run starts the tests that **tell most first** — the last run's failures, then new tests, then the slowest | 4.6 |
 
 ## 1. Tiers
 
@@ -249,23 +253,60 @@ it ends, and a difference fails the run, naming what changed:
 
 ## 4. Running the suite — `tools/testrun.py`
 
+**The discipline** (the person, 2026-11-29: "discipline the test process so
+we benefit from parallelism and good log practice"). Seven rules; where the
+runner or a test can hold one, it does, and the section named says how.
+
+| rule | held by | § |
+|---|---|---|
+| 1. **Only through the runner.** Every test session — a tier, a file, one test, a helper's check — is `tools/testrun.py run …`. | the suite: `tests/conftest.py` refuses a session the runner did not start | 4.1 |
+| 2. **Always spread.** `basic` and `web` over every core but one, at most 8; `field` and `engine` in one process by design; a set of single tests in one process, where start-up outweighs the spread. | the runner's defaults | 4.6 |
+| 3. **The run fits the moment.** After a change, the targeted set of what it touches (`run tests/basic/test_x.py`); after fixing failures, `run lf`; a whole tier once — at a step's end, before work lands in the person's tree, before a commit — and never twice on the same code. | the runner refuses a whole tier its last finished run was of the same code (`--again` where the machine changed) | 4.5, 4.7 |
+| 4. **No waiting.** A whole tier runs in the background while other work goes on; a spread run starts with the last run's failures, then new tests, then the slowest. | practice; the runner's order | 4.1, 4.6 |
+| 5. **Results come from the log, never from console text.** `status [tier run] [--fails]` and `failed` read it; `run` ends by printing what the log says. A report names the tier run, its log or kept file, and quotes each failure's recorded reason. | the runner's reading; practice for reports | 4.4 |
+| 6. **Every run's log is kept** in `history/`, finished or not; femkit never deletes it. | the runner | 4.2 |
+| 7. **One run at a time per checkout.** Work in parallel runs in worktrees of its own, each with its own progress folder and locks. | the runner's checkout lock | 4.3 |
+
 ### 4.1 Commands
 
 ```bash
 python tools/testrun.py run basic                  # the default tier, over the cores
-conda run -n femkit-web python tools/testrun.py run web   # inside the web environment, through its own activation (mamba's `run` likewise)
+<prefix of femkit-web>/bin/python tools/testrun.py run web   # the web environment's own Python (§ 1)
 python tools/testrun.py run field                  # this machine's manager/scheduler
 python tools/testrun.py run engine                 # installed engines, on the person's word
 python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`
+python tools/testrun.py run tests/basic/test_x.py::test_y   # one test, likewise
+python tools/testrun.py run tests/basic -- -k words -x      # pytest's own options after `--`: `custom`
 python tools/testrun.py run lf                     # only the last run's failures
+python tools/testrun.py run basic --again          # a tier again on unchanged code: the machine changed (§ 4.5)
 python tools/testrun.py status [TIER_RUN] [--fails]  # what each tier run's log supports saying
+python tools/testrun.py status --history [TIER_RUN]  # every kept run, one line each
 python tools/testrun.py failed TIER_RUN            # failed test IDs, to pass back to pytest
 ```
 
 The runner runs from the repository root in the control environment and is
-started in the background. A pytest plugin, `tools/progress_plugin.py`, writes
+started in the background; the web tier, on the web environment's own Python,
+its prefix the one the person's manager names for `femkit-web` (§ 1). With the
+developer tools, F's design runs the web tier through the manager's
+activation of that environment instead, so the hook the browser step leaves
+points Playwright at the prefix's browser (§ 1; ADR 0030) — not built yet
+(plan § 4, F). A pytest plugin, `tools/progress_plugin.py`, writes
 the log. What it keeps one log and one lock for is a **tier run**: a tier,
-`custom` — a targeted set — or `lf`.
+`custom` — a targeted set, or any run given pytest's own options — or `lf`.
+
+**Only through the runner** (the person, 2026-11-29: "make sure our test will
+always stay with this script rather than using handcrafted test code").
+femkit's tests run only when this runner starts them. It marks the pytest
+process it starts with the variable `FEMKIT_TESTRUN`, the run's ID, which
+pytest's workers inherit; `tests/conftest.py` refuses a session without it as
+its first act, before it imports anything of femkit's or asks the machine
+anything: pytest exits 4 and prints the runner's commands. pytest typed by
+hand, an editor's test button and a script of one's own are refused alike;
+whatever one of them would have selected — a file, one test, a `-k` — the
+runner selects. femkit itself never reads the variable: it says who started
+a test session, and no test branches on it. The runner's own tests (§ 4.8)
+start pytest on test files of their own, outside `tests/`, where no
+`conftest.py` of femkit's is loaded.
 
 The runner and its plugin use the standard library and pytest only, and import
 nothing from `femkit`: the instrument that reports femkit's failures must keep
@@ -286,27 +327,53 @@ short.
 |---|---|---|
 | `start` | when the run begins | `pid`, `time`, `code` (§ 4.5), `asked` (pytest's arguments) |
 | `collected` | once, when the run's tests are known | `n` |
+| `begin` | when a test starts | `nodeid` |
 | `test` | a test's call; a setup that failed or skipped; a teardown that failed (ID suffixed ` [teardown]`); a worker crash | `nodeid`, `outcome` (`passed`, `failed`, `skipped`, `xfailed`), `reason`, `duration` |
 | `collect` | a file that failed to import, or skipped itself whole | `nodeid`, `outcome`, `reason` |
-| `done` | when pytest exits | `exitstatus` |
+| `done` | when pytest exits | `exitstatus`; `lost`, where records could not be written |
 
 Every record carries `run`, the ID of the run that wrote it, and `time`. A
-`reason` is the last line of a failure's text, or the skip or expected-failure
-reason.
+failure's `reason` is the first of pytest's `E` lines in its text — the
+exception and its message, `AssertionError: run-0/` — and its last line where
+it has none (a worker's crash, a failure given without a traceback); a skip's
+or an expected failure's is the reason it gives. A `start` or `done` the runner wrote in pytest's place carries
+`by = "runner"`.
 
-- **A log outlives its run.** A new run empties the log only when its last
-  record is `done`. Otherwise — a run still writing, or one that was killed —
-  the new run appends its own `start` after it: the older records are evidence
+- **A log outlives its run.** A new pytest session empties the log only when
+  its last record is `done`. Otherwise — a run still writing, or one that was
+  killed — it appends its own `start` after it: the older records are evidence
   and are never wiped. `status` reads the last generation, from the last
   `start`.
+- **Every run's record is kept** (the person, 2026-11-29: "don't want to lose
+  log of tests"). A tier run starts holding its lock (§ 4.3), so no run of it
+  is writing its log; the runner first moves that log and its console text
+  (`.out`) into `.test-progress/history/<tier run>-<the moment its first run
+  started>.jsonl` and `.out` — finished or not: an unfinished log is the
+  fragment of a run that is gone, kept as it stands. A name already taken is
+  never reused (`-2`, `-3` follow it). When the move fails — a full disk —
+  the run is refused and nothing runs, since the new run would write over
+  that record. femkit never deletes the history; the person does.
+  `status --history` reads each kept run as `status` reads a log (§ 4.4).
+- **The runner closes its run.** When pytest exits without writing its run's
+  `done` — killed, or stopped before its plugin started (a `conftest.py` that
+  refused or failed to import, a usage error) — the runner appends what is
+  missing: a `start` where pytest wrote none, then `done` with pytest's exit
+  status, negative where a signal killed it. Only a runner and its pytest
+  killed together leave a run with no `done` (`abandoned`, § 4.4).
+- **A record that cannot be written is counted.** Logging never stops a run:
+  a record the plugin cannot write — a full disk — is counted, and `done`
+  carries the count as `lost`, which `status` reads as `unusable`.
 - **One writer.** A run spread over workers (§ 4.6) is written by the one
   process the runner started; the workers stay silent and their results are
   relayed to it, so the log reads exactly as a one-process run's.
 - **The full text.** The run holding the tier run's lock (§ 4.3) also keeps
-  pytest's own console output of its last run at `.test-progress/<tier run>.out`: the full
-  tracebacks, and whatever never becomes a record (§ 4.4, `unexplained`).
+  pytest's own console output of its run at `.test-progress/<tier run>.out`:
+  the full tracebacks, and whatever never becomes a record (§ 4.4,
+  `unexplained`). A line the runner cannot write there, or to its own
+  terminal once that is gone, is dropped there only: the run goes on, and the
+  runner says at the end what it could not keep.
 
-### 4.3 One run per tier run
+### 4.3 One run per tier run, one run per checkout
 
 Two runs of one tier run writing one log make its counts meaningless: more tests
 "ran" than were collected, two runs' failures mixed, the first run's `done`
@@ -318,13 +385,35 @@ pid only so a refusal can name it; nothing is decided from it.
 
 - A second `run` of a tier run that is running is **refused** (exit 2), naming
   the holder and `status <tier run>` to watch it.
-- `--force` runs anyway and says so: both runs append to one generation, which
-  `status` reports as `interleaved`; once both have ended, the tier run's next run
-  starts a clean log.
-- Different tier runs run side by side, each with its own log and lock.
+- **One run at a time per checkout.** Every run also holds
+  `.test-progress/checkout.lock` for its life: a run of another tier run in
+  the same checkout is refused too, naming the run going. Two runs side by
+  side share the cores each was sized for, and slow each other. Work in
+  parallel — a helper's, a review's — runs in a worktree of its own, with its
+  own progress folder and locks.
+- `--force` runs anyway and says so: a run of the same tier run appends to one
+  generation, which `status` reports as `interleaved`; once both have ended,
+  the tier run's next run starts a clean log.
 - A part of a tier — files named after a tier, or any targeted set — is the
   tier run `custom`, never logged under the tier's name: twelve tests are not the
   basic tier. `status` shows what was asked.
+- **The lock lives as long as the run.** The runner hands its lock to the
+  pytest process it starts, so a runner killed on its own leaves its tier run
+  locked until pytest ends too: no second run starts beside a run still
+  going. (pytest's workers do not inherit it, and femkit forks no process
+  that would.)
+- **Whether a lock is held is read, never taken.** `status` reads the
+  kernel's table of held locks (`/proc/locks`); a probe that took the lock,
+  even for a moment, could refuse a run starting then. Anything else that
+  asks whether a run is going — a guard against editing the checkout under a
+  run (§ 4.5) — reads it the same way, and so sees a run exactly while its
+  lock is held.
+- **Stopping a run.** pytest runs in a process group of its own, and the
+  runner passes on what it is sent: the first interrupt (Ctrl-C), terminate
+  or hang-up reaches pytest and its workers as one interrupt — pytest stops
+  the test going, prints its summary and writes `done` (exit 2), and the run
+  reads `partial`; a second one kills them, and the runner closes the run
+  (§ 4.2).
 
 ### 4.4 What `status` may say
 
@@ -332,18 +421,34 @@ A tier run's state is observed from its log's last generation each time `status`
 runs, by one closed table. The rows are checked in order; the first that
 matches is the state.
 
+A run is **alive** while its tier run's lock is held (§ 4.3). Otherwise — its
+lock free, or no lock beside the log: a kept run, a `--force` run, a log of a
+test's own — its writer's pid and its clock decide: alive while the pid exists
+and the log changed within the silence limit.
+
 | state | observed when | counts printed as a result? |
 |---|---|---|
 | `no-data` | no log | — |
-| `running` | no `done` and no `collected` — collecting the tests; the writer's pid exists and the log changed within the silence limit | progress only |
-| `unusable` | no `start` (the file was cut under a writer), or no `collected` (collection never finished) | no |
+| `running` | no `done` and no `collected` — collecting the tests; the run is alive | progress only |
+| `unusable` | no `start` (the file was cut under a writer); no `collected` — collection never finished, or pytest exited before its tests were collected; or `done` with `lost` records | no |
 | `interleaved` | records from more than one `run` | no |
-| `partial` | `done`, but fewer tests ran than were collected | no |
+| `partial` | `done`, but fewer tests ran than were collected — a file that failed to collect, an interrupt, a signal, a dead worker; the reason is named | no |
 | `unexplained` | `done` with a non-zero exit and no failure recorded — a canary, an internal or a plugin error; read `<tier run>.out` | no |
 | `done` | `done`, every collected test accounted for | yes |
-| `running` | no `done`; the writer's pid exists and the log changed within the silence limit | progress only |
-| `abandoned` | no `done`; the writer's pid is gone, or the log has been silent past the limit | no — a fragment |
+| `running` | no `done`; the run is alive and its log changed within the silence limit | progress only |
+| `stalled` | no `done`; the run's lock is held, but its log has been silent past the limit — a test hangs, or runs past the limit | no — the tests in flight are named |
+| `abandoned` | no `done`; the run is not alive — no lock held, and its pid gone or its log silent past the limit | no — a fragment |
 
+- **In flight.** The plugin records when each test begins. For a run going,
+  `status` names each test begun and not yet ended, with how long it has
+  run; for a `stalled` run they are the tests the hang is in.
+- **The slowest tests.** For a run that finished, `status` names its slowest
+  tests and their times: where a run's time goes is read, not guessed.
+- **Where it is written.** For each tier run `status` names its log, its
+  console text and how many runs of it `history/` keeps — what a report
+  cites. `run` ends with this same reading of its own log, `--fails`
+  included, and, where something failed, the next step, `run lf`: the last
+  word of a run is its log's, never the console text's.
 - **`ran` counts distinct test IDs, not records.** A teardown failure or a
   crash reported against a test that already has a record is a failure, never
   a second test.
@@ -354,14 +459,16 @@ matches is the state.
   (`xfail_strict`).
 - **The exit code outranks the counts.** A non-zero exit with nothing recorded
   as failed is `unexplained`, never `FAIL 0`.
-- **A pid only rules a writer out.** A missing process settles it; a live pid
-  does not, because pids are reused. The log's own clock decides: a log silent
-  past the limit (30 minutes, far above the slowest single test) belongs to a
-  run that is not writing any more. Calling a live run dead is the worse error,
-  so the limit is generous.
+- **A held lock settles a run's life; a pid only rules a writer out.** The
+  kernel holds a run's lock exactly while the run lives, so a silent run whose
+  lock is held is `stalled`, never called dead. Without a held lock, a missing
+  process settles it; a live pid does not, because pids are reused, and the
+  log's own clock decides: a log silent past the limit (30 minutes, far above
+  the slowest single test) belongs to a run that is not writing any more.
+  Calling a live run dead is the worse error, so the limit is generous.
 - `status` exits non-zero when any tier run it shows cannot be trusted:
-  `unusable`, `interleaved`, `partial`, `unexplained`, `abandoned`, or a
-  `done` of other or unknown code (§ 4.5).
+  `unusable`, `interleaved`, `partial`, `unexplained`, `stalled`,
+  `abandoned`, or a `done` of other or unknown code (§ 4.5).
 
 ### 4.5 Which code a result is about
 
@@ -374,8 +481,12 @@ person's git settings left out. `status` recomputes it for each `done`:
 - none could be computed: `done, on unknown code`.
 
 A commit changes no bytes, so a result stays valid across it. `status` also
-prints when each run started, so a repeated run of unchanged code can be seen
-to tell nothing new; the runner never skips one on its own.
+prints when each run started. **A whole tier is not run twice on the same
+code:** a `run` of a tier whose last run reached `done` on the digest the
+checkout has now is refused (exit 2), naming that result, which stands —
+a second full run would tell nothing new. `--again` runs it anyway, for the
+case the digest cannot see: the machine or an environment changed, and the
+code did not. A targeted set and `lf` are never refused so.
 
 The checkout is not edited while a run of it is going: the result would be of
 neither version. The checkout canary (§ 2.2) compares this digest at the run's
@@ -383,10 +494,18 @@ start and end and fails a run whose files changed under it.
 
 ### 4.6 Spreading a run over the cores
 
-`basic` runs over pytest-xdist workers — by default a quarter of the cores, at
-most 8; `--workers 1` is one process. `field` and `engine` always run in one
+`basic` runs over pytest-xdist workers — by default every core but one, at
+most 8 (the person, 2026-11-29: "i don't want to waste time on waiting on
+tests"; measured that day on a 4-core workstation: the basic tier took 16
+minutes in one process and 6½ over three workers, with the same results);
+`--workers 1` is one process. `field` and `engine` always run in one
 process, one test at a time, so no two installs or calculations compete for the
-machine.
+machine. A targeted set spreads as `basic` does, except a set naming only
+single tests (`file::test`), which runs in one process unless `--workers` is
+given: the workers' start-up outweighs the spread there (measured on
+2026-11-29 on the same workstation: one test took 3.7 s in one process and
+7.5 s over three workers; a file of 47 tests took 14.2 s in one process and
+11.6 s over three).
 
 - A file whose tests share a fixture wider than one test runs whole, in order,
   in one worker (`--dist loadgroup`, the group named by the file's
@@ -399,9 +518,31 @@ machine.
   no clock, pid, random draw, unsorted set or temporary path in its
   parameters — because xdist refuses a run whose workers disagree.
 - A targeted set is handed to pytest ordered by directory, so a subdirectory's
-  `conftest.py` binds every file in it.
-- IDs are reported without xdist's `@group` suffix, so `failed` and
-  `status --fails` print IDs pytest accepts back.
+  `conftest.py` binds every file in it; pytest's own options, after `--`,
+  follow it in the order given.
+- **The tests that tell most start first.** Before a spread run starts, the
+  runner fixes its order from each test's most recent record in the kept logs
+  — the newest kept run of each tier run, and each tier run's current log:
+  first the tests whose last record failed, then the tests with no record
+  (new ones), then the rest, slowest first. A group (`xdist_group`) is placed
+  as one, by its tests' total time, its tests in their order. The runner
+  writes the order once, under the lock, to
+  `.test-progress/<tier run>.order.json` — derived from the logs, rewritten
+  each run — and every worker reads that one file, so no two workers
+  disagree. A failure of the last run is seen in the run's first seconds, and
+  the slowest tests no longer start last, alone, at the end: measured on
+  2026-11-29 on the 4-core workstation, the basic tier over three workers took
+  396.6 s in collection order, its one failure recorded 71 s in and its
+  slowest test (99.6 s) running alone at the end; in this order, the same
+  1484 tests — the code differing by one line of `status`'s display — took
+  378.8 s, the failure recorded 5 s in, and all
+  three workers ended together — the slow tests, started side by side, slowed
+  each other by 25 s of their time. A run in one process keeps the collection
+  order.
+- **IDs are plain everywhere.** The plugin takes xdist's `@group` suffix off
+  every result relayed from a worker before anything else reads it, so the
+  terminal's summary, pytest's last-failed list (`run lf`), the log, `failed`
+  and `status --fails` all carry IDs pytest accepts back.
 
 ### 4.7 Rerunning failures, and the working loop
 
@@ -411,7 +552,8 @@ machine.
   every test.
 - The loop: run the tests of what changed and of what it touches, read
   `status --fails`, fix, `run lf`. A whole tier runs at a milestone that
-  reaches it.
+  reaches it, and starts with the failures its last run left (§ 4.6): the
+  fix is confirmed or refuted while the rest of the tier still runs.
 - No conclusion is drawn from a truncated view: `status --fails` lists every
   failure, one line each.
 - A failure in a test the change seems not to touch is checked against `HEAD`
@@ -422,6 +564,23 @@ machine.
 `tests/basic/test_testrun.py` holds one test per row of the § 4.4 table and
 per counting rule, built from logs in the record format of § 4.2 — femkit's own
 format, so typed records are fair input. The rules only a live run shows run a
-real pytest session through the plugin: a log is emptied only after `done`, a
-teardown failure is recorded, a spread run reads as one run, a dead worker
-leaves the run `partial`, and `run lf` with nothing to rerun runs nothing.
+real pytest session through the plugin, or through the runner itself — in
+process, its progress folder moved into the test's own folder, or as a
+process of its own, copied with its plugin into a folder of the test's own
+so that it keeps its log there: a log is emptied only after `done`, a
+teardown failure is recorded, a spread run reads as one run with plain IDs
+in pytest's last-failed list, a dead worker leaves the run `partial`, and
+`run lf` with nothing to rerun runs nothing. Each way a run can end has its
+test, each seen to fail without the rule it holds: a runner killed alone (its
+lock stays held, a second run is refused), a runner told to stop (pytest
+stops, `partial`), pytest killed under a live runner (`partial`, by a
+signal), a `conftest.py` that stops pytest before its plugin starts
+(`unusable`, the exit named), a file that fails to collect (`partial`, the
+file named), a hung test (`stalled`, the test named), a record that cannot
+be written (`unusable`, the count named), a console that cannot be written
+(the run goes on), a history entry that cannot be made (the run refused), a
+killed run's log and console text kept whole by the next run. The refusal of
+a session the runner did not start is tested on the suite's own
+`conftest.py`; the discipline the runner holds — one run per checkout, no
+whole tier twice on the same code, a set of single tests in one process, a
+run ending on its log's reading — each has its test too.

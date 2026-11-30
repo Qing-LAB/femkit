@@ -232,7 +232,10 @@ These hold for every change; a review checks each.
 
 What earns a test is [`testing.md`](../contracts/testing.md) § 3; how the
 suite runs is § 4. Tests run from the repository root inside the control
-environment, through the runner: `python tools/testrun.py run basic`.
+environment, through the runner and only through it:
+`python tools/testrun.py run basic`, or a file, one test
+(`run tests/basic/test_x.py::test_y`), pytest's own options after `--`. The
+suite refuses a session the runner did not start (§ 4.1).
 
 ## 6. Working practice
 
@@ -248,6 +251,21 @@ environment, through the runner: `python tools/testrun.py run basic`.
 - **A note is a lead, not evidence.** An old note, a code comment or another
   project's record is checked by a measurement now before anything is argued
   from it; what is not measured is said to be not measured.
+- **Tests keep the runner's discipline**
+  ([`testing.md`](../contracts/testing.md) § 4, its one home; the person,
+  2026-11-29: "make sure our test will always stay with this script rather
+  than using handcrafted test code", "discipline the test process so we
+  benefit from parallelism and good log practice"). Every test session — a
+  tier, a file, one test, a helper's check, a reviewer's reproduction — is
+  `python tools/testrun.py run …`, never pytest by hand, an editor's test
+  button or a script of one's own, which the suite refuses. The run fits the
+  moment: the targeted set after a change, `run lf` after a fix, a whole
+  tier once at a step's end or before work lands, in the background while
+  other work goes on. Results are read from the log (`status`, `failed`), and
+  a report names the tier run, its log and each failure's recorded reason.
+  One run at a time per checkout; helpers in parallel each work in a
+  worktree of their own. What the runner cannot yet select is a change to
+  the runner, agreed like any other, never a harness written beside it.
 - **One cluster job per submission**, submitted deliberately, never a burst.
 - **Facts are checked, not assumed.** A claim about an upstream project, a
   tool or a machine is checked against its source, its documentation or a

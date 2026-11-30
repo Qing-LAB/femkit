@@ -1,33 +1,35 @@
-"""`femkit/data/meshers/<id>.toml` and `femkit/data/handovers/<name>.toml` (workflow.md § 2.3;
-geometry.md § 8): a mesher, a program of the mesh stage, and a hand-over of a mesh to an engine.
+"""`femkit/data/meshers/<id>.toml`, `femkit/data/converters/<id>.toml` and an engine's `[plan]`
+(workflow.md § 2.3; geometry.md § 8; definitions.md § 4.8): the fillers of the meshing blocks, and
+the plan that composes them.
 
-A mesher fills the mesh stage's slots (`stages.py`): the environment that provides it, its
-program and arguments, the artifacts it reads and writes — each by the name its program calls it
-— the recipe keys it honours and where its mesh's geometry order comes from. A mesh stage's mesher
-is the one its mesh recipe states, never the study's, and a mesher names no engine (geometry.md
-§ 6). A hand-over is keyed by the artifact type it reads and the engine it hands to: the geometry
-orders it hands over, the places whose groups it hands by name, its conversion in words, and its
-program; which engine takes what a mesher writes is the hand-overs' one lookup (`handover`); the
-catalogue refuses two hand-overs giving one engine one type at one order.
+A mesher fills a mesh block and a converter a convert block: the environment that provides it,
+its program and arguments, its check, the artifacts it reads and writes — each by the name its
+program calls it — and where its mesh's geometry order comes from; a converter states besides the
+places whose groups it hands, and whether it cuts the engine's mesh for the solve's rank count
+(`partitions`). Neither names an engine, and none is a default: an engine's plan names them.
 
-A mesher and a hand-over state only what is measured or cited, in `basis`; what is not known is
-left out.
+An engine's plan (`Plan`) is its routes for the mesh — one from the geometry, one from a mesh the
+component's script writes — each its blocks in order, each a kind with its filler, and its recipe
+map: each key of the mesh recipe with its status and the setting it becomes; and its solve, the
+kind that realises it and the steps it merges into its own process. One function reads it,
+`plan`, and one chooses a case's route, `route`, for the graph, a stage's identity, folder writing
+and the `plan` filler rule (workflow.md §§ 2–5). No code compares an engine's name.
+
+A mesher, a converter and a plan state only what is measured or cited, in `basis`; what is not
+known is left out.
 """
 
 from __future__ import annotations
 
-from typing import Literal, Mapping
+from typing import Literal
 
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, model_validator
 
-from femkit.core.schema import Model, check_placeholders, placeholders, refuse
+from femkit.core.schema import Model, parsed, placeholders, refuse
 from femkit.definitions.places import FRAMES
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
-#: What a hand-over's arguments name: the mesh it reads, and the `handover` document femkit writes
-#: for it — the groups it hands (geometry.md § 8).
-HANDOVER_PLACEHOLDERS = frozenset({"mesh", "handover"})
 
 
 class Tolerance(Model):
@@ -37,35 +39,28 @@ class Tolerance(Model):
     value: str = Field(description="a plain number")
 
 
-class MesherDefinition(Model):
-    """One mesher, a program of the mesh stage (workflow.md § 2.3). Its validation context may hold
-    `environments`, `artifacts`, `programs` — femkit's stage programs — and `documents`, those the
-    stage it fills is handed: given, what it names is one of them."""
+class Block(Model):
+    """A filler of a meshing block: the environment that provides it, its program and check, what it
+    reads and writes, and the geometry orders it makes. Its validation context may hold
+    `environments`, `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and
+    `documents`, those the stage it fills is handed: given, what it names is one of them."""
 
     description: str = Field(description="one line")
     provided_by: str = Field(description="the environment it runs in, which provides it")
-    dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
-    tolerance: Tolerance | None = Field(default=None, description="its geometric tolerance; absent: not known, "
-                                                                  "and no feature can be checked against it")
     orders: list[Order] = Field(min_length=1, description="the geometry orders its mesh may have")
-    order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
-                                                             "recipe's `order`, or, for a mesh the script wrote, the "
-                                                             "order the component's contract declares")
-    program: str = Field(description="its program, one of femkit's stage programs, run on its environment's own "
-                                     "python")
+    program: str = Field(description="its program, by its path in `programs.toml`, run on its environment's own python")
     arguments: list[str] = Field(description="its program's arguments: each placeholder a document its stage is "
-                                             "handed, `{recipe}`, or one of its files by its name in `reads` or "
-                                             "`writes`")
-    reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the stages before it, each by "
-                                                        "the name its program calls it")
-    writes: dict[Role, ArtifactType] = Field(min_length=1, description="the artifacts it writes — its mesh and its "
-                                             "region map — each by the name its program and the mesh's check call it")
-    honours: list[str] = Field(description="the keys of a mesh recipe it honours; another the recipe states is not "
-                                           "honoured", json_schema_extra={"doc": "models.md § 6.2"})
+                                             "handed, or one of its files by its name in `reads` or `writes`")
+    check: list[str] = Field(description="its check: `{python}`, a femkit program by its path, and its arguments; it "
+                                         "writes the run's verdict, `{checked}`, and its outputs, `{outputs}`")
+    reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the block before it, each by the "
+                                                        "name its program calls it")
+    writes: dict[Role, ArtifactType] = Field(min_length=1, description="the artifacts it writes, each by the name its "
+                                                                       "program and its check call it")
     basis: str = Field(description="where these facts come from: what was measured, on which version, or a citation")
 
     @model_validator(mode="after")
-    def _references(self, info: ValidationInfo) -> "MesherDefinition":
+    def _references(self, info: ValidationInfo) -> "Block":
         context = info.context or {}
         environments, artifacts = context.get("environments"), context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
@@ -73,88 +68,126 @@ class MesherDefinition(Model):
         if environments is not None and self.provided_by not in environments:
             problems.append((("provided_by",), f"{self.provided_by!r} is not an environment "
                                                f"(they are: {', '.join(sorted(environments))})"))
-        if programs is not None and self.program not in programs:
-            problems.append((("program",), f"{self.program!r} is none of femkit's stage programs "
-                                           f"(they are: {', '.join(sorted(programs))})"))
+        for field, program in (("program", self.program), ("check", self.check[1] if len(self.check) > 1 else "")):
+            if programs is not None and program not in programs:
+                problems.append(((field,), f"{program!r} is none of femkit's programs in `programs.toml`"))
         for table in ("reads", "writes"):
             for role, typ in getattr(self, table).items():
                 if artifacts is not None and typ not in artifacts:
                     problems.append(((table, role), f"{typ!r} is no artifact type `artifacts.toml` declares"))
         problems += [(("reads", role), f"`{role}` names a file it writes too: one name, one file")
                      for role in sorted(set(self.reads) & set(self.writes))]
-        problems += [((table, role), f"`{role}` names a document or a check's record: one placeholder, one file")
+        problems += [((table, role), f"`{role}` names a document or a run's record: one placeholder, one file")
                      for table in ("reads", "writes")
                      for role in sorted(set(getattr(self, table)) & reserved(documents or ()))]
         roles = {*self.reads, *self.writes}
-        why = arguments_problem(self.arguments, roles | set(documents if documents is not None else ()),
-                                run=False, open_names=documents is None)
+        why = arguments_problem(self.arguments, run=False)
         named = {p for a in self.arguments for p, _ in placeholders(a)}
-        if why is None and roles - named:
-            why = f"its program is handed no {', '.join('{%s}' % r for r in sorted(roles - named))}: every file it " \
-                  "reads or writes is named"
+        if why is None and set(self.writes) - named:
+            why = f"its program is handed no {', '.join('{%s}' % r for r in sorted(set(self.writes) - named))}: every " \
+                  "file it writes is named"
+        if why is None and documents is not None and named - roles - set(documents):
+            why = f"{', '.join(sorted(named - roles - set(documents)))}: neither a file it reads or writes nor a " \
+                  "document its stage is handed"
+        optional = sorted({p.name for a in self.arguments for p in parsed(a) if p.optional})
+        if why is None and optional:
+            why = f"{', '.join('{%s?}' % r for r in optional)}: every file it reads or writes is handed, none optional"
         if why is not None:
             problems.append((("arguments",), why))
-        refuse("MesherDefinition", problems)
+        why = arguments_problem(self.check)
+        checked = {p.name for a in self.check for p in parsed(a)}
+        if why is None and documents is not None and checked - roles - reserved(documents):
+            why = f"{', '.join(sorted(checked - roles - reserved(documents)))}: neither a file it reads or writes, " \
+                  "nor a document its stage is handed, nor a record its run writes"
+        if why is not None:
+            problems.append((("check",), why))
+        refuse(type(self).__name__, problems)
         return self
 
 
-class HandOver(Model):
-    """How one engine receives a mesh of the type it reads, at the geometry orders it lists, inside
-    the engine's own job, before the solve (geometry.md § 8). Its validation context may hold
-    `artifacts`, `places` and `engine_packages` — each registered engine with its package's
-    folder: given, what it names is one of them."""
+class MesherDefinition(Block):
+    """One mesher, the filler of a mesh block (workflow.md § 2.3)."""
 
-    reads: ArtifactType = Field(description="the mesh it hands over, by its artifact type")
-    engine: str = Field(description="the engine, by its registered adapter's ID")
-    orders: list[Order] = Field(min_length=1, description="the geometry orders it hands over as written; an engine's "
-                                                          "hand-overs of one type share none, so the order a case "
-                                                          "asks for chooses one")
-    names: list[str] = Field(min_length=1, description="the places whose groups it hands the engine, each by its name "
-                                                       "(geometry.md § 7)")
-    conversion: str = Field(description="how the mesh reaches the engine, in words")
-    program: str = Field(description="the hand-over program, a file of the engine's package run inside its "
-                                     "environment: it converts or builds the engine's mesh and finds every handed "
-                                     "group's name in it")
-    arguments: list[str] = Field(description="the program's arguments, as the run's files are named",
-                                 json_schema_extra={"placeholders": sorted(HANDOVER_PLACEHOLDERS)})
-    outputs: list[str] = Field(description="what the program leaves for the solve, a file or a folder, by its name in "
-                                           "the run")
-    basis: str = Field(description="what was measured, on which versions")
-
-    @field_validator("arguments")
-    @classmethod
-    def _arguments(cls, arguments: list[str]) -> list[str]:
-        for argument in arguments:
-            check_placeholders(argument, HANDOVER_PLACEHOLDERS)
-        named = {n for a in arguments for n, _ in placeholders(a)}
-        if named != HANDOVER_PLACEHOLDERS:
-            raise ValueError(f"names {', '.join('{%s}' % n for n in sorted(HANDOVER_PLACEHOLDERS - named))} nowhere: "
-                             "a hand-over reads the mesh and the groups it hands")
-        return arguments
-
-    @model_validator(mode="after")
-    def _references(self, info: ValidationInfo) -> "HandOver":
-        context = info.context or {}
-        artifacts, places, packages = context.get("artifacts"), context.get("places"), context.get("engine_packages")
-        problems: list[tuple[tuple, str]] = []
-        if artifacts is not None and self.reads not in artifacts:
-            problems.append((("reads",), f"{self.reads!r} is no artifact type `artifacts.toml` declares"))
-        if packages is not None and self.engine not in packages:
-            problems.append((("engine",), f"no engine adapter registers {self.engine!r} "
-                                          f"(registered: {', '.join(sorted(packages))})"))
-        elif packages is not None and not (packages[self.engine] / self.program).is_file():
-            problems.append((("program",), f"{self.engine}'s package holds no {self.program}"))
-        for place in sorted(set(self.names) - places) if places is not None else ():
-            problems.append((("names",), f"{place!r} is no place (they are: {', '.join(sorted(places))})"))
-        refuse("HandOver", problems)
-        return self
+    dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
+    tolerance: Tolerance | None = Field(default=None, description="its geometric tolerance; absent: not known, "
+                                                                  "and no feature can be checked against it")
+    order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
+                                                             "recipe's `order`, or, for a mesh the script wrote, the "
+                                                             "order the component's contract declares")
 
 
-def handover(handovers: Mapping[str, HandOver], engine: str, order: int, types) -> str | None:
-    """The hand-over by which ``engine`` receives a mesh of one of ``types`` at geometry ``order``
-    (geometry.md § 8): keyed by the type it reads, the engine and the order — the one lookup; None
-    where none is declared — a recipe whose mesh that engine cannot take, which refuses its prep
-    (workflow.md § 2.2), a match line once matching is built (models.md § 6.2)."""
-    types = set(types)
-    return next((n for n, h in handovers.items() if h.engine == engine and order in h.orders and h.reads in types),
-                None)
+class ConverterDefinition(Block):
+    """One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the
+    engine's own, or reads it as it is, and writes its report."""
+
+    names: list[str] = Field(min_length=1, description="the places whose groups it hands the engine, each by its "
+                                                       "name (geometry.md § 7)")
+    conversion: str = Field(description="how the mesh becomes the engine's, in words")
+    partitions: bool = Field(default=False, description="whether it cuts the engine's mesh for the solve's rank "
+                                                        "count, handed it as its `ranks` document")
+    gives: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it gives through its run where "
+                                            "it writes no mesh of its own: the mesh it read")
+
+
+class Status(Model):
+    """A recipe key's status on a route (definitions.md § 4.8): how exactly the route honours it."""
+
+    status: Literal["exact", "approximated", "unsupported"] = Field(description="how the route honours the key")
+    setting: str = Field(description="the setting it becomes, in words")
+    basis: str | None = Field(default=None, description="for an approximated key, the approximation's basis")
+
+
+class PlannedBlock(Model):
+    """One block of a route: a kind with its filler."""
+
+    kind: str = Field(description="the stage kind, one `stages.toml` declares the plan composes")
+    filler: str = Field(description="its filler, by its declaration's name")
+
+
+class Route(Model):
+    """A route for the mesh: its blocks in order, and its recipe map."""
+
+    blocks: list[PlannedBlock] = Field(description="the blocks that realise the mesh, in order; none where the "
+                                                   "solve merges the meshing into its own process")
+    recipe: dict[str, Status] = Field(description="each key of the mesh recipe, with its status and the setting it "
+                                                  "becomes on this route")
+
+
+class Routes(Model):
+    geometry: Route = Field(description="the route for a mesh from the geometry")
+    given: Route = Field(description="the route for a mesh the component's script writes")
+
+
+class Solving(Model):
+    kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
+    merges: list[str] = Field(default_factory=list, description="the conceptual steps it merges into its own process")
+
+
+class Plan(Model):
+    """An engine's plan (definitions.md § 4.8): its routes for the mesh, and its solve."""
+
+    mesh: Routes = Field(description="how this engine realises the mesh")
+    solve: Solving = Field(description="the solve, and any step merged into it")
+
+
+def plan(definition) -> Plan | None:
+    """The plan an engine's environment definition declares — the one reader of a plan
+    (definitions.md § 4.8); None for a definition that declares none, an engine with no plan yet."""
+    return getattr(definition, "plan", None)
+
+
+def route(p: Plan, given: bool) -> Route:
+    """The route of ``p`` a case's mesh takes: for a mesh the component's script writes where
+    ``given``, else from the geometry (geometry.md §§ 3, 8)."""
+    return p.mesh.given if given else p.mesh.geometry
+
+
+def blocks(p: Plan, step: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
+    """The blocks ``p`` composes for the conceptual step ``step`` — the plan's table of that name
+    (definitions.md § 4.8) — and whether they realise the study's mesh recipe: for the mesh, the
+    route the case's mesh takes, each block a kind with its filler, which realises the recipe; for
+    the solve, its kind, filled by the request."""
+    held = getattr(p, step)
+    if isinstance(held, Routes):
+        return [(b.kind, b.filler) for b in route(p, given).blocks], True
+    return [(held.kind, None)], False

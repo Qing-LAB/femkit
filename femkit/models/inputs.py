@@ -1,0 +1,303 @@
+"""A solve's input (models.md § 9.1): what an engine's parser's write is handed, built by the
+framework from a case; femkit's one renderer of the form it returns; and the check of the text
+against femkit's own list of every line it rendered.
+
+**What it is handed** (`handed`): every value of the case the formulation, the numerics and the
+engine's statements name — the groups by name, each body's material properties taken at the case,
+each condition's parameters, the study's numerics, the formulation's constants, the engine's
+declared defaults — each converted into the units the engine's definition declares by the one
+converter (`Units.in_base`), with its origin: the address of the field that states it and, where
+that field names a definition, the definition's; or the engine's default and why it holds. The
+coordinates' scaling is one converted value among them, from the component's frame unit to the
+engine's length unit. The writer converts nothing and names no origin.
+
+**The renderer** (`render`) turns a form into text: each file's members in order — a section's
+heading, each entry's line as the engine spelled it with its origin written as a comment directly
+above it, the section's close; a block as it is — then the parameters block, fenced by the markers
+`engines/form.py` declares. It keeps its own list of every line it rendered — each heading, each
+entry's line and its origin's line — which the check finds, verbatim, in the text (`check`), never
+through a parse of that text: a renderer's bug leaves no trace in what it failed to write. The
+check also holds every handed value spelled by an entry or refused by name, the entries the
+engine's definition says every input states and those none states, and what the form says the solve
+writes to what the definition declares a solve of the formulation may write. A failed check is
+femkit's defect, raised (`Defect`), exit 1.
+
+**The writer digest** (`digest`): the SHA-256 of the engine's parser, of `engines/form.py` — the
+form's schema and its markers — and of this module, the renderer, which a solve's identity holds.
+"""
+
+from __future__ import annotations
+
+import importlib
+from dataclasses import dataclass
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+
+from femkit.core import persist
+from femkit.core.errors import Refused
+from femkit.core.units import Quantity, UnitError, Units
+from femkit.definitions.places import possible
+from femkit.engines import form
+from femkit.models import cases
+from femkit.projects.addresses import Address
+
+
+class Defect(RuntimeError):
+    """femkit's own code failing its check: an input writer, the renderer or an engine's definition
+    (models.md § 13) — never the person's to resolve."""
+
+
+# ------------------------------------------------------------------ what the writer is handed
+
+def in_base(units: Units, held: Any, engine_units: dict[str, str]) -> float:
+    """A value as a case holds it, in the engine's declared base units, the nearest double."""
+    q = cases.quantity(held)
+    return float(units.in_base(q, engine_units))
+
+
+@dataclass(frozen=True)
+class Origins:
+    """Where a case's values come from, as the parts write them: the study, its physics and its
+    component, each part's data and address."""
+
+    study: Any
+    physics: Any
+    component: Any
+    materials: dict[str, Address]
+
+
+def _said(address: Address, written: Any) -> str:
+    """An origin: the field's address, and the definition it names where it names one."""
+    return f"{address}" + (f", from project:definitions.{written}" if isinstance(written, str) else "")
+
+
+def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any, units: Units,
+           places: Any, properties: Any, mesh: tuple[str, str]) -> form.Handed:
+    """What the engine's parser's write is handed for ``case`` (models.md § 9.1): ``mesh``, the name
+    its run reads its mesh by — its share's placed name — with the role of that share; each group's
+    place by the one place rule over ``places``, the vocabulary of places; each condition and each
+    source the physics states; each body's properties by the names the property list, ``properties``,
+    gives them in the engine — a property it names none for there, or whose dataset is no single
+    value, refused by name, `unsupported`, never dropped."""
+    eu = definition.inputs.units
+    (step_name, step), = case.steps.items()
+    physics = step.physics
+    frame = int(Fraction(case.component.frame.dimension))
+    study_address, physics_address = origins.study.address, origins.physics.address
+    component_address = origins.component.address
+    frame_unit = case.component.frame.unit
+    scaling = float(units.in_base(units.unit(frame_unit), eu))
+    values_named: set[str] = set()
+    rows = translation(definition)
+    conditions = []
+    for group, c in sorted(physics.conditions.items()):
+        written = origins.physics.data.conditions[group]
+        vals = {param: _parameter(f"condition:{group}:{param}", held, units, eu, rows.get(c.kind, {}).get(param),
+                                  _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
+                                        (written.model_extra or {}).get(param)),
+                                  c.kind, formulation.conditions[c.kind].defines, definition.engine)
+                for param, held in (c.model_extra or {}).items()}
+        conditions.append(form.Condition(group=group, kind=c.kind, values=vals))
+        values_named.add(group)
+    sources = []
+    for name, s in sorted(physics.sources.items()):
+        written = origins.physics.data.sources[name]
+        vals = {param: _parameter(f"source:{name}:{param}", held, units, eu, rows.get(s.kind, {}).get(param),
+                                  _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
+                                        (written.model_extra or {}).get(param)),
+                                  s.kind, formulation.sources[s.kind].defines, definition.engine)
+                for param, held in (s.model_extra or {}).items()}
+        sources.append(form.Condition(group=s.on, kind=s.kind, values=vals))
+        values_named.add(s.on)
+    materials: dict[str, dict[str, form.Value]] = {}
+    for group, a in sorted(case.component.assign.items()):
+        props = {}
+        for prop, ds in sorted(a.properties.items()):
+            held = getattr(ds.data, "value", None)
+            said = f"{origins.materials.get(a.material, Address('material', a.material))}, its dataset {ds.dataset}"
+            if held is None:
+                raise Refused(f"the {prop} of {group} — {said} — is no single value, and an engine's input is handed "
+                              "a single value alone", code=UNSUPPORTED, subject=f"material:{group}:{prop}")
+            named = properties[prop].names.get(definition.engine)
+            if named is None:
+                raise Refused(f"the property list names no {prop} in {definition.engine}, so its input cannot hold "
+                              f"the {prop} of {group}", code=UNSUPPORTED, subject=f"material:{group}:{prop}")
+            props[named] = form.Value(handle=f"material:{group}:{prop}", value=in_base(units, held, eu),
+                                      unit=units.si(cases.quantity(held).dimension), origin=said)
+        materials[group] = props
+        values_named.add(group)
+    groups = []
+    stands = {c.group: formulation.conditions[c.kind].on for c in conditions}
+    for name in sorted(values_named):
+        d = int(Fraction(case.component.groups[name]))
+        fitting = [p for p in possible(places, frame, d) if name not in stands or p in stands[name]]
+        place = fitting[0] if len(fitting) == 1 else None    # which of several, only the built geometry tells
+        where = (Address(component_address.kind, component_address.name, ("groups", name)))
+        groups.append(form.Group(name=name, place=place, dimension=d,
+                                 value=form.Value(handle=f"group:{name}", value=name, unit="1", origin=str(where))))
+    numerics = {
+        "element.degree": form.Value(handle="numerics:element.degree", value=int(Fraction(case.numerics.element.degree)),
+                                     unit="1", origin=str(Address(study_address.kind, study_address.name,
+                                                                  ("numerics", "element", "degree")))),
+        "solver.kind": form.Value(handle="numerics:solver.kind", value=case.numerics.solver.kind, unit="1",
+                                  origin=str(Address(study_address.kind, study_address.name,
+                                                     ("numerics", "solver", "kind"))))}
+    if case.numerics.solver.tolerance is not None:
+        numerics["solver.tolerance"] = form.Value(
+            handle="numerics:solver.tolerance", value=float(Fraction(case.numerics.solver.tolerance)), unit="1",
+            origin=str(Address(study_address.kind, study_address.name, ("numerics", "solver", "tolerance"))))
+    constants = {}
+    for name, c in formulation.constants.items():
+        q = units.measure(c.value)
+        constants[name] = form.Value(handle=f"constant:{name}", value=float(units.in_base(q, eu)),
+                                     unit=units.si(q.dimension),
+                                     origin=f"formulation:{physics.formulation}:constants.{name}")
+    meaning = physics.meaning
+    return form.Handed(
+        formulation=physics.formulation, unknown=formulation.unknown.name,
+        step=form.Value(handle="step", value=step.kind, unit="1",
+                        origin=str(Address(study_address.kind, study_address.name, ("steps", step_name, "kind")))),
+        dimension=frame,
+        meaning=form.Value(handle="meaning", value=meaning, unit="1",
+                           origin=str(Address(physics_address.kind, physics_address.name, ("meaning", str(frame))))),
+        scaling=form.Value(handle="scaling", value=scaling, unit="1",
+                           origin=f"{Address(component_address.kind, component_address.name, ('frame', 'unit'))}: "
+                                  f"{frame_unit} to the engine's length unit, {eu['length']}"),
+        mesh=form.Value(handle="mesh", value=mesh[0], unit="1",
+                        origin=f"the name the solve's run reads its mesh by: its share `{mesh[1]}`, placed"),
+        groups=tuple(groups), materials=materials, conditions=tuple(conditions), sources=tuple(sources),
+        numerics=numerics, constants=constants, defaults=defaults(definition), statements={}, translation=rows)
+
+
+def translation(definition: Any) -> dict[str, dict[str, form.Translation]]:
+    """Each condition and source kind the engine takes, by its name: each parameter's keyword, sign
+    and unit, as its definition's table declares them (`[inputs.conditions]`, `[inputs.sources]`;
+    models.md § 9.1) — what its writer spells femkit's convention by."""
+    return {kind: {param: form.Translation(keyword=t.keyword, sign=t.sign, unit=t.unit) for param, t in held.items()}
+            for table in (definition.inputs.conditions, definition.inputs.sources) for kind, held in table.items()}
+
+
+def _parameter(handle: str, held: Any, units: Units, engine_units: dict[str, str], row: form.Translation | None,
+               said: str, kind: str, defines: Any, engine: str) -> form.Value:
+    """A parameter of a condition or a source, handed in the unit its engine's row says its keyword
+    takes — in the engine's base units where the engine has no row for it, which its writer refuses
+    by name — its origin naming the field, femkit's definition of what it fixes and, where the
+    engine has a row, the engine's translation of it (models.md § 9.1)."""
+    q = cases.quantity(held)
+    fixes = f"{kind}, {defines.quantity} = {'-' if defines.sign < 0 else ''}value" \
+            + (", n outward" if defines.normal == "outward" else "") + " (femkit)"
+    if row is None:
+        return form.Value(handle=handle, value=float(units.in_base(q, engine_units)), unit=units.si(q.dimension),
+                          origin=f"{said}: {fixes}")
+    try:
+        value = float(units.convert(q, row.unit))
+    except UnitError as exc:
+        raise Refused(f"{handle}: {engine}'s {row.keyword} takes {row.unit}: {exc}", code=UNSUPPORTED,
+                      subject=handle) from None
+    return form.Value(handle=handle, value=value, unit=row.unit,
+                      origin=f"{said}: {fixes}; {row.keyword} = {'-' if row.sign < 0 else ''}value ({engine})")
+
+
+def defaults(definition: Any) -> dict[str, form.Value]:
+    """Each parameter of the engine's input no field states, handed with the default its definition
+    declares and why it holds (models.md §§ 6.1, 9.1)."""
+    return {name: form.Value(handle=f"default:{name}", value=d.value, unit="1", origin=f"the engine's default: {d.why}")
+            for name, d in definition.inputs.defaults.items()}
+
+
+#: The code of a case an engine's input cannot hold an element of — the element by its handle, as
+#: what it is handed names it (models.md § 9.1).
+UNSUPPORTED = "unsupported"
+
+
+def writable(f: form.Form, solve: str) -> None:
+    """Nothing, where the form refuses no element; else the case refused before prep writes it,
+    `Refused` · `unsupported`, naming each element the input writer refused and why — never an
+    element dropped silently (models.md § 9.1: "an input writer behind its engine's declared
+    abilities is refused, never silent")."""
+    if f.refused:
+        raise Refused(f"{solve}: its engine's input cannot hold " + "; ".join(f"`{h}` ({why})" for h, why in f.refused),
+                      code=UNSUPPORTED, subject=f.refused[0][0])
+
+
+# ------------------------------------------------------------------ the renderer and the check
+
+@dataclass(frozen=True)
+class Rendered:
+    """One file of an input as femkit rendered it: its text, and every line the renderer wrote that
+    the check finds in it."""
+
+    text: str
+    lines: tuple[str, ...]
+
+
+def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
+    """Each file of the form as text, with femkit's list of what it rendered (models.md § 9.1)."""
+    origins = {v.handle: v.origin for v in given.values()}
+    out: dict[str, Rendered] = {}
+    for name, file in f.files.items():
+        lines: list[str] = []
+        listed: list[str] = []
+        for member in file.members:
+            if isinstance(member, form.Block):
+                lines += member.text.splitlines()
+                continue
+            lines.append(member.heading)
+            listed.append(member.heading)
+            for entry in member.entries:
+                if entry.handle is not None:
+                    said = f"{file.indent}{file.comment} {form.ORIGIN} {origins.get(entry.handle, 'nowhere')}"
+                    lines.append(said)
+                    listed.append(said)
+                lines.append(f"{file.indent}{entry.line}")
+                listed.append(f"{file.indent}{entry.line}")
+            if file.close is not None:
+                lines.append(file.close)
+            lines.append("")
+        lines.append(f"{file.comment} {form.PARAMETERS[0]}")
+        for r in f.parameters:
+            lines.append(f"{file.comment}   {r.section}: {r.keyword} — default {r.default or 'none'}, asked {r.asked}")
+        lines.append(f"{file.comment} {form.PARAMETERS[1]}")
+        out[name] = Rendered(text="\n".join(lines) + "\n", lines=tuple(listed))
+    return out
+
+
+def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], definition: Any) -> None:
+    """femkit's check of the rendered input (models.md § 9.1): raised, `Defect`, naming each miss."""
+    problems: list[str] = []
+    handles = {v.handle for v in given.values()}
+    defaults = {v.handle for v in given.defaults.values()}      # handed for the writer to use where its input reads them
+    spelled = {e.handle for file in f.files.values() for m in file.members if isinstance(m, form.Section)
+               for e in m.entries if e.handle is not None}
+    refused = {h for h, _ in f.refused}
+    problems += [f"the writer left {h} unspelled and unrefused" for h in sorted(handles - defaults - spelled - refused)]
+    problems += [f"an entry spells {h}, which femkit did not hand" for h in sorted(spelled - handles)]
+    for name, r in rendered.items():
+        held = set(r.text.splitlines())
+        problems += [f"{name} lacks the line it was rendered with: {line!r}" for line in r.lines if line not in held]
+    every = [line.strip() for r in rendered.values() for line in r.text.splitlines()]
+    problems += [f"no entry spells {h}, which every input of the engine states"
+                 for h in definition.inputs.states if h not in spelled]
+    for line in every:
+        keyword = line.split("=", 1)[0].strip().lower()
+        problems += [f"{line!r} states {k}, which no input of the engine states" for k in definition.inputs.forbids
+                     if keyword == k.lower()]
+    may = set(definition.inputs.writes.get(given.formulation, ()))
+    problems += [f"the form says the solve writes {t}, which the engine's definition does not declare"
+                 for t in f.writes if t not in may]
+    if problems:
+        raise Defect("femkit's check of the input it rendered failed — femkit's defect: " + "; ".join(problems))
+
+
+def parser(definition: Any):
+    """The engine's parser module, by the path its definition names (models.md § 9.1)."""
+    path = definition.parser.path
+    return importlib.import_module("femkit.engines." + path[:-3].replace("/", "."))
+
+
+def digest(definition: Any) -> str:
+    """The writer digest (workflow.md § 4): the parser's, the form's schema's and the renderer's
+    SHA-256, together."""
+    files = [Path(parser(definition).__file__), Path(form.__file__), Path(__file__)]
+    return persist.canonical_sha256({f.name: persist.sha256(f) for f in files})

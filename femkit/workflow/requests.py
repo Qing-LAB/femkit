@@ -5,29 +5,37 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from femkit.core.commandline import ARGUMENT
 from femkit.core.view import Verb
 from femkit.jobs.requests import target
-from femkit.models.requests import StudyRequest
+from femkit.models.requests import StudyRequest, engine
 from femkit.projects.requests import ProjectRequest
 
 
 class StagesRequest(StudyRequest):
-    """One study's stages, for one machine: the record a stage's identity is formed with
-    (workflow.md §§ 4, 7) — femkit's own option, never a value of the calculation (api.md § 4)."""
+    """One study's stages, for one machine and one engine: the record a stage's identity is formed
+    with, and the engine whose plan composes them (workflow.md §§ 4, 7) — femkit's own options,
+    never a value of the calculation (api.md § 4). The engine is required: every stage instance is
+    an engine's translation's, so a command naming none is refused, `engine-unchosen`."""
 
     target: str | None = target("the machine record a stage's identity is formed with", doc="workflow.md § 7",
                                 context="target")
+    engine: str | None = engine(unchosen=True, context="engine")
 
 
 class PrepRequest(StagesRequest):
-    """One study's prep, for one machine, and the engine that solves it (workflow.md § 7): which
+    """One study's prep, for one machine and the engine that solves it (workflow.md § 7): which
     party solves — the person's decision, never a value of the calculation (api.md § 4; ADR 0025
     decision 1)."""
 
-    engine: str | None = Field(default=None, description="the engine that solves the study, by name — chosen here, "
-                               "never in the study's file, and switched at any time; left out, its cases, geometries "
-                               "and meshes are made all the same, and the engine is chosen when the study is solved",
-                               json_schema_extra={"doc": "workflow.md § 7", "choices": "engines"})
+
+class CaseShowRequest(ProjectRequest):
+    """One case in full (workflow.md § 7): by its ID or a unique prefix of it; its study where that
+    prefix names cases of several."""
+
+    case: str = Field(description="the case, by its ID or a unique prefix of it", json_schema_extra=ARGUMENT)
+    study: str | None = Field(default=None, description="the study the case is of, where the prefix names cases of "
+                                                        "several studies", json_schema_extra={"context": "study"})
 
 
 # ------------------------------------------------------------------ the operations these requests are for
@@ -35,3 +43,4 @@ class PrepRequest(StagesRequest):
 CASE_LIST = Verb("case.list", ProjectRequest, on_machine=False, effect="reads")
 STUDY_FLOW = Verb("study.flow", StagesRequest, on_machine=False, effect="reads")
 STUDY_PREP = Verb("study.prep", PrepRequest, on_machine=False, effect="changes")
+CASE_SHOW = Verb("case.show", CaseShowRequest, on_machine=False, effect="reads")

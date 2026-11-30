@@ -71,6 +71,13 @@ implied:
 | `surface_charge` | $\mathbf{n}\cdot\mathbf{D}=-\sigma$: the boundary is the surface of a conductor carrying free charge $\sigma$ | `value`: $\sigma$, in C/m² |
 | `normal_flux` | $\mathbf{n}\cdot\mathbf{D}=q$: a known flux crosses the boundary, which is no charged conductor — a cut through a larger problem, say (a Neumann condition) | `value`: $q$, in C/m² |
 
+What each kind fixes, as this table states it — the quantity, the normal it
+is taken along and the sign its value takes — is declared once for femkit's
+code as the kind's `defines` in `femkit/data/formulations/electrostatics.toml`,
+the convention every engine's translation starts from
+([`../contracts/models.md`](../contracts/models.md) § 9.1); the two say the
+same, and this section says why.
+
 **The sign of `surface_charge`.** On a conductor's surface, $\mathbf{n}$ points
 into the conductor (§ 1), and $\mathbf{D}=0$ inside it. Gauss's law over a thin
 pill-box across the surface then gives $-\mathbf{n}\cdot\mathbf{D}=\sigma$.
@@ -146,7 +153,7 @@ reproduced exactly by first-order elements whatever $\epsilon_r$ is taken to
 be, and proves nothing about materials. The formulation lists each
 (`femkit/data/formulations/electrostatics.toml`, `[benchmarks]`) with its
 project — its one study, which every engine solves, and the observables
-part that reads it — and its reference values. Each is an easy problem
+parts that read it — and its reference values. Each is an easy problem
 whose exact answer is known, solved on one stated, reasonable mesh, and
 what it shows is **accuracy**: each engine's result within the benchmark's
 tolerance of the exact answer, the tolerance's basis stated in its section
@@ -161,7 +168,7 @@ problem with its field given as data, held within a tolerance that includes
 the interpolation's error, follow with T
 ([`../plans/plan.md`](../plans/plan.md) § 4, T).
 
-### 9.1 `two_material`: a layered capacitor
+### 9.1 `layered_capacitor`: two dielectrics in series
 
 **The problem.** In 2-D, per unit depth (§ 6), $\Omega$ is the unit square
 $0\le x\le 1$ m, $0\le y\le 1$ m, split at $x=a=\tfrac12$ m into two domains:
@@ -186,8 +193,9 @@ $$
 
 so the field is 1.6 V/m in `low` and 0.4 V/m in `high`.
 
-**Reference values**, each an observable of the benchmark's observables
-part, computed by its function from each study's solution
+**Reference values**, each an observable of one of the project's two
+observables parts — the potentials of `layer_potentials`, the energies of
+`layer_energies` — computed by its function from each study's solution
 ([`../contracts/models.md`](../contracts/models.md) § 5.2):
 
 | observable | where | value |

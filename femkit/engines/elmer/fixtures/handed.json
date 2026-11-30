@@ -1,0 +1,48 @@
+{
+  "formulation": "electrostatics",
+  "unknown": "potential",
+  "schema": 1,
+  "dimension": 2,
+  "step": {"handle": "step", "origin": "the fixture's step", "unit": "1", "value": "stationary"},
+  "meaning": {"handle": "meaning", "origin": "the fixture's meaning", "unit": "1", "value": "per unit depth"},
+  "scaling": {"handle": "scaling", "origin": "the fixture's scaling", "unit": "1", "value": 1.0},
+  "mesh": {"handle": "mesh", "origin": "the fixture's mesh", "unit": "1", "value": "mesh"},
+  "groups": [
+    {"dimension": 1, "name": "bottom", "place": "outer_boundary",
+     "value": {"handle": "group:bottom", "origin": "the fixture's group:bottom", "unit": "1", "value": "bottom"}},
+    {"dimension": 1, "name": "left", "place": "outer_boundary",
+     "value": {"handle": "group:left", "origin": "the fixture's group:left", "unit": "1", "value": "left"}},
+    {"dimension": 1, "name": "right", "place": "outer_boundary",
+     "value": {"handle": "group:right", "origin": "the fixture's group:right", "unit": "1", "value": "right"}},
+    {"dimension": 2, "name": "square", "place": "body",
+     "value": {"handle": "group:square", "origin": "the fixture's group:square", "unit": "1", "value": "square"}},
+    {"dimension": 1, "name": "top", "place": "outer_boundary",
+     "value": {"handle": "group:top", "origin": "the fixture's group:top", "unit": "1", "value": "top"}}
+  ],
+  "materials": {
+    "square": {"Relative Permittivity": {"handle": "material:square:relative_permittivity",
+                                         "origin": "the fixture's relative permittivity", "unit": "1", "value": 1.0}}
+  },
+  "conditions": [
+    {"group": "bottom", "kind": "insulating", "values": {}},
+    {"group": "left", "kind": "potential",
+     "values": {"value": {"handle": "condition:left:value", "origin": "the fixture's left", "unit": "V", "value": 0.0}}},
+    {"group": "right", "kind": "surface_charge",
+     "values": {"value": {"handle": "condition:right:value", "origin": "the fixture's right", "unit": "C/m^2",
+                          "value": 1e-09}}},
+    {"group": "top", "kind": "normal_flux",
+     "values": {"value": {"handle": "condition:top:value", "origin": "the fixture's top", "unit": "C/m^2",
+                          "value": 1e-09}}}
+  ],
+  "sources": [],
+  "numerics": {
+    "element.degree": {"handle": "numerics:element.degree", "origin": "the fixture's degree", "unit": "1", "value": 1},
+    "solver.kind": {"handle": "numerics:solver.kind", "origin": "the fixture's solver", "unit": "1", "value": "direct"}
+  },
+  "constants": {
+    "vacuum_permittivity": {"handle": "constant:vacuum_permittivity", "origin": "the fixture's vacuum permittivity",
+                            "unit": "F/m", "value": 8.8541878188e-12}
+  },
+  "defaults": {},
+  "statements": {}
+}

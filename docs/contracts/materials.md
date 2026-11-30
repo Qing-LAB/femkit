@@ -193,7 +193,7 @@ johnson = "Room temperature"
   its digest, so the digest offered is that of a table that reads.
 - A material file starts from one in femkit's project templates or in the
   library ([`projects.md`](projects.md) § 7), or is written by an importer
-  (§ 7) — a fixed value as the two-material template's `dielectric_2`:
+  (§ 7) — a fixed value as the layered capacitor template's `dielectric_2`:
 
   ```toml
   schema = 1
@@ -202,7 +202,7 @@ johnson = "Room temperature"
   [properties.relative_permittivity.benchmark]
   value = 4
   convention = "real"
-  source = "the two-material benchmark's choice (docs/science/electrostatics.md § 9.1)"
+  source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
   range = "all"
   ```
 
