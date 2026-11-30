@@ -168,7 +168,7 @@ def operations() -> dict[str, Operation]:
     for declaration, names in _choices().items():
         schema.provide(declaration, names)
     found: dict[str, Operation] = {}
-    declared: list[makers.Maker] = []
+    declared: list[makers.MakerSteps] = []
     for module_name in DOMAINS:
         module = importlib.import_module(module_name)
         declared += getattr(module, "MAKERS", ())

@@ -3,10 +3,9 @@
 .workspace { display: flex; flex-direction: column; gap: var(--space-2); height: 100%; min-height: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
 .workspace__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); min-width: 0; }
 .workspace__head > .banner__workspace { flex: 0 1 auto; }
-.workspace__said { flex: 0 1 auto; color: var(--color-text-muted); }
+.workspace__said { flex: 0 1 auto; margin-left: auto; color: var(--color-text-muted); }
 .workspace__said .text { font-size: var(--type-size-xs); white-space: nowrap; }
 .workspace__next { flex: 0 1 auto; min-width: 0; }
-.workspace__head > .context__bar { margin-left: auto; }
 .workspace__body {
   flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--layout-inspector-min), var(--layout-inspector));
   border: var(--size-hairline) solid var(--color-line); border-radius: var(--size-radius-lg); overflow: hidden;

@@ -117,8 +117,10 @@ pending = "needs update"
 # group goes whole the first time, a member is launched alone only again (§ 1.2) — and a prepare
 # that takes it apart, which that launch then refuses; a launch folder done, its status — and its
 # maker's next steps, which its maker gives, never this table (§ 1.1); launched, its status and its
-# launch again, which continues it (§ 1.2); none of whose members' inputs finished, a prepare — its
-# launch refused, `shares-unfinished`, with the next steps of the folder the first such input is
+# launch again, which continues it (§ 1.2) — where one of its folders not finished waits on an input
+# not finished, which launched again it leaves out, the next steps of the folder that input is made
+# in, in place of these, as another subject's (`folders.next_steps`); none of whose members' inputs
+# finished, a prepare — its launch refused, `shares-unfinished`, with the next steps of the folder the first such input is
 # made in, which a state's own next steps cannot name beside its own actions; whose members changed, the
 # action its maker.json names — a row with no operation of its own, whose operation is its
 # subject's (`subject = true`): what wrote it writes it again, whatever that was (§ 1.2); past the

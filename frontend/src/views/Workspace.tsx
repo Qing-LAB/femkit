@@ -31,8 +31,9 @@ import "./Workspace.css";
 
 // A workspace showing a document (web.md §§ 2.2, 8.1, 9.3) — Project's `project graph`, Runs'
 // `study flow`, any the declaration adds. The canvas is the workspace: it fills the height under one
-// header row — the title, the document's summary, the next step, the context — and beside it one
-// column of tabs: the selected node's inspector, taking the focus when a node is selected, then the
+// header row — the title, the context, the next step after the choosers it acts on, the document's
+// summary — and beside it one column of tabs: the selected node's inspector, taking the focus when a
+// node is selected, then the
 // panels the declaration gives — among them the master list of the graph's parts, which keeps the
 // front when a node is found from it. Before its context is chosen, the hero and its first step, and the
 // landing the declaration gives. It arranges elements; every word and part is the server's.
@@ -240,11 +241,11 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
       <div className={`workspace ${narrow ? "workspace--narrow" : ""}`}>
         <header className="workspace__head">
           <WorkspaceTitle workspace={workspace} />
-          {said.length > 0 && <div className="workspace__said"><Report report={{ blocks: said }} /></div>}
+          <ContextBar parts={parts} />
           {(first || next) && (
             <div className="workspace__next">{first ? <Issue issue={first} compact /> : next && <Next block={next} inline />}</div>
           )}
-          <ContextBar parts={parts} />
+          {said.length > 0 && <div className="workspace__said"><Report report={{ blocks: said }} /></div>}
           {narrow && <Button small icon={details.icon} title={details.help} onClick={() => openDrawer("details")}>{details.label}</Button>}
           {narrow && workspace.panels.length > 0 && (
             <Button small icon={panelsControl.icon} title={panelsControl.help} onClick={() => openDrawer("panels")}>{panelsControl.label}</Button>

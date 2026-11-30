@@ -193,10 +193,11 @@ def dry_run(s: Script) -> list[str]:
     block 9, once the environment is entered and verified (jobs.md § 4, blocks 1 and 9) — what runs
     before the command, the command as it would start it, through `launch.mpi` where it would, and
     the check, each on the environment's own python, `$python`, every share by the path its launch
-    wrote in; each count and its source; the environment it entered and its python; each input
-    femkit rendered, each entry under the origin femkit wrote directly above it, and its parameters
-    block, read by their markers (`engines/form.py`; models.md § 9.1) — or a walk's members or
-    parts."""
+    wrote in — and, whole, each input of the folder the words of what runs before it name: a solve's
+    names check its `names.json`, the names it holds to the mesh's (jobs.md § 4, block 9); each count
+    and its source; the environment it entered and its python; each input femkit rendered, each
+    entry under the origin femkit wrote directly above it, and its parameters block, read by their
+    markers (`engines/form.py`; models.md § 9.1) — or a walk's members or parts."""
     res, source = s.resources, f"from {s.files.name('request')}"
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}",
@@ -208,8 +209,10 @@ def dry_run(s: Script) -> list[str]:
                 for line in [*counts, *(f"{what} {n}: {name}" for n, (name, _) in enumerate(listed, 1))]]
     env = s.environment
     said = "said() { local IFS=' '; printf '%s\\n' \"$*\"; }"
+    read_before = [w for w in s.before or () if w in s.inputs]
     return [said,
             *([f"said {q('before the command:')} {words(s.before, s.shares)}"] if s.before else []),
+            *(f"said {q(f'it reads {w}:')}; cat -- {q(w)}" for w in read_before),
             f"said {q('the command:')} {words(launched(s.command, s), s.shares)}",
             f"said {q('the check:')} {words(s.check, s.shares)}" if s.check else f"said {q('the check: none')}",
             *(f"said {q(line)}" for line in counts),

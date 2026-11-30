@@ -489,8 +489,9 @@ one to see it as a flowchart — a card for each file, its section told by the
 card's colour, shape and icon (the legend button shows each), its state in its
 badge, its findings counted; and a small card for each definition, with its
 value — and Runs to see a study's stages in the engine chosen beside the
-study — picked for you when only one engine can solve it — each card tagged
-with its case on the same line as its state, with Preview and Prep. The project
+study — picked for you when only one engine can solve it, and where none
+can, the chooser says why — each card tagged with its case on the same line
+as its state, with Preview and Prep after the choosers. The project
 file itself is no card: the Parts tab beside the flowchart lists it, then every
 part by section — your definitions and materials first — each with its state
 or value and its findings; press one to find its card. Each card lists its

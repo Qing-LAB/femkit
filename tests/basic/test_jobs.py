@@ -653,16 +653,21 @@ def test_a_dry_run_says_what_it_would_run_once_the_environment_is_entered_with_e
     """Fails if `bash run.sh --dry-run` says what it would run before the environment is entered
     and verified — `{python}` left unfilled, a preamble that cannot run passed by — or does not
     say, for an input femkit rendered, each entry under the origin femkit wrote above it and the
-    parameters block; or runs typed outside the folder holding the script; or writes anything
-    (jobs.md § 4, blocks 1 and 9: "blocks 2 to 6 then pass, writing nothing … printed at the end of
-    block 9 … each entry with the origin femkit wrote directly above it and the parameters block,
-    read by their markers"; ADR 0027 decision 11)."""
+    parameters block, or, for what runs before the command — a solve's names check — the names
+    it holds to the mesh's, its input whole beside its command; or runs typed outside the folder
+    holding the script; or writes anything (jobs.md § 4, blocks 1 and 9: "blocks 2 to 6 then pass,
+    writing nothing … printed at the end of block 9 … each entry with the origin femkit wrote
+    directly above it and the parameters block, read by their markers … a solve's names check,
+    with the names it holds to the mesh's"; ADR 0027 decision 11)."""
     from femkit.engines import form
+    from femkit.engines.stages import documents
     first, last = form.PARAMETERS
     rendered = (f"Header\n  ! {form.ORIGIN} study check: numerics.tolerance\n  Tolerance = 1e-8\n  Other = 2\nEnd\n"
                 f"! {first}\n!   Solver 1: Tolerance — default none, asked 1e-8\n! {last}\n")
+    names = persist.json_text(documents.make("names", names=["left", "right"]))
     calc = calculation(tmp_path / "calc", "", check=["{python}", "check.py"],
-                       files={"check.py": a_check(None), "case.in": rendered})
+                       before=["{python}", "check_names.py", "names.json"], programs=["stages/check_names.py"],
+                       files={"check.py": a_check(None), "case.in": rendered, "names.json": names})
     prepared(calc)
     listing = sorted(p.name for p in calc.iterdir())
     script = str(calc / files().name("script"))
@@ -671,6 +676,8 @@ def test_a_dry_run_says_what_it_would_run_once_the_environment_is_entered_with_e
     python = str(kit.made("elmer") / "bin" / "python")
     assert f"the check: {python} check.py" in dry.stdout and "{python}" not in dry.stdout
     assert f"its python {python}" in dry.stdout
+    before = dry.stdout.split(f"before the command: {python} check_names.py names.json\n", 1)[1]
+    assert before.startswith(f"it reads names.json:\n{names}")             # the names it holds to the mesh's
     said = dry.stdout.split("the input case.in, each value under its origin, and its parameters:\n", 1)[1]
     assert said.splitlines()[:5] == [f"  ! {form.ORIGIN} study check: numerics.tolerance", "  Tolerance = 1e-8",
                                      f"! {first}", "!   Solver 1: Tolerance — default none, asked 1e-8", f"! {last}"]
@@ -1191,7 +1198,7 @@ def test_a_folders_state_follows_its_preparation_and_its_newest_run(here, tmp_pa
     prepared(calc)
     launched(calc, foreground=True)
     assert state(calc) == "finished"
-    again = folders.Maker(action=run("job.status", dir=str(calc)).next[0]).action
+    again = folders.MakerAction(action=run("job.status", dir=str(calc)).next[0]).action
     batch = launch_folder(tmp_path / "launch" / "batch-001", "members", ["../../calc"], maker=again)
     prepared(batch)
     launched(batch, foreground=True)
@@ -1273,7 +1280,7 @@ def test_a_launch_folder_whose_member_was_prepared_apart_reads_regrouped_offerin
     in no job"; the earlier tool's `ready.regrouped`)."""
     a = calculation(tmp_path / "runs" / "a", "echo a\n")
     b = calculation(tmp_path / "runs" / "b", "echo b\n")
-    again = folders.Maker(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
+    again = folders.MakerAction(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
     batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"], maker=again)
     seq = launch_folder(tmp_path / "runs" / "launch" / "seq-001", "sequence", ["../batch-001"], maker=again)
     assert folders.maker(ctx(), seq).action == again
@@ -1306,7 +1313,7 @@ def test_a_launch_folder_offers_its_makers_action_where_its_row_says_so_whatever
                 'anew = { describe = "form the job again, by what wrote it"')
     a = calculation(tmp_path / "runs" / "a", "echo a\n")
     calculation(tmp_path / "runs" / "b", "echo b\n")
-    again = folders.Maker(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
+    again = folders.MakerAction(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
     batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"], maker=again)
     prepared(batch)
     prepared(a)                                                     # taken out of its job: regrouped
@@ -1396,6 +1403,35 @@ def test_a_launch_folder_none_of_whose_members_has_its_inputs_finished_reads_unr
     assert folders.observe(ctx(), batch)[1].value == "prepared"
 
 
+def test_a_launched_folder_whose_left_out_member_waits_on_an_input_offers_what_that_inputs_folder_allows(here,
+                                                                                                         tmp_path):
+    """Fails if a batch launched, one member of which it left out because the input it shares from
+    outside its job did not finish, offers its own launch again — which would leave that member out
+    again, and with nothing else to run be refused — rather than, in its place, what the folder
+    that input is made in allows; or, once that input finished, it does not offer its status and its
+    launch again (jobs.md § 5.5, row 5: "`job status`; `job launch`, again … where a member it left
+    out waits on an input not finished, that input's folder's next steps in their place")."""
+    g = calculation(tmp_path / "runs" / "g", "exit 1\n", outputs=["g.txt"], check=["{python}", "check.py"],
+                    files={"check.py": a_check(None, ["g.txt"])})
+    m = calculation(tmp_path / "runs" / "m", 'cat "$2" > m.txt\n', command=["ElmerSolver", "case.sif", "{share:g.txt}"],
+                    shares=[{"folder": "../g", "file": "g.txt"}])
+    calculation(tmp_path / "runs" / "n", "echo n\n")
+    batch = launch_folder(tmp_path / "runs" / "launch" / "solves-001", "members", ["../../m", "../../n"])
+    prepared(g)
+    prepared(batch)
+    assert not launched(g, foreground=True).ok()                        # the input fails
+    out = launched(batch, foreground=True)                              # m is left out, n runs
+    assert [(i.code, i.subject) for i in out.plan.issues] == [("left-out", str(m))]
+    status = run("job.status", dir=str(batch))
+    assert status.state == "launched"
+    assert [(x.call.operation, x.call.request["dir"]) for x in status.next] == [
+        ("job.launch", str(g)), ("job.prepare", str(g)), ("job.status", str(g))]  # what the failed input allows
+    (g / "case.sif").write_text("echo g > g.txt\n")
+    launched(g, foreground=True)
+    assert [(x.call.operation, x.call.request["dir"]) for x in run("job.status", dir=str(batch)).next] == [
+        ("job.status", str(batch)), ("job.launch", str(batch))]
+
+
 def test_from_a_run_not_finished_is_read_as_named_with_a_warning(here, tmp_path):
     """Fails if `job launch --from` naming a run of a folder its request shares from that did not
     finish is refused, rather than read as named with the launch's warning `from-unfinished`
@@ -1436,7 +1472,7 @@ def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refus
     `MAKERS` and handed to the jobs domain at femkit's start, gives now for the operation its
     `maker.json` names; or a maker's refusal is swallowed into no steps rather than said, a warning
     with its code and steps (framework.md § 5: "each module the registry names lists its makers in
-    `MAKERS`, each a `jobs.makers.Maker` … handed to the jobs domain by `jobs.makers.provide`";
+    `MAKERS`, each a `jobs.makers.MakerSteps` … handed to the jobs domain by `jobs.makers.provide`";
     jobs.md §§ 1.1, 5.4)."""
     from femkit.core import view
     from femkit.jobs import makers
@@ -1450,7 +1486,7 @@ def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refus
                           subject=action.call.request["dir"])
         return [view.command(JOB_LIST)]
 
-    monkeypatch.setattr(workflow, "MAKERS", (*workflow.MAKERS, makers.Maker(JOB_STATUS.name, steps)))
+    monkeypatch.setattr(workflow, "MAKERS", (*workflow.MAKERS, makers.MakerSteps(JOB_STATUS.name, steps)))
     calculation(tmp_path / "runs" / "a", "echo a\n")
     calculation(tmp_path / "runs" / "b", "echo b\n")
     first, second = (tmp_path / "runs" / "launch" / name for name in ("batch-001", "batch-002"))

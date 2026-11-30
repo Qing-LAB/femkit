@@ -63,10 +63,10 @@ sides = 1
 # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
 material = "dielectric_1"
 # for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "benchmark" }
+# datasets = { relative_permittivity = "constant" }
 
 [assign.high]
 # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
 material = "dielectric_2"
 # for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "benchmark" }
+# datasets = { relative_permittivity = "constant" }

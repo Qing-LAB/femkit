@@ -1,8 +1,10 @@
 # The artifact types (workflow.md § 2.2): what flows between a case's stages, each typed — its
-# file's name, its format, and how it is opened. A wire joins a stage's output to a later stage's
-# input of the same type, so a mismatch is a finding before anything runs. `opened` names the
-# environment and the command that open it, `{file}` the file; a type without it is a document
-# femkit reads itself, or one whose opening is not measured yet.
+# file's name, its format, and how it is opened. `file` is the one home of its path in the run: an
+# engine's parser is handed the file of each type its solve may write, and names its outputs by it
+# (models.md § 9.1) — Elmer's results folder and output's name. A wire joins a stage's output to a
+# later stage's input of the same type, so a mismatch is a finding before anything runs. `opened`
+# names the environment and the command that open it, `{file}` the file; a type without it is a
+# document femkit reads itself, or one whose opening is not measured yet.
 
 ["geometry/xao"]
 file = "geometry.xao"

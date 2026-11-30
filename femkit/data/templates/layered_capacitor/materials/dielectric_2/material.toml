@@ -22,8 +22,8 @@ display = "Dielectric 2"
 # the material's relative permittivity, in 1
 [properties.relative_permittivity]
 
-# the dataset named `benchmark`
-[properties.relative_permittivity.benchmark]
+# the dataset named `constant`
+[properties.relative_permittivity.constant]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`

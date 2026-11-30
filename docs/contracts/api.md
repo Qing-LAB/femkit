@@ -78,7 +78,7 @@ class EnvInstall:
 | `result` | a `Result` subclass (§ 2.3) |
 | its effect | read from its verb, never stated again — `reads`: one function `(req, ctx) -> result`, which writes nothing but what any reader of a run writes through the run door — a job's word, and an ended job's address removed ([`core.md`](core.md) § 5; [`jobs.md`](jobs.md) §§ 5.1, 5.4); `changes` or `removes`: a class with `plan` and `apply` (§ 3) |
 | `subject` | for a changing operation: the lock subjects it holds while applying (core.md § 5), from the request; or `"plan"` when they depend on what the plan observes — the plan names them (`serve start`: a login node listens on a socket unless asked otherwise, [`web.md`](web.md) § 4) |
-| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4) — or a file the person sends from the page, `project upload`, where on the command line the person copies a file into the project themselves. The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (not built yet, plan § 4, G) |
+| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4) — or an upload the person sends from the page, `project upload`, where on the command line the person copies a file into the project themselves. The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (not built yet, plan § 4, G) |
 | docstring | the command's help and the route's description |
 
 The name is unique: a second `Verb` of one name with another request is
@@ -108,18 +108,32 @@ class Outcome(Result):                    # the result of apply
   program reads is `model_dump(mode="json")`, nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`; the exit code follows it (§ 4.3).
-- **A file in, a file out — one shape each, every surface serving it.** A
-  request field declared a file (`json_schema_extra={"file": true}`) takes a
-  file's bytes, which the page streams as the apply's body
-  ([`web.md`](web.md) § 1) — `project upload`, whose request also says its
-  name, size and SHA-256, so its plan is made before the bytes are sent. An
-  outcome that is a file (`FileOutcome`: its name, its size and the stream
-  of its bytes, beside the outcome's report) is delivered by each surface its
-  way — the command line writes it where the request's `to` names, never
-  over a file already there; the page sends it as a download — both
-  streamed, never held whole in memory: `project archive`. No route of its
-  own serves either: each is an operation, planned and applied as any
-  ([`projects.md`](projects.md) § 7; not built yet, plan § 4, F).
+- **An upload in, a file out — one shape each, every surface serving it**
+  (not built yet, plan § 4, F):
+  - **An upload**: a request field declared `upload`
+    (`json_schema_extra={"upload": true}`, [`core.md`](core.md) § 2) — the
+    one name, apart from the `file` a `ref` names and from a file the person
+    writes. At plan it holds the file's description alone — its name, its
+    size and its SHA-256 — so the plan is made, and shown, before a byte is
+    sent; at apply it holds the same, and the surface hands the apply the
+    body as a stream beside the request, never in its JSON: the page streams
+    the file as the apply's body ([`web.md`](web.md) § 1), and the apply
+    writes it through `persist.write_stream`, taken in only where its size
+    and SHA-256 are the plan's — `project upload`
+    ([`projects.md`](projects.md) § 7).
+  - **A file out**: an outcome that names a file femkit wrote in its own
+    operation folder for the person to take away (`FileOutcome`: its path,
+    its name, its exact size, and, served by the web adapter, a one-time
+    download address) — `project archive`. The command line copies it to
+    the request's `to`, required and never over a file already there; the
+    page downloads it through the address ([`web.md`](web.md) §§ 1, 5) —
+    each read through `persist`'s streaming read, never held whole. Its JSON
+    form, `--json`'s and the apply route's last line alike, is the outcome
+    as any: its path, name and size among its fields, and, from the web
+    adapter, its address.
+
+  No route of its own serves either: each is an operation, planned and
+  applied as any.
 
 ### 2.4 Context
 
@@ -470,14 +484,20 @@ lower layer what lies above it, so no lower layer imports a package above it:
   ([`definitions.md`](definitions.md) § 4.7);
 - it hands the jobs domain each maker's next steps — each module of
   `DOMAINS` whose operation writes launch folders lists its makers in
-  `MAKERS`, each a `jobs.makers.Maker`, the operation a launch folder's
+  `MAKERS`, each a `jobs.makers.MakerSteps`, the operation a launch folder's
   `maker.json` names and its one function of next steps: `study prep`'s,
   the workflow's, and, with T, `formulation verify`'s, the results
   domain's — by `jobs.makers.provide`, keyed by that operation, so `job
   launch`, `job status` and a `done` launch folder end with them, a
   maker's refusal said, never taken for no steps, and the jobs domain
   imports no maker and no module writes a global of its own at import
-  ([`jobs.md`](jobs.md) § 1.1);
+  ([`jobs.md`](jobs.md) § 1.1); by the same hand-down, the step a machine's
+  setup ends with, which the `projects` domain declares beside its makers —
+  `project demos` — so `env bootstrap`, in `jobs`, ends with it importing
+  nothing above it ([`envs.md`](envs.md) § 6.2; not built yet, plan § 4, F);
+  and the registry's public registration of a part kind and of a maker is
+  the call a test makes for one of its own, within its process
+  ([`testing.md`](testing.md) § 2.1);
 - it hands the server what it loads before it starts (`femkit/server/startup.py`)
   — the project layout, then the page's declaration against the operations it
   collected

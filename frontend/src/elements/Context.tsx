@@ -9,7 +9,8 @@ import "./Context.css";
 // needs, or its document's request takes — each its label and help, its choices the operation the
 // declaration names; a context waits until what it depends on is chosen. A context the person need
 // not choose is not asked: one with a single choice is chosen; one the request holds a default for
-// shows that default (`unset`) until another is chosen.
+// shows that default (`unset`) until another is chosen; one with no choice to offer says why, in the
+// declaration's words (`empty`) — the engine's, where no engine can solve the study chosen.
 
 export function Chooser({ part, hero }: { part: ContextPart; hero?: boolean }) {
   const { page } = useDeclared();
@@ -17,16 +18,20 @@ export function Chooser({ part, hero }: { part: ContextPart; hero?: boolean }) {
   const choices = useChoices(part, state);
   const waiting = part.depends.some((d) => !state[d]);
   const only = !state[part.key] && !waiting && choices?.length === 1 ? choices[0].value : null;
+  const none = !waiting && choices?.length === 0;
   useEffect(() => { if (only) go({ [part.key]: only }, page.context, true); }, [only]);
   return (
-    <label className={`context ${hero ? "context--hero" : ""}`} title={part.help}>
-      <span className="context__label">{part.label}</span>
-      <select className="context__choice" value={state[part.key] ?? ""} disabled={waiting || !choices}
-              onChange={(e) => go({ [part.key]: e.target.value }, page.context)}>
-        <option value="">{part.unset ?? page.controls.select.label}</option>
-        {(choices ?? []).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-      </select>
-    </label>
+    <>
+      <label className={`context ${hero ? "context--hero" : ""}`} title={part.help}>
+        <span className="context__label">{part.label}</span>
+        <select className="context__choice" value={state[part.key] ?? ""} disabled={waiting || !choices || none}
+                onChange={(e) => go({ [part.key]: e.target.value }, page.context)}>
+          <option value="">{part.unset ?? page.controls.select.label}</option>
+          {(choices ?? []).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+      </label>
+      {none && part.empty && <span className="context__empty" role="status">{part.empty}</span>}
+    </>
   );
 }
 

@@ -361,20 +361,20 @@ next -- what the parts' states allow:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
 $ femkit study prep potential_distribution --project layers --engine elmer --dry-run
 [study prep] plan: 6 steps
-  1. write cases/potential_distribution/707f5c76de71…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m
-  2. write cases/potential_distribution/2bc65595ac3d…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m
-  3. write cases/potential_distribution/74849ee60e3a…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m
-  4. write cases/potential_distribution/6675c3c36e16…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m
-  5. write cases/potential_distribution/51fa09c3fa52…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m
-  6. write cases/potential_distribution/6058a0d3562b…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m
+  1. write cases/potential_distribution/a3fb8867760a…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m
+  2. write cases/potential_distribution/fad634c95bda…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m
+  3. write cases/potential_distribution/ff8b76b674c6…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m
+  4. write cases/potential_distribution/e100eef365d7…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m
+  5. write cases/potential_distribution/831e44177b24…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m
+  6. write cases/potential_distribution/90472a6d8de8…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m
 potential_distribution: 6 cases to write, 0 kept
   case                                                              point                                                                written
-  707f5c76de714dcee7744b352d984433cd07cddc2c810db95af7330127b4d1de  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m   to write
-  2bc65595ac3d3f5cd82c305a5101ca14349f4adb493e89f1f5e56037e052c994  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m  to write
-  74849ee60e3a44ccf189685a20a38ddc18d001f687a3cb7e05dea34626e1b916  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m    to write
-  6675c3c36e16e88f49196234b2e2b2acf493e4a04df2661bf18d3f739ea8d0d5  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m   to write
-  51fa09c3fa52315e81d01bd33f0cfc5e3c9a0e16b3b642065d4b79e467d4f504  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m   to write
-  6058a0d3562b7913609aa074dd62b8f8bd8f53543c43d504b09177d9211c579d  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m  to write
+  a3fb8867760afd86aed08464f3c8c9d306a0f35442c71b5a05013f103c0494b7  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m   to write
+  fad634c95bdaf16dc677159098c28563d2920cb364e35fde1b8f04cb89bf3bee  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m  to write
+  ff8b76b674c6c24628cf9bc3c014783ce7b50fc13a778e22c93bac82c6814412  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m    to write
+  e100eef365d75ffa9d1a08c7069f0dafdc8005bc647783ba1325c241e61412a1  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m   to write
+  831e44177b2409f0abd914f9e75da4e7c84d2096cda5bc04c1c81db5daf2dae7  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m   to write
+  90472a6d8de8973f2560af1451a41578b9a58150b4cf36870584063965b5e943  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m  to write
   ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record

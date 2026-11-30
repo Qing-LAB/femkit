@@ -50,7 +50,7 @@ def named(slab: Path, dataset: str) -> None:
     """The slab's `high` body assigned its material's permittivity ``dataset`` by name."""
     kit.rewrite(slab / COMPONENT, 'material = "dielectric_2"\n# for each property whose material holds several '
                                   'datasets, the one used, by its name\n# datasets = { relative_permittivity = '
-                                  '"benchmark" }', f'material = "dielectric_2"\ndatasets = {{ relative_permittivity = '
+                                  '"constant" }', f'material = "dielectric_2"\ndatasets = {{ relative_permittivity = '
                                                   f'"{dataset}" }}')
 
 
@@ -373,14 +373,14 @@ def test_an_assignment_names_a_dataset_held_under_an_equivalent_form_by_the_prop
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + FORM)
     at = "assign.high.datasets"
     assert checked(slab, COMPONENT) == [("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None,
-                                         ('"benchmark"', '"johnson"'))]
+                                         ('"constant"', '"johnson"'))]
     named(slab, "johnson")
     assert checked(slab, COMPONENT) == [("form-unconverted", COMPONENT, f"{at}.relative_permittivity", None,
-                                         ('"benchmark"',))]
+                                         ('"constant"',))]
     kit.rewrite(slab / COMPONENT, '{ relative_permittivity = "johnson" }', '{ refractive_index = "johnson" }')
     assert checked(slab, COMPONENT) == [
         ("no-such-property", COMPONENT, f"{at}.refractive_index", None, ('"relative_permittivity"',)),
-        ("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None, ('"benchmark"', '"johnson"'))]
+        ("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None, ('"constant"', '"johnson"'))]
 
 
 # ------------------------------------------------------------------ a stationary step and a dataset that varies
@@ -414,11 +414,11 @@ def test_a_dataset_an_axis_names_in_a_stationary_study_is_refused_when_it_varies
     as an axis")."""
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + a_table(ROWS, "relative_permittivity"))
     (slab / "materials/dielectric_2/measured.csv").write_text(ROWS)
-    named(slab, "benchmark")
+    named(slab, "constant")
     assert checked(slab, COMPONENT) == []
     (slab / STUDY).write_text((slab / STUDY).read_text() + '\n[axes."component:slab:assign.high.datasets.'
-                              'relative_permittivity"]\nclass = "physical sweep"\nvalues = ["benchmark", "measured"]\n')
-    assert checked(slab, COMPONENT) == [(*VARIES[:4], ('"benchmark"',))]
+                              'relative_permittivity"]\nclass = "physical sweep"\nvalues = ["constant", "measured"]\n')
+    assert checked(slab, COMPONENT) == [(*VARIES[:4], ('"constant"',))]
 
 
 def test_what_a_step_kind_supplies_is_its_declaration(definitions, tmp_path):

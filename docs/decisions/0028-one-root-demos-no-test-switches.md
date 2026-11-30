@@ -164,7 +164,13 @@ loader" — and a demo replaced when femkit's template changes.
   home never installs into, delivers into, cleans or rebuilds the person's
   environments, and never writes the person's projects root; the engine
   tier's `env validate`, on the person's word, records its check results as
-  it does for the person.
+  it does for the person. The person accepted this on 2026-11-30, asked
+  whether two homes on one machine need a lock they share: no machine-wide
+  lock place — a second home only reads the person's environments.
+- The split layout's folders left where an earlier femkit kept them by
+  default are refused, naming the manual's switch section, never taken for
+  a fresh home; and `FEMKIT_BIN_DIR`, the sixth withdrawn variable, is
+  refused by name as the other five are.
 - A variable that once chose a place, still set in a shell, is refused by
   name, naming what to use instead and the manual's section on switching —
   `home.toml`'s list, as a withdrawn key of a file is; nothing is moved.

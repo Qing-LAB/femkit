@@ -19,5 +19,6 @@
 .context__choice:focus { outline: none; }
 .context__choice:disabled { color: var(--color-text-faint); cursor: default; }
 .context__choice option { color: var(--color-text); background: var(--color-surface); }
+.context__empty { max-width: var(--layout-inspector-min); font-size: var(--type-size-xs); color: var(--color-text-muted); }
 .context--hero { padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-color: transparent; box-shadow: var(--layer-lifted-shadow); }
 .context--hero .context__choice { min-height: var(--size-control); max-width: var(--layout-inspector-min); font-size: var(--type-size-md); }

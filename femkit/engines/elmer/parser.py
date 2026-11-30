@@ -3,9 +3,11 @@ formats, by the one API of `femkit/engines/parsing.py`.
 
 - `write(handed)` — a case's structure to the form of Elmer's input file, `case.sif`, spelling each
   value it is handed in Elmer's syntax: each group by its name, `Use Mesh Names`, its mesh
-  `Mesh DB "." "mesh"`, `Results Directory "results"`, `Max Output Level = 6`, `Echo Keywords at
-  End`, and a VTU of the potential with each cell's `GeometryIds`, every one of these measured
-  2026-11-28 with Elmer 26.2. It converts nothing and names no origin.
+  `Mesh DB "." "mesh"`, `Max Output Level = 6`, `Echo Keywords at End`, and a VTU of the potential
+  with each cell's `GeometryIds`, its `Results Directory` and `Output File Name` read from the file
+  it is handed for that VTU, every one of these measured 2026-11-28 with Elmer 26.2; each condition
+  and each material property by its row of Elmer's definition's translation table. It converts
+  nothing and names no origin.
 - `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
   norm and its `Result Norm`; each solver's assembly and solve times; whether a linear solve did not
@@ -39,6 +41,13 @@ ENGINE = "elmer"
 INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
 #: The artifact type of the VTU a solve on one rank writes.
 VTU = "solve/elmer-vtu"
+#: How Elmer names the VTU of a stationary solve on one rank: its output's name with its one step's
+#: number, `<name>_t0001.vtu`, in its results folder (measured 2026-11-28 with Elmer 26.2).
+ONE_RANK = re.compile(r"(?P<folder>[^/]+)/(?P<name>[^/]+)_t0001\.vtu")
+#: Each element family Elmer's parser writes, by femkit's name: Elmer's element definition at each
+#: degree it writes — a nodal unknown on each node of the mesh's own elements, StatElecSolver
+#: refusing a p-element (measured 2026-11-28).
+ELEMENTS = {"lagrange": {1: "n:1"}}
 #: Elmer's word for each of femkit's places' kinds of section: a body, else a boundary.
 BODY = "body"
 
@@ -54,7 +63,7 @@ def _spell(value) -> str:
 
 
 def _entry(keyword: str, v: form.Value, raw: bool = False) -> form.Entry:
-    return form.Entry(line=f"{keyword} = {v.value if raw else _spell(v.value)}", handle=v.handle)
+    return form.Entry(line=f"{keyword} = {v.value if raw else _spell(v.value)}", handles=(v.handle,))
 
 
 #: How Elmer's input spells a value its keyword takes negated, the handed value as written: Elmer
@@ -78,22 +87,32 @@ def write(handed: form.Handed) -> form.Form:
 
 
 def _electrostatics(handed: form.Handed) -> form.Form:
-    """The form of Elmer's input for an `electrostatics` case: each material property by the
-    keyword the property list names it by in Elmer, as it is handed."""
+    """The form of Elmer's input for an `electrostatics` case: each condition and each material
+    property by its row of Elmer's definition's translation table, as it is handed; a kind or a
+    property with no row, an element family it does not write and a VTU file not of Elmer's naming
+    refused by name."""
     refused: list[tuple[str, str]] = []
     d = handed.defaults
+    vtu = handed.writes.get(VTU)
+    named = ONE_RANK.fullmatch(vtu.value) if vtu is not None else None
+    if vtu is None:
+        refused.append((VTU, f"Elmer's solve writes {VTU}, which Elmer's definition does not say it may write"))
+    elif named is None:
+        refused.append((vtu.handle, f"Elmer writes the VTU of a stationary solve on one rank as "
+                                    f"<folder>/<name>_t0001.vtu, not {vtu.value}"))
     header = form.Section("Header", (
         form.Entry("CHECK KEYWORDS Warn"),
-        form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handle=handed.mesh.handle),
-        form.Entry(line=f"Results Directory {_spell(d['results'].value)}", handle=d["results"].handle)))
+        form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handles=(handed.mesh.handle,)),
+        *((form.Entry(line=f"Results Directory {_spell(named['folder'])}", handles=(vtu.handle,)),)
+          if named is not None else ())))
     simulation = form.Section("Simulation", (
         _entry("Max Output Level", d["output_level"]),
-        form.Entry(line=f"Coordinate System = {MEANINGS[handed.meaning.value]}", handle=handed.meaning.handle),
-        form.Entry(line=f"Simulation Type = {STEPS[handed.step.value]}", handle=handed.step.handle),
+        form.Entry(line=f"Coordinate System = {MEANINGS[handed.meaning.value]}", handles=(handed.meaning.handle,)),
+        form.Entry(line=f"Simulation Type = {STEPS[handed.step.value]}", handles=(handed.step.handle,)),
         _entry("Steady State Max Iterations", d["steady_iterations"]),
         _entry("Coordinate Scaling", handed.scaling),
-        form.Entry(line=f"Use Mesh Names = {_spell(d['names'].value)}", handle=d["names"].handle),
-        form.Entry(line=f"Echo Keywords at End = Logical {_spell(d['echo'].value)}", handle=d["echo"].handle)))
+        form.Entry(line=f"Use Mesh Names = {_spell(d['names'].value)}", handles=(d["names"].handle,)),
+        form.Entry(line=f"Echo Keywords at End = Logical {_spell(d['echo'].value)}", handles=(d["echo"].handle,))))
     constants = form.Section("Constants", tuple(
         _entry("Permittivity Of Vacuum", v) for k, v in handed.constants.items() if k == "vacuum_permittivity"))
     bodies = [g for g in handed.groups if g.place == BODY]
@@ -102,13 +121,19 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     rows: list[form.Row] = [_default_row("simulation", "Steady State Max Iterations", d["steady_iterations"])]
     for n, g in enumerate(bodies, 1):
         members.append(form.Section(f"Body {n}", (
-            form.Entry(line=f"Name = {_spell(g.name)}", handle=g.value.handle), form.Entry("Equation = 1"),
+            form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)), form.Entry("Equation = 1"),
             form.Entry(f"Material = {n}"))))
         props = []
-        for keyword, v in handed.materials.get(g.name, {}).items():
-            props.append(_entry(keyword, v))
-            rows.append(form.Row(handle=v.handle, section=f"material {n}", keyword=keyword.lower(), default=None,
-                                 asked=_spell(v.value)))
+        for prop, v in handed.materials.get(g.name, {}).items():
+            t = handed.properties.get(prop)
+            if t is None:
+                refused.append((v.handle, f"Elmer's definition declares no row for the property {prop}: Elmer cannot "
+                                          "take it"))
+                continue
+            asked = _translated(t, v)
+            props.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
+            rows.append(form.Row(handle=v.handle, section=f"material {n}", keyword=t.keyword.lower(), default=None,
+                                 asked=asked))
         members.append(form.Section(f"Material {n}", tuple(props)))
     members.append(form.Section("Equation 1", (form.Entry("Active Solvers(1) = 1"),)))
     solver = [form.Entry('Equation = "Electrostatics"'), form.Entry('Procedure = "StatElecSolve" "StatElecSolver"'),
@@ -116,11 +141,11 @@ def _electrostatics(handed: form.Handed) -> form.Form:
               form.Entry("Calculate Electric Field = False"), form.Entry("Calculate Electric Energy = False")]
     kind = handed.numerics["solver.kind"]
     if kind.value == "direct":
-        solver += [form.Entry(line="Linear System Solver = Direct", handle=kind.handle),
+        solver += [form.Entry(line="Linear System Solver = Direct", handles=(kind.handle,)),
                    _entry("Linear System Direct Method", d["direct_method"], raw=True)]
     else:
         tolerance = handed.numerics["solver.tolerance"]
-        solver += [form.Entry(line="Linear System Solver = Iterative", handle=kind.handle),
+        solver += [form.Entry(line="Linear System Solver = Iterative", handles=(kind.handle,)),
                    _entry("Linear System Iterative Method", d["iterative_method"], raw=True),
                    _entry("Linear System Preconditioning", d["preconditioning"], raw=True),
                    _entry("Linear System Max Iterations", d["max_iterations"]),
@@ -128,12 +153,17 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         rows.append(form.Row(handle=tolerance.handle, section="solver 1", keyword="linear system convergence tolerance",
                              default=None, asked=_spell(tolerance.value)))
         rows.append(_default_row("solver 1", "Linear System Max Iterations", d["max_iterations"]))
-    degree = handed.numerics["element.degree"]
-    if degree.value != 1:   # StatElecSolver refuses p-elements (measured 2026-11-28): a nodal element alone
-        refused.append((degree.handle, "Elmer's parser writes first-degree Lagrange elements alone: StatElecSolver "
-                                       "takes no p-element"))
-    else:
-        solver.append(form.Entry(line='Element = "n:1"', handle=degree.handle))
+    family, degree = handed.numerics["element.family"], handed.numerics["element.degree"]
+    degrees = ELEMENTS.get(family.value)
+    if degrees is None:
+        refused.append((family.handle, f"Elmer's parser writes {', '.join(ELEMENTS)} elements alone, not "
+                                       f"{family.value}"))
+    elif degree.value not in degrees:
+        refused.append((degree.handle, f"Elmer's parser writes {family.value} elements of degree "
+                                       f"{', '.join(map(str, degrees))} alone: StatElecSolver takes no p-element"))
+    else:                   # one line spelling the family and the degree, each handed
+        solver.append(form.Entry(line=f"Element = {_spell(degrees[degree.value])}",
+                                 handles=(family.handle, degree.handle)))
     solver += [_entry("Nonlinear System Max Iterations", d["nonlinear_iterations"]),
                _entry("Steady State Convergence Tolerance", d["steady_tolerance"])]
     rows += [_default_row("solver 1", "Nonlinear System Max Iterations", d["nonlinear_iterations"]),
@@ -141,11 +171,13 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     members.append(form.Section("Solver 1", tuple(solver)))
     members.append(form.Section("Solver 2", (
         form.Entry("Exec Solver = After Simulation"), form.Entry('Equation = "VtuOut"'),
-        form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'), form.Entry('Output File Name = "case"'),
+        form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'),
+        *((form.Entry(line=f"Output File Name = {_spell(named['name'])}", handles=(vtu.handle,)),)
+          if named is not None else ()),
         form.Entry("Output Format = vtu"), form.Entry("Save Geometry Ids = Logical True"))))
     conditions = {c.group: c for c in handed.conditions}
     for n, g in enumerate(boundaries, 1):
-        entries = [form.Entry(line=f"Name = {_spell(g.name)}", handle=g.value.handle)]
+        entries = [form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,))]
         c = conditions.get(g.name)
         table = handed.translation.get(c.kind) if c is not None else {}
         if table is None:
@@ -157,7 +189,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                 refused.append((v.handle, f"Elmer's definition declares no row for {c.kind}'s {param}"))
                 continue
             asked = _translated(t, v)
-            entries.append(form.Entry(line=f"{t.keyword} = {asked}", handle=v.handle))
+            entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
             rows.append(form.Row(handle=v.handle, section=f"boundary condition {n}", keyword=t.keyword.lower(),
                                  default=None, asked=asked))
         members.append(form.Section(f"Boundary Condition {n}", tuple(entries)))
@@ -304,7 +336,9 @@ def read(source: "parsing.Source"):
 FIXTURES = (
     parsing.Fixture("write", {"measured": "measured.json"}, {}),
     parsing.Fixture("write", {"handed": "handed.json"},
-                    {"Material 1": ["Relative Permittivity = 1.0"], "Boundary Condition 2": ["Potential = 0.0"],
+                    {"Header": ['Results Directory "results"'], "Solver 1": ['Element = "n:1"'],
+                     "Solver 2": ['Output File Name = "case"'],
+                     "Material 1": ["Relative Permittivity = 1.0"], "Boundary Condition 2": ["Potential = 0.0"],
                      "Boundary Condition 3": ["Surface Charge Density = 1e-09"],
                      "Boundary Condition 4": ["Surface Charge Density = Real $ -(1e-09)"]}),
     parsing.Fixture("status", {"log": "finished.log", "exit": 0},

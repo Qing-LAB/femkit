@@ -78,8 +78,8 @@ def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path,
      ("bad-quantity", "physics:electrostatics:conditions.left.value", "conditions.left.value",
       '{value = 0, unit = "V"}', ())),
     ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", 'value = "4"',
-     ("bad-quantity", "material:dielectric_2:properties.relative_permittivity.benchmark.value",
-      "properties.relative_permittivity.benchmark.value", "4", ())),
+     ("bad-quantity", "material:dielectric_2:properties.relative_permittivity.constant.value",
+      "properties.relative_permittivity.constant.value", "4", ())),
     # a definition's name: one the project defines, of the field's dimension
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', 'value = "biass"',
      ("bad-quantity", "physics:electrostatics:conditions.right.value", "conditions.right.value", '"bias"', ())),
@@ -119,7 +119,7 @@ def test_a_quantity_is_written_in_the_one_form_and_a_text_is_a_finding_saying_th
     ("laplace_square", "studies/potential_distribution.toml", VALUES, "values = [[1]]\n",
      'axes."mesh:uniform:size".values[0]'),                              # a quoted key; no member of a union fits
     ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", "value = [4]",
-     "properties.relative_permittivity.benchmark.value"),
+     "properties.relative_permittivity.constant.value"),
 ], ids=["an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value"])
 def test_a_part_that_does_not_load_is_one_finding_at_each_key_its_file_writes(tmp_path, template, file, old, new,
                                                                                key):

@@ -167,7 +167,7 @@ to be delivered (§§ 3.3, 4.1, 6; definitions.md § 4.7).
 | prefix | what is at the prefix it lists: nothing, a plain folder, or a manager environment — the folder a manager kind marks each environment it makes with, its `environment` ([`definitions.md`](definitions.md) § 6), `conda-meta/` for conda and mamba alike |
 | manifest | `<prefix>/.femkit/manifest.json`: missing, unreadable, or its install fingerprint |
 | checks | `<prefix>/.femkit/checks.json`: missing, or its check fingerprint and outcomes |
-| opt-in present | for an environment whose definition declares opt-in pip records, which of them are in the prefix: each found by its distribution's record in the prefix's `site-packages` (`*.dist-info`), as the audit finds packages — `opt_in_present`; read beside the state, never changing it (§ 4.1; not built yet, plan § 4, F) |
+| opt-in present | for an environment whose definition declares opt-in packages, which of them are in the prefix: a conda package by its record in `conda-meta/`, a pip package by its `*.dist-info` in the prefix's `site-packages`, as the audit finds packages — `opt_in_present`; read beside the state, never changing it (§ 4.1; not built yet, plan § 4, F) |
 | last install | the newest install's `events.jsonl` for this environment (a validate's is no install's): its install fingerprint, finished steps, and how it ended — read only to decide what a resume may skip (§ 4.2); no rule below reads it |
 
 ### 3.2 Observation — the first rule that matches
@@ -314,11 +314,11 @@ that validate did not run or did not finish.
 | `install:<build>` | install into the prefix | build |
 | `audit` | every `provides` executable and module is found **inside** the prefix; for an environment with builds, each of its toolchain's compiler variables resolves inside it — the modules and the compilers by the audit's program, `femkit/engines/audit.py`, run inside the prefix | environment |
 | `manifest` | run the environment's `version_command` and require the version it states; write the manifest (§ 4.3) — the commit point | environment |
-| `dev-tools` | with `--with-dev-tools` only, a declared task of the environment's table: each opt-in pip package by the environment's own pip, then each opt-in step and its hook, each through the manager's own `run`, before `manifest` (below; [`definitions.md`](definitions.md) § 4.1) | environment with opt-in records |
+| `dev-tools` | with `--with-dev-tools` only, a declared task of the environment's table, run only where an opt-in item is absent: each opt-in conda package by the manager's own `install`, then each opt-in pip package by the environment's own pip, then each opt-in step and its hook, each through the manager's own `run`, before `manifest` (below; [`definitions.md`](definitions.md) § 4.1) | environment with opt-in records |
 | `validate` | run the CPU checks (§ 5) as their own operation, with its own event log, shown indented under this step; done once every check has run, whatever its verdict | environment |
 
 **Opt-in test tooling.** A record of an environment's definition that states
-`opt_in` — a pip package or a step, never a conda package — is test tooling a
+`opt_in` — a conda package, a pip package or a step — is test tooling a
 plain install leaves out ([`definitions.md`](definitions.md) § 4.1): today
 the `web` environment's, Playwright, pytest-playwright and the step that puts
 chromium inside the prefix, what the web tier's browser tests drive
@@ -326,15 +326,19 @@ chromium inside the prefix, what the web tier's browser tests drive
 
 - **A declared task, before the manifest.** `dev-tools` is a task of the
   environment's table, `environment.toml`'s `[tasks]`, guarded by the
-  request's `--with-dev-tools` and the definition's opt-in records
-  ([`core.md`](core.md) § 7): each opt-in pip package by the environment's
-  own pip, then each opt-in step, its hook written where the manager kind
-  says ([`definitions.md`](definitions.md) § 6), each through the manager's
-  own `run` from the clean start (§ 4.4), pip's cache and the temporary
-  folder the step uses inside the prefix, as `programs.toml`'s entry for the
-  step declares them — never set in prose or code. It runs after the audit
-  and before `manifest`, which stays the commit point and records the opt-in
-  items the install took (§ 4.3). The action table carries the flag: a
+  request's `--with-dev-tools`, the definition's opt-in records and an
+  opt-in item absent ([`core.md`](core.md) § 7): each opt-in conda package
+  delivered by the manager's own `install` into the prefix as it stands,
+  after the create, never in its solve — as a project's packages are, the
+  lock saved again — then each opt-in pip package by the environment's own
+  pip, then each opt-in step, its hook written where the manager kind says
+  ([`definitions.md`](definitions.md) § 6), each through the manager's own
+  `run` from the clean start (§ 4.4), with the variables every step inside a
+  prefix is handed — its temporary folder, pip's cache and npm's, each inside
+  the prefix — declared once, in `process.toml`'s step variables, never by a
+  step. Nothing absent, the task does nothing. It runs after the audit and
+  before `manifest`, which stays the commit point and records nothing of the
+  opt-in items: their presence is read off disk. The action table carries the flag: a
   `ready` environment asked `install --with-dev-tools` does the `dev-tools`
   task alone, as it stands, nothing removed or created.
 - **`env install --all --with-dev-tools`** takes the opt-in records of each
@@ -349,9 +353,9 @@ chromium inside the prefix, what the web tier's browser tests drive
   home: the browser lies in the prefix's `share/ms-playwright`, removed with
   the environment.
 - **Absent is a choice, never a defect.** Whether each opt-in package is in
-  the prefix is a fact read off disk, as the audit reads it — its
-  distribution's record in the prefix's `site-packages` (`*.dist-info`) —
-  § 3.1's `opt_in_present`; `doctor` and `env list` say what is absent and
+  the prefix is a fact read off disk, as the audit reads it — a conda
+  package's record in `conda-meta/`, a pip package's `*.dist-info` in the
+  prefix's `site-packages` — § 3.1's `opt_in_present`; `doctor` and `env list` say what is absent and
   how to add it (§ 6), never counting it against readiness. What a step puts
   down — the browser — is not a fact femkit checks: a test that needs it
   skips, naming the command ([`testing.md`](testing.md) § 1).
@@ -580,7 +584,10 @@ manager's `run` keeps a socket open for its command is not measured.
   the variables a job of it sees (`passes`) and the shell functions it needs
   (`functions`, the module system's `module`), passed as bash passes an
   exported function — and of them none its remove list names; `PATH` is the
-  system's own; then what it sets. The lists, and the reason for each entry,
+  system's own; then what it sets — and, for a step of an install run inside
+  a prefix, `process.toml`'s step variables: its temporary folder, pip's
+  cache and npm's, each inside the prefix, so removing the environment
+  removes them, declared once for every such step (with F). The lists, and the reason for each entry,
   are `process.toml`'s alone, the one home: in kind, the person's identity,
   home, locale, proxies and conda configuration — the XDG variables among it,
   since conda looks for a configuration file of the person's under
@@ -867,13 +874,15 @@ The demos are no part of bootstrap: `env bootstrap`, in `jobs`, lies below
 the `projects` domain that places them ([`framework.md`](framework.md) § 1),
 so its outcome ends with `project demos` as its next step, whose own plan
 places the missing demos and replaces those out of date on the person's yes
-([`projects.md`](projects.md) § 7) — while `paths.projects` is unset, with
-`config set paths.projects` before it. That step is a declared row, not an
-import: `femkit/data/setup.toml`'s `[[next]]`, each row an operation by its
-verb with its request and its sentence, read by `jobs/setup.py` and checked
-against the registry when it loads and by `schema check`, as a state table's
-actions are ([`core.md`](core.md) § 7) — no hand-over hook. Not built yet
-(plan § 4, F).
+([`projects.md`](projects.md) § 7). That step reaches bootstrap by the
+registry's one existing hand-down to the jobs domain, `jobs.makers.provide`
+([`api.md`](api.md) § 6): beside its makers, the `projects` domain declares
+the step a machine's setup ends with, and the registry hands it down at
+femkit's start — no import, no file of its own, no new hook. Bootstrap's
+own outcome says whether it is ready to be taken: where `paths.projects`
+is still unset in the `config.toml` bootstrap wrote, its next steps are
+`config set paths.projects`, then `project demos`. Not built yet (plan § 4,
+F).
 
 With `--with-dev-tools`, part 2 also installs every environment whose
 definition declares opt-in records — `web` among them, which bootstrap
@@ -961,8 +970,10 @@ uses ([`api.md`](api.md) § 4.4). `femkit` is a launcher the script writes into
 the control environment, `<prefix of femkit>/bin/femkit`, each time it runs,
 and links from `<bin>/femkit`, outside femkit's home ([`config.md`](config.md)
 § 2): `<bin>` is the folder `--bin` names, else the folder the script linked
-in last, else the default `home.toml` declares, `~/.local/bin` — a folder
-most shells put on the path once it exists — made where it is not there. The
+in last, else `--bin`'s default, `~/.local/bin`, which the script declares
+with the option itself, in its usage — the link is the script's, so its
+default is too, never the home's rule — a folder most shells put on the path
+once it exists — made where it is not there. The
 link is the account's, one per machine, as the control environment is: the
 script records the link's absolute path beside the launcher, in the control
 environment's prefix, `<prefix of femkit>/.femkit/control.link`, rewriting
@@ -970,7 +981,8 @@ it on every run that writes the link — and reading the old record before a
 rebuild removes the prefix, so a rebuilt control environment is linked where
 it was; a `--bin` naming another folder moves the link, the old one removed
 only where it is still a link to the launcher. That record is the one home
-of where the link lies: `doctor` reads it to observe and report the link
+of where the link lies, this section the one place that says so, every
+other linking here: `doctor` reads it to observe and report the link
 (§§ 6.1, 7.2), every home seeing the same record, and no variable of
 femkit's names the folder. Not built yet (plan § 4, F).
 Where `<bin>` is not on this shell's path, bootstrap prints the one line that

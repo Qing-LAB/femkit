@@ -164,8 +164,8 @@ display = "Dielectric 2"
 # the material's relative permittivity, in 1
 [properties.relative_permittivity]
 
-# the dataset named `benchmark`
-[properties.relative_permittivity.benchmark]
+# the dataset named `constant`
+[properties.relative_permittivity.constant]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
@@ -505,7 +505,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the relative_permittivity of `dielectric_2` holds several datasets; name the one used, as there is no default
       components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
-      one of: "benchmark", "measured"
+      one of: "constant", "measured"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/potential_distribution.toml, line 16: component
 ```
@@ -514,7 +514,7 @@ $ femkit project check --project layers
 ```diff
  material = "dielectric_2"
  # for each property whose material holds several datasets, the one used, by its name
--# datasets = { relative_permittivity = "benchmark" }
+-# datasets = { relative_permittivity = "constant" }
 +datasets = { relative_permittivity = "measured" }
 ```
 

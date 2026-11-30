@@ -66,7 +66,11 @@ registered in its engine's package is the engine's parser's `write`, the
 parser named by the engine's definition (decision 22). Its decision 14's
 "its absence means no engine is chosen" falls with the two layers: every
 command that names who solves requires its engine — `result compare` two
-— and none reads its absence as no engine chosen
+— and none reads its absence as no engine chosen. Its decision 25, the
+person's (2026-11-29), amends
+[ADR 0014](0014-materials.md) decision 1 and its first consequence: the
+property list names a property in femkit and in each source, and an
+engine's name for it is a row of that engine's translation table
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),
@@ -74,6 +78,7 @@ command that names who solves requires its engine — `result compare` two
 [`workflow.md`](../contracts/workflow.md) §§ 1–7,
 [`web.md`](../contracts/web.md) §§ 2, 7.6,
 [`models.md`](../contracts/models.md) §§ 2–7, 9–13,
+[`materials.md`](../contracts/materials.md) §§ 1, 8,
 [`core.md`](../contracts/core.md) § 11.1,
 [`api.md`](../contracts/api.md) § 4,
 [`jobs.md`](../contracts/jobs.md) §§ 1, 2, 4, 5,
@@ -676,6 +681,22 @@ a hard line.
     and the engine's translation. Measured 2026-11-29 with Elmer 26.2:
     its `Surface Charge Density = s` holds n · D = −s, so `normal_flux`,
     n · D = q, takes −q there (models.md § 6.1).
+25. **An engine's name for a material property is a row of its
+    translation table** (the person, 2026-11-29, asked whether an engine's
+    names for properties should leave the shared property list for each
+    engine's own table: "yes, move them into each engine's table"). The
+    property list names femkit's properties and each source's name for
+    them, nothing of an engine's; each engine's definition declares, beside
+    its conditions, a row for each property it takes — the keyword, the
+    sign femkit's value takes there and the unit the keyword takes, every
+    field written out, every row held by a measured run — which its writer
+    applies as it applies a condition's. The writer is handed each property
+    in femkit's name, its origin naming the dataset, femkit's property and
+    the engine's keyword; a property with no row is one the engine cannot
+    take, refused by name at prep. So what an engine knows of femkit's
+    vocabulary — its conditions, its sources, its properties — lies in one
+    table of its own, and adding an engine changes no shared list
+    (materials.md § 8; models.md §§ 6.1, 9.1).
 
 ## Alternatives not chosen
 

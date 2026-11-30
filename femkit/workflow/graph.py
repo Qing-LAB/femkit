@@ -425,8 +425,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
         extra: dict = {}
         if kind.sourced("outputs") == "form":     # its engine's form: the parser's write of what the framework built
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)
-            handed = solving.handed(m.case, origins, formulation, k.definition, units, places,
-                                    catalogue.properties(ctx), mesh=(k.artifacts[mesh.type].file, role))
+            handed = solving.handed(m.case, origins, formulation, k.definition, units, places, k.artifacts,
+                                    mesh=(k.artifacts[mesh.type].file, role))
             written = solving.parser(k.definition).write(handed)
             extras = {"case": m.id, "handed": persist.canonical_sha256(asdict(handed)),
                       "units": k.definition.inputs.units, "writer": solving.digest(k.definition), "statements": {}}

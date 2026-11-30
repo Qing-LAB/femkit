@@ -71,8 +71,10 @@ read = "postprocess"
 [inputs]
 units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
 # What every input states, each the handed value an entry spells, by its handle: its line rendered from
-# the value femkit hands, never restated here.
-states = ["mesh", "default:results", "default:names", "default:output_level", "default:echo"]
+# the value femkit hands, never restated here. Its VTU's file (artifacts.toml, the one home of that
+# path) gives its results folder and its output's name: Elmer writes its default outputs into its
+# mesh folder, the link's target, unless its input names a results folder.
+states = ["mesh", "writes:solve/elmer-vtu", "default:names", "default:output_level", "default:echo"]
 forbids = ["Output File", "Restart File", "Post File"]
 writes = { electrostatics = ["solve/elmer-vtu"] }   # beside the run-status record every solve's check writes (stages.toml)
 
@@ -95,8 +97,18 @@ interface = {}
 
 [inputs.sources]
 
+# How each material property femkit's convention names (properties.toml, by its name there) reaches
+# Elmer's input: its keyword, the sign femkit's value takes there and the unit the keyword takes,
+# every field written out — the one home of Elmer's name for a property (materials.md § 8). Each row
+# is held by the runs above (fixtures/measured.json): Elmer 26.2's `Relative Permittivity = e` with
+# e = 1 and the charge s = eps0 gives 1 V on the right side, s / (eps0 e), so it takes the value as
+# femkit states it, neither scaled by eps0 nor negated; with e = 1 and 4, the two layers give 0.8 V
+# along their face, the ratio as femkit states it (2026-11-29). A property with no row Elmer cannot
+# take: refused at prep by name.
+[inputs.properties]
+relative_permittivity = { keyword = "Relative Permittivity", sign = 1, unit = "1" }
+
 [inputs.defaults]
-results = { value = "results", why = "Elmer writes its default outputs into its mesh folder, the link's target, unless its input names a results folder" }
 output_level = { value = 6, why = "from level 6 up, Elmer's log names a linear solve that stopped at its iteration limit, the marker of a solve that did not converge" }
 names = { value = true, why = "Elmer maps each Body and Boundary Condition section to the mesh's group of its name through mesh.names, whatever their numbers" }
 echo = { value = true, why = "Elmer prints every value it resolved after the solve, which its parser reads as the values it used" }

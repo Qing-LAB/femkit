@@ -29,7 +29,7 @@ module reads no file, probes nothing and starts nothing.
 | module | offers | § |
 |---|---|---|
 | `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it; the checkout femkit runs from and its install script; and how femkit starts its own Python programs | 3 |
-| `clock` | how femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server log line | 6 |
+| `clock` | how femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server log line; and the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system — an operation's folder, a trash entry, a demo's `replaced/<moment>/` (the last two with F) | 6 |
 | `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or tree; `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `schema` | `Model`, the loader, `DefinitionError` and each `Problem` in plain words with what would be right, the placeholder grammar; a field's help, and a template held to it; the one reading of what a name most likely meant, `nearest` and `meant` — "did you mean `x`?" | 2 |
 | `persist` | every write: atomic files and streams, appends, copies, removal, a new folder written whole, a folder emptied or replaced whole, an archive unpacked; TOML and JSON reads and writes; a TOML text's keys with the comments above them | 4 |
@@ -169,10 +169,18 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   section, so a description holds its sentence and nothing else), `context`
   (the page's context a request field takes — `project`, `study`,
   `engine` or `target`, [`web.md`](web.md) § 8.1), `for` (the one type of its object
-  a field belongs to, when the others never hold it) and `stated` (a field a
+  a field belongs to, when the others never hold it), `stated` (a field a
   file may leave out while it is being written, which `project check` asks for
   and `study prep` requires — what a material's dataset rests on,
-  [`materials.md`](materials.md) § 3).
+  [`materials.md`](materials.md) § 3), `choices` (the declaration whose names
+  a field takes, read when a help or a refusal is built — `importers`,
+  `environments`, `templates`, `meshers`, `engines`; `provide` and `choices`
+  above, [`api.md`](api.md) § 6) and `upload` (a request field whose value
+  arrives as a streamed body — at plan the file's description, at apply the
+  same with the stream beside it, [`api.md`](api.md) § 2.3; not built yet,
+  plan § 4, F). A file named by `ref = "file"` is a file of a folder part;
+  `upload` is the one name for what a request receives — never a third
+  meaning of "file".
 - **A pattern holds the whole value.** A text field with a pattern — a name,
   a digest, an ID — is made with `matching`, and a form's pattern with
   `whole`: pydantic and JSON Schema search inside a value, so a name's pattern
@@ -385,12 +393,19 @@ def copy_tree(source, path, only=None) -> Path         # a folder copied to a pl
                                                         # `only`: just these files, by their POSIX paths from source
 def write_folder(path, files) -> Path                  # a new folder holding files, {POSIX path: bytes}, at a place
                                                         # not there yet: written beside it and renamed in, whole
-def move_folder(source, path) -> Path                  # a folder renamed to a place not there yet, whole: one
-                                                       # rename on one file system, refused where something is
-                                                       # there — a project renamed or moved to the trash
-                                                       # (projects.md § 7; not built yet, plan § 4, F)
-def move(source, path) -> Path                         # a file renamed to path, replacing what is there: one
-                                                        # rename on one file system, never a copy
+def move(source, path, *, replace=True) -> Path        # a file or a folder renamed to path: one rename on one
+                                                        # file system, never a copy; replace=False never over
+                                                        # anything there — a project renamed, moved to the
+                                                        # trash or restored (projects.md § 7); a move between
+                                                        # file systems refused, `Refused` · `cross-device`,
+                                                        # found by its plan (with F)
+def read_stream(path) -> Iterator[bytes]               # a file's bytes in blocks, never whole, opened without
+                                                        # following a link (with F)
+def write_zip(path, entries) -> ZipWritten             # a zip written whole, each entry stored, not compressed,
+                                                        # its exact length known before a byte is written;
+                                                        # entries (POSIX path in the zip, source path or link
+                                                        # target); a source shorter when read than measured
+                                                        # fails it, nothing left at path (with F)
 def replace_folder(fresh, path) -> None                # fresh takes path's place whole: old moved aside, fresh
                                                         # renamed in, old removed — never a half of either
 def unpack_single(archive, path) -> bool               # a gzipped tar's one top folder becomes path, whole
@@ -509,7 +524,7 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
   its own subject as not busy: `is_held` and `require_free` leave its own hold
   out, so what it observes under its own lock reads as it would under none.
 - A subject is a stable name — `env-ngsolve`, `machine-Sol`, `server-<host>-8000`,
-  `project-<name>` with each `/` of the project's name a `.`,
+  `project-<name>` with each `/` of the project's name a `.` (the projects domain's one such function, `names.flat`, which a trash entry's name uses too),
   `job-<the first 16 hexadecimal digits of the SHA-256 of a folder's resolved
   path>` for a calculation folder, wherever it lies ([`jobs.md`](jobs.md) § 5), and
   `control` (the control environment, which the install script takes alone to
@@ -559,7 +574,7 @@ class LogState(Model):
 
 class OperationAddress:            # in core/operations.py: `<subject>/<time>`, how a surface names a run
     @classmethod
-    def at(cls, subject, moment) -> OperationAddress   # its time: UTC, `%Y%m%dT%H%M%S.%fZ`
+    def at(cls, subject, moment) -> OperationAddress   # its time: `clock.moment_name`, `%Y%m%dT%H%M%S.%fZ`
     @classmethod
     def parse(cls, subject, time) -> OperationAddress | None   # None where either breaks its grammar
     def folder(self) -> Path
@@ -597,6 +612,7 @@ its table in `femkit/data/states/` and its facts and predicates in its domain
 | `run.toml` | a run of a calculation folder, a stage's among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
 | `calculation.toml` | a calculation folder, past its own states its newest run's — today declaring a run's states again, `past` with the parked fixes (plan § 4, J) | `jobs/folders.py` | [`jobs.md`](jobs.md) § 5.5 |
 | `stage.toml` | a stage of a case's pipeline, past its own states its calculation folder's | `workflow/state.py` | [`workflow.md`](workflow.md) § 6 |
+| `project.toml` | a project folder: `held` while a job runs in it, past that a demo's states for a folder under `demos/`, else `free` — its actions every project's row carries; not built yet (plan § 4, F) | `projects/state.py` | [`projects.md`](projects.md) § 7 |
 | `demo.toml` | a demo in the projects root — not built yet (plan § 4, F) | `projects/demos.py` | [`projects.md`](projects.md) § 7 |
 
 ```text

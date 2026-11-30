@@ -100,7 +100,20 @@ and the person's — the person's decision
   context (below) — never a branch: femkit reads no variable only a test sets
   and takes no branch only a test takes. No
   test replaces a name of femkit's — a function, a constant, a list of the
-  registry's — to change what femkit reads or does (§ 3). A test that needs another machine
+  registry's — to change what femkit reads or does (§ 3): a test that needs a
+  part kind or a maker of its own adds it through the registry's public
+  registration, within its own process — the very call by which a package's
+  part kinds and makers are registered at femkit's start
+  ([`api.md`](api.md) § 6) — one logic; a reading counted, a time limit or a
+  thread count of the server's, read from what femkit observes or from the
+  server's configuration, never by replacing the name that holds it. F's
+  build converts the tests that do today: `tests/basic/test_checking.py`
+  (`registry.PARTS`), `tests/basic/test_jobs.py` (`workflow.MAKERS`),
+  `tests/basic/test_projects.py` (`layout.load_toml`, twice),
+  `tests/web/test_serve.py` (`serving.THREADS`, `serving.READ_TIMEOUT`) and
+  `tests/web/test_docs_viewer.py` (`dirs.checkout`); the runner's own tests,
+  `tests/basic/test_testrun.py`, replace names of the runner, which is no
+  part of femkit (§ 4.1), and stay. Not built yet (plan § 4, F). A test that needs another machine
   states it through what states a machine for the person: `PATH` and the
   stand-ins on it — a workstation is a `PATH` holding no scheduler kind's
   submit command — the manager named, a machine record, `config.toml`, the
@@ -173,7 +186,7 @@ it ends, and a difference fails the run, naming what changed:
 | canary | fingerprint | catches |
 |---|---|---|
 | home | the person's real home — `FEMKIT_HOME` as the shell the run starts from sets it, else its default ([`config.md`](config.md) § 2): every file under its `config/`, with names, sizes and modification times; and each entry within two levels of each of its other folders, with its modification time — anything made deeper changes its folder's | a test writing past its own home: a setting, a record, a run's log, a download, a server's files or a lock |
-| link | the person's `femkit` link and its folder, where the record beside the launcher in the person's control environment says the install script linked it — its prefix asked of the person's manager before the isolation, as the environments canary's is — else the default `home.toml` declares ([`envs.md`](envs.md) § 7): the folder's entries, with their modification times | a test that ran the install script without a link folder of its own |
+| link | the person's `femkit` link and its folder, where its record says it lies — the record [`envs.md`](envs.md) § 7 owns, read in the person's control environment, its prefix asked of the person's manager before the isolation, as the environments canary's is — else the install script's default: the folder's entries, with their modification times | a test that ran the install script without a link folder of its own |
 | environments | for each environment femkit manages here — `femkit` and each `femkit-<name>`, its prefix the one the person's own manager names so, asked once before the run's isolation ([`envs.md`](envs.md) § 1): entry count and modification time of its `conda-meta/` and `.femkit/` | a test that reached the real manager and installed into, or removed, an environment |
 | checkout | the code digest of § 4.5 | a test writing into the repository — or a person editing it while a run is going |
 | manager | the person's own package manager: the modification times of its list of environments (`~/.conda/environments.txt`) and of the package caches it names (its `pkgs_dirs`), asked of it once before the run's isolation, never formed from where its executable lies | a test that reached the person's manager — their cache filled, a test's prefix registered as theirs (`envs.md` § 4.4) |
@@ -271,7 +284,7 @@ runner or a test can hold one, it does, and the section named says how.
 
 ```bash
 python tools/testrun.py run basic                  # the default tier, over the cores
-<prefix of femkit-web>/bin/python tools/testrun.py run web   # the web environment's own Python (§ 1)
+<manager> run -n femkit-web python tools/testrun.py run web   # inside the web environment, its activation applied (§ 1; with F)
 python tools/testrun.py run field                  # this machine's manager/scheduler
 python tools/testrun.py run engine                 # installed engines, on the person's word
 python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`
@@ -285,12 +298,14 @@ python tools/testrun.py failed TIER_RUN            # failed test IDs, to pass ba
 ```
 
 The runner runs from the repository root in the control environment and is
-started in the background; the web tier, on the web environment's own Python,
-its prefix the one the person's manager names for `femkit-web` (§ 1). With the
-developer tools, F's design runs the web tier through the manager's
-activation of that environment instead, so the hook the browser step leaves
-points Playwright at the prefix's browser (§ 1; ADR 0030) — not built yet
-(plan § 4, F). A pytest plugin, `tools/progress_plugin.py`, writes
+started in the background; the web tier, inside the web environment, by the
+manager's own `run` of the runner — `<manager> run -n femkit-web python
+tools/testrun.py run web`, `<manager>` the person's conda or mamba — so the
+environment's activation, and the hook the browser step leaves, apply to
+the tests (§ 1; ADR 0030). The runner itself never enters an environment:
+it runs where it is started, and its docstring says this same command (not
+built yet, plan § 4, F; until then, `<prefix of femkit-web>/bin/python
+tools/testrun.py run web`). A pytest plugin, `tools/progress_plugin.py`, writes
 the log. What it keeps one log and one lock for is a **tier run**: a tier,
 `custom` — a targeted set, or any run given pytest's own options — or `lf`.
 

@@ -328,9 +328,9 @@ class Default(Model):
 
 
 class Translation(Model):
-    """How one parameter of a condition or source kind, in femkit's convention, reaches the engine's
-    input (models.md § 9.1): the keyword that holds it, the sign its value takes there, and the unit
-    the keyword takes — each written out, none assumed."""
+    """How one parameter of a condition or source kind, or one material property, in femkit's
+    convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the sign
+    its value takes there, and the unit the keyword takes — each written out, none assumed."""
 
     keyword: str = Field(min_length=1, description="the engine's keyword that holds it")
     sign: Literal[1, -1] = Field(description="the sign femkit's value takes in the keyword: `1`, as femkit states "
@@ -342,7 +342,7 @@ class Inputs(Model):
     """How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the
     parameters no field states, the lines every input states and the keywords none states, the
     artifact types a solve of each formulation may write, and how each condition and source kind
-    it takes reaches its input from femkit's convention."""
+    and each material property it takes reaches its input from femkit's convention."""
 
     units: dict[str, str] = Field(description="each base dimension's unit its input is written in")
     conditions: dict[str, dict[str, Translation]] = Field(
@@ -353,6 +353,10 @@ class Inputs(Model):
     sources: dict[str, dict[str, Translation]] = Field(
         default_factory=dict, description="each source kind it takes, by its name: each parameter's keyword, sign and "
         "unit — a kind with no row refused at prep by name", json_schema_extra={"doc": "models.md § 9.1"})
+    properties: dict[str, Translation] = Field(
+        default_factory=dict, description="each material property it takes, by its name in the property list: its "
+        "keyword, sign and unit, from femkit's convention — the one home of the engine's name for it; a property "
+        "with no row is one it cannot take, refused at prep by name", json_schema_extra={"doc": "materials.md § 8"})
     defaults: dict[str, Default] = Field(default_factory=dict, description="each parameter no field states, by its "
                                                                            "handle, with its default and why")
     states: list[str] = Field(default_factory=list, description="what every input of it states: each handed value an "

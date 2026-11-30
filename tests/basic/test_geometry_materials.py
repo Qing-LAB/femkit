@@ -229,12 +229,12 @@ def test_a_property_holding_several_datasets_names_the_one_used_and_each_name_is
     (slab / LOW).write_text((slab / LOW).read_text() + '\n[properties.relative_permittivity.other]\n'
                                    'value = 2\nconvention = "real"\nsource = "s"\nrange = "all"\n')
     assert checked(slab) == [("dataset-unchosen", COMPONENT, "assign.low.datasets.relative_permittivity",
-                                      None, ('"benchmark"', '"other"'))]
-    kit.rewrite(slab / COMPONENT, '# datasets = { relative_permittivity = "benchmark" }\n\n[assign.high]',
+                                      None, ('"constant"', '"other"'))]
+    kit.rewrite(slab / COMPONENT, '# datasets = { relative_permittivity = "constant" }\n\n[assign.high]',
          'datasets = { relative_permittivity = "missing", conductivity = "x" }\n\n[assign.high]')
     assert checked(slab) == [
         ("no-such-dataset", COMPONENT, "assign.low.datasets.relative_permittivity", None,
-                 ('"benchmark"', '"other"')),
+                 ('"constant"', '"other"')),
         ("no-such-property", COMPONENT, "assign.low.datasets.conductivity", None, ('"relative_permittivity"',))]
     kit.rewrite(slab / COMPONENT, '"missing", conductivity = "x"', '"other"')
     assert checked(slab) == []
@@ -419,18 +419,18 @@ def test_a_materials_properties_are_the_lists_each_value_a_quantity_naming_no_pa
                             'value = 1\nconvention = "real"\nsource = "s"\nrange = "all"\n')
     kit.rewrite(slab / HIGH, "value = 4", 'value = {value = 4, unit = "furlong"}')
     assert checked(slab) == [
-        ("wrong-dimension", LOW, "properties.relative_permittivity.benchmark.value", None, ()),
+        ("wrong-dimension", LOW, "properties.relative_permittivity.constant.value", None, ()),
         ("no-such-property", LOW, "properties.conductivity", None, ('"refractive_index"', '"relative_permittivity"')),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.benchmark.value", None, ())]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value", None, ())]
     kit.rewrite(slab / HIGH, 'value = {value = 4, unit = "furlong"}', 'value = "length"')
     kit.rewrite(slab / HIGH, 'range = "all"', 'range = {value = [400, 800], unit = "furlong"}')
     assert [f for f in checked(slab) if f[1] == HIGH] == [
-        ("bad-quantity", HIGH, "properties.relative_permittivity.benchmark.value", None, ()),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.benchmark.range", None, ())]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value", None, ()),
+        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.range", None, ())]
     kit.rewrite(slab / HIGH, 'range = {value = [400, 800], unit = "furlong"}', 'range = {value = [400], unit = "nm"}')
     assert [f[:3] for f in checked(slab) if f[1] == HIGH] == [
-        ("bad-quantity", HIGH, "properties.relative_permittivity.benchmark.value"),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.benchmark.range")]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value"),
+        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.range")]
 
 
 def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
@@ -441,7 +441,7 @@ def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
         kit.rewrite(slab / HIGH, line, "")
     kit.rewrite(slab / HIGH, 'source = "the layered capacitor', '# source = "the layered capacitor')
     assert checked(slab) == [
-        *[("not-stated", HIGH, f"properties.relative_permittivity.benchmark.{key}", None, ())
+        *[("not-stated", HIGH, f"properties.relative_permittivity.constant.{key}", None, ())
           for key in ("convention", "source", "range")]]
 
 

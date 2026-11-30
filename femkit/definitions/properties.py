@@ -1,7 +1,8 @@
 """`femkit/data/properties.toml`: the property list — every material property femkit knows,
-named once, with its unit, its form, and its name in each engine and each source
-(materials.md § 1). The one place a property is named: a formulation lists the names it reads,
-a material holds datasets under them, an engine's input writer writes the engine's name from here.
+named once, with its unit, its form, and its name in each source (materials.md § 1). The one
+place a property is named: a formulation lists the names it reads, a material holds datasets
+under them, an importer finds a property by its source's name here. An engine's keyword for a
+property is a row of that engine's translation table (materials.md § 8).
 
 Its model lives here, with the shipped definitions' others, since the catalogue that loads it
 sits below the `materials` package that owns the rule (framework.md § 1)."""
@@ -31,9 +32,9 @@ class Property(Model):
                                   json_schema_extra={"doc": "materials.md § 2"})
     equivalents: list[str] = Field(default_factory=list, description="the properties of this list convertible to "
                                    "it, each by its name; the science documents state each conversion and its sign")
-    names: dict[str, str | dict[str, str]] = Field(default_factory=dict, description="its name in each engine and "
-                                                   "each source that has one, by the engine's or source's ID; a "
-                                                   "table of names where one writes the value as several")
+    names: dict[str, str] = Field(default_factory=dict, description="its name in each source that has one, by the "
+                                  "source's ID; an engine's keyword for it is a row of that engine's translation "
+                                  "table", json_schema_extra={"doc": "materials.md § 8"})
 
     @model_validator(mode="after")
     def _unit(self, info: ValidationInfo) -> "Property":
@@ -49,7 +50,7 @@ class Property(Model):
                       if variables is not None else f"{v!r} is no variable's name")
                      for i, v in enumerate(self.depends_on)
                      if not NAME.fullmatch(v) or variables is not None and v not in variables]
-        problems += [(("names", k), f"{k!r} is no engine's or source's ID") for k in self.names if not NAME.fullmatch(k)]
+        problems += [(("names", k), f"{k!r} is no source's ID") for k in self.names if not NAME.fullmatch(k)]
         refuse("Property", problems)
         return self
 

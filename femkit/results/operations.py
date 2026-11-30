@@ -3,11 +3,13 @@ case's observe stage's newest finished run by the one reader of the one store
 (`persist.read_record`), each with its value in the study's display units, its fidelity and whether
 its solve converged — a column of its own: a number as itself, a complex one as its real and
 imaginary parts in the one unit, and, for one case, an array as a table of its own, a column for
-each dimension's coordinate and one for its value, the whole array. Its stages are found for a
-machine as prep finds them (`--target`), by the study's workflow graph in the engine, through the
-workflow's one public way (`workflow.flowed`): the stages that bring a part reading the study, by
-the layout's reading relation, each output it gives read by the one reader, and the solve each reads,
-the stage it takes from that gives the run-status record `stages.toml` declares. A case the engine
+each dimension's coordinate and one for its value, the whole array; for every case, a row for each
+case, its point and each observable a column, an array named with the case that shows it. Its
+stages are found for a machine as prep finds them (`--target`), by the study's workflow graph in
+the engine, through the workflow's one public way (`workflow.flowed`): the stages that bring a part
+reading the study, by the layout's reading relation, each output it gives read by the one reader,
+and the solve each reads, the stage it takes from that gives the run-status record `stages.toml`
+declares. A case the engine
 has not solved, or whose observe stage has not run, is named with its stage's state, never shown
 empty.
 
@@ -102,6 +104,9 @@ class ResultShow(Result):
     project: str = Field(description="the project, by its path from the projects root")
     study: str = Field(description="the study, by its name")
     engine: str = Field(description="the engine whose solves' results are shown")
+    case: str | None = Field(default=None, description="the case shown alone, as it was named: its ID or a prefix of "
+                                                       "it; none: every case",
+                             json_schema_extra={"doc": "models.md § 11.1"})
     rows: list[ResultRow] = Field(default_factory=list, description="each observable of each case, or why a case has "
                                                                     "none yet")
     arrays: list[ResultArray] = Field(default_factory=list, description="for one case, each array-valued observable "
@@ -111,14 +116,20 @@ class ResultShow(Result):
 
     @property
     def report(self) -> view.Report:
+        """For one case, a row for each of its observables; for every case, a row for each case,
+        each observable a column (models.md § 11.1: "Without a case, a row for each case of the
+        study the engine has solved, its axis values and each number-valued observable a column");
+        then each array whole, and each case with no result yet, with its stage's state."""
         shown = [r for r in self.rows if r.observable]
         waiting = [r for r in self.rows if not r.observable]
         blocks: list[Any] = [view.Text(text=f"{self.study} in {self.engine}: "
                                             f"{text.count(len({r.case for r in shown}), 'case')} with results")]
-        if shown:
+        if shown and self.case is not None:
             blocks.append(view.Table.of(ResultRow, [{**r.model_dump(exclude={"state"}), "case": cases.short(r.case)}
                                                     for r in shown],
                                         "case", "point", "observable", "value", "fidelity", "converged"))
+        elif shown:
+            blocks.append(_by_case(shown))
         for a in self.arrays:
             blocks.append(view.Text(text=f"{a.observable} of {cases.short(a.case)}, over {', '.join(a.units)}"))
             blocks.append(view.Table.over(
@@ -131,6 +142,28 @@ class ResultShow(Result):
         if self.next:
             blocks.append(view.Next(label="to see more", actions=self.next))
         return view.Report(blocks=blocks)
+
+
+#: What a column of an observable is keyed by in the table of every case, before its name, so no
+#: observable's name takes the key of the case's own columns.
+OBSERVABLE = "observable:"
+
+
+def _by_case(rows: list[ResultRow]) -> view.Table:
+    """Every case's observables (models.md § 11.1): a row for each case — its ID, its point, each
+    observable's value in a column of its own, in the reading order, an array said by the dimensions
+    it lies over, and its solve's fidelity and whether it converged."""
+    names = list(dict.fromkeys(r.observable for r in rows))
+    held: dict[str, dict[str, str]] = {}
+    for r in rows:
+        row = held.setdefault(r.case, {"case": cases.short(r.case), "point": r.point, "fidelity": r.fidelity,
+                                       "converged": r.converged})
+        row[OBSERVABLE + r.observable] = r.value
+    columns = [view.column(ResultRow, "case"), view.column(ResultRow, "point"),
+               *(view.Column(key=OBSERVABLE + n, label=n, help=view.Help.of(
+                   f"the observable {n}, in the study's display units", "models.md § 11.1")) for n in names),
+               view.column(ResultRow, "fidelity"), view.column(ResultRow, "converged")]
+    return view.Table.over(columns, held.values())
 
 
 def _number(c, value: Any, dimension, display) -> str:
@@ -225,7 +258,8 @@ def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
                         value = _number(c, variable.values, dimension, display)
                     rows.append(ResultRow(case=m.id, point=point, observable=name, value=value,
                                           fidelity=workflow.NOT_MATCHED, converged=converged))
-    return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, rows=rows, arrays=arrays,
+    return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
+                      arrays=arrays,
                       next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,
                                                           engine=req.engine, target=req.target)])
 

@@ -1309,7 +1309,13 @@ generic code:
   `defines` states femkit's — and the unit the keyword takes, every field
   written out; a kind with no parameter it takes has an empty row, and a
   kind with no row is one it cannot take (§ 9.1; [ADR 0027](../decisions/0027-the-translation.md)
-  decision 24). Every row is measured, each run its parser's generic test
+  decision 24). Beside them, `[inputs.properties]`: for each material
+  property it takes, by its name in the property list, its keyword, the
+  sign femkit's value takes there and the unit the keyword takes, every
+  field written out — the one home of an engine's name for a property
+  ([`materials.md`](materials.md) § 8; [ADR 0027](../decisions/0027-the-translation.md)
+  decision 25) — and a property with no row is one it cannot take. Every
+  row is measured, each run its parser's generic test
   holds to the line its writer writes and to the exact solution femkit's
   convention gives (`fixtures/measured.json` beside the parser). Measured
   2026-11-29 with Elmer 26.2, each input rendered by femkit, on the unit
@@ -1326,8 +1332,13 @@ generic code:
   same field, its echo naming no value); and, on the same square with
   ε_r = 1 for x < 0.5 m and 4 beyond, its sides at 0 V and 1 V, a Boundary
   Condition section naming the face x = 0.5 m alone gives 0.8 V along it,
-  the two layers in series: `interface`, an empty row. No source is
-  measured, so Elmer takes none;
+  the two layers in series: `interface`, an empty row. The same runs hold
+  `relative_permittivity`'s row, `Relative Permittivity = e`, `sign = 1`,
+  `unit = "1"`: the charge s = ε₀ on ε_r = 1 gives 1 V, σ / (ε₀ ε_r), so
+  Elmer takes the value as the relative permittivity, neither scaled by ε₀
+  nor negated; and the two layers give 0.8 V, the ratio of their
+  permittivities as femkit states them. No source is measured, so Elmer
+  takes none;
 - its extension points (§ 8);
 - its engine-only options and what each does.
 
@@ -1772,13 +1783,14 @@ leaves unread, never a branch of the framework:
 | it is handed | holds |
 |---|---|
 | the case | every value of `case.json` (§ 5.3), converted — a field's formula as its tree, converted by the core and handed with its operators ([`core.md`](core.md) § 11.1); data as a reference to its file — the person's netCDF file, or the study's kept values with its variable and the case's point, by its name in the solve's folder, where it is copied as an input — with the factors from its unit and its coordinates' to the engine's, and, where the engine's reader takes data in another form, the data itself, read by the core's one netCDF reader (§ 3); and the component's frame, with **the coordinates' scaling**: the factor from the frame's unit to the engine's length unit, one converted value with its origin, the frame's `unit`, since the engine's mesh is in the frame's unit |
-| the materials | each body's properties taken at the case ([`materials.md`](materials.md) § 6), converted, under the property list's names for the engine ([`materials.md`](materials.md) § 8) — a property the list names none for in the engine, or whose dataset is no single value, refused by name, `unsupported` |
+| the materials | each body's properties taken at the case ([`materials.md`](materials.md) § 6), each by its name in the property list, in the unit the engine's translation says its keyword takes, its origin naming the dataset, femkit's property and the engine's translation: `material:dielectric_2, its dataset constant: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)` ([`materials.md`](materials.md) § 8) — a property whose dataset is no single value refused by name, `unsupported` |
 | the conditions and sources | each condition and source the physics states, in femkit's convention — what its kind fixes, its formulation's `defines`: the quantity, the normal, the sign its value takes, each written out ([ADR 0027](../decisions/0027-the-translation.md) decision 24) — each value in the unit the engine's translation says its keyword takes, its origin naming the field, femkit's definition and the engine's translation: `normal_flux, n.D = value, n outward (femkit); Surface Charge Density = -value (elmer)` |
-| the engine's translation | its definition's table, `[inputs.conditions]` and `[inputs.sources]`: for each kind it takes, each parameter's keyword, the sign femkit's value takes there and the unit the keyword takes, every field written out and every row measured (§ 6.1) — which its writer applies generically, a kind with no row one it cannot take: its writer refuses it by name and prep refuses the case, `unsupported` |
+| the engine's translation | its definition's table, `[inputs.conditions]` and `[inputs.sources]`: for each kind it takes, each parameter's keyword, the sign femkit's value takes there and the unit the keyword takes; and `[inputs.properties]`, the same for each material property it takes — every field written out and every row measured (§ 6.1) — which its writer applies generically, a kind or a property with no row one it cannot take: its writer refuses it by name and prep refuses the case, `unsupported` |
 | the groups | each group the physics and the assignment name, by its name, with its place — the name its engine resolves to its own region numbers when it runs; never its region IDs, which only the run of the block that makes the engine's mesh tells and its report alone holds ([`geometry.md`](geometry.md) § 8) |
-| the numerics | the study's numerics, as the case holds them |
+| the numerics | the study's numerics, as the case holds them: the element's family and its degree, each a value of its own — so a writer refuses by name a family it cannot write, never assuming one (the person, 2026-11-29, as in [ADR 0027](../decisions/0027-the-translation.md) decision 24: "explicit is better than implicit") — and the linear solver's kind and tolerance |
 | the engine's statements | what the study states under the engine's name, `[solve.<engine>]` — engine-only options, decisions, truncations — and the match report's lines |
 | the mesh | the name the solve's run reads its mesh by, its share's placed name — `mesh` for Elmer's folder, `mesh.msh` for Gmsh's file ([`jobs.md`](jobs.md) § 2) |
+| what it writes | each artifact type the engine's definition says a solve of the formulation may write (§ 6.1), with its file as `artifacts.toml` declares it — the one home of that path ([`workflow.md`](workflow.md) § 2.2) — by which the writer names its solve's outputs: Elmer's results folder and output name, `Results Directory "results"` and `Output File Name = "case"`, from `results/case_t0001.vtu` |
 | the engine's defaults | each parameter its input reads that no field states, with the default its definition declares and why it holds (§ 6.1) |
 | the engine's syntax | its syntax table for a field's formula, from its definition (§ 6.1), by which the one speller of a formula, in `femkit/engines/form.py`, writes a tree — the writer calling it, never spelling an operator in code |
 
@@ -1786,7 +1798,7 @@ leaves unread, never a branch of the framework:
 
 | slot | holds |
 |---|---|
-| `files` | each file of the input, by its name, as its **members** in order — a **section**: its heading and its entries, each the parameter it spells, by the handle it was handed under, and its line — its keyword and the handed value in the engine's own syntax — never a value it computed or an origin of its own; or a **block**: text no entry says, written as it is — and the file's comment marker, the engine's syntax for a line femkit adds |
+| `files` | each file of the input, by its name, as its **members** in order — a **section**: its heading and its entries, each the parameters it spells, by the handles they were handed under — one, or several where one line of the engine's spells several values: Elmer's `Element = "n:1"` the element's family and its degree — and its line — its keyword and the handed values in the engine's own syntax — never a value it computed or an origin of its own; or a **block**: text no entry says, written as it is — and the file's comment marker, the engine's syntax for a line femkit adds |
 | `command` | the argument list that runs the solver on them, in the core's one grammar ([`core.md`](core.md) § 2.1) — `{python}` for a script |
 | `writes` | the artifact types this solve writes, of those its engine's definition declares (§ 6.1) |
 | `parameters` | a row for each parameter the engine reads that the formulation, the numerics or the engine's statements name, by its handle: its name in the engine, its declared default, and what the case asks — those left at the default among them, and each data's interpolation — the earlier tool's effective parameters, as asked |
@@ -1813,7 +1825,8 @@ branch of the framework.
 - **femkit renders it.** femkit's one renderer turns a form into text: each
   file's members in order — a section's heading, each entry's line as the
   engine spelled it, **its origin written as a comment directly above it**,
-  in the file's marker, as femkit handed it — the earlier tool's way (its
+  in the file's marker, as femkit handed it — one comment line, each
+  value's origin in turn where the line spells several — the earlier tool's way (its
   W2), never a separate block of origins — a block as it is — then one
   block of its own, the **parameters** block, each row's default and what
   the case asks, fenced by markers declared once in
@@ -1878,8 +1891,9 @@ branch of the framework.
   serially and on two ranks alike. Without a results folder, it writes its
   default outputs — `case.result`, `case.ep`, its VTU — into the mesh
   folder, the link's target, and an `Output File` there even with one; so
-  every input sets `Results Directory "results"`, sets no `Output File` and
-  no restart, and the check holds it (above). An unknown keyword written
+  every input sets a results folder — `Results Directory "results"`, the
+  folder of the VTU's file as `artifacts.toml` declares it (below) — sets
+  no `Output File` and no restart, and the check holds it (above). An unknown keyword written
   without its type stops it before it solves. Its exit: 0 when it ran
   through; 1 for an error it catches — `STOP 1`, its log's `ERROR::` lines:
   an unknown keyword, a missing `mesh.names`, a linear solver past its
@@ -1896,8 +1910,11 @@ branch of the framework.
   default, and that line is the reader's marker of `not-converged`; Elmer's
   own default, the solve aborting there, is the `failed` run above. **Its
   results**: with `Results Directory "results"`, its VTU — written by the
-  `ResultOutputSolver` its input names, `Output Format = vtu`, no VTU
-  otherwise — is `results/case_t0001.vtu` on one rank, and
+  `ResultOutputSolver` its input names, `Output Format = vtu` and `Output
+  File Name = "case"`, no VTU otherwise — is `results/case_t0001.vtu` on
+  one rank — the file `artifacts.toml` declares for `solve/elmer-vtu`, from
+  which Elmer's parser takes the folder and the name it writes, refusing by
+  name a file not of that form — and
   `results/case_t0001.pvtu` with one piece per rank,
   `case_2np1_t0001.vtu`, `case_2np2_t0001.vtu`, on two (as measured
   earlier that day, confirmed). With `Save Geometry Ids = Logical True` in
@@ -1924,7 +1941,9 @@ branch of the framework.
   mesh's own elements, gives the same `Result Norm` as none, while `Element
   = "p:1"` stops it at once (`StatElecSolver_init: No support for
   p-elements in solver!`), so Elmer's parser spells a first-degree Lagrange
-  element so and refuses another degree.
+  element so — the one line spelling the element's family and its degree,
+  each handed — and refuses by name another degree, and any family but
+  `lagrange`.
 - **NGSolve's script, measured 2026-11-28 with NGSolve 6.2.2606.** It reads
   its mesh, the MSH 2.2 shared as `mesh.msh`, with Netgen's `ReadGmsh` when
   it runs ([`geometry.md`](geometry.md) § 8). Its matrix's `Inverse()`
@@ -2267,9 +2286,9 @@ femkit's own outputs.
 |---|---|---|---|
 | `project new NAME --from SOURCE`, `project list` | a new project, a copy of one of femkit's templates or of one of the person's projects ([`projects.md`](projects.md) § 7); the projects under the root, each with its studies and, for a demo, that it is one and whether femkit's template is newer (not built yet, plan § 4, F) | the new project; the root when it does not exist yet; the root's global library, holding femkit's shipped materials and its record of them, when the root has none ([`materials.md`](materials.md) § 4); nothing | `projects` |
 | `project demos [NAME…]` | the one placer of demos, `demos/<template>`: with no name, every demo missing placed and every one out of date — femkit's template changed — replaced; a demo the person changed, femkit's template unchanged, replaced only when named; its plan naming what replacing moves aside, into the demo's `replaced/<moment>/`, never deleted ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | each demo placed or replaced, with its record; the root and its global library where they are not there yet | `projects` |
-| `project rename OLD NEW`, `project remove NAME` | the project's folder moved, through plan and apply: to its new name, by the name rule, never onto a name taken, a library's folder or `demos/`; or whole to the trash, `<projects>/.trash/<name>-<moment>/`, never deleted — each refused while a job of it runs, naming `job cancel`, and for a demo, naming `project demos <template>` ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the project's folder moved; nothing inside it | `projects` |
-| `project archive NAME [--to FILE] [--with-runs]` | the project as one zip — its own files, and with `--with-runs` its cases, computed values, runs and results — its plan listing what goes in and the size; a run still going left out, named; never `.femkit/` or `.trash/`; its outcome a file, written where `--to` names or sent as the page's download ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the zip, outside the project; nothing in it | `projects` |
-| `project upload` (the page alone) | one file the person sends from the page, into a folder of the project they pick, its plan naming the file, its size and SHA-256 and the folder, a file there replaced only when the person confirms ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | that one file | `projects` |
+| `project rename NEW`, `project remove`, `project restore --trashed ENTRY [--as NEW]`, `project list --trash` | the project — named by `--project`, or the folder the command runs in — moved, through plan and apply: to its new name; whole to the trash, `.trash/<name>-<moment>/`, never deleted; or one trash entry back, under its name or `--as`'s; the trash listed — each by the project folder's table: refused while a job runs in it, and for a demo, each with its next step ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the project's folder moved, and the ended jobs' addresses under it; nothing inside it | `projects` |
+| `project archive --to FILE [--with-runs]` | a changing operation: its plan the contents, the exact size, what is left out, the links that cannot travel and the `rsync` line; its apply the zip, stored, in its operation folder; every file of the project but femkit's and a run's folders, which `--with-runs` adds, and `.femkit/`; a run still going left out, named; the command line copying it to `--to`, the page downloading it ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the zip, in femkit's operation folder, and the copy at `--to`; nothing in the project | `projects` |
+| `project upload` (the page alone) | one file the person sends from the page into a folder of the project the layout declares as the person's, its plan made from the file's description — name, size, SHA-256 — a file there replaced only on the person's confirmation, a part's own file only through `project save`'s plan ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | that one file | `projects` |
 | `project check` | every rule of § 3 and the formulation's; each study's pairing; kinds and coverage ([`geometry.md`](geometry.md) § 7) once a geometry exists; each finding with its file, its key and what would be right ([`core.md`](core.md) § 10) — the structure alone, assigning no engine ([`workflow.md`](workflow.md) § 1); and, as a fact beside the findings, the engines that can solve each study, by the one rule `solvers` (§ 5.1) — the person's decision: the one engine-free check shows which engines the structure is ready for | no file | `models`, beside `project graph` — its verb beside its request in `projects` — the one check both run; a built geometry's groups are checked by a part check the workflow registers ([`workflow.md`](workflow.md) § 7) |
 | `project graph [--study S] [--mermaid]` | the project as a graph (§ 11.2), with its issues — the very check `project check` runs, its definitions computed — and, with a study, each group wired through the study's pairing ([`web.md`](web.md) § 7.6) — the structure, engine-neutral: no engine, stage or match line on it ([`workflow.md`](workflow.md) § 1) | nothing | `models` |
 | `material import SOURCE FILE --as NAME --into library\|project [--project P]` | a new material from another source's file, never over or into one ([`materials.md`](materials.md) § 7) | the new material's folder, in the library or the project's `materials/` | `materials` |
@@ -2347,8 +2366,8 @@ runs, once the case's solve has run (§ 10.1).
 
 - **Each command is declared in the lowest package that can do it**
   ([`api.md`](api.md) § 6): `project new`, `project list`, `project
-  demos`, `project rename`, `project remove`, `project archive` and
-  `project upload` need nothing above the door, so `projects` declares them; `project graph`
+  demos`, `project rename`, `project remove`, `project restore`, `project
+  archive` and `project upload` need nothing above the door, so `projects` declares them; `project graph`
   reads every part's rules, which live above the door — the door cannot
   import them — so `models` declares it, and `project check`, which runs the
   very check it runs — a built geometry's groups checked by a part check the

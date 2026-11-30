@@ -4,7 +4,7 @@
 # severity's look, the themes, the page's own controls and sentences, the keys it answers. The page
 # draws all of it from here and keeps no list of its own; `schema check` loads it. Each colour it
 # names is a token of the theme, theme.toml.
-schema = 5
+schema = 6
 # How many notices the stack shows at once: the newest.
 notices = 4
 # The colours a box's tag takes on the blocks it holds — a case, the stages several cases share, a
@@ -109,7 +109,7 @@ value_key = "name"
 depends = ["project"]
 
 # its choices follow the study chosen: the engines that can solve it, the list its own row of
-# `study list` holds
+# `study list` holds; where it holds none, its chooser says why, by the one rule that lists them
 [[context]]
 key = "engine"
 label = "engine"
@@ -117,6 +117,7 @@ help = "The engine that solves the study: the stages drawn are its plan's transl
 within = "study"
 rows = "engines"
 depends = ["study"]
+empty = "No engine can solve this study: no engine's plan makes the mesh its recipe asks for, at the geometry order of each of its cases. Prepping it with an engine named says what that engine's plan lacks."
 
 [[context]]
 key = "target"
@@ -284,8 +285,8 @@ running = "accent"
 
 # The groups a diagram's cards are told apart by at a glance (web.md § 7.6): no card is drawn inside
 # another, and no frame is drawn round any. A card of a part takes its section's colour, shape and
-# icon, each section as the project layout names it; a card of a stage takes its kind's. The shapes
-# are a closed list: rounded, square, round, double, tab, notch.
+# icon, each section as the project layout names it; a card of a stage takes its kind's (`[stages]`,
+# below). The shapes are a closed list: rounded, square, round, double, tab, notch.
 [sections.Definitions]
 colour = "section-definitions"
 shape = "tab"
@@ -324,7 +325,9 @@ icon = "gauge"
 listed = "project"
 cards = ["definition"]
 
-# a stage in the shape of the section it is made from
+# Each stage kind takes the colour and the shape of the section it is made from, and an icon of its
+# own: the geometry the component's, the meshing and the conversion the mesh recipe's, the solve the
+# study's, the read and the observe the results'.
 [stages.geometry]
 colour = "stage-geometry"
 shape = "square"
@@ -342,7 +345,7 @@ icon = "arrow-left-right"
 
 [stages.solve]
 colour = "stage-solve"
-shape = "square"
+shape = "double"
 icon = "calculator"
 
 [stages.read]

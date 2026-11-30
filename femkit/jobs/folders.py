@@ -51,7 +51,7 @@ class Prepared(Model):
                                                          "launch folder it is prepared with, by its path from here")
 
 
-class Maker(Model):
+class MakerAction(Model):
     """`maker.json`, a launch folder's maker's file: the action that writes it again, which `job
     status` and a launch refused once it was launched offer, knowing nothing of what wrote it
     (jobs.md § 1.2)."""
@@ -107,8 +107,8 @@ def write(ctx: Context, folder: Path, request: JobRequest, files: Mapping[str, b
     taken = sorted(p for p in files if Path(p).parts[0] in named.reserved())
     if taken:
         raise ValueError(f"{folder}: {', '.join(taken)} take a name of femkit's own")
-    again = {named.name("maker_action"): persist.json_text(Maker(action=maker).model_dump(mode="json")).encode(
-        "utf-8")} if maker is not None else {}
+    again = {named.name("maker_action"): persist.json_text(
+        MakerAction(action=maker).model_dump(mode="json")).encode("utf-8")} if maker is not None else {}
     return persist.write_folder(folder, {named.name("request"): text.encode("utf-8"), **files, **again,
                                          **(prepared or {})})
 
@@ -185,7 +185,7 @@ def maker(ctx: Context, folder: Path) -> Again:
     """What writes a launch folder again, as its `maker.json` names it (`Again`): the action, none
     where it names none or it does not read; one naming an operation femkit does not have never
     offered, but named as `unknown`."""
-    held = persist.read_record(folder / layout.read_once(ctx).name("maker_action"), Maker)
+    held = persist.read_record(folder / layout.read_once(ctx).name("maker_action"), MakerAction)
     if not held.reads:
         return Again(None)
     action = held.value.action
@@ -234,6 +234,8 @@ class FolderFacts:
     all_finished: bool = False              # a launch folder: each member or part it names finished
     waits_on: Path | None = None            # a launch folder not launched yet none of whose members has its
                                             # inputs finished: the folder the first such input is made in
+    left_waiting: Path | None = None        # a launch folder launched one of whose folders not finished waits on
+                                            # an input not finished: the folder the first such input is made in
 
     def newest_is(self, state: str) -> bool:
         return self.newest is not None and self.newest.state.value == state
@@ -420,6 +422,23 @@ def waits_on(ctx: Context, folder: Path) -> Path | None:
     return waited[0] if waited and all(w is not None for w in waited) else None
 
 
+def left_waiting(ctx: Context, folder: Path) -> Path | None:
+    """For a launch folder launched, the folder the first input is made in that one of its
+    calculation folders — at any level — whose newest run has not finished shares from outside its
+    job, that input's newest run not finished either: launched again, the launch folder leaves that
+    one out (jobs.md §§ 1.2, 5.5, `launched`); none where none waits so."""
+    finished = runs.machine(ctx).states.finished
+    job = set(tree(ctx, top(ctx, folder)))
+    for v in walk(ctx, folder):
+        if v.request is None or v.request.walk is not None:
+            continue
+        newest = runs.newest(ctx, v.folder)
+        made = unfinished_input(ctx, v.folder, job) if newest is None or newest.state is not finished else None
+        if made is not None:
+            return made
+    return None
+
+
 def going(ctx: Context, folder: Path) -> bool:
     """Whether a job still going holds or runs ``folder`` or a folder of its tree (`walk`): one of
     them held, or its newest run queued or running (jobs.md § 5.5) — what a launch folder's job
@@ -433,12 +452,12 @@ def facts(ctx: Context, folder: Path) -> FolderFacts:
     p = prepared(ctx, folder)
     launched = (folder / layout.read_once(ctx).name("launch_record")).exists()
     waited = waits_on(ctx, folder) if p.reads and not launched else None
+    done = launched and all_finished(ctx, folder)
     return FolderFacts(folder=folder, prepared=p, differs=differs(ctx, folder, p.value) if p.reads else None,
                        holding=addresses.holding(ctx, folder, record.host_identity()), launched=launched,
                        apart=apart(ctx, folder) if p.reads else None,
-                       launch=holder(ctx, folder, p), newest=runs.newest(ctx, folder),
-                       all_finished=launched and all_finished(ctx, folder),
-                       waits_on=waited)
+                       launch=holder(ctx, folder, p), newest=runs.newest(ctx, folder), all_finished=done,
+                       waits_on=waited, left_waiting=left_waiting(ctx, folder) if launched and not done else None)
 
 
 def observe(ctx: Context, folder: Path) -> tuple[FolderFacts, Enum]:
@@ -451,8 +470,14 @@ def next_steps(ctx: Context, state: Enum, f: FolderFacts) -> tuple[view.Action, 
     """What a folder's state allows (jobs.md § 5.5): its table's next steps — and, where a row of the
     state says its operation is its subject's (`subject`, core.md § 7), a launch folder whose members
     changed, beside them the action its `maker.json` names, which writes it again, offered without
-    knowing what wrote it (§ 1.2)."""
+    knowing what wrote it (§ 1.2); for a launch folder launched one of whose folders it would leave
+    out launched again, waiting on an input not finished, that input's folder's next steps in place
+    of its own (row 5) — a state's next steps its own or another subject's, never both (core.md
+    § 7)."""
     m = machine(ctx)
+    if state is m.states.launched and f.left_waiting is not None:
+        wf, ws = observe(ctx, f.left_waiting)
+        return next_steps(ctx, ws, wf)
     allowed = m.allowed(state).values()
     again = maker(ctx, f.folder).action if any(a.subject for a in allowed) else None
     return tuple({s.command: s for s in [*m.next(state, f), again] if s is not None}.values())

@@ -66,11 +66,8 @@ or fetches again, so the logs live apart from it, in `<state>`.
   [`projects.md`](projects.md) § 1) — the person's research data, wherever
   they keep it, demos among them;
 - the **`femkit` link** that puts the command on a shell's path, the
-  account's, written by the install script alone, in the folder its `--bin`
-  option names, else the default `home.toml` declares; the script records
-  where it linked beside the launcher, in the control environment's prefix,
-  and `doctor` reads that record — never a variable — to observe and report
-  the link, under every home alike ([`envs.md`](envs.md) §§ 6.1, 7).
+  account's, written by the install script alone; where it lies, its
+  default and its record are [`envs.md`](envs.md) § 7's.
 
 Where an environment lies is the package manager's ([`envs.md`](envs.md) § 1):
 no folder of femkit's holds one.
@@ -78,8 +75,8 @@ no folder of femkit's holds one.
 - **One file, two readers.** The home's rule is data, `femkit/data/home.toml`:
   the variable, `FEMKIT_HOME`; the default, `.local/share/femkit` under the
   home folder; each folder's place under the home; and the withdrawn
-  variables, each with what a shell that sets it is told instead; and the
-  `femkit` link's default folder. Its readers read that one file, holding no
+  variables, each with what a shell that sets it is told instead — this
+  section the one home of what the file holds. Its readers read that one file, holding no
   copy of their own — `core/dirs.py`, on every call, never at import
   ([`core.md`](core.md) § 3); `scripts/install-env.sh`, which needs the home
   before Python runs, for the control environment's lock in `<locks>`
@@ -95,9 +92,13 @@ no folder of femkit's holds one.
   combined: each file is read from its one place — the one exception the
   person's theme, a declared overlay over femkit's shipped one (§ 3.3;
   [ADR 0029](../decisions/0029-the-persons-theme.md)).
-- **A withdrawn variable is refused, never ignored.** The variables a person
-  may have set to choose a place of an earlier femkit's are `home.toml`'s
-  withdrawn list, each with what to use instead and the manual's section on
+- **A withdrawn variable is refused, never ignored.** The six variables a
+  person may have set to choose a place of an earlier femkit's —
+  `FEMKIT_CONFIG_DIR`, `FEMKIT_DATA_DIR`, `FEMKIT_CACHE_DIR`,
+  `FEMKIT_STATE_DIR`, `FEMKIT_RUNTIME_DIR` and `FEMKIT_BIN_DIR`, the last
+  refused by name as the others are, its replacement the install script's
+  `--bin` — are `home.toml`'s withdrawn list, each with what to use instead
+  and the manual's section on
   switching from the split layout
   ([`../manual/1-install.md`](../manual/1-install.md)), whose steps are the
   switch's: stop every server with the femkit there is, then update, unset
@@ -112,6 +113,16 @@ no folder of femkit's holds one.
   earlier femkit is read or moved. `FEMKIT_DEFINITIONS_DIR`, which only a
   test ever set, is no part of the list, and nothing reads it. Not built yet
   (plan § 4, F).
+- **The split layout's folders, left behind, are refused too.** Where no
+  variable was set, an earlier femkit kept its files in the system's
+  default folders. While `~/.config/femkit/config.toml` exists and the home
+  has no `config/config.toml` — or the earlier state's job addresses,
+  `~/.local/state/femkit/jobs/`, exist and the home has none — every command
+  that reads the home refuses before it acts, `Refused` · `split-layout`,
+  naming the folder found and the manual's switch section, never reading the
+  old folder and never silently taking the new home as fresh; femkit moves
+  nothing itself (`home.toml` names these places, the one list). Not built
+  yet (plan § 4, F).
 - **`FEMKIT_HOME` crosses every clean start** — where the directory
   variables crossed before — so every program femkit starts, the web server's
   supervisor and child, a check, a run script and what it starts, writes into
@@ -161,10 +172,11 @@ and allowed values too. The table names what reads each key, not its help.
 | `launch.mpi` | a multi-rank check or job — the environment's own `mpirun` ([`jobs.md`](jobs.md) § 7) — and an MPI environment's toolchain check, which runs two ranks ([`envs.md`](envs.md) § 4.1). It must pass `{ranks}` and may not be empty: a launcher without it would run every job on the wrong number of processes. The same rule holds for a scheduler kind's `mpi_launch` |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record ([`jobs.md`](jobs.md) § 9.1), from which a run script runs it before it enters an environment ([`jobs.md`](jobs.md) § 4) |
 | `activation.command` | the same, and a run script enters an environment by it. For `conda activate` and `mamba activate`, the manager's shell function exists only once its hook is evaluated: femkit evaluates it first, as the manager prints it — `<manager> shell.bash hook`, the kind's `activate.hook` — from the manager the record names ([`definitions.md`](definitions.md) § 6). For `source activate`, the activate script is found on `PATH`, which only the preamble puts it on after the clean start ([`envs.md`](envs.md) § 4.4). A form the named manager's kind does not have is refused by `env bootstrap` before anything runs, naming the kind's forms ([`envs.md`](envs.md) § 6.2) |
+| `web.upload_max_mb` | `project upload`: the largest file one upload may send, in MB — one meaning, a file's size limit; unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) |
 
-The web server's keys — `[web.auth]`, `web.tls`, `web.trust_proxy`,
-`web.public_name`, `web.upload_max_mb` — are [`web.md`](web.md) § 5's and
-§ 8.6's, not built yet (plan § 4, M7's remainder).
+The web server's other keys — `[web.auth]`, `web.tls`, `web.trust_proxy`,
+`web.public_name` — are [`web.md`](web.md) § 5's and § 8.6's, not built yet
+(plan § 4, M7's remainder).
 
 Every key is optional in the file, and its absence has the one consequence its
 field states. Unknown keys are refused at load.

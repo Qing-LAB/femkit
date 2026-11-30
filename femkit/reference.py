@@ -53,7 +53,7 @@ def pages() -> dict[str, tuple[str, str, list[type[Model]]]]:
         "jobs": ("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
                  "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
                  "records, and a job's address (jobs.md §§ 1–5)",
-                 [layout.Catalogue, JobRequest, folders.Prepared, folders.Maker, folders.LaunchRecord,
+                 [layout.Catalogue, JobRequest, folders.Prepared, folders.MakerAction, folders.LaunchRecord,
                   *runs.RECORDS.values(), *runs.CHECKS.values(), addresses.Address]),
         "cases": ("Cases", "`<project>/cases/<study>/<id>/case.json` (models.md § 5.3)", [Case]),
         "parts": ("A project's parts", "each part of a project (projects.md §§ 2–4)", parts),

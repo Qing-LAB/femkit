@@ -350,8 +350,8 @@ display = "Dielectric 2"
 # the material's relative permittivity, in 1
 [properties.relative_permittivity]
 
-# the dataset named `benchmark`
-[properties.relative_permittivity.benchmark]
+# the dataset named `constant`
+[properties.relative_permittivity.constant]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
@@ -367,7 +367,8 @@ range = "all"
 
 Each **property** — here `relative_permittivity`, the one an electrostatics
 calculation reads — holds one or more **datasets**: a dataset is one set of
-values for the property, from one source, here named `benchmark`. Every
+values for the property, from one source, here named `constant`, by what
+it holds: a constant relative permittivity. Every
 dataset says where it comes from (`source`), whether its values are real or
 complex and, if complex, in which sign convention (`convention`), and over
 what range they hold (`range`). A dataset can be a single value, as here, a
@@ -396,7 +397,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
-      materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.benchmark.value
+      materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.constant.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
       studies/potential_distribution.toml, line 16: component
 ```
@@ -501,13 +502,13 @@ sides = 1
 # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
 material = "dielectric_1"
 # for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "benchmark" }
+# datasets = { relative_permittivity = "constant" }
 
 [assign.high]
 # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
 material = "dielectric_2"
 # for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "benchmark" }
+# datasets = { relative_permittivity = "constant" }
 ```
 
 - `[frame]`: the geometry's space — its `dimension`, 2 (drawn in the x-y
