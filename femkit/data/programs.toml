@@ -61,3 +61,58 @@ npm_config_audit = "false"
 describe = "serves the page: the web server's child, run by its supervisor (web.md § 4)"
 environment = "web"
 module = "femkit.web"
+
+# ------------------------------------------------------------------ the programs a stage's job runs
+#
+# Each keyed by its path from femkit/engines/ alone (workflow.md § 2.1): `job prepare` copies it,
+# with the modules it names and those every such program has, into the calculation folder, each
+# under its file's last name, and it runs in its stage's environment.
+
+["stages/documents.py"]
+describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
+beside = true
+
+["core/process.py"]
+describe = "the process runner every femkit program a stage's job runs starts a process through (framework.md § 1)"
+beside = true
+
+["stages/monitor.py"]
+describe = "the monitor started beside every run (jobs.md § 4.3)"
+every_run = true
+
+["stages/check_geometry.py"]
+describe = "the geometry's check: the component's contract held to what its script wrote (geometry.md § 3)"
+modules = ["stages/places.py"]
+
+["stages/mesh.py"]
+describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
+
+["stages/pass_mesh.py"]
+describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
+
+["stages/check_mesh.py"]
+describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)"
+
+["stages/check_report.py"]
+describe = "a converter's check: its report held to the region map of the mesh it converts (geometry.md § 8)"
+modules = ["stages/report.py"]
+
+["stages/check_names.py"]
+describe = "the solve's names check: every group name its input uses among its mesh's (models.md § 9.1)"
+
+["stages/check_outputs.py"]
+describe = "the generic check of declared outputs, reading its program's `returned` (workflow.md § 2.1)"
+
+["elmer/convert.py"]
+describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (geometry.md § 8)"
+
+["elmer/parser.py"]
+describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
+modules = ["form.py", "parsing.py", "person/values.py"]
+
+["person/observing.py"]
+describe = "runs an observables part's observe.py on a case's finished solve (models.md § 10.1)"
+modules = ["person/functions.py", "person/values.py"]
+# One call of a function of the person's on a small case's files: the limit femkit has kept for it,
+# not measured — a function past it fails its observe stage's run, naming the observable.
+timeout = 600

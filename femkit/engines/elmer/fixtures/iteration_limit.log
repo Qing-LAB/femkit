@@ -1,0 +1,58 @@
+STOP 1
+ERROR conda.cli.main_run:execute(148): `conda run ElmerSolver case.sif` failed. (See above for error)
+ELMER SOLVER (v 26.2) STARTED AT: 2026/11/28 17:52:24
+ParCommInit: Initialize #PEs: 1
+MAIN: OMP_NUM_THREADS not set. Using only 1 thread per task.
+MAIN: 
+MAIN: =============================================================
+MAIN: ElmerSolver finite element software, Welcome!
+MAIN: This program is free software licensed under (L)GPL
+MAIN: Copyright 1st April 1995 - , CSC - IT Center for Science Ltd.
+MAIN: Webpage http://www.csc.fi/elmer, Email elmeradm@csc.fi
+MAIN: Version: 26.2-unknown (Rev: unknown, Compiled: 2026-11-27)
+MAIN:  Running one task without MPI parallelization.
+MAIN:  Running with just one thread per task.
+MAIN:  HYPRE library linked in.
+MAIN:  MUMPS library linked in.
+MAIN:  MMG library linked in.
+MAIN:  ParMMG library linked in.
+MAIN:  Zoltan library linked in.
+MAIN: =============================================================
+MAIN: 
+MAIN: 
+MAIN: -------------------------------------
+MAIN: Reading Model: case.sif
+LoadInputFile: Scanning input file: case.sif
+LoadInputFile: Scanning only size info
+LoadInputFile: First time visiting
+LoadInputFile: Reading base load of sif file
+LoadInputFile: Loading input file: case.sif
+LoadInputFile: Reading base load of sif file
+LoadInputFile: Number of BCs: 3
+LoadInputFile: Number of Body Forces: 0
+LoadInputFile: Number of Initial Conditions: 0
+LoadInputFile: Number of Materials: 1
+LoadInputFile: Number of Equations: 1
+LoadInputFile: Number of Solvers: 2
+LoadInputFile: Number of Bodies: 1
+ElmerMeshReader: Base mesh name: ./mesh
+ReadTargetNames: Mapped 3 body names and 1 bc names to elements!
+LoadMesh: Elapsed REAL time:     0.0006 (s)
+MAIN: -------------------------------------
+OptimizeBandwidth: Initial bandwidth for electrostatics: 138
+OptimizeBandwidth: Optimized bandwidth for electrostatics: 19
+MAIN: Number of timesteps to be saved: 1
+MAIN: 
+MAIN: -------------------------------------
+MAIN:  Steady state iteration:            1
+MAIN: -------------------------------------
+MAIN: 
+StatElecSolver: -------------------------------------
+StatElecSolver: Electrostatics solver:
+StatElecSolver: -------------------------------------
+StatElecSolver:  Assembly (s)          :   8.8299999999996714E-004
+       1 0.8759E-01
+       2 0.5671E-01
+       3 0.3780E-01
+       4 0.3780E-01
+ERROR:: IterSolve: Numerical Error: Too many iterations were needed.

@@ -167,8 +167,8 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   `value`, `whole`; a surface writes the text from the value a
   person gives), `doc` (where the field is defined: a document and its
   section, so a description holds its sentence and nothing else), `context`
-  (the page's context a request field takes — `project`, `study` or
-  `target`, [`web.md`](web.md) § 8.1), `for` (the one type of its object
+  (the page's context a request field takes — `project`, `study`,
+  `engine` or `target`, [`web.md`](web.md) § 8.1), `for` (the one type of its object
   a field belongs to, when the others never hold it) and `stated` (a field a
   file may leave out while it is being written, which `project check` asks for
   and `study prep` requires — what a material's dataset rests on,
@@ -385,6 +385,10 @@ def copy_tree(source, path, only=None) -> Path         # a folder copied to a pl
                                                         # `only`: just these files, by their POSIX paths from source
 def write_folder(path, files) -> Path                  # a new folder holding files, {POSIX path: bytes}, at a place
                                                         # not there yet: written beside it and renamed in, whole
+def move_folder(source, path) -> Path                  # a folder renamed to a place not there yet, whole: one
+                                                       # rename on one file system, refused where something is
+                                                       # there — a project renamed or moved to the trash
+                                                       # (projects.md § 7; not built yet, plan § 4, F)
 def move(source, path) -> Path                         # a file renamed to path, replacing what is there: one
                                                         # rename on one file system, never a copy
 def replace_folder(fresh, path) -> None                # fresh takes path's place whole: old moved aside, fresh
@@ -876,7 +880,7 @@ class Issue(Model):
   they are `choices`, and the fix chooses none ([`web.md`](web.md) § 7.4).
   One problem is one finding: a check says it once per key and code, however
   many values at that key show it. A part named in a sentence is named by its
-  address (`observables:benchmark`), the project file as the project file.
+  address (`observables:layer_energies`), the project file as the project file.
   Its message is a plain sentence that leaves the file and the key to the
   finding, which shows them once.
 - **`next` holds only operations that exist** — `study prep`, `project new`,

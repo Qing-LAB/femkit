@@ -1,0 +1,23 @@
+# ElmerGrid's conversion (geometry.md § 8): a block Elmer's plan composes after Gmsh's meshing. Its
+# program gives ElmerGrid the mesh's bodies and faces alone, converts it into a folder named
+# without a dot, cuts that folder in place for the solve's ranks where they are more than one, and
+# then reads each handed group's number from the mesh.names ElmerGrid wrote, writing the report.
+# Its check holds the report to the region map of the mesh it converts, by the one check of a
+# report. It names no engine: Elmer's plan names it.
+description = "ElmerGrid's conversion of Gmsh's MSH 2.2 into Elmer's mesh folder, and its report"
+provided_by = "elmer"
+orders = [1, 2]
+names = ["body", "outer_boundary", "interface", "embedded"]
+conversion = "ElmerGrid 14 2, given the mesh's bodies and faces alone, into a folder named without a dot, ElmerGrid cutting an output name at its first dot; where the solve runs on several ranks, that folder cut in place, ElmerGrid 2 2 <folder> -metis <ranks>; then femkit's report step reads each handed group's number from mesh.names"
+program = "elmer/convert.py"
+arguments = ["{given}", "{handed}", "{ranks}", "{mesh}", "{report}"]
+check = ["{python}", "stages/check_report.py", "{recipe}", "{handed}", "{regions}", "{report}", "{checked}", "{outputs}", "{mesh}"]
+reads = { given = "mesh/msh-2.2", regions = "mesh/regions" }
+writes = { mesh = "mesh/elmer", report = "mesh/report" }
+partitions = true
+basis = """measured 2026-11-25, ElmerGrid of Elmer 26.2 on Gmsh 4.15.2's MSH 2.2: the names of bodies, outer \
+boundaries, interfaces and embedded faces kept, in 2-D and 3-D; second order kept as six-node triangles, \
+three-node edges and ten-node tetrahedra (306, 203, 510). Not kept: the name of a point group, nor of a group no \
+element is in; and in 3-D an edge or a point group makes ElmerGrid read the mesh as 2-D and drop every body's and \
+face's name — so the conversion gives ElmerGrid the bodies and faces alone. Measured 2026-11-28: mesh.names holds \
+`$ <name> = <number>`, each Gmsh's physical tag; cut in place, `ElmerGrid 2 2 <folder> -metis 2` keeps it"""

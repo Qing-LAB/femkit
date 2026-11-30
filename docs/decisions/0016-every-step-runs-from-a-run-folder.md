@@ -13,8 +13,10 @@ Decision 11 and the consequences that have a study state its resources and
 its mesher per environment, one meshing job each, amended by
 [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1): a
 study names no engine — its `[solve]` and `[meshing]` stated once, the
-engine chosen when it is solved — and the mesh recipe names its mesher; a
-study's solves in one engine are one job, as decision 4 has its meshing.
+engine chosen when it is solved — and the mesh recipe names its mesher,
+which [ADR 0027](0027-the-translation.md) (decision 1) withdraws: the
+recipe names no mesher, each engine's plan realising the mesh; a study's
+solves in one engine are one job, as decision 4 has its meshing.
 Decision 5's "the run keeps the shell it is started in" amended by
 [ADR 0026](0026-environments-under-condas-management.md) (decision 4): a run
 starts clean, as every call into an environment does, its shell's undeclared

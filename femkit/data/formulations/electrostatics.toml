@@ -20,38 +20,49 @@ note = "eps_r: a real, positive number"
 section = "1-terms-and-symbols"
 complex = false
 
+# Each condition and source kind states what it fixes in femkit's convention — `defines`: the
+# quantity, the normal it is taken along, and the sign its value takes (quantity = sign × value,
+# zero for a kind with no parameter) — the one statement every engine's translation starts from
+# (each engine's `[inputs.conditions]`, models.md § 9.1); its science document's section says why.
+
 [conditions.potential]
 description = "the boundary is held at a potential (a Dirichlet condition)"
 section = "3-conditions-on-an-outer-boundary"
 on = ["outer_boundary"]
+defines = { quantity = "phi", normal = "none", sign = 1 }            # phi = value
 parameters.value = { unit = "V", description = "the potential the boundary is held at" }
 
 [conditions.insulating]
 description = "no field line crosses the boundary: n . D = 0 (the natural condition)"
 section = "3-conditions-on-an-outer-boundary"
 on = ["outer_boundary"]
+defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = 0
 
 [conditions.surface_charge]
 description = "the boundary is the surface of a conductor carrying a free charge; femkit writes n . D = -sigma"
 section = "3-conditions-on-an-outer-boundary"
 on = ["outer_boundary"]
+defines = { quantity = "n.D", normal = "outward", sign = -1 }        # n . D = -sigma
 parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the conductor's surface" }
 
 [conditions.normal_flux]
 description = "a known flux crosses the boundary, which is no charged conductor (a cut through a larger problem)"
 section = "3-conditions-on-an-outer-boundary"
 on = ["outer_boundary"]
+defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = q
 parameters.value = { unit = "C/m^2", description = "q = n . D, with n pointing out of the domain" }
 
 [conditions.interface]
 description = "the two domains meet with phi and n . D continuous: no free charge on the face"
 section = "4-between-two-domains"
 on = ["interface"]
+defines = { quantity = "[n.D]", normal = "across", sign = 1 }        # [n . D] = 0
 
 [sources.charge_density]
 description = "free charge spread through a domain"
 section = "5-sources"
 on = ["body"]
+defines = { quantity = "rho", normal = "none", sign = 1 }            # rho = value
 parameters.value = { unit = "C/m^3", description = "rho, the free charge per unit volume" }
 
 [derived.potential]
@@ -76,14 +87,14 @@ unit = "J/m^3"
 
 # The benchmark set (models.md § 4, § 6.3): problems with known answers, each one of femkit's
 # project templates by its bare name, and the exact value each observable of its study must reproduce.
-[benchmarks.two_material]
-description = "a layered capacitor: two materials in series between two held potentials, a named interface between them"
-section = "91-two_material-a-layered-capacitor"
-project = "two_material"
+[benchmarks.layered_capacitor]
+description = "two materials in series between two held potentials, a named interface between them"
+section = "91-layered_capacitor-two-dielectrics-in-series"
+project = "layered_capacitor"
 exercises = ["potential", "insulating", "interface", "relative_permittivity"]
 tolerance = 1e-9     # relative: first-order elements reproduce the piecewise-linear solution (§ 9)
 
-[benchmarks.two_material.reference]
+[benchmarks.layered_capacitor.reference]
 potential_low = {value = 0.4, unit = "V"}               # 2/5 V
 potential_middle = {value = 0.8, unit = "V"}            # 4/5 V
 potential_high = {value = 0.9, unit = "V"}              # 9/10 V

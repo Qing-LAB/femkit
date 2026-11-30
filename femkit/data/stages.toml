@@ -1,59 +1,181 @@
-# The stage kinds (workflow.md § 2.1): each step of a case's pipeline, declared once — the
-# documents femkit writes for it, the artifacts it reads and writes, each by the name its program
-# and its check call it, where the environment it runs in comes from — a fixed one by its name, or
-# `engine`, the environment the engine chosen to solve resolves to — its program and its check as argument
-# lists, the part whose fixed files a stage of it gets in its folder, the batch a meshing job holds
-# its stages in (workflow.md § 7), and whether it runs as one process. Each document is handed as
-# the file it names. `{python}` is the environment's own python; `{checked}` and `{outputs}` are
-# the run's records the check writes — its verdict and, when passed, each output's SHA-256; every
-# other placeholder names one of the stage's own files, and `{name?}` one it is handed only when
-# asked. A kind declared before its stages are made — the observe kind, until the solve's (T) —
-# states where it runs and what it brings, and nothing it reads, writes or runs. The solve stage
-# joins with each engine's input writer.
-
-# The sequence `study prep` writes for a study, of the batches each kind's `batch` names, by the
-# name it takes before `-<study>-NNN` (workflow.md § 7).
-sequence = "mesh"
+# The stage kinds (workflow.md § 2.1): femkit's building blocks, declared once — each slot stated by
+# the kind, or naming its source (`{ source = … }`): `filler`, its filler's declaration by the field
+# its filler type maps the slot to; `plan`, the last block of the engine's plan's route for the
+# case's mesh, by the role's name; `form`, its engine's parser's form for its case; `solve`, the form
+# of the solve it takes from; `brings`, the part it brings. `{python}` is the environment's own
+# python; `{checked}` and `{outputs}` the run's records its check writes; `{parser}` the program its
+# filler's declaration names; every other placeholder one of the stage's own files or documents,
+# `{name?}` one it is handed only when asked. Each kind's `per` says how many stages it makes and
+# what each is one of; `job` and `batch`, the job it rides and its batch there.
 
 # The file a stage's folder keeps what the stage is made from in, whose SHA-256 as canonical JSON
-# is its ID, and by which every reader finds a case's stages (workflow.md § 4): beside the request,
-# a maker's file of the calculation folder (jobs.md § 1.1).
+# is its ID, and by which every reader finds a case's stages (workflow.md § 4).
 made_from = "stage.json"
 
-# The component's script builds the geometry (geometry.md § 2), and its contract's check judges
-# it (§ 3). It reads no stage's output: its inputs are the component's declared definitions and
-# files, which it brings with the script. It writes the shapes as BREP too when the mesher its
-# recipe states reads them, and a mesh when the component's contract declares one.
+# The run-status record (models.md § 9.1): one shape for every engine, what a solve's check — its
+# engine's parser's status — writes among the solve's outputs, beside the files its form says it
+# writes; by its artifact type, declared here once for every engine.
+status = "solve/status"
+
+# The conceptual steps, in their order (workflow.md § 2.1): each realised by the kinds it names for
+# every engine, or left to the engine's plan (definitions.md § 4.8).
+[steps.geometry]
+kinds = ["geometry"]
+
+[steps.mesh]
+plan = true
+
+[steps.solve]
+plan = true
+
+[steps.observables]
+kinds = ["read", "observe"]
+
+# How each filler type is chosen, where its declarations lie — the type of shipped definition that
+# holds them, by its name in the catalogue — the field of its declaration each slot is filled from —
+# per kind where one filler type fills more than one — and whether an engine fills it (workflow.md
+# § 2.1).
+[fillers.mesher]
+rule = "plan"
+declarations = "meshers"
+slots = { environment = "provided_by", inputs = "reads", outputs = "writes", program = "program", check = "check" }
+
+[fillers.converter]
+rule = "plan"
+declarations = "converters"
+slots = { environment = "provided_by", inputs = "reads", outputs = "writes", program = "program", check = "check" }
+
+[fillers.engine]
+rule = "request"
+declarations = "environments"
+engine = true
+gives = { parser = "parser.path" }
+
+[fillers.engine.kinds.solve]
+environment = "engine"
+
+[fillers.engine.kinds.read]
+environment = "parser.read"
+
+# The component's script builds the geometry (geometry.md § 2), and its contract's check judges it
+# (§ 3), writing each group's place by the one place rule. It reads no stage's output.
 [kinds.geometry]
 description = "the component's script builds the geometry, and its contract's check judges what it wrote"
 environment = "gmsh"
-documents = { inputs = "inputs.json", contract = "contract.json" }
+documents = { inputs = "inputs.json", contract = "contract.json", places = "places.json" }
 brings = "component"
+per = ["case"]
+job = "meshing"
 batch = "geometries"
 inputs = {}
-outputs = { output = "geometry/xao", groups = "geometry/groups" }
-asked = { brep = "geometry/brep", mesh = "mesh/msh-2.2" }
+outputs = { output = "geometry/xao", groups = "geometry/groups", brep = "geometry/brep" }
+asked = { mesh = "mesh/msh-2.2" }
 program = ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh?}"]
-check = ["{python}", "check_geometry.py", "{contract}", "{output}", "{groups}", "{checked}", "{outputs}", "{mesh?}",
-         "{brep?}"]
+check = ["{python}", "stages/check_geometry.py", "{contract}", "{places}", "{output}", "{groups}", "{brep}",
+         "{checked}", "{outputs}", "{mesh?}"]
 one_process = true
 
-# A mesher meshes the geometry (workflow.md § 2.3): the environment, what it reads and writes, and
-# its program are the mesher's its mesh recipe states; one check judges every mesher's mesh, from
-# its region map and the recipe (geometry.md § 5).
+# A mesher meshes the geometry (workflow.md § 2.3), where the engine's plan composes it: its
+# environment, what it reads and writes, its program and its check are its mesher's.
 [kinds.mesh]
 description = "a mesher meshes the geometry, and one check judges every mesher's mesh"
 filled_by = "mesher"
 documents = { recipe = "recipe.json" }
+per = ["case", "engine"]
+job = "meshing"
 batch = "meshes"
-check = ["{python}", "check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
+environment = { source = "filler" }
+inputs = { source = "filler" }
+outputs = { source = "filler" }
+program = { source = "filler" }
+check = { source = "filler" }
 one_process = true
 
-# Each observables part's script computes its observables from a case's finished solve, in
-# femkit's `postprocess` environment, which the part names not (models.md § 5.2): declared here so
-# that environment has one home — what `observe.py` may import is what it provides. What it reads,
-# writes and runs comes with the solve (T); the job it rides, with J.
+# A converter turns the mesh into the engine's own and writes its report (geometry.md § 8), where
+# the engine's plan composes it.
+[kinds.convert]
+description = "a converter turns the mesh into the engine's own and writes the report of each group's regions"
+filled_by = "converter"
+documents = { recipe = "recipe.json", handed = "handed.json", ranks = "ranks.json" }
+per = ["case", "engine"]
+job = "meshing"
+batch = "conversions"
+environment = { source = "filler" }
+inputs = { source = "filler" }
+outputs = { source = "filler" }
+program = { source = "filler" }
+check = { source = "filler" }
+one_process = true
+
+# The engine solves the case (models.md § 9): its input the form its parser's write returns, which
+# femkit renders and checks at prep; its mesh and its report from the plan's last meshing block, the
+# mesh placed by its fixed name; the names check before the engine; its parser's status as its
+# check, writing the run-status record.
+[kinds.solve]
+description = "the engine solves the case from the input femkit rendered, and its parser reads how it ran"
+filled_by = "engine"
+documents = { names = "names.json", parameters = "parameters.json" }
+per = ["case", "engine"]
+job = "solve"
+batch = "solves"
+environment = { source = "filler" }
+inputs = { mesh = { source = "plan", placed = true }, report = { source = "plan" } }
+outputs = { source = "form" }
+program = { source = "form" }
+before = ["{python}", "stages/check_names.py", "{names}", "{report}"]
+check = ["{python}", "{parser}", "status", "{parameters}", "{log}", "{status}", "{checked}", "{outputs}"]
+
+# The engine's parser reads the solve's result files into the first standard form (workflow.md
+# § 2.4), in the environment its engine's definition names for its read.
+[kinds.read]
+description = "the engine's parser reads the solve's files into the standard form every engine gives"
+filled_by = "engine"
+documents = { read = "read.json" }
+per = ["case", "engine"]
+job = "observe"
+batch = "readings"
+environment = { source = "filler" }
+inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", through = "outputs" } }
+outputs = { nodes = "form/nodes" }
+program = ["{python}", "{parser}", "read", "{read}", "{nodes}", "{returned}"]
+check = ["{python}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
+one_process = true
+
+# Each observables part's script computes its observables from a case's finished solve, in femkit's
+# `postprocess` environment, which the part names not (models.md § 5.2) — the one home of where
+# `observe.py` runs. The standard forms its part takes come from their stages' newest runs, and the
+# solve's files, the engine's mesh report and the geometry's groups `through` them: of the very
+# solve run the form was read from, and the mesh that run read (ADR 0027 decision 9).
 [kinds.observe]
 description = "an observables part's script computes each case's observables from its finished solve"
 environment = "postprocess"
+documents = { observe = "observe.json" }
 brings = "observables"
+per = ["case", "engine", "reader"]
+job = "observe"
+batch = "observations"
+inputs = { forms = { source = "brings" }, outputs = { source = "solve", through = "forms" }, report = { type = "mesh/report", through = "forms" }, groups = { type = "geometry/groups", through = "forms" } }
+outputs = { values = "observe/values" }
+program = ["{python}", "person/observing.py", "{observe}", "{values}", "{returned}"]
+check = ["{python}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
+one_process = true
+
+# A study's three jobs (workflow.md § 5): each its study table its resources are read from, by the
+# field the study's schema declares, and the name of its sequence where it holds several kinds'
+# batches.
+[jobs.meshing]
+resources = "meshing.resources"
+sequence = "mesh"
+
+[jobs.solve]
+resources = "solve.resources"
+sequence = "solve"
+
+[jobs.observe]
+resources = "observe.resources"
+sequence = "observe"
+
+# The step every study's last job ends with, by its registered operation's name (workflow.md § 5).
+[closing]
+operation = "result.show"
+request = { project = "{project}", study = "{study}", engine = "{engine}" }

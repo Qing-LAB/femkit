@@ -90,8 +90,8 @@ class Outputs(Model):
     """What the script writes beside the geometry (geometry.md § 3)."""
 
     mesh: DeclaredMesh | None = Field(default=None, description="a mesh it writes too, every promised group a named "
-                                      "group of it — for a mesh no recipe can state; a mesh recipe names the `given` "
-                                      "mesher to take it on unchanged")
+                                      "group of it — for a mesh no recipe can state, from which every engine's plan "
+                                      "starts, taking it on unchanged")
 
 
 class Component(PartFile):

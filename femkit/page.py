@@ -2,8 +2,9 @@
 and its design values, each as data under a schema.
 
 The declaration is the app, its workspaces with the panels beside each one's document and the
-families each draws, the context, the registry's groups of operations with their titles, icons and
-accents, each kind's icon by a node's family, each block word's and step outcome's color, each
+families each draws, the context — each its choices listed by an operation, or held by the row
+chosen of another, as the engines that can solve the study chosen — the registry's groups of
+operations with their titles, icons and accents, each kind's icon by a node's family, each block word's and step outcome's color, each
 section's and stage kind's colour a block wears, what each wire carries and its colour, the colours
 of a box's tag, the part kind the canvas lists, the object types it draws as cards of their own and
 the part kinds it draws as the output of the part naming them,
@@ -36,7 +37,7 @@ from femkit.core.view import OBJECT, PART, STAGE, Family, GraphPort, Shows, Wire
 from femkit.definitions import catalogue
 from femkit.projects import layout as layouts
 
-Context = Literal["project", "study", "target"]
+Context = Literal["project", "study", "engine", "target"]
 #: The page's own commands, which a key may be bound to (web.md § 8.1). The page changes no file
 #: the person wrote (projects.md § 7), so none edits, removes or undoes.
 Command = Literal["cancel"]
@@ -149,17 +150,37 @@ class OperationGroup(Model):
 
 
 class ContextPart(Model):
+    """One context of the page (web.md § 8.1): what a person chooses once for every document whose
+    request takes it — its choices listed by a read-only operation of its own, or held by the row
+    chosen of the context it is `within`, so they follow that choice: the engines that can solve the
+    study chosen, in the study's own row."""
+
     key: Context
     label: str = Field(description="what a person reads beside it")
     help: str = Field(description="what it is")
     unset: str | None = Field(default=None, description="what it is while none is chosen, where the request that takes "
                                                         "it has its own default — the machine a study's stages are for, "
                                                         "this one; none: it is chosen before what needs it is shown")
-    choices: str = Field(description="the read-only operation that lists its choices")
-    rows: str = Field(description="the field of that operation's result holding the choices")
+    choices: str | None = Field(default=None, description="the read-only operation that lists its choices; none: the "
+                                                          "row chosen of the context it is `within` holds them")
+    within: Context | None = Field(default=None, description="the context whose chosen row holds its choices — the row "
+                                   "of that context's own operation whose value is the one chosen — so they follow "
+                                   "that choice: the engines that can solve the study chosen; none: its own operation "
+                                   "lists them", json_schema_extra={"doc": "web.md § 8.1"})
+    rows: str = Field(description="the field holding the choices: of its operation's result, or, `within` another "
+                                  "context, of the row chosen there")
     value_key: str | None = Field(default=None, description="each row's key holding the choice; none: the row is it")
     label_key: str | None = Field(default=None, description="each row's key a person reads; none: the value")
     depends: list[Context] = Field(default_factory=list, description="what must be chosen first")
+
+    @model_validator(mode="after")
+    def _listed(self) -> "ContextPart":
+        """Its choices listed one way: by an operation of its own, or by the row chosen of another
+        context."""
+        refuse("ContextPart", [] if (self.choices is None) != (self.within is None) else [(
+            ("choices",), "its choices are listed by an operation of its own, `choices`, or held by the row chosen "
+                          "of the context it is `within`: one of the two")])
+        return self
 
 
 class Shortcut(Model):
@@ -410,7 +431,9 @@ def load(ops: Mapping[str, Operation]) -> Page:
     """The declaration, refused unless all it names exists among ``ops``, the operations the
     page is served with: each workspace's document, each panel's and each context's choices a
     read-only operation, each workspace's first step an operation it is served with, each context's
-    rows and keys in that operation's result, each dependence a declared context, each of the
+    rows and keys in that operation's result — or, for a context `within` another, a context it
+    depends on whose own operation lists choices, its rows a list that operation's rows hold, and its
+    keys in that list's items — each dependence a declared context, each of the
     registry's groups of operations with its title, icon and accent and no other group, each part
     kind and object type of the project layout and each stage kind with its icon, under its family,
     and no icon of a kind there is none of — the layout's own refusal when it does not load, as no
@@ -466,18 +489,33 @@ def load(ops: Mapping[str, Operation]) -> Page:
                  for f in sorted({f for f in drawn if drawn.count(f) > 1})]
     if len({w.key for w in p.workspaces}) != len(p.workspaces):
         problems.append(("workspaces", "two workspaces share a key"))
+    parts = {c.key: c for c in p.context}
     for i, c in enumerate(p.context):
         problems += [(key_path(("context", i, "depends")), f"{d!r} is not another declared context")
                      for d in set(c.depends) - (contexts - {c.key})]
-        if not reads(c.choices):
-            problems.append((key_path(("context", i, "choices")), f"{c.choices!r} is not a read-only operation"))
+        source = c if c.within is None else parts.get(c.within)          # the context whose operation lists them
+        if c.within is not None and (c.within not in c.depends or source is None or source.choices is None):
+            problems.append((key_path(("context", i, "within")), f"{c.within!r} is no other context it depends on "
+                                                                 "whose own operation lists its choices"))
             continue
-        rows = ops[c.choices].result.model_fields.get(c.rows)
+        if not reads(source.choices):
+            if c.within is None:                                         # else said at the context it is within
+                problems.append((key_path(("context", i, "choices")), f"{c.choices!r} is not a read-only operation"))
+            continue
+        rows = ops[source.choices].result.model_fields.get(source.rows)
         if rows is None:
-            problems.append((key_path(("context", i, "rows")), f"{c.choices}'s result has no field {c.rows!r}"))
+            if c.within is None:
+                problems.append((key_path(("context", i, "rows")), f"{c.choices}'s result has no field {c.rows!r}"))
             continue
         records = classes(items_of(rows.annotation))                  # the row the page reads, when a record
-        problems += [(key_path(("context", i)), f"{c.choices}'s rows have no key {key!r}")
+        if c.within is not None:                                      # the list the row chosen there holds
+            held = records[0].model_fields.get(c.rows) if records else None
+            if held is None or items_of(held.annotation) is None:
+                problems.append((key_path(("context", i, "rows")), f"{source.choices}'s rows have no key {c.rows!r} "
+                                                                   "holding a list"))
+                continue
+            records = classes(items_of(held.annotation))
+        problems += [(key_path(("context", i)), f"{source.choices}'s rows have no key {key!r}")
                      for key in filter(None, (c.value_key, c.label_key))
                      if not records or key not in records[0].model_fields]
     problems += [("context", f"{op.name}'s field {name!r} takes the context {taken!r}, which is not declared")

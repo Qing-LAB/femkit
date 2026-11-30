@@ -14,8 +14,8 @@ What `study prep` does to a stage is the stage table's own `[tasks]`, each with 
 it, `RESTATE` its request's resources, `PLACE` it in its study's job (`tasks`). They are the
 tasks the table's `[does]` gives the stage's state — its own, or its folder's past them — each where
 its guard holds over the stage's facts: whether its folder is there, whether it is to be prepared,
-and, as prep observes them, whether its request states other resources than its job's
-(`restated`) and whether it waits on a stage the same prep places in no job (`held_back`). Where
+and, as prep observes it, whether its request states other resources than its job's
+(`restated`). Where
 the table gives the state none, prep refuses, keyed on that state, with its next steps; the code
 decides nothing the table does not say. A stage's values — its project, study and target — are
 read from its facts, and the engine its prep asks for is one of those that can solve its study,
@@ -28,7 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Collection, Iterable, Sequence
+from typing import Iterable, Sequence
 
 from femkit.core import states, text
 from femkit.core.errors import Refused
@@ -71,8 +71,8 @@ class StageFacts:
     in_launch: bool = False               # that state is `in_launch` (jobs.md § 5.5)
     unready: bool = True                  # no folder, or one whose state allows prepare and not launch
     restated: bool = False                # prep's: its request states other resources than its job's
-    held_back: bool = False               # prep's: it waits on a stage prep places in no job
     engines: tuple[str, ...] | None = None    # the engines that can solve its study; none: not told here
+    engine: str | None = None             # the engine whose stage it is, which its next steps carry
 
 
 @dataclass(frozen=True)
@@ -90,8 +90,8 @@ BINDING = states.Binding("stage", {
     "folder": lambda f: f.there,
     "unready": lambda f: f.unready,
     "restated": lambda f: f.restated,
-    "held_back": lambda f: f.held_back,
-}, values={"project": lambda f: f.project, "study": lambda f: f.study, "target": lambda f: f.target},
+}, values={"project": lambda f: f.project, "study": lambda f: f.study, "target": lambda f: f.target,
+           "engine": lambda f: f.engine},
    choices={"engine": lambda f: f.engines}, reads=frozenset({"in_launch", "unreadable"}), tasks=frozenset({WRITE, PREPARE, RESTATE, PLACE}), drawn=True,
    hands=lambda f: f.calculation, subjects={SOURCE: lambda f: f.waits_on[0].facts if f.waits_on else None})
 
@@ -108,17 +108,25 @@ def finished(ctx: Context, seen: Seen) -> bool:
 
 
 def observe(ctx: Context, address: str, folder: Path, *, project: str, study: str, target: str | None,
-            takes_from: Iterable[Seen] = (), engines: Sequence[str] | None = None) -> Seen:
+            takes_from: Iterable[Seen] = (), along: Iterable[Seen] = (), engines: Sequence[str] | None = None,
+            engine: str | None = None) -> Seen:
     """A stage's facts and its state, by the machine's rules — its folder's read through the run
     door, which writes a job's word it finds (jobs.md § 5.1), and observed by the folder's machine
-    — given what is observed of each stage it takes from, ``takes_from``, and the engines that can
-    solve its study, ``engines``, where its next steps are offered."""
+    — given what is observed of each stage it takes from: of another job's kind, ``takes_from``,
+    each it waits on until it finished; of its own job's kind, ``along``, each it waits on until it
+    finished unless it is placed before it in the job that holds it — no folder yet, so the prep
+    that writes both places them in one job, or in the same job not launched yet (§ 6); and the
+    engines that can solve its study, ``engines``, where its next steps are offered."""
     m, there = machine(ctx), folder.is_dir()
     calculation = folders.facts(ctx, folder) if there else None
+    launch = calculation.launch if calculation is not None else None
+    behind = lambda s: not s.facts.there or (launch is not None and s.facts.calculation is not None
+                                             and s.facts.calculation.launch == launch)
     held = m.past.observe(calculation) if calculation is not None else None
     allows = m.past.allowed(held) if held is not None else {}
-    f = StageFacts(project=project, study=study, target=target, folder=folder, there=there,
-                   waits_on=tuple(s for s in takes_from if not finished(ctx, s)), calculation=calculation,
+    f = StageFacts(project=project, study=study, target=target, folder=folder, there=there, engine=engine,
+                   waits_on=tuple(s for s in takes_from if not finished(ctx, s))
+                   + tuple(s for s in along if not finished(ctx, s) and not behind(s)), calculation=calculation,
                    observed=held, in_launch=held is m.past.states.in_launch,
                    unready=held is None or (folders.PREPARE in allows and folders.LAUNCH not in allows),
                    engines=tuple(engines) if engines is not None else None)
@@ -131,11 +139,10 @@ def next_steps(ctx: Context, seen: Seen) -> tuple:
     return machine(ctx).next(seen.state, seen.facts)
 
 
-def tasks(ctx: Context, seen: Seen, placed: Collection[str], restated: bool) -> list[str]:
+def tasks(ctx: Context, seen: Seen, restated: bool) -> list[str]:
     """What `study prep` does to a stage (§ 6): the tasks the stage table's `[does]` gives its state,
     each where its guard holds over its facts as prep observes them — ``restated``, its request
-    states other resources than its job's; held back where it waits on a stage this prep does not
-    place, ``placed``, so a later prep places it. Refused, keyed on its state, where the table gives
+    states other resources than its job's. Refused, keyed on its state, where the table gives
     that state none — with what that state allows: `unreadable`, naming the record that does not
     read, for the state of that name; `not-allowed`, naming the folder, for any other (workflow.md
     § 7)."""
@@ -148,9 +155,7 @@ def tasks(ctx: Context, seen: Seen, placed: Collection[str], restated: bool) -> 
                           code=UNREADABLE, subject=str(where))
         raise Refused(f"{seen.address} is {state.value}: `study prep` does nothing to a stage in it", steps,
                       code=NOT_ALLOWED, subject=str(seen.facts.folder))
-    f = replace(seen.facts, restated=restated,
-                held_back=any(w.address not in placed for w in seen.facts.waits_on))
-    return list(m.does(seen.state, f))
+    return list(m.does(seen.state, replace(seen.facts, restated=restated)))
 
 
 def said(ctx: Context, task: str) -> str:

@@ -2,20 +2,23 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-25); its consequence on a mesh-convergence axis
-amended by [ADR 0027](0027-the-translation.md) decision 17 (femkit guarantees
-accuracy, never a convergence rate); it amends decision 1 of
-[ADR 0012](0012-one-mesh-path.md) for a geometry order above 1 in NGSolve. The
-`ngsolve` environment was rebuilt with OpenCASCADE that day (decision 5); the
-route is built in plan § 4, T. Its "route" is a hand-over since
-[ADR 0018](0018-one-graph-from-description-to-execution.md), declared as data
-of its own and keyed by the mesh type it reads
-([`geometry.md`](../contracts/geometry.md) § 8). Decision 4's one discrete
-geometry holds again since
-[ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1): a
-study names no engine, and every engine that solves it takes the one mesh
-its recipe makes. Netgen meshes where a mesh recipe names it, never by an
-engine's default; whether Elmer can take Netgen's mesh is not measured
+**Status:** accepted (2026-11-25); decisions 1 and 4 amended by
+[ADR 0027](0027-the-translation.md) (decision 1): Netgen meshes for NGSolve
+at every geometry order, as NGSolve's plan says — a meshing block of its own
+or inside its solve — and Gmsh's mesh reaches NGSolve only as a component's
+own, read by Netgen's reader; decision 4's one discrete geometry, held
+again by [ADR 0025](0025-one-engine-per-study-observables-after.md)
+(decision 1) until then, so gives way to each engine's own mesh of the one
+geometry; its consequence on a mesh-convergence axis amended by ADR 0027
+decision 17 (femkit guarantees accuracy, never a convergence rate); it
+amends decision 1 of [ADR 0012](0012-one-mesh-path.md) for a geometry order
+above 1 in NGSolve. The `ngsolve` environment was rebuilt with OpenCASCADE
+that day (decision 5). The route is no hand-over and no mesher's data of
+its own: a route of NGSolve's plan, declared in its environment's
+definition ([`geometry.md`](../contracts/geometry.md) § 8;
+[`definitions.md`](../contracts/definitions.md) § 4.8), written with plan
+§ 4, T, slice 2; each engine meshes its own way, so whether Elmer can take
+Netgen's mesh is no longer asked
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) § 8 owns the rules

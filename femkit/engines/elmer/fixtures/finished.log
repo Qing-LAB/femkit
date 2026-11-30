@@ -1,0 +1,140 @@
+ELMER SOLVER (v 26.2) STARTED AT: 2026/11/28 20:05:24
+ParCommInit: Initialize #PEs: 1
+MAIN: OMP_NUM_THREADS not set. Using only 1 thread per task.
+MAIN: 
+MAIN: =============================================================
+MAIN: ElmerSolver finite element software, Welcome!
+MAIN: This program is free software licensed under (L)GPL
+MAIN: Copyright 1st April 1995 - , CSC - IT Center for Science Ltd.
+MAIN: Webpage http://www.csc.fi/elmer, Email elmeradm@csc.fi
+MAIN: Version: 26.2-unknown (Rev: unknown, Compiled: 2026-11-27)
+MAIN:  Running one task without MPI parallelization.
+MAIN:  Running with just one thread per task.
+MAIN:  HYPRE library linked in.
+MAIN:  MUMPS library linked in.
+MAIN:  MMG library linked in.
+MAIN:  ParMMG library linked in.
+MAIN:  Zoltan library linked in.
+MAIN: =============================================================
+MAIN: 
+MAIN: 
+MAIN: -------------------------------------
+MAIN: Reading Model: case.sif
+LoadInputFile: Scanning input file: case.sif
+LoadInputFile: Scanning only size info
+LoadInputFile: First time visiting
+LoadInputFile: Reading base load of sif file
+LoadInputFile: Loading input file: case.sif
+LoadInputFile: Reading base load of sif file
+CheckKeyword:  Unlisted keyword: [echo keywords at end] in section: [simulation]
+LoadInputFile: Number of BCs: 3
+LoadInputFile: Number of Body Forces: 0
+LoadInputFile: Number of Initial Conditions: 0
+LoadInputFile: Number of Materials: 1
+LoadInputFile: Number of Equations: 1
+LoadInputFile: Number of Solvers: 3
+LoadInputFile: Number of Bodies: 1
+ElmerMeshReader: Base mesh name: ./mesh
+ReadTargetNames: Mapped 3 body names and 1 bc names to elements!
+LoadMesh: Elapsed REAL time:     0.0006 (s)
+MAIN: -------------------------------------
+OptimizeBandwidth: Initial bandwidth for electrostatics: 138
+OptimizeBandwidth: Optimized bandwidth for electrostatics: 19
+MAIN: Number of timesteps to be saved: 1
+MAIN: 
+MAIN: -------------------------------------
+MAIN:  Steady state iteration:            1
+MAIN: -------------------------------------
+MAIN: 
+StatElecSolver: -------------------------------------
+StatElecSolver: Electrostatics solver:
+StatElecSolver: -------------------------------------
+StatElecSolver:  Assembly (s)          :   9.4300000000002715E-004
+       1 0.8759E-01
+       2 0.5671E-01
+       3 0.3780E-01
+       4 0.1086E-01
+       5 0.1439E-02
+       6 0.1721E-03
+       7 0.4998E-04
+       8 0.1439E-04
+       9 0.6295E-05
+      10 0.1822E-05
+      11 0.2625E-06
+      12 0.3522E-07
+      13 0.5072E-08
+      14 0.5924E-09
+      15 0.7109E-10
+      16 0.1450E-10
+      17 0.2058E-11
+      18 0.2213E-12
+      18 0.2213E-12
+ComputeChange: NS (ITER=1) (NRM,RELC): ( 0.59128320      2.0000000     ) :: electrostatics
+StatElecSolver:  Solve (s)             :   3.3899999999997821E-004
+StatElecSolver:  Result Norm   :   0.59128319650213923
+StatElecSolver:  Relative Change :    2.0000000000000000
+ComputeChange: SS (ITER=1) (NRM,RELC): ( 0.59128320      2.0000000     ) :: electrostatics
+SaveScalars: -----------------------------------------
+SaveScalars: Saving scalar values of various kinds
+SaveScalars: No operator given for variable: potential
+SaveScalars: Tabulated points within 2 elements
+SaveScalars: Saving names of values to file: results/points.dat.names
+SaveScalars: Saving values to file: results/points.dat
+ResultOutputSolver: -------------------------------------
+ResultOutputSolver: Saving with prefix: case
+CreateListForSaving: Field Variables for Saving
+ResultOutputSolver: Saving in unstructured VTK XML (.vtu) format
+VtuOutputSolver: Saving results in VTK XML format with prefix: case
+VtuOutputSolver: Saving number of partitions: 1
+ResultOutputSolver: -------------------------------------
+ListEchoKeywords: Echoing parameters for debgging purposes
+simulation :: max output level Integer 5
+simulation :: steady state max iterations Integer 1
+simulation :: use mesh names Logical True
+simulation :: echo keywords at end Logical True
+simulation :: timer: loadmesh real time Real    6.340E-04
+simulation :: timer: meshstabparams real time Real    3.004E-05
+simulation :: initialization phase Logical False
+simulation :: timer: prec0-ilu0 real time Real    9.537E-07
+simulation :: timer: prec-ilu0 real time Real    5.794E-05
+simulation :: res: potential difference Real    1.000E+00
+simulation :: value: coordinate 1 in element 98 Real    2.500E-01
+simulation :: value: coordinate 2 in element 98 Real    5.000E-01
+simulation :: value: coordinate 3 in element 98 Real    0.000E+00
+simulation :: value: potential in element 98 Real    2.500E-01
+simulation :: value: coordinate 1 in element 9 Real    7.500E-01
+simulation :: value: coordinate 2 in element 9 Real    5.000E-01
+simulation :: value: coordinate 3 in element 9 Real    0.000E+00
+simulation :: value: potential in element 9 Real    7.500E-01
+constants :: permittivity of vacuum Real    8.854E-12
+equation 1 :: active solvers Integer 1
+equation 1 :: electrostatics Logical True
+body 1 :: equation Integer 1
+body 1 :: material Integer 1
+body 1 :: target bodies Integer 7
+boundary condition 1 :: potential Real    0.000E+00
+boundary condition 1 :: target boundaries Integer 11
+boundary condition 2 :: potential Real    1.000E+00
+boundary condition 2 :: target boundaries Integer 12
+boundary condition 3 :: target boundaries Integer 13
+material 1 :: relative permittivity Real    1.000E+00
+solver 1 :: calculate electric field Logical False
+solver 1 :: calculate electric energy Logical False
+solver 1 :: linear system max iterations Integer 500
+solver 1 :: linear system convergence tolerance Real    1.000E-12
+solver 1 :: nonlinear system max iterations Integer 1
+solver 1 :: steady state convergence tolerance Real    1.000E-08
+solver 1 :: active mesh dimension Integer 2
+solver 1 :: time derivative order Integer 0
+solver 2 :: exact coordinates Logical True
+solver 2 :: active mesh dimension Integer 0
+solver 2 :: save coordinate elements Integer 98
+solver 2 :: save scalars dofs Integer 9
+solver 3 :: save geometry ids Logical True
+solver 3 :: active mesh dimension Integer 0
+solver 3 :: number of output meshes Integer 1
+solver 3 :: output count Integer 1
+MAIN: *** Elmer Solver: ALL DONE ***
+MAIN: The end
+SOLVER TOTAL TIME(CPU,REAL):         0.20        1.37
+ELMER SOLVER FINISHED AT: 2026/11/28 20:05:26

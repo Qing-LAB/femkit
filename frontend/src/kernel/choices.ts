@@ -1,6 +1,7 @@
 // A context's choices (web.md § 8.1): the read-only operation the declaration names, run for the
 // context chosen so far, its rows read by the keys the declaration gives — the value each row holds
-// and what a person reads.
+// and what a person reads; or, for a context `within` another, the list the row chosen there holds
+// under `rows`, so its choices follow that choice — the engines that can solve the study chosen.
 
 import type { ContextPart } from "../generated/schemas";
 import { useDeclared } from "./declared";
@@ -9,16 +10,24 @@ import type { PageState } from "./state";
 
 export interface Choice { value: string; label: string; row: Record<string, unknown> }
 
-export function useChoices(part: ContextPart, state: PageState): Choice[] | null {
-  const { operations } = useDeclared();
-  const read = useDocument(operations.get(part.choices), state, part.depends);
-  if (read.kind !== "ok") return null;
-  const rows = (read.value.result as Record<string, unknown>)[part.rows];
-  return (Array.isArray(rows) ? rows : []).map((held) => {
+/** Each item of ``listed`` as a choice of ``part``: its value and its words by the keys it declares. */
+function choicesOf(listed: unknown, part: ContextPart): Choice[] {
+  return (Array.isArray(listed) ? listed : []).map((held) => {
     const row = (typeof held === "object" && held !== null ? held : {}) as Record<string, unknown>;
     const value = String(part.value_key ? row[part.value_key] : held);
     return { value, label: part.label_key ? String(row[part.label_key]) : value, row };
   });
+}
+
+export function useChoices(part: ContextPart, state: PageState): Choice[] | null {
+  const { page, operations } = useDeclared();
+  const source = part.within ? page.context.find((c) => c.key === part.within) : part;   // whose operation lists them
+  const read = useDocument(source?.choices ? operations.get(source.choices) : undefined, state, source?.depends);
+  if (read.kind !== "ok" || !source) return null;
+  const listed = (read.value.result as Record<string, unknown>)[source.rows];
+  if (source === part) return choicesOf(listed, part);
+  const chosen = choicesOf(listed, source).find((c) => c.value === state[source.key]);
+  return choicesOf(chosen?.row[part.rows], part);
 }
 
 /** The contexts a workspace shows a chooser for (web.md § 8.1): those it needs, and those its

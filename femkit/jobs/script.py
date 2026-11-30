@@ -27,6 +27,7 @@ from femkit.config.probe import GPU_QUERY
 from femkit.core import schema
 from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
+from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.engines.stages.monitor import JOB_STARTED, WALL
 from femkit.envs.manager import Entry
@@ -88,6 +89,8 @@ class Job:
     check: tuple[str, ...] | None
     outputs: tuple[str, ...]
     shares: tuple[Share, ...]
+    before: tuple[str, ...] | None = None
+    inputs: tuple[str, ...] = ()          # its inputs, those femkit rendered read by their markers in a dry run
 
 
 @dataclass(frozen=True)
@@ -155,9 +158,14 @@ def log_of(s: Script) -> str:
 
 def arguments(s: Script) -> list[str]:
     """1 — strict mode; its one argument its run directory — a walk's, its launch folder — which it
-    stops unless it runs in, checked and never changed to; `-h` its usage, `--dry-run` what it would
-    run, writing nothing; any other argument refused, exit 1."""
+    stops unless it runs in, checked and never changed to; `-h` its usage; `--dry-run` what it would
+    run, writing nothing — typed inside the folder that holds the script, which it is checked to
+    be, and, for a calculation folder's, said at the end of block 9, once the environment is
+    entered and verified (`dry`); any other argument refused, exit 1."""
     where = "RUN, the run's folder" if isinstance(s, Job) else "its launch folder"
+    dry = ('[ "$(cd -- "$(dirname -- "$0")" && pwd -P)" = "$(pwd -P)" ] || '
+           f'{{ echo "femkit: --dry-run is typed inside the folder that holds {s.files.name("script")}" >&2; exit 1; }}; '
+           'dry=1; set -- "$PWD"') if isinstance(s, Job) else "dry_run; exit 0"
     return ["set -euo pipefail",
             *helpers(),
             "usage() {",
@@ -166,11 +174,12 @@ def arguments(s: Script) -> list[str]:
                 f"       bash {s.files.name('script')} --dry-run  -- what it would run; it starts and writes nothing")),
             "}",
             "dry_run() {",
-            *(f"  printf '%s\\n' {line}" for line in dry_run(s)),
+            *(f"  {line}" for line in dry_run(s)),
             "}",
+            'dry=""',
             'case "$#:${1-}" in',
             "  1:-h | 1:--help) usage; exit 0 ;;",
-            "  1:--dry-run) dry_run; exit 0 ;;",
+            f"  1:--dry-run) {dry} ;;",
             "  1:-*) usage >&2; exit 1 ;;",
             "  1:*) ;;",
             "  *) usage >&2; exit 1 ;;",
@@ -180,31 +189,69 @@ def arguments(s: Script) -> list[str]:
 
 
 def dry_run(s: Script) -> list[str]:
-    """What `--dry-run` prints, each line one shell word: the command, each count and its source,
-    the environment — or a walk's members or parts."""
+    """What `--dry-run` says, as shell lines: for a calculation folder's script, run at the end of
+    block 9, once the environment is entered and verified (jobs.md § 4, blocks 1 and 9) — what runs
+    before the command, the command as it would start it, through `launch.mpi` where it would, and
+    the check, each on the environment's own python, `$python`, every share by the path its launch
+    wrote in; each count and its source; the environment it entered and its python; each input
+    femkit rendered, each entry under the origin femkit wrote directly above it, and its parameters
+    block, read by their markers (`engines/form.py`; models.md § 9.1) — or a walk's members or
+    parts."""
     res, source = s.resources, f"from {s.files.name('request')}"
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}",
               f"wall: {res.wall}, {source}" if res.wall else "wall: none stated"]
-    if isinstance(s, Job):
-        env = s.environment
-        lines = [f"the command: {shlex.join(launched(s.command, s))}",
-                 f"the check: {shlex.join(s.check)}" if s.check else "the check: none",
-                 *counts,
-                 f"the environment: {env.name}, {env.managed} with the manager, its python {{python}}",
-                 *(f"its preamble: {line}" for line in env.entry.preamble),
-                 *(f"entered by: {line}" for line in env.entry.activation)]
-        return [*(q(line) for line in lines),       # a shared file's name needs no quoting (jobs/request.py)
-                *(f'"it shares {sh.file}: ${{share_{n}:-written in by job launch}}"' for n, sh in enumerate(s.shares, 1))]
-    listed = s.members if isinstance(s, Batch) else s.parts
-    what = "member" if isinstance(s, Batch) else "part"
-    return [q(line) for line in [*counts, *(f"{what} {n}: {name}" for n, (name, _) in enumerate(listed, 1))]]
+    if not isinstance(s, Job):
+        listed = s.members if isinstance(s, Batch) else s.parts
+        what = "member" if isinstance(s, Batch) else "part"
+        return [f"printf '%s\\n' {q(line)}"
+                for line in [*counts, *(f"{what} {n}: {name}" for n, (name, _) in enumerate(listed, 1))]]
+    env = s.environment
+    said = "said() { local IFS=' '; printf '%s\\n' \"$*\"; }"
+    return [said,
+            *([f"said {q('before the command:')} {words(s.before, s.shares)}"] if s.before else []),
+            f"said {q('the command:')} {words(launched(s.command, s), s.shares)}",
+            f"said {q('the check:')} {words(s.check, s.shares)}" if s.check else f"said {q('the check: none')}",
+            *(f"said {q(line)}" for line in counts),
+            f'said {q(f"the environment: {env.name}, {env.managed} with the manager, entered at")} "$prefix," '
+            '"its python" "$python"',
+            *(f"said {q(f'its preamble: {line}')}" for line in env.entry.preamble),
+            *(f"said {q(f'entered by: {line}')}" for line in env.entry.activation),
+            *(f'said "it shares {sh.file}: ${{share_{n}:-written in by job launch}}"' for n, sh in enumerate(s.shares, 1)),
+            *provenance(s)]
+
+
+#: How a dry run reads an input femkit rendered (models.md § 9.1): read twice, its comment marker
+#: is the text before the parameters block's first fence; then each line that marker opens with
+#: the word before an origin, with the line directly below it, and the parameters block whole.
+PROVENANCE = ("NR == FNR { i = index($0, a); if (i) { m = substr($0, 1, i - 1); gsub(/^[ \\t]+|[ \\t]+$/, \"\", m) } "
+              "next } "
+              "m == \"\" { exit } "
+              "p { print; if (index($0, b)) p = 0; next } "
+              "index($0, a) { p = 1; print; next } "
+              "{ t = $0; sub(/^[ \\t]+/, \"\", t) } "
+              "index(t, m \" \" o \" \") == 1 { print; if ((getline line) > 0) print line }")
+
+
+def provenance(s: Job) -> list[str]:
+    """Each input of ``s`` femkit rendered — one holding the parameters block's first fence — each
+    entry under its origin, and its parameters block (`PROVENANCE`)."""
+    if not s.inputs:
+        return []
+    first, last = form.PARAMETERS
+    return [f"for input in {' '.join(q(i) for i in s.inputs)}; do",
+            f'  if [ -f "$input" ] && grep -qF {q(first)} "$input"; then',
+            '    said "the input $input, each value under its origin, and its parameters:"',
+            f"    awk -v a={q(first)} -v b={q(last)} -v o={q(form.ORIGIN)} {q(PROVENANCE)} \"$input\" \"$input\"",
+            "  fi",
+            "done"]
 
 
 def once(s: Script) -> list[str]:
-    """2 — one start per run: refused when the directory already holds started.json."""
+    """2 — one start per run: refused when the directory already holds started.json; a dry run
+    passes it."""
     started = s.files.name("started")
-    return [f"if [ -e {q(started)} ]; then",
+    return [f'if [ -z "$dry" ] && [ -e {q(started)} ]; then',
             f'  echo "femkit: this run has started already ($PWD/{started}): a run is one start, and '
             '\\`femkit job launch\\` opens the next" >&2',
             "  exit 2",
@@ -212,8 +259,9 @@ def once(s: Script) -> list[str]:
 
 
 def gate(s: Script) -> list[str]:
-    """3 — the launch-door gate: refused, exit 2, writing nothing, unless `job launch` started it."""
-    return [f'if [ "${{{LAUNCHED_BY}-}}" != {q(CLAIM)} ]; then',
+    """3 — the launch-door gate: refused, exit 2, writing nothing, unless `job launch` started it;
+    a dry run passes it."""
+    return [f'if [ -z "$dry" ] && [ "${{{LAUNCHED_BY}-}}" != {q(CLAIM)} ]; then',
             '  echo "femkit: this script was not started by its launch: a run is started by \\`femkit job launch\\`, '
             'which writes its records; no other start is taken" >&2',
             f'  echo "launched-by: ${{{LAUNCHED_BY}:-NONE}} -- refused at the launch-door gate" >&2',
@@ -237,12 +285,12 @@ def helpers() -> list[str]:
 def started(s: Job) -> list[str]:
     """4 — started.json, its first write: the time, the host, and what the scheduler granted, from
     the kind's job variables. The job's start, `FEMKIT_JOB_STARTED`, now unless its header or
-    walk has set it."""
+    walk has set it. A dry run records nothing."""
     roles = s.target.kind.job_variables
     lines = ['started="\\"time\\": \\"$(now)\\", \\"host\\": $(json_text "$HOSTNAME")"']
     lines += [f'[ -z "${{{roles[r]}:-}}" ] || started+=", \\"{r}\\": $(json_text "${{{roles[r]}}}")"'
               for r in JOB_ROLES if r in roles]   # each job role the kind names, as started.json records it
-    lines += [f'record {q(s.files.name("started"))} "{{$started}}"', clock()]
+    lines += [f'[ -n "$dry" ] || record {q(s.files.name("started"))} "{{$started}}"', clock()]
     return lines
 
 
@@ -252,10 +300,13 @@ def clock() -> str:
 
 def tee(s: Script) -> list[str]:
     """5 — its standard output and error teed into its log, so a scheduler's output file holds
-    them too; SIGPIPE ignored: a stop that kills the tee must not kill the script."""
-    return ["trap '' PIPE",
-            f"exec > >(tee -a {q(log_of(s))}) 2>&1",
-            "tee_pid=$!"]
+    them too; SIGPIPE ignored: a stop that kills the tee must not kill the script. A dry run opens
+    no log."""
+    return ['if [ -z "$dry" ]; then',
+            "  trap '' PIPE",
+            f"  exec > >(tee -a {q(log_of(s))}) 2>&1",
+            "  tee_pid=$!",
+            "fi"]
 
 
 def traps(s: Script) -> list[str]:
@@ -298,9 +349,11 @@ def traps(s: Script) -> list[str]:
               '  exit $((128 + $(kill -l "$1")))',
               "}",
               f"going_on() {{ printf '%s femkit: SIG%s received; the run goes on\\n' \"$(now)\" \"$1\" >> {log}; }}",
-              "trap on_exit EXIT",
-              f"for signal in {' '.join(STOP_SIGNALS)}; do trap \"on_signal $signal\" \"$signal\"; done",
-              f"for signal in {' '.join(GOING_ON)}; do trap \"going_on $signal\" \"$signal\"; done"]
+              'if [ -z "$dry" ]; then          # a dry run sets no trap: it records nothing, however it ends',
+              "  trap on_exit EXIT",
+              f"  for signal in {' '.join(STOP_SIGNALS)}; do trap \"on_signal $signal\" \"$signal\"; done",
+              f"  for signal in {' '.join(GOING_ON)}; do trap \"going_on $signal\" \"$signal\"; done",
+              "fi"]
     return lines
 
 
@@ -322,7 +375,8 @@ def gpus(s: Job) -> list[str]:
             'model=""',
             f"if command -v {smi} >/dev/null; then "
             f"model=$({smi} --query-gpu=name --format=csv,noheader 2>/dev/null | head -n 1 || true); fi",
-            f'if [ -n "$model" ]; then started+=", \\"gpu_model\\": $(json_text "$model")"; '
+            f'if [ -n "$model" ] && [ -n "$dry" ]; then echo "the GPU the driver reports: $model"; '
+            f'elif [ -n "$model" ]; then started+=", \\"gpu_model\\": $(json_text "$model")"; '
             f'record {q(s.files.name("started"))} "{{$started}}"; fi',
             f'[ -n "$visible" ] || stop "{n} GPU{"s" if n > 1 else ""} asked for, and none is visible: the scheduler '
             'granted none, CUDA_VISIBLE_DEVICES is unset, and the driver lists none"']
@@ -373,7 +427,8 @@ def enter(s: Job) -> list[str]:
 
 def verify(s: Job) -> list[str]:
     """9 — verify the environment entered, its own python — `{python}` from here on — and that the
-    command's program, and with ranks > 1 the MPI launcher, resolves inside its prefix."""
+    command's program, and with ranks > 1 the MPI launcher, resolves inside its prefix; a dry run
+    then says what it would run and exits 0 (`dry_run`)."""
     programs = [w for w in (s.command[0], *(s.target.mpi[:1] if s.resources.ranks > 1 and s.target.mpi else ()))
                 if not parsed(w)]
     return [*verifying(s.environment, f"the environment {s.environment.name}"),
@@ -383,7 +438,8 @@ def verify(s: Job) -> list[str]:
             '  case "$(cd -- "$(dirname -- "$found")" && pwd -P)/" in "$(cd -- "$prefix" && pwd -P)"/*) ;; '
             '*) stop "$1 resolves to $found, outside $prefix" ;; esac',
             "}",
-            *(f"inside {q(p)}" for p in programs)]
+            *(f"inside {q(p)}" for p in programs),
+            '[ -z "$dry" ] || { dry_run; exit 0; }']
 
 
 def variables(s: Job) -> list[str]:
@@ -417,43 +473,56 @@ def monitor(s: Job) -> list[str]:
 
 
 def command(s: Job) -> list[str]:
-    """12 — the command, as a child — through `launch.mpi` when it runs more than one rank — its
-    output to the run's log, its exit status kept."""
+    """12 — where the request states `before`, it first, on `{python}`, its output to the run's log:
+    where it does not exit 0, its status and reason kept, and the command not run, *stopped before
+    the command* (jobs.md § 2); then the command, as a child — through `launch.mpi` when it runs
+    more than one rank — its output to the run's log, its exit status kept."""
     argv = launched(s.command, s)
-    return ['doing=""',
-            f'echo "femkit: the command: "{q(shlex.join(argv))}',
-            "set +e",
-            words(argv, s.shares),
-            "status=$?",
-            "set -e",
-            'echo "femkit: the command exited $status"']
+    lines = ['doing=""', 'reason=""', "status=0"]
+    if s.before:
+        lines += [f'echo "femkit: before the command: "{q(shlex.join(s.before))}',
+                  "set +e",
+                  words(s.before, s.shares),
+                  "status=$?",
+                  "set -e",
+                  'if [ "$status" -ne 0 ]; then reason="stopped before the command: what ran before it exited $status"; '
+                  'echo "femkit: $reason"; fi']
+    return [*lines,
+            'if [ "$status" -eq 0 ]; then',
+            f'  echo "femkit: the command: "{q(shlex.join(argv))}',
+            "  set +e",
+            "  " + words(argv, s.shares),
+            "  status=$?",
+            "  set -e",
+            '  echo "femkit: the command exited $status"',
+            "fi"]
 
 
 def check(s: Job) -> list[str]:
-    """13 — when the command exited 0 and the request states a check: the check, on `{python}`,
-    its output to check.log. The check writes its verdict, checked.json, and when passed
-    outputs.json, its outputs made read-only (jobs.md § 2): the script computes nothing and records
-    nothing of it; its exit status says whether it held, for the script's own exit (block 14)."""
+    """13 — when the request states a check, however the command exited: the check, on `{python}`,
+    told the command's exit status in `FEMKIT_COMMAND_STATUS`, its output to check.log — so a failed
+    solve's check reads its log and says why. The check writes its verdict, checked.json, and when
+    passed — never for a command that did not exit 0 — outputs.json, its outputs made read-only
+    (jobs.md § 2): the script computes nothing and records nothing of it; its exit status says
+    whether it held, for the script's own exit (block 14)."""
     if not s.check:
         return ['verdict=""', "# the request states no check"]
     log = q(s.files.name("check_log"))
     return ['verdict=""',
-            'if [ "$status" -eq 0 ]; then',
-            '  doing="the check"',
-            "  set +e",
-            f"  {words(s.check, s.shares)} > {log} 2>&1",
-            "  held=$?",
-            "  set -e",
-            '  if [ "$held" -eq 0 ]; then verdict=passed; fi',
-            '  echo "femkit: the check ${verdict:-did not hold}"',
-            '  doing=""',
-            "fi"]
+            'doing="the check"',
+            "set +e",
+            f'FEMKIT_COMMAND_STATUS="$status" {words(s.check, s.shares)} > {log} 2>&1',
+            "held=$?",
+            "set -e",
+            'if [ "$held" -eq 0 ] && [ "$status" -eq 0 ]; then verdict=passed; fi',
+            'echo "femkit: the check ${verdict:-did not hold}"',
+            'doing=""']
 
 
 def ended(s: Job) -> list[str]:
     """14 — ended.json, the command's exit status, as its last act; the script exits with that
     status, or with 1 when it was 0 and the check did not pass."""
-    lines = [f'record {q(s.files.name("ended"))} "{{\\"status\\": $status, \\"time\\": \\"$(now)\\", \\"reason\\": null}}"',
+    lines = [f'record {q(s.files.name("ended"))} "{{\\"status\\": $status, \\"time\\": \\"$(now)\\", \\"reason\\": $(json_text "$reason")}}"',
              "ended_written=1",
              'echo "femkit: ended, exit $status"']
     if s.check:

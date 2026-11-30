@@ -6,7 +6,8 @@ import pytest
 
 from pydantic import Field
 
-from tests.kit import refused, rewrite
+from tests import kit
+from tests.kit import laplace, refused, rewrite  # noqa: F401 -- fixtures
 from femkit import page, registry
 from femkit.core.operations import Result, operation
 from femkit.core.schema import DefinitionError, Model
@@ -32,6 +33,29 @@ def test_the_machine_a_studys_stages_are_for_is_a_context_its_choices_job_machin
         assert ops[name].request.model_fields["target"].json_schema_extra["context"] == "target"
 
 
+def test_the_engine_a_studys_stages_are_for_is_a_context_its_choices_those_the_studys_row_lists(laplace):
+    """Fails if the page's context does not declare `engine` — the engine that solves the study, whose
+    plan composes the stages Runs draws — its choices the engines that can solve the study chosen,
+    the list the study's own row of `study list` holds, so they follow the study chosen; or Runs
+    draws `study flow` before it is chosen; or `study flow`, `study prep` and `result show` do not
+    take their `--engine` from it (web.md § 8.1: "the engine a study's stages are for, `engine` —
+    the Runs workspace's, since `study flow` names its engine, required … its choices the engines
+    that can solve the study chosen"; § 2.2, Runs; the person's pick, 2026-11-29)."""
+    ops = registry.operations()
+    declared = page.load(ops)
+    contexts = {c.key: c for c in declared.context}
+    engine, study = contexts["engine"], contexts["study"]
+    assert (engine.choices, engine.within, engine.rows, engine.depends) == (None, "study", "engines", ["study"])
+    (runs,) = [w for w in declared.workspaces if w.document == "study.flow"]
+    assert "engine" in runs.context
+    for name in ("study.flow", "study.prep", "result.show"):
+        assert ops[name].request.model_fields["engine"].json_schema_extra["context"] == "engine"
+    # what the chooser offers for the Laplace square's study: the list its row of the study's own choices holds
+    (row,) = [r for r in getattr(kit.run(study.choices, project="laplace_square"), study.rows)
+              if getattr(r, study.value_key) == "potential_distribution"]
+    assert getattr(row, engine.rows) == ["elmer"]                     # NGSolve's plan not built
+
+
 @pytest.mark.parametrize("old, new, where", [
     ('document = "project.graph"', 'document = "project.nowhere"', "workspaces[0].document"),  # no such operation
     ('document = "project.graph"', 'document = "study.prep"', "workspaces[0].document"),       # one that changes things
@@ -41,7 +65,7 @@ def test_the_machine_a_studys_stages_are_for_is_a_context_its_choices_job_machin
     ('study = "flask-conical"\n', "", "kinds.part"),                                         # a part kind without its icon
     ('crossing = "merge"\n', 'crossing = "merge"\nshape = "square"\n', "kinds.object"),   # an icon of no kind
     ('geometry = "box"\n', "", "kinds.stage"),                                               # a stage kind without its icon
-    ('geometry = "box"\n', 'geometry = "box"\nsolve = "play"\n', "kinds.stage"),          # an icon of no stage kind
+    ('geometry = "box"\n', 'geometry = "box"\nview = "play"\n', "kinds.stage"),           # an icon of no stage kind
     ('[groups.case]\n', '[groups.nothing]\ntitle = "Nothing"\nicon = "x"\naccent = "group-x"\n\n[groups.case]\n',
      "groups.nothing"),                                                                    # a group the registry lacks
     ('[groups.case]\n', '[groups.box]\n', "groups"),                                          # a registry group with none
@@ -67,6 +91,33 @@ def test_a_page_declaration_naming_what_does_not_exist_is_refused(definitions, o
     text = copy.read_text(encoding="utf-8")
     assert old in text
     copy.write_text(text.replace(old, new, 1), encoding="utf-8")
+    with pytest.raises(DefinitionError) as refused:
+        page.load(registry.operations())
+    assert where in [p for p, _ in refused.value.problems]
+
+
+#: The engine's context as the declaration writes it: its choices the list the study's chosen row holds.
+WITHIN = 'within = "study"\nrows = "engines"\ndepends = ["study"]'
+
+
+@pytest.mark.parametrize("new, where", [
+    ('within = "study"\nrows = "engines"\ndepends = ["project"]', "context[2].within"),  # within what it waits on not
+    ('within = "engine"\nrows = "engines"\ndepends = ["engine"]', "context[2].within"),  # within itself: no operation's
+    ('within = "study"\nrows = "nothing"\ndepends = ["study"]', "context[2].rows"),      # no key of the study's row
+    ('within = "study"\nrows = "name"\ndepends = ["study"]', "context[2].rows"),         # a key holding no list
+    ('within = "study"\nrows = "engines"\nvalue_key = "name"\ndepends = ["study"]', "context[2]"),  # a key no item has
+    (f'choices = "study.list"\n{WITHIN}', "context[2].choices"),                          # listed two ways
+    ('rows = "engines"\ndepends = ["study"]', "context[2].choices"),                       # listed no way
+])
+def test_a_context_within_another_whose_choices_cannot_be_read_is_refused(definitions, new, where):
+    """Fails if the declaration loads a context whose choices are held by the row chosen of another —
+    the engine's, within the study — while that other is no context it depends on, or lists no
+    choices by an operation of its own, or its rows hold no list under the key named, or that list's
+    items lack a key named; or a context whose choices are listed both by an operation and within
+    another, or by neither: the chooser would offer what no row holds, or keep a choice the study
+    changed under it (web.md § 8.1: "the context it is `within` … a context it depends on, whose own
+    operation lists its choices, each checked at load")."""
+    rewrite(definitions / "web" / "page.toml", WITHIN, new)
     with pytest.raises(DefinitionError) as refused:
         page.load(registry.operations())
     assert where in [p for p, _ in refused.value.problems]

@@ -158,8 +158,8 @@ def _table(cells: dict, written: list[dict]) -> Table:
 def tags(graph: Graph) -> dict[str, str]:
     """What each node's ports name that is no node of ``graph``, by the node's address: a port none
     of whose types — each by its kind, before any place — is a kind of node, a type a port gives or a
-    wire carries — a recipe's mesher — said beside its node as the page's card says it on its kind
-    line (web.md § 2.2): `mesher: gmsh`."""
+    wire carries — the files a component's script reads — said beside its node as the page's card
+    says it on its kind line (web.md § 2.2): `<port>: <its names>`."""
     given = {n.kind for n in graph.nodes} | {w.type.split(":")[0] for w in graph.wires} | \
             {t.split(":")[0] for n in graph.nodes for p in n.ports if p.side == OUT for t in p.accepts}
     return {n.address: "; ".join(f"{p.name}: {', '.join(p.names)}" for p in n.ports

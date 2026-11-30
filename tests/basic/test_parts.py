@@ -51,14 +51,14 @@ def found(issues) -> list[tuple]:
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', 'value = "bias * nothing"',
      ("bad-quantity", "physics:electrostatics:conditions.right.value", "conditions.right.value", None, ())),
     # an observables part: an observable's unit
-    ("laplace_square", "observables/midpoint/observables.toml", 'unit = "V"', 'unit = "Vx"',
-     ("bad-unit", "observables:midpoint:observables.potential_middle.unit", "observables.potential_middle.unit",
+    ("laplace_square", "observables/midpoint_potential/observables.toml", 'unit = "V"', 'unit = "Vx"',
+     ("bad-unit", "observables:midpoint_potential:observables.potential_centre.unit", "observables.potential_centre.unit",
       None, ())),
     # the project file: the parts it names, a part it does not
     ("laplace_square", "project.toml", 'components = ["square"]', 'components = ["square", "round"]',
      ("no-such-part", "project:components", "components", None, ('"square"',))),
-    ("laplace_square", "project.toml", 'studies = ["check"]', 'studies = []',
-     ("not-named", "project:studies", "studies", '["check"]', ())),
+    ("laplace_square", "project.toml", 'studies = ["potential_distribution"]', 'studies = []',
+     ("not-named", "project:studies", "studies", '["potential_distribution"]', ())),
 ])
 def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path, template, file, old, new, finding):
     """Fails if a physics, an observables part or the project file breaking a rule of its own or
@@ -77,7 +77,7 @@ def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path,
     ("laplace_square", "physics/electrostatics.toml", LEFT, 'value = "0 V"',
      ("bad-quantity", "physics:electrostatics:conditions.left.value", "conditions.left.value",
       '{value = 0, unit = "V"}', ())),
-    ("two_material", "materials/dielectric_2/material.toml", "value = 4", 'value = "4"',
+    ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", 'value = "4"',
      ("bad-quantity", "material:dielectric_2:properties.relative_permittivity.benchmark.value",
       "properties.relative_permittivity.benchmark.value", "4", ())),
     # a definition's name: one the project defines, of the field's dimension
@@ -112,12 +112,13 @@ def test_a_quantity_is_written_in_the_one_form_and_a_text_is_a_finding_saying_th
 
 
 @pytest.mark.parametrize("template, file, old, new, key", [
-    ("two_material", "observables/benchmark/observables.toml", 'function = "energy_low"',
+    ("layered_capacitor", "observables/layer_energies/observables.toml", 'function = "energy_low"',
      'function = "energy_low"\nunits = "J/m"', "observables.energy_low.units"),       # a typed value's key
-    ("laplace_square", "studies/check.toml", "[steps.potential]", "[steps.Solve]", "steps.Solve"),   # a table's key
-    ("laplace_square", "studies/check.toml", VALUES, "values = [[1]]\n",
+    ("laplace_square", "studies/potential_distribution.toml", "[steps.potential]", "[steps.Solve]",
+     "steps.Solve"),                                                    # a table's key
+    ("laplace_square", "studies/potential_distribution.toml", VALUES, "values = [[1]]\n",
      'axes."mesh:uniform:size".values[0]'),                              # a quoted key; no member of a union fits
-    ("two_material", "materials/dielectric_2/material.toml", "value = 4", "value = [4]",
+    ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", "value = [4]",
      "properties.relative_permittivity.benchmark.value"),
 ], ids=["an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value"])
 def test_a_part_that_does_not_load_is_one_finding_at_each_key_its_file_writes(tmp_path, template, file, old, new,
@@ -133,11 +134,11 @@ def test_a_part_that_does_not_load_is_one_finding_at_each_key_its_file_writes(tm
 
 @pytest.mark.parametrize("file, old, new, key, right, choices", [
     ("mesh/uniform.toml", SIZE, 'szie = {value = 0.1, unit = "m"}', "szie", None, ("size", "sizes")),
-    ("studies/check.toml", 'family = "lagrange"', 'family = "lagrnge"', "numerics.element.family", None,
+    ("studies/potential_distribution.toml", 'family = "lagrange"', 'family = "lagrnge"', "numerics.element.family", None,
      ('"lagrange"', '"nedelec"')),
     ("mesh/uniform.toml", "schema = 2", "schema = 3", "schema", "2", ()),
     ("mesh/uniform.toml", "order = 1", "order = 3", "order", None, ("1", "2")),
-    ("studies/check.toml", 'family = "lagrange"', "", "numerics.element", None, ()),
+    ("studies/potential_distribution.toml", 'family = "lagrange"', "", "numerics.element", None, ()),
 ], ids=["a misspelled key", "a misspelled value", "the one value that is right", "a value outside its list",
         "a missing key"])
 def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, file, old, new, key, right, choices):
@@ -154,40 +155,47 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, 
 
 
 @pytest.mark.parametrize("old, new, finding", [
-    ('mesh = "uniform"', 'mesh = "fine"', ("no-such-part", "study:check:mesh", "mesh", None, ('"uniform"',))),
-    ('display = ["m", "V", "V/m"]', 'display = ["m", "Vx"]', ("bad-unit", "study:check:display", "display", None, ())),
+    ('mesh = "uniform"', 'mesh = "fine"',
+     ("no-such-part", "study:potential_distribution:mesh", "mesh", None, ('"uniform"',))),
+    ('display = ["m", "V", "V/m"]', 'display = ["m", "Vx"]',
+     ("bad-unit", "study:potential_distribution:display", "display", None, ())),
     (STEP, 'kind = "frequency"\n',
-     ("unsupported-kind", "study:check:steps.potential.kind", "steps.potential.kind", None, ('"stationary"',))),
+     ("unsupported-kind", "study:potential_distribution:steps.potential.kind", "steps.potential.kind", None,
+      ('"stationary"',))),
     # steps taking from each other (models.md § 4.5)
     (STEP, STEP + 'takes_from = { charge_density = "nowhere.potential" }\n',
-     ("no-such-step", "study:check:steps.potential.takes_from.charge_density", "steps.potential.takes_from.charge_density", None, ())),
+     ("no-such-step", "study:potential_distribution:steps.potential.takes_from.charge_density",
+      "steps.potential.takes_from.charge_density", None, ())),
     (STEP, STEP + 'takes_from = { a = "again.heat" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP,
-     ("no-such-quantity", "study:check:steps.potential.takes_from.a", "steps.potential.takes_from.a", None,
+     ("no-such-quantity", "study:potential_distribution:steps.potential.takes_from.a", "steps.potential.takes_from.a",
+      None,
       ('"again.potential"', '"again.electric_field"', '"again.displacement"', '"again.energy_density"'))),
     (STEP, STEP + 'takes_from = { a = "again.potential" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP
      + 'takes_from = { b = "potential.potential" }\n',
-     ("step-circle", "study:check:steps.potential.takes_from", "steps.potential.takes_from", None, ())),
+     ("step-circle", "study:potential_distribution:steps.potential.takes_from", "steps.potential.takes_from", None, ())),
     # axes, each by the address of what it varies, and their crossing (models.md § 5.1)
     ('[axes."mesh:uniform:size"]', '[axes."mesh:uniform:nowhere"]',
-     ("bad-axis", 'study:check:axes."mesh:uniform:nowhere"', 'axes."mesh:uniform:nowhere"', None, ())),
+     ("bad-axis", 'study:potential_distribution:axes."mesh:uniform:nowhere"', 'axes."mesh:uniform:nowhere"', None, ())),
     ('[axes."mesh:uniform:size"]', '[axes.bias]',                    # no address: the one it most likely means
-     ("bad-axis", "study:check:axes.bias", "axes.bias", '"project:definitions.bias"', ())),
+     ("bad-axis", "study:potential_distribution:axes.bias", "axes.bias", '"project:definitions.bias"', ())),
     (AXIS, AXIS + '\n[axes."project:definitions.side"]\nclass = "numerical convergence"\nvalues = [1, "1 V"]\n'
                   'unit = "m"\n',
-     ("bad-axis-value", 'study:check:axes."project:definitions.side".values', 'axes."project:definitions.side".values',
-      None, ())),
-    (AXIS, AXIS + '\n[axes."study:check:numerics.element.degree"]\nclass = "numerical convergence"\nvalues = [1, 0]\n',
-     ("bad-axis-value", 'study:check:axes."study:check:numerics.element.degree".values',
-      'axes."study:check:numerics.element.degree".values', None, ())),
+     ("bad-axis-value", 'study:potential_distribution:axes."project:definitions.side".values',
+      'axes."project:definitions.side".values', None, ())),
+    (AXIS, AXIS + '\n[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\n'
+                  'values = [1, 0]\n',
+     ("bad-axis-value", 'study:potential_distribution:axes."study:potential_distribution:numerics.element.degree".values',
+      'axes."study:potential_distribution:numerics.element.degree".values', None, ())),
     (AXIS, AXIS + '\n[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = '
                   '"numerical convergence"\nvalues = ["definition", "other"]\n',
-     ("bad-axis-value", 'study:check:axes."component:square:assign.domain.datasets.relative_permittivity".values',
+     ("bad-axis-value",
+      'study:potential_distribution:axes."component:square:assign.domain.datasets.relative_permittivity".values',
       'axes."component:square:assign.domain.datasets.relative_permittivity".values', None, ('"definition"',))),
     (AXIS, AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n',
-     ("crossing-missing", "study:check:crossing", "crossing", None, ())),
+     ("crossing-missing", "study:potential_distribution:crossing", "crossing", None, ())),
     (AXIS, AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n\n'
                   '[crossing]\naxes = ["mesh:uniform:size"]\nreason = "at every bias"\n',
-     ("crossing-incomplete", "study:check:crossing.axes", "crossing.axes",
+     ("crossing-incomplete", "study:potential_distribution:crossing.axes", "crossing.axes",
       '["mesh:uniform:size", "project:definitions.bias"]', ())),
 ])
 def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, new, finding):
@@ -197,8 +205,8 @@ def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, ne
     refuses, or crossed with another class without a whole `[crossing]`, is not that finding at
     the study's key (models.md §§ 4.5, 5.1)."""
     code, subject, key, right, choices = finding
-    assert (code, subject, "studies/check.toml", key, right, choices) in found(
-        check(tmp_path, "laplace_square", "studies/check.toml", old, new))
+    assert (code, subject, "studies/potential_distribution.toml", key, right, choices) in found(
+        check(tmp_path, "laplace_square", "studies/potential_distribution.toml", old, new))
 
 
 FACES = ('"left"', '"right"', '"sides"')   # the square's groups that may be an outer boundary
@@ -235,13 +243,13 @@ def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp
         (code, subject, "physics/electrostatics.toml", key, label, choices)]
     assert (f"did you mean `{meant}`?" in result.issues[0].message) == (meant is not None)
     states = {p.part: p.state for p in result.parts}
-    assert states["physics:electrostatics"] == "errors" and states["study:check"] != "errors"
+    assert states["physics:electrostatics"] == "errors" and states["study:potential_distribution"] != "errors"
 
 
-MESH, STUDY, PROJECT = "mesh/uniform.toml", "studies/check.toml", "project.toml"
+MESH, STUDY, PROJECT = "mesh/uniform.toml", "studies/potential_distribution.toml", "project.toml"
 VACUUM = "materials/vacuum/material.toml"
 SIDE = '[axes."project:definitions.side"]\nclass = "numerical convergence"\nvalues = '
-DEGREE = '[axes."study:check:numerics.element.degree"]\nclass = "numerical convergence"\nvalues = '
+DEGREE = '[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\nvalues = '
 DATASET = ('[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "numerical convergence"\n'
            'values = ')
 
@@ -281,15 +289,15 @@ def test_an_axis_is_blamed_only_for_a_value_that_fails_in_its_keys_place(tmp_pat
         kit.rewrite(folder / file, old, new)
     issues = kit.run("project.check", project="laplace_square").issues
     assert [i.label for i in issues if i.code in ("bad-axis", "bad-axis-value") and i.file == STUDY] == wrong
-    assert any(i.severity == "error" and not i.subject.startswith("study:check:axes") for i in issues)
+    assert any(i.severity == "error" and not i.subject.startswith("study:potential_distribution:axes") for i in issues)
 
 
-@pytest.mark.parametrize("template, study, groups", [
-    ("laplace_square", "check", "`left`, `right` and `sides` are each an outer boundary"),
-    ("two_material", "benchmark",
+@pytest.mark.parametrize("template, component, groups", [
+    ("laplace_square", "square", "`left`, `right` and `sides` are each an outer boundary"),
+    ("layered_capacitor", "slab",
      "`left`, `right` and `sides` are each an outer boundary, and `middle` an interface,"),
 ])
-def test_what_only_the_built_geometry_can_tell_is_one_note_on_the_study(tmp_path, template, study, groups):
+def test_what_only_the_built_geometry_can_tell_is_one_note_on_the_study(tmp_path, template, component, groups):
     """Fails if a condition on a face — which may be an outer boundary, an interface or an
     embedded face until the geometry exists — is checked as fitting, or as not, rather than said
     to be not checked yet; if that is said other than once for the study, naming its groups and
@@ -298,10 +306,9 @@ def test_what_only_the_built_geometry_can_tell_is_one_note_on_the_study(tmp_path
     kit.copy_template(tmp_path / "projects", template)
     result = kit.run("project.check", project=template)
     assert [(i.code, i.severity, i.file, i.key, i.message) for i in result.issues] == [
-        (door.UNCHECKED, "info", f"studies/{study}.toml", "component",
-         f"whether {groups} is checked once the geometry of `{'square' if study == 'check' else 'slab'}` is "
-         "built")]
-    assert {p.part: p.state for p in result.parts}[f"study:{study}"] == "unchecked" and result.ok()
+        (door.UNCHECKED, "info", "studies/potential_distribution.toml", "component",
+         f"whether {groups} is checked once the geometry of `{component}` is built")]
+    assert {p.part: p.state for p in result.parts}["study:potential_distribution"] == "unchecked" and result.ok()
 
 
 ERRORS_FIRST = ('[[rules]]\nstate = "errors"\nwhen = "errors"\n\n'
@@ -317,14 +324,14 @@ def test_each_parts_state_is_observed_by_the_rules_its_table_declares(definition
     of the test's own puts that rule first (projects.md § 8: "observed ... by the rules
     `femkit/data/states/part.toml` declares, in this order"; core.md § 7)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "studies" / "check.toml", 'display = ["m", "V", "V/m"]', 'display = ["Vx"]')
+    kit.rewrite(folder / "studies" / "potential_distribution.toml", 'display = ["m", "V", "V/m"]', 'display = ["Vx"]')
 
     def states() -> dict[str, str]:
         return {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}
 
-    assert (states()["study:check"], states()["physics:electrostatics"]) == ("errors", "complete")
+    assert (states()["study:potential_distribution"], states()["physics:electrostatics"]) == ("errors", "complete")
     kit.rewrite(definitions / "states" / "part.toml", ERRORS_FIRST, UNCHECKED_FIRST)
-    assert (states()["study:check"], states()["physics:electrostatics"]) == ("unchecked", "complete")
+    assert (states()["study:potential_distribution"], states()["physics:electrostatics"]) == ("unchecked", "complete")
 
 
 @pytest.mark.parametrize("file, old, new, subject, right, choices", [
@@ -365,10 +372,10 @@ def test_a_broken_part_is_a_finding_and_every_other_part_is_still_checked(tmp_pa
     read"; projects.md § 4)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "physics" / "electrostatics.toml", LEFT, "value = [")
-    kit.rewrite(folder / "observables" / "midpoint" / "observables.toml", 'unit = "V"', 'unit = "Vx"')
+    kit.rewrite(folder / "observables" / "midpoint_potential" / "observables.toml", 'unit = "V"', 'unit = "Vx"')
     result = kit.run("project.check", project="laplace_square")
     assert [(i.code, i.file) for i in result.issues if i.severity == "error"] == [
-        ("unloadable", "physics/electrostatics.toml"), ("bad-unit", "observables/midpoint/observables.toml")]
+        ("unloadable", "physics/electrostatics.toml"), ("bad-unit", "observables/midpoint_potential/observables.toml")]
     assert {p.part: p.state for p in result.parts}["physics:electrostatics"] == "unloadable" and not result.ok()
 
 
@@ -384,25 +391,27 @@ def test_a_project_file_that_does_not_load_is_its_own_finding_alone(tmp_path):
     result = kit.run("project.check", project="laplace_square")
     assert [(i.code, i.file) for i in result.issues if i.severity != "info"] == [("unloadable", "project.toml")]
     states = {p.part: p.state for p in result.parts}
-    assert {states[p] for p in ("physics:electrostatics", "observables:midpoint", "mesh:uniform")} == {"complete"}
+    assert {states[p] for p in ("physics:electrostatics", "observables:midpoint_potential",
+                                "mesh:uniform")} == {"complete"}
 
 
 def test_a_name_the_project_file_misspells_has_the_list_put_right_as_its_one_finding(tmp_path):
     """Fails if a study the project file names that has no file, close to one there, is not one
-    finding whose right value is the list with the misspelling replaced — `["check"]`, never
-    `["chek", "check"]` — or the study it means is said, besides, to be not named (projects.md § 3:
-    "a name with no file is a finding with its fix"; core.md § 10)."""
-    issues = check(tmp_path, "laplace_square", "project.toml", 'studies = ["check"]', 'studies = ["chek"]')
+    finding whose right value is the list with the misspelling replaced — `["potential_distribution"]`,
+    never `["potential_distributon", "potential_distribution"]` — or the study it means is said, besides,
+    to be not named (projects.md § 3: "a name with no file is a finding with its fix"; core.md § 10)."""
+    issues = check(tmp_path, "laplace_square", "project.toml", 'studies = ["potential_distribution"]',
+                   'studies = ["potential_distributon"]')
     assert [(i.code, i.key, i.right, i.choices) for i in issues if i.severity != "info"] == [
-        ("no-such-part", "studies", '["check"]', ())]
-    assert issues[0].message.endswith("did you mean `check`?")
+        ("no-such-part", "studies", '["potential_distribution"]', ())]
+    assert issues[0].message.endswith("did you mean `potential_distribution`?")
 
 
 def test_a_step_taking_from_no_other_step_offers_the_others_as_its_choices(tmp_path):
     """Fails if a step taking from a step the study does not have is not a finding whose choices
     are the study's other steps, each with the quantity it names (core.md § 10: "where several
     would do … they are `choices`"; models.md § 4.5)."""
-    issues = check(tmp_path, "laplace_square", "studies/check.toml", STEP,
+    issues = check(tmp_path, "laplace_square", "studies/potential_distribution.toml", STEP,
                    STEP + 'takes_from = { charge_density = "solv.potential" }\n\n[steps.other]\nphysics = "electrostatics"\n'
                    + STEP + '\n[steps.third]\nphysics = "electrostatics"\n' + STEP)
     assert [(i.code, i.key, i.choices) for i in issues if i.code == "no-such-step"] == [
@@ -414,8 +423,8 @@ def test_a_step_kind_its_formulation_does_not_support_is_a_finding_whatever_the_
     while the study's component is there to pair: the kind is the step's and the physics' alone
     (models.md § 4.2)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "studies" / "check.toml", STEP, 'kind = "frequency"\n')
-    kit.rewrite(folder / "studies" / "check.toml", 'component = "square"', 'component = "round"')
+    kit.rewrite(folder / "studies" / "potential_distribution.toml", STEP, 'kind = "frequency"\n')
+    kit.rewrite(folder / "studies" / "potential_distribution.toml", 'component = "square"', 'component = "round"')
     issues = kit.run("project.check", project="laplace_square").issues
     assert "component" in [i.key for i in issues if i.code == "no-such-part"]
     assert [(i.key, i.choices) for i in issues if i.code == "unsupported-kind"] == [

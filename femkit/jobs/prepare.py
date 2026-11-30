@@ -40,6 +40,8 @@ from femkit.core.operations import Context
 from femkit.core.schema import Measure, Number
 from femkit.core.units import MEMORY_LETTERS
 from femkit.definitions import catalogue
+from femkit.definitions.programs import is_path
+from femkit.definitions.stages import file_of
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import start, state as env_state
 from femkit.envs.manager import entering
@@ -372,6 +374,18 @@ def fit(ctx: Context, t: Target, kind: SchedulerKind, res: Resources, where: str
 
 # ------------------------------------------------------------------ step 4: the environment
 
+def twin(ctx: Context, environment: str, gpus: int) -> str:
+    """The environment a request naming ``environment`` and asking ``gpus`` runs in: itself with
+    none; with any, its `-cuda` twin, as the catalogue resolves it (`catalogue.with_gpus`,
+    definitions.md § 4.5) — refused where it has none. The one resolution, a job's and a stage's
+    identity's (workflow.md § 4)."""
+    env = catalogue.with_gpus(ctx, environment, gpus)
+    if env is None:
+        raise UsageError(f"the request asks {text.count(gpus, 'GPU')}, and {environment} has no CUDA environment",
+                         (view.command(ENV_LIST),), code="no-such-environment", subject=environment)
+    return env
+
+
 def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[str, str | None, list[Issue]]:
     """The environment the run enters — `<name>-cuda` with GPUs, as the catalogue resolves it
     (`catalogue.with_gpus`, definitions.md § 4.5); refused where it has none — its install
@@ -382,10 +396,7 @@ def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[s
     — the last, its row that validates the GPU checks — on that machine (envs.md § 3.3)."""
     r, name = t.record, t.name
     env_state.definition(ctx, req.environment)     # refused when femkit has no such environment
-    env = catalogue.with_gpus(ctx, req.environment, req.resources.gpus)
-    if env is None:
-        raise UsageError(f"the request asks {text.count(req.resources.gpus, 'GPU')}, and {req.environment} has no CUDA "
-                         "environment", (view.command(ENV_LIST),), code="no-such-environment", subject=req.environment)
+    env = twin(ctx, req.environment, req.resources.gpus)
     held = record.listed(ctx, r, env)
     if not held.known:
         return env, None, []
@@ -460,19 +471,34 @@ def target_environment(ctx: Context, name: str, r: Record, env: str) -> script.E
 
 
 def sources(ctx: Context, named: Iterable[str]) -> dict[str, Path]:
-    """Each of femkit's programs ``named`` and every file a run has beside them — the monitor, the
-    modules each program runs with — by its name in a calculation folder, with its source in femkit
-    (jobs.md § 1.1): what a folder that runs them holds; refused, `no-such-program`, for a program
-    femkit lacks."""
-    files = layout.read_once(ctx)
+    """Each of femkit's programs ``named``, by its path in `programs.toml`, and every file a run has
+    beside them — the modules each program runs with, those every such program has and the monitor
+    — by its name in a calculation folder, its path's last step, with its source in femkit (jobs.md
+    § 1.1; workflow.md § 2.1): what a folder that runs them holds; refused, `no-such-program`, for a
+    program the registry does not hold."""
+    registry = catalogue.programs(ctx)
     out: dict[str, Path] = {}
-    for name in named:
-        source = files.programs_folder() / name
-        if not source.is_file():
-            raise UsageError(f"femkit has no program {name!r} in {files.programs_folder()}", code="no-such-program",
-                             subject=name)
-        out[name] = source
-    return {**out, **files.beside()}
+    for path in named:
+        entry = registry.get(path) if is_path(path) else None
+        if entry is None:
+            raise UsageError(f"femkit has no program {path!r} in its registry of programs", code="no-such-program",
+                             subject=path)
+        for p in (path, *entry.modules):
+            out[file_of(p)] = catalogue.program_source(p)
+    return {**out, **beside(ctx)}
+
+
+def beside(ctx: Context) -> dict[str, Path]:
+    """Every file copied beside every program a stage's job runs — the modules every such program
+    has, and the monitor — by its name in a calculation folder, with its source (workflow.md § 2.1)."""
+    return {file_of(p): catalogue.program_source(p) for p, e in catalogue.programs(ctx).items()
+            if is_path(p) and (e.beside or e.every_run)}
+
+
+def watching(ctx: Context) -> frozenset[str]:
+    """The names, in a calculation folder, of the programs that watch a run and make nothing — the
+    monitor, `every_run` — outside every stage's identity (workflow.md § 4)."""
+    return frozenset(file_of(p) for p, e in catalogue.programs(ctx).items() if is_path(p) and e.every_run)
 
 
 # ------------------------------------------------------------------ the whole
@@ -499,7 +525,8 @@ def _job(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobReq
                      environment=target_environment(ctx, t.name, t.record, env),
                      definition=env_state.definition(ctx, env),
                      command=tuple(req.command), check=tuple(req.check) if req.check else None,
-                     outputs=tuple(req.outputs), shares=tuple(req.shares))
+                     outputs=tuple(req.outputs), shares=tuple(req.shares),
+                     before=tuple(req.before) if req.before else None, inputs=tuple(req.inputs))
     _written(ctx, p, t, folder, named, req, sources(ctx, req.programs), script.render(job), env, fingerprint, launch,
              issues)
 
@@ -592,7 +619,20 @@ def planned(ctx: Context, named: str, asked: str | None, given: Mapping[Path, Jo
                                           f"{layout.read_once(ctx).name('submit')} is not written, and a launch "
                                           "cannot submit"))
     _tree(ctx, p, t, folder, named)
+    p.out.issues = once(p.out.issues, named)
     return p.out
+
+
+def once(issues: list[Issue], named: str) -> list[Issue]:
+    """Each finding of a prepare once (jobs.md § 3): the same finding of several folders of a launch
+    folder's tree — each member's fit, alike within its job's resources — said once, for the folder
+    prepared, ``named``, with how many folders it is of; every other as it is, in order."""
+    by: dict[tuple, list[Issue]] = {}
+    for i in issues:
+        by.setdefault((i.severity, i.code, i.message), []).append(i)
+    return [held[0] if len(held) == 1 else held[0].model_copy(update={
+        "subject": named, "message": f"{held[0].message} — for each of {len(held)} folders of {named}"})
+            for held in by.values()]
 
 
 # ------------------------------------------------------------------ writing what was prepared

@@ -67,6 +67,10 @@ class PartKind(Model):
                                         "one file, `<folder>/<name>.toml`: `file` — a file of that form is told that "
                                         "the kind is now a folder, never left a stray",
                                         json_schema_extra={"doc": "projects.md § 4"})
+    reads: str | None = Field(default=None, description="the field of its schema naming the parts of another kind "
+                                                       "it reads, by their names — an observables part's `studies`: "
+                                                       "the reading relation a stage kind's `per = reader` reads "
+                                                       "(workflow.md § 2.1)")
     manual: str | None = Field(default=None, description="for a kind the person writes, the chapter of the user "
                                                          "manual that explains it, by its file's name in "
                                                          "`docs/manual/`, `6-materials.md`: the help of its keys ends "

@@ -71,13 +71,15 @@ context = []
 key = "runs"
 title = "Runs"
 icon = "list-checks"
-tagline = "A study's workflow for a machine: each case's geometries and meshes, their states and their folders."
+tagline = "A study's workflow in the engine that solves it, for a machine: each case's stages as that engine's plan composes them, their states and their folders."
 help = "Prep the study to write its cases and the jobs that make its stages; select a stage to see its files."
 document = "study.flow"
 families = ["stage"]
-# the machine is study flow's own option: unchosen, this machine's (context.target's `unset`)
-context = ["project", "study"]
-empty = "Open a project and choose a study and a machine to see its workflow."
+# the engine is study flow's own, required: its stages are that engine's translation of the study,
+# drawn once it is chosen; the machine is its option: unchosen, this machine's (context.target's
+# `unset`)
+context = ["project", "study", "engine"]
+empty = "Open a project, choose a study and the engine that solves it, to see its workflow."
 
 [[workspaces]]
 key = "operations"
@@ -105,6 +107,16 @@ choices = "study.list"
 rows = "studies"
 value_key = "name"
 depends = ["project"]
+
+# its choices follow the study chosen: the engines that can solve it, the list its own row of
+# `study list` holds
+[[context]]
+key = "engine"
+label = "engine"
+help = "The engine that solves the study: the stages drawn are its plan's translation of the study. Chosen here, never in the study's file, and switched at any time, among the engines that can solve the study."
+within = "study"
+rows = "engines"
+depends = ["study"]
 
 [[context]]
 key = "target"
@@ -134,6 +146,11 @@ accent = "group-material"
 title = "Studies"
 icon = "flask-conical"
 accent = "group-study"
+
+[groups.result]
+title = "Results"
+icon = "chart-line"
+accent = "group-result"
 
 [groups.case]
 title = "Cases"
@@ -209,6 +226,9 @@ together = "link"
 [kinds.stage]
 geometry = "box"
 mesh = "grid-2x2"
+convert = "arrow-left-right"
+solve = "calculator"
+read = "scan-line"
 observe = "eye"
 
 # Each block word of the vocabulary's closed list (web.md § 7.6), with the design token a block
@@ -315,6 +335,21 @@ colour = "stage-mesh"
 shape = "notch"
 icon = "grid-2x2"
 
+[stages.convert]
+colour = "stage-convert"
+shape = "notch"
+icon = "arrow-left-right"
+
+[stages.solve]
+colour = "stage-solve"
+shape = "square"
+icon = "calculator"
+
+[stages.read]
+colour = "stage-read"
+shape = "rounded"
+icon = "scan-line"
+
 [stages.observe]
 colour = "stage-observe"
 shape = "rounded"
@@ -338,6 +373,12 @@ group = "wire-group"
 "geometry/groups" = "wire-geometry"
 "mesh/msh-2.2" = "wire-mesh-file"
 "mesh/regions" = "wire-mesh-file"
+"mesh/elmer" = "wire-mesh-file"
+"mesh/report" = "wire-mesh-file"
+"solve/elmer-vtu" = "wire-solve"
+"solve/status" = "wire-solve"
+"form/nodes" = "wire-form"
+"observe/values" = "wire-observables"
 
 # What the page shows before any token (web.md § 5), carried by the bundle itself: no route answers
 # before the token.

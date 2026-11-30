@@ -1,15 +1,16 @@
 """A mesh recipe, `mesh/<name>.toml` (geometry.md § 6), and its check.
 
-A recipe states the mesher that makes the mesh — never the study (geometry.md § 6) — the mesh's
+A recipe is the mesh's engine-neutral description, naming no mesher (geometry.md § 6): the mesh's
 size over the whole geometry and on named groups, how fast elements grow away from a group, the
-worst element it accepts, how closely the mesh keeps each group's measure, and the geometry order. It names groups only, so it serves every component that
+worst element it accepts, how closely the mesh keeps each group's measure, and the geometry order;
+each engine's plan realises it its own way when the study is solved. A file writing `mesher` is
+told so at that key, in the words `WITHDRAWN` holds (core.md § 2). It names groups only, so it serves every component that
 promises them; whether the component a study pairs it with does is the study's check. Each value
 is written in the one quantity form (core.md § 11): a size a length, `{value, unit}`, or a
 definition's name; a tolerance, a growth and a quality plain numbers.
 
 The check of a recipe alone (models.md § 11.1) finds, each at its key (core.md § 10), every
 value read by the check frame (`Checking.measure`, projects.md § 6):
-- `no-such-mesher`: a mesher femkit does not declare — the meshers, its choices;
 - `bad-quantity`: a value that does not read (core.md § 11) — a text saying the table to write, a
   name the project does not define; none for a definition whose value is not at hand, whose own
   finding says why (models.md § 3);
@@ -43,18 +44,17 @@ PLAIN = ()                          # a plain number's dimension
 
 
 class Recipe(PartFile):
-    """`mesh/<name>.toml`: one mesh recipe, on named groups, and the mesher that makes its mesh
-    (geometry.md § 6)."""
+    """`mesh/<name>.toml`: one mesh recipe, the mesh's engine-neutral description on named groups,
+    naming no mesher (geometry.md § 6)."""
 
-    CHANGES = {2: "a recipe states the mesher that makes its mesh, `mesher` — `gmsh`, Gmsh's, or `given`, the "
-                  "mesh the component's script writes — and a study names none"}
+    CHANGES = {2: "a study names no mesher, nor does the recipe: it says what mesh is wanted, and each engine "
+                  "meshes it its own way when the study is solved"}
+    WITHDRAWN = {"mesher": "a recipe names no mesher: it says what mesh is wanted, and each engine meshes it its own "
+                           "way when the study is solved, `femkit study prep STUDY --engine ENGINE`"}
 
     schema_: Literal[2] = Field(alias="schema", description="the version of this file's format, which femkit raises "
                                 "when it changes how files of this kind are written",
                                 json_schema_extra={"doc": "models.md § 2"})
-    mesher: str = as_reference("the mesher that makes the mesh, by name — `given`, the mesh the component's script "
-                               "writes, passed on unchanged", "mesher", extra={"doc": "geometry.md § 6",
-                                                                               "choices": "meshers"})
     size: Measured = as_quantity("the largest element size anywhere: a length above 0", "length")
     order: Order = Field(description="the geometry order — how closely elements follow a curved surface, 2 bending "
                                      "them to it")
@@ -63,7 +63,7 @@ class Recipe(PartFile):
     growth: Measured | None = as_quantity("how fast the size grows away from a group of `sizes`: the size added per "
                                           "unit of distance, a plain number above 0; required with `sizes`",
                                           "constant", default=None)
-    quality: Measured | None = as_quantity("the smallest quality an element may have, by Gmsh's signed inverse "
+    quality: Measured | None = as_quantity("the smallest quality an element may have, by its signed inverse "
                                            "condition number, at most 1; unset, only an inverted element, below 0, "
                                            "is refused", "constant", default=None)
     sizes: dict[str, Measured] = as_reference("a finer size on and near named groups, keyed by the group: each a "
@@ -81,9 +81,6 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     """The findings on a recipe alone (module docstring), from the check frame's unit table and
     the project's definitions resolved (projects.md § 6)."""
     recipe: Recipe = part.data
-    if recipe.mesher not in c.meshers:
-        yield c.issue(part, "mesher", code="no-such-mesher", choices=sorted(c.meshers),
-                      message=f"`{recipe.mesher}` is no mesher femkit has" + meant(recipe.mesher, sorted(c.meshers)))
     length, plain = "a length", "a plain number"
     for keys, value in ((("size",), recipe.size), *((("sizes", g), v) for g, v in recipe.sizes.items())):
         size, found = c.measure(part, keys, value, LENGTH, length)

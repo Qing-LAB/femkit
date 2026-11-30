@@ -2,7 +2,7 @@
 takes it at a variable's value, a dataset held under an equivalent form, one that varies with a
 variable the step does not supply, and a value whose range is not `all` under a step that supplies
 none are each an error of `project check` at the assignment, saying what would be right, and
-`study prep` refuses a case resting on one. On copies of the two-material template; the forms
+`study prep` refuses a case resting on one. On copies of the layered capacitor template; the forms
 themselves and their checks are tests/basic/test_material_forms.py's."""
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def test_a_dataset_held_under_an_equivalent_form_is_an_error_at_the_assignment_b
     holding(slab, value("johnson", "2", "refractive_index"))
     assert at_assignment(slab) == [("error", "form-unconverted", AT, None, ())]
     with kit.refused(Refused, "has-findings", "component:slab"):
-        kit.apply("study.prep", project=slab.name, study="benchmark")
+        kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution")
     assert not (slab / "cases").exists()
     holding(slab, value("benchmark"), value("johnson", "2", "refractive_index"), named="johnson")
     assert at_assignment(slab) == [("error", "form-unconverted", AT, None, ('"benchmark"',))]

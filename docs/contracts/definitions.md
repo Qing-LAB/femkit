@@ -45,7 +45,7 @@ femkit/data/
 ├── meshers/<id>.toml          a mesher, the filler of a mesh block, which an engine's plan names (workflow.md
 │                              § 2.3): gmsh and given; netgen with its measurement (plan § 4, T)
 ├── converters/<id>.toml       a converter, the filler of a convert block, which an engine's plan names
-│                              (geometry.md § 8): elmergrid and readgmsh (plan § 4, T)
+│                              (geometry.md § 8): elmergrid; readgmsh with NGSolve's plan (plan § 4, T)
 ├── stages.toml                a stage folder's made-from file; the conceptual steps and the blocks every engine realises them
 │                              by, where no engine's plan does; the filler types, each with how one is chosen; the stage kinds —
 │                              each slot with its source, how many stages it makes, the job it rides and its batch there, and
@@ -108,25 +108,44 @@ Engine code lives in `femkit/engines/<engine>/` and provides only:
 - **its conversions** — the programs of the converters its plan names,
   turning a mesh into the engine's own and writing its report, run inside
   its environment ([`geometry.md`](geometry.md) § 8);
-- **input writers, a solve's log reader and finalizers** — not built yet
-  (plan § 4, T): per formulation the engine declares, an input writer
-  returns the form of its solver's input for a case, handed each value
-  already in the engine's units with its origin and spelling it, run in
-  femkit's own process at prep, which femkit renders as text and checks;
-  once for the engine, a solve's log reader, the solve stage's check
-  program, says from its log and status whether it finished and whether its
-  solver converged, and what the engine used — never reading a field's
-  values; and a finalizer applies each kind of customization
+- **its parser**, `parser.py` — Elmer's built, NGSolve's not yet (plan
+  § 4, T) — the one module that knows the
+  engine's formats, by the one API of `femkit/engines/parsing.py`
+  ([`models.md`](models.md) § 9.1; [ADR 0027](../decisions/0027-the-translation.md)
+  decision 22): its `write`, per formulation the engine declares, returns
+  the form of its solver's input for a case, handed each value already in
+  the engine's units with its origin and spelling it, run in femkit's own
+  process at prep, which femkit renders as text and checks; its `status`,
+  the solve stage's check, gives the one run-status record from the
+  engine's log and exit code — whether it finished and whether its solver
+  converged, its steps, residuals and norm, and what the engine used —
+  never reading a field's values; its `read`, the read stage's program,
+  gives the standard form from the engine's result files; with the
+  fixtures it declares, which the one generic test of every parser runs;
+- **finalizers** — M8: each applies a kind of customization
   ([`models.md`](models.md) § 9.1). An engine's environment definition
   also declares its plan (§ 4.8), its abilities — the forms of a value varying in space it writes among
   them — its extension points, its engine-only options, the artifact types
   a solve of it may write for each formulation, the units its input is
   written in, the default of each parameter no field states with why it
   holds, the entries every input of it states and those none states, its
+  **translation** of femkit's convention — `[inputs.conditions]` and
+  `[inputs.sources]`, for each kind it takes each parameter's keyword, the
+  sign femkit's value takes there and the unit the keyword takes, every
+  field written out and every row measured, a kind with no row one it
+  cannot take — its
   syntax table for a field's formula, how what it used is read — its own
-  reading of its input before its solve, or its log after — and the path of
-  its reader of a solve's log in `programs.toml` — not built yet (plan § 4,
-  T) ([`models.md`](models.md) § 6.1).
+  reading of its input before its solve, or its log after — and its
+  `parser`: the path of its parser in `programs.toml` and the environment
+  its read runs in ([`models.md`](models.md) §§ 6.1, 9.1). A formulation
+  states femkit's convention, the one its translation starts from: each
+  condition and source kind's `defines` — the quantity it fixes, the normal
+  it is taken along and the sign its value takes, written out
+  ([ADR 0027](../decisions/0027-the-translation.md) decision 24). Built in Elmer's: its
+  plan, its parser, the artifact types its solve writes, its units, its
+  defaults with their reasons, the entries every input states and none
+  states, and its translation; its abilities, extension points, syntax table and how what it
+  used is read not yet (plan § 4, T), its engine-only options with M8.
 
 ## 2. Schemas
 
@@ -166,12 +185,13 @@ file, the key path and the reason. It fails when:
   path or `femkit/engines/` does not hold, a stage kind's `environment` that
   is no environment's name, a slot of a kind stated nowhere, both stated
   and sourced, or naming a source its kind has not, a filler type whose rule
-  is not of the closed list or that maps no field of its declaration to a
-  slot a kind takes from it, a `programs.toml` entry stating none or more
+  is not of the closed list, whose `declarations` names no type of shipped
+  definition (§ 2.1), or that maps no field of its declaration to a
+  slot a kind takes from it, `stages.toml`'s `status` naming no artifact
+  type, a `programs.toml` entry stating none or more
   than one of `path`, `module` and `command`, a path outside
   `femkit/engines/` but `core/process.py`, two entries of one path, more than
-  one marked `every_run`, a kind's `job` no `[jobs]` declares, a job's
-  `resources` naming no table the study's schema declares, an input role
+  one marked `every_run`, a kind's `job` no `[jobs]` declares, an input role
   `through` a role its kind has not, an artifact type `artifacts.toml` does not
   declare, a place no `kinds.toml` declares, an agreement group with one
   member;
@@ -257,7 +277,10 @@ rules ([`projects.md`](projects.md) § 4); each stage kind against the layout,
 as its one reader reads it — the part kind it `brings` one the layout
 declares, the file its program runs a stage program of femkit's or one every
 such part holds — since the layout's model and reader are the projects
-domain's, above the catalogue; each template a project named by one
+domain's, above the catalogue; each job of `stages.toml`'s `[jobs]`, its
+`resources` a table the study's schema declares, and `stages.toml`'s
+`closing`, a registered operation whose request takes its values — the
+study's schema and the registry lying above the catalogue too; each template a project named by one
 step of the name rule; the page's declaration ([`web.md`](web.md) § 8.1);
 the theme, and the colour-blind preset by the same theme model, each key a
 colour the theme holds (not built yet, plan § 4, F).
@@ -635,22 +658,26 @@ stages, the translation of the structure into what runs, its best practice
 every engine; the plan declares the mesh and the solve:
 
 ```toml
-[plan.mesh]                            # how this engine realises the mesh
-geometry = [                           # its route for a mesh from the geometry, in order
+[plan.mesh.geometry]                   # its route for a mesh from the geometry
+blocks = [                             # in order, each a kind with its filler
   { kind = "mesh", filler = "gmsh" },          # Gmsh's meshing, in the environment the mesher provides
   { kind = "convert", filler = "elmergrid" },  # ElmerGrid's conversion, cut in place for the solve's ranks
 ]
-given = [                              # its route for a mesh the component's script writes
-  { kind = "mesh", filler = "given" },
-  { kind = "convert", filler = "elmergrid" },
-]
 
-[plan.mesh.recipe]                     # each recipe key: its status, the setting it becomes, its basis
+[plan.mesh.geometry.recipe]            # each recipe key on this route: its status, the setting it becomes
 size = { status = "exact", setting = "Gmsh's Mesh.MeshSizeMax" }
 growth = { status = "exact", setting = "a Threshold field over a Distance field from the group" }
 # …each key of the recipe's schema
 
-[plan.solve]                           # the solve, and any step merged into it
+[plan.mesh.given]                      # its route for a mesh the component's script writes
+blocks = [{ kind = "mesh", filler = "given" }, { kind = "convert", filler = "elmergrid" }]
+
+[plan.mesh.given.recipe]               # the script's mesh honours the check's keys alone
+size = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
+# …each key of the recipe's schema
+
+[plan.solve]                           # the solve: the kind that realises it, and any step merged into it
+kind = "solve"
 merges = []                            # e.g. ["mesh"]: its meshing inside the solve's own process
 ```
 
@@ -660,20 +687,28 @@ merges = []                            # e.g. ["mesh"]: its meshing inside the s
   empty route with the mesh in the solve's `merges` is a plan whose solve
   meshes in its own process — the mesh merged into the solve — and a route
   of two blocks a step split.
-- **The recipe's map** gives each key of the mesh recipe its status —
-  `exact`, `approximated` with the approximation in words and its basis, or
+- **The recipe's map**, one for each route — what one route honours,
+  another may not: the script's own mesh takes the check's tolerance and
+  quality alone — gives each key of the mesh recipe its status — `exact`,
+  `approximated` with the approximation in words and its basis, or
   `unsupported` — and the setting it becomes, in words; the match reads it
   as a line ([`models.md`](models.md) § 6.2), and the blocks' programs apply
-  the recipe in their tools' terms ([`geometry.md`](geometry.md) § 6).
+  the recipe in their tools' terms ([`geometry.md`](geometry.md) § 6). It is
+  the one statement of what a route honours: a mesher declares no keys it
+  honours of its own (its `honours`, which nothing read, withdrawn).
+- **The solve** is the kind `[plan.solve] kind` names — a kind `stages.toml`
+  declares, filled by the engine — so the conceptual step left to the plan
+  names its block as the mesh's route names its blocks; `merges` the steps
+  it takes into its own process.
 - **One function reads a plan**, `definitions/meshers.py`'s `plan`, for the
   graph, a stage's identity, folder writing and the `plan` filler rule
   ([`workflow.md`](workflow.md) §§ 2–5); a stage of a kind a plan composes
   holds the plan's SHA-256 in its identity. No code compares an engine's
   name.
-- Elmer's is above; NGSolve's — Netgen from the geometry's shapes, as a
-  meshing block or merged into its solve, and `given` then `readgmsh` for a
-  component's own mesh — is written with slice 2, once measured
-  ([`geometry.md`](geometry.md) § 8). Not built (plan § 4, T).
+- Elmer's is above, built; NGSolve's — Netgen from the geometry's shapes,
+  as a meshing block or merged into its solve, and `given` then `readgmsh`
+  for a component's own mesh — is written with slice 2, once measured
+  ([`geometry.md`](geometry.md) § 8): not built yet (plan § 4, T).
 
 ## 5. Checks
 

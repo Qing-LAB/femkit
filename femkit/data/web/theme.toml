@@ -141,6 +141,7 @@ block-failed = { light = "red-700", dark = "red-300" }
 group-project = { light = "indigo-600", dark = "indigo-400" }
 group-material = { light = "amber-700", dark = "amber-300" }
 group-study = { light = "violet-600", dark = "violet-400" }
+group-result = { light = "teal-700", dark = "teal-300" }
 group-case = { light = "fuchsia-700", dark = "fuchsia-300" }
 group-job = { light = "orange-700", dark = "orange-300" }
 group-env = { light = "emerald-700", dark = "emerald-300" }
@@ -160,6 +161,9 @@ section-results = { light = "lime-700", dark = "lime-300" }
 # each stage kind's colour, in the hue of the section its stage is made from
 stage-geometry = { light = "teal-700", dark = "teal-300" }
 stage-mesh = { light = "sky-700", dark = "sky-300" }
+stage-convert = { light = "sky-700", dark = "sky-300" }
+stage-solve = { light = "indigo-600", dark = "indigo-400" }
+stage-read = { light = "lime-700", dark = "lime-300" }
 stage-observe = { light = "lime-700", dark = "lime-300" }
 # what a wire carries, its colour and its slots' (web.md § 7.6)
 wire-project = { light = "slate-500", dark = "slate-400" }
@@ -173,6 +177,8 @@ wire-observables = { light = "lime-700", dark = "lime-300" }
 wire-study = { light = "indigo-600", dark = "indigo-400" }
 wire-geometry = { light = "cyan-700", dark = "cyan-300" }
 wire-mesh-file = { light = "blue-700", dark = "blue-300" }
+wire-solve = { light = "amber-700", dark = "amber-300" }
+wire-form = { light = "emerald-700", dark = "emerald-300" }
 # the colours a box's tag takes on the blocks it holds, in turn (web.md § 7.6)
 tag-1 = { light = "indigo-600", dark = "indigo-400" }
 tag-2 = { light = "teal-700", dark = "teal-300" }
@@ -228,6 +234,7 @@ primary = ["canvas", "surface", "surface-raised"]
 group-project = ["surface", "canvas"]
 group-material = ["surface", "canvas"]
 group-study = ["surface", "canvas"]
+group-result = ["surface", "canvas"]
 group-case = ["surface", "canvas"]
 group-job = ["surface", "canvas"]
 group-env = ["surface", "canvas"]
@@ -245,6 +252,9 @@ section-study = ["surface", "canvas"]
 section-results = ["surface", "canvas"]
 stage-geometry = ["surface", "canvas"]
 stage-mesh = ["surface", "canvas"]
+stage-convert = ["surface", "canvas"]
+stage-solve = ["surface", "canvas"]
+stage-read = ["surface", "canvas"]
 stage-observe = ["surface", "canvas"]
 wire-project = ["surface", "canvas"]
 wire-definition = ["surface", "canvas"]
@@ -257,6 +267,8 @@ wire-observables = ["surface", "canvas"]
 wire-study = ["surface", "canvas"]
 wire-geometry = ["surface", "canvas"]
 wire-mesh-file = ["surface", "canvas"]
+wire-solve = ["surface", "canvas"]
+wire-form = ["surface", "canvas"]
 tag-1 = ["surface", "canvas"]
 tag-2 = ["surface", "canvas"]
 tag-3 = ["surface", "canvas"]

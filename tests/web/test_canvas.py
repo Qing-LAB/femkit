@@ -23,7 +23,7 @@ from femkit.server import protocol
 
 #: The copied definition, and the cards whose inputs it feeds: the component's, and three rows of the
 #: observables part's.
-NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:benchmark"
+NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:layer_potentials"
 LOW, HIGH = f"{OBSERVABLES}:observables.potential_low", f"{OBSERVABLES}:observables.potential_high"
 
 
@@ -35,9 +35,9 @@ def free_port() -> int:
 
 @pytest.fixture
 def served(tmp_path):
-    """The two-material template as the project `slab`, and a server started on a free port serving
+    """The layered capacitor template as the project `slab`, and a server started on a free port serving
     it; its processes ended after the test."""
-    copy_template(tmp_path / "projects", "two_material", "slab")
+    copy_template(tmp_path / "projects", "layered_capacitor", "slab")
     port = free_port()
     outcome = apply("serve.start", port=port, tcp=True)
     assert outcome.ok(), outcome.text()
@@ -55,6 +55,11 @@ def browser(tmp_path, monkeypatch):
     — both beside the Python this tier runs on, never found on PATH (where the tier's tripwires stand)
     nor fetched: Selenium Manager is never asked, and kept offline were it asked. Its home, caches and
     profile lie in the test's own folder."""
+    # Written against a draft the person withdrew (Firefox and Selenium); the developer tools are
+    # Playwright and its Chromium, opt-in in the web environment, and this test is rewritten on them
+    # with F (plan § 4, F; ADR 0030) — until then it says so, rather than failing on a missing module.
+    pytest.skip("the developer tools are not built yet: this test is rewritten on Playwright with F "
+                "(plan § 4, F), then run after `femkit env install web --with-dev-tools`")
     from selenium import webdriver
     from selenium.webdriver.firefox.service import Service
     held = Path(sys.executable).parent

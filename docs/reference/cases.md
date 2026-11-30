@@ -166,16 +166,15 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 
 ## CaseRecipe
 
-`mesh/<name>.toml`: one mesh recipe, on named groups, and the mesher that makes its mesh (geometry.md § 6). As a case holds it (models.md § 5.3): every quantity exact, every other number its exact text, every field written.
+`mesh/<name>.toml`: one mesh recipe, the mesh's engine-neutral description on named groups, naming no mesher (geometry.md § 6). As a case holds it (models.md § 5.3): every quantity exact, every other number its exact text, every field written.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `mesher` | text | required | the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged (see geometry.md § 6). Refers by name to mesher |
 | `size` | [Exact](#exact) | required | the largest element size anywhere: a length above 0 |
 | `order` | `1` \| `2` | required | the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2` |
 | `tolerance` | [Exact](#exact) | required | how far each group's measure in the mesh may differ from its measure in the geometry, relative: a plain number, 0 or above |
 | `growth` | [Exact](#exact), optional | required | how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes` |
-| `quality` | [Exact](#exact), optional | required | the smallest quality an element may have, by Gmsh's signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused |
+| `quality` | [Exact](#exact), optional | required | the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused |
 | `sizes` | table of text → [Exact](#exact) | required | a finer size on and near named groups, keyed by the group: each a length above 0. Refers by name to its keys: group |
 
 ## CaseNumerics

@@ -75,11 +75,31 @@ class ParameterSpec(Model):
     description: str = Field(description="one plain sentence: what the value is")
 
 
+class Defines(Model):
+    """What a condition or source kind fixes, in femkit's convention — the one statement of it that
+    every engine's translation starts from (models.md § 9.1) — as its science document's section
+    explains it: the quantity, in that document's symbols; the normal it is taken along; and the
+    sign its parameter's value takes, the quantity being the sign times the value — zero for a
+    kind with no parameter."""
+
+    quantity: str = Field(description="the quantity it fixes, in its science document's symbols: `phi`, `n.D`, "
+                                      "`[n.D]` (its jump across a face), `rho`")
+    normal: Literal["outward", "across", "none"] = Field(description="the normal the quantity is taken along: "
+                                                                     "`outward`, out of the domain; `across`, "
+                                                                     "through a face between two domains; `none`, "
+                                                                     "for a quantity that is no flux")
+    sign: Literal[1, -1] = Field(description="the sign its parameter's value takes: the quantity is the sign times "
+                                             "the value, written out, `1` or `-1`")
+
+
 class KindSpec(Described):
-    """A condition or source kind: where it may stand, and its parameters."""
+    """A condition or source kind: where it may stand, what it fixes in femkit's convention, and
+    its parameters."""
     on: list[str] = Field(min_length=1, description="the places it may stand on, by their names in the one "
                                                     "vocabulary of places, `femkit/data/geometry/kinds.toml` "
                                                     "(geometry.md § 7)")
+    defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign",
+                             json_schema_extra={"doc": "models.md § 9.1"})
     parameters: dict[str, ParameterSpec] = Field(default_factory=dict, description="each parameter")
 
 
@@ -102,7 +122,7 @@ class Benchmark(Described):
                                                            "kinds it exercises")
     tolerance: Number = Field(description="the relative difference a run may show from each reference value, a "
                                           "plain number; its basis is in the science document's section")
-    reference: dict[str, Measure[Number]] = as_quantity("each observable of the observables part reading its "
+    reference: dict[str, Measure[Number]] = as_quantity("each observable of an observables part reading its "
                                                         "studies, by its name, and its exact value, with its unit",
                                                         "constant", min_length=1)
 

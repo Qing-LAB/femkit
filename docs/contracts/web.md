@@ -33,7 +33,7 @@ Python, and the page is built with its Node.js; the control environment holds
 neither. The routes and `serve` are built in token mode, and the page: its
 framework (§ 6), the Project workspace, Runs, the Operations forms and the
 documents; what is left of it is marked where it stands (plan § 4, G); TLS,
-sign-in, `--no-auth` and uploads are not built yet (M7's remainder), and
+sign-in and `--no-auth` are not built yet (M7's remainder), nor uploads (F), and
 these rules hold when they are. A basic test checks that every registered operation
 can be expressed this way (its request and result models produce a JSON
 schema). The reasons for the page's form are
@@ -47,10 +47,9 @@ schema). The reasons for the page's form are
 | `GET /api/page` | the page declaration (§ 8.1), loaded against the operations the server serves |
 | `POST /api/<name>` | a read-only operation: request JSON in, result JSON out |
 | `POST /api/<name>/plan` | a changing operation: request JSON in, plan JSON out |
-| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw, then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>"}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take; an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads |
+| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw, then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>"}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take; an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file, each the operation's own ([`api.md`](api.md) § 2.3): for an operation whose request declares a file, the apply's body is the file itself, streamed, its request and digest in the query — `project upload`; for one whose outcome is a file, the answer is the file, streamed as a download under the outcome's name — the plan the person saw already says what it holds; a failure before the first byte is answered as any refusal or defect, one after it cuts the download short, which the browser shows as failed — `project archive` (not built yet, plan § 4, F) |
 | `GET /api/events/<subject>/<time>` | the event log of the operation in `<state>/operations/<subject>/<time>/`, as a stream of its fold (`LogState`, [`core.md`](core.md) § 6) each time it changes, ending when the operation ends or is found interrupted: how a long apply's progress reaches the page; the address must keep its grammar (core.md §§ 5–6) and lie inside `<state>/operations/` |
 | `GET /api/health?nonce=<n>` | that the server is up, and an HMAC of the client's nonce keyed with the server's token, which proves the answer comes from this server without the client sending the token; the one `/api` route that needs no token (§ 5) |
-| `PUT /api/upload?project=<path>` | streams one file into that project's upload area and answers with its SHA-256 (§ 5) |
 | `GET /auth/start/<provider>`, `GET /auth/callback/<provider>`, `POST /auth/sign-out` | sign-in, with sign-in configured (§ 5) |
 | `GET /api/tail/<subject>/<time>/<step>` | the last lines of that step's log, for the running step's live line: a step the operation's event log names, its log inside the operation directory; the address checked as the event stream's (core.md § 6) |
 | `GET /api/docs` | every document the viewer shows: the repository's own Markdown files (below) |
@@ -86,9 +85,10 @@ pipeline, in a run folder, its contract checked before and after
   first and applied with its plan's digest (§ 9.1). How a decision reaches the
   study is settled at T's start (plan § 4, T), never by femkit writing the
   person's file. Where a node is drawn is no project data at all (§ 2.2). The
-  page holds no state the files do not. The one exception is an upload, which
-  writes only into a project's upload area, which nothing reads until an
-  operation names the file (§ 5).
+  page holds no state the files do not. An upload is a write the person asks
+  for: one file into a folder of the project they pick, its plan shown first,
+  a file there replaced only on their confirmation (§ 5;
+  [`projects.md`](projects.md) § 7).
 - **Code is a file.** A customization is a file of the person's under
   `custom/`, recorded by its hash in each preparation's manifest
   ([`models.md`](models.md) § 8.2); the page shows it and never runs code
@@ -143,8 +143,13 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **The top bar** chooses the project, the study and the machine its stages
-  are for. A study chosen wires each group through its pairing
+- **The top bar** opens with a breadcrumb — `Projects > <project> >
+  <workspace>`, the person's design
+  ([ADR 0031](../decisions/0031-managing-projects.md)) — whose first step
+  returns to the projects list from anywhere, its second to the project's
+  first workspace; its words are the declaration's (§ 8.1). It chooses the
+  project, the study, the machine its stages are for and, in Runs alone, the
+  engine that solves it. A study chosen wires each group through its pairing
   ([`models.md`](models.md) § 11.2); the Project workspace's canvas is the
   flowchart — the calculation's structure — and never shows an engine, a
   stage or a match line, which are the translation's, drawn in Runs for the
@@ -299,7 +304,28 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   readable minimum (`size.readable` over the smallest type, tokens): past it,
   the graph opens at that zoom on its content's top-left and the person pans.
   On a narrow screen the column becomes drawers.
-- **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 9),
+- **Runs** is the study's workflow graph ([`workflow.md`](workflow.md) § 9)
+  in the engine chosen in its header, beside the study (the person,
+  2026-11-29) — the context `engine` (§ 8.1), its choices the engines that
+  can solve the study chosen, as the study's own row of `study list` lists
+  them (`engines`, by the one rule `solvers`, [`models.md`](models.md)
+  § 5.1), one chosen without asking where only one can, and chosen again
+  when the study changes; until one is chosen, no stage is drawn — and for
+  the machine chosen beside them:
+
+  ```text
+  Runs   study [check ▾]   engine [elmer ▾]   machine [this machine ▾]
+  ┌──────────────────────────────────────────────────────────┐
+  │ [geometry]──▶[mesh ×3]──▶[convert ×3]                    │
+  │      └─────▶[solve ×3]──▶[read ×3]──▶[observe]           │
+  └──────────────────────────────────────────────────────────┘
+  ```
+
+  The stages drawn, and every action they offer — `study flow --engine`, its
+  `study prep`, each job's `job launch` — follow the engine chosen, which the
+  page takes for every request field that takes it, as it takes the study
+  (`context`, § 8.1); another engine chosen draws that engine's own stages
+  ([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)). It is
   drawn by the same graph element as the canvas: each case's stages and
   their typed wires, each colored by its block word (§ 7.6), each job a box around the
   stages it runs; selecting a stage shows its contract, its folder, its files
@@ -331,11 +357,13 @@ flowchart LR
 ```
 
 The Project workspace, Runs with prep's Preview and Prep, Operations,
-progress and the documents are built; the match overlay waits on
-abilities and the match report (T), and goes to the workflow view; Runs,
-past the geometries, on each engine's plan's meshing, conversion, solve,
-translate and observe stages, and no stage before an engine is chosen; each job's
-launch offered by its stages' states once the job before it finished (T).
+progress and the documents are built — Runs drawing, for the engine
+chosen, the stages its plan composes, Elmer's geometry, meshing,
+conversion, solve, read and observe stages, none before an engine is
+chosen, each job's launch offered by its stages' states once the job
+before it finished; the match overlay waits on abilities and the match
+report (T), and goes to the workflow view; the translate stages and
+NGSolve's plan are not built yet (T).
 
 ### 2.3 The document viewer
 
@@ -404,9 +432,12 @@ flowchart LR
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text; a stage has no text of its own.
 - **Preview and Prep** run `study prep` for the study and machine in view —
-  Preview its `--dry-run`, Prep the act — the engine that solves asked first,
-  the action's one fill, its choices the engines that can solve the study
-  (`solvers`, [`models.md`](models.md) § 5.1), which may be left unset; the
+  Preview its `--dry-run`, Prep the act — in Runs for the engine its
+  selector holds, which every stage's action carries too; from the Project
+  workspace's study, the engine that solves is asked first, the action's
+  one fill, its choices the engines that can solve the study (`solvers`,
+  [`models.md`](models.md) § 5.1), one of which is required, as `study
+  prep`'s `--engine` is; the
   workflow diagram then shows what it made
   ([`workflow.md`](workflow.md) § 7).
 - **Saving a part** shows its impact (§ 8.5) before it writes, marked on both
@@ -650,7 +681,7 @@ out.
   before any handler runs: a web page cannot reach the server by pointing a
   name of its own at `127.0.0.1`.
 - **Writes** — every method but `GET` and `HEAD` — must carry
-  `Content-Type: application/json` (an upload, its declared type), and, when
+  `Content-Type: application/json` (an upload's apply, its file's declared type), and, when
   the browser sends an `Origin`, one equal to the origin the `Host` names, its
   scheme that of the TLS listener or, behind a trusted proxy, its
   `X-Forwarded-Proto`; `Origin: null` is refused. No CORS headers are sent and no `OPTIONS` route
@@ -745,18 +776,31 @@ the machine it is forwarded to, and never with `web.trust_proxy` — and the
 server says when it starts that every account on this machine can then reach
 it.
 
-**Uploads.** A file reaches the server only through `PUT /api/upload`, whose
-`project` names a project under the projects root (`paths.projects`)
-— checked as a path inside it, opened without following links — and which streams the file,
-under its own size limit and the project's total quota (`web.upload_max_mb`),
-to a temporary file renamed to `<project>/.femkit/uploads/<sha256>`, and
-answers with the hash. While `paths.projects` or `web.upload_max_mb` is unset,
-uploads are refused, naming the key. How an uploaded file reaches the study
-as a customization is settled at M8's start (plan § 4, M8), never by femkit
-writing the person's file ([ADR 0015](../decisions/0015-the-persons-files.md)).
-Nothing uploaded runs except in a job the person reviewed
-([`models.md`](models.md) § 8.4). The page shows code as text inside JSON,
-never as a document of its own.
+**Uploads.** A file reaches the server only through `project upload`, an
+operation of the page alone whose request names the project, the folder of it
+the person picked, the file's name, its size and its SHA-256, and whose apply
+streams the file as its body (§ 1; [`api.md`](api.md) § 2.3), into a folder
+the person picks ([ADR 0031](../decisions/0031-managing-projects.md)). The
+page asks which folder, offering those the layout declares the person writes
+— a part's folder, `data/`, `custom/` — and shows the plan: the file, its
+size, its digest, the folder, and whether it would replace a file there,
+which it does only when the person confirms. The project is checked as a path
+inside the projects root (`paths.projects`) and the folder as one inside the
+project, each opened without following links; the file is streamed, under its
+own size limit and the project's total quota (`web.upload_max_mb`), to a
+temporary file beside its place, its size and SHA-256 held to the plan's, and
+renamed in whole ([`projects.md`](projects.md) § 7). While `paths.projects`
+or `web.upload_max_mb` is unset, uploads are refused, naming the key. Nothing
+uploaded runs except in a job the person reviewed
+([`models.md`](models.md) § 8.4), and nothing uploaded is read until a part
+names it. The page shows code as text inside JSON, never as a document of its
+own. Not built yet (plan § 4, F, in token mode; sign-in and TLS stay M7's
+remainder).
+
+**A download** is the outcome of `project archive` (§ 1): the zip streamed
+to the browser as it is written, never held whole, the project checked as a
+path inside the projects root and each file opened without following links
+([`projects.md`](projects.md) § 7). Not built yet (plan § 4, F).
 
 ## 6. The page's framework
 
@@ -1029,10 +1073,19 @@ shows on both with no code of its own on either.
   environments, settings, the server, the page, definitions, femkit's own —
   the page separating them visually (§ 10.2), never a list of operations
   written in page code;
-- **the context** — project, study, and the machine a study's
+- **the context** — project, study, the engine a study's stages are for,
+  `engine` — the Runs workspace's, since `study flow` names its engine,
+  required (`models.requests.engine`, [`models.md`](models.md) § 11.1),
+  its choices the engines that can solve the study chosen, by the one rule
+  `solvers` — and the machine a study's
   stages are for, `target`, its choices `job machines`' — each with the
-  operation that
-  lists its choices, and what it depends on, and, where the request field has
+  operation that lists its choices (`choices`, the field of its result
+  holding them, `rows`), or, for a context whose choices follow another's
+  choice, the context it is `within`: its choices then the list the row
+  chosen there holds under `rows` — `engine` within `study`, its choices the
+  `engines` of the study's own row of `study list` — a context it depends on,
+  whose own operation lists its choices, each checked at load; what it
+  depends on, a change of it clearing the choice; and, where the request field has
   a default, the word its empty choice shows (`unset`: `target`, "this
   machine"); a request field that takes one carries the `context` annotation
   ([`core.md`](core.md) § 2), so a form opened in the Operations view starts
@@ -1044,7 +1097,16 @@ shows on both with no code of its own on either.
   it offers as cards — the rows of the operation that lists a context's
   choices (`cards`, `project`), each its `detail` (its studies), opening it on
   a click — and a card for each declared value of the field that starts a new
-  one (`starts`, `project new`'s `source`), each checked at load;
+  one (`starts`, `project new`'s `source`), each checked at load; and each
+  card's actions (`actions`): the operations offered on a project — its copy,
+  `project new` with the card's project as `source` and its name asked; its
+  rename; its move to the trash; its archive, with or without its runs — and
+  on a demo its state's next step, each an operation of the registry,
+  checked at load, never named in the page's code (not built yet, plan § 4,
+  F);
+- **the breadcrumb** (`breadcrumb`): its first step's word, `Projects`, and
+  the separator, each a word of the declaration (not built yet, plan § 4,
+  F);
 - **the kinds' icons**, one for each part kind, object type and stage kind,
   keyed by the node's `family` and `kind` (§ 7.6) — an icon tells a kind,
   never a color;
@@ -1169,7 +1231,13 @@ template changed — or changed by the person, each with its state's next step
 as its action, `project demos` or `project demos <template>`, its plan shown
 first
 ([`projects.md`](projects.md) § 7): shown as demos, how they look the
-person's, mocked up before it is built. Not built yet (plan § 4, F).
+person's, mocked up before it is built. Each card carries the actions the
+declaration's landing gives it (§ 8.1) — copy, rename, move to the trash,
+download as a zip — each shown as its plan first and applied on the
+person's press, as every changing action is (§ 9.1); a demo's card offers
+neither rename nor removal but its own next step. A project's archive comes
+as the browser's download once its plan is applied. Not built yet (plan
+§ 4, F).
 
 ### 8.7 Schemas for the page
 
@@ -1275,7 +1343,7 @@ adding a workspace is its entry in the declaration alone.
 
 ### 9.4 Shell
 
-The banner, the workspaces from the declaration, the scheme switch, the token
+The banner, the breadcrumb (§ 2.2), the workspaces from the declaration, the scheme switch, the token
 gate — its words, icon and mark from the generated bundle, before any token
 (§ 8.1) — the flows' dialogs, the notifications, and the drawers on a narrow
 screen. The context's choosers are elements (`Context`), imported downward.
@@ -1416,7 +1484,8 @@ everything the theme holds — with no rebuild of the page
   declaration's. The page names only its own controls, from the declaration.
 - Every action has a key path; the shortcuts are the declaration's.
 - A refusal names the field or the line it is about, and the form shows it there.
-- A project is chosen from those under the projects root, or created there.
+- A project is chosen from those under the projects root, or created there;
+  the breadcrumb's first step returns to them from anywhere (§ 2.2).
 
 ## 12. Tests
 

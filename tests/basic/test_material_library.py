@@ -35,8 +35,9 @@ def shipped_names() -> list[str]:
 
 def prepped_cases(project: Path) -> list[dict]:
     """The Laplace study prepped, and every case it makes now, as its file holds it."""
-    outcome = kit.apply("study.prep", project=project.name, study="check")
-    return [json.loads((project / "cases" / "check" / i / "case.json").read_text()) for i in outcome.added + outcome.kept]
+    outcome = kit.apply("study.prep", engine="elmer", project=project.name, study="potential_distribution")
+    return [json.loads((project / "cases" / "potential_distribution" / i / "case.json").read_text())
+            for i in outcome.added + outcome.kept]
 
 
 def permittivity(project: Path) -> set[str]:
@@ -142,12 +143,12 @@ def test_a_library_material_a_project_names_is_checked_and_its_findings_name_its
     assert {p.part: (p.file, p.state) for p in checked.parts}["material:GLOBAL/vacuum"] == (str(root / VACUUM),
                                                                                               "errors")
     with kit.refused(Refused, "has-findings", "material:GLOBAL/vacuum"):
-        kit.apply("study.prep", project="laplace_square", study="check")
+        kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     (root / VACUUM).write_text("schema = \n")
     assert [(i.code, i.subject, i.file) for i in kit.run("project.check", project="laplace_square").issues
             if i.severity != "info"] == [("unloadable", "material:GLOBAL/vacuum", str(root / VACUUM))]
     with kit.refused(UsageError, "unloadable", "material:GLOBAL/vacuum"):
-        kit.apply("study.prep", project="laplace_square", study="check")
+        kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert not (laplace / "cases").exists()
 
 
@@ -239,13 +240,13 @@ def test_case_list_shows_each_bodys_material_where_it_is_found_now_its_dataset_a
     content")."""
     library = laplace.parent / LIBRARY
     shutil.rmtree(laplace / "materials" / "vacuum")                         # `vacuum` is the library's now
-    first = sorted(kit.apply("study.prep", project="laplace_square", study="check").added)
+    first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     source = tomllib.loads((library / "vacuum" / "material.toml").read_text())[
         "properties"]["relative_permittivity"]["definition"]["source"]
 
     def listed():
         result = kit.run("case.list", project="laplace_square")
-        study = next(s for s in result.studies if s.name == "check")
+        study = next(s for s in result.studies if s.name == "potential_distribution")
         return result, {c.id: (c.made, {(m.group, m.material, m.found, m.property, m.dataset, m.source)
                                         for m in c.materials}) for c in study.written}
 
@@ -257,12 +258,12 @@ def test_case_list_shows_each_bodys_material_where_it_is_found_now_its_dataset_a
                and all(c["label"] for c in t["columns"]) and len(t["rows"]) == len(first) for t in tables)
     kit.rewrite(library / "vacuum" / "material.toml", 'value = 1', 'value = 2')
     assert {i: made for i, (made, _) in listed()[1].items()} == {i: False for i in first}
-    again = kit.apply("study.prep", project="laplace_square", study="check")
+    again = kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert len(again.added) == len(first) and again.kept == [] and set(again.added).isdisjoint(first)
     assert {i: made for i, (made, _) in listed()[1].items()} == {**{i: False for i in first},
                                                                   **{i: True for i in again.added}}
     shutil.copytree(library / "vacuum", laplace / "materials" / "vacuum")
-    kept = kit.apply("study.prep", project="laplace_square", study="check")
+    kept = kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert kept.added == [] and sorted(kept.kept) == sorted(again.added)
     assert {found for _, rows in listed()[1].values() for _, _, found, *_ in rows} == {"vacuum"}
 
@@ -275,11 +276,11 @@ def test_case_list_finds_a_library_material_the_project_no_longer_names(laplace)
     root = laplace.parent
     shutil.rmtree(laplace / "materials" / "vacuum")
     kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
-    first = sorted(kit.apply("study.prep", project="laplace_square", study="check").added)
+    first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     (laplace / "materials" / "other").mkdir()
     shutil.copy(root / VACUUM, laplace / "materials" / "other" / "material.toml")
     kit.rewrite(laplace / COMPONENT, 'material = "GLOBAL/vacuum"', 'material = "other"')
-    study = next(s for s in kit.run("case.list", project="laplace_square").studies if s.name == "check")
+    study = next(s for s in kit.run("case.list", project="laplace_square").studies if s.name == "potential_distribution")
     assert {c.id: (c.made, [(m.material, m.found, m.changed) for m in c.materials]) for c in study.written} == {
         i: (False, [("vacuum", "GLOBAL/vacuum", [])]) for i in first}
 
@@ -290,9 +291,9 @@ def test_one_library_material_written_either_way_is_one_case_held_by_its_name_in
     in its library (materials.md § 6: "each material by its name in its library, never `GLOBAL/`,
     so one material written either way is one case")."""
     shutil.rmtree(laplace / "materials" / "vacuum")                         # `vacuum` is the library's now
-    first = sorted(kit.apply("study.prep", project="laplace_square", study="check").added)
+    first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
-    again = kit.apply("study.prep", project="laplace_square", study="check")
+    again = kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     assert again.added == [] and sorted(again.kept) == first
     assert {d["component"]["assign"]["domain"]["material"] for d in prepped_cases(laplace)} == {"vacuum"}
 
@@ -307,12 +308,12 @@ def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it
     list` flags each case whose data differs from what its materials now hold, naming the body,
     the material and dataset, and what differs"; "each step of the plan of `study prep` that writes
     a case because its materials' data changed names the case it renews")."""
-    first = sorted(kit.apply("study.prep", project="laplace_square", study="check").added)
+    first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     kit.rewrite(laplace / "materials" / "vacuum" / "material.toml", 'value = 1', 'value = 1.0006')
 
     def listed():
         result = kit.run("case.list", project="laplace_square")
-        study = next(s for s in result.studies if s.name == "check")
+        study = next(s for s in result.studies if s.name == "potential_distribution")
         rows = [r for b in result.model_dump(mode="json")["report"]["blocks"]
                 if b["kind"] == "table" and "changed" in {c["key"] for c in b["columns"]} for r in b["rows"]]
         return ({c.id: (c.made, [(m.group, m.material, m.dataset, [(d.key, d.case, d.now) for d in m.changed])
@@ -322,7 +323,7 @@ def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it
     cases, shown = listed()
     assert cases == {i: (False, [("domain", "vacuum", "definition", [("value", "1", "1.0006")])]) for i in first}
     assert shown == {i[:12]: True for i in first}
-    op, plan, c = kit.planned("study.prep", project="laplace_square", study="check")
+    op, plan, c = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
     written = [s for s in plan.steps if s.id.startswith("cases:")]
     assert sorted(s.describe.split(" — in place of ")[1][:12] for s in written) == sorted(i[:12] for i in first)
     second = op.apply(plan, c).added
@@ -331,8 +332,8 @@ def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it
     assert {i: changed for i, (_, [(*_, changed)]) in cases.items()} == {
         **{i: [("value", "1", "1.0006")] for i in first}, **{i: [] for i in second}}
     assert shown == {**{i[:12]: True for i in first}, **{i[:12]: False for i in second}}
-    assert not [s for s in kit.planned("study.prep", project="laplace_square", study="check")[1].steps
-                if "in place of" in s.describe]
+    steps = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")[1].steps
+    assert not [s for s in steps if "in place of" in s.describe]
 
 
 def test_project_check_shows_a_library_materials_file_from_home_as_femkit_shows_a_path(laplace, monkeypatch):

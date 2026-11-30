@@ -78,7 +78,7 @@ class EnvInstall:
 | `result` | a `Result` subclass (§ 2.3) |
 | its effect | read from its verb, never stated again — `reads`: one function `(req, ctx) -> result`, which writes nothing but what any reader of a run writes through the run door — a job's word, and an ended job's address removed ([`core.md`](core.md) § 5; [`jobs.md`](jobs.md) §§ 5.1, 5.4); `changes` or `removes`: a class with `plan` and `apply` (§ 3) |
 | `subject` | for a changing operation: the lock subjects it holds while applying (core.md § 5), from the request; or `"plan"` when they depend on what the plan observes — the plan names them (`serve start`: a login node listens on a socket unless asked otherwise, [`web.md`](web.md) § 4) |
-| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4). The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (not built yet, plan § 4, G) |
+| `surfaces` | where it is offered: the command line and the page, by default; or the command line alone, for an operation that would stop or hold the server the page talks to — `serve start`, `foreground`, `restart`, `stop` — a next step naming one drawn on the page as its command line to copy; or the page alone, for an operation whose request is a text a person typed in the page — `project save` ([`projects.md`](projects.md) § 7), whose command-line form would be an option carrying a file's content (§ 4) — or a file the person sends from the page, `project upload`, where on the command line the person copies a file into the project themselves. The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes and the page declaration's check. A next step naming an operation of the page alone is written by the command line as where it is in the page, never as a command (not built yet, plan § 4, G) |
 | docstring | the command's help and the route's description |
 
 The name is unique: a second `Verb` of one name with another request is
@@ -108,6 +108,18 @@ class Outcome(Result):                    # the result of apply
   program reads is `model_dump(mode="json")`, nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`; the exit code follows it (§ 4.3).
+- **A file in, a file out — one shape each, every surface serving it.** A
+  request field declared a file (`json_schema_extra={"file": true}`) takes a
+  file's bytes, which the page streams as the apply's body
+  ([`web.md`](web.md) § 1) — `project upload`, whose request also says its
+  name, size and SHA-256, so its plan is made before the bytes are sent. An
+  outcome that is a file (`FileOutcome`: its name, its size and the stream
+  of its bytes, beside the outcome's report) is delivered by each surface its
+  way — the command line writes it where the request's `to` names, never
+  over a file already there; the page sends it as a download — both
+  streamed, never held whole in memory: `project archive`. No route of its
+  own serves either: each is an operation, planned and applied as any
+  ([`projects.md`](projects.md) § 7; not built yet, plan § 4, F).
 
 ### 2.4 Context
 
@@ -291,8 +303,8 @@ a value of the calculation, which every engine solves the same
 decision 1) — one request field, `models.requests.engine`, taken by every
 command that names who solves, as every command naming a machine record
 takes `jobs.requests.target`, each command declaring with that field
-whether it is required or its absence means no engine is chosen
-([`models.md`](models.md) § 11.1;
+whether it is required or two of it — no command reading its absence as no
+engine chosen ([`models.md`](models.md) § 11.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 14).
 
 ### 4.1 From request fields to options
@@ -450,19 +462,22 @@ lower layer what lies above it, so no lower layer imports a package above it:
   a refusal is built (`schema.choices`), each giver taking the context it is
   asked under, so its names are that context's definitions'
   ([`definitions.md`](definitions.md) § 2.2; not built yet, plan § 4, F): the `importers`, the
-  `environments`, the `templates`, the `meshers` and the `engines`, each by
+  `environments`, the `templates` and the `engines`, each by
   the catalogue's loader;
 - it hands the envs domain what gives the packages the projects under the
   projects root declare — the `packages` of the one module of `PARTS` that
   registers it, two or none a defect — by `envs.state.provide`
   ([`definitions.md`](definitions.md) § 4.7);
-- it hands the jobs domain each maker's next steps — the one function of
-  the operation that writes launch folders, `study prep`'s and `formulation
-  verify`'s, each registered by its domain — by `jobs.makers.provide`,
-  keyed by the operation a launch folder's `maker.json` names, so `job
-  launch`, `job status` and a `done` launch folder end with them and the
-  jobs domain imports no maker ([`jobs.md`](jobs.md) § 1.1; not built,
-  plan § 4, T);
+- it hands the jobs domain each maker's next steps — each module of
+  `DOMAINS` whose operation writes launch folders lists its makers in
+  `MAKERS`, each a `jobs.makers.Maker`, the operation a launch folder's
+  `maker.json` names and its one function of next steps: `study prep`'s,
+  the workflow's, and, with T, `formulation verify`'s, the results
+  domain's — by `jobs.makers.provide`, keyed by that operation, so `job
+  launch`, `job status` and a `done` launch folder end with them, a
+  maker's refusal said, never taken for no steps, and the jobs domain
+  imports no maker and no module writes a global of its own at import
+  ([`jobs.md`](jobs.md) § 1.1);
 - it hands the server what it loads before it starts (`femkit/server/startup.py`)
   — the project layout, then the page's declaration against the operations it
   collected

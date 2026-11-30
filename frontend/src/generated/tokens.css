@@ -49,6 +49,7 @@
   --color-group-project: #4f4ee5;
   --color-group-material: #b45309;
   --color-group-study: #7c3aed;
+  --color-group-result: #0f766e;
   --color-group-case: #a21caf;
   --color-group-job: #c2410c;
   --color-group-env: #047857;
@@ -65,6 +66,9 @@
   --color-section-results: #4d7c0f;
   --color-stage-geometry: #0f766e;
   --color-stage-mesh: #0369a1;
+  --color-stage-convert: #0369a1;
+  --color-stage-solve: #4f4ee5;
+  --color-stage-read: #4d7c0f;
   --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
@@ -77,6 +81,8 @@
   --color-wire-study: #4f4ee5;
   --color-wire-geometry: #0e7490;
   --color-wire-mesh-file: #1d4ed8;
+  --color-wire-solve: #b45309;
+  --color-wire-form: #047857;
   --color-tag-1: #4f4ee5;
   --color-tag-2: #0f766e;
   --color-tag-3: #a21caf;
@@ -238,6 +244,7 @@
   --color-group-project: #4f4ee5;
   --color-group-material: #b45309;
   --color-group-study: #7c3aed;
+  --color-group-result: #0f766e;
   --color-group-case: #a21caf;
   --color-group-job: #c2410c;
   --color-group-env: #047857;
@@ -254,6 +261,9 @@
   --color-section-results: #4d7c0f;
   --color-stage-geometry: #0f766e;
   --color-stage-mesh: #0369a1;
+  --color-stage-convert: #0369a1;
+  --color-stage-solve: #4f4ee5;
+  --color-stage-read: #4d7c0f;
   --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
@@ -266,6 +276,8 @@
   --color-wire-study: #4f4ee5;
   --color-wire-geometry: #0e7490;
   --color-wire-mesh-file: #1d4ed8;
+  --color-wire-solve: #b45309;
+  --color-wire-form: #047857;
   --color-tag-1: #4f4ee5;
   --color-tag-2: #0f766e;
   --color-tag-3: #a21caf;
@@ -327,6 +339,7 @@
     --color-group-project: #8590f8;
     --color-group-material: #fcd34d;
     --color-group-study: #a78bfa;
+    --color-group-result: #5eead4;
     --color-group-case: #f0abfc;
     --color-group-job: #fdba74;
     --color-group-env: #6ee7b7;
@@ -343,6 +356,9 @@
     --color-section-results: #bef264;
     --color-stage-geometry: #5eead4;
     --color-stage-mesh: #7dd3fc;
+    --color-stage-convert: #7dd3fc;
+    --color-stage-solve: #8590f8;
+    --color-stage-read: #bef264;
     --color-stage-observe: #bef264;
     --color-wire-project: #8f9bb0;
     --color-wire-definition: #c7d0dd;
@@ -355,6 +371,8 @@
     --color-wire-study: #8590f8;
     --color-wire-geometry: #67e8f9;
     --color-wire-mesh-file: #93c5fd;
+    --color-wire-solve: #fcd34d;
+    --color-wire-form: #6ee7b7;
     --color-tag-1: #8590f8;
     --color-tag-2: #5eead4;
     --color-tag-3: #f0abfc;
@@ -416,6 +434,7 @@
   --color-group-project: #8590f8;
   --color-group-material: #fcd34d;
   --color-group-study: #a78bfa;
+  --color-group-result: #5eead4;
   --color-group-case: #f0abfc;
   --color-group-job: #fdba74;
   --color-group-env: #6ee7b7;
@@ -432,6 +451,9 @@
   --color-section-results: #bef264;
   --color-stage-geometry: #5eead4;
   --color-stage-mesh: #7dd3fc;
+  --color-stage-convert: #7dd3fc;
+  --color-stage-solve: #8590f8;
+  --color-stage-read: #bef264;
   --color-stage-observe: #bef264;
   --color-wire-project: #8f9bb0;
   --color-wire-definition: #c7d0dd;
@@ -444,6 +466,8 @@
   --color-wire-study: #8590f8;
   --color-wire-geometry: #67e8f9;
   --color-wire-mesh-file: #93c5fd;
+  --color-wire-solve: #fcd34d;
+  --color-wire-form: #6ee7b7;
   --color-tag-1: #8590f8;
   --color-tag-2: #5eead4;
   --color-tag-3: #f0abfc;
@@ -472,6 +496,7 @@
 [data-group="project"] { --group: var(--color-group-project); }
 [data-group="material"] { --group: var(--color-group-material); }
 [data-group="study"] { --group: var(--color-group-study); }
+[data-group="result"] { --group: var(--color-group-result); }
 [data-group="case"] { --group: var(--color-group-case); }
 [data-group="job"] { --group: var(--color-group-job); }
 [data-group="env"] { --group: var(--color-group-env); }
@@ -495,6 +520,9 @@
 [data-section="Results"] { --section: var(--color-section-results); }
 [data-stage="geometry"] { --stage: var(--color-stage-geometry); }
 [data-stage="mesh"] { --stage: var(--color-stage-mesh); }
+[data-stage="convert"] { --stage: var(--color-stage-convert); }
+[data-stage="solve"] { --stage: var(--color-stage-solve); }
+[data-stage="read"] { --stage: var(--color-stage-read); }
 [data-stage="observe"] { --stage: var(--color-stage-observe); }
 [data-wire="project"] { --wire: var(--color-wire-project); }
 [data-wire="material"] { --wire: var(--color-wire-material); }
@@ -510,6 +538,12 @@
 [data-wire="geometry/groups"] { --wire: var(--color-wire-geometry); }
 [data-wire="mesh/msh-2.2"] { --wire: var(--color-wire-mesh-file); }
 [data-wire="mesh/regions"] { --wire: var(--color-wire-mesh-file); }
+[data-wire="mesh/elmer"] { --wire: var(--color-wire-mesh-file); }
+[data-wire="mesh/report"] { --wire: var(--color-wire-mesh-file); }
+[data-wire="solve/elmer-vtu"] { --wire: var(--color-wire-solve); }
+[data-wire="solve/status"] { --wire: var(--color-wire-solve); }
+[data-wire="form/nodes"] { --wire: var(--color-wire-form); }
+[data-wire="observe/values"] { --wire: var(--color-wire-observables); }
 [data-tag="0"] { --tag: var(--color-tag-1); }
 [data-tag="1"] { --tag: var(--color-tag-2); }
 [data-tag="2"] { --tag: var(--color-tag-3); }

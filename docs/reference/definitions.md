@@ -36,6 +36,9 @@
 | `builds` | list of [Build](#build) | empty | CMake builds; each installs after the builds its `after` names |
 | `checks` | list of [Check](#check) | empty | the checks that prove an install |
 | `agreements` | table of text → [Agreement](#agreement) | empty | agreement group -&gt; what must agree |
+| `plan` | [Plan](#plan), optional | — | an engine's plan: how its routes realise the mesh and the kind that realises its solve (see definitions.md § 4.8) |
+| `parser` | [Parser](#parser), optional | — | an engine's parser: its path and where its read runs (see models.md § 9.1) |
+| `inputs` | [Inputs](#inputs), optional | — | how an engine's input is written: its units, its defaults, what every input states and none states, and what a solve may write (see models.md § 6.1) |
 
 ## Toolchain
 
@@ -141,6 +144,99 @@ Checks that must give the same quantity (definitions.md § 5.2).
 | `quantity` | text | required | the quantity compared |
 | `rtol` | number | required | relative tolerance, element-wise for a list; finite |
 
+## Plan
+
+An engine's plan (definitions.md § 4.8): its routes for the mesh, and its solve.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `mesh` | [Routes](#routes) | required | how this engine realises the mesh |
+| `solve` | [Solving](#solving) | required | the solve, and any step merged into it |
+
+## Routes
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `geometry` | [Route](#route) | required | the route for a mesh from the geometry |
+| `given` | [Route](#route) | required | the route for a mesh the component's script writes |
+
+## Route
+
+A route for the mesh: its blocks in order, and its recipe map.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `blocks` | list of [PlannedBlock](#plannedblock) | required | the blocks that realise the mesh, in order; none where the solve merges the meshing into its own process |
+| `recipe` | table of text → [Status](#status) | required | each key of the mesh recipe, with its status and the setting it becomes on this route |
+
+## PlannedBlock
+
+One block of a route: a kind with its filler.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `kind` | text | required | the stage kind, one `stages.toml` declares the plan composes |
+| `filler` | text | required | its filler, by its declaration's name |
+
+## Status
+
+A recipe key's status on a route (definitions.md § 4.8): how exactly the route honours it.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `status` | `exact` \| `approximated` \| `unsupported` | required | how the route honours the key: one of `exact`, `approximated`, `unsupported` |
+| `setting` | text | required | the setting it becomes, in words |
+| `basis` | text, optional | — | for an approximated key, the approximation's basis |
+
+## Solving
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `kind` | text | required | the stage kind that realises the solve, one `stages.toml` declares |
+| `merges` | list of text | empty | the conceptual steps it merges into its own process |
+
+## Parser
+
+An engine's parser (models.md § 9.1): its path in `programs.toml`, and the environment its read runs in.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `path` | text | required | its path from femkit/engines/, an entry of `programs.toml` |
+| `read` | text | required | the environment its read runs in, by name: where what it reads the engine's results with is provided |
+
+## Inputs
+
+How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the parameters no field states, the lines every input states and the keywords none states, the artifact types a solve of each formulation may write, and how each condition and source kind it takes reaches its input from femkit's convention.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `units` | table of text → text | required | each base dimension's unit its input is written in |
+| `conditions` | table of text → table of text → [Translation](#translation) | empty | each condition kind it takes, by its name: each parameter's keyword, sign and unit, from femkit's convention (the formulation's `defines`); none for a kind with no parameter, whose section names its group alone — a kind with no row is one it cannot take, refused at prep by name (see models.md § 9.1) |
+| `sources` | table of text → table of text → [Translation](#translation) | empty | each source kind it takes, by its name: each parameter's keyword, sign and unit — a kind with no row refused at prep by name (see models.md § 9.1) |
+| `defaults` | table of text → [Default](#default) | empty | each parameter no field states, by its handle, with its default and why |
+| `states` | list of text | empty | what every input of it states: each handed value an entry spells, by its handle — `mesh`, `default:&lt;name&gt;` — its line rendered from the value femkit hands |
+| `forbids` | list of text | empty | the keywords no input of it states |
+| `writes` | table of text → list of text | empty | for each formulation, the artifact types a solve of it may write |
+
+## Translation
+
+How one parameter of a condition or source kind, in femkit's convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the sign its value takes there, and the unit the keyword takes — each written out, none assumed.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `keyword` | text | required | the engine's keyword that holds it |
+| `sign` | `1` \| `-1` | required | the sign femkit's value takes in the keyword: `1`, as femkit states it, or `-1`, negated — written out: one of `1`, `-1` |
+| `unit` | text | required | the unit the keyword takes, which femkit converts the value into |
+
+## Default
+
+A parameter no field states, with the default the engine's definition declares and why.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `value` | integer or number or boolean or text | required | its value, in the engine's units |
+| `why` | text | required | why it holds, in words |
+
 ## ManagerKind
 
 `femkit/data/managers/<kind>.toml` — how to drive one package manager (definitions.md § 6). The kind's name is the file stem, and is the manager executable's name.
@@ -244,6 +340,9 @@ One femkit program that runs inside an environment (envs.md § 4.4).
 | key | type | default | meaning |
 |---|---|---|---|
 | `describe` | text | required | what it does, as a person reads it |
+| `modules` | list of text | empty | for a program a stage's job runs, the modules it runs with beyond those every such program has, each by its path |
+| `beside` | boolean | `false` | a module every program a stage's job runs has, copied with each |
+| `every_run` | boolean | `false` | the monitor: copied beside every run, outside every stage's identity, named by no kind, filler or request |
 | `environment` | text, optional | — | the environment it runs in, by name; none: the one the operation that runs it acts on — an install's, a validate's, the probe's control environment |
 | `module` | text, optional | — | femkit's own Python program: a module of the checkout, run on the environment's `python` with `-P` and the checkout alone as its import path (envs.md § 7) |
 | `command` | list of text, optional | — | a tool's command, its arguments after it given where it runs |
@@ -344,14 +443,25 @@ A material property the formulation reads, named by its key from the property li
 
 ## KindSpec
 
-A condition or source kind: where it may stand, and its parameters.
+A condition or source kind: where it may stand, what it fixes in femkit's convention, and its parameters.
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `description` | text | required | one plain sentence: what it is or states |
 | `section` | text | required | the science document's section that defines it, as its link anchor (`3-conditions-on-an-outer-boundary`) |
 | `on` | list of text | required | the places it may stand on, by their names in the one vocabulary of places, `femkit/data/geometry/kinds.toml` (geometry.md § 7) |
+| `defines` | [Defines](#defines) | required | what it fixes in femkit's convention: the quantity, the normal, the sign (see models.md § 9.1) |
 | `parameters` | table of text → [ParameterSpec](#parameterspec) | empty | each parameter |
+
+## Defines
+
+What a condition or source kind fixes, in femkit's convention — the one statement of it that every engine's translation starts from (models.md § 9.1) — as its science document's section explains it: the quantity, in that document's symbols; the normal it is taken along; and the sign its parameter's value takes, the quantity being the sign times the value — zero for a kind with no parameter.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `quantity` | text | required | the quantity it fixes, in its science document's symbols: `phi`, `n.D`, `[n.D]` (its jump across a face), `rho` |
+| `normal` | `outward` \| `across` \| `none` | required | the normal the quantity is taken along: `outward`, out of the domain; `across`, through a face between two domains; `none`, for a quantity that is no flux: one of `outward`, `across`, `none` |
+| `sign` | `1` \| `-1` | required | the sign its parameter's value takes: the quantity is the sign times the value, written out, `1` or `-1`: one of `1`, `-1` |
 
 ## ParameterSpec
 
@@ -383,7 +493,7 @@ A problem with a known answer (models.md § 4, § 6.3): a project of its own, an
 | `project` | text | required | its project: one of femkit's project templates, by its bare name, a folder of `femkit/data/templates/` (projects.md § 7) |
 | `exercises` | list of text | required | the formulation's condition, source and property kinds it exercises |
 | `tolerance` | integer or number | required | the relative difference a run may show from each reference value, a plain number; its basis is in the science document's section |
-| `reference` | table of text → [Measure](#measure) | required | each observable of the observables part reading its studies, by its name, and its exact value, with its unit. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
+| `reference` | table of text → [Measure](#measure) | required | each observable of an observables part reading its studies, by its name, and its exact value, with its unit. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
 
 ## Artifact
 
@@ -391,9 +501,11 @@ One artifact type (workflow.md § 2.2): what flows between stages.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `file` | text | required | its file's name in the run of the stage that writes it |
+| `file` | text | required | its file's path in the run of the stage that writes it |
 | `format` | text | required | its format, in words |
+| `folder` | boolean | `false` | whether its file is a folder, recorded file by file and shared so; an input of it is of shape `many` (see workflow.md § 2.2) |
 | `opened` | [Opened](#opened), optional | — | how femkit opens it; none for a document femkit reads, or one whose opening is not measured yet |
+| `form` | [Form](#form), optional | — | for a standard form, what the one check of a standard form holds it to (see workflow.md § 2.4) |
 
 ## Opened
 
@@ -404,69 +516,131 @@ How an artifact is opened: the environment its command runs in, and the command.
 | `environment` | text | required | the environment the command runs in, by name |
 | `command` | list of text | required | the command, `{file}` the artifact's file. Placeholders: `{file}` |
 
-## Stages
+## Form
 
-`stages.toml`: each stage kind by its name — the name its folders are formed by (projects.md § 2) — the name of the sequence a study's meshing job is, beside the batches each kind names (workflow.md § 7), and the file a stage's folder keeps what it is made from in (§ 4). Its validation context may hold `environments`, `artifacts` (the artifact types' names), `programs` (femkit's stage programs, by their files' names), `documents` (the kinds of document a stage may be handed) and `parts` (each part kind of the project layout with the files every part of it holds by a fixed name): given, what each kind names is one of them.
+What the one check of a standard form holds a dataset to (workflow.md § 2.4).
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `sequence` | text | required | the name of the sequence `study prep` writes for a study — of the batches each kind's `batch` names — before `-&lt;study&gt;-NNN` (see workflow.md § 7) |
+| `over` | text | required | the dimension each field lies over |
+| `coordinates` | table of text → text | required | each coordinate it always holds, with its unit |
+| `optional` | table of text → text | empty | each coordinate it holds where the solve's frame has it, with its unit |
+| `groups` | text | required | the coordinate of the groups' names |
+| `membership` | text | required | the variable over the dimension and the groups saying whether each lies in each group |
+
+## Stages
+
+`stages.toml`: the file a stage's folder keeps what it is made from in; the conceptual steps; the filler types; each stage kind by its name — the name its folders are formed by (projects.md § 2) — each job; and the closing step. Its validation context may hold `environments`, `artifacts` (the artifact types' names), `programs` (femkit's programs a stage runs, by their paths), `documents` (the kinds of document a stage may be handed) and `parts` (each part kind of the project layout with the files every part of it holds by a fixed name): given, what each kind names is one of them.
+
+| key | type | default | meaning |
+|---|---|---|---|
 | `made_from` | text | required | the file a stage's folder keeps what the stage is made from in, whose SHA-256 as canonical JSON is its ID, and by which every reader finds a case's stages (see workflow.md § 4) |
+| `status` | text | required | the artifact type of the run-status record, one shape for every engine: what a solve's check, its engine's parser's status, writes among the solve's outputs, beside the files its form says it writes (see models.md § 9.1) |
+| `steps` | table of text → [Step](#step) | required | the conceptual steps, in their order (see workflow.md § 2.1) |
+| `fillers` | table of text → [Filler](#filler) | required | each filler type by its name (see workflow.md § 2.1) |
 | `kinds` | table of text → [StageKind](#stagekind) | required | each stage kind by its name, the name its folders are formed by (see workflow.md § 2.1) |
+| `jobs` | table of text → [Job](#job) | required | each job a study's stages ride (see workflow.md § 5) |
+| `closing` | [Closing](#closing) | required | the step a study's last job ends with (see workflow.md § 5) |
+
+## Step
+
+A conceptual step (workflow.md § 2.1): the kinds that realise it for every engine, or the engine's plan.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `kinds` | list of text, optional | — | the kinds that realise it for every engine, in order |
+| `plan` | boolean | `false` | whether the chosen engine's plan realises it, naming its blocks or its kind (definitions.md § 4.8) |
+
+## Filler
+
+A filler type (workflow.md § 2.1): how one is chosen, the field of its declaration each slot is filled from, the programs it gives and whether an engine fills it.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `rule` | `plan` \| `request` \| `chain` | required | how one is chosen: the engine's plan names it, a request field names it, or its types join a chain: one of `plan`, `request`, `chain` |
+| `declarations` | text | required | where its declarations lie: the type of shipped definition that holds them, by its name in the catalogue — `meshers`, `converters`, `environments` (see definitions.md § 2.1) |
+| `engine` | boolean | `false` | whether an engine fills it: its kind may take its form |
+| `slots` | table of text → text | empty | each slot it fills for every kind, with the field of its declaration that fills it |
+| `kinds` | table of text → table of text → text | empty | each slot it fills for one kind, by the kind, where one filler type fills several kinds differently |
+| `gives` | table of text → text | empty | each program it gives a template, by its placeholder, with the field naming its path |
 
 ## StageKind
 
-One kind of stage (workflow.md § 2.1): what it reads and writes, where and how it runs, and the check that judges what it wrote.
+One kind of stage (workflow.md § 2.1): each slot stated or sourced, its documents, the part it brings, how many stages it makes, the job it rides.
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `description` | text | required | what the stage does, in one sentence |
-| `filled_by` | `mesher`, optional | — | what fills the slots it leaves unset — its environment, the artifacts it reads and writes, its program: `mesher`, the mesher its mesh recipe states; none: it states each itself: one of `mesher` (see workflow.md § 2.3) |
-| `environment` | text, optional | — | where the environment it runs in comes from: a fixed one, by its name, or `engine`, the environment the engine chosen to solve resolves to (see workflow.md § 2.1) |
-| `documents` | table of text → text | empty | the documents femkit writes for it, each by its kind, with its file's name in the stage's folder: what its program and its check are handed |
-| `brings` | text, optional | — | the part kind whose fixed files a stage of it gets in its folder, as the project layout declares them — `component`, its script and the files its contract declares; none: it runs femkit's program on what stages before it made (see workflow.md § 2.1) |
-| `batch` | text, optional | — | the name of the batch of its stages a meshing job holds; none for a kind whose stages ride no meshing job (see workflow.md § 7) |
-| `inputs` | table of text → text, optional | — | the artifacts it reads from the stages before it, each by the name its program calls it |
-| `outputs` | table of text → text, optional | — | the artifacts it always writes, each by the name its program and its check call it |
-| `asked` | table of text → text | empty | the artifacts it writes only when asked — a stage after it reads them, or the component's contract declares them under `[outputs]` by this name |
-| `program` | list of text, optional | — | its program: `{python}`, the file it runs, and its arguments — each placeholder a document it is handed, `{checked}` or `{outputs}`, or one of its files by its name here, `{mesh?}` one written only when asked |
-| `check` | list of text, optional | — | its contract's check: `{python}`, one of femkit's stage programs, and its arguments, named as its program's are; it writes the run's verdict, `{checked}`, and, when passed, each output's SHA-256, `{outputs}`; none for a kind declared before its stages are made |
+| `filled_by` | text, optional | — | the filler type that fills it, where one does (see workflow.md § 2.1) |
+| `environment` | text or [Sourced](#sourced), optional | — | the environment it runs in, by its name, or its source (see workflow.md § 2.1) |
+| `documents` | table of text → text | empty | the documents femkit writes for it, each by its kind, with its file's name in the stage's folder |
+| `brings` | text, optional | — | the part kind whose fixed files a stage of it gets in its folder, as the project layout declares them; none for one that brings none (see workflow.md § 2.1) |
+| `per` | list of `case` \| `engine` \| `reader` \| `translator` | required | what each of its stages is one of: `case`, `engine`, `reader`, `translator` (see workflow.md § 2.1) |
+| `job` | text | required | the study's job its stages ride (see workflow.md § 5) |
+| `batch` | text | required | the name of its batch in that job (see workflow.md § 5) |
+| `inputs` | table of text → [InputRole](#inputrole) or [Sourced](#sourced), optional | — | what it reads from the stages before it, by role, or its source |
+| `outputs` | table of text → text or [Sourced](#sourced), optional | — | what it always writes, by role, or its source |
+| `asked` | table of text → text | empty | what it writes only when asked — a stage after it reads them, or the component's contract declares them under `[outputs]` by this name |
+| `program` | list of text or [Sourced](#sourced), optional | — | its program: `{python}`, the program it runs and its arguments, or its source |
+| `check` | list of text or [Sourced](#sourced), optional | — | its check, which writes the run's verdict, `{checked}`, and, when passed, each output's SHA-256, `{outputs}`; or its source |
+| `before` | list of text, optional | — | what runs before its program in the run, which must pass for the program to run: the solve's names check (see jobs.md § 2) |
 | `one_process` | boolean | `false` | whether it runs as one process, `ranks = 1`, whatever its job holds (see jobs.md § 1.1) |
 
-## HandOver
+## Sourced
 
-How one engine receives a mesh of the type it reads, at the geometry orders it lists, inside the engine's own job, before the solve (geometry.md § 8). Its validation context may hold `artifacts`, `places` and `engine_packages` — each registered engine with its package's folder: given, what it names is one of them.
+A slot a kind names the source of, rather than stating it (workflow.md § 2.1).
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `reads` | text | required | the mesh it hands over, by its artifact type |
-| `engine` | text | required | the engine, by its registered adapter's ID |
-| `orders` | list of `1` \| `2` | required | the geometry orders it hands over as written; an engine's hand-overs of one type share none, so the order a case asks for chooses one |
-| `names` | list of text | required | the places whose groups it hands the engine, each by its name (geometry.md § 7) |
-| `conversion` | text | required | how the mesh reaches the engine, in words |
-| `program` | text | required | the hand-over program, a file of the engine's package run inside its environment: it converts or builds the engine's mesh and finds every handed group's name in it |
-| `arguments` | list of text | required | the program's arguments, as the run's files are named. Placeholders: `{handover}`, `{mesh}` |
-| `outputs` | list of text | required | what the program leaves for the solve, a file or a folder, by its name in the run |
-| `basis` | text | required | what was measured, on which versions |
+| `source` | `filler` \| `plan` \| `form` \| `solve` \| `brings` | required | where it comes from: `filler`, its filler's declaration; `plan`, the last block of its engine's plan's route; `form`, its engine's form; `solve`, the form of the solve it takes from; `brings`, the part it brings: one of `filler`, `plan`, `form`, `solve`, `brings` |
+
+## InputRole
+
+One input role of a kind (workflow.md § 2.1): its artifact type, or its source; whether its program reads it by a fixed name; the role whose run it is read through.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `type` | text, optional | — | its artifact type, stated by the kind |
+| `source` | `filler` \| `plan` \| `form` \| `solve` \| `brings`, optional | — | where it comes from, where the kind states no type: one of `filler`, `plan`, `form`, `solve`, `brings` |
+| `placed` | boolean | `false` | its program reads the share by a fixed name: a link of its artifact's file name in the run (see jobs.md § 2) |
+| `through` | text, optional | — | the input role whose run it is read through, never its own stage's newest run |
+
+## Job
+
+One of a study's jobs (workflow.md § 5): the study's table its resources are read from, and its sequence's name.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `resources` | text | required | the study's table its resources are read from, by the field the study's schema declares — `meshing.resources` (see workflow.md § 5) |
+| `sequence` | text | required | the name of its sequence, where it holds several kinds' batches, before `-&lt;engine&gt;-&lt;study&gt;-NNN` |
+
+## Closing
+
+The step a study's last job ends with, as data (workflow.md § 5).
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `operation` | text | required | the operation, by its registered name |
+| `request` | table of text → text | empty | its request's values, each a placeholder of the study's: `{project}`, `{study}`, `{engine}` |
 
 ## MesherDefinition
 
-One mesher, a program of the mesh stage (workflow.md § 2.3). Its validation context may hold `environments`, `artifacts`, `programs` — femkit's stage programs — and `documents`, those the stage it fills is handed: given, what it names is one of them.
+One mesher, the filler of a mesh block (workflow.md § 2.3).
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `description` | text | required | one line |
 | `provided_by` | text | required | the environment it runs in, which provides it |
+| `orders` | list of `1` \| `2` | required | the geometry orders its mesh may have |
+| `program` | text | required | its program, by its path in `programs.toml`, run on its environment's own python |
+| `arguments` | list of text | required | its program's arguments: each placeholder a document its stage is handed, or one of its files by its name in `reads` or `writes` |
+| `check` | list of text | required | its check: `{python}`, a femkit program by its path, and its arguments; it writes the run's verdict, `{checked}`, and its outputs, `{outputs}` |
+| `reads` | table of text → text | required | the artifacts it reads from the block before it, each by the name its program calls it |
+| `writes` | table of text → text | required | the artifacts it writes, each by the name its program and its check call it |
+| `basis` | text | required | where these facts come from: what was measured, on which version, or a citation |
 | `dimensions` | list of `2` \| `3` | required | the dimensions it meshes |
 | `tolerance` | [Tolerance](#tolerance), optional | — | its geometric tolerance; absent: not known, and no feature can be checked against it |
-| `orders` | list of `1` \| `2` | required | the geometry orders its mesh may have |
 | `order` | `recipe` \| `contract` | required | where its mesh's geometry order comes from: the recipe's `order`, or, for a mesh the script wrote, the order the component's contract declares: one of `recipe`, `contract` |
-| `program` | text | required | its program, one of femkit's stage programs, run on its environment's own python |
-| `arguments` | list of text | required | its program's arguments: each placeholder a document its stage is handed, `{recipe}`, or one of its files by its name in `reads` or `writes` |
-| `reads` | table of text → text | required | the artifacts it reads from the stages before it, each by the name its program calls it |
-| `writes` | table of text → text | required | the artifacts it writes — its mesh and its region map — each by the name its program and the mesh's check call it |
-| `honours` | list of text | required | the keys of a mesh recipe it honours; another the recipe states is not honoured (see models.md § 6.2) |
-| `basis` | text | required | where these facts come from: what was measured, on which version, or a citation |
 
 ## Tolerance
 
@@ -476,6 +650,26 @@ How close two points must be for the mesher to merge them.
 |---|---|---|---|
 | `kind` | `absolute` \| `relative` | required | in the length unit geometry is handed over in, or relative to the model's size: one of `absolute`, `relative` |
 | `value` | text | required | a plain number |
+
+## ConverterDefinition
+
+One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the engine's own, or reads it as it is, and writes its report.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `description` | text | required | one line |
+| `provided_by` | text | required | the environment it runs in, which provides it |
+| `orders` | list of `1` \| `2` | required | the geometry orders its mesh may have |
+| `program` | text | required | its program, by its path in `programs.toml`, run on its environment's own python |
+| `arguments` | list of text | required | its program's arguments: each placeholder a document its stage is handed, or one of its files by its name in `reads` or `writes` |
+| `check` | list of text | required | its check: `{python}`, a femkit program by its path, and its arguments; it writes the run's verdict, `{checked}`, and its outputs, `{outputs}` |
+| `reads` | table of text → text | required | the artifacts it reads from the block before it, each by the name its program calls it |
+| `writes` | table of text → text | required | the artifacts it writes, each by the name its program and its check call it |
+| `basis` | text | required | where these facts come from: what was measured, on which version, or a citation |
+| `names` | list of text | required | the places whose groups it hands the engine, each by its name (geometry.md § 7) |
+| `conversion` | text | required | how the mesh becomes the engine's, in words |
+| `partitions` | boolean | `false` | whether it cuts the engine's mesh for the solve's rank count, handed it as its `ranks` document |
+| `gives` | table of text → text | empty | what it gives through its run where it writes no mesh of its own: the mesh it read |
 
 ## PlaceKind
 
@@ -739,6 +933,7 @@ One part kind: where its parts live, how each is held, what it loads with, who w
 | `writer` | `person` \| `femkit` \| `run` | `"person"` | who writes its files: one of `person`, `femkit`, `run` |
 | `moves` | `yes` \| `regenerated` \| `local` | `"yes"` | whether it moves with the project, is regenerated, or stays local: one of `yes`, `regenerated`, `local` |
 | `was` | `file`, optional | — | for a `folder` kind whose parts were once each one file, `&lt;folder&gt;/&lt;name&gt;.toml`: `file` — a file of that form is told that the kind is now a folder, never left a stray: one of `file` (see projects.md § 4) |
+| `reads` | text, optional | — | the field of its schema naming the parts of another kind it reads, by their names — an observables part's `studies`: the reading relation a stage kind's `per = reader` reads (workflow.md § 2.1) |
 | `manual` | text, optional | — | for a kind the person writes, the chapter of the user manual that explains it, by its file's name in `docs/manual/`, `6-materials.md`: the help of its keys ends with it (core.md § 2); none: its keys' help names none |
 
 ## Folder
@@ -812,7 +1007,7 @@ A type of object inside a part (projects.md § 4): a condition of a physics, a p
 | `tagline` | text | required | what it is, in one sentence |
 | `help` | text | required | how it is used |
 | `document` | text, optional | — | the read-only operation whose answer it shows; none: the registry itself |
-| `context` | list of `project` \| `study` \| `target` | empty | the context it needs |
+| `context` | list of `project` \| `study` \| `engine` \| `target` | empty | the context it needs |
 | `panels` | list of [Panel](#panel) | empty | what it shows beside its document, in order |
 | `empty` | text | required | what it says before there is anything to show |
 | `first` | text, optional | — | the operation it offers as the first step to take before there is anything to show, beside its context's choices; none: its choices alone (see web.md § 10.2) |
@@ -829,22 +1024,25 @@ What a workspace shows beside its document (web.md § 8.1).
 | `title` | text | required | what a person reads on it |
 | `help` | text | required | what it shows, in one sentence |
 | `document` | text, optional | — | the read-only operation whose answer it shows; none: the progress of the running operation, the page's own |
-| `context` | list of `project` \| `study` \| `target` | empty | the context its operation needs |
+| `context` | list of `project` \| `study` \| `engine` \| `target` | empty | the context its operation needs |
 | `shows` | `report` \| `issues` \| `parts` | `"report"` | what of its document it shows: its report, or its findings alone — where what else it holds the workspace's document already shows, as the graph each part's state; or, with no document, the parts its workspace's own graph holds, listed: the master list (web.md § 2.2): one of `report`, `issues`, `parts` |
 
 ## ContextPart
 
+One context of the page (web.md § 8.1): what a person chooses once for every document whose request takes it — its choices listed by a read-only operation of its own, or held by the row chosen of the context it is `within`, so they follow that choice: the engines that can solve the study chosen, in the study's own row.
+
 | key | type | default | meaning |
 |---|---|---|---|
-| `key` | `project` \| `study` \| `target` | required | one of `project`, `study`, `target` |
+| `key` | `project` \| `study` \| `engine` \| `target` | required | one of `project`, `study`, `engine`, `target` |
 | `label` | text | required | what a person reads beside it |
 | `help` | text | required | what it is |
 | `unset` | text, optional | — | what it is while none is chosen, where the request that takes it has its own default — the machine a study's stages are for, this one; none: it is chosen before what needs it is shown |
-| `choices` | text | required | the read-only operation that lists its choices |
-| `rows` | text | required | the field of that operation's result holding the choices |
+| `choices` | text, optional | — | the read-only operation that lists its choices; none: the row chosen of the context it is `within` holds them |
+| `within` | `project` \| `study` \| `engine` \| `target`, optional | — | the context whose chosen row holds its choices — the row of that context's own operation whose value is the one chosen — so they follow that choice: the engines that can solve the study chosen; none: its own operation lists them: one of `project`, `study`, `engine`, `target` (see web.md § 8.1) |
+| `rows` | text | required | the field holding the choices: of its operation's result, or, `within` another context, of the row chosen there |
 | `value_key` | text, optional | — | each row's key holding the choice; none: the row is it |
 | `label_key` | text, optional | — | each row's key a person reads; none: the value |
-| `depends` | list of `project` \| `study` \| `target` | empty | what must be chosen first |
+| `depends` | list of `project` \| `study` \| `engine` \| `target` | empty | what must be chosen first |
 
 ## OperationGroup
 

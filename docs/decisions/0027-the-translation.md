@@ -57,7 +57,16 @@ execution its translation). Its decision 18 is amended by
 demo and refuses one missing, out of date or changed, naming `project demos
 <template>`, the one placer, whose plan replaces it on the person's yes,
 moving aside what it takes out; the rule that a second verify never
-overwrites the person's edits is withdrawn with it
+overwrites the person's edits is withdrawn with it. Its decision 4's
+"provenance block" is brought to the earlier tool's way, as
+[`models.md`](../contracts/models.md) § 9.1 states it: each value's origin
+a comment directly above the line that spells it, never a block of its
+own, the parameters block alone at the input's end; and its input writer
+registered in its engine's package is the engine's parser's `write`, the
+parser named by the engine's definition (decision 22). Its decision 14's
+"its absence means no engine is chosen" falls with the two layers: every
+command that names who solves requires its engine — `result compare` two
+— and none reads its absence as no engine chosen
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),
@@ -599,11 +608,85 @@ a hard line.
 21. **The first standard form is a solve's values at its mesh's nodes**,
     `form/nodes`: a netCDF file of the one store, each node's coordinates
     and the groups it lies in beside each field's values, made by each
-    engine's standard translator — Elmer's from the VTU its solve writes,
-    NGSolve's from what its solve script exports — so one `observe.py`
-    serves both engines' solves of a study.
+    engine's parser's read (decision 22) — Elmer's from the VTU its solve
+    writes, NGSolve's from what its solve script exports — so one
+    `observe.py` serves both engines' solves of a study.
+22. **Each engine has one parser, and translators are engine-neutral**
+    (the person, 2026-11-28: "it should be a modularized approach called
+    parser which will be engine specific and with unifed api and contract
+    of what to exposed eventually to the user"; then, between keeping an
+    engine's reading among the translators and putting every
+    engine-specific piece in the parser, the person chose the parser).
+    An engine's parser, one module of its package, is the only code that
+    knows the engine's formats, and implements one unified API declared
+    once: **write**, a case's structure — groups by name, materials,
+    physics, numerics, a field's formula or data, each value with its
+    origin — to the form of the engine's input, which femkit renders and
+    checks as decision 4 says; **status**, the engine's log and exit code
+    to whether it finished, failed or finished without converging and the
+    values it says it used; **read**, the engine's result files to the
+    standard form, `form/nodes` — node coordinates, each named field, each
+    node's groups — the same for every engine, what the person's
+    `observe.py` sees, run as a stage of its own after the solve, in the
+    environment the engine's definition names for its read (`postprocess`
+    for Elmer, where meshio reads VTU). Its contract states what it must
+    expose to the person — the standard form, the status, the values used,
+    each group's name — and femkit holds every parser to it by one generic
+    test over the fixtures it declares. Adding an engine is one parser and
+    its declared plan. Output translators take standard forms alone — a
+    node form resampled onto a grid — femkit's or the person's; "Elmer's
+    translator to `form/nodes`" is Elmer's parser's read.
+23. **The run-status record and a script engine's messages** (the person,
+    2026-11-28: "since ngsolver will involve more scripting, then the
+    script should provide unified api to log/provide output messages for
+    the parser for ngsolver (as a presentation of results in the UI) to
+    understand, mimicing/mirroring what elmer provides, other than the
+    actual data storage"). Every parser's status returns one record, the
+    same shape for every engine — the steps as they ran with their times,
+    each solver iteration's residual where the engine gives one, whether
+    each solve converged, the values the engine used, a result norm where
+    it gives one, the outcome and the exit code — what the page and `case
+    show` present for a run, separate from the result data. Elmer's parser
+    fills it from Elmer's own log; for an engine whose solve is a script
+    femkit writes, a small standard-library module of femkit's, copied into
+    the solve's folder through the one program registry, gives the script
+    calls — `step`, `iteration`, `converged`, `values`, `norm`, `done` —
+    each writing one JSON record a line to a file of its own, which that
+    engine's parser's status reads into the same record: a file of its own,
+    since the engine's libraries write into the run's log unprompted and
+    ranks' lines can cut each other there.
+24. **femkit's convention stated once; each engine's translation declared
+    and measured** (the person, 2026-11-29: "it's best to have convention
+    of sign/definition unified at higher level in our config, while when it
+    translates to engine, we should have a detailed translator to do the
+    right thing"; and "explicit is better than implicit"). Each condition
+    and source kind of a formulation states what it fixes — its quantity,
+    the normal it is taken along and the sign its value takes, `defines`,
+    written out for every kind — and the writer is handed femkit's
+    convention as the person wrote it. Each engine's definition declares,
+    in a table of its own, how each kind it takes reaches its input: each
+    parameter's keyword, the sign femkit's value takes there and the unit
+    the keyword takes, every field written out; its parser applies the
+    table generically, never a branch per kind, and a kind with no row is
+    one the engine cannot take, refused at prep by name. Every row is held
+    by a measured run on a small exact case, which the one generic test
+    holds both to the line the writer writes and to the exact solution
+    femkit's convention gives, so a wrong sign fails a test, never a run;
+    each value's origin in the rendered input names femkit's definition
+    and the engine's translation. Measured 2026-11-29 with Elmer 26.2:
+    its `Surface Charge Density = s` holds n · D = −s, so `normal_flux`,
+    n · D = q, takes −q there (models.md § 6.1).
 
 ## Alternatives not chosen
+
+- **An engine's reading of its results among the output translators**
+  (this decision's draft before decision 22): engine-specific code in two
+  places, the input writer and a translator, and no one contract of what an
+  engine must expose; the person chose one parser per engine.
+- **A script engine's messages as prefixed lines in the run's log**: the
+  engine's libraries print into the same log, and on several ranks one
+  process's line can cut another's; a file of its own, written whole lines
+  by one rank, cannot be cut.
 
 - **The recipe naming its mesher** (2026-11-27, reversed): a description
   tied to one tool, which an engine with a better way of its own could not

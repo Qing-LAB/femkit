@@ -1,0 +1,82 @@
+# A layered capacitor (docs/science/electrostatics.md § 9.1): two materials in series between
+# two held potentials, a named interface between them. Its exact potential is linear in each
+# layer, so first-order elements reproduce it on any mesh; the formulation's reference values
+# follow from the definitions below and the two materials.
+#
+# This is the project file (manual: 3 · Write each part). Every key's help is the comment
+# directly above it; a key shown commented out is one you may set.
+
+# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+schema = 1
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
+# what the project is, in a sentence or two
+description = "A layered capacitor: relative permittivity 1 up to the interface, 4 beyond it, 0 V on the left side and the bias on the right"
+
+# the project's components, by name: each the folder `components/<name>/`, holding `component.toml` and `geometry.py`
+components = ["slab"]
+
+# the project's studies, by name: each the file `studies/<name>.toml`
+studies = ["potential_distribution"]
+
+# what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
+# [postprocess]
+# the conda packages its scripts import beyond what femkit's `postprocess` environment holds, each installed into it on every machine: a package by its name, which a script imports by that name, or `{ conda = "scikit-image", module = "skimage" }` for one it imports by another
+# packages = ["pint"]
+
+# the project's definitions, by name: each a number of its type with its unit, written as its value or computed by a function in `definitions.py`; every other part uses one by its name (manual: 3 · Write each part)
+[definitions]
+
+# the slab's extent along x, from the frame's origin
+[definitions.length]
+# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+type = "float"
+# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+value = 1
+# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# function = "length"
+# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
+# the slab's extent along y
+[definitions.height]
+# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+type = "float"
+# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+value = 1
+# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# function = "height"
+# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
+# where the two materials meet, along x: between 0 and the length
+[definitions.interface]
+# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+type = "float"
+# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+value = 0.5
+# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# function = "interface"
+# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+unit = "m"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
+# the potential the right side is held at
+[definitions.bias]
+# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+type = "float"
+# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+value = 1
+# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# function = "bias"
+# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+unit = "V"
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""

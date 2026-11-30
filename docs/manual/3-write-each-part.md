@@ -29,8 +29,9 @@ flowchart LR
     M2["materials/dielectric_2"]
     PH["physics/electrostatics.toml<br/>conditions on left, right, sides, middle"]
     ME["mesh/uniform.toml"]
-    S["studies/benchmark.toml<br/>no engine: chosen at prep"]
-    O["observables/benchmark/<br/>observables.toml + observe.py<br/>takes definitions; the groups low, high"]
+    S["studies/potential_distribution.toml<br/>no engine: chosen at prep"]
+    OP["observables/layer_potentials/<br/>observables.toml + observe.py<br/>takes definitions"]
+    OE["observables/layer_energies/<br/>observables.toml + observe.py<br/>takes the groups low, high"]
     P -->|"components, studies"| C
     P --> S
     C -->|"reads length, height, interface"| P
@@ -39,9 +40,10 @@ flowchart LR
     S -->|"component"| C
     S -->|"steps.potential.physics"| PH
     S -->|"mesh"| ME
-    S -->|"studies"| O
+    S -->|"studies"| OP
+    S -->|"studies"| OE
     PH -.->|"names groups of"| C
-    O -.->|"names groups of"| C
+    OE -.->|"names groups of"| C
 ```
 
 ## How to read a part's file
@@ -71,16 +73,16 @@ $ femkit config set paths.projects '"~/femkit-projects"' --yes
 [config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T181952.318071Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
-$ femkit project new layers --from two_material --yes
+$ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
-  3. copy 11 files of two_material to ~/femkit-projects/layers
+  3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] 3 steps; logs in ~/.local/state/femkit/operations/project-layers/20261128T040244.029019Z
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
-[3/3] copy 11 files of two_material to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from two_material: 11 files
+[3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
+[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -88,11 +90,13 @@ $ femkit project new layers --from two_material --yes
   materials/dielectric_1/material.toml
   materials/dielectric_2/material.toml
   mesh/uniform.toml
-  observables/benchmark/observables.toml
-  observables/benchmark/observe.py
+  observables/layer_energies/observables.toml
+  observables/layer_energies/observe.py
+  observables/layer_potentials/observables.toml
+  observables/layer_potentials/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/benchmark.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project layers
 $ femkit project new square --from laplace_square --yes
@@ -107,11 +111,11 @@ $ femkit project new square --from laplace_square --yes
   definitions.py
   materials/vacuum/material.toml
   mesh/uniform.toml
-  observables/midpoint/observables.toml
-  observables/midpoint/observe.py
+  observables/midpoint_potential/observables.toml
+  observables/midpoint_potential/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/check.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project square
 ```
@@ -127,10 +131,10 @@ file may use:
 
 ```console
 $ cat ~/femkit-projects/layers/project.toml
-# The two-material benchmark (docs/science/electrostatics.md § 9.1): a layered capacitor, two
-# materials in series between two held potentials, a named interface between them. Its exact
-# potential is linear in each layer, so first-order elements reproduce it on any mesh; the
-# formulation's reference values follow from the definitions below and the two materials.
+# A layered capacitor (docs/science/electrostatics.md § 9.1): two materials in series between
+# two held potentials, a named interface between them. Its exact potential is linear in each
+# layer, so first-order elements reproduce it on any mesh; the formulation's reference values
+# follow from the definitions below and the two materials.
 #
 # This is the project file (manual: 3 · Write each part). Every key's help is the comment
 # directly above it; a key shown commented out is one you may set.
@@ -148,7 +152,7 @@ description = "A layered capacitor: relative permittivity 1 up to the interface,
 components = ["slab"]
 
 # the project's studies, by name: each the file `studies/<name>.toml`
-studies = ["benchmark"]
+studies = ["potential_distribution"]
 
 # what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
 # [postprocess]
@@ -241,19 +245,20 @@ A value written as text, the way femkit once read it:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            errors
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   errors
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x `interface`'s value is "0.5 m", and a value here is a number of its type (`float`); its unit is written apart, in `unit`
       project.toml, line 63: definitions.interface.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 `project check` lists each part with its state, then its **findings**: here
@@ -321,7 +326,7 @@ name is the folder's name. Here is the second layer's material:
 
 ```console
 $ cat ~/femkit-projects/layers/materials/dielectric_2/material.toml
-# The benchmark's second material (manual: 6 · Materials), filling the layer beyond the
+# The layered capacitor's second material (manual: 6 · Materials), filling the layer beyond the
 # interface: relative permittivity 4, the benchmark's choice.
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
@@ -352,7 +357,7 @@ value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "real"
 # where the data comes from: a citation a reader can check, with its DOI where there is one
-source = "the two-material benchmark's choice (docs/science/electrostatics.md § 9.1)"
+source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = "all"
 
@@ -380,19 +385,20 @@ A value in the wrong unit — a relative permittivity has none:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    errors
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           errors
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
       materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.benchmark.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 femkit names what it read by its dimension in SI base quantities — a volt is
@@ -413,8 +419,8 @@ Its keys: the `Material`, `Value`, `Table` and `Modelled` tables of the
 
 A **component** is one geometry: a Python script that draws it with Gmsh,
 `geometry.py`, and the file that wraps it, `component.toml`, which says what
-the script needs and what it promises. The two-material slab looks like this,
-each name a group its script promises:
+the script needs and what it promises. The layered capacitor's slab looks
+like this, each name a group its script promises:
 
 ```text
             sides (the top)
@@ -468,7 +474,7 @@ interface = "length"
 # what the script writes beside the geometry: a mesh, only for a script that meshes too (manual: 3 · Write each part)
 # [outputs]
 
-# a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state; a mesh recipe names the `given` mesher to take it on unchanged
+# a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state, from which every engine's plan starts, taking it on unchanged
 # [outputs.mesh]
 # its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1`, `2`
 # order = 2
@@ -522,8 +528,9 @@ material = "dielectric_2"
   a recipe's; the script is handed a third file name, `mesh.msh`, writes
   its mesh there as MSH 2.2 text (setting `Mesh.MshFileVersion` to 2.2 and
   `Mesh.Binary` to 0 first), and every group it promises must be a named
-  group of that mesh. A mesh recipe takes it on unchanged by naming the
-  mesher `given` (below).
+  group of that mesh. Every engine then starts from that mesh, taking it on
+  unchanged and checking it as any mesh is; the study's mesh recipe gives
+  that check its tolerance and quality alone (below).
 - `[groups]`: every group the script promises, with its dimension — the
   frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for a
   point. Every other part names only these.
@@ -541,7 +548,7 @@ declares a mesh — does not mesh:
 
 ```console
 $ cat ~/femkit-projects/layers/components/slab/geometry.py
-"""The two-material slab: a rectangle `length` by `height` in the x-y plane, its lower-left
+"""The layered capacitor's slab: a rectangle `length` by `height` in the x-y plane, its lower-left
 corner at the frame's origin, cut at x = `interface` into two layers that share the face
 between them. It names the groups its contract (component.toml) promises — the bodies `low`
 and `high`, the face `middle` between them, and the outer sides `left` (x = 0), `right`
@@ -572,7 +579,7 @@ def main(inputs: str, output: str) -> None:
     gmsh.initialize()
     try:
         gmsh.option.setNumber("General.Terminal", 1)   # Gmsh's messages into the run's log
-        gmsh.model.add("two_material")
+        gmsh.model.add("layered_capacitor")
         low = gmsh.model.occ.addRectangle(0, 0, 0, interface, height)
         high = gmsh.model.occ.addRectangle(interface, 0, 0, length - interface, height)
 
@@ -661,20 +668,21 @@ layers:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          errors
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 errors
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x a material fills a body; `middle` is outer_boundary or interface or embedded
       components/slab/component.toml, line 68: assign.middle
       one of: "high", "low"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 A face lies on the outside of the geometry (`outer_boundary`), between two
@@ -776,20 +784,21 @@ A condition on a group the component does not promise:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             errors
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
-  x the study `benchmark` pairs this physics with the component `slab`, which promises no group `top`
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    errors
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  x the study `potential_distribution` pairs this physics with the component `slab`, which promises no group `top`
       physics/electrostatics.toml, line 35: conditions.top
       one of: "middle", "left", "right", "sides"
   - whether `left` and `right` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 The physics names groups only, so the finding names the study that pairs it
@@ -807,8 +816,10 @@ Its keys: the `Physics`, `Condition` and `Source` tables of the
 
 ## A mesh recipe — `mesh/<name>.toml`
 
-A mesh recipe says which mesher makes the mesh, and how fine the mesh is,
-over the whole geometry and near named groups:
+A mesh recipe says what mesh you want — how fine, over the whole geometry
+and near named groups, and how closely it follows curved surfaces — and
+names no mesher: the engine you choose meshes it its own way, as its plan
+says (chapter 7):
 
 ```console
 $ cat ~/femkit-projects/square/mesh/uniform.toml
@@ -822,8 +833,6 @@ schema = 2
 # a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
 # note = ""
 
-# the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged; the meshers: `given`, `gmsh` (manual: 3 · Write each part)
-mesher = "gmsh"
 
 # the largest element size anywhere: a length above 0
 size = {value = 0.1, unit = "m"}
@@ -837,7 +846,7 @@ tolerance = 1e-9
 # how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes`
 # growth = 0.5
 
-# the smallest quality an element may have, by Gmsh's signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
+# the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
 # quality = 0.3
 
 # a finer size on and near named groups, keyed by the group: each a length above 0
@@ -845,10 +854,6 @@ tolerance = 1e-9
 # left = {value = 0.02, unit = "m"}
 ```
 
-- `mesher`: what makes the mesh — `gmsh`, Gmsh's mesher, in the `gmsh`
-  environment; or `given`, the mesh your geometry script writes itself,
-  taken on unchanged (above). The recipe names it, never the study: a mesh
-  has its own environment, whatever solver then takes it.
 - `size`: the largest element anywhere.
 - `order`: 1 for straight-sided elements, 2 for elements bent to follow a
   curved surface.
@@ -881,33 +886,19 @@ size 0.2: its area is off by 0.6 % at order 1, and by 0.0003 % at order 2.
 When your result depends on a curved surface — the field at a rounded metal
 tip, say — ask for `order = 2`.
 
-Each solver takes the curved mesh differently. A study makes one mesh per
-case, from its recipe, and every engine you choose solves from it; femkit
-checks, when you choose an engine, that it can take that mesh:
+Each engine's plan says how it makes a curved mesh, and which of the
+recipe's values it applies exactly:
 
-```mermaid
-flowchart LR
-    G["your geometry script<br/>→ geometry.xao"] --> M["mesher = gmsh:<br/>Gmsh's mesh, your recipe"]
-    M --> E["Elmer: that mesh,<br/>curved at order 2"]
-    M -->|"order 1"| N["NGSolve: that mesh"]
-    G -->|"order 2"| R["NGSolve's own mesher,<br/>Netgen (not built yet),<br/>then curved by NGSolve"]
-```
+- **Elmer** meshes your geometry with Gmsh, at the recipe's order, curved
+  at order 2, and ElmerGrid turns that mesh into Elmer's own, keeping its
+  curved elements. A component whose script writes its own mesh (above)
+  takes it on unchanged instead, then ElmerGrid's conversion.
+- **NGSolve** bends its elements using the shape behind the mesh, so its
+  plan meshes your geometry with its own mesher, Netgen; it is not built
+  yet ([plan](../plans/plan.md) § 4, T, slice 2; the reasons:
+  [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
 
-- **Elmer** solves exactly the mesh Gmsh made from the recipe, curved or
-  not.
-- **NGSolve at order 1** solves the same Gmsh mesh.
-- **NGSolve at order 2** cannot take a curved mesh made elsewhere: it bends
-  its elements using the shape behind the mesh, and a mesh brought in from
-  outside has none. It needs a recipe whose mesher is NGSolve's own, Netgen,
-  which meshes your geometry in the `ngsolve` environment, NGSolve curving
-  that mesh when it solves. Netgen's mesher is not built yet
-  ([plan](../plans/plan.md) § 4, T; the reasons:
-  [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)), and
-  whether Elmer can take Netgen's mesh is not known yet; until then only
-  Elmer takes an `order = 2` recipe's mesh, and choosing NGSolve for it is
-  refused (below).
-
-`study prep` meshes with it (chapter 7); the recipe is checked first. A
+The engine's plan meshes with it (chapter 7); the recipe is checked first. A
 misspelled key:
 
 <!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
@@ -920,21 +911,21 @@ misspelled key:
 ```console
 $ femkit project check --project square
 [project check] square: 1 error, 2 notes; the first is the next step
-  section      part                    file                                   state       engines that can solve it
-  Definitions  project                 project.toml                           complete
-  Definitions  material:vacuum         materials/vacuum/material.toml         complete
-  Component    component:square        components/square/component.toml       complete
-  Physics      physics:electrostatics  physics/electrostatics.toml            complete
-  Mesh         mesh:uniform            mesh/uniform.toml                      unloadable
-  Study        study:check             studies/check.toml                     unchecked
-  Results      observables:midpoint    observables/midpoint/observables.toml  complete
+  section      part                            file                                             state       engines that can solve it
+  Definitions  project                         project.toml                                     complete
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
+  Component    component:square                components/square/component.toml                 complete
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
+  Mesh         mesh:uniform                    mesh/uniform.toml                                unloadable
+  Study        study:potential_distribution    studies/potential_distribution.toml              unchecked
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   x `szie` is no key here; did you mean `size`?
-      mesh/uniform.toml, line 15: szie
+      mesh/uniform.toml, line 13: szie
       one of: size, sizes, note, quality, growth
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/check.toml, line 19: mesh
+      studies/potential_distribution.toml, line 19: mesh
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 A key femkit does not know makes the file unreadable — its state is
@@ -960,14 +951,14 @@ what varies. It names no solver — the **engine**: you choose the one that
 solves it when you prep it (below):
 
 ```console
-$ cat ~/femkit-projects/square/studies/check.toml
-# The Laplace check (manual: 3 · Write each part): it pairs the square with the physics and a mesh
-# recipe, and holds everything that is not the physics. It names no engine: the engine that solves
-# it is chosen when it is prepped — `femkit study prep check --engine elmer`, or `--engine ngsolve`
-# — and femkit then checks that the engine takes the recipe's mesh; the solve itself is not built
-# yet. Its one axis refines the mesh: `study prep` writes one case per size. Its solve's job and
-# its meshing job each ask one core, a short wall and modest memory, ample for the square's small
-# 2-D meshes.
+$ cat ~/femkit-projects/square/studies/potential_distribution.toml
+# The potential's distribution across the square (manual: 3 · Write each part): it pairs the
+# square with the physics and a mesh recipe, and holds everything that is not the physics. It names
+# no engine: the engine that solves it is chosen when it is prepped — `femkit study prep
+# potential_distribution --engine elmer` — and that engine's plan meshes it, solves it and reads its
+# solution. Its one axis refines the mesh: `study prep` writes one case per size. Its three jobs —
+# meshing, solving, observing — each ask one core, a short wall and modest memory, ample for the
+# square's small 2-D meshes.
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
 schema = 2
@@ -978,7 +969,7 @@ schema = 2
 # the component it solves, by name
 component = "square"
 
-# the mesh recipe it meshes with, by name: the recipe states the mesher that makes its mesh, which the engine chosen to solve the study must take
+# the mesh recipe it meshes with, by name: what mesh is wanted, naming no mesher, which the engine chosen to solve the study meshes its own way
 mesh = "uniform"
 
 # the units values are shown in: each value in the first listed unit of its dimension, else in SI units, angles in degrees
@@ -1038,7 +1029,7 @@ unit = "m"
 # the address of every axis of the study
 # axes = ["mesh:uniform:size", "project:definitions.bias"]
 # why the full product is needed, in a sentence
-# reason = "the midpoint must hold half the bias at every size, whatever the bias"
+# reason = "the centre must hold half the bias at every size, whatever the bias"
 
 # what belongs to the solve, whatever engine solves it: the resources of the job that solves its cases (manual: 3 · Write each part)
 [solve]
@@ -1079,11 +1070,31 @@ memory = "1G"
 # partition = "batch"
 # the quality of service, where the record lists one
 # qos = "normal"
+
+# the job that computes its observables, where an observables part reads it: its resources alone (manual: 3 · Write each part)
+[observe]
+
+# the resources of the job that computes the study's observables, each stage in turn within it, stated, never derived (manual: 3 · Write each part)
+[observe.resources]
+# MPI ranks
+ranks = 1
+# threads per rank
+threads = 1
+# GPUs per node, a count; 0 states that none is used
+gpus = 0
+# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+wall = "00:05:00"
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+memory = "1G"
+# the queue, on a machine with a scheduler
+# partition = "batch"
+# the quality of service, where the record lists one
+# qos = "normal"
 ```
 
-- `component`, `mesh`: the parts it pairs, by name. The recipe names the
-  mesher that makes the mesh; the engine you choose must be able to take
-  that mesh (below).
+- `component`, `mesh`: the parts it pairs, by name. The recipe says what
+  mesh is wanted, naming no mesher; the engine you choose meshes it its
+  own way, and must be able to make it (below).
 - `display`: the units values are shown in.
 - `[steps]`: each step solves one physics as one kind of calculation —
   today `stationary`, a field that does not change in time. A study holds
@@ -1102,17 +1113,23 @@ memory = "1G"
   all their combinations are needed.
 - `[solve]`: what belongs to the solve, whatever engine solves it:
   `resources`, the MPI ranks, threads, GPUs, time and memory of the job that
-  solves the study's cases (not built yet) — a GPU asked for there means the
-  engine's GPU build, such as `elmer-cuda`. What only one engine has — its
-  own options — will go under that engine's name, `[solve.elmer]`, and apply
-  only when it solves; that is not built yet.
+  solves the study's cases (chapter 7), each solve in turn within it — a
+  GPU asked for there means the engine's GPU build, such as `elmer-cuda`.
+  What only one engine has — its own options — will go under that engine's
+  name, `[solve.elmer]`, and apply only when it solves; that is not built
+  yet.
 - `[meshing]`: `resources` alone, the job that makes the study's geometries
   and meshes (chapter 7), each step of it one process — so it asks for one
   core and far less time than a solve.
+- `[observe]`: `resources` alone, the job that computes the study's
+  observables in the engine chosen (chapter 7) — the engine's read of each
+  solve, then each observables part's functions, each one process. A study
+  an observables part reads must state it: one that does not is an error,
+  at the study, naming the part.
 
 A kind of calculation the physics does not have:
 
-<!-- edit ~/femkit-projects/square/studies/check.toml -->
+<!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
  # the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
 -kind = "stationary"
@@ -1122,22 +1139,22 @@ A kind of calculation the physics does not have:
 ```console
 $ femkit project check --project square
 [project check] square: 1 error, 1 note; the first is the next step
-  section      part                    file                                   state     engines that can solve it
-  Definitions  project                 project.toml                           complete
-  Definitions  material:vacuum         materials/vacuum/material.toml         complete
-  Component    component:square        components/square/component.toml       complete
-  Physics      physics:electrostatics  physics/electrostatics.toml            complete
-  Mesh         mesh:uniform            mesh/uniform.toml                      complete
-  Study        study:check             studies/check.toml                     errors    elmer, ngsolve
-  Results      observables:midpoint    observables/midpoint/observables.toml  complete
+  section      part                            file                                             state     engines that can solve it
+  Definitions  project                         project.toml                                     complete
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
+  Component    component:square                components/square/component.toml                 complete
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
+  Study        study:potential_distribution    studies/potential_distribution.toml              errors    elmer
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   x electrostatics does not support the `static` kind of calculation
-      studies/check.toml, line 31: steps.potential.kind
+      studies/potential_distribution.toml, line 31: steps.potential.kind
       one of: "stationary"
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
-<!-- edit ~/femkit-projects/square/studies/check.toml -->
+<!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
  # the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
 -kind = "static"
@@ -1146,73 +1163,41 @@ $ femkit project check --project square
 
 ### The engine — chosen when you prep it
 
-Every step but the solve runs in an environment of its own, whatever the
-engine — the geometry in `gmsh`, the mesh in its mesher's, the observables
-in `postprocess` — so the engine is no part of the study: it is the solver
-you choose when you prep the study, `femkit study prep check --engine elmer`
-or `--engine ngsolve` (chapter 5), and you may choose another at any time.
-Each engine's solves are kept apart, and every engine solves the same cases
-from the study's one set of geometries and meshes. Solving is not built yet:
-today `--engine` checks that the engine takes the study's mesh.
+The engine is no part of the study: it is the solver you choose when you
+prep the study, `femkit study prep potential_distribution --engine elmer`
+(chapter 5), and you may choose another at any time. The geometry is built once, in `gmsh`,
+for every engine; what comes after it is the engine's own, as its **plan**
+says — Elmer's meshes the geometry with Gmsh, turns that mesh into its own
+with ElmerGrid, solves, and reads its solution into the form every engine
+gives, from which `postprocess` computes your observables. Each engine's
+stages are kept apart, so solving in a second engine never touches the
+first one's. Today Elmer is the engine femkit solves with; NGSolve's plan
+comes next.
 
 `project check` shows, for each study, the engines that can solve it: those
-that take the mesh its recipe makes. NGSolve takes no curved mesh from Gmsh
-yet, so a recipe at `order = 2` leaves Elmer alone:
-
-<!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
-```diff
- # the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2`
--order = 1
-+order = 2
-```
+whose plan makes the mesh the study's recipe asks for, at each geometry
+order its cases have:
 
 ```console
 $ femkit project check --project square
 [project check] square: every part loads and checks; 1 note
-  section      part                    file                                   state      engines that can solve it
-  Definitions  project                 project.toml                           complete
-  Definitions  material:vacuum         materials/vacuum/material.toml         complete
-  Component    component:square        components/square/component.toml       complete
-  Physics      physics:electrostatics  physics/electrostatics.toml            complete
-  Mesh         mesh:uniform            mesh/uniform.toml                      complete
-  Study        study:check             studies/check.toml                     unchecked  elmer
-  Results      observables:midpoint    observables/midpoint/observables.toml  complete
+  section      part                            file                                             state      engines that can solve it
+  Definitions  project                         project.toml                                     complete
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
+  Component    component:square                components/square/component.toml                 complete
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
+  Study        study:potential_distribution    studies/potential_distribution.toml              unchecked  elmer
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/check.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 next -- what the parts' states allow:
-    femkit study prep --project square check --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
-```
-
-No error: the study names no engine, so nothing in it is wrong. Choosing
-NGSolve to solve it is refused before anything is written, the error at the
-study's `mesh`, and the engines that can take it are offered instead. The
-error says no **hand-over** gives NGSolve the mesh: a hand-over is the step
-that gives an engine a mesh in the form it reads — Elmer's converts Gmsh's
-mesh with ElmerGrid, NGSolve's builds its own mesh from Gmsh's — run in the
-solve's job, just before the solve. NGSolve's takes Gmsh's mesh at order 1
-alone, since it cannot keep the curved elements of order 2:
-
-```console
-$ femkit study prep --project square check --engine ngsolve --dry-run
-  x no hand-over gives ngsolve the mesh gmsh writes at geometry order 2: the engine ngsolve cannot take this recipe's mesh
-      studies/check.toml, line 19: mesh
-[study prep] refused: the engine ngsolve cannot take the mesh the study check's recipe makes
-next -- instead:
-    femkit study prep --project square check --engine elmer
-```
-
-Put the order back:
-
-<!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
-```diff
- # the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2`
--order = 2
-+order = 1
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
 ```
 
 A study file that names an engine is told where the engine is chosen:
 
-<!-- edit ~/femkit-projects/square/studies/check.toml -->
+<!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
  # the component it solves, by name
  component = "square"
@@ -1222,19 +1207,19 @@ A study file that names an engine is told where the engine is chosen:
 ```console
 $ femkit project check --project square
 [project check] square: 1 error; the first is the next step
-  section      part                    file                                   state       engines that can solve it
-  Definitions  project                 project.toml                           complete
-  Definitions  material:vacuum         materials/vacuum/material.toml         complete
-  Component    component:square        components/square/component.toml       complete
-  Physics      physics:electrostatics  physics/electrostatics.toml            complete
-  Mesh         mesh:uniform            mesh/uniform.toml                      complete
-  Study        study:check             studies/check.toml                     unloadable
-  Results      observables:midpoint    observables/midpoint/observables.toml  complete
+  section      part                            file                                             state       engines that can solve it
+  Definitions  project                         project.toml                                     complete
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
+  Component    component:square                components/square/component.toml                 complete
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
+  Study        study:potential_distribution    studies/potential_distribution.toml              unloadable
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   x `engine` is no key here: the engine is chosen when the study is solved, `femkit study prep STUDY --engine ENGINE`
-      studies/check.toml, line 17: engine
+      studies/potential_distribution.toml, line 17: engine
 ```
 
-<!-- edit ~/femkit-projects/square/studies/check.toml -->
+<!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
  # the component it solves, by name
  component = "square"
@@ -1243,8 +1228,8 @@ $ femkit project check --project square
 
 Chapter 5 is about studies, their axes, and the calculations they make. A
 study's keys: the `Study`, `Step`, `Numerics`, `Element`, `Solver`, `Axis`,
-`Together`, `Crossing`, `Solve`, `Meshing` and `Resources` tables of the
-[parts reference](../reference/parts.md).
+`Together`, `Crossing`, `Solve`, `Meshing`, `Observe` and `Resources` tables
+of the [parts reference](../reference/parts.md).
 
 ## Observables — `observables/<name>/`
 
@@ -1253,15 +1238,18 @@ An **observables part** says what each solved case gives you: each
 a function of yours computes from the case's solution. It reads studies
 after they are solved, naming each, and comes after them; a study names no
 observables. It is a folder holding two files, `observables.toml`, which
-declares each observable, and `observe.py`, its functions:
+declares each observable, and `observe.py`, its functions. The layered
+capacitor holds two, each reading its one study: `layer_potentials`, the
+potential at three points of the slab, and `layer_energies`, the energy
+stored in each layer:
 
 ```console
-$ cat ~/femkit-projects/layers/observables/benchmark/observables.toml
-# The benchmark's observables (manual: 3 · Write each part; docs/science/electrostatics.md
-# § 9.1): the potential at the middle of each layer and on the interface, halfway up, and the
-# energy in each layer, each computed by its function in observe.py beside this file, from the
-# solve's output of the study's case. The solve is not built yet, so no value is computed yet.
-# The formulation's reference values name them.
+$ cat ~/femkit-projects/layers/observables/layer_potentials/observables.toml
+# The potential at three points of the slab, each halfway up (manual: 3 · Write each part;
+# docs/science/electrostatics.md § 9.1): halfway through each layer and on the interface between
+# them, each computed by its function in observe.py beside this file, from the solve's output of
+# the study's case. Its functions read no solve's output yet, so no value is computed yet. The
+# formulation's reference values name them.
 
 # the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
 schema = 2
@@ -1270,7 +1258,7 @@ schema = 2
 # note = ""
 
 # the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
-studies = ["benchmark"]
+studies = ["potential_distribution"]
 
 # its observables, by name, unique across the parts reading one study: each computed by its function (manual: 3 · Write each part)
 [observables]
@@ -1286,12 +1274,14 @@ unit = "V"
 # for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups
+# what its function reads of the case beside its solve's run: definitions, groups, standard forms
 [observables.potential_low.takes]
 # the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
 definitions = ["interface", "height"]
 # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 # groups = ["low"]
+# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# forms = ["form/nodes"]
 
 # the potential on the interface
 [observables.potential_middle]
@@ -1304,12 +1294,14 @@ unit = "V"
 # for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups
+# what its function reads of the case beside its solve's run: definitions, groups, standard forms
 [observables.potential_middle.takes]
 # the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
 definitions = ["interface", "height"]
 # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 # groups = ["low"]
+# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# forms = ["form/nodes"]
 
 # the potential halfway through the second layer
 [observables.potential_high]
@@ -1322,12 +1314,34 @@ unit = "V"
 # for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups
+# what its function reads of the case beside its solve's run: definitions, groups, standard forms
 [observables.potential_high.takes]
 # the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
 definitions = ["interface", "length", "height"]
 # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 # groups = ["low"]
+# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# forms = ["form/nodes"]
+```
+
+```console
+$ cat ~/femkit-projects/layers/observables/layer_energies/observables.toml
+# The field's energy stored in each layer of the slab, per metre of depth (manual: 3 · Write each
+# part; docs/science/electrostatics.md § 9.1): each computed by its function in observe.py beside
+# this file, from the solve's output of the study's case. Its functions read no solve's output
+# yet, so no value is computed yet. The formulation's reference values name them.
+
+# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+schema = 2
+
+# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# note = ""
+
+# the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
+studies = ["potential_distribution"]
+
+# its observables, by name, unique across the parts reading one study: each computed by its function (manual: 3 · Write each part)
+[observables]
 
 # the field's energy in the first layer, per metre of depth
 [observables.energy_low]
@@ -1340,12 +1354,14 @@ unit = "J/m"
 # for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups
+# what its function reads of the case beside its solve's run: definitions, groups, standard forms
 [observables.energy_low.takes]
 # the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
 # definitions = ["interface"]
 # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 groups = ["low"]
+# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# forms = ["form/nodes"]
 
 # the field's energy in the second layer, per metre of depth
 [observables.energy_high]
@@ -1358,17 +1374,19 @@ unit = "J/m"
 # for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups
+# what its function reads of the case beside its solve's run: definitions, groups, standard forms
 [observables.energy_high.takes]
 # the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
 # definitions = ["interface"]
 # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
 groups = ["high"]
+# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# forms = ["form/nodes"]
 ```
 
 - `studies`: the studies it reads, by name — any whose components promise
-  the groups it takes: here the two-material benchmark. It reads each solve
-  of their cases, whatever engine solved it.
+  the groups it takes: here the study `potential_distribution`. It reads
+  each solve of their cases, whatever engine solved it.
 - `[observables.<name>]`: each observable, its name unique among the parts
   reading one study:
   - `function`: its function in `observe.py`;
@@ -1377,49 +1395,63 @@ groups = ["high"]
   - `dims`: for an array, each of its dimensions with the unit of its
     coordinate — `dims = { x = "m" }`, a profile along a line;
   - `[observables.<name>.takes]`: what its function uses of the case —
-    `definitions`, the project's definitions by name, and `groups`, groups
-    of the components of the studies it reads.
+    `definitions`, the project's definitions by name; `groups`, groups of
+    the components of the studies it reads; and `forms`, the forms of the
+    solve's output it reads, `form/nodes` — the solution at the mesh's
+    nodes, the same whatever engine solved it.
 
 ```console
-$ cat ~/femkit-projects/layers/observables/benchmark/observe.py
-# The functions that compute the benchmark's observables (manual: 3 · Write each part). Each takes
+$ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
+# The functions that compute this part's observables (manual: 3 · Write each part). Each takes
 # one argument, `case` — the folder of the case's finished solve run, `case.run`; the definitions
 # its `takes` names, `case.defs.<name>`, in SI units; the groups it names, `case.groups.<name>`,
 # each with its regions in the case's mesh; the study and the engine whose solve it reads,
 # `case.study` and `case.engine` — and returns a number of its type, in SI units. This file holds
 # functions alone. femkit runs it after each case's solve, in its postprocess environment, as a
-# stage of its own. The solve is not built yet, and what it writes in its run is not settled, so
+# stage of its own. Reading the potential from the solve's output is not written here yet, so
 # each function says what it would read and computes nothing.
 
 
 def potential_low(case):
     """The potential halfway through the first layer, halfway up."""
     x, y = case.defs.interface / 2, case.defs.height / 2          # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which femkit does not make yet")
+    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
 
 
 def potential_middle(case):
     """The potential on the interface, halfway up."""
     x, y = case.defs.interface, case.defs.height / 2              # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which femkit does not make yet")
+    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
 
 
 def potential_high(case):
     """The potential halfway through the second layer, halfway up."""
     x, y = (case.defs.interface + case.defs.length) / 2, case.defs.height / 2   # in metres
-    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which femkit does not make yet")
+    raise NotImplementedError(f"the potential at ({x} m, {y} m) is read from the solve's output, which this function does not read yet")
+```
+
+```console
+$ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
+# The functions that compute this part's observables (manual: 3 · Write each part). Each takes
+# one argument, `case` — the folder of the case's finished solve run, `case.run`; the definitions
+# its `takes` names, `case.defs.<name>`, in SI units; the groups it names, `case.groups.<name>`,
+# each with its regions in the case's mesh; the study and the engine whose solve it reads,
+# `case.study` and `case.engine` — and returns a number of its type, in SI units. This file holds
+# functions alone. femkit runs it after each case's solve, in its postprocess environment, as a
+# stage of its own. Reading each layer's energy from the solve's output is not written here yet,
+# so each function says what it would read and computes nothing.
 
 
 def energy_low(case):
     """The field's energy in the first layer, per metre of depth."""
     regions = case.groups.low.regions                             # the engine's own IDs of `low` in the case's mesh
-    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which femkit does not make yet")
+    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
 
 
 def energy_high(case):
     """The field's energy in the second layer, per metre of depth."""
     regions = case.groups.high.regions                            # the engine's own IDs of `high` in the case's mesh
-    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which femkit does not make yet")
+    raise NotImplementedError(f"the energy in the regions {regions} is read from the solve's output, which this function does not read yet")
 ```
 
 Each function takes one argument, `case`, which holds what its `takes`
@@ -1435,6 +1467,10 @@ names and where the solution is:
   the engine's own numbers for it in that case's mesh, a list of whole
   numbers, and `.place`, where it lies — a body, a boundary, an interface —
   as the built geometry holds it;
+- `case.forms["form/nodes"]`: for a function whose `takes.forms` names it,
+  the file of the solution at the mesh's nodes — each node's `x`, `y` (and
+  in 3-D `z`) in metres and the field by its physics' name, `potential` —
+  which xarray opens;
 - `case.study`, `case.engine`: the study, and the engine whose solve it
   reads, by their names.
 
@@ -1448,14 +1484,18 @@ declares. `observe.py` holds imports and functions alone, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
 and the packages its project names in `[postprocess]` (above). `project
 check` reads it without running it. Its functions run after each case's
-solve, which is not built yet; what a solve writes in its run is not settled
-either, so the template's functions read what `takes` gives them — the
-definitions, the groups' regions — and say, in one line, what they would
-read of the solve, computing nothing.
+solve, in a stage of their own (chapter 7), and read what `takes` gives
+them — the definitions, the groups with their regions, and the standard
+forms of the solve's output: `form/nodes`, the solution at the mesh's
+nodes, which every engine's parser gives, so one `observe.py` serves every
+engine. The Laplace template's `potential_centre` reads the potential at
+the square's centre from it, interpolating between the nodes; this
+template's functions say, in one line, what they would read, computing
+nothing yet.
 
 A function `observe.py` does not have:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
  # the field's energy in the first layer, per metre of depth
  [observables.energy_low]
@@ -1467,23 +1507,24 @@ A function `observe.py` does not have:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  errors
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x observe.py has no function `energy_lwo`; did you mean `energy_low`?
-      observables/benchmark/observables.toml, line 76: observables.energy_low.function
-      one of: "energy_high", "energy_low", "potential_high", "potential_low", "potential_middle"
+      observables/layer_energies/observables.toml, line 21: observables.energy_low.function
+      one of: "energy_high", "energy_low"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observables.toml -->
+<!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
  # the field's energy in the first layer, per metre of depth
  [observables.energy_low]
@@ -1495,7 +1536,7 @@ $ femkit project check --project layers
 A function reading what its `takes` does not name — the slab's length, here,
 where its height was meant:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observe.py -->
+<!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  def potential_middle(case):
      """The potential on the interface, halfway up."""
@@ -1506,24 +1547,25 @@ where its height was meant:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  errors
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
   x `potential_middle` reads `case.defs.length` (observe.py, line 19), and its `takes.definitions` names no `length`: what a function reads of the case is what its `takes` lists
-      observables/benchmark/observables.toml, line 51: observables.potential_middle.takes.definitions
+      observables/layer_potentials/observables.toml, line 53: observables.potential_middle.takes.definitions
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 Its `takes` names what it reads; here the function should read the height:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observe.py -->
+<!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  def potential_middle(case):
      """The potential on the interface, halfway up."""
@@ -1533,7 +1575,7 @@ Its `takes` names what it reads; here the function should read the height:
 
 An import of what `postprocess` does not hold, which no machine would have:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observe.py -->
+<!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  # each function says what it would read and computes nothing.
 +
@@ -1543,19 +1585,20 @@ An import of what `postprocess` does not hold, which no machine would have:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error, 1 note; the first is the next step
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  errors
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
   x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to the project file's `[postprocess] packages`: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` in that list where its conda name differs
-      observables/benchmark/observe.py, line 10
+      observables/layer_potentials/observe.py, line 10
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 ```
 
 As the finding says, named in the project file — here by its conda name,
@@ -1575,24 +1618,25 @@ brings, and each machine installs it into `postprocess` (chapter 1):
 ```console
 $ femkit project check --project layers
 [project check] layers: every part loads and checks; 1 note
-  section      part                    file                                    state      engines that can solve it
-  Definitions  project                 project.toml                            complete
-  Definitions  material:dielectric_1   materials/dielectric_1/material.toml    complete
-  Definitions  material:dielectric_2   materials/dielectric_2/material.toml    complete
-  Component    component:slab          components/slab/component.toml          complete
-  Physics      physics:electrostatics  physics/electrostatics.toml             complete
-  Mesh         mesh:uniform            mesh/uniform.toml                       complete
-  Study        study:benchmark         studies/benchmark.toml                  unchecked  elmer, ngsolve
-  Results      observables:benchmark   observables/benchmark/observables.toml  complete
+  section      part                          file                                           state      engines that can solve it
+  Definitions  project                       project.toml                                   complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
+  Component    component:slab                components/slab/component.toml                 complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/benchmark.toml, line 16: component
+      studies/potential_distribution.toml, line 16: component
 next -- what the parts' states allow:
-    femkit study prep --project layers benchmark --engine ENGINE   # make its cases, geometries and meshes, and the jobs that make them
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
 ```
 
 Take both back out:
 
-<!-- edit ~/femkit-projects/layers/observables/benchmark/observe.py -->
+<!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
  # each function says what it would read and computes nothing.
 -

@@ -16,10 +16,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal, Union
 
-from pydantic import Field
+from pydantic import BaseModel, Field, StrictBool, StrictInt, StrictStr, create_model
 
 from femkit.core import clock, persist, process, states, text
 from femkit.core.errors import Busy
@@ -27,6 +28,7 @@ from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, load_toml
 from femkit.definitions import catalogue
+from femkit.engines.stages import documents
 from femkit.engines.stages.documents import CHECKED, OUTPUTS
 from femkit.engines.stages.monitor import CLOSED
 from femkit.jobs import layout, record
@@ -91,22 +93,55 @@ class Ended(Model):
     reason: str | None = Field(default=None, description="why it stopped before its end; null when it did not")
 
 
-class Checked(Model):
-    """`checked.json`, the contract's verdict on what the command left, written by the check
-    (jobs.md § 2; § 4, block 13), in the shape of the stage programs' documents
-    (`femkit/engines/stages/documents.py`, `checked`), the one home of its fields."""
-
-    schema_: int = Field(alias="schema", description="the documents' schema it was written at")
-    passed: bool = Field(description="whether the check held")
-    reason: str | None = Field(default=None, description="why it did not; null when passed")
+#: A number a stage program's document holds: a whole number or a finite one, never a truth.
+_NUMBER = Union[StrictInt, Annotated[float, Field(strict=True, allow_inf_nan=False)]]
 
 
-class Outputs(Model):
-    """`outputs.json`, written by the check once it passed: each output's SHA-256 (jobs.md § 2), in
-    the shape of the stage programs' documents (`outputs`)."""
+@cache
+def model(kind: str) -> type[Model]:
+    """The model of the stage programs' document ``kind`` — a run's `checked.json`, `outputs.json`,
+    `status.json`, `shared.json`, a geometry's `groups.json`, each document a stage is handed —
+    derived from its one shape, `femkit/engines/stages/documents.py`'s `SHAPES`, the one home of its
+    fields: each key of the shape a field typed as the shape types it, exactly those keys, and its
+    `schema` the one its kind is written under (models.md § 2). What `persist.read_record` reads such
+    a document by, and a stage's `stage.json` holds its documents by (jobs.md § 5.1; workflow.md
+    § 4); the same model each time it is asked."""
+    name = "".join(word.title() for word in kind.split("_"))
+    return _shaped(name, {"schema": Literal[documents.schema(kind)], **documents.SHAPES[kind]},
+                   f"The stage programs' `{kind}` document, in the shape `femkit/engines/stages/documents.py` "
+                   "declares, the one home of its fields.")
 
-    schema_: int = Field(alias="schema", description="the documents' schema it was written at")
-    files: dict[str, str] = Field(description="each output the request lists, with its SHA-256")
+
+def _shaped(name: str, shape: dict, doc: str | None = None) -> type[Model]:
+    """A model holding exactly the keys of an object's shape, each typed by its own shape; a key a
+    model's own attribute takes held under its name with `_` added, written by its key."""
+    fields: dict[str, Any] = {}
+    for key, inner in shape.items():
+        typed = inner if getattr(inner, "__origin__", None) is Literal else _typed(inner, name + key.title())
+        held = f"{key}_" if hasattr(BaseModel, key) else key
+        fields[held] = (typed, Field(alias=key) if held != key else ...)
+    return create_model(name, __base__=Model, __doc__=doc or f"Of the stage programs' documents: {name}.", **fields)
+
+
+def _typed(shape: Any, name: str) -> Any:
+    """The type a documents' shape describes (`documents.SHAPES`): one of a tuple's shapes; null; a
+    finite number; a whole number, a text, a truth; a list of one shape; an object keyed by names,
+    each value of one shape (`documents.Each`); an object of exactly its keys, its own model."""
+    if isinstance(shape, tuple):
+        return Union[tuple(_typed(s, name) for s in shape)]
+    if shape is None:
+        return type(None)
+    if shape is documents.NUMBER:
+        return _NUMBER
+    if shape in (int, str, bool):
+        return {int: StrictInt, str: StrictStr, bool: StrictBool}[shape]
+    if isinstance(shape, list):
+        return list[_typed(shape[0], name)]
+    if isinstance(shape, documents.Each):
+        return dict[str, _typed(shape.shape, name)]
+    if isinstance(shape, dict):
+        return _shaped(name, shape)
+    raise TypeError(f"{shape!r} is no shape of the stage programs' documents")
 
 
 class Gone(Model):
@@ -130,7 +165,7 @@ RECORDS: dict[str, type[Model]] = {"launched": Launched, "started": Started, "en
                                    "cancel": Cancelled}
 #: Each record a stage's check writes, by the stage programs' document it holds — named there once,
 #: `documents.RECORDS` — its file the one the catalogue says holds it (jobs.md § 5.1): its model.
-CHECKS: dict[str, type[Model]] = {CHECKED: Checked, OUTPUTS: Outputs}
+CHECKS: dict[str, type[Model]] = {CHECKED: model(CHECKED), OUTPUTS: model(OUTPUTS)}
 
 
 def write(file: Path, record: Model) -> Path:
@@ -308,9 +343,10 @@ def observe(ctx: Context, run: Path) -> Seen:
 
 
 def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
-    """What a person reads beside a run's state (jobs.md § 5.2): for `failed`, the evidence that
-    says so — how it ended, its verdict, the job's word, the monitor's closing record — with
-    *never started* or *cancelled* where its records say so."""
+    """What a person reads beside a run's state (jobs.md § 5.2): for `finished`, each warning its
+    check recorded beside it — a solve that did not converge, `not-converged` (§ 2); for `failed`,
+    the evidence that says so — how it ended, its verdict, the job's word, the monitor's closing
+    record — with *never started* or *cancelled* where its records say so."""
     out: list[str] = []
     if state is m.states.unreadable:
         out.append(f"{f.files.name('launched')} {f['launched'].problem}")
@@ -322,6 +358,7 @@ def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
         out.append(_running(f))
     elif state is m.states.finished:
         out.append("ended, exit 0" + (", its check passed" if f[CHECKED].reads else ""))
+        out += [f"warning {w.code}: {w.message}" for w in (f[CHECKED].value.warnings if f[CHECKED].reads else [])]
     else:
         out += _failed(f)
     if f.asked:

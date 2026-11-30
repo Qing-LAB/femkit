@@ -3,10 +3,10 @@
 **Role:** ADR
 
 **Status:** accepted (2026-11-26); built, its definitions step with ADR 0021,
-but the page's Preview and Prep (plan § 4, G). It withdraws
+and the page's Preview and Prep. It withdraws
 `study expand` and `study mesh` as commands of their own, their work prep's
 steps, and `case prepare` as a command to come, the solve's input a stage
-prep writes (T); it amends [ADR 0016](0016-every-step-runs-from-a-run-folder.md)
+prep writes; it amends [ADR 0016](0016-every-step-runs-from-a-run-folder.md)
 decision 4 — the per-engine sequence is prep's — and
 [ADR 0021](0021-definitions.md) decisions 5–6 — prep keeps the definitions'
 values, per study. Decisions 2's stages and jobs per engine, 4's study
@@ -15,7 +15,10 @@ binding no environment and 10's `[environments.<e>.meshing]` amended by
 study names no engine — its geometries and meshes, and its one meshing job
 stated in its `[meshing]`, serve every engine that solves it — and prep
 without an engine makes its cases, geometries and meshes too, the engine
-chosen when the study is solved, `study prep --engine`. Decision 2's jobs
+chosen when the study is solved, `study prep --engine`; that prep without an
+engine withdrawn by [ADR 0027](0027-the-translation.md) (the two layers):
+`study prep` names its engine, required, and no stage is made before one is
+chosen, each engine's meshes its own. Decision 2's jobs
 step amended by [ADR 0027](0027-the-translation.md) (decision 6): a
 study's stages ride three jobs declared by stage kind — its meshing, its
 solves, its observing; decision 8 rewritten by it (decision 5) as the person

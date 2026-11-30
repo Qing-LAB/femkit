@@ -12,7 +12,7 @@ ships — or one of your own projects, and change the copy.
 
 ```mermaid
 flowchart LR
-    T["a template<br/>laplace_square, two_material"] --> N["project new NAME --from …"]
+    T["a template<br/>laplace_square, layered_capacitor"] --> N["project new NAME --from …"]
     O["one of your projects"] --> N
     N --> P["~/femkit-projects/NAME/<br/>your copy, to change"]
     N -.->|"the first time only"| R["~/femkit-projects/<br/>the projects root, and its<br/>material library"]
@@ -56,18 +56,18 @@ answer is known:
 
 | template | what it is |
 |---|---|
-| `laplace_square` | a square of vacuum, 0 V on its left side and a bias on its right, insulated top and bottom; the potential rises linearly, so the centre holds half the bias on any mesh. Its study `check` refines the mesh three times; its observables part reads it. |
-| `two_material` | a layered capacitor: two materials side by side between the same two potentials, relative permittivities 1 and 4, with the face between them named. Its study `benchmark` is one calculation; its observables have exact reference answers. |
+| `laplace_square` | a square of vacuum, 0 V on its left side and a bias on its right, insulated top and bottom; the potential rises linearly, so the centre holds half the bias on any mesh. Its study `potential_distribution` solves for the potential across the square on three meshes, each finer than the last; its observables part `midpoint_potential` reads the potential at the centre. |
+| `layered_capacitor` | a capacitor of two layers: two materials side by side between the same two potentials, relative permittivities 1 and 4, with the face between them named. Its study `potential_distribution` solves for the potential through both layers, one calculation; its observables parts read it — `layer_potentials` the potential at three points, `layer_energies` the energy stored in each layer — each with an exact answer to compare. |
 
 `project new` needs to know what to copy; without `--from` it lists the
 templates:
 
 ```console
 $ femkit project new square
-[project new] refused: project new copies a template or one of your projects, named with --from; the templates: laplace_square, two_material
+[project new] refused: project new copies a template or one of your projects, named with --from; the templates: laplace_square, layered_capacitor
 next -- instead:
     femkit project new square --from laplace_square
-    femkit project new square --from two_material
+    femkit project new square --from layered_capacitor
 ```
 
 `--dry-run` shows what it would do:
@@ -103,11 +103,11 @@ $ femkit project new square --from laplace_square --yes
   definitions.py
   materials/vacuum/material.toml
   mesh/uniform.toml
-  observables/midpoint/observables.toml
-  observables/midpoint/observe.py
+  observables/midpoint_potential/observables.toml
+  observables/midpoint_potential/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/check.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project square
 ```
@@ -115,12 +115,12 @@ next -- check the new project, as any other:
 The second project has only its own files to copy:
 
 ```console
-$ femkit project new layers --from two_material --yes
+$ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 1 step
-  1. copy 11 files of two_material to ~/femkit-projects/layers
+  1. copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] 1 step; logs in ~/.local/state/femkit/operations/project-layers/20261128T040236.600272Z
-[1/1] copy 11 files of two_material to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from two_material: 11 files
+[1/1] copy 13 files of layered_capacitor to ~/femkit-projects/layers
+[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -128,11 +128,13 @@ $ femkit project new layers --from two_material --yes
   materials/dielectric_1/material.toml
   materials/dielectric_2/material.toml
   mesh/uniform.toml
-  observables/benchmark/observables.toml
-  observables/benchmark/observe.py
+  observables/layer_energies/observables.toml
+  observables/layer_energies/observe.py
+  observables/layer_potentials/observables.toml
+  observables/layer_potentials/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/benchmark.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project layers
 ```
@@ -149,13 +151,13 @@ Your projects root now holds this:
 │   │   ├── component.toml           what the geometry script promises, and the material of each body
 │   │   └── geometry.py              the geometry script
 │   ├── materials/vacuum/material.toml   the project's own vacuum
-│   ├── mesh/uniform.toml            a mesh recipe, and the mesher that makes its mesh
-│   ├── observables/midpoint/        an observables part: what each solved case gives
+│   ├── mesh/uniform.toml            a mesh recipe: the mesh you want, whatever meshes it
+│   ├── observables/midpoint_potential/  an observables part: what each solved case gives
 │   │   ├── observables.toml         the studies it reads, and each observable
 │   │   └── observe.py               the functions that compute them
 │   ├── physics/electrostatics.toml  the physics: the equation and the conditions on each boundary
 │   └── studies/
-│       └── check.toml               a study: what is solved, on which geometry, and what varies
+│       └── potential_distribution.toml  a study: what is solved, on which geometry, and what varies
 └── layers/                          another project
     └── …
 ```
@@ -170,8 +172,8 @@ first (chapter 6).
 $ femkit project list
 [project list] 2 projects in ~/femkit-projects
   name    studies
-  layers  benchmark
-  square  check
+  layers  potential_distribution
+  square  potential_distribution
 ```
 
 ## Names
@@ -193,19 +195,19 @@ $ femkit project new gaps/narrow --from laplace_square --yes
   definitions.py
   materials/vacuum/material.toml
   mesh/uniform.toml
-  observables/midpoint/observables.toml
-  observables/midpoint/observe.py
+  observables/midpoint_potential/observables.toml
+  observables/midpoint_potential/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/check.toml
+  studies/potential_distribution.toml
 next -- check the new project, as any other:
     femkit project check --project gaps/narrow
 $ femkit project list
 [project list] 3 projects in ~/femkit-projects
   name         studies
-  gaps/narrow  check
-  layers       benchmark
-  square       check
+  gaps/narrow  potential_distribution
+  layers       potential_distribution
+  square       potential_distribution
 ```
 
 A name that breaks the rule is refused, and so is a name already taken:
@@ -238,10 +240,10 @@ print("my own plotting script")
 ```console
 $ femkit project new layers_thin --from layers --yes
 [project new] plan: 1 step
-  1. copy 12 files of layers to ~/femkit-projects/layers_thin, leaving out what each note below names
+  1. copy 14 files of layers to ~/femkit-projects/layers_thin, leaving out what each note below names
 [project new] 1 step; logs in ~/.local/state/femkit/operations/project-layers_thin/20261128T040242.138267Z
-[1/1] copy 12 files of layers to ~/femkit-projects/layers_thin, leaving out what each note below names
-[project new] made ~/femkit-projects/layers_thin from layers: 12 files
+[1/1] copy 14 files of layers to ~/femkit-projects/layers_thin, leaving out what each note below names
+[project new] made ~/femkit-projects/layers_thin from layers: 14 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -250,11 +252,13 @@ $ femkit project new layers_thin --from layers --yes
   materials/dielectric_1/material.toml
   materials/dielectric_2/material.toml
   mesh/uniform.toml
-  observables/benchmark/observables.toml
-  observables/benchmark/observe.py
+  observables/layer_energies/observables.toml
+  observables/layer_energies/observe.py
+  observables/layer_potentials/observables.toml
+  observables/layer_potentials/observe.py
   physics/electrostatics.toml
   project.toml
-  studies/benchmark.toml
+  studies/potential_distribution.toml
   - not copied: femkit does not read this file, as it is none of the project's parts
       notes.txt
 next -- check the new project, as any other:

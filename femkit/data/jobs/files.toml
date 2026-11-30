@@ -1,8 +1,8 @@
 # Every file of a calculation folder, a launch folder and a run (jobs.md § 1.1): its name, where
 # it lies, the code or the program that writes it, who reads it, and whether `job launch` copies it
-# into each run; for a file femkit copies in, where from, and whether it is a module femkit's programs
-# run with, which a stage's identity hashes with them (workflow.md § 4); and, for a record a stage's
-# check writes, the stage programs' document it holds
+# into each run — for a program of femkit's, never where it comes from, which is the one registry of
+# programs' (programs.toml, workflow.md § 2.1); and, for a record a stage's run holds, the stage
+# programs' document it holds
 # (femkit/engines/stages/documents.py), by which a stage kind's check names it. Read by
 # femkit/jobs/layout.py, the one reader; jobs.md § 1's tree and § 5.1's records are a summary of it,
 # held to it by a test. A name in angle brackets stands for files the
@@ -10,10 +10,6 @@
 # for each run, numbered from 1. A prepare's files are written by `jobs.prepare.commit` into a folder
 # there, or with the folder, whole, by `jobs.folders.write` — what `job prepare` and `study prep`
 # both call (jobs.md § 3).
-
-# The folder of femkit's own programs, by its path from the femkit package: a request's
-# `programs` name theirs in it (jobs.md § 1.1; framework.md § 1).
-programs = "engines/stages"
 
 # ------------------------------------------------------------------ a calculation folder
 
@@ -60,7 +56,7 @@ lies = ["calculation"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
 readers = ["the command", "the check"]
 copied = true
-says = "femkit's programs the request names, copied in from femkit's programs"
+says = "femkit's programs the request names, by their paths in programs.toml, each under its path's last step, with the modules each runs with"
 
 [files.monitor]
 name = "monitor.py"
@@ -68,7 +64,6 @@ lies = ["calculation"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
 readers = ["the run script"]
 copied = true
-source = "engines/stages/monitor.py"
 says = "the monitor started beside every run (jobs.md § 4.3)"
 
 [files.documents]
@@ -77,8 +72,6 @@ lies = ["calculation"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
 readers = ["the command", "the check"]
 copied = true
-source = "engines/stages/documents.py"
-module = true
 says = "the documents every femkit program reads and writes (framework.md § 1)"
 
 [files.process]
@@ -87,8 +80,6 @@ lies = ["calculation"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
 readers = ["the command", "the check", "the monitor"]
 copied = true
-source = "core/process.py"
-module = true
 says = "the process runner every femkit program starts a process through (framework.md § 1)"
 
 [files.script]
@@ -240,3 +231,20 @@ lies = ["run"]
 writer = "job cancel"
 readers = ["the run door"]
 says = "written once its signal was sent: the words a stopped run's state carries (jobs.md § 5.4)"
+
+[files.returned]
+name = "returned.json"
+lies = ["run"]
+writer = "the read's, an output translator's runner's or the observe program"
+readers = ["the generic check of declared outputs"]
+own = true
+document = "returned"
+says = "what each function of the program returned, held or refused, with why (workflow.md § 2.1)"
+
+[files.shared]
+name = "shared.json"
+lies = ["run"]
+writer = "job launch"
+readers = ["case show", "study flow", "case list", "a share read through this run", "the observe program"]
+document = "shared"
+says = "each share's folder, the run it was read in, whether --from named it or the run whose record led to it, its file and SHA-256 (jobs.md § 2)"

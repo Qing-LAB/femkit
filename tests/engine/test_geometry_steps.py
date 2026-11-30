@@ -12,7 +12,7 @@ from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.geometry.steps import places_of
-from tests.kit import ctx, files, inside, mesh, program, said, template_geometry
+from tests.kit import ctx, inside, mesh, program, said, template_geometry
 
 # A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): the body
 # `body`, its circle `rim`. Its measures are known exactly: π and 2π.
@@ -29,7 +29,7 @@ gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, rim), "rim")
 gmsh.write(sys.argv[2])
 gmsh.finalize()
 """
-DISK_CONTRACT = documents.make("contract", dimension=2, axis=None, groups={"body": 2, "rim": 1}, mesh=None, brep=False)
+DISK_CONTRACT = documents.make("contract", dimension=2, axis=None, groups={"body": 2, "rim": 1}, mesh=None)
 # The unit disk again, its script meshing it too at order 2 and writing MESH (geometry.md § 3); with
 # `forget`, its circle's group is taken out before the mesh is written.
 DISK_MESHED = DISK.replace("gmsh.write(sys.argv[2])\n", """gmsh.write(sys.argv[2])
@@ -51,13 +51,27 @@ def disk(work: Path) -> dict:
     return DISK_CONTRACT
 
 
-def check(work: Path, contract: dict, *files: str):
-    """The geometry's check of `<work>/geometry.xao` against ``contract``, its verdict into
-    `checked.json` and its outputs' record into `outputs.json`; ``files``, the script's mesh and the
-    BREP where the contract declares or asks for them."""
+def staged(path: str, work: Path) -> str:
+    """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), copied
+    into ``work`` with the modules its entry names and those every such program has, as `job
+    prepare` copies them (jobs.md § 1.1): its name there."""
+    for module in catalogue.programs(ctx())[path].modules:
+        program(catalogue.program_source(module), work)
+    return program(catalogue.program_source(path), work)
+
+
+def check(work: Path, contract: dict, *mesh: str):
+    """The geometry's check of `<work>/geometry.xao` against ``contract``, handed the vocabulary of
+    places as its `places` document, as the geometry stage's check is (stages.toml): `groups.json`
+    with each group's place, `geometry.brep`, its verdict into `checked.json` and its outputs'
+    record into `outputs.json`; ``mesh``, the script's mesh where the contract declares one."""
     write_json(work / "contract.json", contract)
-    return inside("gmsh", ["python", program(files().programs_folder() / "check_geometry.py", work), "contract.json", "geometry.xao",
-                           "groups.json", "checked.json", "outputs.json", *files], work)
+    write_json(work / "places.json", documents.make("places", places={
+        name: {"dimension": {str(k): v for k, v in p.dimension.items()}, "bodies": p.bodies, "side": p.side}
+        for name, p in catalogue.places(ctx()).items()}))
+    return inside("gmsh", ["python", staged("stages/check_geometry.py", work), "contract.json", "places.json",
+                           "geometry.xao", "groups.json", "geometry.brep", "checked.json", "outputs.json", *mesh],
+                  work)
 
 
 def verdict(work: Path) -> dict:
@@ -76,12 +90,12 @@ def faces_of(groups: dict, name: str) -> list[dict]:
     return [f for f in groups["faces"] if f["tag"] in tags]
 
 
-def test_the_two_material_slab_holds_its_contract_and_its_middle_lies_between_its_layers(tmp_path):
+def test_the_layered_capacitor_slab_holds_its_contract_and_its_middle_lies_between_its_layers(tmp_path):
     """Fails if the geometry's check refuses a template's own geometry, or what it observes
     places the slab's `middle` anywhere but between its two layers — the place a physics' interface
     condition must find (geometry.md § 7, measured) — or an outer side anywhere but on the outside
     of one layer, read by the vocabulary of places."""
-    contract = template_geometry("two_material", tmp_path)
+    contract = template_geometry("layered_capacitor", tmp_path)
     result = check(tmp_path, contract)
     assert result.ok, result.stdout
     groups = observed(tmp_path)
@@ -134,7 +148,7 @@ def test_a_geometry_holding_more_dimensions_than_its_frame_fails_the_check(tmp_p
         "gmsh.write(sys.argv[2])\ngmsh.finalize()\n")
     write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={}))
     assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], tmp_path).ok
-    result = check(tmp_path, documents.make("contract", dimension=2, axis=None, groups={"domain": 3}))
+    result = check(tmp_path, documents.make("contract", dimension=2, axis=None, groups={"domain": 3}, mesh=None))
     assert not result.ok
     assert said(result, "the geometry holds 3-D pieces; its frame is 2-D"), result.stdout
 
@@ -208,7 +222,7 @@ def test_an_element_below_the_recipes_quality_is_refused_naming_its_group(tmp_pa
 
 def test_the_mesh_is_written_as_the_type_gmshs_definition_says_it_writes(tmp_path):
     """Fails if Gmsh's meshing writes its mesh in a format of its own choosing rather than the type
-    its definition declares it writes — `mesh/msh-2.2`, MSH 2.2 as text, the one every hand-over
+    its definition declares it writes — `mesh/msh-2.2`, MSH 2.2 as text, the one every converter
     reads (workflow.md § 2.2; geometry.md §§ 5, 8)."""
     contract = template_geometry("laplace_square", tmp_path)
     assert mesh(tmp_path, contract, size=0.5, order=1, tolerance=1e-9).ok
@@ -216,15 +230,15 @@ def test_the_mesh_is_written_as_the_type_gmshs_definition_says_it_writes(tmp_pat
     assert (tmp_path / "mesh.msh").read_text().split("\n")[:2] == ["$MeshFormat", "2.2 0 8"]
 
 
-def test_the_geometry_check_records_what_passed_and_writes_the_shapes_as_brep_when_asked(tmp_path):
+def test_the_geometry_check_records_what_passed_and_writes_the_shapes_as_brep(tmp_path):
     """Fails if the geometry's check passes without its verdict, or without the SHA-256 of each
-    output — the geometry, its groups, and the BREP it was asked for — which a later stage's launch
+    output — the geometry, its groups, and the BREP it always writes — which a later stage's launch
     checks what it shares against; or writes no BREP Gmsh opens to the same shapes (jobs.md § 2;
     geometry.md § 8: "the geometry stage also writes its shapes as BREP")."""
     contract = template_geometry("laplace_square", tmp_path)
-    result = check(tmp_path, contract | {"brep": True}, "geometry.brep")
+    result = check(tmp_path, contract)
     assert result.ok, result.stdout
-    assert verdict(tmp_path) == {"schema": 1, "passed": True, "reason": None}
+    assert verdict(tmp_path) == {"schema": documents.schema("checked"), "passed": True, "reason": None, "warnings": []}
     files = ("geometry.xao", "groups.json", "geometry.brep")
     assert read_json(tmp_path / "outputs.json")["files"] == {
         f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest() for f in files}
@@ -261,7 +275,7 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
     write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
     assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao", "given.msh"], tmp_path).ok
     assert check(tmp_path, contract, "given.msh").ok
-    passed = inside("gmsh", ["python", program(files().programs_folder() / "pass_mesh.py", tmp_path), "given.msh", "groups.json",
+    passed = inside("gmsh", ["python", staged("stages/pass_mesh.py", tmp_path), "given.msh", "groups.json",
                              "mesh.msh", "regions.json"], tmp_path)
     assert passed.ok, passed.stdout
     assert (tmp_path / "mesh.msh").read_bytes() == (tmp_path / "given.msh").read_bytes()
@@ -272,7 +286,7 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
     write_json(tmp_path / "recipe.json", documents.make(
         "recipe", dimension=2, groups=contract["groups"], size=0.2, order=2, tolerance=1e-5, growth=None,
         quality=None, sizes={}))
-    judged = inside("gmsh", ["python", program(files().programs_folder() / "check_mesh.py", tmp_path), "recipe.json", "regions.json",
+    judged = inside("gmsh", ["python", staged("stages/check_mesh.py", tmp_path), "recipe.json", "regions.json",
                              "checked.json", "outputs.json", "mesh.msh"], tmp_path)
     assert judged.ok, judged.stdout
 

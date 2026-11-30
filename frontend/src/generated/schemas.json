@@ -829,10 +829,92 @@
       "title": "CaseRow",
       "type": "object"
     },
+    "CaseShow": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "description": "the case, by its ID",
+          "type": "string"
+        },
+        "issues": {
+          "description": "findings a person should act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "what its stages' states allow, each step once",
+          "doc": "workflow.md \u00a7 6",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "point": {
+          "default": "",
+          "description": "its axis values",
+          "type": "string"
+        },
+        "project": {
+          "description": "the project, by its path from the projects root",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "runs": {
+          "description": "each run of each stage, what it read and how it ended",
+          "items": {
+            "$ref": "#/$defs/ShownRun"
+          },
+          "type": "array"
+        },
+        "stages": {
+          "description": "each stage of the case, every engine's apart",
+          "items": {
+            "$ref": "#/$defs/ShownStage"
+          },
+          "type": "array"
+        },
+        "study": {
+          "description": "the study the case is of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "project",
+        "study",
+        "case",
+        "point",
+        "stages",
+        "runs",
+        "next",
+        "report"
+      ],
+      "title": "CaseShow",
+      "type": "object"
+    },
     "CaseStage": {
       "additionalProperties": false,
       "description": "One stage of a case (workflow.md \u00a7\u00a7 4, 6), found by its `stage.json`, whichever machine made\nit.",
       "properties": {
+        "converged": {
+          "default": "",
+          "description": "for a solve, whether its newest run's solver converged, as its run-status record says",
+          "doc": "models.md \u00a7 9.1",
+          "type": "string"
+        },
+        "read": {
+          "default": "",
+          "description": "the run its newest run read of each stage it takes from, in words",
+          "doc": "jobs.md \u00a7 5.1",
+          "type": "string"
+        },
         "shows": {
           "description": "its block's one plain word",
           "doc": "web.md \u00a7 7.6",
@@ -866,7 +948,9 @@
         "stage",
         "target",
         "state",
-        "shows"
+        "shows",
+        "read",
+        "converged"
       ],
       "title": "CaseStage",
       "type": "object"
@@ -1114,10 +1198,19 @@
     },
     "ContextPart": {
       "additionalProperties": false,
+      "description": "One context of the page (web.md \u00a7 8.1): what a person chooses once for every document whose\nrequest takes it \u2014 its choices listed by a read-only operation of its own, or held by the row\nchosen of the context it is `within`, so they follow that choice: the engines that can solve the\nstudy chosen, in the study's own row.",
       "properties": {
         "choices": {
-          "description": "the read-only operation that lists its choices",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the read-only operation that lists its choices; none: the row chosen of the context it is `within` holds them"
         },
         "depends": {
           "description": "what must be chosen first",
@@ -1125,6 +1218,7 @@
             "enum": [
               "project",
               "study",
+              "engine",
               "target"
             ],
             "type": "string"
@@ -1139,6 +1233,7 @@
           "enum": [
             "project",
             "study",
+            "engine",
             "target"
           ],
           "type": "string"
@@ -1160,7 +1255,7 @@
           "description": "each row's key a person reads; none: the value"
         },
         "rows": {
-          "description": "the field of that operation's result holding the choices",
+          "description": "the field holding the choices: of its operation's result, or, `within` another context, of the row chosen there",
           "type": "string"
         },
         "unset": {
@@ -1186,6 +1281,25 @@
           ],
           "default": null,
           "description": "each row's key holding the choice; none: the row is it"
+        },
+        "within": {
+          "anyOf": [
+            {
+              "enum": [
+                "project",
+                "study",
+                "engine",
+                "target"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the context whose chosen row holds its choices \u2014 the row of that context's own operation whose value is the one chosen \u2014 so they follow that choice: the engines that can solve the study chosen; none: its own operation lists them",
+          "doc": "web.md \u00a7 8.1"
         }
       },
       "required": [
@@ -1194,6 +1308,7 @@
         "help",
         "unset",
         "choices",
+        "within",
         "rows",
         "value_key",
         "label_key",
@@ -3253,7 +3368,8 @@
           "type": "string"
         },
         "next": {
-          "description": "its `job status`, and while it goes its cancel",
+          "description": "for a job that has ended, its maker's next steps; its `job status`; and while it goes its cancel",
+          "doc": "jobs.md \u00a7 5.4",
           "items": {
             "$ref": "#/$defs/Action"
           },
@@ -3360,6 +3476,7 @@
           "enum": [
             "project",
             "study",
+            "engine",
             "target"
           ],
           "type": "string"
@@ -3405,6 +3522,12 @@
           "description": "waited on: whether its runs closed before the launch read them",
           "type": "boolean"
         },
+        "finished": {
+          "default": true,
+          "description": "waited on: whether every run it started finished",
+          "doc": "jobs.md \u00a7 5",
+          "type": "boolean"
+        },
         "folder": {
           "default": "",
           "description": "the folder launched, as named",
@@ -3445,7 +3568,7 @@
           "description": "the operation directory holding its event log"
         },
         "next": {
-          "description": "to follow it: `job status` of its folder, by its full path, and, for a job in the background, the line that stops it \u2014 for one not closed at its terminal, `job list`",
+          "description": "to follow it: for a launch folder, its maker's next steps; `job status` of its folder, by its full path; and, for a job in the background, the line that stops it \u2014 for one not closed at its terminal, `job list`",
           "doc": "jobs.md \u00a7 5",
           "items": {
             "$ref": "#/$defs/Action"
@@ -3490,6 +3613,7 @@
         "job",
         "runs",
         "closed",
+        "finished",
         "next",
         "report"
       ],
@@ -4592,6 +4716,7 @@
             "enum": [
               "project",
               "study",
+              "engine",
               "target"
             ],
             "type": "string"
@@ -4959,6 +5084,48 @@
       "title": "PlanAnswer",
       "type": "object"
     },
+    "PrepInput": {
+      "additionalProperties": false,
+      "description": "One file of a solve's input as prep rendered it, shown before anything is written (models.md\n\u00a7 9.6; workflow.md \u00a7 7): the first solve's whole, and each other case's what differs from it.",
+      "properties": {
+        "against": {
+          "default": "",
+          "description": "for each other solve, the solve it is shown against: the first",
+          "type": "string"
+        },
+        "differs": {
+          "description": "for each other solve, what differs from the first solve's file, line by line: `-` its line, `+` this one's; none where nothing does",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "file": {
+          "description": "the file of its input, by its name",
+          "type": "string"
+        },
+        "stage": {
+          "description": "the solve, by its address",
+          "doc": "workflow.md \u00a7 4",
+          "type": "string"
+        },
+        "text": {
+          "default": "",
+          "description": "for the first solve, the file whole: each value's origin as a comment directly above the line that gives it, and its parameters block",
+          "doc": "models.md \u00a7 9.1",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "file",
+        "text",
+        "against",
+        "differs"
+      ],
+      "title": "PrepInput",
+      "type": "object"
+    },
     "PrepJob": {
       "additionalProperties": false,
       "description": "One job `study prep` writes, or states again (workflow.md \u00a7\u00a7 5, 7): the sequence of its\nbatches.",
@@ -5024,6 +5191,14 @@
           "description": "the sentence its next steps are headed by",
           "type": "string"
         },
+        "inputs": {
+          "description": "each solve's input it writes, as rendered: one case's whole, with each value's origin and its parameters block, and for each other case what differs from it",
+          "doc": "models.md \u00a7 9.6",
+          "items": {
+            "$ref": "#/$defs/PrepInput"
+          },
+          "type": "array"
+        },
         "issues": {
           "description": "findings a person should act on",
           "items": {
@@ -5088,9 +5263,17 @@
           "readOnly": true
         },
         "stages": {
-          "description": "each case's geometry and meshes, each with its state, what was done to it and its folder",
+          "description": "each case's stages in the engine, each with its state, what was done to it and its folder",
           "items": {
             "$ref": "#/$defs/PrepRow"
+          },
+          "type": "array"
+        },
+        "standing": {
+          "description": "what each kind of its stages stands at, from the stages' states alone: how many, in which state, in which job",
+          "doc": "workflow.md \u00a7 7",
+          "items": {
+            "type": "string"
           },
           "type": "array"
         },
@@ -5146,8 +5329,10 @@
         "values",
         "stages",
         "jobs",
+        "inputs",
         "next",
         "heading",
+        "standing",
         "report"
       ],
       "title": "PrepOutcome",
@@ -5822,6 +6007,163 @@
         "report"
       ],
       "title": "Result",
+      "type": "object"
+    },
+    "ResultArray": {
+      "additionalProperties": false,
+      "description": "One array-valued observable of one case, whole (models.md \u00a7 11.1).",
+      "properties": {
+        "case": {
+          "description": "the case, by its ID",
+          "type": "string"
+        },
+        "observable": {
+          "description": "the observable, by its name",
+          "type": "string"
+        },
+        "points": {
+          "description": "each point: each dimension's coordinate in its unit, and its value, `value` \u2014 every point, never a sample",
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "units": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "each dimension it lies over, in order, with its coordinate's unit",
+          "type": "object"
+        }
+      },
+      "required": [
+        "case",
+        "observable",
+        "units",
+        "points"
+      ],
+      "title": "ResultArray",
+      "type": "object"
+    },
+    "ResultRow": {
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "description": "the case, by its ID",
+          "doc": "models.md \u00a7 5.3",
+          "type": "string"
+        },
+        "converged": {
+          "default": "",
+          "description": "whether its solve's solver converged, as the engine says",
+          "doc": "models.md \u00a7 9.1",
+          "type": "string"
+        },
+        "fidelity": {
+          "default": "",
+          "description": "how faithful its solve is: `not matched` until the match is built",
+          "doc": "models.md \u00a7 10.1",
+          "type": "string"
+        },
+        "observable": {
+          "default": "",
+          "description": "the observable, by its name",
+          "type": "string"
+        },
+        "point": {
+          "default": "",
+          "description": "its axis values",
+          "type": "string"
+        },
+        "state": {
+          "default": "",
+          "description": "for a case with no result yet, its observe stage's state",
+          "type": "string"
+        },
+        "value": {
+          "default": "",
+          "description": "its value, in the study's display units: a complex one its real and imaginary parts in the one unit; an array, the dimensions it lies over",
+          "doc": "models.md \u00a7 11.1",
+          "type": "string"
+        }
+      },
+      "required": [
+        "case",
+        "point",
+        "observable",
+        "value",
+        "fidelity",
+        "converged",
+        "state"
+      ],
+      "title": "ResultRow",
+      "type": "object"
+    },
+    "ResultShow": {
+      "additionalProperties": false,
+      "properties": {
+        "arrays": {
+          "description": "for one case, each array-valued observable whole, a table of its own",
+          "doc": "models.md \u00a7 11.1",
+          "items": {
+            "$ref": "#/$defs/ResultArray"
+          },
+          "type": "array"
+        },
+        "engine": {
+          "description": "the engine whose solves' results are shown",
+          "type": "string"
+        },
+        "issues": {
+          "description": "findings a person should act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "next": {
+          "description": "what to do next: each case holding an array, shown alone; the study's stages",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "project": {
+          "description": "the project, by its path from the projects root",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "rows": {
+          "description": "each observable of each case, or why a case has none yet",
+          "items": {
+            "$ref": "#/$defs/ResultRow"
+          },
+          "type": "array"
+        },
+        "study": {
+          "description": "the study, by its name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "project",
+        "study",
+        "engine",
+        "rows",
+        "arrays",
+        "next",
+        "report"
+      ],
+      "title": "ResultShow",
       "type": "object"
     },
     "RunAnswer": {
@@ -6505,6 +6847,89 @@
         "log"
       ],
       "title": "Shown",
+      "type": "object"
+    },
+    "ShownRun": {
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {
+          "default": "",
+          "description": "for a solve's run, its run-status record in words: its outcome, whether it converged, its result norm",
+          "doc": "models.md \u00a7 9.1",
+          "type": "string"
+        },
+        "read": {
+          "default": "",
+          "description": "what it read, in words: each share's file, the run it was read in, whether `--from` named it or which run's record led to it",
+          "doc": "jobs.md \u00a7 5.1",
+          "type": "string"
+        },
+        "run": {
+          "description": "the run, by its folder's name",
+          "type": "string"
+        },
+        "stage": {
+          "description": "the stage, by its kind and its ID's first digits",
+          "type": "string"
+        },
+        "state": {
+          "description": "its state",
+          "doc": "jobs.md \u00a7 5.2",
+          "type": "string"
+        },
+        "words": {
+          "default": "",
+          "description": "what its records say of it \u2014 a finished run's warnings among them, `not-converged`",
+          "doc": "jobs.md \u00a7 5.2",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "run",
+        "state",
+        "words",
+        "read",
+        "outcome"
+      ],
+      "title": "ShownRun",
+      "type": "object"
+    },
+    "ShownStage": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "default": "",
+          "description": "its engine, for a stage keyed by one",
+          "type": "string"
+        },
+        "folder": {
+          "description": "its calculation folder",
+          "type": "string"
+        },
+        "prepared": {
+          "description": "what it was prepared with, in words: its environment and fingerprint, its programs, a solve's writer digest, its input's files with their SHA-256 and its fidelity",
+          "doc": "workflow.md \u00a7 7",
+          "type": "string"
+        },
+        "stage": {
+          "description": "the stage, by its kind and its ID's first digits",
+          "type": "string"
+        },
+        "state": {
+          "description": "its state",
+          "doc": "workflow.md \u00a7 6",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "engine",
+        "state",
+        "prepared",
+        "folder"
+      ],
+      "title": "ShownStage",
       "type": "object"
     },
     "Started": {
@@ -7202,6 +7627,7 @@
             "enum": [
               "project",
               "study",
+              "engine",
               "target"
             ],
             "type": "string"

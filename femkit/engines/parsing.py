@@ -1,0 +1,191 @@
+"""The one API every engine's parser implements (models.md § 9.1; ADR 0027 decision 22): declared
+once, here — what each of its three functions takes and gives, and the command line by which a
+stage's job runs the two that run there.
+
+    write(handed: form.Handed) -> form.Form          in femkit's own process, at prep
+    status(run: Run) -> dict                         the run-status record, in the solve's run
+    read(source: Source) -> xarray.Dataset           the standard form, in the read stage's run
+
+A parser is `femkit/engines/<engine>/parser.py`, standard library only at import — what its read
+needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
+every parser runs it on (`Fixture`).
+
+**Its command line**, in a stage's job, where it lies beside this module, `form.py`, the stage
+programs' `documents.py` and `values.py`, and ends `sys.exit(parsing.main(sys.modules[__name__],
+sys.argv[1:]))`:
+
+    python parser.py status PARAMETERS LOG STATUS CHECKED OUTPUTS [OUTPUT ...]
+
+the solve's check: it reads the run's log and the command's exit status, `FEMKIT_COMMAND_STATUS`
+(jobs.md § 4, block 13), has the parser's `status` fill the run-status record, writes it as STATUS,
+prints the effective parameters — each row of PARAMETERS, its default, what was asked and what the
+engine used — into the check's log, and writes the verdict: passed for a run that finished, with
+the warning `not-converged` for one that finished without converging, each OUTPUT recorded; failed,
+with the record's reason, otherwise.
+
+    python parser.py read READ NODES RETURNED ROLE=PATH ...
+
+the read stage's program: it hands the parser's `read` each shared file by its role, the record of
+the solve it reads and each handed group's regions from the engine's mesh report; holds what it
+returns to the standard form READ declares (`values.formed`) and writes it as NODES through the one
+store, or its refusal into RETURNED, which the generic check of declared outputs reads.
+
+It exits 0 when it ran through, whatever it found; 2 for a malformed call.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import traceback
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+if __package__:                              # femkit's own process: the modules as femkit holds them
+    from femkit.engines.stages import documents
+else:                                        # in a stage's job, the modules beside it
+    import documents
+
+#: The role under which a read is handed the solve's outputs and the engine's mesh report
+#: (stages.toml, the read kind's inputs); the run-status record among those outputs by the role its
+#: read document names (`status`).
+OUTPUTS, REPORT = "outputs", "report"
+
+
+def role_of(type_: str) -> str:
+    """The role an output a solve writes takes, by its artifact type — each its form says it writes,
+    and the run-status record its check writes (`stages.toml`'s `status`): its form's part, each
+    `-` or `.` an `_` — `solve/elmer-vtu`, `elmer_vtu` (workflow.md § 2.1)."""
+    return type_.split("/", 1)[1].replace("-", "_").replace(".", "_")
+
+
+def shared(type_: str) -> str:
+    """The role a read or an observe stage is handed a file of its solve's outputs under."""
+    return f"{OUTPUTS}.{role_of(type_)}"
+
+
+#: The outcomes of a run, as the run-status record names them (models.md § 9.1).
+FINISHED, FAILED, NOT_CONVERGED = "finished", "failed", "not-converged"
+
+
+@dataclass(frozen=True)
+class Run:
+    """What a parser's status reads: the run's log as text, and the command's exit status."""
+
+    log: str
+    exit: int | None
+
+
+@dataclass(frozen=True)
+class Source:
+    """What a parser's read reads: each shared file by its role, a `pathlib.Path`; the run-status
+    record of the solve it reads; each handed group's regions in the engine's mesh, by its name;
+    and the read's document — the formulation's field name and unit, the frame's dimension."""
+
+    files: dict[str, Any]
+    status: dict
+    groups: dict[str, list]
+    read: dict
+
+
+@dataclass(frozen=True)
+class Fixture:
+    """One case the generic test of every parser runs a parser on (models.md § 9.1): which of its
+    functions, the files it reads beside the parser — by their names in its package's `fixtures/` —
+    and what it must give, each a key of what it returns with the value it must hold."""
+
+    function: str
+    given: dict[str, Any]
+    expects: dict[str, Any]
+
+
+def record(outcome: str, exit: int | None, reason: str | None = None, steps=(), iterations=(), converged=None,
+           used=None, norm=None) -> dict:
+    """A run-status record, the one shape every parser's status returns, checked."""
+    return documents.make("status", outcome=outcome, exit=exit, reason=reason, steps=list(steps),
+                          iterations=list(iterations), converged=dict(converged or {}), used=dict(used or {}),
+                          norm=dict(norm or {}))
+
+
+def _status(parser, argv: list[str]) -> int:
+    if len(argv) < 5:
+        return _stop("usage: python parser.py status PARAMETERS LOG STATUS CHECKED OUTPUTS [OUTPUT ...]", 2)
+    parameters_file, log_file, status_file, checked, outputs, *files = argv
+    try:
+        rows = documents.read(parameters_file, "parameters")["rows"]
+    except documents.Malformed as exc:
+        return _stop(str(exc), 2)
+    try:
+        with open(log_file, encoding="utf-8", errors="replace") as f:
+            log = f.read()
+    except OSError:
+        log = ""
+    exit = documents.command_status() if os.environ.get(documents.COMMAND_STATUS) else None   # none: run by hand
+    found = parser.status(Run(log=log, exit=exit))
+    missing = [f for f in files if not os.path.exists(f)] if found["outcome"] != FAILED else []
+    if missing:
+        found = dict(found, outcome=FAILED, reason=f"it wrote no {', '.join(missing)}")
+    documents.write(status_file, "status", found)
+    print("the parameters, each with its default, what the case asked and what the engine used:")
+    for row in rows:
+        used = found["used"].get(f"{row['section']} :: {row['keyword']}".lower(), "not reported")
+        print(f"  {row['section']}: {row['keyword']} — default {row['default'] or 'none'}, asked {row['asked']}, "
+              f"used {used}")
+    print(f"outcome: {found['outcome']}" + (f" ({found['reason']})" if found["reason"] else ""))
+    reason = (found["reason"] or "it failed") if found["outcome"] == FAILED else None
+    warnings = [{"code": NOT_CONVERGED, "message": "the solver did not converge: "
+                 + ", ".join(s for s, c in found["converged"].items() if c is False)}] \
+        if found["outcome"] == NOT_CONVERGED else []
+    documents.judged(checked, outputs, reason, [*files, status_file] if reason is None else [], warnings)
+    return 0
+
+
+def _read(parser, argv: list[str]) -> int:
+    if len(argv) < 3:
+        return _stop("usage: python parser.py read READ NODES RETURNED ROLE=PATH ...", 2)
+    read_file, nodes, returned, *words = argv
+    try:
+        doc = documents.read(read_file, "read")
+        given = documents.pairs(words)
+    except (documents.Malformed, ValueError) as exc:
+        return _stop(str(exc), 2)
+    import pathlib
+
+    if __package__:
+        from femkit.engines.person import values
+    else:
+        import values
+    files = {role: pathlib.Path(path) for role, path in given.items()}
+    refused: list[dict] = []
+    try:
+        status = documents.read(str(files[doc["status"]]), "status")
+        report = documents.read(str(files[REPORT]), "report")
+        groups = {name: g["regions"] for name, g in report["groups"].items()}
+        dataset = parser.read(Source(files=files, status=status, groups=groups, read=doc))
+        wrong = values.formed(dataset, doc["form"])
+        if wrong:
+            refused.append({"what": "the standard form", "why": wrong})
+        else:
+            values.write_dataset(nodes, dataset, doc["attributes"])
+    except Exception as exc:                  # the parser's own failure, said with where it came from
+        refused.append({"what": "the read", "why": "".join(traceback.format_exception_only(exc)).strip()})
+        traceback.print_exc()
+    documents.write(returned, "returned", documents.make("returned", refused=refused))
+    return 0
+
+
+#: The functions a stage's job runs, by the word that names each on the command line.
+COMMANDS: dict[str, Callable] = {"status": _status, "read": _read}
+
+
+def main(parser, argv: list[str]) -> int:
+    """A parser run as a program in a stage's job: the function its first word names."""
+    if not argv or argv[0] not in COMMANDS:
+        return _stop(f"usage: python parser.py {{{'|'.join(COMMANDS)}}} …", 2)
+    return COMMANDS[argv[0]](parser, argv[1:])
+
+
+def _stop(reason: str, status: int) -> int:
+    sys.stdout.flush()
+    print(reason, file=sys.stderr, flush=True)
+    return status

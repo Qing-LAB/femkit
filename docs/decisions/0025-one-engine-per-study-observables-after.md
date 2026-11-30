@@ -9,9 +9,10 @@ environment's name, `postprocess`; decisions 1 and 3 rewritten, and
 decision 9 withdrawn, as the person settled them later that day: a study
 names no engine, the engine is chosen when the study is solved, and no
 study is built on another. Built: a study naming no engine, `study prep
---engine`, the mesh recipe's mesher, the observables part and the order;
-the solve, observe and translate stages with T; studies feeding studies
-after M9.
+--engine`, the observables part and the order, and, with T's first slice,
+the solve and observe stages in Elmer; the mesh recipe's mesher, built,
+then withdrawn by ADR 0027; the translate stages with T; studies feeding
+studies after M9.
 It amends [ADR 0002](0002-paraview-visualization-boundary.md) (decisions
 4–5 and 8: a case's reductions are the person's functions, and femkit reads
 no field an engine writes); [ADR 0008](0008-one-model-declared-abilities.md)
@@ -27,17 +28,23 @@ rank of an observable set and its last consequence (decision 4);
 [ADR 0021](0021-definitions.md) decisions 1 and 6 (decision 6), 2 (decision
 5) and 7's list of what `definitions.py` may import (decision 5); and
 [ADR 0022](0022-one-prep-step.md) decisions 2, 4 and 10 (decision 1).
-Amended by [ADR 0027](0027-the-translation.md): decision 1's list of each
-step's environment gains the mesh's hand-over, a step of its own in the
-engine's environment, so the hand-over and the solve are the engine's
-(decision 1 there); and decision 4's stage, which "rides that solve's job
-after the solve", no longer does — stages do not chain, and the person
+Amended by [ADR 0027](0027-the-translation.md): decision 1's mesh recipe
+naming its mesher withdrawn — the recipe names no mesher, each engine's plan
+realises the mesh its own way, its meshes its own and the geometry alone
+shared, the mesh's hand-over no stage of its own but a conversion block a
+plan may compose — and no stage made before an engine is chosen (the two
+layers and decision 1 there); decision 3's open question of a Netgen mesh
+for Elmer moot, each engine meshing its own way (decision 1 there);
+decision 4's stage, which "rides that solve's
+job after the solve", no longer does — stages do not chain, and the person
 launches a study's observe job once its solves have run (decision 2 there);
 decision 4's typed artifact of the whole run is the solve's declared files,
-each by its hash, read in its newest finished run at launch (decisions 5
-and 9 there); and decision 7's environment of a translator the person
-writes is `postprocess`, with the project's packages, as `observe.py`'s is
-(decision 15 there)
+each by its hash, read in the newest run, which must be finished, at launch
+(decisions 5 and 9 there); decision 7's output translators engine-neutral,
+an engine's files reaching a standard form through its parser's read
+(decision 22 there), and the environment of a translator the person writes
+`postprocess`, with the project's packages, as `observe.py`'s is (decision
+15 there)
 
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)

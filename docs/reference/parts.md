@@ -174,7 +174,7 @@ What the script writes beside the geometry (geometry.md § 3).
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `mesh` | [DeclaredMesh](#declaredmesh), optional | — | a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state; a mesh recipe names the `given` mesher to take it on unchanged |
+| `mesh` | [DeclaredMesh](#declaredmesh), optional | — | a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state, from which every engine's plan starts, taking it on unchanged |
 
 ## DeclaredMesh
 
@@ -225,18 +225,17 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 
 ## Recipe
 
-`mesh/<name>.toml`: one mesh recipe, on named groups, and the mesher that makes its mesh (geometry.md § 6).
+`mesh/<name>.toml`: one mesh recipe, the mesh's engine-neutral description on named groups, naming no mesher (geometry.md § 6).
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `2` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (see models.md § 2) |
 | `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
-| `mesher` | text | required | the mesher that makes the mesh, by name — `given`, the mesh the component's script writes, passed on unchanged; the meshers: `given`, `gmsh` (see geometry.md § 6). Refers by name to mesher |
 | `size` | [Measure](#measure) or integer or number or text | required | the largest element size anywhere: a length above 0. A length, `{value, unit}`, or a definition's name |
 | `order` | `1` \| `2` | required | the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2` |
 | `tolerance` | [Measure](#measure) or integer or number or text | required | how far each group's measure in the mesh may differ from its measure in the geometry, relative: a plain number, 0 or above. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
 | `growth` | [Measure](#measure) or integer or number or text, optional | — | how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes`. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
-| `quality` | [Measure](#measure) or integer or number or text, optional | — | the smallest quality an element may have, by Gmsh's signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
+| `quality` | [Measure](#measure) or integer or number or text, optional | — | the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
 | `sizes` | table of text → [Measure](#measure) or integer or number or text | empty | a finer size on and near named groups, keyed by the group: each a length above 0. Refers by name to its keys: group. A length, `{value, unit}`, or a definition's name |
 
 ## ObservablesPart
@@ -259,17 +258,18 @@ One observable (models.md § 5.2): its function, what it takes, and what it give
 | `type` | `int` \| `float` \| `complex` | required | the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex` |
 | `unit` | text | required | its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone. A unit |
 | `function` | text | required | the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units |
-| `takes` | [Takes](#takes) | see table | what its function reads of the case beside its solve's run: definitions, groups |
+| `takes` | [Takes](#takes) | see table | what its function reads of the case beside its solve's run: definitions, groups, standard forms |
 | `dims` | table of text → text | empty | for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number. A unit |
 
 ## Takes
 
-What an observable's function takes of a case beside its solve's run (models.md § 5.2) — the one statement of what it uses; the standard forms an output translator gives join with T.
+What an observable's function takes of a case beside its solve's run (models.md § 5.2) — the one statement of what it uses.
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `definitions` | list of text | empty | the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.&lt;name&gt;`. Refers by name to definition |
 | `groups` | list of text | empty | groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.&lt;name&gt;`. Refers by name to group |
+| `forms` | list of text | empty | the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (see models.md § 5.2) |
 
 ## Study
 
@@ -280,7 +280,7 @@ What an observable's function takes of a case beside its solve's run (models.md 
 | `schema` | `2` | required | the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (see models.md § 2) |
 | `note` | text, optional | — | a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it |
 | `component` | text | required | the component it solves, by name. Refers by name to component |
-| `mesh` | text | required | the mesh recipe it meshes with, by name: the recipe states the mesher that makes its mesh, which the engine chosen to solve the study must take. Refers by name to mesh |
+| `mesh` | text | required | the mesh recipe it meshes with, by name: what mesh is wanted, naming no mesher, which the engine chosen to solve the study meshes its own way. Refers by name to mesh |
 | `display` | list of text | empty | the units values are shown in: each value in the first listed unit of its dimension, else in SI units, angles in degrees. A unit |
 | `steps` | table of text → [Step](#step) | required | its steps, by name: each solves its physics as a kind of calculation, after any step it takes from; the order they are written in means nothing; one step for now, several in one study not built yet (see models.md § 4.5) |
 | `numerics` | [Numerics](#numerics) | required | how the equations are discretized and solved — the finite element and the linear solver — the same whatever the engine (see models.md § 6.4) |
@@ -289,6 +289,7 @@ What an observable's function takes of a case beside its solve's run (models.md 
 | `crossing` | [Crossing](#crossing), optional | — | when what is crossed holds axes of more than one class: every axis, and why their full product is needed |
 | `solve` | [Solve](#solve), optional | — | what belongs to the solve, whatever engine solves it: the resources of the job that solves its cases (see models.md § 5.1) |
 | `meshing` | [Meshing](#meshing) | required | the job that makes its geometries and meshes: its resources alone (see models.md § 5.1) |
+| `observe` | [Observe](#observe), optional | — | the job that computes its observables, where an observables part reads it: its resources alone (see models.md § 5.1) |
 
 ## Step
 
@@ -384,3 +385,11 @@ The job that makes the study's geometries and meshes (models.md § 5.1; workflow
 | key | type | default | meaning |
 |---|---|---|---|
 | `resources` | [Resources](#resources) | required | the resources of the job that makes the study's geometries and meshes, each in turn within it, stated, never derived (see workflow.md § 5) |
+
+## Observe
+
+The job that computes the study's observables, in each engine — its read and observe stages (models.md § 5.1; workflow.md § 5): its resources alone.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `resources` | [Resources](#resources) | required | the resources of the job that computes the study's observables, each stage in turn within it, stated, never derived (see workflow.md § 5) |

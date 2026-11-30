@@ -1,12 +1,10 @@
 """What femkit's control process reads of a built geometry and hands each engine (geometry.md §§ 7,
 8): the place each group of a built geometry is, from the geometry stage's `groups.json`; and the
-groups a hand-over hands its engine. Which hand-over a mesh reaches its engine by is the mesher
-definitions' one lookup by the mesh's type (`definitions/meshers.py`, `handover`); where the stage
-programs are and what is
-copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
+groups a converter hands its engine (`handed`), the converter the engine's plan names; where the
+stage programs are and what is copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
 
 The programs themselves run inside an environment — `femkit/engines/stages/` and each engine's
-hand-over — and import nothing of femkit's but what is copied beside them; this module reads for
+conversion — and import nothing of femkit's but what is copied beside them; this module reads for
 them the definitions they cannot (framework.md § 1). What a finished geometry stage built is read
 back here too: its run's `groups.json`, the document its check wrote (`built`), and each group a
 contract promises that it holds not (`unheld`) — what a change's impact says of a built geometry
@@ -21,9 +19,8 @@ from typing import Mapping
 from femkit.core import persist
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
-from femkit.definitions.meshers import HandOver
+from femkit.definitions.meshers import ConverterDefinition
 from femkit.definitions.places import PlaceKind, possible
-from femkit.engines.stages import documents
 from femkit.jobs import runs
 
 #: The artifact type whose document says what a built geometry holds — each promised group's
@@ -34,13 +31,11 @@ GROUPS, GROUPS_DOCUMENT = "geometry/groups", "groups"
 
 def built(ctx: Context, run: Path) -> dict | None:
     """What the geometry built in ``run`` holds, as its check wrote it (geometry.md § 7): its
-    `groups.json`, read by the stage programs' own reader of the document's shape; None where it is
-    not there, or does not read."""
-    try:
-        held = persist.read_json(runs.output(run, catalogue.artifacts(ctx)[GROUPS].file))
-        return documents.check(GROUPS_DOCUMENT, held)
-    except (OSError, ValueError):                       # not there, no JSON, or not of the shape
-        return None
+    `groups.json`, read by the one reader through the run door, by the model of the stage programs'
+    document (`runs.model`), as the document's plain values; None where it is not there, or does
+    not read."""
+    held = persist.read_record(runs.output(run, catalogue.artifacts(ctx)[GROUPS].file), runs.model(GROUPS_DOCUMENT))
+    return held.value.model_dump(mode="json", by_alias=True) if held.reads else None
 
 
 def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
@@ -76,9 +71,10 @@ def places_of(places: Mapping[str, PlaceKind], observed: dict) -> dict[str, list
     return out
 
 
-def handed(route: HandOver, places: Mapping[str, PlaceKind], frame: int, groups: Mapping[str, int]) -> dict[str, int]:
-    """The promised ``groups`` — each by name with its dimension — that the hand-over ``route``
-    hands its engine: those whose every place, as far as their dimension tells in a geometry of
-    dimension ``frame``, is one the hand-over keeps by its name."""
-    kept = set(route.names)
+def handed(converter: ConverterDefinition, places: Mapping[str, PlaceKind], frame: int,
+           groups: Mapping[str, int]) -> dict[str, int]:
+    """The promised ``groups`` — each by name with its dimension — that a ``converter`` hands its
+    engine (geometry.md § 8): those whose every place, as far as their dimension tells in a geometry
+    of dimension ``frame``, is one the converter hands by its name."""
+    kept = set(converter.names)
     return {name: d for name, d in groups.items() if set(possible(places, frame, d)) <= kept}

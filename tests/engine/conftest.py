@@ -1,5 +1,5 @@
 """The engine tier (testing.md § 1): femkit's programs that run inside an environment — the
-geometry step's check, the mesh step, each engine's hand-over, the `gmsh` environment's check —
+geometry step's check, the mesh step, each engine's conversion, the `gmsh` environment's check —
 run inside the person's installed environments, on the person's word
 (`python tools/testrun.py run engine`).
 

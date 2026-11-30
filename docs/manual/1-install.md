@@ -200,7 +200,7 @@ Options:
   --help  Show this message and exit.
 
 Commands:
-  case      the cases a study's prep wrote, each with its study and point
+  case      the cases of a study: list them, or show one in full
   config    this machine's settings, femkit's own
   doctor    Whether this machine is ready: control environment, configuration,
             this machine's record, every engine environment.
@@ -208,9 +208,10 @@ Commands:
   job       this machine's record and the jobs femkit runs
   material  materials: make a new one from another source's file
   project   a project: start one from a template, check it, list them,...
+  result    a study's results: each case's observables in one engine
   schema    femkit's own definitions and the reference pages written from...
   serve     the web page's server: start, stop, status
-  study     a project's studies: list them, prep each for its jobs — its...
+  study     a project's studies: list them, prep each for the engine that...
   web       the web page's bundle, built from its sources
 
   (manual: 1 · Install and set up)
@@ -232,7 +233,7 @@ Usage: femkit project new [OPTIONS] NAME
 Options:
   --from TEXT  what it copies: a template by its bare name, or one of your
                projects by its path from the projects root; the templates:
-               `laplace_square`, `two_material`
+               `laplace_square`, `layered_capacitor`
   --json       print one JSON document on stdout
   --dry-run    print the plan; change nothing
   -y, --yes    consent in advance
@@ -369,10 +370,11 @@ your conda settings' (`envs_dirs`).
 ## The environments — `env`
 
 Each step of a calculation runs in an environment of its own: a project's
-definitions in `model_prep`, a geometry in `gmsh`, a mesh in the environment
-of the mesher its recipe names — Gmsh's in `gmsh` — the solve in the engine
-you choose when you prep the study, `elmer` or `ngsolve` (chapter 5), and the
-observables in `postprocess`.
+definitions in `model_prep`, a geometry in `gmsh`, and each step after it
+where the plan of the engine you choose when you prep the study (chapter 5)
+says — for Elmer, Gmsh's mesh in `gmsh`, ElmerGrid's conversion and the solve
+in `elmer`, its read of the solution in `postprocess` — and the observables
+in `postprocess`.
 `bootstrap` installs and checks the five default environments, `elmer`,
 `ngsolve`, `gmsh`, `model_prep` and `postprocess`. These commands look after
 them afterwards:
@@ -486,15 +488,16 @@ own computer through `ssh -L`. The page shows your projects as cards; open
 one to see it as a flowchart — a card for each file, its section told by the
 card's colour, shape and icon (the legend button shows each), its state in its
 badge, its findings counted; and a small card for each definition, with its
-value — and Runs to see a study's geometries and meshes, each card tagged
+value — and Runs to see a study's stages in the engine chosen beside the
+study — picked for you when only one engine can solve it — each card tagged
 with its case on the same line as its state, with Preview and Prep. The project
 file itself is no card: the Parts tab beside the flowchart lists it, then every
 part by section — your definitions and materials first — each with its state
 or value and its findings; press one to find its card. Each card lists its
 slots — `domain material → vacuum` among them — each with a dot a wire plugs
 into, on the side facing the cards its wires come from, and a finding counted
-on the slot it belongs to. A study's card names no engine — you choose the
-engine when you prepare it; an observables part stands after the studies it
+on the slot it belongs to. A study's card names no engine — the engine is
+chosen in Runs, beside the study; an observables part stands after the studies it
 reads, a wire running from each study into its `studies` slot. The wires
 are coloured by what they carry, and a dashed one waits for the built
 geometry. Drag any card anywhere: where it stands is the page's alone, kept
@@ -541,8 +544,8 @@ femkit web build       # build the web page from its sources, with the web envir
 
 ## What is not built yet
 
-Solving a calculation on a workstation or through a cluster's scheduler, and
-reading the results, are not built yet ([plan](../plans/plan.md) § 4, T,
-M4). Today femkit installs and proves the solvers; starts and checks your
-projects; and preps a study — its cases, and the jobs that make each case's
-geometry and mesh: chapters 2 to 7.
+Solving through a cluster's scheduler is not built yet ([plan](../plans/plan.md)
+§ 4, M4), nor solving in NGSolve ([plan](../plans/plan.md) § 4, T). Today
+femkit installs and proves the solvers; starts and checks your projects;
+preps a study for Elmer — its cases, and the three jobs that mesh, solve and
+observe each case — and runs them on a workstation: chapters 2 to 7.

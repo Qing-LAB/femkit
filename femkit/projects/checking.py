@@ -40,7 +40,7 @@ from femkit.core.view import Action, Field
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
-from femkit.definitions.meshers import HandOver, MesherDefinition
+from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, Plan
 from femkit.definitions.places import PlaceKind
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.properties import Property
@@ -150,8 +150,9 @@ class Checking:
     places: Mapping[str, PlaceKind]
     engines: Mapping[str, str]            # each engine `study prep --engine` may name, with the environment it
                                           # resolves to (models.md § 5.1; framework.md § 5)
-    meshers: Mapping[str, MesherDefinition]   # the meshers a mesh recipe may state (workflow.md § 2.3)
-    handovers: Mapping[str, HandOver]     # how each engine receives a mesh (geometry.md § 8)
+    meshers: Mapping[str, MesherDefinition]   # the fillers of a mesh block (workflow.md § 2.3)
+    converters: Mapping[str, ConverterDefinition]   # the fillers of a convert block (geometry.md § 8)
+    plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4.8)
     running: Mapping[str, frozenset[str]]  # for each part kind a stage kind brings, the modules the environment
                                            # that kind runs in provides: what its script may import beside the
                                            # project's packages — `observe.py`'s, the observe kind's `postprocess`
@@ -174,7 +175,8 @@ class Checking:
         return cls(opened=opened, units=catalogue.units(ctx), formulations=catalogue.formulations(ctx),
                    properties=catalogue.properties(ctx), dispersion=catalogue.dispersion(ctx),
                    step_kinds=catalogue.step_kinds(ctx), places=catalogue.places(ctx),
-                   engines=catalogue.engines(ctx), meshers=catalogue.meshers(ctx), handovers=catalogue.handovers(ctx),
+                   engines=catalogue.engines(ctx), meshers=catalogue.meshers(ctx),
+                   converters=catalogue.converters(ctx), plans=_plans(ctx),
                    running=_running(ctx), stages=catalogue.stages(ctx).kinds,
                    held=frozenset().union(*(e.held for e in catalogue.environments(ctx).values() if e.projects)),
                    definitions=dict(defined.values),
@@ -246,6 +248,14 @@ class Checking:
         """What cannot be checked yet, said so (projects.md § 6): an `info` finding the part's state
         reads as `unchecked` (projects.md § 8)."""
         return self.issue(part, *keys, code=door.UNCHECKED, message=message, severity="info")
+
+
+def _plans(ctx: Context) -> dict[str, Plan]:
+    """Each engine's plan, by the engine, as its environment's definition declares it — one with no
+    plan yet left out (definitions.md § 4.8)."""
+    environments = catalogue.environments(ctx)
+    return {engine: environments[env].plan for engine, env in catalogue.engines(ctx).items()
+            if environments[env].plan is not None}
 
 
 def _running(ctx: Context) -> dict[str, frozenset[str]]:

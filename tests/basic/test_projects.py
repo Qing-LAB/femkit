@@ -591,8 +591,10 @@ STAGE_ID = "91c0" + "0" * 60   # a stage's ID: a SHA-256, in hexadecimal (workfl
 
 @pytest.mark.parametrize("written, made", [
     (f"stage:sweeps/gap/mesh/{STAGE_ID}", addresses.Stage("sweeps/gap", "mesh", STAGE_ID)),
-    (f"stage:check/geometry/{STAGE_ID}", addresses.Stage("check", "geometry", STAGE_ID)),
-    ("launch:check/mesh-check-001", addresses.Launch("check", "mesh-check-001")),
+    (f"stage:potential_distribution/geometry/{STAGE_ID}",
+     addresses.Stage("potential_distribution", "geometry", STAGE_ID)),
+    ("launch:potential_distribution/mesh-potential_distribution-001",
+     addresses.Launch("potential_distribution", "mesh-potential_distribution-001")),
     ("launch:sweeps/gap/geometries-ngsolve-cuda-002", addresses.Launch("sweeps/gap", "geometries-ngsolve-cuda-002")),
     ("job:workstation-41822", addresses.Job("workstation-41822")),
 ])
@@ -610,9 +612,11 @@ def test_what_femkit_makes_is_named_by_a_form_no_part_kind_takes(toy_layout, wri
     "physics:heat@notes.txt", "project@notes.txt", "component:bowtie@../geometry.py", "component:bowtie@.hidden",
     "component:bowtie@", "component:bowtie@geometry.py:x", "component:bowtie:groups@geometry.py",
     "component:bowtie@component.toml",
-    "stage:check/mesh", f"stage:check/mesh/{STAGE_ID[:12]}", f"stage:Check/mesh/{STAGE_ID}",
-    f"stage:check/Mesh/{STAGE_ID}", f"stage:check/mesh/{STAGE_ID}:x",
-    "launch:check", "launch:check/.hidden", "launch:Check/mesh-elmer-001", "launch:check/a:b",
+    "stage:potential_distribution/mesh", f"stage:potential_distribution/mesh/{STAGE_ID[:12]}",
+    f"stage:Potential_distribution/mesh/{STAGE_ID}", f"stage:potential_distribution/Mesh/{STAGE_ID}",
+    f"stage:potential_distribution/mesh/{STAGE_ID}:x",
+    "launch:potential_distribution", "launch:potential_distribution/.hidden", "launch:Potential_distribution/mesh-elmer-001",
+    "launch:potential_distribution/a:b",
     "job:", "job:a/b", "job:.hidden",
 ])
 def test_an_address_breaking_the_grammar_is_refused(toy_layout, written):

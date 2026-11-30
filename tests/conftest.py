@@ -1,25 +1,36 @@
-"""Isolation for every tier (testing.md § 2).
+"""One door, then isolation, for every tier (testing.md §§ 4.1, 2).
 
-Every test runs with its own directory for each variable core's `dirs.VARIABLES` names.
-Session canaries fingerprint the person's real places at the start and the end of the run
-(§ 2.2); a difference fails the run in teardown, naming what changed.
+A session the runner did not start is refused first, before femkit is imported or the machine
+asked anything (§ 4.1). Every test runs with its own directory for each variable core's
+`dirs.VARIABLES` names. Session canaries fingerprint the person's real places at the start and
+the end of the run (§ 2.2); a difference fails the run in teardown, naming what changed.
 """
 
 from __future__ import annotations
 
 import os
-import warnings
-from pathlib import Path
+import sys
 
-import pytest
+from tools import testrun
 
-from femkit.core import dirs, locks
-from femkit.core.errors import Refusal
-from femkit.core.operations import Context
-from femkit.definitions import catalogue
-from femkit.definitions.models import JsonQuery
-from femkit.envs import manager
-from tools.testrun import code_now
+if not os.environ.get(testrun.MARK):
+    # pytest typed by hand, an editor's button, a script of one's own: refused, naming the runner's
+    # command for what was asked. A SystemExit passes through pytest's loading of this file as itself.
+    sys.stderr.write(testrun.refusal(sys.argv[1:]))
+    raise SystemExit(4)
+
+import warnings  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import pytest  # noqa: E402
+
+from femkit.core import dirs, locks  # noqa: E402
+from femkit.core.errors import Refusal  # noqa: E402
+from femkit.core.operations import Context  # noqa: E402
+from femkit.definitions import catalogue  # noqa: E402
+from femkit.definitions.models import JsonQuery  # noqa: E402
+from femkit.envs import manager  # noqa: E402
+from tools.testrun import code_now  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 

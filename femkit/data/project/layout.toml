@@ -82,6 +82,7 @@ folder = "observables"
 shape = "folder"
 file = "observables.toml"
 files = ["observe.py"]
+reads = "studies"
 was = "file"
 schema = "models.observables"
 rank = 5

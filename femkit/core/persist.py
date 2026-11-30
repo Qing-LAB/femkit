@@ -254,6 +254,19 @@ def read_toml(path: Path) -> dict:
         return tomllib.load(fh)
 
 
+def link(path: Path, target: str) -> Path:
+    """A symbolic link at ``path`` to ``target``, a path relative to the link's folder, made beside it
+    and renamed into place whole — how `job launch` places a share by the fixed name its program
+    reads it by (jobs.md § 2)."""
+    path = Path(path)
+    part = path.with_name(f".{path.name}.link")
+    if part.is_symlink() or part.exists():
+        part.unlink()
+    os.symlink(target, part)
+    os.replace(part, path)
+    return path
+
+
 def read_json(path: Path) -> Any:
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)

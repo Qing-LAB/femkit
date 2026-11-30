@@ -16,6 +16,7 @@ from pydantic import (AfterValidator, Field, FiniteFloat, PositiveInt, Validatio
                       model_validator)
 
 from femkit.core.schema import SHA256, Model, check_placeholders, matching, placeholders, refuse
+from femkit.definitions.meshers import Plan
 from femkit.engines import GENERIC
 from femkit.engines.toolchain import LANGUAGES
 
@@ -310,6 +311,58 @@ class Agreement(Model):
     rtol: FiniteFloat = Field(gt=0, description="relative tolerance, element-wise for a list; finite")
 
 
+class Parser(Model):
+    """An engine's parser (models.md § 9.1): its path in `programs.toml`, and the environment its read
+    runs in."""
+
+    path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
+    read: str = Field(description="the environment its read runs in, by name: where what it reads the engine's "
+                                  "results with is provided")
+
+
+class Default(Model):
+    """A parameter no field states, with the default the engine's definition declares and why."""
+
+    value: int | float | bool | str = Field(description="its value, in the engine's units")
+    why: str = Field(description="why it holds, in words")
+
+
+class Translation(Model):
+    """How one parameter of a condition or source kind, in femkit's convention, reaches the engine's
+    input (models.md § 9.1): the keyword that holds it, the sign its value takes there, and the unit
+    the keyword takes — each written out, none assumed."""
+
+    keyword: str = Field(min_length=1, description="the engine's keyword that holds it")
+    sign: Literal[1, -1] = Field(description="the sign femkit's value takes in the keyword: `1`, as femkit states "
+                                             "it, or `-1`, negated — written out")
+    unit: str = Field(min_length=1, description="the unit the keyword takes, which femkit converts the value into")
+
+
+class Inputs(Model):
+    """How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the
+    parameters no field states, the lines every input states and the keywords none states, the
+    artifact types a solve of each formulation may write, and how each condition and source kind
+    it takes reaches its input from femkit's convention."""
+
+    units: dict[str, str] = Field(description="each base dimension's unit its input is written in")
+    conditions: dict[str, dict[str, Translation]] = Field(
+        default_factory=dict, description="each condition kind it takes, by its name: each parameter's keyword, sign "
+        "and unit, from femkit's convention (the formulation's `defines`); none for a kind with no parameter, whose "
+        "section names its group alone — a kind with no row is one it cannot take, refused at prep by name",
+        json_schema_extra={"doc": "models.md § 9.1"})
+    sources: dict[str, dict[str, Translation]] = Field(
+        default_factory=dict, description="each source kind it takes, by its name: each parameter's keyword, sign and "
+        "unit — a kind with no row refused at prep by name", json_schema_extra={"doc": "models.md § 9.1"})
+    defaults: dict[str, Default] = Field(default_factory=dict, description="each parameter no field states, by its "
+                                                                           "handle, with its default and why")
+    states: list[str] = Field(default_factory=list, description="what every input of it states: each handed value an "
+                                                                "entry spells, by its handle — `mesh`, `default:<name>` "
+                                                                "— its line rendered from the value femkit hands")
+    forbids: list[str] = Field(default_factory=list, description="the keywords no input of it states")
+    writes: dict[str, list[str]] = Field(default_factory=dict, description="for each formulation, the artifact "
+                                                                           "types a solve of it may write")
+
+
 class EnvironmentDefinition(Model):
     """`femkit/data/environments/<name>.toml` — one environment: an engine's (definitions.md § 4),
     or a tool's, which states no `engine` (§ 4.7)."""
@@ -348,6 +401,15 @@ class EnvironmentDefinition(Model):
                                                                   "its `after` names")
     checks: list[Check] = Field(default_factory=list, description="the checks that prove an install")
     agreements: dict[str, Agreement] = Field(default_factory=dict, description="agreement group -> what must agree")
+    plan: Plan | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
+                                                        "kind that realises its solve", json_schema_extra={
+                                                            "doc": "definitions.md § 4.8"})
+    parser: Parser | None = Field(default=None, description="an engine's parser: its path and where its read runs",
+                                  json_schema_extra={"doc": "models.md § 9.1"})
+    inputs: Inputs | None = Field(default=None, description="how an engine's input is written: its units, its "
+                                                            "defaults, what every input states and none states, and "
+                                                            "what a solve may write", json_schema_extra={
+                                                                "doc": "models.md § 6.1"})
 
     @property
     def proven_toolchain(self) -> Toolchain | None:

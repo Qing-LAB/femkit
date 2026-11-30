@@ -1,31 +1,31 @@
 """The geometry stage's check (geometry.md §§ 3, 7, 8), run after the person's script, in the
 `gmsh` environment:
 
-    python check_geometry.py CONTRACT GEOMETRY GROUPS CHECKED OUTPUTS [MESH] [BREP]
+    python check_geometry.py CONTRACT PLACES GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
-standard library, Gmsh's Python module and `documents` only.
+A program run in the stage's job with `documents.py` and `places.py` beside it (framework.md § 1):
+it imports the standard library, Gmsh's Python module, `documents` and `places` only.
 
 CONTRACT is a `contract` document — the frame's dimension and axis of revolution, the groups the
 component's contract promises, the order of the mesh it declares the script writes too, and
-whether the stage writes the shapes as BREP; MESH, given exactly when the contract declares a mesh,
-is the mesh the script wrote; BREP, given exactly when the contract document asks for it, is where
-the check writes the geometry's shapes as BREP, with Gmsh, for a mesher that reads them — named
-beside it and renamed in whole. GROUPS, written once GEOMETRY opens, is a `groups` document: what
-the geometry holds, observed (`documents.py` defines each). Each group the script made that the
+PLACES the vocabulary of places, a `places` document; MESH, given exactly when the contract
+declares a mesh, is the mesh the script wrote; BREP is where the check writes the geometry's shapes
+as BREP, with Gmsh, always, for a block that reads them — named beside it and renamed in whole.
+GROUPS, written once GEOMETRY opens, is a `groups` document: what the geometry holds, observed,
+each promised group's place among it — the one place rule's result (`places.place`, geometry.md
+§ 7) (`documents.py` defines each). Each group the script made that the
 contract does not promise — a name at another dimension than its promised one among them — is
 listed as `unpromised`: reported, never used downstream; an unnamed one is named `unnamed
 <dimension>-D group <tag>`. A face's bodies are Gmsh's adjacencies: those it bounds, one for a face
 on the outside, two for a face between two bodies; and those it lies inside, embedded, which it
-bounds on neither side (measured 2026-11-25 on Gmsh 4.15.2). Which place each group is, read from
-these by the vocabulary of places, is femkit's (geometry.md § 7), never this program's.
+bounds on neither side (measured 2026-11-25 on Gmsh 4.15.2).
 
 It passes when every promised group is in the geometry at its dimension and holds a piece, the
 geometry holds nothing of a dimension above its frame's, and, for a frame with an axis of
 revolution, the drawing lies on one side of that axis (geometry.md § 3); and, for a declared mesh,
 when every promised group is a named group of it at its dimension holding elements. It writes its
 two records (`documents.judged`): its verdict, CHECKED, and, when it passed, OUTPUTS, the SHA-256
-of GEOMETRY, GROUPS, and MESH and BREP where given (jobs.md § 2). It exits 0 when it passed,
+of GEOMETRY, GROUPS, BREP, and MESH where given (jobs.md § 2). It exits 0 when it passed,
 otherwise 1, its last line the reason, naming each group that does not hold; a CONTRACT not of its
 shape, or files given otherwise than it says, fail it with that reason, exit 2; and a call naming
 no CHECKED exits 2, writing nothing.
@@ -37,28 +37,30 @@ import sys
 import gmsh
 
 import documents
+import places as vocabulary
 
 #: The coordinate across each axis of revolution, by its index in a point: the axis `y` is the
 #: line x = 0, so a drawing on one side of it has all its x on one side of 0; the axis `x`, its y.
 ACROSS = {"x": 1, "y": 0}
 
 
-USAGE = "usage: python check_geometry.py CONTRACT GEOMETRY GROUPS CHECKED OUTPUTS [MESH] [BREP]"
+USAGE = "usage: python check_geometry.py CONTRACT PLACES GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 5:
+    if len(argv) < 7:
         return stop(USAGE, 2)
-    contract_file, geometry, groups_file, checked, outputs, *rest = argv
+    contract_file, places_file, geometry, groups_file, brep, checked, outputs, *rest = argv
     try:
         contract = documents.read(contract_file, "contract")
-        if len(rest) != (contract["mesh"] is not None) + contract["brep"]:
-            raise documents.Malformed(f"{USAGE}: MESH given exactly when the contract declares a mesh, BREP when it "
-                                      "asks for the shapes as BREP")
+        known = documents.read(places_file, "places")["places"]
+        if len(rest) != (contract["mesh"] is not None):
+            raise documents.Malformed(f"{USAGE}: MESH given exactly when the contract declares a mesh")
     except documents.Malformed as exc:
         return verdict(checked, outputs, str(exc), [], 2)
+    if documents.command_status():
+        return verdict(checked, outputs, f"the script exited {documents.command_status()}", [])
     mesh = rest[0] if contract["mesh"] is not None else None
-    brep = rest[-1] if contract["brep"] else None
     if not os.path.isfile(geometry):
         return verdict(checked, outputs, f"the script wrote no {os.path.basename(geometry)}", [])
 
@@ -73,8 +75,7 @@ def main(argv: list[str]) -> int:
             return verdict(checked, outputs, f"{os.path.basename(geometry)} does not open in Gmsh: {exc}", [])
         observed = observe(contract["dimension"])
         crossed = crossing(contract["axis"]) if contract["axis"] is not None else None
-        if brep is not None:
-            write_brep(brep)
+        write_brep(brep)
         meshed = in_mesh(mesh, contract["groups"]) if mesh is not None else []
     finally:
         gmsh.finalize()
@@ -87,7 +88,8 @@ def main(argv: list[str]) -> int:
     groups, unpromised = {}, []
     for (name, dimension), pieces in sorted(made.items()):
         if promised.get(name) == dimension:
-            groups[name] = {"dimension": dimension, "pieces": pieces}
+            groups[name] = {"dimension": dimension, "pieces": pieces,
+                            "place": vocabulary.place(contract["dimension"], dimension, pieces, observed["faces"], known)}
         else:
             unpromised.append({"name": name, "dimension": dimension, "pieces": pieces})
     for name, dimension in promised.items():

@@ -3,7 +3,7 @@ the variables and dispersion models of `femkit/data/dispersion.toml`, the step k
 `femkit/data/step_kinds.toml` and the property list, each refused at load when it misstates
 itself; a value, a table or a model checked by `project check`, each finding at its key; a
 dataset held under an equivalent form answering the property a formulation reads; and a
-stationary step refusing a dataset that varies. On copies of the two-material template, changed
+stationary step refusing a dataset that varies. On copies of the layered capacitor template, changed
 as their person would change them, and on the test's own copy of the definitions."""
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from femkit.definitions.dispersion import CONDITIONS
 COMPONENT = "components/slab/component.toml"
 HIGH = "materials/dielectric_2/material.toml"
 GLASS = "materials/glass/material.toml"
-STUDY = "studies/benchmark.toml"
+STUDY = "studies/potential_distribution.toml"
 ROWS = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,0.1\n"
 VARIABLES = ('"wavelength"', '"frequency"', '"photon_energy"', '"temperature"')   # the permittivity's, in order
 
@@ -293,7 +293,7 @@ def test_a_parameters_sign_is_its_declaration(definitions, tmp_path):
     and their signs", declared as data)."""
     _changed(definitions, "dispersion.toml", ("models", "drude_lorentz", "parameters", "gamma0", "sign"), "any")
     _changed(definitions, "dispersion.toml", ("models", "sellmeier", "parameters", "A", "sign"), "positive")
-    slab = kit.copy_template(tmp_path / "projects", "two_material", "slab")
+    slab = kit.copy_template(tmp_path / "projects", "layered_capacitor", "slab")
     glass(slab, DRUDE.replace('gamma0 = {value = 0.05, unit = "eV"}', 'gamma0 = {value = -0.05, unit = "eV"}'))
     assert checked(slab, GLASS) == []
     glass(slab, MALITSON)
@@ -339,7 +339,7 @@ def test_one_dataset_name_under_a_property_and_under_its_equivalent_form_is_a_fi
 # ------------------------------------------------------------------ an equivalent form answers its property
 
 def _one(slab: Path, dataset: str, **files: str) -> None:
-    """The two-material benchmark's second material, filling `high`, holding ``dataset`` alone, and
+    """The layered capacitor's second material, filling `high`, holding ``dataset`` alone, and
     each file beside it."""
     (slab / HIGH).write_text('schema = 1\ndisplay = "Dielectric 2"\n\n' + dataset)
     for name, held in files.items():
@@ -360,7 +360,7 @@ def test_a_material_holding_only_an_equivalent_form_provides_the_property_read(s
     assert [(i.code, i.file, i.key) for i in found if i.severity == "error"] == [
         ("form-unconverted", COMPONENT, "assign.high.datasets.relative_permittivity")]
     with kit.refused(Refused, "has-findings", "component:slab"):
-        kit.apply("study.prep", project=slab.name, study="benchmark")
+        kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution")
     _one(slab, "")
     assert checked(slab, HIGH) == [("property-missing", HIGH, "properties.relative_permittivity", None, ())]
 
@@ -399,7 +399,7 @@ def test_a_stationary_step_refuses_a_table_or_a_model_and_takes_a_value(slab):
     assert [(i.severity, *f) for i in found if (f := (i.code, i.file, i.key, i.right, i.choices)) == VARIES] == [
         ("error", *VARIES)]
     with kit.refused(Refused, "has-findings", "component:slab"):
-        kit.apply("study.prep", project=slab.name, study="benchmark")
+        kit.apply("study.prep", engine="elmer", project=slab.name, study="potential_distribution")
     assert not (slab / "cases").exists()
     _one(slab, MALITSON)
     assert checked(slab, COMPONENT) == [VARIES]
@@ -427,7 +427,7 @@ def test_what_a_step_kind_supplies_is_its_declaration(definitions, tmp_path):
     it, or lets one in the temperature: what a kind supplies is data, never its name
     (models.md § 4.2: "Each kind states, as data: … the variable it supplies")."""
     _changed(definitions, "step_kinds.toml", ("stationary", "supplies"), ["wavelength"])
-    slab = kit.copy_template(tmp_path / "projects", "two_material", "slab")
+    slab = kit.copy_template(tmp_path / "projects", "layered_capacitor", "slab")
     _one(slab, a_table(ROWS, "relative_permittivity"), measured_csv=ROWS)
     assert checked(slab, COMPONENT) == []
     drude = ('[properties.relative_permittivity.metal]\nmodel = "drude_lorentz"\nconvention = "exp(-iwt)"\n'

@@ -119,9 +119,9 @@ def project_check(req: ProjectRequest, ctx: Context) -> CheckResult:
 # ------------------------------------------------------------------ project graph
 
 #: What a study's node says of its cases (web.md § 7.6, `facts`; models.md § 11.2): how many are
-#: written, and how many `study prep` makes now — or why it cannot — and the engines that can solve
-#: it; and what a definition's says.
-WRITTEN, MAKES, ENGINES, VALUE = "cases written", "cases `study prep` makes now", "engines that can solve it", "value"
+#: written, and how many `study prep` makes now — or why it cannot — never an engine, the
+#: translation's (`project check`, `study list`); and what a definition's says.
+WRITTEN, MAKES, VALUE = "cases written", "cases `study prep` makes now", "value"
 #: The project's own fact: what it is, as its file says (web.md § 2.2, its banner).
 DESCRIBED = "description"
 
@@ -129,8 +129,8 @@ DESCRIBED = "description"
 def facts(whole: Checked, ctx: Context) -> dict[str, list[view.Fact]]:
     """The project's description, as its file writes it (web.md § 2.2, its banner); each study's
     facts, by its address: its cases written, those `study prep` makes now, or why
-    it cannot, and the engines that can solve it (web.md § 7.6; models.md §§ 5.1, 5.3); and each
-    definition's value where one is at
+    it cannot — and nothing of an engine, the flowchart's being the structure alone (web.md § 7.6;
+    models.md §§ 5.3, 11.2); and each definition's value where one is at
     hand — a constant's as written, a computed one's as `project check` computed it — in the unit
     it declares, by the definitions' own formatter (models.md §§ 3, 11.2)."""
     written = cases.written(whole.opened)
@@ -140,8 +140,7 @@ def facts(whole: Checked, ctx: Context) -> dict[str, list[view.Fact]]:
     kind = whole.opened.layout.kind_of(study.KEY)
     out = {str(Address(kind, row.name)): [
         view.Fact(label=WRITTEN, value=str(len(written.get(row.name, {})))),
-        view.Fact(label=MAKES, value=str(row.cases) if row.makes else row.why or ""),
-        *([view.Fact(label=ENGINES, value=", ".join(row.engines))] if row.engines is not None else [])]
+        view.Fact(label=MAKES, value=str(row.cases) if row.makes else row.why or "")]
         for row, _, _ in whole.listed} | described
     o = whole.opened.layout.objects.get(checking.DEFINITION)
     if o is None:

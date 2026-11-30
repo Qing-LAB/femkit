@@ -14,11 +14,11 @@ that femkit prints exactly what the manual shows.
 
 You describe a calculation once, in a project of small files you write in
 your own editor; femkit checks them, says what is wrong and what would be
-right, turns each study into calculations, and makes each calculation's
-geometry and mesh. No file names a solver: you choose the one that solves a
-study when you prep it, and may choose another later. Solving the
-calculations, and computing your observables from them, is not built yet
-([plan](../plans/plan.md) § 4, T).
+right, turns each study into calculations, and makes and solves each
+calculation in the engine you choose, then computes your observables from
+it. No file names a solver: you choose the one that solves a study when you
+prep it, and may choose another later. Elmer solves today; NGSolve, and
+comparing the two, are not built yet ([plan](../plans/plan.md) § 4, T).
 
 ```mermaid
 flowchart LR
@@ -28,9 +28,8 @@ flowchart LR
     W --> C["4 · check it"]
     C -->|"findings"| W
     C --> X["5 · prep the study:<br/>its cases"]
-    X --> G["7 · geometry and mesh,<br/>each study its own"]
-    G -.-> S["solve, in the engine<br/>you choose at prep"]:::later
-    S -.-> O["your observables,<br/>from each case"]:::later
+    X --> G["7 · geometry, mesh and solve,<br/>in the engine you choose"]
+    G --> O["your observables,<br/>from each case"]
     O -.-> R["Elmer's and NGSolve's<br/>solves compared"]:::later
     classDef later stroke-dasharray: 5 5
 ```
@@ -55,9 +54,11 @@ The dashed steps are not built yet.
 6. [Materials](6-materials.md) — a material's datasets — a value, a table, a
    formula — refractive index or permittivity, your library, and importing
    from refractiveindex.info.
-7. [Geometries and meshes](7-geometries-and-meshes.md) — the stages each case
-   needs before it is solved, `study prep` and `study flow`, each study's own
-   copies for the engine chosen, and the job that makes them.
+7. [Run a study](7-run-a-study.md) — the stages each case needs
+   in the engine you choose — its geometry, mesh, solve and observables —
+   `study prep` and `study flow`, each solve's input and where its values
+   come from, the three jobs that run them, a solve that failed or did not
+   converge, `result show` and `case show`.
 
 ## How to read the examples
 
@@ -96,15 +97,17 @@ The dashed steps are not built yet.
 | key | one setting in a file, written `name = value`; `assign.high.material` is `material` under `[assign.high]` | 3 |
 | component | one geometry: its script, and the file saying what it needs and promises | 3 |
 | group | a named piece of a geometry — a body, a face, an edge or a point — that its script promises | 3 |
-| engine | a solver, Elmer or NGSolve: the one you choose to solve a study when you prep it, `study prep check --engine elmer` — never written in a file | 1, 3, 5 |
-| hand-over | the step that gives an engine a mesh in the form it reads, just before its solve: ElmerGrid's conversion for Elmer, femkit's own for NGSolve | 3 |
-| environment | the installed programs one step runs in: the geometry in `gmsh`, the mesh in its mesher's, the solve in its engine's, your observables in `postprocess` | 1 |
+| engine | a solver, Elmer or NGSolve: the one you choose to solve a study when you prep it, `study prep potential_distribution --engine elmer` — never written in a file | 1, 3, 5 |
+| plan of an engine | how an engine makes and solves a case, after the geometry: Elmer's meshes with Gmsh, converts with ElmerGrid, solves, and reads its solution into the form every engine gives | 3, 7 |
+| environment | the installed programs one step runs in: the geometry in `gmsh`, each step after it where its engine's plan says, your observables in `postprocess` | 1 |
 | plan | the numbered steps a command will take, shown before it changes anything | 1 |
 | finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
 | study | what to solve, on which component, and what varies — any engine solves it | 3, 5 |
 | observable | a number, or an array, a function of yours computes from each solved case | 3 |
 | axis | one thing a study varies, with its values | 5 |
 | case | one calculation: your study's settings at one point of its sweep | 5 |
+| stage | one step of one case — its geometry, mesh, solve, the engine's read of it, or your observables — run in a folder of its own | 7 |
+| job | what runs a study's stages: its meshing, its solves, its observables — three jobs, each launched with `job launch` | 7 |
 | dataset | one source's values for a property of a material: a value, a table or a formula | 6 |
 | SHA-256 | a 64-character fingerprint computed from a file's bytes; it changes when any byte does | 3, 6 |
 | material library | your materials shared by all your projects, in the projects root's `materials/`; femkit calls it the global library | 2, 6 |

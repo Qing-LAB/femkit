@@ -557,9 +557,9 @@ variables, and holds any fallback; each femkit program is declared as data
 with its environment, its entry, its time limit and the variables it passes or
 sets, in `femkit/data/programs.toml` ([`definitions.md`](definitions.md) § 1),
 and its documents are defined once under `femkit/engines/`. A femkit program a
-stage's job runs — the observe program and the translators' runner, the
-generic check of declared outputs, each engine's mesh converter and its reader
-of a solve's log, with T — is an entry of the same registry in the same
+stage's job runs — the observe program, the generic check of declared
+outputs, each engine's mesh converter and its parser, and, with T, the
+translators' runner — is an entry of the same registry in the same
 shape, stating `path` where an operation's program states `module` or
 `command`, the one field that says which it is: named by its path from
 `femkit/engines/` — the path rule admitting `core/process.py` alone beside

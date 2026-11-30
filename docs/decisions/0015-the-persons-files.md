@@ -15,7 +15,12 @@ shipped materials (consequences); decision 1 amended by
 the page's plain text editor alone, which saves exactly what the person typed;
 decision 1 amended by [ADR 0028](0028-one-root-demos-no-test-switches.md)
 (2026-11-29) for the demos, femkit's: one is replaced, the person's changes to
-it with it, only through a plan naming each, on their yes
+it with it, only through a plan naming each, on their yes; decisions 1 and 2
+widened by [ADR 0031](0031-managing-projects.md) (2026-11-29): a file the
+person uploads into a folder they pick — "A folder you pick" — is a new file
+they ask for, and replaces one there only on their confirmation of the plan
+that names it; and a project is moved whole on their command — renamed, or
+"Moved to a trash folder" — its files never edited
 
 **Authority:** the reasons and the alternatives only;
 [`projects.md`](../contracts/projects.md) § 7 owns the rules

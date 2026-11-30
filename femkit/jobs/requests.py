@@ -78,6 +78,10 @@ class LaunchRequest(Model):
     """A prepared calculation or launch folder, and how to wait for it."""
 
     dir: str = folder()
+    from_run: str | None = as_path("a run of a folder its request shares from, by its path, read in place of that "
+                                   "folder's newest run, for a calculation folder launched alone; a run not "
+                                   "finished is read with a warning",
+                                   "folder", extra={"doc": "jobs.md § 2", "cli": "--from"}, default=None)
     foreground: bool = Field(default=False, description="wait for the job here, in this terminal, which Ctrl-C "
                                                         "stops; exit 0 when every run finished, 1 otherwise",
                              json_schema_extra={"doc": "jobs.md § 5"})

@@ -43,7 +43,7 @@ from pydantic import Field
 
 from femkit.core import text
 from femkit.core.issues import Issue
-from femkit.core.schema import Model, as_quantity, as_reference, meant, whole
+from femkit.core.schema import field_extras, Model, as_quantity, as_reference, meant, whole
 from femkit.core.units import UnitError
 from femkit.engines.person import functions
 from femkit.models import project as projects
@@ -70,14 +70,17 @@ Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one 
 
 class Takes(Model):
     """What an observable's function takes of a case beside its solve's run (models.md § 5.2) —
-    the one statement of what it uses; the standard forms an output translator gives join with
-    T."""
+    the one statement of what it uses."""
 
     definitions: list[str] = as_reference("the project's definitions it reads, by name, each at the case's point, in "
                                           "SI units, as `case.defs.<name>`", "definition", default_factory=list)
     groups: list[str] = as_reference("groups of the components of the studies it reads, by name, each as the built "
                                      "geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`",
                                      "group", default_factory=list)
+    forms: list[str] = Field(default_factory=list, description="the standard forms of its solve's output it reads, "
+                             "each by its artifact type — `form/nodes`, the solve's values at its nodes, which every "
+                             "engine's parser gives — as `case.forms[\"form/nodes\"]`",
+                             json_schema_extra={"doc": "models.md § 5.2"})
 
 
 class Observable(Typed):
@@ -88,7 +91,7 @@ class Observable(Typed):
                                       "`case`, and returns a number of its type, or an xarray DataArray of it over "
                                       "its `dims`, in SI units")
     takes: Takes = Field(default_factory=Takes, description="what its function reads of the case beside its solve's "
-                                                            "run: definitions, groups")
+                                                            "run: definitions, groups, standard forms")
     dims: dict[Name, str] = as_quantity("for an array, each of its dimensions by name, with the unit of its "
                                         "coordinate — `{ x = \"nm\" }`, a profile along a line; none: one number",
                                         "unit", default_factory=dict)
@@ -123,6 +126,14 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     written = yield from _script(c, part, data, table)
     project = c.opened.parts.get(c.opened.layout.project_kind)
     known = sorted(objects(c.opened, project, DEFINITION)) if c.known else None
+    for study_name in data.studies:                # each study it reads states its observe job (models.md § 5.1)
+        kind = field_extras(ObservablesPart.model_fields["studies"]).get("ref")
+        study = next((p for p in c.opened.parts.values() if p.address.kind == kind and p.address.name == study_name
+                      and p.data is not None), None)
+        if study is not None and getattr(study.data, "observe", "") is None:
+            yield c.issue(study, "observe", code="resource-unstated",
+                          message=f"{part.address} reads the study {study_name}, which states no `[observe]`: the "
+                                  "resources of the job that computes its observables are stated, never defaulted")
     for name, o in data.observables.items():
         at = (*table, name)
         missing = [d for d in o.takes.definitions if d not in known] if known is not None else []

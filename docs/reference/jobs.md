@@ -10,7 +10,6 @@
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `programs` | text | required | the folder of femkit's own programs, by its path from the femkit package: a request's `programs` name theirs in it |
 | `files` | table of text → [FileRow](#filerow) | required | each file by its role, the name the jobs domain looks it up by |
 
 ## FileRow
@@ -25,8 +24,6 @@ One file: its name, where it lies, who writes and reads it, and whether a run ho
 | `readers` | list of text | required | who reads it |
 | `copied` | boolean | `false` | whether `job launch` copies it from the calculation folder into each run |
 | `own` | boolean | `false` | a write of the run's own, made while it runs: what tells how long ago a run last wrote (jobs.md § 5.2, rule 6) |
-| `source` | text, optional | — | for a program of femkit's, where `job prepare` copies it from: its path from the femkit package |
-| `module` | boolean | `false` | a module femkit's programs run with, beside them: hashed with them into a stage's identity — the monitor, which watches a run and makes nothing, is none (see workflow.md § 4) |
 | `document` | text, optional | — | for a record a stage's check writes, the stage programs' document it holds, by its kind (`documents.py`): what a stage's check names it by (see jobs.md § 5.1) |
 | `says` | text | required | what it holds |
 
@@ -44,6 +41,7 @@ One file: its name, where it lies, who writes and reads it, and whether a run ho
 | `programs` | list of text | empty | femkit's own programs the command or the check runs, by their names in femkit's programs: `job prepare` copies each in, with the modules it runs with and the monitor |
 | `one_process` | boolean | `false` | the command runs one process: it states `ranks = 1`; inside a job that holds more, it runs with its own |
 | `outputs` | list of text | empty | what the command promises to leave: once its check passed, each recorded with its SHA-256 and made read-only |
+| `before` | list of text, optional | — | what runs before the command, in the same environment and run, word by word: where it does not exit 0, the command is not run — a solve's names check (see jobs.md § 2) |
 | `check` | list of text, optional | — | the contract's check of what the command left, word by word: run after it, in the same environment and run, it exits 0 when it holds, its last line the reason when it does not |
 | `shares` | list of [Share](#share) | empty | files other calculation folders made, read where they were made |
 | `members` | list of text, optional | — | a batch's calculation folders, by their paths from its launch folder: run one after another in one job, each in a new run |
@@ -70,7 +68,9 @@ A file another calculation folder made, read where it was made (jobs.md § 2).
 | key | type | default | meaning |
 |---|---|---|---|
 | `folder` | text | required | the calculation folder that made it, by its path from this one |
-| `file` | text | required | the file, one of that folder's outputs: read in its newest run, which must be finished, by its path from the run, checked by its SHA-256 at launch; a command or a check names it `{share:FILE}` |
+| `file` | text | required | the file, one of that folder's outputs — a folder's, shared file by file — read in its newest run, which must be finished, by its path from the run, checked by its SHA-256 at launch; a command or a check names it `{share:FILE}` |
+| `placed` | boolean | `false` | its program reads it by a fixed name: a link of its file's name in the run, made by `job launch` (see jobs.md § 2) |
+| `through` | list of text | empty | the folders whose runs lead to it, by their paths from this one: read in the run of its folder the run read of the first names in its record of what it shared, and on through each — never its folder's newest (see jobs.md § 2) |
 
 ## Prepared
 
@@ -238,22 +238,32 @@ A launch record's member or part: its folder, and the runs launched of it.
 
 ## Checked
 
-`checked.json`, the contract's verdict on what the command left, written by the check (jobs.md § 2; § 4, block 13), in the shape of the stage programs' documents (`femkit/engines/stages/documents.py`, `checked`), the one home of its fields.
+The stage programs' `checked` document, in the shape `femkit/engines/stages/documents.py` declares, the one home of its fields.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `schema` | integer | required | the documents' schema it was written at |
-| `passed` | boolean | required | whether the check held |
-| `reason` | text, optional | — | why it did not; null when passed |
+| `schema` | `2` | required | one of `2` |
+| `passed` | boolean | required |  |
+| `reason` | text, optional | required |  |
+| `warnings` | list of [CheckedWarnings](#checkedwarnings) | required |  |
+
+## CheckedWarnings
+
+Of the stage programs' documents: CheckedWarnings.
+
+| key | type | default | meaning |
+|---|---|---|---|
+| `code` | text | required |  |
+| `message` | text | required |  |
 
 ## Outputs
 
-`outputs.json`, written by the check once it passed: each output's SHA-256 (jobs.md § 2), in the shape of the stage programs' documents (`outputs`).
+The stage programs' `outputs` document, in the shape `femkit/engines/stages/documents.py` declares, the one home of its fields.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `schema` | integer | required | the documents' schema it was written at |
-| `files` | table of text → text | required | each output the request lists, with its SHA-256 |
+| `schema` | `1` | required | one of `1` |
+| `files` | table of text → text | required |  |
 
 ## Address
 

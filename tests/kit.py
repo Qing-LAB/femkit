@@ -2,14 +2,13 @@
 through the registry as a surface calls it, a refusal told apart by its code, a lock held by
 another process, an environment left as an install leaves it, a machine record, part schemas and
 checks of a test's own, a project opened as femkit's start leaves the door, a projects root
-stated, a copy of a project template — the Laplace and the two-material one as fixtures — every
-command of the command line with its options, a folder's files, a file of a test's own changed,
-a condition waited for, the tripwires the basic and web tiers stand behind, and for the engine
-tier a program run inside an environment as a check runs there, copied in as a run holds it, its
-reason read, a template's geometry built by its own script, and Gmsh's meshing and the mesh's check
-run on it. Each test
-file takes these from here, never from another test file; a tier's conftest.py takes the tripwire
-fixtures it applies."""
+stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
+every command of the command line with its options, a folder's files, a file of a test's own
+changed, a condition waited for, the tripwires the basic and web tiers stand behind, and for the
+engine tier a program run inside an environment as a check runs there, copied in as a run holds
+it, its reason read, a template's geometry built by its own script, and Gmsh's meshing and the
+mesh's check run on it. Each test file takes these from here, never from another test file; a
+tier's conftest.py takes the tripwire fixtures it applies."""
 
 from __future__ import annotations
 
@@ -244,8 +243,9 @@ def laplace(tmp_path) -> Path:
 
 @pytest.fixture
 def slab(tmp_path) -> Path:
-    """A copy of the two-material template, as the project `slab`, under a projects root of the test's own."""
-    return copy_template(tmp_path / "projects", "two_material", "slab")
+    """A copy of the layered capacitor template, as the project `slab`, under a projects root of the test's
+    own."""
+    return copy_template(tmp_path / "projects", "layered_capacitor", "slab")
 
 
 # ------------------------------------------------------------------ a machine of stand-ins (testing.md § 2.1)
@@ -554,7 +554,8 @@ def program(source: Path, work: Path) -> str:
     """``source`` copied into ``work`` with the modules every femkit program has beside it, as a
     stage's run holds the program it runs (jobs.md § 1.1; framework.md § 1): its name there."""
     import shutil
-    for file in (source, *files().beside().values()):
+    from femkit.jobs import prepare
+    for file in (source, *prepare.beside(ctx()).values()):
         shutil.copyfile(file, work / file.name)
     return source.name
 
@@ -570,8 +571,7 @@ def template_geometry(template: str, work: Path) -> dict:
     """The one component of the project template ``template`` built in ``work`` by its own script
     inside the `gmsh` environment, as the geometry stage runs it (geometry.md § 2) — each length it
     reads in its frame's unit, the nearest double — into `geometry.xao`. Returns its contract as
-    the stage's check is given it, a `contract` document (`femkit/engines/stages/documents.py`),
-    asking for no BREP."""
+    the stage's check is given it, a `contract` document (`femkit/engines/stages/documents.py`)."""
     from femkit.definitions import catalogue
     from femkit.engines.stages import documents
     c = ctx()
@@ -589,7 +589,7 @@ def template_geometry(template: str, work: Path) -> dict:
     assert built.ok, built.stdout
     return documents.make("contract", dimension=frame.dimension, groups=dict(part.data.groups),
                           axis=frame.symmetry.axis if frame.symmetry else None,
-                          mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None, brep=False)
+                          mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None)
 
 
 def mesh(work: Path, contract: dict, **recipe):
@@ -599,36 +599,17 @@ def mesh(work: Path, contract: dict, **recipe):
     environment. The meshing's result where it failed, else the check's; `mesh.msh` and
     `regions.json` in ``work`` when it meshed, and the check's `checked.json` and, when it passed,
     `outputs.json`."""
+    from femkit.definitions import catalogue
     from femkit.engines.stages import documents
-    programs = files().programs_folder
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
         **{"growth": None, "quality": None, "sizes": {}, **recipe}))
-    meshed = inside("gmsh", ["python", program(programs() / "mesh.py", work), "recipe.json", "geometry.xao",
+    meshed = inside("gmsh", ["python", program(catalogue.program_source("stages/mesh.py"), work), "recipe.json",
+                             "geometry.xao",
                              "mesh.msh", "regions.json"], work)
     if not meshed.ok:
         return meshed
-    return inside("gmsh", ["python", program(programs() / "check_mesh.py", work), "recipe.json", "regions.json",
+    return inside("gmsh", ["python", program(catalogue.program_source("stages/check_mesh.py"), work), "recipe.json",
+                           "regions.json",
                            "checked.json", "outputs.json", "mesh.msh"], work)
 
-
-def hand_over(engine: str, work: Path, order: int):
-    """``engine``'s hand-over of `<work>/mesh.msh`, Gmsh's mesh (geometry.md § 8), for geometry
-    ``order``: the groups of `<work>/regions.json` the hand-over hands written to `handover.json`,
-    and its program run with its declared arguments inside the engine's environment, copied in as
-    a run holds it. Its result, and the hand-over."""
-    from femkit.core.schema import render
-    from femkit.definitions import catalogue
-    from femkit.engines import package_dir
-    from femkit.engines.stages import documents
-    from femkit.definitions.meshers import handover
-    from femkit.geometry.steps import handed
-    c = ctx()
-    chosen = catalogue.handovers(c)[handover(catalogue.handovers(c), engine, order,
-                                             catalogue.meshers(c)["gmsh"].writes.values())]
-    regions = documents.check("regions", read_json(work / "regions.json"))
-    groups = {name: g["dimension"] for name, g in regions["groups"].items()}
-    write_json(work / "handover.json", documents.make(
-        "handover", groups=handed(chosen, catalogue.places(c), regions["dimension"], groups)))
-    argv = [render(a, {"mesh": "mesh.msh", "handover": "handover.json"}) for a in chosen.arguments]
-    return inside(engine, ["python", program(package_dir(engine) / chosen.program, work), *argv], work), chosen
