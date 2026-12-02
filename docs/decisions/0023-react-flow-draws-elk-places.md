@@ -2,7 +2,7 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-26); decisions 1–2 amended the same day by the person (decision 4), built
+**Status:** accepted (2026-11-26); decisions 1–2 amended the same day by the person (decision 4), built; decision 4's slots and copies amended 2026-11-29 (below)
 
 **Authority:** the reasons and the alternatives only;
 [`web.md`](../contracts/web.md) §§ 2.2, 2.4 and 10.1 own the diagrams, their
@@ -40,17 +40,30 @@ using react frameworks?" — and approved a layout library for it.
    section, the wires must not be compacted into square lines, groups are to
    be shown by colour, and the person moves the nodes where they want them —
    as the node editors they find clear manage complicated relations): cards
-   with named slots — inputs left, outputs right — wires as smooth curves from
+   with named slots — each on the edge that faces its wires, an input on the
+   left and an output on the right where none is either side — wires as smooth curves from
    slot to slot coloured by what they carry, a group shown by colour, never a
    frame around nodes; ELK proposes the first positions only — no compound
    nodes, no routes — and the person places every card. A category is a
    card's shape, colour and icon (few categories: the sections, the stage
-   kinds); a card may be copied to wherever it serves, each wire attaching to
-   the nearest copy so links do not cross, every copy lit together when one is
+   kinds); a card may be copied to wherever it serves, the wires shared out
+   among the copies so they stay short — each wire at one card of each end, a
+   card taking a second of its wires only when it has fewer cards than
+   wires — every copy lit together when one is
    selected — one node, its one file edited through any; the project is the
    master list, a list on the side and never a card in the network, and each
    definition a small card of its own beside what uses it (the person, the same
    day).
+   *Amended 2026-11-29:* which side a slot stands on and which copy a wire
+   reaches are [`web.md`](../contracts/web.md) § 2.2's assignment rule — the
+   person's "multiple connection is only needed when we have a short of one
+   side": every wire on exactly one card at each end, a card carrying more
+   than one of its node's wires only when its node has fewer cards than
+   wires, the shortest such assignment in all, chosen again as cards move;
+   each slot on the edge facing most of its wires' other ends, inputs left
+   and outputs right only where none is either side.
+   A stage kind wears the shape and colour of the section it is made from,
+   and a kind is told by its icon (§ 8.1 there).
 
 ## Alternatives not chosen
 

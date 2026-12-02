@@ -21,6 +21,8 @@ from femkit.core.persist import write_toml
 from femkit.core.schema import DefinitionError
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import CONDITIONS
+from femkit.core.schema import described
+from femkit.materials.assign import Assignment
 
 COMPONENT = "components/slab/component.toml"
 HIGH = "materials/dielectric_2/material.toml"
@@ -48,10 +50,9 @@ def glass(slab: Path, datasets: str, **files: str) -> None:
 
 def named(slab: Path, dataset: str) -> None:
     """The slab's `high` body assigned its material's permittivity ``dataset`` by name."""
-    kit.rewrite(slab / COMPONENT, 'material = "dielectric_2"\n# for each property whose material holds several '
-                                  'datasets, the one used, by its name\n# datasets = { relative_permittivity = '
-                                  '"constant" }', f'material = "dielectric_2"\ndatasets = {{ relative_permittivity = '
-                                                  f'"{dataset}" }}')
+    kit.rewrite(slab / COMPONENT, f'material = "dielectric_2"\n# {described(Assignment.model_fields["datasets"])}\n'
+                                  '# datasets = { relative_permittivity = "demo_value" }',
+                f'material = "dielectric_2"\ndatasets = {{ relative_permittivity = "{dataset}" }}')
 
 
 def a_table(rows: str = ROWS, prop: str = "refractive_index", name: str = "measured",
@@ -113,7 +114,7 @@ def test_a_dispersion_list_that_misstates_itself_does_not_load(definitions, keys
     dimensions and their signs … the section of material-data.md that states it")."""
     path = _changed(definitions, "dispersion.toml", keys, value)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_dispersion()
+        catalogue.load_dispersion(kit.ctx().definitions)
     assert at in [where for where, _ in caught.value.problems], caught.value.problems
 
 
@@ -128,7 +129,7 @@ def test_a_dispersion_list_without_a_variable_for_a_condition_a_dataset_states_d
         del data["variables"][name]
     write_toml(path, data)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_dispersion()
+        catalogue.load_dispersion(kit.ctx().definitions)
     assert "variables" in [where for where, _ in caught.value.problems], caught.value.problems
 
 
@@ -139,15 +140,15 @@ def test_a_property_or_a_step_kind_naming_no_variable_and_a_formulation_naming_n
     lists are closed: what is not declared is refused")."""
     _changed(definitions, "formulations/electrostatics.toml", ("kinds",), ["stationary", "frequency"])
     with pytest.raises(catalogue.CatalogueError) as caught:
-        catalogue.load_formulations()
+        catalogue.load_formulations(kit.ctx().definitions)
     assert [where for e in caught.value.errors for where, _ in e.problems] == ["kinds[1]"]
     path = _changed(definitions, "properties.toml", ("relative_permittivity", "depends_on"), ["colour"])
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_properties()
+        catalogue.load_properties(kit.ctx().definitions)
     assert [where for where, _ in caught.value.problems] == ["relative_permittivity.depends_on[0]"]
     path = _changed(definitions, "step_kinds.toml", ("stationary", "supplies"), ["time"])
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_step_kinds()
+        catalogue.load_step_kinds(kit.ctx().definitions)
     assert [where for where, _ in caught.value.problems] == ["stationary.supplies[0]"]
 
 
@@ -373,14 +374,14 @@ def test_an_assignment_names_a_dataset_held_under_an_equivalent_form_by_the_prop
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + FORM)
     at = "assign.high.datasets"
     assert checked(slab, COMPONENT) == [("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None,
-                                         ('"constant"', '"johnson"'))]
+                                         ('"demo_value"', '"johnson"'))]
     named(slab, "johnson")
     assert checked(slab, COMPONENT) == [("form-unconverted", COMPONENT, f"{at}.relative_permittivity", None,
-                                         ('"constant"',))]
+                                         ('"demo_value"',))]
     kit.rewrite(slab / COMPONENT, '{ relative_permittivity = "johnson" }', '{ refractive_index = "johnson" }')
     assert checked(slab, COMPONENT) == [
         ("no-such-property", COMPONENT, f"{at}.refractive_index", None, ('"relative_permittivity"',)),
-        ("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None, ('"constant"', '"johnson"'))]
+        ("dataset-unchosen", COMPONENT, f"{at}.relative_permittivity", None, ('"demo_value"', '"johnson"'))]
 
 
 # ------------------------------------------------------------------ a stationary step and a dataset that varies
@@ -414,11 +415,11 @@ def test_a_dataset_an_axis_names_in_a_stationary_study_is_refused_when_it_varies
     as an axis")."""
     (slab / HIGH).write_text((slab / HIGH).read_text() + "\n" + a_table(ROWS, "relative_permittivity"))
     (slab / "materials/dielectric_2/measured.csv").write_text(ROWS)
-    named(slab, "constant")
+    named(slab, "demo_value")
     assert checked(slab, COMPONENT) == []
     (slab / STUDY).write_text((slab / STUDY).read_text() + '\n[axes."component:slab:assign.high.datasets.'
-                              'relative_permittivity"]\nclass = "physical sweep"\nvalues = ["constant", "measured"]\n')
-    assert checked(slab, COMPONENT) == [(*VARIES[:4], ('"constant"',))]
+                              'relative_permittivity"]\nclass = "physical sweep"\nvalues = ["demo_value", "measured"]\n')
+    assert checked(slab, COMPONENT) == [(*VARIES[:4], ('"demo_value"',))]
 
 
 def test_what_a_step_kind_supplies_is_its_declaration(definitions, tmp_path):

@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import pytest
 
-from femkit.core import persist
+from femkit.core import dirs, persist
 from femkit.core.schema import DefinitionError, Measure, Measured, Model, Number, NumberOrName, load_text, validate
 from femkit.core.units import Quantity, UnitError, UnitTable, Units
 from femkit.definitions.catalogue import load_units
@@ -15,7 +15,7 @@ from femkit.definitions.catalogue import load_units
 
 @pytest.fixture(scope="module")
 def units() -> Units:
-    return Units(load_units())
+    return Units(load_units(dirs.definitions()))
 
 
 LENGTH = (("length", 1),)
@@ -220,7 +220,7 @@ def test_a_value_is_shown_in_the_first_display_unit_of_its_dimension_else_its_ca
     measures its dimension — or, with none, in its canonical unit, exactly — or a plain number is
     given a unit (core.md § 11: "A value is shown to a person only by a surface: in a study's display
     units, else in its canonical unit"; models.md § 5, `display`)."""
-    units = Units(load_units())
+    units = Units(load_units(dirs.definitions()))
     gap = Quantity(Fraction(5, 10**9), (("length", 1),))
     assert units.shown(gap, ["V", "nm", "um"]) == "5 nm"
     assert units.shown(gap) == units.shown(gap, ["V"]) == "0.000000005 m"

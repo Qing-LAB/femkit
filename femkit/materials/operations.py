@@ -47,20 +47,19 @@ from femkit.projects.addresses import Address
 from femkit.projects.door import Home
 from femkit.projects.layout import Layout
 from femkit.projects.project import Library
-from femkit.projects.requests import PROJECT_CHECK, PROJECT_NEW
+from femkit.projects.requests import PROJECT_CHECK
 
 
 class ImportOutcome(Outcome):
-    name: str = Field(description="the new material, by the name an assignment gives it: `GLOBAL/<name>` in the "
-                                  "global library")
+    name: str = Field(description="the new material's name in an assignment: `GLOBAL/<name>` for your global "
+                                  "library's")
     path: str = Field(description="its folder")
     property: str = Field(description="the property its dataset is held under")
     dataset: str = Field(description="its dataset, by its name")
-    files: list[str] = Field(default_factory=list, description="each file written, by its path from the material's "
+    files: list[str] = Field(default_factory=list, description="each file written, by its path in the material's "
                                                                "folder")
-    next: list[view.Action] = Field(default_factory=list, description="its next step: imported into a project, the "
-                                    "project checked; into the library, none — a project naming it is checked as any "
-                                    "other", json_schema_extra={"doc": "projects.md § 8"})
+    next: list[view.Action] = Field(default_factory=list, description="the next step: for an import into a project, "
+                                    "check it", json_schema_extra={"doc": "projects.md § 8"})
 
     @builtins.property      # `property`, above, is the field naming the material's property
     def report(self) -> view.Report:
@@ -78,12 +77,8 @@ def _library(req: ImportRequest, ctx: Context, layout: Layout, kind: str) -> Hom
     holds none yet."""
     library = Library(location.root(ctx), layout.libraries()[kind])
     if not library.place.is_dir():
-        raise Refused(f"the projects root holds no global library yet, {library.place}: the next project new makes it, "
-                      "holding femkit's shipped materials, and an import can go into it from then on",
-                      (view.command(PROJECT_NEW, note="a new project makes the global library, holding femkit's "
-                                                      "shipped materials",
-                                    fills=[view.Fill(field="name", label="the new project's name"),
-                                           view.Fill(field="source", label="a template, or a project to copy")]),),
+        raise Refused(f"your projects root has no global library yet, {text.path(library.place)}: a new project makes "
+                      "it", (door.seeding(),),
                       code="no-library", subject=str(library.place))
     return library
 
@@ -137,9 +132,8 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
     except Refused as exc:
         free = _free(home, layout, kind, req.name)
         fill = view.Fill(field="name", label="another name for the new material", example=free)
-        raise Refused(f"{exc}. Import it under another name{f', as {free}' if free else ''}; to add its dataset to a "
-                      "material you have, copy the dataset's lines and its table from the new material into yours, "
-                      "and project check checks them",
+        raise Refused(f"{exc}" + (f" (`{free}` is free)" if free else "") + "; to add the dataset to the material there, "
+                      "copy its lines and table into it",
                       (_again(req, "the import under another name", fill),), code=exc.code,
                       subject=exc.subject) from None
 
@@ -154,9 +148,8 @@ def _found_first(home: Home, kind: str, req: ImportRequest, ctx: Context) -> lis
     if listed is None or req.name not in listed.names:
         return []
     return [Issue(severity="warning", code="found-first", subject=str(Address(kind, req.name)),
-                  message=f"the global library holds a material {req.name} too: from now on the project's is found "
-                          f"first, for every assignment naming {req.name}, and {names.GLOBAL}{req.name} names the "
-                          "library's")]
+                  message=f"your global library has a material {req.name} too: from now on `{req.name}` names the "
+                          f"project's, and `{names.GLOBAL}{req.name}` the library's")]
 
 
 def _read(req: ImportRequest) -> bytes | None:
@@ -173,7 +166,7 @@ def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path,
     be new — and what the file becomes."""
     importers = catalogue.importers(ctx)
     if req.source not in importers:
-        raise UsageError(f"femkit has no importer for {req.source!r}; it has {', '.join(importers) or 'none'}",
+        raise UsageError(f"no importer is named {req.source!r}; the importers: {', '.join(importers) or 'none'}",
                          tuple(_again(req, f"the file read as {s}'s", source=s) for s in importers),
                          code="no-such-source", subject=req.source)
     home, layout, kind = _target(req, ctx)
@@ -187,10 +180,9 @@ def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path,
 
 @operation(MATERIAL_IMPORT, result=ImportOutcome, subject="plan")
 class MaterialImport:
-    """Make a new material from another source's file, in your global library or a project's
-    materials: its one dataset, with its source, convention, range and conditions, and a table's
-    file. Never over or into a material there: to add the dataset to a material you have, copy its
-    lines and its table into yours, and project check checks them."""
+    """Make a material from another source's file. It goes into your global library or a project's
+    materials/, with one dataset, its source and range. It never replaces a material: to add the
+    dataset to yours, copy its lines and table."""
 
     def observe(self, req: ImportRequest, ctx: Context) -> dict:
         """The file's digest, which the plan rests on."""

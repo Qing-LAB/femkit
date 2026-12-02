@@ -1,6 +1,8 @@
 # mamba, 1.x and 2.x alike: every form measured on mamba 1.5.9 and 2.9.0 by prefix; by name, the
 # `environments` and `envs_dirs` queries, its shell hook and the full addresses of its channels, not
 # measured yet (definitions.md § 6).
+# Each key the install script reads stays on its one line, `key = value`, as its model marks it: the
+# script reads them without a TOML parser (envs.md § 7).
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
 # The root is `root_prefix` in 1.x's answer and `base environment` in 2.x's.
@@ -22,7 +24,9 @@ run = ["{exe}", "run", "-n", "{name}"]
 # (`mamba shell hook --shell bash`, 2.x's documented form; not measured), or the activate script,
 # found on PATH; `active` is the variable either sets to the prefix it entered, which a run script
 # verifies (jobs.md § 4); `executable`, the one it sets to mamba itself, by which femkit finds it in a
-# shell where mamba is initialised (envs.md § 7.1).
+# shell where mamba is initialised (envs.md § 7.1). No `hooks`: whether its activation and its `run`
+# run a prefix's `etc/conda/activate.d` is not measured, so an opt-in step's hook is refused under it
+# (definitions.md § 6).
 activate = { hook = ["{exe}", "shell", "hook", "--shell", "bash"], with_hook = ["mamba", "activate", "{name}"], without_hook = ["source", "activate", "{name}"], script = "activate", active = "CONDA_PREFIX", executable = "MAMBA_EXE" }
 # Every environment mamba makes holds conda-meta/, as conda's do (envs.md § 3.1).
 environment = "conda-meta"

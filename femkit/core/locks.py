@@ -20,15 +20,10 @@ from femkit.core.process import Identity, identify
 SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
-def root() -> Path:
-    """`<data>/locks/`: every subject's lock file (core.md § 5)."""
-    return dirs.data_dir() / "locks"
-
-
 def lock_path(subject: str) -> Path:
     if not SUBJECT.fullmatch(subject):
         raise ValueError(f"{subject!r} is no subject (core.md § 5)")
-    return root() / f"{subject}.lock"
+    return dirs.locks_dir() / f"{subject}.lock"
 
 
 def is_held(subject: str) -> bool:
@@ -146,7 +141,7 @@ def adopt(fd: int, by: str | None = None, next: Iterable[dict] = ()) -> None:
 def holders() -> dict[str, int]:
     """Each subject whose lock a process holds now, and that process's ID, as the kernel's
     lock table says — never read from a lock file's text."""
-    folder = root()
+    folder = dirs.locks_dir()
     if not folder.is_dir():
         return {}
     by_inode = {}

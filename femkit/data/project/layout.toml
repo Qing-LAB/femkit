@@ -2,10 +2,10 @@
 # file or a folder holding its own, the files every part of its kind holds by a fixed name and
 # those it may hold, the schema it loads with, its place in the chain's order, the section a person finds it in, whether
 # the projects root holds a global library of it, and the chapter of the user manual that explains
-# it, which its keys' help names; each folder that holds no part, with its writer and what the door
-# forms inside it; and the object types inside the parts, each in its part's place. The project file
-# is fixed, `project.toml`. The door, the graph, the checks and the page read this one declaration;
-# `project new` copies what the person writes.
+# it, which each of its files names at its head; each folder that holds no part, with its writer
+# and what the door forms inside it; and the object types inside the parts, each in its part's
+# place. The project file is fixed, `project.toml`. The door, the graph, the checks and the page
+# read this one declaration; `project new` copies what the person writes.
 
 # The files an editor keeps beside the one it edits — a backup, a swap file, a lock: no part, no
 # stray, and never copied.
@@ -13,6 +13,16 @@ editor_files = ["*~", ".*.swp", ".*.swo", "#*#", ".#*"]
 
 # The kind whose parts `project list` names beside each project (web.md § 8.6).
 listed = "study"
+
+# The projects root's folder a removed project is moved to, never a project's name (projects.md § 4).
+trash = ".trash"
+
+# What a sentence says of each writer of a project's files: of a file `project new --from` leaves
+# out, who writes it (projects.md § 4).
+writers = { person = "you write", femkit = "femkit writes", run = "a run writes" }
+
+# The projects root's folder that holds femkit's demos, which `project demos` alone places (projects.md § 4).
+demos = "demos"
 
 # The sections a person finds the parts in, read from what is shared to what is computed (ADR 0019): the
 # reading order is by section, then rank, then the kind's place in this file, then name; the
@@ -75,15 +85,13 @@ section = "Study"
 manual = "3-write-each-part.md"
 
 # An observables part reads studies after they solve, so it ranks after them (ADR 0025): its own
-# file and the script whose functions compute its observables. It was once one file,
-# `observables/<name>.toml`: a file of that form is told the part is now a folder.
+# file and the script whose functions compute its observables.
 [kinds.observables]
 folder = "observables"
 shape = "folder"
 file = "observables.toml"
 files = ["observe.py"]
 reads = "studies"
-was = "file"
 schema = "models.observables"
 rank = 5
 section = "Results"
@@ -121,6 +129,12 @@ moves = "yes"
 [folders.".femkit"]
 writer = "femkit"
 moves = "local"
+
+# In a demo: what each replacement moved aside, as it stood, one folder by its moment (projects.md § 7).
+[folders.replaced]
+writer = "femkit"
+moves = "yes"
+holds = { moment = "{moment}" }
 
 # ------------------------------------------------------------------ the object types inside the parts
 

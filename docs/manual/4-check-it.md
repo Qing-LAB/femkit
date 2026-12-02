@@ -23,20 +23,20 @@ flowchart LR
 To follow along:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T181958.855675Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170727.872817Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
-  2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+  2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/state/femkit/operations/project-layers/20261128T040300.997452Z
+[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220326.130919Z
 [1/3] make the projects root ~/femkit-projects
-[2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+[2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -53,7 +53,7 @@ $ femkit project new layers --from layered_capacitor --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project layers
 ```
 
@@ -80,9 +80,9 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 The first line sums up the project. Then each part, one line each, in the
@@ -141,7 +141,7 @@ $ cp studies/potential_distribution.toml studies/fine.toml
 
 <!-- edit ~/femkit-projects/layers/studies/fine.toml -->
 ```diff
- # its polynomial degree: a whole number, 1 or more
+ # its polynomial degree, 1 or more
 -degree = 1
 +degree = 2
 ```
@@ -151,7 +151,7 @@ A misspelled material name:
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
  [assign.high]
- # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+ # the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 -material = "dielectric_2"
 +material = "dielectric2"
 ```
@@ -160,7 +160,7 @@ An observable taking a group the slab does not promise:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
- # groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+ # the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 -groups = ["low"]
 +groups = ["lower"]
 ```
@@ -187,26 +187,26 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
-      components/slab/component.toml, line 70: assign.high.material
+      components/slab/component.toml, line 69: assign.high.material
       right: "dielectric_2"
-  x `energy_low` reads `case.groups.low` (observe.py, line 13), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
+  x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
-  ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
+  ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
       right: ["potential_distribution", "fine"]
-  ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
+  ! femkit ignores this file: it is no part of the project; put your own files in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 16: component
+      studies/fine.toml, line 15: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 The first error says where femkit looked for the material — in both places
-a material can be, the project's `materials/` and your material library —
+a material can be, the project's `materials/` and your global library —
 and gives the closest name it found as `right:`. Fix it:
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -229,20 +229,20 @@ $ femkit project check
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x `energy_low` reads `case.groups.low` (observe.py, line 13), and its `takes.groups` names no `low`: what a function reads of the case is what its `takes` lists
+  x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
       one of: "low", "high", "middle", "left", "right", "sides"
-  ! the study `fine` is not named in the project file: it is inert, `study prep` makes no case of it
+  ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
       right: ["potential_distribution", "fine"]
-  ! femkit reads only the project's parts, and this file is none of them; your own files go in custom/
+  ! femkit ignores this file: it is no part of the project; put your own files in custom/
       notes.txt
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 16: component
+      studies/fine.toml, line 15: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 Now the first two are the observable's group: its function reads
@@ -262,7 +262,7 @@ a project is made of, and your own files go in `custom/`. Fix all three:
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # the project's studies, by name: each the file `studies/<name>.toml`
+ # the project's studies, by name: each in `studies/<name>.toml`
 -studies = ["potential_distribution"]
 +studies = ["potential_distribution", "fine"]
 ```
@@ -284,12 +284,12 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 16: component
+      studies/fine.toml, line 15: component
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers fine --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers fine --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 Only the notes are left, one for each study: each pairs the physics with
@@ -327,13 +327,13 @@ $ femkit project check
   x a table opened with `{` is not closed with `}`
       mesh/uniform.toml, line 13
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/fine.toml, line 19: mesh
+      studies/fine.toml, line 18: mesh
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/fine.toml, line 16: component
+      studies/fine.toml, line 15: component
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/potential_distribution.toml, line 19: mesh
+      studies/potential_distribution.toml, line 18: mesh
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/mesh/uniform.toml -->
@@ -357,7 +357,7 @@ from inside `layers`, another project is named with `--project`:
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 1 step; logs in ~/.local/state/femkit/operations/project-square/20261128T040307.394829Z
+[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-square/20261130T220335.218618Z
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -371,14 +371,15 @@ $ femkit project new square --from laplace_square --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project square
 $ femkit project graph --project square
 [project graph] square: 24 nodes, 11 wires
-  node                                                         kind                         state      shows       findings
+description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
+  node                                                         kind                         state      shows       findings  value  cases `study prep` makes now
   project                                                      project                      complete   up to date
-  project:definitions.side                                     definition
-  project:definitions.bias                                     definition
+  project:definitions.side                                     definition                                                    1 m
+  project:definitions.bias                                     definition                                                    1 V
   material:vacuum                                              material                     complete   up to date
   material:vacuum:properties.relative_permittivity             property
   component:square                                             component                    complete   up to date
@@ -394,7 +395,7 @@ $ femkit project graph --project square
   physics:electrostatics:conditions.right                      condition: potential
   physics:electrostatics:conditions.sides                      condition: insulating
   mesh:uniform                                                 mesh                         complete   up to date
-  study:potential_distribution                                 study                        unchecked  waiting     1
+  study:potential_distribution                                 study                        unchecked  waiting     1                3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
   study:potential_distribution:axes."mesh:uniform:size"        axis: numerical convergence
@@ -418,9 +419,12 @@ $ femkit project graph --project square
 Each line of the first table is one **node** — a part, or a thing inside
 it, named by its part and its key — with its kind, its state, and how many
 findings name it: `study:potential_distribution:steps.potential` is the step
-`potential` of the study `potential_distribution`. Where a part names something that is no
-node of the graph, `names` says it; a study names no
-engine, so it shows none, on the page as here. `shows` is the one plain word the page colors a block by
+`potential` of the study `potential_distribution`. The project's description heads the
+tables on a line of its own, as the page's banner heads the canvas; the columns after
+`findings` are what the page shows on each block: a definition's value, and the cases
+`study prep` makes of a study. Where a part names something that is no node of the graph,
+one more column, `names`, says what — none does here, and a study names no engine, on the
+page as here. `shows` is the one plain word the page colors a block by
 — *up to date*, *needs update*, *needs attention*, *waiting* — beside the
 part's own state. Each line of the second is one wire: from the thing named,
 to the thing that names it, and the key where the name is written — the
@@ -437,10 +441,11 @@ the study you name:
 ```console
 $ femkit project graph --project square --study potential_distribution
 [project graph] square: 24 nodes, 14 wires
-  node                                                         kind                         state      shows       findings
+description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
+  node                                                         kind                         state      shows       findings  value  cases `study prep` makes now
   project                                                      project                      complete   up to date
-  project:definitions.side                                     definition
-  project:definitions.bias                                     definition
+  project:definitions.side                                     definition                                                    1 m
+  project:definitions.bias                                     definition                                                    1 V
   material:vacuum                                              material                     complete   up to date
   material:vacuum:properties.relative_permittivity             property
   component:square                                             component                    complete   up to date
@@ -456,7 +461,7 @@ $ femkit project graph --project square --study potential_distribution
   physics:electrostatics:conditions.right                      condition: potential
   physics:electrostatics:conditions.sides                      condition: insulating
   mesh:uniform                                                 mesh                         complete   up to date
-  study:potential_distribution                                 study                        unchecked  waiting     1
+  study:potential_distribution                                 study                        unchecked  waiting     1                3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
   study:potential_distribution:axes."mesh:uniform:size"        axis: numerical convergence
@@ -482,7 +487,8 @@ $ femkit project graph --project square --study potential_distribution
 
 The wires through a group are marked `not checked yet` where the group's
 kind — a face, a body — can only be seen once the geometry is built (the
-note under `project check` above); `study prep` builds it.
+note under `project check` above); the meshing job `study prep` writes
+builds it (chapter 7).
 
 `--mermaid` prints the same graph as a Mermaid diagram, to paste into a
 Markdown file between ` ```mermaid ` fences — GitHub, and many editors,
@@ -546,12 +552,13 @@ When a project lies on a machine your own editor cannot reach — a cluster
 whose page you open through a tunnel (chapter 1, *The web page*) — you can
 change its files on the page. Choose a part on the Project canvas: its file
 opens beside the canvas, each finding marked at its line and key, each key's
-help shown as you point at it. Press **Edit**, and the keys the file may hold,
-and the values each key allows, are offered as you type. What is saved is
-exactly what you typed: the page formats nothing, and keeps no history —
-the editor's undo works while you type, and a saved file's history is your
-own tools' to keep. The project's `definitions.py` is shown, and cannot be
-saved on the page yet.
+help shown as you point at it — naming the section of this manual that
+explains the key further, where one does. Press **Edit**, and the keys the
+file may hold, and the values each key allows, are offered as you type. What
+is saved is exactly what you typed: the page formats nothing, and keeps no
+history — the editor's undo works while you type, and a saved file's
+history is your own tools' to keep. The project's `definitions.py` is
+shown, and cannot be saved on the page yet.
 
 Saving shows what the change does before anything is written:
 

@@ -1,23 +1,22 @@
-# One physics (manual: 3 · Write each part): the electrostatic potential, stated on the groups
-# it names — never on a component. The face between the two layers is named, so it carries its
-# condition: `interface` states that the potential and the normal displacement are continuous
-# across it.
+# One physics (manual: 3 · Write each part): the electrostatic potential, stated on groups, never
+# on a component. The face between the two layers is a named group, so it has its own condition:
+# `interface`, the potential and the normal displacement continuous across it.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the formulation family it states: one of `electrostatics` (manual: 3 · Write each part)
+# which equations it states: one of `electrostatics`
 formulation = "electrostatics"
 
-# what each dimension of the components it serves means for its formulation, keyed by the dimension (manual: 3 · Write each part)
+# what each dimension of a component means for it, keyed by the dimension
 [meaning]
 # for electrostatics in 2-D: `per unit depth`, or `axisymmetric` about the axis the component's `[frame.symmetry]` names; in 3-D: `full`
 2 = "per unit depth"
 
-# the condition on each outer-boundary group, and on each interface group that carries one, keyed by the group
+# the condition on each outer boundary, and on each interface that has one, keyed by its group
 [conditions]
 
 [conditions.left]
@@ -40,7 +39,7 @@ kind = "insulating"
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "interface"
 
-# each source by its name: its kind, the group it acts in or on, and the parameters its kind lists
+# each source, by name: its kind, its group and its parameters
 # [sources]
 # [sources.charge]
 # which source it is: one of `charge_density`

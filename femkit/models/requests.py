@@ -9,7 +9,7 @@ from pydantic import Field
 
 from femkit.core.commandline import ARGUMENT
 from femkit.core.errors import UsageError
-from femkit.core.schema import Model, meant
+from femkit.core.schema import meant
 from femkit.core.view import Verb
 from femkit.projects.requests import ProjectRequest
 
@@ -21,46 +21,49 @@ ENGINE_UNCHOSEN = "engine-unchosen"
 NO_SUCH_ENGINE = "no-such-engine"
 
 
-def engine(description: str = "the engine that solves the study, by name — chosen here, never in the study's file, "
-                              "and switched at any time", *, unchosen: bool = False, **extra) -> Any:
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+ENGINE_SECTION = "5-studies-and-cases.md#the-engine-that-solves-them----engine"
+GRAPH_SECTION = "4-check-it.md#the-project-as-a-graph--project-graph"
+
+
+def engine(description: str = "the engine that solves the study", *,
+           unchosen: bool = False, **extra) -> Any:
     """The one request field every command that names who solves takes (models.md § 11.1; ADR 0027
     decision 14): its help, its choices — the catalogue's engines — and what its absence means,
     declared with it. Required either way: by default with no default value, its absence refused as
     any missing field is (api.md § 4.1) — `result show`; ``unchosen``, unset in the model so the
     command refuses its absence itself, `engine-unchosen`, with each engine that can solve the study
     as a next step (`unchosen`) — prep and `study flow`. A name no engine environment declares is
-    refused by `unknown`, `no-such-engine`."""
-    extras = {"doc": "models.md § 11.1", "choices": "engines", **extra}
+    refused by `unknown`, `no-such-engine`. Its place in the manual: the section on the engine."""
+    extras = {"doc": "models.md § 11.1", "choices": "engines", "manual": ENGINE_SECTION, **extra}
     if unchosen:
-        return Field(default=None, description=f"{description}; required — with none, the engines that can solve "
-                                               "the study are named", json_schema_extra=extras)
+        return Field(default=None, description=f"{description} (required)", json_schema_extra=extras)
     return Field(description=description, json_schema_extra=extras)
 
 
 def unchosen(study: str, steps: tuple) -> UsageError:
     """The refusal of a command whose request declares its engine `unchosen` and names none
     (models.md § 11.1): ``steps``, the command again with each engine that can solve the study."""
-    return UsageError(f"no engine is named for the study {study}: its stages are the translation of its structure "
-                      "for an engine, so the engine that solves it is named, `--engine`", steps, code=ENGINE_UNCHOSEN,
-                      subject=study)
+    return UsageError(f"no engine is named for the study {study}: choose the one that solves it with --engine", steps,
+                      code=ENGINE_UNCHOSEN, subject=study)
 
 
 def unknown(name: str, known: Sequence[str], steps: tuple) -> UsageError:
     """The refusal of `--engine` naming an engine no engine environment declares (models.md § 11.1),
     with the one closest it may mean; ``known``, the catalogue's engines, and ``steps``, the command
     again with each engine that can solve the study."""
-    return UsageError(f"`{name}` is no engine femkit solves with: {', '.join(known)}" + meant(name, list(known)), steps,
+    return UsageError(f"`{name}` is not an engine; the engines: {', '.join(known)}" + meant(name, list(known)), steps,
                       code=NO_SUCH_ENGINE, subject=name)
 
 
 class GraphRequest(ProjectRequest):
     """A project as a graph (models.md § 11.2)."""
 
-    study: str | None = Field(default=None, description="a study in view, by its name: each group the parts it pairs "
-                                                        "name is wired from its component through its pairing; unset, "
-                                                        "no group is wired", json_schema_extra={"context": "study"})
-    mermaid: bool = Field(default=False, description="print the graph as Mermaid text instead of the tables, to "
-                                                    "paste into a document that draws Mermaid diagrams")
+    study: str | None = Field(default=None, description="a study, to wire each group its parts name from the component "
+                                                        "that promises it",
+                              json_schema_extra={"context": "study", "manual": GRAPH_SECTION})
+    mermaid: bool = Field(default=False, description="print the graph as Mermaid text instead of tables",
+                          json_schema_extra={"manual": GRAPH_SECTION})
 
 
 class StudyRequest(ProjectRequest):
@@ -76,5 +79,5 @@ class StudyRequest(ProjectRequest):
 # beside its request, the projects domain's one request of a project (`femkit/projects/requests.py`),
 # so `project new` and `material import`, below this domain, name it as their next step.
 
-PROJECT_GRAPH = Verb("project.graph", GraphRequest, on_machine=False, effect="reads")
-STUDY_LIST = Verb("study.list", ProjectRequest, on_machine=False, effect="reads")
+PROJECT_GRAPH = Verb("project.graph", GraphRequest, on_machine=False, effect="reads", manual="4-check-it.md")
+STUDY_LIST = Verb("study.list", ProjectRequest, on_machine=False, effect="reads", manual="5-studies-and-cases.md")

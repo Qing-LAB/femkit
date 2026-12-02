@@ -25,7 +25,7 @@ range = "wavelength_range"
 # The other key a file may hold at its top, which femkit does not map: a file holding it is
 # refused, saying this, rather than drop what it says (material-data.md § 4).
 [unmapped]
-SPECS = "it can state that the file's wavelengths are in air rather than in vacuum, or its refractive index relative to air rather than to vacuum, and femkit's data is in vacuum and converts neither (material-data.md § 4); where it states nothing that would have to be converted, a copy of the file without it imports"
+SPECS = "it can say the wavelengths or the index are relative to air, and femkit's data is in vacuum and converts neither; if it says nothing to convert, import a copy of the file without it"
 
 # The conditions a file may state, each the value of a variable, in its unit.
 [conditions.temperature]

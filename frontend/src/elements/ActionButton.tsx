@@ -3,12 +3,14 @@ import type { Action, DefectAnswer, RefusalAnswer, Shown } from "../generated/sc
 import bundle from "../generated/bundle.json";
 import { Act, actOf, Given, Phase, TONE, useAction } from "../kernel/action";
 import { useControl, useDeclared, useSaying } from "../kernel/declared";
-import { close as closeFlow, open as openFlow, useOpened } from "../kernel/flows";
+import { close as closeFlow, open as openFlow, type Opened, useOpened } from "../kernel/flows";
+import { useCommand } from "../kernel/keys";
 import { mark } from "../kernel/marks";
 import { notify } from "../kernel/notify";
 import type { Value } from "../kernel/toml";
 import { Button } from "./Button";
 import { Card } from "./Card";
+import { CopyLine } from "./CopyLine";
 import { Dialog } from "./Dialog";
 import { Field } from "./Field";
 import { Issues } from "./Issue";
@@ -69,7 +71,7 @@ function Shows({ phase, given, setGiven, act }: {
     case "plan":
       return phase.answer ? <Plan answer={phase.answer} /> : null;
     case "progress":
-      return <>{phase.runs.map((r) => <Progress key={r} address={r} steps={phase.answer?.plan.steps ?? []} />)}</>;
+      return <>{phase.runs.map((r) => <Progress key={r.address} address={r.address} steps={r.steps} />)}</>;
     case "outcome":
       return phase.result ? <Outcome result={phase.result} ok={!!phase.ok} /> : null;
     case "refusal":
@@ -179,24 +181,22 @@ export function Flow({ act, onClose, inline, docked, head, values, done }: {
 
 /** A line to type, for what is no operation here: a shell's, or a step for another machine. */
 function Line({ action }: { action: Action }) {
-  const copy = useControl("copy");
-  return (
-    <span className="action__shell" title={action.help?.sentence ?? action.note ?? undefined}>
-      <code className="action__line">{action.command}</code>
-      <Button bare small icon={copy.icon} aria-label={copy.label} title={copy.help}
-              onClick={() => void navigator.clipboard?.writeText(action.command)} />
-    </span>
-  );
+  return <CopyLine line={action.command} copy={useControl("copy")} title={action.help?.sentence ?? action.note ?? undefined} />;
 }
 
-export function ActionButton({ action, words = "label" }: { action: Action; words?: "label" | "command" }) {
+/** The press of an action: its words — its label, or its line — in the tone its effect gives, banded by
+ *  its group, opening its flow — given, by its holder, the values it already has, docked or in a dialog,
+ *  and told how it ended (`kernel/flows.ts`) — or, for what the page does not run here, its line to copy. */
+export function ActionButton({ action, words = "label", how, disabled }: {
+  action: Action; words?: "label" | "command"; how?: Omit<Opened, "id" | "act">; disabled?: boolean;
+}) {
   const { operations } = useDeclared();
   const act = actOf(action, operations);
   if (!act || action.on) return <Line action={action} />;
   return (
     <span className="action" data-group={act.operation.group}>
       <Button tone={TONE[act.operation.effect as keyof typeof TONE]} small title={action.help?.sentence ?? action.command}
-              onClick={() => openFlow(act)}>{words === "command" ? action.command : action.label}</Button>
+              disabled={disabled} onClick={() => openFlow(act, how)}>{words === "command" ? action.command : action.label}</Button>
     </span>
   );
 }
@@ -219,11 +219,10 @@ function Several({ actions }: { actions: Action[] }) {
     const at = box.current?.getBoundingClientRect();
     setEnd(!!at && at.left > window.innerWidth / 2);
     const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", key); };
+    return () => document.removeEventListener("mousedown", away);
   }, [open]);
+  useCommand("cancel", () => setOpen(false), open);
   const first = actOf(actions[0], operations);
   return (
     <span className="action action--several" ref={box} data-group={first?.operation.group}>

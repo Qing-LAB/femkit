@@ -3,9 +3,8 @@
 A recipe is the mesh's engine-neutral description, naming no mesher (geometry.md § 6): the mesh's
 size over the whole geometry and on named groups, how fast elements grow away from a group, the
 worst element it accepts, how closely the mesh keeps each group's measure, and the geometry order;
-each engine's plan realises it its own way when the study is solved. A file writing `mesher` is
-told so at that key, in the words `WITHDRAWN` holds (core.md § 2). It names groups only, so it serves every component that
-promises them; whether the component a study pairs it with does is the study's check. Each value
+each engine's plan realises it its own way when the study is solved. It names groups only, so it
+serves every component that promises them; whether the component a study pairs it with does is the study's check. Each value
 is written in the one quantity form (core.md § 11): a size a length, `{value, unit}`, or a
 definition's name; a tolerance, a growth and a quality plain numbers.
 
@@ -36,36 +35,35 @@ from femkit.core.units import Quantity
 from femkit.definitions.meshers import Order
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import Part
-from femkit.projects.schemas import PartFile
+from femkit.projects.schemas import VERSION, PartFile
 
 KEY = "geometry.recipe"   # the key the layout names this schema by (projects.md § 4)
 
 PLAIN = ()                          # a plain number's dimension
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+CURVED_SECTION = "3-write-each-part.md#curved-surfaces-and-what-order-does-in-each-solver"
+RECIPE_SECTION = "3-write-each-part.md#a-mesh-recipe--meshnametoml"
+
+
 class Recipe(PartFile):
     """`mesh/<name>.toml`: one mesh recipe, the mesh's engine-neutral description on named groups,
     naming no mesher (geometry.md § 6)."""
 
-    CHANGES = {2: "a study names no mesher, nor does the recipe: it says what mesh is wanted, and each engine "
-                  "meshes it its own way when the study is solved"}
-    WITHDRAWN = {"mesher": "a recipe names no mesher: it says what mesh is wanted, and each engine meshes it its own "
-                           "way when the study is solved, `femkit study prep STUDY --engine ENGINE`"}
-
-    schema_: Literal[2] = Field(alias="schema", description="the version of this file's format, which femkit raises "
-                                "when it changes how files of this kind are written",
+    schema_: Literal[2] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
     size: Measured = as_quantity("the largest element size anywhere: a length above 0", "length")
-    order: Order = Field(description="the geometry order — how closely elements follow a curved surface, 2 bending "
-                                     "them to it")
-    tolerance: Measured = as_quantity("how far each group's measure in the mesh may differ from its measure in the "
-                                      "geometry, relative: a plain number, 0 or above", "constant")
-    growth: Measured | None = as_quantity("how fast the size grows away from a group of `sizes`: the size added per "
-                                          "unit of distance, a plain number above 0; required with `sizes`",
+    order: Order = Field(description="the geometry order: 2 bends elements to follow a curved surface",
+                         json_schema_extra={"manual": CURVED_SECTION})
+    tolerance: Measured = as_quantity("how far a group's measure in the mesh may differ from the geometry's, "
+                                      "relative: 0 or above", "constant")
+    growth: Measured | None = as_quantity("how fast the size grows away from a group of `sizes`, per unit of "
+                                          "distance: above 0; needed with `sizes`",
                                           "constant", default=None)
-    quality: Measured | None = as_quantity("the smallest quality an element may have, by its signed inverse "
-                                           "condition number, at most 1; unset, only an inverted element, below 0, "
-                                           "is refused", "constant", default=None)
+    quality: Measured | None = as_quantity("the least element quality, as signed inverse condition number, at most "
+                                           "1; unset, only inverted elements are refused", "constant", default=None,
+                                           extra={"manual": RECIPE_SECTION})
     sizes: dict[str, Measured] = as_reference("a finer size on and near named groups, keyed by the group: each a "
                                               "length above 0",
                                               {"key": "group"}, extra={"quantity": "length"}, default_factory=dict)
@@ -86,12 +84,12 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         size, found = c.measure(part, keys, value, LENGTH, length)
         yield from found
         if size is not None and size.value <= 0:
-            yield c.issue(part, *keys, code="out-of-range", message=f"a size is above 0, not {shown(size, c)}")
+            yield c.issue(part, *keys, code="out-of-range", message=f"a size must be above 0, not {shown(size, c)}")
     tolerance, found = c.measure(part, ("tolerance",), recipe.tolerance, PLAIN, plain, definitions=False)
     yield from found
     if tolerance is not None and tolerance.value < 0:
         yield c.issue(part, "tolerance", code="out-of-range",
-                      message=f"the tolerance is 0 or above, not {shown(tolerance, c)}")
+                      message=f"the tolerance must be 0 or above, not {shown(tolerance, c)}")
     if recipe.growth is None and recipe.sizes:
         yield c.issue(part, "growth", code="growth-required",
                       message="sizes on groups need a `growth`: how fast the size grows away from them")
@@ -99,13 +97,13 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         growth, found = c.measure(part, ("growth",), recipe.growth, PLAIN, plain, definitions=False)
         yield from found
         if growth is not None and growth.value <= 0:
-            yield c.issue(part, "growth", code="out-of-range", message=f"the growth is above 0, not {shown(growth, c)}")
+            yield c.issue(part, "growth", code="out-of-range", message=f"the growth must be above 0, not {shown(growth, c)}")
     if recipe.quality is not None:
         quality, found = c.measure(part, ("quality",), recipe.quality, PLAIN, plain, definitions=False)
         yield from found
         if quality is not None and quality.value > 1:
             yield c.issue(part, "quality", code="out-of-range",
-                          message=f"the quality is at most 1, not {shown(quality, c)}")
+                          message=f"the quality must be at most 1, not {shown(quality, c)}")
 
 
 def shown(value: Quantity, c: Checking) -> str:

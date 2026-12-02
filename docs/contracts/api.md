@@ -13,7 +13,7 @@ and the command line over it (`femkit/cli/`); the web surface over it is
 | rule | § |
 |---|---|
 | Everything femkit does for a person is an **operation**, declared once: name, request model, result model, its effect — whether it reads, changes or removes — its lock subject | 2 |
-| A changing operation is **plan, then apply**; the plan is printable, is what `--dry-run` shows, and is what the person consents to | 3 |
+| A changing operation is **plan, then apply**; the plan is printable, is what `--dry-run` shows, and is what the person consents to; it holds no moment, so two plans of an unchanged world are one | 3 |
 | The command line and the web are **generic adapters**: every command and route is derived from the declarations; neither holds a decision or a per-operation branch | 4; [`web.md`](web.md) |
 | Request fields become options and arguments; the field's description is the help | 4.1 |
 | One result model gives the text a person reads, the JSON a program reads, and the exit code | 2.3, 4.3 |
@@ -51,7 +51,8 @@ class ListResult(Result):
     def report(self) -> Report:
         return Report(blocks=[Table.of(EnvRow, [r.model_dump() for r in self.rows], "name", "state")])
 
-ENV_LIST = Verb("env.list", ListRequest, on_machine=True, effect="reads")       # beside the request: femkit/envs/requests.py
+ENV_LIST = Verb("env.list", ListRequest, on_machine=True, effect="reads",       # beside the request: femkit/envs/requests.py
+                manual="1-install.md")
 
 @operation(ENV_LIST, result=ListResult)
 def env_list(req: ListRequest, ctx: Context) -> ListResult:
@@ -72,7 +73,7 @@ class EnvInstall:
 
 | declaration part | meaning |
 |---|---|
-| verb | a `Verb` (`core/view.py`): the name and the request model, declared once beside the request; the declaration and every next step that names the operation read it; a withdrawn operation's name is kept nowhere (conventions § 2); and whether the operation acts on the machine it runs on — this machine's environments, settings, records, jobs or servers — so a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2); a test holds every operation to its declaration; and its `effect` — `reads`, `changes` or `removes` — the one statement of whether it changes anything, which each `Action` of it carries: the command line asks consent and the page confirms before applying one that is not `reads` ([`web.md`](web.md) § 7.2) |
+| verb | a `Verb` (`core/view.py`): the name and the request model, declared once beside the request; the declaration and every next step that names the operation read it; a withdrawn operation's name is kept nowhere (conventions § 2); and whether the operation acts on the machine it runs on — this machine's environments, settings, records, jobs or servers — so a step of it for another machine carries that machine ([`web.md`](web.md) § 7.2); a test holds every operation to its declaration; and its `effect` — `reads`, `changes` or `removes` — the one statement of whether it changes anything, which each `Action` of it carries: the command line asks consent and the page confirms before applying one that is not `reads` ([`web.md`](web.md) § 7.2); and its `manual`, the chapter of the user manual that explains the command, by its file's name in `docs/manual/` — never its group's chapter where another explains it: the command's help ends with it, once — never an option's or an argument's help, and never the page's help of a field, which links the field's own place in the manual, its `manual`, where it states one ([`core.md`](core.md) § 2; [`web.md`](web.md) § 7.1), and a test holds each command of the command line to a chapter that shows it. Every verb states all three, none with a default; a test's own verb names no chapter (`manual=None`), and femkit's start refuses one of femkit's that names none (§ 6) |
 | name | `group.verb` (`env.install`), or one word for a top-level verb (`doctor`). It is the command `femkit env install` and the route `/api/env/install` |
 | request | a `Model`; its fields are every input the operation takes; a `bool` field defaults to `False`, or the declaration is refused (§ 4.1) |
 | `result` | a `Result` subclass (§ 2.3) |
@@ -108,8 +109,7 @@ class Outcome(Result):                    # the result of apply
   program reads is `model_dump(mode="json")`, nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`; the exit code follows it (§ 4.3).
-- **An upload in, a file out — one shape each, every surface serving it**
-  (not built yet, plan § 4, F):
+- **An upload in, a file out — one shape each, every surface serving it**:
   - **An upload**: a request field declared `upload`
     (`json_schema_extra={"upload": true}`, [`core.md`](core.md) § 2) — the
     one name, apart from the `file` a `ref` names and from a file the person
@@ -120,16 +120,26 @@ class Outcome(Result):                    # the result of apply
     the file as the apply's body ([`web.md`](web.md) § 1), and the apply
     writes it through `persist.write_stream`, taken in only where its size
     and SHA-256 are the plan's — `project upload`
-    ([`projects.md`](projects.md) § 7).
-  - **A file out**: an outcome that names a file femkit wrote in its own
-    operation folder for the person to take away (`FileOutcome`: its path,
+    ([`projects.md`](projects.md) § 7). The surface hands the stream to
+    `Operation.apply(…, upload=)`, which hands it to the operation's apply
+    beside the plan; an operation whose request declares no upload takes
+    none, and one that declares one runs with none never.
+  - **A file out**: an outcome that is a file for the person to take away,
+    made as it is read and never written into femkit's home (`FileOutcome`:
     its name, its exact size, and, served by the web adapter, a one-time
-    download address) — `project archive`. The command line copies it to
-    the request's `to`, required and never over a file already there; the
-    page downloads it through the address ([`web.md`](web.md) §§ 1, 5) —
-    each read through `persist`'s streaming read, never held whole. Its JSON
-    form, `--json`'s and the apply route's last line alike, is the outcome
-    as any: its path, name and size among its fields, and, from the web
+    download address) — `project archive`. Its operation declares beside its
+    apply `stream(outcome, cut)`, the file's bytes in blocks as its sources
+    are read, never held whole: a source shorter than its plan measured ends
+    them; one longer is sent cut at its measured size and handed to `cut`
+    (`persist.zip_stream`, [`core.md`](core.md) § 4). It declares too
+    `sources(plan)`, the folders the file is made from. `Operation.stream`
+    hands the bytes to the surface and writes each file cut into the
+    operation's log, a `cut` record ([`core.md`](core.md) § 6). Where they go is the
+    surface's alone, never a field of the request: the command line writes
+    them into the file its own option `--to` names (§ 4.2), the page
+    downloads them through the address ([`web.md`](web.md) §§ 1, 5). Its
+    JSON form, `--json`'s and the apply route's last line alike, is the
+    outcome as any: its name and size among its fields, and, from the web
     adapter, its address.
 
   No route of its own serves either: each is an operation, planned and
@@ -171,7 +181,7 @@ class Context:
   same function with a folder of its own
   ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
   3; [`testing.md`](testing.md) § 2.1). A
-  context's `fresh()` keeps its folder. Not built yet (plan § 4, F). `ctx.env` is that environment read once, for what an
+  context's `fresh()` keeps its folder. `ctx.env` is that environment read once, for what an
   operation reads or passes on itself: the manager variable, a check's
   environment.
 - Domain data is loaded through `ctx.cached` by the domain's own loader —
@@ -187,6 +197,8 @@ class Step(Model):
     describe: str                          # one line for a person
     argv: tuple[str, ...] | None = None    # the command it runs, when it runs one: apply runs this command,
                                            # a descriptor known only then shown as `<its name>`
+    under: str | None = None               # the heading it stands under: what is done to its subject, said
+                                           # once above the steps that share it; none: it stands alone
 
 class Plan(Model):
     operation: str
@@ -209,6 +221,16 @@ class Plan(Model):
                                            # apply must match is the request, the basis and the steps
 ```
 
+**A step stands under what is done to its subject.** Where several steps are
+one part of what an operation does to one subject — each environment's in
+`env install`, headed by the environment's name and its tasks' sentences
+([`envs.md`](envs.md) § 3.3) — each names that heading in its `under`, and
+its `describe` says its own part alone. Wherever steps are shown — the plan
+as text and on the page, and the steps of a run as they go, on the command
+line and the page (§ 4.4; [`web.md`](web.md) §§ 1, 9.2) — a heading is said
+once, above the steps after it that share it, and the steps are numbered on
+across headings, so a step's line never loses whose it is.
+
 1. `plan(req, ctx)` observes state and reads definitions. It writes nothing
    but what any reader of a run writes through the run door (§ 2, `changes`),
    starts nothing but read-only probes, and runs nothing but two declared
@@ -225,7 +247,17 @@ class Plan(Model):
    preview shows it ([`models.md`](models.md) § 9.1;
    [ADR 0027](../decisions/0027-the-translation.md) decision 4). Neither is
    ever run by `observe`. The plan lists every step with its command
-   line. A state that does not allow the action raises `Refused` here
+   line. **A plan holds nothing that differs between two plans of an
+   unchanged world** — no moment, no random value, nothing of the process
+   that made it — so one request over the same facts plans to one digest:
+   the digest the page's apply, which plans again, matches against the plan
+   the person saw ([`web.md`](web.md) § 1). A name or a record made from a
+   moment — a trash entry, a demo's `replaced/<moment>/`, the time a machine
+   record states — is made when its step runs, at apply, and named by the
+   outcome; the plan says where it goes without the moment: to the trash,
+   `.trash/`; aside into the demo's `replaced/`
+   ([`projects.md`](projects.md) § 7; [`jobs.md`](jobs.md) § 9.1).
+   A state that does not allow the action raises `Refused` here
    (core.md § 7, `require`). An operation whose plan rests on facts declares
    `observe(req, ctx)`, the one place they are read: the runner calls it
    before `plan` and keeps what it returns as `plan.basis`. What it reads under
@@ -291,12 +323,22 @@ terminal.
 
 One click group per name prefix, one command per operation, built at start
 from the registry. The CLI package holds the adapter and nothing
-operation-specific. Each group is declared in the registry with its one
-sentence and the manual's chapter that explains it; a command's help ends
-with that chapter, `(manual: <chapter>)` ([`core.md`](core.md) § 2). A
+operation-specific. Each group is a row of the one table of command groups
+(§ 6), with its one sentence and the manual's chapter that explains the
+group, which its own help ends with; a command's help ends with the chapter
+its verb names (§ 2), `(manual: <chapter>)`, once: no option or argument
+repeats it ([`core.md`](core.md) § 2). The
+command line's own words — its own options, the question that asks consent,
+the headings and the lines it writes of its own — are data too, one
+declaration of this surface, `femkit/data/commandline.toml`, read by one
+model, `core/commandline.py`'s `CommandLine` (`commandline.declared()`),
+checked by `schema check` and held to the lengths of
+[`../README.md`](../README.md) § 3.2 T2 by the test of every help; no
+sentence of the command line's is written in code. A
 command or argument the person leaves out, or a value not among its choices,
 is said as the person types it — `--as`, `STUDY` — with what it takes or the
-choices, and the next step, as every refusal is.
+choices, and the next step, as every refusal gives one wherever there is
+one to give ([`core.md`](core.md) § 9).
 
 **A flag is one of femkit's own options, never a calculation's value** (the
 person, 2026-11-25). A request field chooses how femkit acts — which machine
@@ -326,7 +368,9 @@ engine chosen ([`models.md`](models.md) § 11.1;
 | request field | command line |
 |---|---|
 | `json_schema_extra={"cli": "argument"}` | a positional argument; a `list[...]` field takes one or more |
+| `json_schema_extra={"cli": "words"}` | a positional argument whose words are taken as typed, one that begins with `-` among them — `config set`'s value, `mpirun -np {ranks}` ([`config.md`](config.md) § 3.2): its command takes a word it does not know as an option for that argument, its own options still read as options |
 | `json_schema_extra={"cli": "--from"}` | an option spelt so, where the field's name cannot be the word — `project new`'s `source` is `--from` |
+| `json_schema_extra={"hidden": True}` | an option femkit itself writes and the person never types — the walk of a job's sequence writing `job launch --in-sequence … --in-job …` ([`jobs.md`](jobs.md) § 4.2): taken as any option, and left out of the command's help and the page's form ([`core.md`](core.md) § 2) |
 | `bool`, default `False` | a flag `--name`; a `bool` field with another default cannot be written as a flag, and is refused when the operation is declared |
 | any other field | an option `--name VALUE`; a `list[...]` field repeats |
 | a field with no default | required |
@@ -339,14 +383,25 @@ engine chosen ([`models.md`](models.md) § 11.1;
   built by `operations.refused`): each field as the person writes it
   (`commandline.written`: `STUDY`, `--as NAME`), its help or its choices, the
   request offered again with the fields given right kept — never pydantic's
-  words; exit 2, and the refusal's JSON under `--json`.
+  words; but a problem of the whole request — options that contradict each
+  other, as `serve start --socket --tcp`, said by `commandline.contradicting`,
+  or a value the request as a whole refuses — names no field to give again,
+  so its refusal says why and offers no next step (the person, 2026-12-02;
+  [`core.md`](core.md) § 9); exit 2, and the refusal's
+  JSON under `--json`.
 - Help is the operation's docstring and each field's help
   ([`core.md`](core.md) § 2) — a field whose values are declared data names
   them as they are declared now (`json_schema_extra={"choices": "importers"}`:
   the importers, the environments, the templates), read when the help is
   shown, never at import; an argument's help, which a positional argument
-  cannot carry, is listed under the command's help; and the last line is its
-  group's manual chapter, `(manual: <chapter>)`.
+  cannot carry, is listed under the command's help, under the declaration's
+  heading; and the last line is the chapter its verb names,
+  `(manual: <chapter>)`, the one place the help names it. An option's
+  metavar is what a refusal writes it with (`commandline.written`): its
+  closed list's choices, each as the shell
+  takes it — `--activation 'source activate'|…` — or its field's name in
+  capitals — `--from SOURCE`, never click's type — and `...` after an option
+  given once for each value, `--mpi MPI...`.
 - **One mapping, both ways.** This table is `core/commandline.py`: the command
   line parses a command by it, and an `Action` ([`web.md`](web.md) § 7.2) is
   written as the command a person types by it — so a refusal's or a finding's
@@ -354,11 +409,19 @@ engine chosen ([`models.md`](models.md) § 11.1;
 
 ### 4.2 Options every command has
 
+Declared in `femkit/data/commandline.toml`'s `[options]`, each by the name
+its callback is handed it by, with its spellings, its help, whether only a
+changing command has it or one whose outcome is a file, what a value it
+takes is written as, and whether it lets a changing command go on without a
+terminal to ask on — the one declaration every command's options are built
+from and a refusal names them by:
+
 | option | on | meaning |
 |---|---|---|
 | `--json` | all | print exactly one JSON document on stdout: the result (for a changing operation, its outcome, even when there was nothing to do), or for `--dry-run` the plan, or for a refusal `{"refused": …, "code": …, "subject": …, "message": …, "next": […], "issues": […]}`, or for a defect `{"defect": …, "message": …, "log": …}` (core.md § 9) — the traceback goes to stderr |
 | `--dry-run` | changing | print the plan and stop; never asks, writes nothing but what any reader of a run writes through the run door (§ 2), and starts nothing but the plan's read-only probes and runs nothing but its declared pure computations (§ 3) |
 | `--yes`, `-y` | changing | consent given in advance |
+| `--to FILE` | one whose outcome is a file (§ 2.3) | the file the outcome is written into, by its path from the folder the command runs in, `~` expanded: required but with `--dry-run`, and never over a file there — refused before the plan is shown, `UsageError` · `to-missing` and `Refused` · `to-exists`, by the one function that owns the destination; never inside a folder the file is made from (`Operation.sources`) — refused once the plan is made, before it is shown, `Refused` · `to-inside`, naming a place outside; written whole or not at all, a file that appears there meanwhile never written over (`persist.write_stream(…, replace=False)`) |
 
 Consent: with a non-empty plan and no `--yes`, the CLI first asks the plan's
 questions (§ 3.1), then prints the plan and asks on a terminal; without a
@@ -375,7 +438,8 @@ to stderr through a terminal observer, so stdout holds only the result.
 
 ### 4.4 The text a person reads
 
-Built from `core/text.py`, so every command reads alike:
+Built from `core/text.py`, so every command reads alike, its words written by
+[`../README.md`](../README.md) § 3.2:
 
 - **The first line is tagged** `[group verb]` — `[config init] …` — and says
   the outcome in a few words; the details follow, indented.
@@ -383,8 +447,9 @@ Built from `core/text.py`, so every command reads alike:
   command line as a command line (`mpirun -np {ranks}`), a list space-joined,
   `unset` and `none` in words.
 - **Rows are aligned columns**; a note about a row follows it after `#`.
-- **A finding** is one line marked `x` (error), `!` (warning) or `-` (info);
-  indented under it, where the person opens it — `<file>: <key>` — then the
+- **A finding** is one line marked `x` (error), `!` (warning) or `-` (info),
+  each mark the command line's declaration's (`commandline.toml`, `[marks]`);
+  indented under it, where the person opens it — `<file>, line <n>: <key>` — then the
   one value that would be right, `right: <value>`, or the values that would,
   `one of: <a>, <b>`, each as the file writes it ([`core.md`](core.md) § 10),
   then the commands that resolve it.
@@ -399,12 +464,18 @@ Built from `core/text.py`, so every command reads alike:
   (`env install NAME`) where the context makes it plain.
 - **A refusal** is `[group verb] refused: <reason>` and `next -- instead:`
   with the commands its state allows.
+- **The command line's own words** — `next --`, `right:`, `one of:`,
+  `plan:`, the question that asks consent, a command's `Arguments:`, what
+  the progress says — are `commandline.toml`'s (§ 4), each with its
+  placeholders in the core's grammar ([`core.md`](core.md) § 2.1).
 - **Progress** goes to stderr. An operation
   with steps first says, as `[group verb]`, how many and where its logs are
-  (the log folder names what it acts on); each step is numbered
+  (the log folder names what it acts on: its one subject, or, acting on
+  none or on several, the operation — [`core.md`](core.md) § 6); each step is numbered
   (`[ 3/16] configure netgen`) and ends with its outcome and the time it took
-  (one line only, for a step done at once); a step that did not finish shows
-  its log's path and last lines. An operation run inside another's step
+  (one line only, for a step done at once), the heading it stands under (§ 3)
+  said once, above the first of the steps after it that share it; a step
+  that did not finish shows its log's path and last lines. An operation run inside another's step
   (`env bootstrap`'s installs, `env install`'s validate) is indented under
   that step. On a terminal, a running step whose log the observer was told
   of shows one line under it, rewritten in place about once a second: the
@@ -431,16 +502,35 @@ Its routes, `serve`, and the page are [`web.md`](web.md)'s.
 DOMAINS = ("femkit.config.operations", "femkit.envs.operations", ...)
 PARTS: tuple[str, ...] = ("femkit.models.project", "femkit.materials.material", ...)
                                              # the modules that own part schemas, each declaring REGISTERS
+HANDING: tuple[str, ...] = ("femkit.workflow.operations", "femkit.projects.operations")
+                                             # the modules that hand the jobs domain something, each
+                                             # declaring HANDS (jobs.makers.HandDown)
+MACHINES: tuple[str, ...] = ("femkit.envs.control", "femkit.envs.state", ...)
+                                             # the modules that bind a state machine of femkit's, each
+                                             # declaring its states.Binding among its names
 def operations() -> dict[str, Operation]     # imports DOMAINS and PARTS when called, never at import
 def registrations() -> list[tuple[str, Registration]]   # what each module of PARTS registers, in their order
 def part_schemas() -> dict[str, type[Model]] # each part schema PARTS declare, by the key a layout names it
                                              # by, each registered with the door
 def part_checks() -> dict[str, tuple[Check, ...]]   # each check PARTS declare, by the key of the schema it
                                              # checks, each registered with the check frame
+def register_parts(name, registers: Registration) -> None   # what the module `name` registers, with the door
+                                             # and the check frame beside every other name's, replacing what
+                                             # `name` registered before: what part_checks does for each module
+                                             # of PARTS, and what a test does for a part kind of its own
+def register_hands(name, hands: HandDown) -> None   # what the module `name` hands the jobs domain, beside every
+                                             # other name's, replacing what `name` handed before: what femkit's
+                                             # start does for each module of HANDING, and a test for its own
+def register_verbs(name, verbs: Iterable[Verb]) -> None   # the verbs the module `name` declares, handed to the
+                                             # vocabulary beside every other name's, replacing what `name`
+                                             # handed before: what femkit's start does for each module of
+                                             # DOMAINS, its operations' verbs, and a test for verbs of its own
+def group_name(operation) -> str             # an operation's command group, by its name's prefix
 ```
 
-The one list of where operations live, and the one list of where part schemas
-live. Adding a verb to an existing domain changes only that domain's
+The one list of where operations live, the one list of where part schemas
+live, the one list of what hands the jobs domain something, and the one list
+of what binds a state machine. Adding a verb to an existing domain changes only that domain's
 operations module; adding a domain, or a second module to a domain whose
 operations serve another subject (`jobs.setup`: this machine's setup, beside
 the machine records), adds one line here. A module owning part schemas, or a
@@ -456,11 +546,22 @@ reads each field, never guessing whether a module declares it:
 | `keys` | the key of each schema beside which a declaration states keys, and what states them ([`web.md`](web.md) § 8.3) — a physics' formulation, a step's kind, a material's properties |
 | `packages` | what gives the conda packages the projects under the projects root declare for their scripts ([`definitions.md`](definitions.md) § 4.7) — the project file's module's, one module's alone |
 
-Adding such a module adds a line to `PARTS`.
+Adding such a module adds a line to `PARTS`. A module that hands the jobs
+domain something declares it in one shape too, `HANDS =
+jobs.makers.HandDown(...)` — its `makers`, `places` and `setup`, below — and
+adding one adds a line to `HANDING`.
 
-`GROUPS` declares each command group, by its name, with its one sentence and
-its manual chapter (`Group(sentence, manual)`); the group `""` holds femkit's
-own commands (`doctor`) and the help of `femkit` itself.
+The command groups are one table of data, `femkit/data/groups.toml`, a type
+of shipped definition the catalogue loads (`catalogue.groups(ctx)`;
+[`definitions.md`](definitions.md) § 2.1): each group by its name — the first
+word of its commands, `""` holding femkit's own commands (`doctor`) and the
+help of `femkit` itself — in the order of work, with its title, its one
+sentence as `femkit --help` lists it, the chapter of the manual that
+explains it, and the icon and accent token the page bands it apart by. The
+command line reads its sentence and chapter, the page its title, icon and
+accent, in its order ([`web.md`](web.md) § 8.1); `schema check` holds it to
+the operations one to one — a group no operation has, or an operation of no
+group, refused at its key.
 
 `operations()` is femkit's start — the command line and the web server call it
 before anything else — and, besides collecting the operations, it hands each
@@ -469,35 +570,48 @@ lower layer what lies above it, so no lower layer imports a package above it:
 - it registers every part schema with the door
   (`femkit/projects/schemas.py`), so a lower layer reads a schema it never
   imports ([`projects.md`](projects.md) § 6), and every part's check and
-  keys with the check frame (`femkit/projects/checking.py`), refusing, as a
-  defect, a check of a schema no module of `PARTS` declares;
+  keys with the check frame (`femkit/projects/checking.py`), each handed
+  the whole by its `provide`, refusing, as a defect, one key with two
+  models and a check of a schema no name registered;
 - it registers, for each declaration a request field may name its values
   from, what gives its names now (`schema.provide`), read only when a help or
   a refusal is built (`schema.choices`), each giver taking the context it is
   asked under, so its names are that context's definitions'
-  ([`definitions.md`](definitions.md) § 2.2; not built yet, plan § 4, F): the `importers`, the
+  ([`definitions.md`](definitions.md) § 2.2): the `importers`, the
   `environments`, the `templates` and the `engines`, each by
   the catalogue's loader;
 - it hands the envs domain what gives the packages the projects under the
   projects root declare — the `packages` of the one module of `PARTS` that
   registers it, two or none a defect — by `envs.state.provide`
   ([`definitions.md`](definitions.md) § 4.7);
-- it hands the jobs domain each maker's next steps — each module of
-  `DOMAINS` whose operation writes launch folders lists its makers in
-  `MAKERS`, each a `jobs.makers.MakerSteps`, the operation a launch folder's
-  `maker.json` names and its one function of next steps: `study prep`'s,
-  the workflow's, and, with T, `formulation verify`'s, the results
-  domain's — by `jobs.makers.provide`, keyed by that operation, so `job
-  launch`, `job status` and a `done` launch folder end with them, a
-  maker's refusal said, never taken for no steps, and the jobs domain
-  imports no maker and no module writes a global of its own at import
-  ([`jobs.md`](jobs.md) § 1.1); by the same hand-down, the step a machine's
-  setup ends with, which the `projects` domain declares beside its makers —
-  `project demos` — so `env bootstrap`, in `jobs`, ends with it importing
-  nothing above it ([`envs.md`](envs.md) § 6.2; not built yet, plan § 4, F);
-  and the registry's public registration of a part kind and of a maker is
-  the call a test makes for one of its own, within its process
-  ([`testing.md`](testing.md) § 2.1);
+- it hands the jobs domain what the domains above it give it, in one
+  declared shape, as a module of `PARTS` registers in one: each module of
+  `HANDING` declares `HANDS = jobs.makers.HandDown(...)`, filled only with
+  what it has, every other field left empty — `makers`, each a
+  `jobs.makers.MakerSteps`, the operation a launch folder's `maker.json`
+  names and its one function of next steps: `study prep`'s, the
+  workflow's, and, with T, `formulation verify`'s, the results domain's;
+  `places`, what a launch folder's own place gives its maker's action,
+  the project it lies in (`jobs.makers.Place`; [`jobs.md`](jobs.md)
+  § 1.1), the `projects` domain's; and `setup`, the step a machine's setup
+  ends with, `project demos`, the `projects` domain's too, so `env
+  bootstrap`, in `jobs`, ends with it importing nothing above it
+  ([`envs.md`](envs.md) § 6.2). `register_hands` hands them by one call,
+  `jobs.makers.provide`, every name's at once: the makers keyed by their
+  operation, so `job launch`, `job status` and a `done` launch folder end
+  with them, a maker's refusal said, never taken for no steps; two makers
+  of one operation, or two places, a defect; the jobs domain imports no
+  maker and holds what it is handed in that one module
+  ([`jobs.md`](jobs.md) § 1.1);
+- **a registration is by name, and the same name registered again
+  replaces what it registered.** `register_parts` and `register_hands` are
+  the calls femkit's start makes for each module of `PARTS` and `HANDING`,
+  by the module's name, and the calls a test makes for a part kind, a check
+  or a maker of its own, under a name of its own, within its process
+  ([`testing.md`](testing.md) § 2.1); no lower layer keeps a registration
+  of its own: the door, the check frame and the jobs domain are each handed
+  the whole, every name's together, and nothing takes one back but the
+  same call with nothing in it;
 - it hands the server what it loads before it starts (`femkit/server/startup.py`)
   — the project layout, then the page's declaration against the operations it
   collected
@@ -505,6 +619,19 @@ lower layer what lies above it, so no lower layer imports a package above it:
   load with no import above its domain;
 - it refuses, as a defect, an operation declared twice, and a `Verb` declared
   over one of femkit's request models that names no registered operation or
-  another operation's request: a renamed verb, or a next step written with the
-  wrong request, fails at start, wherever the step is made. A test's own
-  operations, over models of its own, are the test's.
+  another operation's request, or names no chapter of the manual: a renamed
+  verb, or a next step written with the wrong request, fails at start,
+  wherever the step is made. A test's own operations, over models of its
+  own, are the test's;
+- it hands the vocabulary every registered operation's verb, by
+  `register_verbs` for each module of `DOMAINS`, through the one
+  `view.provide`: the one set a verb is looked up in by its name
+  (`view.verb`) — an action's line and effect, an action read back from a
+  file as one just made, a state table's action as its next step is built, a
+  launch folder's maker; and it hands the state machines every binding the
+  modules of `MACHINES` declare (`states.provide`), the one set `schema check`
+  loads every table bound to, one to one ([`core.md`](core.md) § 7) — a test's
+  own bindings, declared beside its own tables, never among them. A lookup of
+  either before femkit's start is a defect, never an answer from what happens
+  to be imported; a test hands verbs of its own by `register_verbs`, under a
+  name of its own.

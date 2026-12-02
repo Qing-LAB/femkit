@@ -1,62 +1,86 @@
-"""Configuration operations: `config path|show|set|init` (config.md § 2–3)."""
+"""Configuration operations: `config path|show|set|init|theme` (config.md §§ 2–3).
+
+`config init` writes, besides config.toml, three files for the person to copy and never reads
+(config.md §§ 3.2–3.3); `config theme` answers what the person's `theme.toml` changes of femkit's
+theme, read through the one theme model (web.md § 10.3)."""
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from pathlib import Path
+from typing import Any, Callable, Literal
 
 from pydantic import Field
 
 from femkit.config import probe, settings
-from femkit.core import dirs, text, view
+from femkit.core import commandline, dirs, text, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Ask, Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.persist import inline_text, plain_value
-from femkit.core.schema import Model
-from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest
-from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW
+from femkit.core import persist
+from femkit.core.persist import inline_text
+from femkit.core.schema import DefinitionError, Model, key_path
+from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest, ThemeRequest
+from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW, CONFIG_THEME
+from femkit.definitions import theme as themes
 
 
 
 # ------------------------------------------------------------------ config path
 
-class DirectoryRow(Model):
-    name: Literal[tuple(dirs.VARIABLES)] = Field(description="which of femkit's directories", title="directory")
-    path: str = Field(description="the directory")
-    rule: str = Field(description="what chose it: its own variable, an XDG variable, or the default", title="from")
-    entries: list[str] = Field(description="every file under the config directory; the top-level entries of the others")
+class FolderRow(Model):
+    name: str = Field(description="which folder of femkit's home", title="folder")
+    path: str = Field(description="where it is")
+    entries: list[str] = Field(description="what it holds: every file in it, or what its top level holds")
 
 
 class PathResult(Result):
-    directories: list[DirectoryRow] = Field(description=f"femkit's directories: {', '.join(dirs.VARIABLES)}")
+    home: str = Field(description="femkit's home: the folder all of femkit's folders are in")
+    chosen: str = Field(description="what chose the home: `FEMKIT_HOME`, or `default`", title="from")
+    folders: list[FolderRow] = Field(description="each folder of femkit's home")
+    projects: str | None = Field(default=None, description="your projects root, from config.toml; none while unset")
+    unloaded: str | None = Field(default=None, description="why config.toml does not load; the projects root is then "
+                                                           "unknown")
 
     @property
     def report(self) -> view.Report:
-        blocks: list = [view.Text(text="femkit's directories"),
-                        view.Table.of(DirectoryRow, [{"name": d.name, "path": text.path(d.path), "rule": d.rule}
-                                                     for d in self.directories], "name", "path", "rule")]
-        for d in self.directories:
-            if not d.entries:
-                blocks.append(view.Text(text=f"in {d.name}: empty"))
+        chosen = "its default place" if self.chosen == "default" else self.chosen
+        blocks: list = [view.Text(text=f"femkit's home: {text.path(self.home)}   # chosen by {chosen}"),
+                        view.Table.of(FolderRow, [{"name": f.name, "path": text.path(f.path)} for f in self.folders],
+                                      "name", "path")]
+        for f in self.folders:
+            if not f.entries:
+                blocks.append(view.Text(text=f"in {f.name}: empty"))
                 continue
-            blocks += [view.Text(text=f"in {d.name}:"),
-                       view.Table.of(DirectoryRow, [{"entries": e} for e in d.entries], "entries")]
-        return view.Report(blocks=blocks)
+            blocks += [view.Text(text=f"in {f.name}:"),
+                       view.Table.of(FolderRow, [{"entries": e} for e in f.entries], "entries")]
+        said = (f"config.toml does not load: {self.unloaded}" if self.unloaded else
+                f"projects root: {text.path(self.projects)}" if self.projects else "projects root: unset")
+        unset = not (self.unloaded or self.projects)
+        return view.Report(blocks=[*blocks, view.Text(text=said),
+                                   *([view.Next(label="set your projects root", actions=settings.setting([settings.PROJECTS]))]
+                                     if unset else [])])
 
 
 @operation(CONFIG_PATH, result=PathResult)
 def config_path(req: PathRequest, ctx: Context) -> PathResult:
-    """Print femkit's directories, what chose each, and what is in them."""
-    rows = []
-    for name, (path, rule) in dirs.directory_sources().items():
+    """Show where femkit keeps its files on this machine. Prints femkit's home and what chose it, what each of its
+    folders holds, and your projects root."""
+    home, chosen = dirs.home_source()
+    rows, whole = [], dirs.rule().every_file     # the folders it lists every file of, as the home's rule says
+    for name, path in dirs.folders().items():
         if not path.exists():
             entries: list[str] = []
-        elif name == "config":
+        elif name in whole:
             entries = sorted(str(p.relative_to(path)) for p in path.rglob("*") if p.is_file())
         else:
             entries = sorted(p.name + ("/" if p.is_dir() else "") for p in path.iterdir())
-        rows.append(DirectoryRow(name=name, path=str(path), rule=rule, entries=entries))
-    return PathResult(directories=rows)
+        rows.append(FolderRow(name=name, path=str(path), entries=entries))
+    try:
+        projects, unloaded = settings.load(ctx).config.paths.projects, None
+    except DefinitionError as exc:
+        projects, unloaded = None, exc.summary()
+    return PathResult(home=str(home), chosen=chosen, folders=rows, projects=str(projects) if projects else None,
+                      unloaded=unloaded)
 
 
 # ------------------------------------------------------------------ config show
@@ -65,12 +89,12 @@ class ShowRow(Model):
     key: str = Field(description="the dotted key")
     value: Any = Field(default=None, description="its value; none when unset")
     source: Literal["config.toml", "unset"] = Field(description="where its value came from")
-    unset: str = Field(description="what the key's absence means", title="when unset")
+    unset: str = Field(description="what happens while it is unset", title="when unset")
 
 
 class ShowResult(Result):
-    file: str | None = Field(description="the file that answered; none when absent")
-    rows: list[ShowRow] = Field(description="every key, in the model's order")
+    file: str | None = Field(description="the settings file read; none when there is none")
+    rows: list[ShowRow] = Field(description="every key, in the file's order")
 
     @property
     def report(self) -> view.Report:
@@ -83,7 +107,7 @@ class ShowResult(Result):
 
 @operation(CONFIG_SHOW, result=ShowResult)
 def config_show(req: ShowRequest, ctx: Context) -> ShowResult:
-    """Print every configuration key with its value and where it came from, or what its absence means."""
+    """Show every setting and its value. For an unset one, what happens while it is unset."""
     loaded = settings.load(ctx)
     rows = []
     for k in settings.keys():
@@ -105,33 +129,50 @@ class SetOutcome(Outcome):
         return view.Report(blocks=[view.Text(text=f"{self.plan.steps[0].describe}, in {text.path(self.file)}")])
 
 
-def _value(dotted: str, raw: str) -> Any:
-    """The value its TOML text gives — `8`, `"text"`, `["80", "90"]`, `[]` — as the file writes it;
-    a bare word is refused, never guessed to be text (web.md § 7.3): said plainly, with the
-    command again with the word in quotes as the next step, where the key takes that text."""
-    try:
-        return plain_value(raw)
-    except ValueError:
-        try:
-            settings.with_values({dotted: raw})
-            again: tuple[view.Action, ...] = (view.command(CONFIG_SET, key=dotted, value=inline_text(raw)),)
-        except UsageError:
-            again = ()
-        how = ("a text is written in quotes" if again else
-               "a text is written in quotes, a number and `true` or `false` bare, a list in `[ ]`")
-        raise UsageError(f"{raw} is no value as config.toml writes one: {how}", again, code="not-toml",
-                         subject=dotted) from None
+def _wrong(req, k: settings.Key) -> str | None:
+    """What is wrong with the form of `config set`'s value for the key ``k``, or None (config.md
+    § 3.2): no words, more than one for a key of one value, or a flag stating a list empty beside
+    words or for another key."""
+    given = [f for f in EMPTIES if getattr(req, f)]
+    other = next((f for f in given if EMPTIES[f].dotted != k.dotted), None)
+    if other is not None:
+        return f"{commandline.spelling(other, type(req).model_fields[other]).flag} is for {EMPTIES[other].dotted}, " \
+               f"not {k.dotted}"
+    if given and req.value:
+        return commandline.contradicting(type(req), "value", given[0])
+    if given:
+        return None
+    if not req.value:
+        return f"no value given for {k.dotted}"
+    if len(req.value) > 1 and not k.many:
+        return (f"{k.dotted} takes one value, and {len(req.value)} were given: {text.show(req.value)}; "
+                "a value with spaces goes in quotes")
+    return None
+
+
+def _value(req) -> Any:
+    """The value `config set` writes, as the key's field takes its words — the way `config init`
+    takes its options (config.md § 3.2): one word for a key of one value, one or more for a list,
+    typed by the field (`Key.typed`); or, alone, the flag the key's field declares stating its list
+    empty — no words never do. Any other form refused about the key (`_wrong`), each form of the
+    command for it its next steps."""
+    k = settings.key(req.key)
+    wrong = _wrong(req, k)
+    if wrong is not None:
+        raise UsageError(wrong, settings.setting([k.dotted]), code="invalid-value", subject=k.dotted)
+    return [] if not req.value else k.typed(req.value)
 
 
 @operation(CONFIG_SET, result=SetOutcome, subject=lambda req: ["config"])
 class ConfigSet:
-    """Validate and write one configuration key, keeping the file's comments and layout."""
+    """Set one key of config.toml. Its value is one word, or one for each item of a list, checked first; the file's
+    comments and layout are kept."""
 
     def plan(self, req: SetRequest, ctx: Context) -> Plan:
         k = settings.key(req.key)
         old = settings.load(ctx).present().get(req.key)  # a broken file is refused here, naming it
-        new = _value(req.key, req.value)
-        settings.with_values({req.key: new})  # an invalid new value is refused before anything is asked
+        new = _value(req)
+        settings.with_values({req.key: new}, ctx)  # an invalid new value is refused before anything is asked
         steps = () if old == new else (
             Step(id=f"set:{req.key}", describe=f"set {req.key}: {k.shown(old)} -> {k.shown(new)}"),)
         return Plan(steps=steps)
@@ -144,7 +185,7 @@ class ConfigSet:
         req = SetRequest.model_validate(plan.request)
 
         def do(step: Step, where):
-            settings.write(settings.with_values({req.key: _value(req.key, req.value)}))
+            settings.write(settings.with_values({req.key: _value(req)}, ctx))
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
@@ -153,16 +194,49 @@ class ConfigSet:
 
 # ------------------------------------------------------------------ config init
 
+#: The person's theme, in `<config>` beside config.toml (config.md § 3.3): read by `config theme`
+#: alone, written by the person alone.
+THEME = "theme.toml"
+
+#: The files `config init` writes in `<config>` for the person to copy and never reads (config.md
+#: §§ 3.2–3.3; ADR 0029), each by its name with what gives its text: the settings file's template as
+#: femkit ships it, every key under its help and none set; femkit's whole theme, every entry
+#: commented out under its help; the colour-blind preset, each colour it sets under its help.
+DEFAULTS: dict[str, Callable[[Path], str]] = {
+    settings.FILE_NAME + ".default": settings.template_text,
+    THEME + ".default": themes.template,
+    "theme-colorblind.toml.default": themes.preset_template,
+}
+
+
+#: The steps of config init's plan that write a file to copy, by this prefix and the file's name.
+DEFAULT = "default:"
+
+
+def _defaults(root: Path) -> dict[str, tuple[str, str | None]]:
+    """Each file `config init` writes to copy, by its name: the text it should hold, and its SHA-256 now
+    — none where there is no file."""
+    return {name: (text(root), persist.sha256(dirs.config_dir() / name)) for name, text in DEFAULTS.items()}
+
+
+class DefaultRow(Model):
+    file: str = Field(description="a file femkit writes for you to copy; femkit never reads it")
+    status: Literal["created", "kept", "rewritten"] = Field(description="what config init did with it: created if "
+                                                            "absent, kept if current, rewritten if it differed")
+
+
 class InitRow(Model):
     key: str = Field(description="the dotted key")
     status: Literal["added", "kept", "unset"] = Field(description="what config init did with it")
     value: Any = Field(default=None, description="the value added or kept")
-    note: str = Field(default="", description="for an unset key, what its absence means", title="when unset")
+    note: str = Field(default="", description="for an unset key, what happens while it is unset", title="when unset")
 
 
 class InitOutcome(Outcome):
     file: str = Field(default="", description="the file written")
     rows: list[InitRow] = Field(default_factory=list, description="every key, in the model's order")
+    defaults: list[DefaultRow] = Field(default_factory=list, description="each file written for you to copy; femkit "
+                                       "never reads them", json_schema_extra={"doc": "config.md § 3.2"})
 
     @property
     def report(self) -> view.Report:
@@ -170,7 +244,10 @@ class InitOutcome(Outcome):
         return view.Report(blocks=[
             view.Text(text=f"{text.path(self.file)}: {text.count(added, 'key')} added"),
             view.Table.of(InitRow, [{"status": r.status, "key": r.key, "value": settings.key(r.key).shown(r.value),
-                                     "note": r.note} for r in self.rows], "status", "key", "value", "note")])
+                                     "note": r.note} for r in self.rows], "status", "key", "value", "note"),
+            *([view.Text(text="files to copy, never read by femkit:"),
+               view.Table.of(DefaultRow, [{"status": d.status, "file": text.path(d.file)} for d in self.defaults],
+                             "status", "file")] if self.defaults else [])])
 
 
 def _given(req) -> dict[str, Any]:
@@ -199,7 +276,7 @@ def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, An
               for k, v in present.items()]
     issues += [Issue(severity="warning", code="value-ignored", subject=k,
                      message=f"{k} is already {settings.key(k).shown(present[k])}; the value given is ignored",
-                     next=(view.command(CONFIG_SET, key=k, value=inline_text(given[k])),))
+                     next=settings.setting_to(k, [given[k]]))
                for k in given if k in present and given[k] != present[k]]
     for dotted in settings.person_states():
         if dotted not in present and dotted not in adding:
@@ -229,33 +306,48 @@ def _asks(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> tuple
 
 @operation(CONFIG_INIT, result=InitOutcome, subject=lambda req: ["config"])
 class ConfigInit:
-    """Write config.toml from its template, adding only keys it lacks; never replaces a value."""
+    """Add the settings config.toml lacks. Asks for each one nothing here can measure, never replaces a value, and
+    writes the .default files beside it to copy."""
 
     def plan(self, req, ctx: Context) -> Plan:
         present = settings.load(ctx, fresh=True).present()   # as its basis reads it: a plan made again after the questions sees a key set meanwhile
         given = _given(req)
         proposals = _proposals(ctx, given, present)
         values = {k: v for k, (v, _) in proposals.items()}
-        settings.with_values(values)  # refuses an invalid value before anything is asked
+        settings.with_values(values, ctx)  # refuses an invalid value before anything is asked
         steps = tuple(Step(id=f"add:{k}", describe=f"add {k} = {settings.key(k).shown(v)}  # {why}")
                       for k, (v, why) in proposals.items())
+        steps += tuple(Step(id=f"{DEFAULT}{name}", describe=f"{'rewrite' if held else 'create'} "
+                                                            f"{text.path(dirs.config_dir() / name)}, to copy")
+                       for name, (wanted, held) in _defaults(ctx.definitions).items()
+                       if held != persist.digest(wanted))
         issues = _issues(given, present, values)
         return Plan(holds={"values": values}, steps=steps, issues=issues, asks=_asks(ctx, given, present))
 
     def observe(self, req, ctx: Context) -> dict:
-        """The keys config.toml holds now: what the plan adds to."""
-        return {"present": sorted(settings.load(ctx, fresh=True).present())}
+        """The keys config.toml holds now, and the SHA-256 of each file it writes to copy: what the plan
+        adds to and writes over."""
+        return {"present": sorted(settings.load(ctx, fresh=True).present()),
+                "defaults": {name: held for name, (_, held) in _defaults(ctx.definitions).items()}}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> InitOutcome:
         present = settings.load(ctx, fresh=True).present()   # what it keeps, as it is now
         values = plan.holds["values"]
 
         def do(step: Step, where):
+            if step.id.startswith(DEFAULT):
+                name = step.id.removeprefix(DEFAULT)
+                persist.atomic_write_text(dirs.config_dir() / name, DEFAULTS[name](ctx.definitions))
+                return "done", None
             dotted = step.id.removeprefix("add:")
-            settings.write(settings.with_values({dotted: values[dotted]}))
+            settings.write(settings.with_values({dotted: values[dotted]}, ctx))
             return "done", None
 
+        held = {name: digest for name, (_, digest) in _defaults(ctx.definitions).items()}   # as each stood before it is written
         status, log = run_steps(plan, ctx, observer, do)
+        written = {s.id.removeprefix(DEFAULT) for s in plan.steps if s.id.startswith(DEFAULT)}
+        defaults = [DefaultRow(file=str(dirs.config_dir() / name), status="kept" if name not in written
+                               else "rewritten" if held[name] else "created") for name in DEFAULTS]
         rows = []
         for k in settings.keys():
             if k.dotted in present:
@@ -265,4 +357,48 @@ class ConfigInit:
             else:
                 rows.append(InitRow(key=k.dotted, status="unset", note=k.unset))
         return InitOutcome(plan=plan, status=status, log=str(log), file=str(settings.config_file()),
-                           rows=rows)
+                           rows=rows, defaults=defaults)
+
+
+# ------------------------------------------------------------------ config theme
+
+class ThemeValue(Model):
+    key: str = Field(description="a key your theme sets")
+    value: str = Field(description="its value, as the file writes it")
+
+
+class ThemeResult(Result):
+    file: str = Field(description="your theme, theme.toml in femkit's config folder")
+    present: bool = Field(description="whether the file exists; without it the page uses femkit's theme")
+    values: list[ThemeValue] = Field(default_factory=list, description="each value taken from the file; one with a "
+                                     "mistake is left out, femkit's kept")
+    css: str = Field(default="", description="your changes, as the CSS the page applies over its own",
+                     json_schema_extra={"doc": "web.md § 10.3"})
+
+    @property
+    def report(self) -> view.Report:
+        if not self.present:
+            return view.Report(blocks=[view.Text(text=f"no {text.path(self.file)}: the page uses femkit's theme")])
+        return view.Report(blocks=[
+            view.Text(text=f"{text.path(self.file)}: {text.count(len(self.values), 'value')} laid over femkit's theme"),
+            view.Table.of(ThemeValue, [v.model_dump() for v in self.values], "key", "value")])
+
+
+@operation(CONFIG_THEME, result=ThemeResult)
+def config_theme(req: ThemeRequest, ctx: Context) -> ThemeResult:
+    """Show what your theme.toml changes of femkit's theme. Lists each value taken, and each one left out with why."""
+    file = dirs.config_dir() / THEME
+    try:
+        written = persist.read_text(file)
+    except UnicodeDecodeError as exc:            # a file that is no text lays nothing, as one that is not TOML
+        return ThemeResult(file=str(file), present=True, issues=[Issue(
+            severity="error", code="not-text", subject=str(file), file=str(file),
+            message=f"not UTF-8 text (byte {exc.start + 1}): none of it is used, the page keeps femkit's theme")])
+    if written is None:
+        return ThemeResult(file=str(file), present=False)
+    laid = themes.laid(written, file, ctx.definitions)
+    shipped = themes.sheet(themes.load(ctx.definitions))
+    css = themes.sheet(laid.theme).changed(shipped).css(f"your theme, {file}, laid over femkit's") \
+        if laid.taken else ""
+    return ThemeResult(file=str(file), present=True, issues=laid.issues, css=css,
+                       values=[ThemeValue(key=key_path(at), value=inline_text(v)) for at, v in laid.taken])

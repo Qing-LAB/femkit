@@ -206,19 +206,16 @@ withdrawn.
    study's computed definitions, each case's observables and what each
    translator gives, written as netCDF through xarray by one writer, and read
    by one reader in femkit, through netCDF4 — the one door for netCDF in
-   femkit; any tool opens them (`xarray.open_dataset`). Every call into the
-   netCDF-C library in the control process, whose web server reads in
-   threads, holds one process-wide lock: the earlier tool measured two
-   threads inside it at once crashing the process; the writer runs in a
-   process of its own, with one thread. Each file states its
+   femkit; any tool opens them (`xarray.open_dataset`). The reader holds
+   one process-wide lock around the netCDF-C library
+   ([`core.md`](../contracts/core.md) § 4); the writer runs in a process of
+   its own, with one thread. Each file states its
    `schema` as an attribute, checked when it is read. The metadata is in the
    file, by the CF conventions: each variable its `units`, its description
    (`long_name`), its declared type and its dimensions; each file its
    provenance — the case, the study, the engine, the environment, the run
-   and the script's hash. No time is written in it: the run's records hold
-   the time, so the same result is the same bytes. In the file, so the
-   numbers and their description never drift apart and a file copied alone
-   still says what it holds. A typed value — a definition's or an
+   and the script's hash. In the file, so the numbers and their description
+   never drift apart and a file copied alone still says what it holds. A typed value — a definition's or an
    observable's — is a number, a complex number, or an array with named
    dimensions and coordinates over the case's own dimensions: a profile
    along a line, a map on a plane; a function may return an xarray
@@ -324,13 +321,11 @@ withdrawn.
 ## Consequences
 
 - **Files**: every study's `[environments.<e>]` becomes `[solve]` and
-  `[meshing]`, naming no engine — a file writing `engine` is told that the
-  engine is chosen when the study is solved, with the command; a mesh recipe
+  `[meshing]`, naming no engine; a mesh recipe
   states its `mesher`; an observables part becomes a folder,
   `observables/<o>/`, its file naming its studies and declaring each
   observable's inputs, outputs and function, beside `observe.py`; a study's,
-  a recipe's and an observables part's `schema` become 2, and a file of the
-  old observables shape is told so, never left a stray; each template holds
+  a recipe's and an observables part's `schema` become 2; each template holds
   one study, which every engine solves; the templates, the manual and the
   reference pages change with them. `study prep --engine` chooses the
   engine; which engines `formulation verify` solves a benchmark in is

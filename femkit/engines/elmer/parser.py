@@ -5,9 +5,10 @@ formats, by the one API of `femkit/engines/parsing.py`.
   value it is handed in Elmer's syntax: each group by its name, `Use Mesh Names`, its mesh
   `Mesh DB "." "mesh"`, `Max Output Level = 6`, `Echo Keywords at End`, and a VTU of the potential
   with each cell's `GeometryIds`, its `Results Directory` and `Output File Name` read from the file
-  it is handed for that VTU, every one of these measured 2026-11-28 with Elmer 26.2; each condition
-  and each material property by its row of Elmer's definition's translation table. It converts
-  nothing and names no origin.
+  it is handed for that VTU, every one of these measured 2026-11-28 with Elmer 26.2; each condition,
+  material property and constant, the dimension's meaning, the step's kind and the element by its row
+  of Elmer's definition's translation table, applied generically — one with no row refused by name.
+  It converts nothing and names no origin.
 - `status(run)` — Elmer's log and exit code to the run-status record: the values it resolved,
   echoed after `ListEchoKeywords`; each linear iteration's residual; each solve's `ComputeChange`
   norm and its `Result Norm`; each solver's assembly and solve times; whether a linear solve did not
@@ -36,7 +37,6 @@ else:                                        # in a stage's job, beside it
     import form
     import parsing
 
-ENGINE = "elmer"
 #: The input file Elmer's solve runs from, and its comment marker, indent and section close.
 INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
 #: The artifact type of the VTU a solve on one rank writes.
@@ -44,10 +44,6 @@ VTU = "solve/elmer-vtu"
 #: How Elmer names the VTU of a stationary solve on one rank: its output's name with its one step's
 #: number, `<name>_t0001.vtu`, in its results folder (measured 2026-11-28 with Elmer 26.2).
 ONE_RANK = re.compile(r"(?P<folder>[^/]+)/(?P<name>[^/]+)_t0001\.vtu")
-#: Each element family Elmer's parser writes, by femkit's name: Elmer's element definition at each
-#: degree it writes — a nodal unknown on each node of the mesh's own elements, StatElecSolver
-#: refusing a p-element (measured 2026-11-28).
-ELEMENTS = {"lagrange": {1: "n:1"}}
 #: Elmer's word for each of femkit's places' kinds of section: a body, else a boundary.
 BODY = "body"
 
@@ -70,10 +66,64 @@ def _entry(keyword: str, v: form.Value, raw: bool = False) -> form.Entry:
 #: evaluates `$` as it reads its input, and its echo reports the value it used (measured 2026-11-29
 #: with Elmer 26.2, models.md § 6.1).
 NEGATED = "Real $ -({})"
-#: What a 2-D `electrostatics` means, by Elmer's coordinate system.
-MEANINGS = {"per unit depth": "Cartesian", "axisymmetric": "Axi Symmetric", "full": "Cartesian"}
-#: The step kinds by Elmer's simulation type.
-STEPS = {"stationary": "Steady state"}
+
+
+def _worded(row: form.Word, *handed: form.Value) -> form.Entry:
+    """The line spelling handed words by their row of Elmer's definition's table: its keyword and
+    Elmer's own word, as its input writes it."""
+    return form.Entry(line=f"{row.keyword} = {row.word}", handles=tuple(v.handle for v in handed))
+
+
+def _meaning(handed: form.Handed, refused: list) -> list[form.Entry]:
+    """The line spelling the dimension's meaning by its row of `[inputs.meanings]`; none, the meaning
+    named, where Elmer's table has no row for it at all."""
+    row = handed.meanings.get(handed.meaning.value)
+    if row is None:
+        refused.append((handed.meaning.handle, f"Elmer's definition declares no row for the meaning "
+                                               f"{handed.meaning.value}: Elmer cannot take it"))
+        return []
+    return [_worded(row, handed.meaning)]
+
+
+def _step(handed: form.Handed, refused: list) -> list[form.Entry]:
+    """The line spelling the step's kind by its row of `[inputs.steps]`; none, refused by name, where
+    there is no row."""
+    row = handed.steps.get(handed.step.value)
+    if row is None:
+        refused.append((handed.step.handle, f"Elmer's definition declares no row for the step kind {handed.step.value}: "
+                                            "Elmer cannot take it"))
+        return []
+    return [_worded(row, handed.step)]
+
+
+def _element(handed: form.Handed, refused: list) -> list[form.Entry]:
+    """The one line spelling the element's family and its degree, each handed, by its row of
+    `[inputs.elements]`; none, the family or the degree refused by name, where there is no row."""
+    family, degree = handed.numerics["element.family"], handed.numerics["element.degree"]
+    degrees = handed.elements.get(family.value)
+    if degrees is None:
+        refused.append((family.handle, f"Elmer's definition declares no row for the element family {family.value}: "
+                                       f"it writes {', '.join(handed.elements) or 'none'}"))
+    elif degree.value not in degrees:
+        refused.append((degree.handle, f"Elmer's definition declares no row for {family.value} elements of degree "
+                                       f"{degree.value}: it writes degree {', '.join(map(str, degrees))}"))
+    else:
+        return [_worded(degrees[degree.value], family, degree)]
+    return []
+
+
+def _constants(handed: form.Handed, refused: list) -> list[form.Entry]:
+    """Each constant by its row of `[inputs.constants]`, as a property's; one with no row refused by
+    name."""
+    entries = []
+    for name, v in handed.constants.items():
+        t = handed.constant_rows.get(name)
+        if t is None:
+            refused.append((v.handle, f"Elmer's definition declares no row for the constant {name}: Elmer cannot "
+                                      "take it"))
+            continue
+        entries.append(form.Entry(line=f"{t.keyword} = {_translated(t, v)}", handles=(v.handle,)))
+    return entries
 
 
 def write(handed: form.Handed) -> form.Form:
@@ -87,10 +137,10 @@ def write(handed: form.Handed) -> form.Form:
 
 
 def _electrostatics(handed: form.Handed) -> form.Form:
-    """The form of Elmer's input for an `electrostatics` case: each condition and each material
-    property by its row of Elmer's definition's translation table, as it is handed; a kind or a
-    property with no row, an element family it does not write and a VTU file not of Elmer's naming
-    refused by name."""
+    """The form of Elmer's input for an `electrostatics` case: each condition, material property and
+    constant, the meaning, the step's kind and the element by its row of Elmer's definition's
+    translation table, as it is handed; one with no row and a VTU file not of Elmer's naming refused by
+    name."""
     refused: list[tuple[str, str]] = []
     d = handed.defaults
     vtu = handed.writes.get(VTU)
@@ -107,14 +157,13 @@ def _electrostatics(handed: form.Handed) -> form.Form:
           if named is not None else ())))
     simulation = form.Section("Simulation", (
         _entry("Max Output Level", d["output_level"]),
-        form.Entry(line=f"Coordinate System = {MEANINGS[handed.meaning.value]}", handles=(handed.meaning.handle,)),
-        form.Entry(line=f"Simulation Type = {STEPS[handed.step.value]}", handles=(handed.step.handle,)),
+        *_meaning(handed, refused),
+        *_step(handed, refused),
         _entry("Steady State Max Iterations", d["steady_iterations"]),
         _entry("Coordinate Scaling", handed.scaling),
         form.Entry(line=f"Use Mesh Names = {_spell(d['names'].value)}", handles=(d["names"].handle,)),
         form.Entry(line=f"Echo Keywords at End = Logical {_spell(d['echo'].value)}", handles=(d["echo"].handle,))))
-    constants = form.Section("Constants", tuple(
-        _entry("Permittivity Of Vacuum", v) for k, v in handed.constants.items() if k == "vacuum_permittivity"))
+    constants = form.Section("Constants", tuple(_constants(handed, refused)))
     bodies = [g for g in handed.groups if g.place == BODY]
     boundaries = [g for g in handed.groups if g.place != BODY]
     members: list = [header, simulation, constants]
@@ -153,17 +202,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         rows.append(form.Row(handle=tolerance.handle, section="solver 1", keyword="linear system convergence tolerance",
                              default=None, asked=_spell(tolerance.value)))
         rows.append(_default_row("solver 1", "Linear System Max Iterations", d["max_iterations"]))
-    family, degree = handed.numerics["element.family"], handed.numerics["element.degree"]
-    degrees = ELEMENTS.get(family.value)
-    if degrees is None:
-        refused.append((family.handle, f"Elmer's parser writes {', '.join(ELEMENTS)} elements alone, not "
-                                       f"{family.value}"))
-    elif degree.value not in degrees:
-        refused.append((degree.handle, f"Elmer's parser writes {family.value} elements of degree "
-                                       f"{', '.join(map(str, degrees))} alone: StatElecSolver takes no p-element"))
-    else:                   # one line spelling the family and the degree, each handed
-        solver.append(form.Entry(line=f"Element = {_spell(degrees[degree.value])}",
-                                 handles=(family.handle, degree.handle)))
+    solver += _element(handed, refused)
     solver += [_entry("Nonlinear System Max Iterations", d["nonlinear_iterations"]),
                _entry("Steady State Convergence Tolerance", d["steady_tolerance"])]
     rows += [_default_row("solver 1", "Nonlinear System Max Iterations", d["nonlinear_iterations"]),
@@ -348,7 +387,8 @@ FIXTURES = (
                     {"outcome": "not-converged", "converged": {"electrostatics": False}}),
     parsing.Fixture("status", {"log": "iteration_limit.log", "exit": 1},
                     {"outcome": "failed", "reason": "ERROR:: IterSolve: Numerical Error: Too many iterations were needed."}),
-    parsing.Fixture("read", {"vtu": "case_t0001.vtu", "status": "finished.log",
+    parsing.Fixture("read", {"files": {"outputs.elmer_vtu": "case_t0001.vtu"}, "log": "finished.log", "exit": 0,
+                             "formulation": "electrostatics", "dimension": 2,
                              "groups": {"square": [7], "left": [11], "right": [12], "sides": [13]}},
                     {"nodes": 144, "groups": ["left", "right", "sides", "square"], "left.x.max": 0.0,
                      "right.x.min": 1.0}),

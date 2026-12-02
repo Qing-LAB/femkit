@@ -1,0 +1,89 @@
+# The command line's own declaration (api.md §§ 4.2, 4.4): its own options, and what it writes of its
+# own — every sentence and heading the command line says that no operation's result says. Each text is
+# a sentence a person reads (docs/README.md § 3.2), or a template of the core's grammar, `{name}`, its
+# placeholders the values the command line fills (core.md § 2.1). `schema check` loads it; the test of
+# every help holds each to its length.
+schema = 1
+
+# The options every command has, by the name each is handed to the command by: its spellings — the
+# first what a refusal and a next step write — its help, whether only a changing command has it or
+# only one whose outcome is a file, what a value it takes is written as, and whether it lets a
+# changing command go on without a terminal to ask on.
+[options.json_output]
+flags = ["--json"]
+help = "print one JSON document on stdout"
+
+[options.dry_run]
+flags = ["--dry-run"]
+help = "print the plan; change nothing"
+changing = true
+unasked = true
+
+[options.yes]
+flags = ["--yes", "-y"]
+help = "proceed without asking"
+changing = true
+unasked = true
+
+[options.to_file]
+flags = ["--to"]
+help = "the file to write, which must not exist yet, by its path from this folder"
+changing = true
+files = true
+takes = "FILE"
+
+# What the command line writes of its own.
+[words]
+proceed = "Proceed?"
+declined = "declined; nothing was changed"
+no_terminal = "there is no terminal to ask on"
+arguments = "Arguments:"
+plan = "plan: {steps}"
+nothing = "plan: nothing to do"
+logs = "{steps}; logs in {folder}"
+done = "done in {took}"
+ended = "{outcome} after {took}"
+log = "log: {path}"
+wrote = "wrote {name} to {path}"
+refused = "refused: {reason}"
+instead = "instead"
+next = "next -- {sentence}:"
+right = "right: {value}"
+choices = "one of: {values}"
+lines = "a line each, then an empty line"
+no_answer = "nothing typed: no answer"
+not_text = "{answer} holds characters that are not text (an arrow or erase key?)"
+again = "type it again, or nothing for no answer"
+to_missing = "{option} is missing: {help}"
+to_exists = "{file} already exists; give a file that does not"
+another = "another file"
+to_inside = "{file} is inside {folder}, which the file is made from; write it outside, such as {outside}"
+outside = "a place outside it"
+unwritten = "{reason}: nothing is written to {file}"
+plan_again = "plan it again"
+at_line = "line {line}"
+not_checked = "not checked yet"
+
+# The mark a finding's line opens with, by its severity.
+[marks]
+error = "x"
+warning = "!"
+info = "-"
+
+# The prose at the head of each theme template `config init` writes (config.md § 3.3): `{kept}`,
+# `{back}` and `{shows}` the sentences both say, written once below.
+[templates]
+theme = """femkit's theme: every value the page draws with, commented out under its help.
+{kept}
+To change a value, copy this file to theme.toml beside it and remove the `#` before that value.
+{back}
+{shows}"""
+preset = """A colour-blind preset: the colours of the sections, the stages, the wires and the states, chosen to
+stay apart with protanopia or deuteranopia, in both schemes.
+{kept}
+Copy it to theme.toml beside it to use it.
+{back}
+{shows}"""
+kept = "femkit never reads this file; `config init` rewrites it when femkit's copy changes."
+back = "Delete theme.toml to go back to femkit's theme."
+shows = "`femkit config theme` shows what yours changes {manual}."

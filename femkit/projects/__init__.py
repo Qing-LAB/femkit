@@ -30,9 +30,18 @@ Its modules, each the one home of what it names:
                    opened; femkit's shipped parts, and a new library seeded with them; a new
                    folder part a person brings written whole, never over or into one (§§ 2, 3,
                    5–7; materials.md §§ 4, 7)
-- `state`        — a part's state, observed by the rules `femkit/data/states/part.toml` declares (§ 8)
-- `requests`, `operations` — `project new`, which seeds a root's missing library, and `project
-                   list` (§§ 1, 7)
+- `state`        — a part's state, observed by the rules `femkit/data/states/part.toml` declares
+                   (§ 8); a project folder's, by `femkit/data/states/project_folder.toml` — `held`
+                   while a job runs in it, a demo's past that, else `free` — what may be done to it,
+                   what it refuses and what `project demos` does to it (§ 7)
+- `placed`       — the one record of a copy femkit placed from its shipped data: a demo's and the
+                   global library's seed (§ 7; materials.md § 4)
+- `demos`        — femkit's demos in the projects root: a demo's state, by
+                   `femkit/data/states/demo.toml`, what replacing one moves aside, placing and
+                   replacing (§§ 1, 7)
+- `requests`, `operations` — `project new`, which seeds a root's missing library, `project
+                   list`, `project demos`, and managing a project: `rename`, `remove` to the trash
+                   and `restore`, `archive`, `upload` (§§ 1, 7)
 
 The framework names no part kind: every kind is the layout's (`femkit/data/project/layout.toml`).
 """

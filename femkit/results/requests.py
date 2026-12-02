@@ -18,11 +18,11 @@ class ShowRequest(ProjectRequest):
     § 11.1)."""
 
     study: str = Field(description="the study, by its name", json_schema_extra={"context": "study"})
-    engine: str = engine("the engine whose solves' results are shown, by name", context="engine")
-    case: str | None = Field(default=None, description="one case, by its ID or a unique prefix of it; unset, every "
+    engine: str = engine("the engine whose results to show", context="engine")
+    case: str | None = Field(default=None, description="one case, by its ID or a unique start of it; default: every "
                                                        "case", json_schema_extra=ARGUMENT)
-    target: str | None = target("the machine record the study's stages were prepared for", doc="models.md § 11.1",
+    target: str | None = target("the machine the stages were prepared for", doc="models.md § 11.1",
                                 context="target")
 
 
-RESULT_SHOW = Verb("result.show", ShowRequest, on_machine=False, effect="reads")
+RESULT_SHOW = Verb("result.show", ShowRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")

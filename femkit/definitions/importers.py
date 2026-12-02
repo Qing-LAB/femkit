@@ -38,9 +38,8 @@ class Keys(Model):
 
     references: str = Field(description="the key, at the file's top, holding the source's citation, which becomes the "
                                         "dataset's `source`")
-    notes: list[str] = Field(min_length=1, description="the keys, at the file's top, that may hold the source's notes, "
-                                                       "which become the material's `[notes]`: today's name, then "
-                                                       "each name older files use; a file holds one of them")
+    notes: list[str] = Field(min_length=1, description="the keys at the file's top that may hold the source's "
+                                                       "notes, which become the material's `[notes]`")
     conditions: str = Field(description="the key, at the file's top, holding the conditions the data holds at, each "
                                         "by its name")
     records: str = Field(description="the key, at the file's top, holding its records, a list; one import is one "
@@ -76,8 +75,8 @@ class TableRecord(Model):
                           json_schema_extra={"doc": "materials.md § 1"})
     data: str = Field(description="the key, in the record, holding its rows")
     columns: list[str] = Field(min_length=1, max_length=2,
-                               description="each column after the variable, by the name the table's first row gives "
-                                           "it: one for real data, its real and imaginary parts for complex")
+                               description="each column after the variable, by its name in the table's first row: "
+                                           "one for real data, two for complex")
     convention: Convention = Field(description="the convention its values are written in")
     interpolation: Literal["linear"] = Field(description="how the table is read between two rows",
                                              json_schema_extra={"doc": "material-data.md § 5"})
@@ -130,14 +129,15 @@ class Importer(Model):
     format: Literal["yaml"] = Field(description="the format its files are written in")
     variable: Written = Field(description="the variable its data is written in, and the unit it writes it in")
     keys: Keys = Field(description="where a file states each fact a dataset holds")
-    unmapped: dict[str, str] = Field(default_factory=dict, description="each other key a file may hold at its top, "
-                                     "which femkit does not map, by its name: what it can state, said when a file "
-                                     "holding it is refused — nothing a file says is dropped")
+    unmapped: dict[str, str] = Field(default_factory=dict, description="each other key a file may hold at its "
+                                                                       "top, which femkit does not map: a file "
+                                                                       "holding one is refused, naming it")
     doi: list[str] = Field(default_factory=list, description="the addresses a link to a DOI opens with: such a link "
                                                              "is kept as its DOI, every other as its text alone")
-    conditions: dict[str, Condition] = Field(default_factory=dict, description="each condition a file may state, by "
-                                             "its key: the variable it is a value of — the dataset states it under "
-                                             "that name — and its unit; a file stating another is refused")
+    conditions: dict[str, Condition] = Field(default_factory=dict, description="each condition a file may state, "
+                                                                               "by its key: the variable it is a "
+                                                                               "value of, and its unit; any other "
+                                                                               "is refused")
     records: dict[str, Record] = Field(description="each record type it maps, by the name a record's type gives it; "
                                                    "a record of another is refused")
 

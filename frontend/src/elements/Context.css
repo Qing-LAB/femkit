@@ -6,7 +6,7 @@
   transition: border-color var(--motion-quick) var(--motion-ease-standard);
 }
 .context:hover { border-color: var(--color-wire); }
-.context:focus-within { border-color: var(--color-accent); box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
+.context:focus-within { border-color: var(--color-accent); }
 .context__label {
   font-size: var(--type-size-2xs); font-weight: var(--type-weight-strong); letter-spacing: var(--type-tracking-caps);
   text-transform: uppercase; color: var(--color-text-muted);
@@ -16,7 +16,6 @@
   font: inherit; font-size: var(--type-size-sm); font-weight: var(--type-weight-medium); color: var(--color-text);
   background: transparent; border: none; border-radius: var(--size-radius-pill); cursor: pointer;
 }
-.context__choice:focus { outline: none; }
 .context__choice:disabled { color: var(--color-text-faint); cursor: default; }
 .context__choice option { color: var(--color-text); background: var(--color-surface); }
 .context__empty { max-width: var(--layout-inspector-min); font-size: var(--type-size-xs); color: var(--color-text-muted); }

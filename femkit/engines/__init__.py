@@ -4,8 +4,8 @@ An engine package registers its ID as ``ENGINE`` and its output readers as ``REA
 (definitions.md § 5.3), and, only where its version command prints the version irregularly,
 ``read_version`` (definitions.md § 4); ``GENERIC`` holds the readers every engine has.
 Discovery imports the packages only when asked; importing them probes and starts nothing.
-Everything under this package imports only the standard library and ``femkit.core.process``:
-check programs run from it inside engine environments, which hold no femkit dependency.
+Everything under this package imports only what framework.md § 1 admits for programs: check
+programs run from it inside engine environments, which hold no femkit dependency.
 """
 
 from __future__ import annotations

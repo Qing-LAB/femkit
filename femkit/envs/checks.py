@@ -95,7 +95,7 @@ def selected(env: EnvironmentDefinition, gpu: bool) -> list[Check]:
 def refusals(ctx: Context, checks: list[Check]) -> None:
     """What makes the checks impossible to run, said before anything starts."""
     if any(c.kind == "command" and c.ranks > 1 for c in checks):
-        settings.launcher(ctx, "a check runs on several MPI ranks")
+        settings.launcher(ctx, "a check runs on several processes")
 
 
 WORK = "{work}"  # a check's own folder in its operation's: known when it runs, filled in then
@@ -110,7 +110,7 @@ def command(r: Runner, check: Check) -> tuple[str, ...]:
 def steps(r: Runner, checks: list[Check]) -> list[Step]:
     """Each check with the command it runs and the step that records the verdicts (envs.md § 5)."""
     out = [Step(id=f"check:{c.id}", describe=_describe(c), argv=command(r, c)) for c in checks]
-    out.append(Step(id="record", describe="judge the agreement groups and write the check results"))
+    out.append(Step(id="record", describe="compare the checks that must agree, and record the results"))
     return out
 
 
@@ -236,7 +236,7 @@ def ran_as_asked(check: Check, quantities: dict) -> list[str]:
         if reported is None and asked > 1:
             problems.append(f"{name}: the reader did not report it; the check runs on {asked}")
         elif reported is not None and reported != asked:
-            problems.append(f"{name} = {reported}, the check's own {asked}")
+            problems.append(f"{name} = {reported}, but the check asks for {asked}")
     return problems
 
 

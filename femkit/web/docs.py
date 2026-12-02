@@ -7,7 +7,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from femkit.core import dirs
 from femkit.core.persist import read_bytes
 
 MARKDOWN = (".md",)
@@ -30,21 +29,21 @@ def _walk(root: Path, top: Path) -> list[str]:
     return out
 
 
-def listing() -> list[str]:
-    """Every document and image the viewer may show, as paths from the repository's root:
-    the root's own documents, and everything under docs/."""
-    top = dirs.checkout()
+def listing(top: Path) -> list[str]:
+    """Every document and image the viewer may show of the repository at ``top``, as paths from its
+    root: the root's own documents, and everything under docs/."""
     found = [name for name in ROOT_DOCUMENTS if (top / name).is_file() and not (top / name).is_symlink()]
     if (top / "docs").is_dir() and not (top / "docs").is_symlink():
         found += _walk(top / "docs", top)
     return found
 
 
-def read(path: str) -> tuple[str, bytes] | None:
-    """The kind (`markdown` or an image's type) and bytes of a listed file; None otherwise."""
-    if path not in listing():
+def read(top: Path, path: str) -> tuple[str, bytes] | None:
+    """The kind (`markdown` or an image's type) and bytes of a file listed of the repository at
+    ``top``; None otherwise."""
+    if path not in listing(top):
         return None
-    file = dirs.checkout() / path
+    file = top / path
     if file.stat().st_size > LIMIT:
         return None
     data = read_bytes(file)

@@ -16,6 +16,7 @@ allows a command in a state and says nothing of what it does there.
 
 from __future__ import annotations
 
+import re
 import shlex
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -28,7 +29,7 @@ from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
-from femkit.definitions.models import CONSTRAINT, EnvironmentDefinition
+from femkit.definitions.models import CONSTRAINT, EnvironmentDefinition, ManagerKind
 from femkit.envs import checks, fingerprints, layout, manager
 
 from femkit.core.persist import read_record
@@ -45,8 +46,56 @@ QUALIFIED: Gpu = "passed"
 
 
 @dataclass(frozen=True)
+class OptIn:
+    """One opt-in item of an environment's definition — a package, or a step's result — and whether its
+    prefix holds it (envs.md § 3.1): read off disk, as the audit finds packages, beside the state, never
+    changing it."""
+
+    by: Literal["conda", "pip", "step"]   # what puts it into the prefix: an installer, or the step itself
+    name: str                      # a package's name, as its installer records it; a step's words
+    reason: str                    # its `opt_in`: why a plain install leaves it out
+    present: bool
+
+    @property
+    def said(self) -> str:
+        """It as a sentence names it: a package by its name, a step by its words as code."""
+        return f"`{self.name}`" if self.by == "step" else self.name
+
+
+def _pip_name(name: str) -> str:
+    """A pip package's name as its records are compared: PEP 503's normal form, lower case, each run of
+    `-`, `_` and `.` one `-`."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, kind: ManagerKind) -> tuple[OptIn, ...]:
+    """Each opt-in item of ``env``, and whether ``prefix`` holds it (envs.md § 3.1): a conda package by
+    its record in the folder the manager kind marks its environments with — `conda-meta/`, each
+    `<name>-<version>-<build>.json`, as the lock's names are read — a pip package by its
+    `<name>-<version>.dist-info` in the prefix's `site-packages`, a step by the file it `leaves`
+    (definitions.md § 4.1); none held where there is no prefix. Reads names alone: no process, no
+    network."""
+    opted = env.packages.opted
+    if not env.opted_in:
+        return ()
+    conda: set[str] = set()
+    pip: set[str] = set()
+    if prefix is not None:
+        records = prefix / kind.environment
+        conda = {f.name.removesuffix(".json").rsplit("-", 2)[0].lower()
+                 for f in (records.glob("*.json") if records.is_dir() else ())}
+        pip = {_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
+               for site in layout.site_packages(prefix) for d in site.glob("*.dist-info")}
+    held = {"conda": lambda name: name.lower() in conda, "pip": lambda name: _pip_name(name) in pip}
+    return tuple(OptIn(by, record.name, record.opt_in, held[by](record.name)) for by, record in opted) + \
+        tuple(OptIn("step", shlex.join(step.argv), step.opt_in,
+                    prefix is not None and next(prefix.glob(step.leaves), None) is not None) for step in env.steps)
+
+
+@dataclass(frozen=True)
 class EnvFacts:
     name: str
+    managed: str          # its name with the manager, by which its prefix is asked (envs.md § 1)
     prefix: Path | None   # as the manager lists it, naming it so (envs.md § 1); none where it lists none
     locked: bool
     prefix_kind: Literal["absent", "directory", "environment"]   # what is at that prefix: nothing, a folder, an environment
@@ -60,6 +109,14 @@ class EnvFacts:
     clean: bool = False        # `env install`'s: it is asked to discard the saved lock (`--clean`)
     resumable: bool = False    # `env install`'s: the last install had the current fingerprint and did not end done
     lacking: bool = False      # `env install`'s: the projects declare a package for it its manifest does not record
+    opt_in_present: tuple[OptIn, ...] = ()   # each opt-in item of its definition, and whether its prefix holds it
+    with_dev_tools: bool = False   # `env install`'s: it is asked to take its opt-in test tooling (`--with-dev-tools`)
+    opt_in_missing: bool = False   # `env install`'s: an opt-in item is missing from the prefix the install leaves
+
+    @property
+    def opt_in_absent(self) -> list[OptIn]:
+        """Each opt-in item its prefix does not hold (envs.md § 3.1): a choice, never a defect."""
+        return [o for o in self.opt_in_present if not o.present]
 
     @property
     def current_checks(self) -> ChecksRecord | None:
@@ -102,6 +159,9 @@ VALIDATE, RESUME, BUILD, RESTART, REBUILD, DISCARD = "validate", "resume", "buil
 #: What `env install` does to an installed environment the projects declare a package for that it
 #: lacks: deliver it into the prefix as it stands (envs.md §§ 3.3, 4.1).
 DELIVER = "deliver"
+#: What `env install --with-dev-tools` does to an environment whose definition declares opt-in records:
+#: take its opt-in test tooling (envs.md § 4.1).
+DEV_TOOLS = "dev-tools"
 BUILDS = (BUILD, RESTART, REBUILD)    # each builds it from its definition, its prefix removed first where there is one
 REMOVE = "remove"
 #: The action of a state that validates the environment's GPU checks (envs.md §§ 3.3, 5): what a
@@ -124,12 +184,18 @@ BINDING = states.Binding("environment", {
     "clean": lambda f: f.clean,
     "resumable": lambda f: f.resumable,
     "lacking": lambda f: f.lacking,
+    "with_dev_tools": lambda f: f.with_dev_tools,
+    "opt_in_missing": lambda f: f.opt_in_missing,
 }, values={"name": lambda f: f.name,   # and each folder its remedy names, as a shell line names it
             "prefix": lambda f: shlex.quote(str(f.prefix)) if f.prefix else None,
-            "orphan": lambda f: shlex.quote(str(f.orphan)) if f.orphan else None},
+            "orphan": lambda f: shlex.quote(str(f.orphan)) if f.orphan else None,
+            # and what a task's sentence names (environment.toml's `[tasks]`)
+            "managed": lambda f: f.managed,
+            "folder": lambda f: text.path(f.prefix) if f.prefix else None,
+            "checks": lambda f: text.count(len(f.declared_checks - f.device_checks), "CPU check")},
    reads=frozenset({"busy", "absent", "failing", "ready"}),   # read by envs, jobs and server
    acts=frozenset({"clean", INSTALL, "install --clean", "validate", VALIDATE_GPU}),
-   tasks=frozenset({USE, VALIDATE, DELIVER, RESUME, BUILD, RESTART, REBUILD, DISCARD, REMOVE}))
+   tasks=frozenset({USE, VALIDATE, DELIVER, RESUME, BUILD, RESTART, REBUILD, DISCARD, DEV_TOOLS, REMOVE}))
 
 
 def machine(ctx: Context) -> states.Machine:
@@ -170,8 +236,11 @@ class _Named:
     steps' requests take of it; no folder of it is known here."""
 
     name: str
+    managed: str | None = None
     prefix: Path | None = None
     orphan: Path | None = None
+    declared_checks: frozenset[str] = frozenset()
+    device_checks: frozenset[str] = frozenset()
 
 
 def steps(ctx: Context, name: str, state: Enum, where: view.Machine | None = None) -> tuple[view.Action, ...]:
@@ -288,8 +357,8 @@ def to_deliver(ctx: Context, f: EnvFacts, state: Enum, packages: list[str]) -> I
     if not packages:
         return None
     return Issue(severity="warning", code="packages-to-deliver", subject=f.name,
-                 message=f"{f.name} lacks what the projects declare for it: {', '.join(packages)}; "
-                         "`env install` delivers it", next=step(ctx, f.name, state, INSTALL))
+                 message=f"{f.name} lacks packages your projects add: {', '.join(packages)}; `env install` adds them",
+                 next=step(ctx, f.name, state, INSTALL))
 
 
 def orphaned(ctx: Context, f: EnvFacts, state: Enum) -> Issue | None:
@@ -299,8 +368,8 @@ def orphaned(ctx: Context, f: EnvFacts, state: Enum) -> Issue | None:
     if f.orphan is None:
         return None
     return Issue(severity="warning", code="orphan", subject=f.name, file=str(f.orphan),
-                 message=f"{text.path(f.orphan)} is a folder of {f.name}'s name where the manager keeps "
-                         "environments, which it does not list as one: femkit never makes an environment over it",
+                 message=f"{text.path(f.orphan)} is in the way of {f.name}: a folder of its name that the package "
+                         "manager does not list as an environment; remove it or move it aside",
                  next=machine(ctx).next(state, f))
 
 
@@ -332,6 +401,7 @@ def facts(ctx: Context, name: str) -> EnvFacts:
     manifest = read_record(layout.manifest_file(where), Manifest).value if where is not None else None
     return EnvFacts(
         name=name,
+        managed=managed,
         prefix=where,
         locked=locks.is_held(layout.subject(name)),
         prefix_kind=kind,
@@ -342,6 +412,7 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         check_fingerprint=fingerprints.check(env, checks.code(env)),
         declared_checks=frozenset(c.id for c in env.checks),
         device_checks=frozenset(c.id for c in env.checks if c.device),
+        opt_in_present=opt_in_present(where if kind == "environment" else None, env, m.kind),
     )
 
 

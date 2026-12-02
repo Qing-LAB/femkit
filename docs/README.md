@@ -58,6 +58,7 @@ kind of document each is.
 | role | contains | never contains |
 |---|---|---|
 | root contract | which document wins, the organizing rule, the zones | domain rules |
+| guide | where a reader starts — what femkit is and its first commands, where a contributor starts, how to report a problem — linking the documents that hold the rules | a rule of its own; a second plan |
 | index | this file: the document list and the document rules | rules for code |
 | principle | durable reasons and design values | implementation status |
 | contract | current interfaces, invariants, schemas, refusals; what is not built yet, marked so | work lists and dates |
@@ -105,20 +106,69 @@ someone changing it. Beyond the rules above:
   name each other is shown (E2).
 - **M4 — Accurate, by test.** Every example marked as run is run by the basic
   tests in a temporary projects root, in its chapter's order, and must print
-  what the manual shows; every command and option the manual names exists;
+  what the manual shows — a moment femkit prints, which differs between two
+  runs, compared as a name, in the form femkit printed it: one moment
+  wherever the chapter shows it, and the one a later line types back; every command and option the manual names exists;
   every command femkit has appears in it; every link resolves
   ([`contracts/testing.md`](contracts/testing.md) § 3). An example is not a
   second home of a fact (D5): the tests hold it to femkit's real output. For
   the full list of a file's keys it links the generated reference pages.
-- **M5 — The person's help points here.** A key's help — a template's
-  comment — and a command's help name the manual's chapter that explains
-  them, never a contract or the plan; a message says what is not built yet
-  in plain words, never by the plan's section
+- **M5 — The person's help points here.** A command's help, at its end, and
+  a file femkit gives the person, at its head, name once the manual's
+  chapter that explains them; a key's or an option's help is its sentence
+  alone — on the page, with the field's own section of the manual where the
+  manual explains it beyond that sentence. None cites a contract or the
+  plan; a message says what is not built yet in plain words, never by the
+  plan's section
   ([`contracts/core.md`](contracts/core.md) § 2).
 - **M6 — Current.** A change to what the person types, writes or sees changes
   the manual in the same change
   ([`process/conventions.md`](process/conventions.md) § 1); what is not built
   yet is said plainly, in one sentence.
+
+### 3.2 The texts femkit shows
+
+Every text a person reads while using femkit is written for them, as the
+manual is (M1): a command's help and each option's, a line femkit prints, a
+refusal and its next steps, a label, hint or state's word on the page, and
+the comment above a key in a file femkit gives them — the schema field's
+description each of these is made from included. Beyond the rules above:
+
+- **T1 — What it is, or what to do.** A text says what the thing is or what
+  to do, where the person sees it; one idea per line.
+- **T2 — Short.** A command's one-line help and a group's sentence fit one
+  line of `--help`'s list; a command's help is that line and a sentence or
+  two more; an option's or a key's help, a hint, a state's sentence, one
+  sentence. The lengths are `core/text.py`'s `LINE`, `HELP` and `SENTENCE`,
+  and a test holds every help to them. What needs more is the manual's, which
+  the command's help and the file's head name already:
+  `(manual: 4 · Check it)`.
+- **T3 — A refusal: what is wrong, then the fix.** It says what is wrong,
+  then the command that fixes it; why only where it is not obvious.
+- **T4 — The person's words.** Each concept has one word, the one the
+  manual's glossary gives ([`manual/README.md`](manual/README.md), "Words
+  femkit uses"), on the page, the command line, the files and the manual
+  alike. No word of femkit's design reaches them — "the person",
+  "declaration", "subject", "door", "residue", "femkit's own", "the one …",
+  an operation, a request, an outcome, a contract's section, a module's
+  name — unless it names a key they write; `core/text.py`'s `INTERNAL`
+  lists those a test finds in a help.
+- **T5 — Concrete.** A text names the file, the key, the value or the
+  command: `config init --projects PATH`, not "the setting that names where
+  projects go".
+- **T6 — On topic.** No clause about how femkit works inside that the reader
+  cannot act on.
+- **T7 — True.** A text promises only what femkit does; one found untrue is
+  made true.
+- **T8 — One home.** A sentence said in two places is written once and read
+  from there: a key's help is its field's description, which the template's
+  comment, the command line, the editor's hover and the reference pages
+  show; a word on the page is the page declaration's or a state table's,
+  never the page's code.
+- **T9 — Words are not names.** Rewording changes no refusal code, key,
+  command or option name, state name or field name — what programs and tests
+  match on — and never the person's own words: a label from their mockup, a
+  quote of them.
 
 ## 4. Moving or merging a document
 
@@ -157,13 +207,12 @@ Moving or merging a document is a review, not a file move:
   idea to a result, how to read its examples, and the words femkit uses.
 - [`manual/1-install.md`](manual/1-install.md) — installing femkit and its
   engines, the commands typed every day, settings, where femkit keeps its
-  files, and every command for environments, the machine record and the web
-  page; with F, not built yet: one folder, `FEMKIT_HOME`, the switch from the
-  split layout, the person's theme and the developer tools.
+  files — one folder, `FEMKIT_HOME` — your theme, every command for environments, the machine record and the web
+  page, and the developer tools.
 - [`manual/2-start-a-project.md`](manual/2-start-a-project.md) — the projects
-  root, the templates, project names and a copy of one of your projects;
-  with F, not built yet: the demos, and renaming, removing to the trash,
-  restoring, downloading and uploading.
+  root, femkit's demos and replacing one, the templates, project names and a
+  copy of one of your projects; renaming, removing to the trash and
+  restoring, a project as one zip, and a file uploaded from the page.
 - [`manual/3-write-each-part.md`](manual/3-write-each-part.md) — each part of
   a project, a whole example and a mistake for each: the project file, a
   material, a component, the physics, a mesh recipe, observables, a study.
@@ -209,54 +258,36 @@ Moving or merging a document is a review, not a file move:
   femkit's demos in it, a project's tree and parts, addresses, the one door
   every read and write passes through, and the check frame.
 - [`contracts/materials.md`](contracts/materials.md) — the property list, the
-  material format, the global and local libraries, importers; built but a
-  case taking a dataset at a variable's value (plan § 4, M9).
+  material format, the global and local libraries, a property's data for a
+  case, importers.
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
   contract, the mesh recipe as an engine-neutral description naming no
   mesher, the six places, the mesh's check, and each engine's plan for the
   mesh — its meshers and conversions, the report of each group's regions —
-  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured; built with
-  Elmer's plan — Gmsh's meshing, ElmerGrid's conversion cut in place for
-  the solve's ranks, its report — and each group's place written by the
-  geometry's check; a built geometry read by `project check`, a group's
-  extent, NGSolve's plan — Netgen's meshing and its reader of a
-  component's own mesh — and importing not yet (plan § 4, T).
+  ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured, and
+  importing.
 - [`contracts/models.md`](contracts/models.md) — how a calculation is described
   once, a study naming no engine, solved by the engine chosen when it is
   solved, matched against that engine's declared and proven abilities —
   proven for accuracy on easy exact benchmarks, never a convergence rate —
   decided on, customized and prepared, its input writer handed each value in
   the engine's units with its origin, and its observables computed after
-  each case's solve by the person's script, kept in the one store; built:
-  the parts, their checks — a study's `[solve]`, the engines that can solve
-  it, the observables part among them — the cases, the graph, the one
-  store, and for Elmer the engine's parser — its input written, rendered
-  with each value's origin above its line and checked, its run-status
-  record, its read — the observe stage and `result show`; a value varying
-  in space, the match, its decisions and proof, NGSolve's parser, `result
-  compare`, customizations and analyses not yet (T, M8, M9).
+  each case's solve by the person's script, kept in the one store; each
+  engine's parser — its input written, rendered with each value's origin
+  above its line and checked, its run-status record, its read — results and
+  analyses.
 - [`contracts/workflow.md`](contracts/workflow.md) — the line between a
   study's structure, the flowchart, and its translation; the building
   blocks, declared as data, composed into a case's stages by the chosen
   engine's plan, each in an environment of its own; a study's workflow
   graph; a stage's identity, state, folder writing and its study's
   three jobs; one prep step from a project to what its jobs run, writing
-  every stage at once, each job ending with its next step; built for
-  Elmer's plan — the geometry, mesh, convert, solve, read and observe
-  stages, the three jobs, `study prep` and `study flow` with `--engine`
-  required, `case list`, `case show`, the definitions, a change's impact
-  and `project save`; the translate stages, the held-back stages and
-  their record, NGSolve's plan and `project check` reading a built
-  geometry not yet (plan § 4, T).
+  every stage at once, each job ending with its next step; `study flow`,
+  `case list`, `case show`, a change's impact and `project save`.
 - [`contracts/jobs.md`](contracts/jobs.md) — machine records and the probe;
   calculation folders, run scripts, runs, the jobs launched from a machine
-  and the monitor; built for a machine without a scheduler, with what the
-  translation adds — each program's entry, a launch taking the members
-  whose inputs finished, a launch folder launched again, `--from`, a share
-  placed by its fixed name or read through another run, a request's
-  `before`, each job's next step; a scheduler's submission (plan § 4, M4),
-  a prepared case's request and the monitor reading an engine's progress
-  (T) not yet.
+  and the monitor — batches and sequences, each job's next step — and how
+  femkit uses a scheduler.
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner: the one way the suite runs, and every run's
   log kept.
@@ -372,7 +403,8 @@ Moving or merging a document is a review, not a file move:
   taking what it builds on at its launch.
 - [`decisions/0023-react-flow-draws-elk-places.md`](decisions/0023-react-flow-draws-elk-places.md)
   — the page's diagrams: React Flow draws, ELK places them from the graph's
-  declared order, in a worker.
+  declared order, in a worker; its node editor's slots and copies amended
+  2026-11-29 by `web.md` § 2.2's assignment rule.
 - [`decisions/0024-codemirror-text-editor.md`](decisions/0024-codemirror-text-editor.md)
   — the page's text editor on CodeMirror 6: findings at their keys, each
   key's help on hover, its allowed values suggested as the person types.
@@ -421,8 +453,10 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
   — environments under conda's management, named `femkit` and
   `femkit-<name>`, their prefix the one conda names so; the recipe decides
-  what goes in, the person's settings set aside or refused; one clean-start
-  door for every call, run scripts and femkit itself included; amends 0016.
+  what goes in, the person's settings set aside or refused — pip's and npm's
+  too — and a recipe change rebuilds; one clean-start
+  door for every call, run scripts included, femkit's own process isolated
+  and keeping the shell but library injection; amends 0016.
 - [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
   — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
   only the projects root and the `femkit` link outside it; a test, a check
@@ -453,7 +487,8 @@ Moving or merging a document is a review, not a file move:
   rename`; `project remove`, to the trash, never deleted, and `project
   restore`; a project folder's actions from one declared table; copy from a
   card; `project archive`, a stored zip, its size and what cannot travel
-  shown first, written then copied or downloaded through a one-time address;
+  shown first, made as it is read — streamed into the command line's `--to`
+  or downloaded through a one-time address, never written into femkit's home;
   `project upload`, one file into a folder the person picks, a file replaced
   only on their confirmation; widens 0015.
 

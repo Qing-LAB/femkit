@@ -1,0 +1,12 @@
+/* Input: one height, border and ground for every input; its border in the accent while it has the focus. */
+.input {
+  min-height: var(--size-control); padding: 0 var(--space-3); min-width: 0;
+  font: inherit; font-size: var(--type-size-sm); color: var(--color-text);
+  background: var(--color-surface); border: var(--size-hairline) solid var(--color-line-strong); border-radius: var(--size-radius-sm);
+  transition: border-color var(--motion-quick) var(--motion-ease-standard), outline-color var(--motion-quick) var(--motion-ease-standard);
+}
+.input--long { padding: var(--space-2) var(--space-3); min-height: var(--space-20); resize: vertical; }
+.input:hover { border-color: var(--color-wire); }
+.input:focus { border-color: var(--color-accent); }
+.input:disabled { background: var(--color-surface-sunken); color: var(--color-text-faint); }
+.input--mono { font-family: var(--type-mono); }

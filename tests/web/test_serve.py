@@ -42,21 +42,22 @@ def free_port() -> int:
 
 @pytest.fixture
 def server():
-    """A started server on a free port, stopped (or its processes ended) after the test."""
+    """A started server on a free port; the web tier's finalizer stops it after the test, whatever
+    state the test left it in (testing.md § 2.2)."""
     port = free_port()
     outcome = apply("serve.start", port=port, tcp=True)
     assert outcome.ok(), outcome.text()
-    yield port
-    ended(str(port))
+    return port
 
 
-def ended(name: str) -> None:
-    """Every process of the server ``name`` ended, whatever state the test left it in."""
-    p = protocol.read_pidfile(protocol.pidfile(name))
-    if p is not None:
-        for who in (p.child, p.supervisor):
-            if who is not None:
-                end(who, grace=2)
+@pytest.fixture
+def short_home(tmp_path_factory, monkeypatch) -> Path:
+    """femkit's home at a path short enough for its socket (web.md § 4): a folder of the worker's
+    own, given as the test's home — where the finalizer finds a server the test left (testing.md
+    § 2.2)."""
+    home = tmp_path_factory.mktemp("fk")
+    monkeypatch.setenv("FEMKIT_HOME", str(home))
+    return home
 
 
 # ------------------------------------------------------------------ the state machine
@@ -197,12 +198,11 @@ def test_a_port_stated_beside_the_socket_is_refused_not_dropped(verb):
         (apply if verb == "serve.stop" else run)(verb, socket=True, port=9000)
 
 
-def test_a_plan_to_start_makes_nothing_not_even_the_runtime_folder(tmp_path, monkeypatch):
+def test_a_plan_to_start_makes_nothing_not_even_the_runtime_folder():
     """Fails if planning `serve start` — `--dry-run` — makes the runtime folder: looking
     writes nothing (api.md § 3)."""
-    monkeypatch.setenv(dirs.VARIABLES["runtime"], str(tmp_path / "not-yet" / "run"))
     planned("serve.start", port=free_port(), tcp=True)
-    assert not (tmp_path / "not-yet").exists()
+    assert not dirs.folders()["run"].exists()
 
 
 def test_start_refuses_its_plan_when_the_web_environment_changed_since(web_environment):
@@ -211,11 +211,8 @@ def test_start_refuses_its_plan_when_the_web_environment_changed_since(web_envir
     port = free_port()
     op, plan, c = planned("serve.start", port=port, tcp=True)
     (web_environment.prefix / ".femkit" / "manifest.json").unlink()        # another shell, meanwhile
-    try:
-        with refused(PlanStale, "basis-changed"):
-            op.apply(plan, c)
-    finally:
-        ended(str(port))
+    with refused(PlanStale, "basis-changed"):
+        op.apply(plan, c)
 
 
 def test_the_supervisor_runs_as_the_plan_showed_it():
@@ -223,15 +220,12 @@ def test_the_supervisor_runs_as_the_plan_showed_it():
     apply — beyond the descriptors only the apply knows (api.md § 3)."""
     port = free_port()
     outcome = apply("serve.start", port=port, tcp=True)
-    try:
-        shown = next(s for s in outcome.plan.steps if s.id == "supervise").argv
-        p = protocol.read_pidfile(protocol.pidfile(str(port)))
-        ran = [a.decode() for a in Path(f"/proc/{p.supervisor.pid}/cmdline").read_bytes().split(b"\0")[:-1]]
-        differ = {a: b for a, b in zip(shown, ran) if a != b}
-        assert len(ran) == len(shown) and set(differ) == {"<socket>", "<lock>", "<env-web>", "<control>"}
-        assert all(b.isdigit() for b in differ.values())
-    finally:
-        ended(str(port))
+    shown = next(s for s in outcome.plan.steps if s.id == "detach").argv
+    p = protocol.read_pidfile(protocol.pidfile(str(port)))
+    ran = [a.decode() for a in Path(f"/proc/{p.supervisor.pid}/cmdline").read_bytes().split(b"\0")[:-1]]
+    differ = {a: b for a, b in zip(shown, ran) if a != b}
+    assert len(ran) == len(shown) and set(differ) == {"<socket>", "<lock>", "<env-web>", "<control>"}
+    assert all(b.isdigit() for b in differ.values())
 
 
 def test_stop_holds_a_stale_servers_lock_while_it_cleans(server):
@@ -260,12 +254,9 @@ def test_a_token_file_an_ended_server_left_does_not_stop_the_next_start():
     left = protocol.token_file(str(port))
     left.parent.mkdir(parents=True, exist_ok=True)
     left.write_text("an ended server's token")
-    try:
-        started = apply("serve.start", port=port, tcp=True)
-        assert started.ok(), started.text()
-        assert left.read_text() != "an ended server's token"
-    finally:
-        ended(str(port))
+    started = apply("serve.start", port=port, tcp=True)
+    assert started.ok(), started.text()
+    assert left.read_text() != "an ended server's token"
 
 
 def test_an_address_held_by_another_program_is_refused_before_anything_detaches():
@@ -323,7 +314,7 @@ def test_stop_is_refused_while_the_child_holds_an_operation_lock_unless_forced(s
         assert "env-demo" in str(caught.value)                       # the lock it holds, named
         op, ctx = registry.operations()["serve.stop"], Context.from_process()
         Pidfile(supervisor=p.supervisor, child=p.child, host=p.host, listen=p.listen, foreground=p.foreground).write()
-        planned = op.plan(op.request_from({"port": server}), ctx)  # planned while the child held nothing
+        planned = op.plan(op.request_from({"port": server}, ctx), ctx)  # planned while the child held nothing
         Pidfile(supervisor=p.supervisor, child=identify(os.getpid()), host=p.host, listen=p.listen, foreground=p.foreground).write()
         with refused(Refused, "operation-running", str(server)):     # and checked again when applying
             op.apply(planned, ctx)
@@ -331,6 +322,50 @@ def test_stop_is_refused_while_the_child_holds_an_operation_lock_unless_forced(s
     finally:
         os.close(fd)
     assert not p.supervisor.alive()
+
+
+#: A stand-in supervisor: it holds the server's lock alone, as a supervisor does, until it is asked to
+#: stop; then it frees the lock and ends a moment later — the order of any process's end, where the
+#: kernel frees its locks before the process has ended, drawn out here so a stop that looks at the lock
+#: alone returns while it still runs.
+STAND_IN = """
+import fcntl, os, signal, sys, time
+from femkit.core import locks
+def stopped(signum, frame):
+    fcntl.flock(locks.held_fd(sys.argv[1]), fcntl.LOCK_UN)
+    time.sleep(float(sys.argv[2]))
+    os._exit(0)
+signal.signal(signal.SIGTERM, stopped)
+with locks.subject_lock(sys.argv[1]):
+    print("held", flush=True)
+    sys.stdin.read()
+"""
+#: How long the stand-in lives on after freeing its lock: many times the stop's look at it.
+LINGER = 1.0
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_stop_returns_once_the_supervisor_has_ended_not_once_its_lock_is_free(force):
+    """Fails if `stop`, forced or not, returns while the supervisor still runs — its lock free, the
+    process not ended yet (web.md § 4: "forced or not, returns once the supervisor has ended and its
+    lock is free")."""
+    import subprocess
+    import sys
+    from femkit.server import supervisor
+    listen = Listen(port=free_port())
+    stand_in = subprocess.Popen([sys.executable, "-c", STAND_IN, protocol.subject(listen.name), str(LINGER)],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert stand_in.stdout.readline().strip() == "held"
+        who = identify(stand_in.pid)
+        Pidfile(supervisor=who, child=None, host=dirs.host(), listen=listen, foreground=False).write()
+        assert machine(ctx()).observe(facts(listen.name)) == "running"
+        assert apply("serve.stop", port=listen.port, force=force).ok()
+        assert not who.alive()
+    finally:
+        stand_in.kill()
+        stand_in.wait()
+        supervisor.remove_files(listen)
 
 
 def test_status_tells_up_from_answering(server):
@@ -435,7 +470,7 @@ def test_a_rotated_archive_is_renamed_one_place_up_never_copied(tmp_path):
 @pytest.fixture
 def client():
     from femkit.web.app import create_app
-    app = create_app("the-token", Listen(port=8000))
+    app = create_app("the-token", Listen(port=8000), operations=registry.operations(), checkout=dirs.checkout())
     return app.test_client()
 
 
@@ -484,7 +519,8 @@ def test_an_apply_without_its_request_is_refused_never_applied_as_the_default():
     unasked (web.md § 1, § 5)."""
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=1)
-    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op}).test_client()
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
     headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
     digest = client.post("/api/demo/multi/plan", headers=headers, data="{}").get_json()["digest"]
     for body in ({"digest": digest}, {"request": [], "digest": digest}):
@@ -502,8 +538,44 @@ def test_the_page_declaration_is_served_in_its_own_order(client):
     from femkit import page
     answer = client.get("/api/page", headers=AUTH)
     assert answer.status_code == 200
-    declared = page.load(registry.offered(registry.operations(), "page"))
+    declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
     assert list(json.loads(answer.get_data(as_text=True))["groups"]) == list(declared.groups)   # keys as written
+
+
+def test_the_server_answers_with_its_declaration_the_digest_the_bundle_built_from_it_carries(client):
+    """Fails if a server that serves the declaration and schemas a bundle was built from answers another
+    digest than that bundle carries — the page would say the server is older than it, and draw nothing,
+    with nothing changed — the web environment's own Python writing the page's schemas otherwise than
+    the control environment's `schema docs` wrote them among the ways it could (web.md § 9.1: "the
+    server answers its own with the declaration (`GET /api/page`); where the two differ, the page …
+    says … that the server is older than the page"). Its answer stands in the page's `ETag`."""
+    from femkit import reference
+    answer = client.get("/api/page", headers=AUTH)
+    carried = json.loads(reference.bundle_file().read_text(encoding="utf-8"))["digest"]
+    assert answer.headers["ETag"] == f'"{carried}"'
+
+
+@pytest.mark.parametrize("on_socket", [False, True], ids=["port", "socket"])
+def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_server(on_socket):
+    """Fails if the line a page newer than its server shows, to copy, names another server than the
+    one that served the page — a bare `serve restart` names the server on port 8000, so a person
+    whose page came from another port or the socket would restart another server, or none (web.md
+    § 9.1: "`serve restart` naming the server that served the page — its port, or its socket — so
+    it never restarts another"). The line is read from the answer by the header the bundle names, as
+    the page reads it, and typed through the command line, whose plan for the server it names — this
+    one, stopped here — refuses about that server."""
+    from click.testing import CliRunner
+    from femkit import reference
+    from femkit.cli import build
+    from femkit.web.app import create_app
+    listen = Listen.unix() if on_socket else Listen(port=free_port())      # never the default port, 8000
+    header = json.loads(reference.bundle_file().read_text(encoding="utf-8"))["older"]["header"]
+    answer = create_app("t", listen, operations=registry.operations(), checkout=dirs.checkout()).test_client().get(
+        "/api/page", headers={"Authorization": "Bearer t", "Host": f"127.0.0.1:{listen.port or 8000}"})
+    line = answer.headers.get(header)
+    assert line, f"the server answers no line that restarts it in {header}"
+    typed = CliRunner().invoke(build(), [*line.split()[1:], "--dry-run", "--json"])
+    assert json.loads(typed.stdout)["subject"] == listen.name, typed.output
 
 
 def test_the_operations_carry_the_names_a_field_of_declared_values_holds_now(client):
@@ -529,13 +601,16 @@ def test_the_health_route_proves_the_server_without_the_token(client):
 
 def test_apply_answers_with_the_run_address_first_and_refuses_a_stale_digest(client):
     """Fails if an apply does not tell the page its operation directory before the outcome,
-    or applies a plan other than the one the person saw (web.md § 1)."""
+    or applies a plan other than the one the person saw, or refuses that without offering the same
+    request planned again (web.md § 1; api.md § 3, step 3: "refuses with `PlanStale`, offering the
+    same request planned again")."""
     headers = {**AUTH, "Content-Type": "application/json"}
-    request = {"key": "launch.mpi", "value": '["mpirun", "-np", "{ranks}"]'}   # written in the test's own config
+    request = {"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}   # written in the test's own config
     plan = client.post("/api/config/set/plan", headers=headers, data=json.dumps(request)).get_json()
     stale = client.post("/api/config/set/apply", headers=headers,
                         data=json.dumps({"request": request, "digest": "0" * 64}))
     assert stale.status_code == 409 and (stale.get_json()["refused"], stale.get_json()["code"]) == ("PlanStale", "plan-differs")
+    assert [(a["call"]["operation"], a["call"]["request"]) for a in stale.get_json()["next"]] == [("config.set", request)]
     lines = client.post("/api/config/set/apply", headers=headers,
                         data=json.dumps({"request": request, "digest": plan["digest"]})).get_data(as_text=True).splitlines()
     first, last = json.loads(lines[0]), json.loads(lines[-1])
@@ -551,7 +626,7 @@ def test_the_event_stream_gives_the_logs_fold_each_time_it_changes_ending_with_t
     § 1)."""
     from femkit.core.eventlog import LogState
     headers = {**AUTH, "Content-Type": "application/json"}
-    request = {"key": "launch.mpi", "value": '["mpirun", "-np", "{ranks}"]'}
+    request = {"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}
     plan = client.post("/api/config/set/plan", headers=headers, data=json.dumps(request)).get_json()
     first = json.loads(client.post("/api/config/set/apply", headers=headers, data=json.dumps(
         {"request": request, "digest": plan["digest"]})).get_data(as_text=True).splitlines()[0])
@@ -657,8 +732,8 @@ def fake_operation(runs: int, step_log: bool = False):
                 run_steps(plan.model_copy(update={"subjects": (f"demo-{i}",)}), ctx, observer, do)
             return _Done(plan=plan, status="done")
 
-    return Operation(Verb("demo.multi", _NoInputs, on_machine=False, effect="changes"), _Done, "a test operation",
-                     Impl()), release
+    return Operation(Verb("demo.multi", _NoInputs, on_machine=False, effect="changes", manual=None), _Done,
+                     "a test operation", Impl()), release
 
 
 def test_an_apply_over_several_runs_reports_each_and_ends():
@@ -666,13 +741,52 @@ def test_an_apply_over_several_runs_reports_each_and_ends():
     environments would hang holding its locks (web.md § 1)."""
     from femkit.web.app import create_app
     op, _ = fake_operation(runs=3)
-    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op}).test_client()
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
     headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
     digest = client.post("/api/demo/multi/plan", headers=headers, data="{}").get_json()["digest"]
     lines = [json.loads(l) for l in client.post("/api/demo/multi/apply", headers=headers,
              data=json.dumps({"request": {}, "digest": digest})).get_data(as_text=True).splitlines()]
     assert [l["operation"].split("/")[0] for l in lines[:-1]] == ["demo-0", "demo-1", "demo-2"]
     assert lines[-1]["ok"] is True
+
+
+def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_their_headings():
+    """Fails if a run's start line does not carry the steps that run runs as its own plan states them
+    — by the IDs its event log names, which differ from the whole plan's where an operation runs each
+    subject apart, as `env install` does — each with the heading it stands under, so the page's
+    progress could say neither what a step does nor whose it is (web.md § 1; api.md § 3)."""
+    from femkit.core.eventlog import fold
+    from femkit.core.operations import Operation, Plan, Step, run_steps
+    from femkit.web.app import create_app
+    subjects = ("one", "two")
+
+    class Impl:
+        def plan(self, req, ctx):
+            return Plan(operation="demo.headed", request={}, steps=tuple(
+                Step(id=f"{s}/{i}", describe=f"do {i}", under=f"{s}: make it") for s in subjects for i in "ab"))
+
+        def apply(self, plan, ctx, observer):   # each subject's steps as their own run, by their own IDs
+            for s in subjects:
+                mine = tuple(x.model_copy(update={"id": x.id.split("/", 1)[1]}) for x in plan.steps
+                             if x.id.startswith(f"{s}/"))
+                run_steps(plan.model_copy(update={"subjects": (f"demo-{s}",), "steps": mine}), ctx, observer,
+                          lambda step, where: ("done", None))
+            return _Done(plan=plan, status="done")
+
+    op = Operation(Verb("demo.headed", _NoInputs, on_machine=False, effect="changes", manual=None), _Done,
+                   "a test operation", Impl())
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
+    headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
+    digest = client.post("/api/demo/headed/plan", headers=headers, data="{}").get_json()["digest"]
+    *started, ended = [json.loads(l) for l in client.post("/api/demo/headed/apply", headers=headers,
+                       data=json.dumps({"request": {}, "digest": digest})).get_data(as_text=True).splitlines()]
+    assert ended["ok"] is True and len(started) == len(subjects)
+    for subject, line in zip(subjects, started):
+        events = fold(EventLog.of(OperationAddress.parse(*line["operation"].split("/")).folder()).events())
+        assert [s["id"] for s in line["steps"]] == [s.id for s in events.steps] == ["a", "b"]
+        assert [(s["describe"], s["under"]) for s in line["steps"]] == [(f"do {i}", f"{subject}: make it") for i in "ab"]
 
 
 @pytest.mark.parametrize("route", ["/api/demo/broken", "/api/demo/broken/plan"], ids=["a run", "a plan"])
@@ -688,9 +802,11 @@ def test_a_defect_anywhere_in_a_route_is_answered_in_json_with_no_trace(route):
         def run(self, req, ctx): return Result()
 
     changes = route.endswith("/plan")
-    op = Operation(Verb("demo.broken", _BrokenRequest, on_machine=False, effect="changes" if changes else "reads"),
+    op = Operation(Verb("demo.broken", _BrokenRequest, on_machine=False, effect="changes" if changes else "reads",
+                        manual=None),
                    Result, "a test operation", Impl())
-    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op}).test_client()
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
     answer = client.post(route, headers={"Authorization": "Bearer t", "Host": "127.0.0.1:8000",
                                          "Content-Type": "application/json"}, data="{}")
     assert answer.status_code == 500 and answer.is_json and answer.get_json()["defect"] == "RuntimeError"
@@ -704,9 +820,11 @@ def test_a_running_steps_log_is_found_while_it_runs():
     from femkit.core.operations import Context as Ctx
     from femkit.web.app import create_app
     op, release = fake_operation(runs=1, step_log=True)
-    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op}).test_client()
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
     auth = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000"}
-    plan = op.plan(op.request_from({}), Ctx.from_process())
+    c = Ctx.from_process()
+    plan = op.plan(op.request_from({}, c), c)
     worker = _t.Thread(target=op.apply, args=(plan, Ctx.from_process()))
     worker.start()
     try:
@@ -764,40 +882,43 @@ def test_an_event_stream_past_the_cap_is_refused_busy_naming_its_route(client):
             r.close()
 
 
-def test_a_server_whose_stream_cap_is_not_below_its_threads_does_not_start(monkeypatch):
+def test_a_server_whose_stream_cap_is_not_below_its_threads_does_not_start():
     """Fails if the server starts while its cap on event streams is not below its thread pool's
-    size: open streams could then hold every thread, and no request would be answered (web.md § 5)."""
+    size, its configuration's: open streams could then hold every thread, and no request would be
+    answered (web.md § 5; testing.md § 2.1: a thread count "from the server's configuration")."""
     from femkit.web import serving
     from femkit.web.app import STREAMS, create_app
-    monkeypatch.setattr(serving, "THREADS", STREAMS)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         port = listener.getsockname()[1]
         with pytest.raises(RuntimeError):
-            serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port)), listener.fileno())
+            serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port), operations=registry.operations(),
+                                                                checkout=dirs.checkout()),
+                                  listener.fileno(), threads=STREAMS, read_timeout=serving.READ_TIMEOUT)
 
 
-def in_process_server(monkeypatch, timeout: float):
-    """A BoundedServer on a free port in this process, with a short read limit."""
+def in_process_server(timeout: float):
+    """A BoundedServer on a free port in this process, configured with a short read limit."""
     import threading as _t
     from femkit.web import serving
     from femkit.web.app import create_app
-    monkeypatch.setattr(serving, "READ_TIMEOUT", timeout)
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen(8)
     port = listener.getsockname()[1]
-    server = serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port)), listener.fileno())
+    server = serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port), operations=registry.operations(),
+                                                                 checkout=dirs.checkout()),
+                                   listener.fileno(), threads=serving.THREADS, read_timeout=timeout)
     _t.Thread(target=server.serve_forever, daemon=True).start()
     return server, port
 
 
-def test_a_request_is_read_in_bounded_time_and_a_malformed_one_answered(monkeypatch):
+def test_a_request_is_read_in_bounded_time_and_a_malformed_one_answered():
     """Fails if a client sending its headers a byte at a time holds a thread past the read
     limit, if a malformed request gets no answer, or a response names the server's versions
     (web.md § 4, § 5)."""
-    server, port = in_process_server(monkeypatch, timeout=1.0)
+    server, port = in_process_server(timeout=1.0)
     try:
         with socket.create_connection(("127.0.0.1", port)) as slow:
             began = time.monotonic()
@@ -841,45 +962,44 @@ def test_a_runtime_folder_others_could_replace_is_refused(tmp_path):
     assert stat.S_IMODE(private_dir(tmp_path / "closed" / "run").stat().st_mode) == 0o700
 
 
-def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused(monkeypatch):
+def test_a_socket_path_too_long_is_refused_offering_femkits_home_at_a_shorter_path(tmp_path, monkeypatch):
+    """Fails if `serve start` on a socket whose path, under femkit's home, is longer than a Unix
+    socket's takes it — binding it would fail, or cut it — or offers anything but the step that
+    shortens it: femkit's home at a shorter path, every folder deriving from it (web.md § 4)."""
+    monkeypatch.setenv("FEMKIT_HOME", str(tmp_path / ("a-long-folder-name-" * 6)))
+    with refused(UsageError, "socket-path-too-long", str(protocol.socket_path())) as caught:
+        planned("serve.start", socket=True)
+    (step,) = caught.value.next
+    assert step.command == "export FEMKIT_HOME=PATH" and step.fills
+
+
+def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused(short_home):
     """Fails if a socket file no server answers on blocks every later `start`, or one another
     program answers on is taken over (web.md § 4)."""
-    import shutil
-    import tempfile
-    from femkit.core import dirs
-    short = Path(tempfile.mkdtemp(prefix="fk", dir="/tmp"))  # a socket's path has a length limit
-    monkeypatch.setenv(dirs.VARIABLES["runtime"], str(short))
     path = protocol.socket_path()
-    try:
-        with socket.socket(socket.AF_UNIX) as left:
-            left.bind(str(path))                                 # closed: the file stays, nothing answers
-        started = apply("serve.start", socket=True)
-        assert started.ok(), started.text()
-        assert apply("serve.stop", socket=True).ok()
-        path.unlink(missing_ok=True)
-        with socket.socket(socket.AF_UNIX) as live:
-            live.bind(str(path))
-            live.listen(1)
-            with refused(Refused, "address-held", str(path)):
-                apply("serve.start", socket=True)
-        assert not protocol.pidfile(protocol.SOCKET_NAME).exists()
-    finally:
-        ended(protocol.SOCKET_NAME)
-        shutil.rmtree(short)
+    path.parent.mkdir(parents=True, mode=0o700)                # the runtime folder a server before made
+    with socket.socket(socket.AF_UNIX) as left:
+        left.bind(str(path))                                     # closed: the file stays, nothing answers
+    started = apply("serve.start", socket=True)
+    assert started.ok(), started.text()
+    assert apply("serve.stop", socket=True).ok()
+    path.unlink(missing_ok=True)
+    with socket.socket(socket.AF_UNIX) as live:
+        live.bind(str(path))
+        live.listen(1)
+        with refused(Refused, "address-held", str(path)):
+            apply("serve.start", socket=True)
+    assert not protocol.pidfile(protocol.SOCKET_NAME).exists()
 
 
-def test_foreground_on_a_socket_offers_its_forwarding_line_as_an_action(monkeypatch, tmp_path):
+def test_foreground_on_a_socket_offers_its_forwarding_line_as_an_action(short_home, tmp_path):
     """Fails if `serve foreground` on a Unix socket shows the line to run on the person's own
     machine as a text of its own rather than as an action of the report `start` ends with: an
     action is how every surface shows a command to run, so the command line writes it as a
     `next --` block (web.md §§ 7.2, 7.6; api.md § 4.4)."""
-    import shutil
     import subprocess
     import sys
-    import tempfile
     from femkit.server.operations import forwarding
-    short = Path(tempfile.mkdtemp(prefix="fk", dir="/tmp"))  # a socket's path has a length limit
-    monkeypatch.setenv(dirs.VARIABLES["runtime"], str(short))
     action = str(view.shell(forwarding(Listen.unix())))
     said = tmp_path / "said"
     with open(said, "w") as progress:                         # the person's terminal, as a file read while it runs
@@ -889,12 +1009,90 @@ def test_foreground_on_a_socket_offers_its_forwarding_line_as_an_action(monkeypa
         assert wait_until(lambda: action in said.read_text(), timeout=30), said.read_text()
         assert apply("serve.stop", socket=True).ok()                     # from another terminal
         assert terminal.wait(timeout=30) == 0
-    finally:
+    finally:                                                  # the terminal's own process: its server the finalizer's
         if terminal.poll() is None:
             terminal.kill()
             terminal.wait()
-        ended(protocol.SOCKET_NAME)
-        shutil.rmtree(short)
     lines = [line.strip() for line in said.read_text().splitlines()]
     assert action in lines, said.read_text()                            # the action's command, on its own line
     assert lines[lines.index(action) - 1].startswith("next -- ")        # under the block that offers it
+
+
+# ------------------------------------------------------------------ an upload in, a file out (web.md §§ 1, 5)
+
+def _a_project(tmp_path) -> None:
+    """A project `first` under a projects root of the test's own, and uploads up to 1 MB taken."""
+    from tests import kit
+    kit.set_root(tmp_path / "projects")
+    apply("config.set", key="web.upload_max_mb", value=["1"])
+    apply("project.new", name="first", source="laplace_square")
+
+
+def test_an_uploads_apply_takes_the_file_as_its_body_its_request_and_digest_in_the_query(client, tmp_path):
+    """Fails if an upload's apply does not take the file itself, streamed as its body under its own
+    type, its request and digest in the query, and write it into the folder its plan names; or takes
+    a body larger than `web.upload_max_mb`, which is refused 413 before any handler (web.md § 1:
+    "for an operation whose request declares an `upload`, the apply's body is the file itself";
+    § 5: "uploads at their own limit")."""
+    from urllib.parse import urlencode
+    _a_project(tmp_path)
+    data = b"my notes\n"
+    request = {"project": "first", "folder": "custom",
+               "file": {"name": "notes.txt", "size": len(data), "sha256": persist_digest(data)}}
+    plan = client.post("/api/project/upload/plan", headers=JSON, data=json.dumps(request)).get_json()
+    assert "digest" in plan, plan
+    query = urlencode({"request": json.dumps(request), "digest": plan["digest"]})
+    answer = client.post(f"/api/project/upload/apply?{query}", headers={**AUTH, "Content-Type": "text/plain"},
+                         data=data)
+    lines = [json.loads(line) for line in answer.get_data(as_text=True).splitlines()]
+    assert answer.status_code == 200 and lines[0]["operation"].startswith("project-first/") and lines[-1]["ok"], lines
+    assert (tmp_path / "projects" / "first" / "custom" / "notes.txt").read_bytes() == data
+    big = client.post(f"/api/project/upload/apply?{query}", headers={**AUTH, "Content-Type": "text/plain"},
+                      data=b"x" * 1_000_001)
+    assert big.status_code == 413 and big.get_json()["code"] == "size"
+
+
+def test_a_project_moved_to_the_trash_from_the_page_is_moved_by_the_plan_the_page_showed(client, tmp_path):
+    """Fails if `project remove`, planned through the plan route and applied with the digest of the
+    plan the page showed, is refused as changed since — its plan holding the moment its trash entry
+    is named by, so the apply's own plan, made again, never matches — or is not moved to the trash
+    entry its outcome names (web.md § 1: the apply "re-plans, refuses with `PlanStale` unless the new
+    plan's digest equals the one the person saw"; api.md § 3: "A plan holds nothing that differs
+    between two plans of an unchanged world")."""
+    _a_project(tmp_path)
+    request = {"project": "first"}
+    plan = client.post("/api/project/remove/plan", headers=JSON, data=json.dumps(request)).get_json()
+    answer = client.post("/api/project/remove/apply", headers=JSON,
+                         data=json.dumps({"request": request, "digest": plan["digest"]}))
+    assert answer.status_code == 200, answer.get_data(as_text=True)
+    last = json.loads(answer.get_data(as_text=True).splitlines()[-1])
+    assert last["ok"], last
+    assert not (tmp_path / "projects" / "first").exists()
+    assert (tmp_path / "projects" / ".trash" / last["outcome"]["to"] / "project.toml").is_file()
+
+
+def test_a_file_outcome_is_downloaded_once_through_its_one_time_address(client, tmp_path):
+    """Fails if an apply whose outcome is a file does not carry a one-time download address, the
+    address does not stream the zip, made as it is read, with its exact length without the session's
+    token, writes it into femkit's home, or answers a second time (web.md § 1: `GET
+    /api/download/<one-time token>`)."""
+    import io
+    import zipfile
+    _a_project(tmp_path)
+    request = {"project": "first"}
+    plan = client.post("/api/project/archive/plan", headers=JSON, data=json.dumps(request)).get_json()
+    lines = client.post("/api/project/archive/apply", headers=JSON,
+                        data=json.dumps({"request": request, "digest": plan["digest"]})).get_data(as_text=True)
+    outcome = json.loads(lines.splitlines()[-1])["outcome"]
+    assert outcome["address"].startswith("/api/download/")
+    got = client.get(outcome["address"], headers={"Host": AUTH["Host"]})
+    assert got.status_code == 200 and int(got.headers["Content-Length"]) == outcome["size"] == len(got.data)
+    assert zipfile.ZipFile(io.BytesIO(got.data)).read("first/project.toml") == \
+        (tmp_path / "projects" / "first" / "project.toml").read_bytes()
+    assert not [p for p in dirs.home().rglob("*") if p.suffix == ".zip"]       # written nowhere on the server
+    assert client.get(outcome["address"], headers={"Host": AUTH["Host"]}).status_code == 404
+
+
+def persist_digest(data: bytes) -> str:
+    from femkit.core import persist
+    return persist.digest(data)

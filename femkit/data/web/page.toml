@@ -1,40 +1,51 @@
 # The web page's own structure (web.md § 8.1): what the page shows and in what order — each
-# workspace's document and the panels beside it — the context it works in, the registry's groups of
-# operations as the page bands them, the icon of each kind of node, each block word's color, each
-# severity's look, the themes, the page's own controls and sentences, the keys it answers. The page
-# draws all of it from here and keeps no list of its own; `schema check` loads it. Each colour it
-# names is a token of the theme, theme.toml.
-schema = 6
+# workspace's document and the panels beside it — the context it works in, the icon of each kind of
+# node, each block word's color, each severity's look, the schemes, the page's own controls and
+# sentences, the keys it answers. The page draws all of it from here and keeps no list of its own,
+# the groups of operations served beside it from their one table, groups.toml; `schema check` loads
+# it. Each colour it names is a token of the theme, theme.toml.
+schema = 9
 # How many notices the stack shows at once: the newest.
 notices = 4
 # The colours a box's tag takes on the blocks it holds — a case, the stages several cases share, a
 # grouping folder — one for each box in the graph's order, in turn (web.md § 7.6).
 tags = ["tag-1", "tag-2", "tag-3", "tag-4", "tag-5", "tag-6"]
+# What a page newer than its server shows as its next step, a line to copy (web.md § 9.1): the
+# server restarted, on the femkit it now runs from — each server answering it naming its own port or
+# socket.
+restart = "serve.restart"
 
 [app]
 name = "femkit"
-tagline = "Finite-element results you can inspect and reproduce, from physical intent to the fields, on a workstation or a cluster."
+tagline = "Finite-element results you can inspect and reproduce, on a workstation or a cluster."
 mark = "mark.svg"
 
 [[workspaces]]
 key = "project"
 title = "Project"
 icon = "workflow"
-tagline = "The project as a graph: its parts, what each names, and what is wrong, in the chain's order."
-help = "Select a node to read its text and its findings; the next step stays in view until every part checks."
+tagline = "Your project as a flowchart: its parts, wired by what each names."
+help = "Select a card to read and edit its file and see its findings."
 document = "project.graph"
 context = ["project"]
-empty = "Open a project to see its parts — choose one, or make a new one from a template."
+empty = "Open a project, or start a new one from a template."
 first = "project.new"
 # the families of node its graph draws: an address of one opens here
 families = ["part", "object"]
 
-# Under the hero, before a project is chosen: the projects as cards, each with its studies, and a new
-# project started from each template its `source` names.
+# Under the hero, before a project is chosen: the projects as cards, each with its studies and its
+# actions, and a new project started from each template its `source` names.
 [workspaces.landing]
 cards = "project"
 detail = "studies"
 starts = "source"
+# each project's actions, its row's own, drawn on its card: copy, rename, download, upload, remove
+actions = "actions"
+
+# the word a project's card shows beside its name: a demo, and its state
+[workspaces.landing.tag]
+key = "demo"
+says = "demo · {value}"
 
 # Each panel beside the workspace's document: a read-only operation's document and the context it
 # needs; the progress of the running operation is the page's own, no operation's, and so is the
@@ -42,13 +53,13 @@ starts = "source"
 [[workspaces.panels]]
 key = "parts"
 title = "Parts"
-help = "The project's parts by section, its definitions and materials first, each with its state and its findings; press one to find its card."
+help = "Every part by section, with its state and findings; press one to find its card."
 shows = "parts"
 
 [[workspaces.panels]]
 key = "issues"
 title = "Findings"
-help = "What project check finds wrong, each leading to its node; the first is the next step."
+help = "What project check finds wrong; press one to go to its card."
 document = "project.check"
 # its findings alone: each part's state is the graph's
 shows = "issues"
@@ -57,52 +68,55 @@ context = ["project"]
 [[workspaces.panels]]
 key = "cases"
 title = "Cases"
-help = "Each study's cases, with their axis values, and whether study prep can make them now."
+help = "Each study's cases, with their axis values and whether study prep can make them."
 document = "case.list"
 context = ["project"]
 
 [[workspaces.panels]]
 key = "progress"
 title = "Progress"
-help = "The running operation's steps as they go, and the running step's last lines."
+help = "The running command's steps, and the last lines of the step under way."
 context = []
 
 [[workspaces]]
 key = "runs"
 title = "Runs"
 icon = "list-checks"
-tagline = "A study's workflow in the engine that solves it, for a machine: each case's stages as that engine's plan composes them, their states and their folders."
-help = "Prep the study to write its cases and the jobs that make its stages; select a stage to see its files."
+tagline = "A study's stages in the engine you choose, for a machine: their states and folders."
+help = "Prep the study to make its stages and jobs; select a stage to see its folder and files."
 document = "study.flow"
 families = ["stage"]
 # the engine is study flow's own, required: its stages are that engine's translation of the study,
 # drawn once it is chosen; the machine is its option: unchosen, this machine's (context.target's
 # `unset`)
 context = ["project", "study", "engine"]
-empty = "Open a project, choose a study and the engine that solves it, to see its workflow."
+empty = "Choose a project, a study and an engine to see the study's stages."
 
 [[workspaces]]
 key = "operations"
 title = "Operations"
 icon = "terminal"
-tagline = "Every operation femkit has, as a form."
-help = "What the command line does, the page does here: each operation planned, then applied."
+tagline = "Every femkit command, as a form."
+help = "Fill in a command's form; a change shows its plan before anything is done."
 context = []
-empty = "Choose an operation."
+empty = "Choose a command."
 
 [[context]]
 key = "project"
 label = "project"
-help = "A project under the projects root: its definitions, components, materials, physics, mesh recipes, studies and observables parts."
+help = "The project to work in, from your projects root."
 choices = "project.list"
 rows = "projects"
 value_key = "name"
+# a row whose folder is not there — a demo not placed yet — is offered by no chooser, its card offering
+# its actions alone
+opens = "there"
 depends = []
 
 [[context]]
 key = "study"
 label = "study"
-help = "A study pairs a component with its physics and a mesh recipe; it names no engine, the engine chosen when it is solved; its cases are what runs."
+help = "The study: what to solve, on which component, with which mesh."
 choices = "study.list"
 rows = "studies"
 value_key = "name"
@@ -113,85 +127,21 @@ depends = ["project"]
 [[context]]
 key = "engine"
 label = "engine"
-help = "The engine that solves the study: the stages drawn are its plan's translation of the study. Chosen here, never in the study's file, and switched at any time, among the engines that can solve the study."
+help = "The engine that solves the study; no file names it, so switch it at any time."
 within = "study"
 rows = "engines"
 depends = ["study"]
-empty = "No engine can solve this study: no engine's plan makes the mesh its recipe asks for, at the geometry order of each of its cases. Prepping it with an engine named says what that engine's plan lacks."
+empty = "No engine can make the mesh this study's recipe asks for; study prep --engine NAME says what is missing."
 
 [[context]]
 key = "target"
 label = "machine"
-help = "The machine a study's stages are made for, by the record `job probe` wrote of it: each stage is named by that machine's record."
+help = "The machine the stages are made for, by its record from job probe."
 unset = "this machine"
 choices = "job.machines"
 rows = "rows"
 value_key = "name"
 depends = []
-
-# The registry's groups of operations (web.md §§ 8.1, 10.2), each by its name — `""` femkit's
-# own — with its title, its icon and its accent token: the page bands them apart wherever they
-# are listed, in the order listed here, the person's order of work; each of the registry's groups,
-# and no other.
-[groups.project]
-title = "Projects"
-icon = "folder"
-accent = "group-project"
-
-[groups.material]
-title = "Materials"
-icon = "layers"
-accent = "group-material"
-
-[groups.study]
-title = "Studies"
-icon = "flask-conical"
-accent = "group-study"
-
-[groups.result]
-title = "Results"
-icon = "chart-line"
-accent = "group-result"
-
-[groups.case]
-title = "Cases"
-icon = "list"
-accent = "group-case"
-
-[groups.job]
-title = "Jobs"
-icon = "cpu"
-accent = "group-job"
-
-[groups.env]
-title = "Environments"
-icon = "package"
-accent = "group-env"
-
-[groups.config]
-title = "Settings"
-icon = "settings"
-accent = "group-config"
-
-[groups.serve]
-title = "Server"
-icon = "server"
-accent = "group-serve"
-
-[groups.web]
-title = "Web page"
-icon = "globe"
-accent = "group-web"
-
-[groups.schema]
-title = "Definitions"
-icon = "file-code"
-accent = "group-schema"
-
-[groups.""]
-title = "femkit"
-icon = "stethoscope"
-accent = "group-femkit"
 
 # Each kind's icon, keyed by a node's family and its kind within it (web.md §§ 7.6, 8.1–8.2): each
 # part kind and object type as the project layout names them, each stage kind as `stages.toml`
@@ -260,21 +210,49 @@ label = "note"
 icon = "info"
 color = "info"
 
-# The theme switch (web.md § 10.2): the system's first, the default, then each theme of theme.toml
+# The scheme switch (web.md § 10.2): the system's first, the default, then each scheme of theme.toml
 # by its name there. The choice is remembered in the browser alone.
-[[themes]]
+[[schemes]]
 title = "System"
 icon = "monitor"
 
-[[themes]]
-theme = "light"
+[[schemes]]
+scheme = "light"
 title = "Light"
 icon = "sun"
 
-[[themes]]
-theme = "dark"
+[[schemes]]
+scheme = "dark"
 title = "Dark"
 icon = "moon"
+
+# The way back to the projects list, at the head of the workspace bar (web.md § 2.2; ADR 0031):
+# `Projects > <project> > <workspace>` — the project shown only in a workspace that takes it.
+[breadcrumb]
+first = "Projects"
+help = "Back to the list of your projects."
+separator = "›"
+# the workspace its first two steps lead to: the one whose landing lists the projects
+workspace = "project"
+context = "project"
+
+# what its last step says for a workspace, where not the workspace's title: the person's mockup
+[breadcrumb.titles]
+project = "Parts"
+
+# The person's theme (web.md § 10.3): what the page asks once it holds its token — what the person's
+# theme.toml changes of femkit's, as custom properties it applies after its own; its findings shown as
+# a notice.
+[theme]
+operation = "config.theme"
+sheet = "css"
+
+# A file an outcome names for you to take away — a project's zip (web.md §§ 1, 8.1): the field of the
+# outcome holding the one-time address it is downloaded from, and the one holding the name it is saved
+# under.
+[download]
+address = "address"
+name = "name"
 
 # Each word a step of a run shows — how it ended, or running — with its colour token.
 [outcomes]
@@ -284,9 +262,11 @@ killed = "warning"
 running = "accent"
 
 # The groups a diagram's cards are told apart by at a glance (web.md § 7.6): no card is drawn inside
-# another, and no frame is drawn round any. A card of a part takes its section's colour, shape and
-# icon, each section as the project layout names it; a card of a stage takes its kind's (`[stages]`,
-# below). The shapes are a closed list: rounded, square, round, double, tab, notch.
+# another, and no frame is drawn round any. A card of a part takes its section's colour and shape,
+# each section as the project layout names it; a card of a stage those of the section it is made
+# from (`[stages]`, below); every card its kind's icon (`[kinds]`). A section's own icon stands beside
+# it in the legend and the banner's counts. The shapes are a closed list: rounded, square, round,
+# double, tab, notch.
 [sections.Definitions]
 colour = "section-definitions"
 shape = "tab"
@@ -325,80 +305,119 @@ icon = "gauge"
 listed = "project"
 cards = ["definition"]
 
-# Each stage kind takes the colour and the shape of the section it is made from, and an icon of its
-# own: the geometry the component's, the meshing and the conversion the mesh recipe's, the solve the
-# study's, the read and the observe the results'.
+# Each stage kind, the section it is made from — its cards wearing that section's colour and shape —
+# and what the legend calls it: the geometry the component's, the meshing and the conversion the mesh
+# recipe's, the solve the study's, the read and the observe the results'. Its icon is its kind's.
 [stages.geometry]
-colour = "stage-geometry"
-shape = "square"
-icon = "box"
+section = "Component"
+says = "geometry"
 
 [stages.mesh]
-colour = "stage-mesh"
-shape = "notch"
-icon = "grid-2x2"
+section = "Mesh"
+says = "meshing"
 
 [stages.convert]
-colour = "stage-convert"
-shape = "notch"
-icon = "arrow-left-right"
+section = "Mesh"
+says = "conversion"
 
 [stages.solve]
-colour = "stage-solve"
-shape = "double"
-icon = "calculator"
+section = "Study"
+says = "solve"
 
 [stages.read]
-colour = "stage-read"
-shape = "rounded"
-icon = "scan-line"
+section = "Results"
+says = "the engine's read"
 
 [stages.observe]
-colour = "stage-observe"
-shape = "rounded"
-icon = "eye"
+section = "Results"
+says = "observables"
 
-# What a wire carries, with the colour it and the slots it plugs into are drawn in: each part kind and
-# artifact type, and the object types a wire carries. A wire takes the longest key its type begins
-# with — every place of a group, `group:body` or `group:interface`, takes `group`'s.
+# What a wire carries, with the colour it and the slots it plugs into are drawn in, and what the
+# legend calls it: each part kind and artifact type, and the object types a wire carries. A wire takes
+# the colour of the key its type is, or of the one it is a place of — every place of a group,
+# `group:body` or `group:interface`, takes `group`'s — never of a key it only begins with.
 [wires]
-project = "wire-project"
-material = "wire-material"
-component = "wire-component"
-physics = "wire-physics"
-mesh = "wire-mesh"
-observables = "wire-observables"
-study = "wire-study"
-definition = "wire-definition"
-group = "wire-group"
-"geometry/xao" = "wire-geometry"
-"geometry/brep" = "wire-geometry"
-"geometry/groups" = "wire-geometry"
-"mesh/msh-2.2" = "wire-mesh-file"
-"mesh/regions" = "wire-mesh-file"
-"mesh/elmer" = "wire-mesh-file"
-"mesh/report" = "wire-mesh-file"
-"solve/elmer-vtu" = "wire-solve"
-"solve/status" = "wire-solve"
-"form/nodes" = "wire-form"
-"observe/values" = "wire-observables"
+project = { colour = "wire-project", says = "the project" }
+material = { colour = "wire-material", says = "a material" }
+component = { colour = "wire-component", says = "a component" }
+physics = { colour = "wire-physics", says = "a physics" }
+mesh = { colour = "wire-mesh", says = "a mesh recipe" }
+observables = { colour = "wire-observables", says = "an observables part" }
+study = { colour = "wire-study", says = "a study" }
+definition = { colour = "wire-definition", says = "a definition" }
+group = { colour = "wire-group", says = "a group" }
+"geometry/xao" = { colour = "wire-geometry", says = "a built geometry" }
+"geometry/brep" = { colour = "wire-geometry", says = "a built geometry" }
+"geometry/groups" = { colour = "wire-geometry", says = "a geometry's groups" }
+"mesh/msh-2.2" = { colour = "wire-mesh-file", says = "a mesh" }
+"mesh/regions" = { colour = "wire-mesh-file", says = "a mesh's regions" }
+"mesh/elmer" = { colour = "wire-mesh-file", says = "Elmer's mesh" }
+"mesh/report" = { colour = "wire-mesh-file", says = "a mesh's report" }
+"solve/elmer-vtu" = { colour = "wire-solve", says = "Elmer's solution" }
+"solve/status" = { colour = "wire-solve", says = "a solve's status" }
+"form/nodes" = { colour = "wire-form", says = "values at the nodes" }
+"observe/values" = { colour = "wire-observables", says = "a case's observables" }
 
 # What the page shows before any token (web.md § 5), carried by the bundle itself: no route answers
 # before the token.
 [gate]
 label = "access token"
 icon = "key-round"
-help = "Use this access token, kept in this tab alone."
+help = "Use this token; it is kept in this tab only."
 
 [gate.says]
-token = "This server needs its access token. Open the address `serve start` printed, or paste the token here; it is kept in this tab alone."
-unreachable = "The server does not answer: it may have stopped. `femkit serve status` says whether it runs."
+token = "This server needs its access token: open the address `serve start` printed, or paste the token here."
+unreachable = "The server does not answer. `femkit serve status` says whether it runs."
 unreadable = "The server answered with something the page cannot read."
 
-# Where the server serves the page (web.md § 1).
+# Where the server serves the page and its API (web.md §§ 1, 8.1): the bundle's files, the document
+# viewer, and each route of the API under its path — `{name}` a part a request fills, `{name:path}` one
+# that may hold a `/`. The page, the web adapter and its door read these alone.
 [addresses]
 bundle = "/static/"
 documents = "/docs"
+api = "/api/"
+
+[addresses.routes]
+page = "page"
+operations = "operations"
+run = "{words:path}"
+plan = "{words:path}/plan"
+apply = "{words:path}/apply"
+events = "events/{subject}/{at}"
+tail = "tail/{subject}/{at}/{step:path}"
+docs = "docs"
+doc = "docs/{path:path}"
+download = "download/{token}"
+
+# What the server's door answers a request it refuses (web.md § 5), by what it refuses — who may not
+# ask, a request it cannot take — and what the page's address says while the page is not built.
+# `{name}` is a value the door fills.
+[door]
+not-built = "The web page is not built yet: `femkit web build` builds it."
+token = "this server needs its access token: open the address `serve start` printed, or send Authorization: Bearer <token>"
+host = "this server does not answer to that host name"
+origin = "a write from another origin is refused"
+content-type = "a write carries Content-Type: application/json"
+size = "a request body is at most {limit} KiB"
+upload-size = "an upload is at most {limit} MB ({setting})"
+unread = "the request's body did not arrive whole, or cannot be read"
+body = "the body is one JSON object: the request"
+body-apply = "the body is one JSON object holding the request and its plan's digest"
+body-upload = "an upload's apply carries its request, as JSON, and its digest in its query; its body is the file"
+route = "no such route"
+method = "this route does not take that method"
+changes = "{operation} changes things: POST to {plan}, then {apply}"
+range = "the range asked for is not in the file"
+nonce = "send a nonce of {least} to {most} characters"
+plan-differs = "what this would do changed since you saw its plan: plan it again"
+streams = "at most {count} event streams are open at once"
+
+# What a command's mark says beside it, by what it does (web.md § 7.2, `effect`).
+[effects]
+reads = "only reads"
+changes = "changes something"
+removes = "removes something"
 
 # The document viewer opens on the documents' index.
 [documents]
@@ -419,12 +438,12 @@ files = ["*.py"]
 [controls.documents]
 label = "Documents"
 icon = "book-open"
-help = "femkit's documents — this manual and the contracts — in a tab of their own."
+help = "Open femkit's documents, the manual among them, in a new tab."
 
-[controls.theme]
-label = "Theme"
+[controls.scheme]
+label = "Scheme"
 icon = "palette"
-help = "Light, dark, or as the system is set; remembered in this browser alone."
+help = "Light, dark, or as your system is set; remembered in this browser."
 
 [controls.close]
 label = "Close"
@@ -433,37 +452,37 @@ help = "Close what is open."
 
 [controls.cancel]
 label = "Cancel"
-help = "Leave it, doing nothing."
+help = "Leave without doing anything."
 
 [controls.continue]
 label = "Continue"
 icon = "arrow-right"
-help = "Go on with the values given."
+help = "Go on with these values."
 
 [controls.run]
 label = "Run"
 icon = "play"
-help = "Run it: it only reads, and changes nothing."
+help = "Run it; it changes nothing."
 
 [controls.plan]
 label = "Plan"
 icon = "list-ordered"
-help = "Show what it would do, step by step, before anything is changed."
+help = "Show what it would do, before anything changes."
 
 [controls.apply]
 label = "Apply"
 icon = "check"
-help = "Do what the plan shows, exactly: refused if anything it rests on changed since."
+help = "Do what the plan shows; refused if anything changed since."
 
 [controls.discard]
 label = "Discard"
 icon = "undo-2"
-help = "Leave the plan, doing nothing."
+help = "Drop the plan; nothing changes."
 
 [controls.find]
-label = "Find an operation"
+label = "Find a command"
 icon = "search"
-help = "Narrow the list to the operations whose name or help holds these words."
+help = "Show only the commands whose name or help holds these words."
 
 [controls.fit]
 label = "Fit"
@@ -483,52 +502,52 @@ help = "Draw the diagram smaller."
 [controls.reset-layout]
 label = "Reset layout"
 icon = "layout-grid"
-help = "Put every block back where the layout places it, forgetting where you moved them."
+help = "Put every card back where femkit first placed it."
 
 [controls.legend]
 label = "Legend"
 icon = "map"
-help = "Show what each card's shape, colour and icon, and each wire's colour, stand for."
+help = "Show what each colour, shape and icon means."
 
 [controls.note]
 label = "Note"
 icon = "pencil"
-help = "Your own note on this part, written in its file as `note = \"...\"`: femkit shows it and never writes it."
+help = "Your note, from the note key in its file."
 
 [controls.banner-fold]
 label = "Fold"
 icon = "panel-top-close"
-help = "Fold the project's banner to its name, leaving the canvas free."
+help = "Fold the project's banner to its name."
 
 [controls.banner-open]
 label = "Open"
 icon = "panel-top-open"
-help = "Show the project's banner: its note, what it says of itself, and how many cards each section holds."
+help = "Show the project's banner: its note, its description and its cards per section."
 
 [controls.duplicate]
 label = "Duplicate here"
 icon = "copy-plus"
-help = "Put a copy of this card on the canvas, to bring its wires near what they join: the same file, kept in this page alone."
+help = "Add a copy of this card, to keep its wires short; copies live on this page only."
 
 [controls.remove-copy]
 label = "Remove this copy"
 icon = "copy-minus"
-help = "Take this copy off the canvas: the card and its file stay."
+help = "Take this copy off the canvas; the card and its file stay."
 
 [controls.open]
 label = "Open"
 icon = "chevron-down"
-help = "Unfold it: its slots, what each names, and what is inside it."
+help = "Unfold it to show its slots."
 
 [controls.fold]
 label = "Fold"
 icon = "chevron-up"
-help = "Fold it to its title, its wires reaching it there."
+help = "Fold it to its title."
 
 [controls.details]
 label = "Details"
 icon = "panel-right"
-help = "Show or hide the selected node's text, findings and next steps."
+help = "Show or hide the selected card's file, findings and next steps."
 
 [controls.panels]
 label = "Panels"
@@ -538,7 +557,7 @@ help = "Show or hide the findings, the cases and the progress."
 [controls.copy]
 label = "Copy"
 icon = "copy"
-help = "Copy the line, to paste it into a shell."
+help = "Copy the line to paste into a shell."
 
 [controls.select]
 label = "choose…"
@@ -557,26 +576,26 @@ help = "Take this one out."
 [controls.edit]
 label = "Edit"
 icon = "pencil"
-help = "Edit the text here. Saving shows what the change does before anything is written."
+help = "Edit the file here; saving shows what the change does first."
 
 [controls.reload]
 label = "Reload"
 icon = "refresh-cw"
-help = "Read the file again as it is now, leaving what was typed here."
+help = "Read the file again from disk, dropping what you typed here."
 
 [controls.redraw]
 label = "Reload the page"
 icon = "refresh-cw"
-help = "Read the page again from the server, as it is now; nothing of your files changes."
+help = "Load the page again from the server; your files do not change."
 
 # The page's own sentences (web.md §§ 9.1, 11): what it says of what is no document's.
 [says]
 loading = "Reading…"
-nothing-to-do = "Nothing to do: it changes nothing."
+nothing-to-do = "Nothing to do."
 refused = "Refused"
 defect = "An error femkit did not expect"
 applied = "Done"
-no-request = "It takes no values."
+no-request = "Nothing to fill in."
 running = "Running"
 none-yet = "Nothing yet."
 files = "Text"
@@ -586,28 +605,38 @@ ports = "Ports"
 made-from = "Made from"
 actions = "Next steps"
 optional = "optional"
-preview = "What it would show, once applied — nothing is written yet"
-steps = "Its steps"
+preview = "What it would show once applied; nothing is written yet"
+steps = "Steps"
 outcome = "What it did"
-each = "Each one it is about"
-# the words around a value of the server's: a finding's file and line; a document's section
+each = "Where each is"
+# the words around a value of the server's: a finding's file and line
 line = "{file}, line {line}"
-section = "{document} § {section}"
 none = "—"
 edited = "edited, not saved"
 # a view the page could not draw — after femkit was rebuilt under an open page, or a defect
-cannot-draw = "This view could not be drawn. Reloading the page draws it again from what the server has now."
+cannot-draw = "This view could not be drawn. Reload the page to try again."
+# a document's diagram the drawing library could not draw, its own message after this
+no-drawing = "This diagram could not be drawn."
+# a page newer than the server it talks to: femkit was updated under a server still running (web.md § 9.1)
+server-older = "This page is newer than its server: femkit was updated while the server ran. Restart it, then reload this page."
 
-# the legend of a diagram's wires: drawn solid, or dashed
-wire-checked = "checked"
+# the legend of a diagram's wires: a dashed one
 wire-unchecked = "waits for the built geometry"
 # what each copy of a card says: that it is one of so many on the canvas
 copies = "one of {count}"
+# the words between two values of one line — a kind and its type, a project's studies — between
+# the types a port takes, and between the items of a list
+between = " · "
+either = " | "
+and = ", "
+# a word and what it is of: a control and the card it acts on, a port and the types it takes, a note
+labelled = "{label}: {value}"
 
-# What the canvas says of what it draws (web.md §§ 7.6, 9.2): a wire hovered, a port of an opened
-# block. Each is said by the first template of its list whose every placeholder it holds a value for —
-# a field of the vocabulary's `Wire` or `GraphPort`; a wire's ends by what a person calls them, the
-# part that names for `{target}` — so the last of each names only what every one holds.
+# What the page says in a list of sentences (web.md §§ 7.1, 7.6, 9.2): a wire clicked, a port of an
+# opened block, a help's place in the manual. Each is said by the first template of its list whose
+# every placeholder it holds a value for — a field of the vocabulary's `Wire`, `GraphPort` or
+# `Chapter`; a wire's ends by what a person calls them, the part that names for `{target}` — so the
+# last of each names only what every one holds.
 [sentences]
 wire = [
     "{target} names {source_port} of {source} at {key}",
@@ -615,6 +644,9 @@ wire = [
     "{target} takes {type} from {source}",
 ]
 port = ["{name} → {names}", "{name}"]
+# a help's place in the manual (web.md § 7.1): each placeholder a field of its chapter (`Chapter`) —
+# `{title}` the chapter's, `{section}` the section's heading where the help names one
+manual = ["manual: {title}, {section}", "manual: {title}"]
 
 [[shortcuts]]
 key = "Escape"

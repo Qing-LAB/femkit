@@ -17,9 +17,11 @@ path = "/usr/bin:/bin"
 # Kept: the person's identity, the host's name, home, locale, terminal and time zone; the temporary
 # folder; the network's proxies and certificate files; the GPUs chosen; OpenMPI's two run-as-root variables,
 # without which it refuses to run in a root container; the person's conda configuration, which the
-# manager reads as theirs; femkit's own directories and job variables; the shell's module system's
-# settings — not what is loaded, which a preamble loads again, and none of its functions but those
-# a scheduler kind declares.
+# manager reads as theirs — the XDG variables among it, where conda looks for a configuration file of
+# theirs; femkit's own variables — its home, `FEMKIT_HOME`, so every program femkit starts writes into
+# the home it was started with (config.md § 2), the manager the install script found, and a job's own;
+# the shell's module system's settings — not what is loaded, which a preamble loads again, and none of
+# its functions but those a scheduler kind declares.
 passes = ["HOME", "USER", "LOGNAME", "HOSTNAME", "LANG", "LC_*", "TERM", "TZ", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CUDA_VISIBLE_DEVICES", "OMPI_ALLOW_RUN_AS_ROOT", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM", "CONDARC", "MAMBARC", "CONDA_*", "MAMBA_*", "XDG_*", "FEMKIT_*", "MODULE*", "LMOD_*"]
 
 # Removed, even where a pattern above passes it — each entry one a pattern above would keep: another
@@ -42,3 +44,10 @@ femkit_sheds = ["LD_PRELOAD"]
 # How bash passes an exported shell function among a process's variables, `{name}` its name: how a
 # function a scheduler kind declares (`functions`) is passed by a process femkit starts.
 function = "BASH_FUNC_{name}%%"
+
+# What every step of an install run inside a prefix runs with beyond the start — a build's configure,
+# compile and install, the toolchain proof, the audit, the version command, and the dev-tools task's
+# pip and steps (envs.md § 4.4) — `{prefix}` the environment's prefix: its temporary folder, pip's
+# cache and npm's, each a folder inside the prefix, so removing the environment removes them and a
+# small /tmp cannot fail a step. Declared here once, for every such step, never by a step.
+step_variables = { TMPDIR = "{prefix}/var/tmp", PIP_CACHE_DIR = "{prefix}/var/cache/pip", npm_config_cache = "{prefix}/var/cache/npm" }

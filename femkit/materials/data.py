@@ -201,8 +201,7 @@ def evaluate(dataset: Modelled, held: str, at: Quantity, dispersion: Dispersion,
     if isinstance(model, Fault):
         raise _refused(model, subject)
     if dataset.model not in FORMULAS:
-        raise Refused(f"`{dataset.model}` is declared in femkit's list of dispersion models, and femkit has no formula "
-                      "for it", code="no-formula", subject=subject)
+        raise Refused(f"femkit has no formula for the model `{dataset.model}` yet", code="no-formula", subject=subject)
     read, found = parameters(dataset, model, units, dispersion)
     if found:
         raise _refused(found[0], subject)
@@ -231,7 +230,7 @@ def in_convention(value: Complex, source: Convention, target: Convention, *, sub
         return value
     if REAL in (source, target):
         if value.im != 0:
-            raise Refused(f"the data is complex, {decimal(value.re)} + {decimal(value.im)} i, and real data is read",
+            raise Refused(f"the data is complex, {decimal(value.re)} + {decimal(value.im)} i, where a real value is needed",
                           code="not-real", subject=subject)
         return value
     return value.conjugate()
@@ -262,7 +261,7 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
     ``subject`` (module docstring)."""
     listed = properties.get(held)
     if listed is None:
-        raise Refused(f"femkit's list of material properties names no property `{held}`", code="no-such-property",
+        raise Refused(f"`{held}` is not a material property femkit has", code="no-such-property",
                       subject=subject)
     for fault in faults(dataset, held, listed, file, units, dispersion):
         raise _refused(fault, subject)

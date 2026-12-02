@@ -1,39 +1,7 @@
 # Models — one calculation, described once, solved in a chosen environment
 
 **Role:** contract
-**Status:** current. Built in `femkit/models/`: the part kinds
-this contract owns — the project file and its definitions, physics,
-studies and observables parts — each with its schema and its check,
-registered at femkit's start; each study's pairing read from the contracts
-(§§ 3, 5); a study naming no engine, its `[solve]` and `[meshing]`, and the
-engines that can solve it, the engine chosen by `study prep --engine`
-(§ 5.1); the observables part, its rank and its wire (§§ 5.2, 11.2); the
-second shapes
-of a study, a mesh recipe and an observables part (§ 2); a project's
-packages (§ 2); axes by address and their crossing; named steps and what
-one takes from another (§ 4.5); `case.json`, its exact form and its ID,
-prep's cases step (§ 5.3); `project check`, `project graph`, `study list`
-(§ 11), and the rules `case list` reads, that command the `workflow`
-domain's ([`workflow.md`](workflow.md) § 7); the formulation type with
-`electrostatics` and its benchmark, the template `layered_capacitor` (§ 4.3);
-the units ([`core.md`](core.md) § 11); the mesher definition type
-(`definitions/meshers.py`); the one runner of the person's Python, its
-check and the one store, `femkit/engines/person/` (§ 3), with `model_prep`
-and `postprocess` installed by default (§§ 3, 5.2); and, of the translation
-as [ADR 0027](../decisions/0027-the-translation.md) decides it, for Elmer:
-what an engine's parser's write is handed — every value converted into the
-engine's units with its origin — its form, femkit's rendering of it, each
-value's origin above its line and the parameters block, its check, the
-names check, the run-status record and the parser's read (§ 9); the observe
-stage, its results kept by the one store, and `result show` (§§ 10.1,
-11.1). Their fields are documented by
-[`../reference/parts.md`](../reference/parts.md) and
-[`../reference/cases.md`](../reference/cases.md). Not built: the rest of
-the translation — a value varying in space (§ 3), the match, its decisions
-and the proof of each ability's accuracy on easy exact benchmarks (§§ 4.3,
-6, 7), NGSolve's parser (§ 9.1), the request's record of what a solve was
-prepared for (§ 9.4), `result compare` (§§ 10.1, 11.1) — which is plan
-§ 4, T; analyses (M9); the rest is the plan's § 4, M8, M9
+**Status:** current; what is not built yet is marked so
 **Authority:** how a calculation is described independently of any engine — its
 definitions, its physics, its studies, its observables and analyses; how a study's
 cases are made; how a case is matched against the declared abilities of the
@@ -113,11 +81,15 @@ A project's tree — every folder and file, its writer, the door that reads it,
 and whether it moves with the project — is [`projects.md`](projects.md) § 2.
 What this contract adds:
 
-- **One writer each.** `generated/` is evidence of what the engine's input
-  writer wrote and is never edited; what a person wants changed is a customization (§ 8), applied into
-  `final/`. A file whose hash differs from what its stage's `stage.json`
-  records makes the folder `stale` (§ 9.5), and the job refuses it
-  ([`jobs.md`](jobs.md)).
+- **One writer each.** A solve's input, as femkit rendered it from its
+  engine's input writer's form, is evidence of what that writer wrote and is
+  never edited: each file lies at the top of the solve's calculation folder
+  by the name the form gives it, its SHA-256 in the solve's `stage.json`
+  (§ 9.4). A file of the folder that differs from what its preparation
+  recorded makes the folder `stale` (§ 9.5), and the job refuses it
+  ([`jobs.md`](jobs.md)). What a person wants changed is a customization
+  (§ 8), applied by its engine's finalizers into files of their own — with
+  M8.
 - **Cases and preparations belong to their study.** Each study's cases are its
   own, in its own folder, `cases/<study>/<id>/case.json`; femkit never shares a
   case between studies. Every engine solves the same cases, from the study's
@@ -135,22 +107,9 @@ What this contract adds:
   (§ 6.3), femkit's record of decisions (§ 7), the script's inputs ([`geometry.md`](geometry.md) § 2). Every part's file the person writes states it too, as its first key,
   `schema`, the number of its part kind's shape — `schema = 2` for a study,
   a mesh recipe and an observables part, `schema = 1` for every other kind.
-  A file stating another number does not load: it is a finding naming the
-  shape the file states, the shape femkit reads, and what changed between
-  them, which each part schema declares for every shape after its first — a
-  study's second shape: `[solve]` and `[meshing]` in place of
-  `[environments.<e>]`, naming no engine, and no `observables` (§ 5.1); a
-  mesh recipe's: a study names no mesher — nor, since
-  [ADR 0027](../decisions/0027-the-translation.md), does the recipe, a file
-  writing `mesher` told so at that key ([`geometry.md`](geometry.md) § 6);
-  an observables
-  part's: a folder holding `observables.toml` and `observe.py`, each
-  observable computed by its function (§ 5.2). An observables part written
-  in its first shape, the file `observables/<o>.toml`, is told so by the
-  door — an observables part is now a folder — never left a stray
-  ([`projects.md`](projects.md) § 4). femkit never rewrites the file, and the
-  person brings it to the new shape in their editor, the templates showing
-  it whole.
+  A file stating another number does not load: it is the finding every file
+  that does not match its schema gets, at `schema`, naming the number femkit
+  reads. femkit never rewrites the file.
 - **The packages its scripts need travel with it.** The project file's
   `[postprocess]` table names, in `packages`, the conda packages its
   observables scripts import beyond what femkit's `postprocess`
@@ -303,12 +262,9 @@ def half_gap():
   inside the environment that computed them; one reader in the control
   process, `persist.read_record` ([`core.md`](core.md) § 4), through
   netCDF4, which needs no xarray; any tool opens the file
-  (`xarray.open_dataset`). Every call into the netCDF-C library in the
-  control process, where the web server's threads read, holds one
-  process-wide lock, `persist.NETCDF_LOCK`, as the person's earlier tool's
-  does: it measured two threads inside the library at once crashing the
-  process. The writer runs in a process of its own with one thread, and
-  holds none. Its metadata is in the file, by the CF conventions —
+  (`xarray.open_dataset`); the reader holds the one lock around the netCDF-C
+  library ([`core.md`](core.md) § 4), and the writer, in a process of its
+  own with one thread, none. Its metadata is in the file, by the CF conventions —
   never a file beside it, so the numbers and their description cannot drift
   apart: each variable its `units`, the SI unit its values are in, its
   `declared_unit`, its description as `long_name` — the comment above its
@@ -318,8 +274,7 @@ def half_gap():
   study, and for a case's results the case, the engine, the environment and
   the run; and the SHA-256 of the script that computed it
   ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
-  decision 6). No time is written in it — the run's records hold the time
-  ([`jobs.md`](jobs.md) § 4) — so the same result is the same bytes.
+  decision 6).
 - **The functions run** in `model_prep`, an environment femkit declares
   holding numpy, scipy, the netCDF4 library and xarray, a default, through
   femkit's own program in it, `femkit/engines/person/definitions.py`, which
@@ -357,8 +312,14 @@ def half_gap():
   is kept for, the SHA-256 of `definitions.py` — the script that computed
   it, said once — and of the `[definitions]` table, and the environment with
   its install fingerprint, which every reader compares before using it —
-  a mismatch stale, never used silently; when prep wrote it is prep's own
-  record's. The conversion of each value is
+  a mismatch stale, never used silently; and when its values were computed,
+  `date_created` (the name the ACDD conventions give it), a moment as
+  `core/clock.py` writes it: provenance only, for the person reading the
+  file — never compared, and nothing rests on it, so values computed
+  earlier and kept in femkit's cache are as much in sync as new ones: what
+  is compared — prep's basis, a solve's identity — is their one digest,
+  `kept_digest`, of their values and what they rest on. The
+  conversion of each value is
   [`core.md`](core.md) § 11's.
 
 **A physics** is one file of the project, `physics/<p>.toml`. It states, on
@@ -869,16 +830,15 @@ environment of their own, whatever the engine.
 | `axes` | what varies — a definition written as its value, a mesh recipe's value, a numerics field, a material assignment's dataset — each axis keyed by the address of what it varies ([`projects.md`](projects.md) § 5), with its values and one class — its values plain numbers and its `unit` stated once on the axis (`values = [0.1, 0.05, 0.025]`, `unit = "m"`; [ADR 0021](../decisions/0021-definitions.md)), femkit converting them to what the varied field reads: **numerical convergence** (mesh, degree, tolerance, the open domain's padding and layer thickness), **geometry convergence** (lengths of the modeled structure that stand for a longer one, such as an electrode's), **physical sweep** (wavelength, material dataset, gap) |
 | `together` | groups of axes that step together, each by its name: its `axes`, two or more addresses of the study's axes, of one class, with as many values each, and `reason`, why their values belong together ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)) |
 | `crossing` | when what is crossed holds axes of more than one class: `axes`, the address of every axis, and `reason`, why their full product is needed |
-| `solve` | what belongs to the solve, whatever engine solves: `resources`, its solve job's resources ([`jobs.md`](jobs.md) § 2; [`workflow.md`](workflow.md) § 5), stated, never derived, read by its solve job in each engine ([`workflow.md`](workflow.md) § 5); its solves run in the environment the chosen engine resolves to — that engine's definition's, or its `-cuda` twin where these resources ask GPUs ([`framework.md`](framework.md) § 5; [`jobs.md`](jobs.md) § 3, step 4). What only one engine has — its engine-only options (§ 6.4), its decisions (§ 7), its customizations (§ 8) and its truncation of each radiation boundary — an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8) — goes under that engine's name, `[solve.<engine>]`, applying only when that engine solves, each limited to cases by their axis values where it says so. Not built, said here once: decisions join with the match (T); engine-only options and customizations with M8; truncations with M9 — until then `[solve]` holds `resources` alone |
+| `solve` | what belongs to the solve, whatever engine solves: `resources`, its solve job's resources ([`jobs.md`](jobs.md) § 2; [`workflow.md`](workflow.md) § 5), stated, never derived, read by its solve job in each engine ([`workflow.md`](workflow.md) § 5) — required, as `[meshing]` is: every prep names an engine and writes the study's solves, so a study stating no `[solve]` does not load, the finding at `solve`, which `project check` shows; its solves run in the environment the chosen engine resolves to — that engine's definition's, or its `-cuda` twin where these resources ask GPUs ([`framework.md`](framework.md) § 5; [`jobs.md`](jobs.md) § 3, step 4). What only one engine has — its engine-only options (§ 6.4), its decisions (§ 7), its customizations (§ 8) and its truncation of each radiation boundary — an absorbing condition, or a perfectly matched layer with its profile, its parameters and the condition on its outer face ([`geometry.md`](geometry.md) § 8) — goes under that engine's name, `[solve.<engine>]`, applying only when that engine solves, each limited to cases by their axis values where it says so. Not built, said here once: decisions join with the match (T); engine-only options and customizations with M8; truncations with M9 — until then `[solve]` holds `resources` alone |
 | `meshing` | `resources` alone: those of prep's job that makes the study's geometries and the engine's meshing and conversion stages, in each engine ([ADR 0022](../decisions/0022-one-prep-step.md) decision 10), every stage inside it running with what the job holds ([`workflow.md`](workflow.md) § 5) — stated, never derived; nothing of an engine's |
 | `observe` | `resources` alone: those of its observe job in each engine — its translate and observe stages ([`workflow.md`](workflow.md) § 5) — stated, never derived or defaulted, where an observables part reads the study: a study an observables part reads that states none is an error of `project check` at the study, `resource-unstated`, naming the part, so prep — which refuses it, `has-findings` — never refuses it without `project check` saying where ([`workflow.md`](workflow.md) § 7; [ADR 0027](../decisions/0027-the-translation.md) decision 6) |
 | `display` | a list of units: a value shows in the first listed unit of its dimension, else in its canonical unit (`["nm"]` for a nanogap) |
 
-- **No key names an engine.** A study's file that writes `engine` does not
-  load: its finding, at `engine`, says that the engine is chosen when the
-  study is solved, and the command that chooses it, `femkit study prep STUDY
-  --engine ENGINE`: a key the schema no longer takes, said so in its own
-  words, as the schema declares them ([`core.md`](core.md) § 2).
+- **No key names an engine**: the engine is chosen when the study is
+  solved, `femkit study prep STUDY --engine ENGINE`. A study's file that
+  writes `engine` does not load: an unknown key, at it
+  ([`core.md`](core.md) § 2).
 - **A value computed from another is a computed definition**, not an axis:
   the mesh in the gap at a tenth of the gap is a definition whose function in
   `definitions.py` returns `defs.gap / 10`, named by the recipe's
@@ -1238,6 +1198,9 @@ judged unreached at prep, with T.
 
 ## 6. Abilities, proof and the match report
 
+An environment's declared abilities, the match and its report, and the
+proof of an ability are not built yet (plan § 4, T).
+
 ### 6.1 Abilities are declared per environment
 
 Each engine environment's definition ([`definitions.md`](definitions.md) § 4)
@@ -1248,10 +1211,12 @@ generic code:
 - per formulation family, the step kinds and couplings it solves (§ 4); the
   element families, degrees and geometry orders, condition, source,
   truncation and material kinds, and linear solvers; and the artifact types
-  a solve of it may write for that formulation — its own files, declared
+  a solve of it writes for that formulation — its own files, declared
   once here as a mesher declares what it writes, each solve's form saying
-  which of them it writes (§ 9.1), so its parser's read and an output
-  translator bind to them ([`workflow.md`](workflow.md) §§ 2.2, 2.4);
+  them, which femkit's check holds (§ 9.1) — so a solve's outputs are known
+  with no input written ([`workflow.md`](workflow.md) § 2.1), and its
+  parser's read and an output translator bind to them
+  ([`workflow.md`](workflow.md) §§ 2.2, 2.4);
 - once for the engine, whatever the formulation: its **parser**,
   `[parser]` — its path in `programs.toml`, the one module of the engine's
   package that knows its formats, whose status is the solve stage's check
@@ -1259,7 +1224,8 @@ generic code:
   runs in ([`workflow.md`](workflow.md) § 2.1; § 9.1) — one for the engine
   since its formats are the engine's; the **units** its input is written in — each base
   dimension's unit, SI for both engines femkit ships — which femkit
-  converts every value into before the input writer is handed it (§ 9.1);
+  converts a value into before the input writer is handed it, by the one
+  rule of § 9.1;
   the **default** of each parameter its input reads that no field states,
   with why it holds, handed as every other value is; the entries every
   input of it states and those none states, which femkit's check of the
@@ -1338,7 +1304,28 @@ generic code:
   Elmer takes the value as the relative permittivity, neither scaled by ε₀
   nor negated; and the two layers give 0.8 V, the ratio of their
   permittivities as femkit states them. No source is measured, so Elmer
-  takes none;
+  takes none. Beside them, the rest of femkit's vocabulary an input
+  spells, each a table of its own: `[inputs.constants]`, for each constant
+  of a formulation it takes, a row of the same shape as a property's; and,
+  for each word of femkit's that becomes a word of the engine's, its
+  keyword and the engine's own word as its input writes it —
+  `[inputs.meanings]`, each dimension's meaning (§ 3); `[inputs.steps]`,
+  each step kind (§ 4.2); and `[inputs.elements]`, each element family by
+  each degree it writes. Its writer spells each by its row; a word its
+  table has no row for at all is named in its form's `refused`, as a
+  condition with no row. A row of these tables is measured where the
+  parser's `fixtures/measured.json` records the line a run held for it,
+  which the generic test holds, and is otherwise declared not measured,
+  written as before and refused for nothing. The runs above, their inputs
+  written by femkit's writer of that day, hold Elmer's measured rows: `per
+  unit depth` as `Coordinate System = Cartesian` — the potential linear
+  across the square, 0.5 V at x = 0.5 m — `stationary` as `Simulation Type
+  = Steady state`, a `lagrange` element of degree 1 as `Element = "n:1"`
+  (and § 9.1, measured 2026-11-28), and `vacuum_permittivity` as
+  `Permittivity Of Vacuum`, `sign = 1`, `unit = "F/m"` — the charge s = ε₀
+  giving 1 V, s / (ε₀ ε_r), with the ε₀ femkit handed. `full` as
+  `Cartesian` and `axisymmetric` as `Axi Symmetric` are declared, not
+  measured (§ 9.1);
 - its extension points (§ 8);
 - its engine-only options and what each does.
 
@@ -1429,11 +1416,7 @@ accuracy tolerance — in runs:
    <template>` for that demo alone, whose own plan places it or shows what
    replacing it moves aside and waits for the person's yes — one consent for
    one plan ([`api.md`](api.md) §§ 3, 4.2); a demo `held` is refused naming
-   its job. The rule that a second verify never
-   overwrites a file the person changed is withdrawn with the benchmark
-   projects' own folder
-   ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
-   5). Its `[solve]`'s resources choose
+   its job. Its `[solve]`'s resources choose
    the engine's environment — the `-cuda` twin where they ask GPUs (§ 5.1) —
    so an environment's `-cuda` twin is proven by a benchmark study asking
    GPUs. Like prep, it writes every stage of each benchmark at once (§ 9.3)
@@ -1538,6 +1521,8 @@ writes what it computes in it; the scaling and the units are recorded in
 the solve's `stage.json` (§§ 9.1, 9.4).
 
 ## 7. Decisions
+
+Decisions are not built yet: they come with the match (plan § 4, T).
 
 A decision is a person's recorded answer to one match line in one engine,
 under that engine's name in the study's `[solve]`:
@@ -1693,27 +1678,31 @@ the engine's formats, implementing one unified API declared once,
 held to: the standard form — each node's coordinates, each field the
 formulation names by its declared name (`potential`), each node's groups by
 their names — the run-status record, the values the engine used, and each
-group by its name. femkit holds every parser to it by **one generic test**
-of any parser over the fixtures it declares, `FIXTURES` in its module —
-for `write`, a handed case and the entries its form must hold; for
-`status`, a log the engine wrote, measured, with its exit code and the
-record it must give; for `read`, result files the engine wrote, measured,
-and the standard form they must give — so adding an engine is its parser
-and its declared plan, and the test takes it without an edit. Engine code
-imports only the standard library, `femkit.core.process` and its own
-package ([`framework.md`](framework.md) § 1) — what a read needs of its
-environment imported in the function that reads — and runs, in a job, with
-`form.py`, `parsing.py` and the stage programs' modules beside it; every
-document crossing the boundary is defined once, in the standard library
-only, with a `schema` number, in `femkit/engines/`: what `write` is handed
-and the form it returns, with the markers femkit renders, in
+group by its name. femkit holds every parser to it by **one generic test** of
+any parser over the fixtures it declares, `FIXTURES` in its module — for
+`write`, a handed case and the entries its form must hold; for `status`, a log
+the engine wrote, measured, with its exit code and the record it must give;
+for `read`, result files the engine wrote, measured, each by the role its read
+is handed it under, with the log of the run that wrote them and each group's
+regions, and the standard form they must give — its nodes, its groups, and a
+coordinate's least or greatest over a group's nodes, `left.x.max` — the read
+run as its stage runs it, in the environment its engine's definition names for
+its read, so in the engine tier ([`testing.md`](testing.md) § 1) — so adding
+an engine is its parser and its declared plan, and the test takes it without
+an edit. Engine code imports only the standard library, `femkit.core.process`,
+`femkit.core.clock` and its own package ([`framework.md`](framework.md) § 1) —
+what a read needs of its environment imported in the function that reads — and
+runs, in a job, with `form.py`, `parsing.py` and the stage programs' modules
+beside it; every document crossing the boundary is defined once, in the
+standard library only, with a `schema` number, in `femkit/engines/`: what
+`write` is handed and the form it returns, with the markers femkit renders, in
 `femkit/engines/form.py`, the one home of the form's schema, as the check
-summary is in `femkit/engines/summary.py`
-([`definitions.md`](definitions.md) § 5.3); the run-status record and every
-stage program's documents in `femkit/engines/stages/documents.py`, which
-builds and checks each and lies beside every femkit program that runs in a
-job. "The input writer" in what follows is the parser's `write`, "the
-reader of a solve's log" its `status`.
+summary is in `femkit/engines/summary.py` ([`definitions.md`](definitions.md)
+§ 5.3); the run-status record and every stage program's documents in
+`femkit/engines/stages/documents.py`, which builds and checks each and lies
+beside every femkit program that runs in a job. "The input writer" in what
+follows is the parser's `write`, "the reader of a solve's log" its `status`.
+Elmer's parser is built; NGSolve's is not yet (plan § 4, T).
 
 **The run-status record**, `status.json` in the solve's run, is one shape
 for every engine (`documents.py`, `status`): what the page and `case show`
@@ -1771,9 +1760,13 @@ into the same run-status record as Elmer's parser reads Elmer's log;
 **What it is handed** ([ADR 0027](../decisions/0027-the-translation.md)
 decision 4, the earlier tool's parameters, each handed with its reason) —
 one fixed set of facts, the same for every engine, which the framework
-builds: every value **converted into the units the engine's definition
-declares** (§ 6.1) by femkit's one converter of units
-([`core.md`](core.md) § 11), each a **parameter** with its **origin** — the
+builds: every value **in the unit the engine takes it in**, converted by
+femkit's one converter of units ([`core.md`](core.md) § 11) — the one
+rule, stated here alone: a value a row of the engine's translation table
+holds (§ 6.1) in the unit its row says its keyword takes; any other — the
+coordinates' scaling, a value its writer refuses for want of a row — in
+the base units the engine's definition declares, `Units.in_base` —
+each a **parameter** with its **origin** — the
 address of the field that states it and, where that field names a
 definition, the definition's — `physics:electrostatics:conditions.right.value`
 from `project:definitions.bias` — or, for a parameter no field states, the
@@ -1782,15 +1775,15 @@ leaves unread, never a branch of the framework:
 
 | it is handed | holds |
 |---|---|
-| the case | every value of `case.json` (§ 5.3), converted — a field's formula as its tree, converted by the core and handed with its operators ([`core.md`](core.md) § 11.1); data as a reference to its file — the person's netCDF file, or the study's kept values with its variable and the case's point, by its name in the solve's folder, where it is copied as an input — with the factors from its unit and its coordinates' to the engine's, and, where the engine's reader takes data in another form, the data itself, read by the core's one netCDF reader (§ 3); and the component's frame, with **the coordinates' scaling**: the factor from the frame's unit to the engine's length unit, one converted value with its origin, the frame's `unit`, since the engine's mesh is in the frame's unit |
-| the materials | each body's properties taken at the case ([`materials.md`](materials.md) § 6), each by its name in the property list, in the unit the engine's translation says its keyword takes, its origin naming the dataset, femkit's property and the engine's translation: `material:dielectric_2, its dataset constant: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)` ([`materials.md`](materials.md) § 8) — a property whose dataset is no single value refused by name, `unsupported` |
-| the conditions and sources | each condition and source the physics states, in femkit's convention — what its kind fixes, its formulation's `defines`: the quantity, the normal, the sign its value takes, each written out ([ADR 0027](../decisions/0027-the-translation.md) decision 24) — each value in the unit the engine's translation says its keyword takes, its origin naming the field, femkit's definition and the engine's translation: `normal_flux, n.D = value, n outward (femkit); Surface Charge Density = -value (elmer)` |
-| the engine's translation | its definition's table, `[inputs.conditions]` and `[inputs.sources]`: for each kind it takes, each parameter's keyword, the sign femkit's value takes there and the unit the keyword takes; and `[inputs.properties]`, the same for each material property it takes — every field written out and every row measured (§ 6.1) — which its writer applies generically, a kind or a property with no row one it cannot take: its writer refuses it by name and prep refuses the case, `unsupported` |
+| the case | every value of `case.json` (§ 5.3), converted — its dimension's meaning, which its writer spells by its row of the engine's `[inputs.meanings]`; a field's formula as its tree, converted by the core and handed with its operators ([`core.md`](core.md) § 11.1); data as a reference to its file — the person's netCDF file, or the study's kept values with its variable and the case's point, by its name in the solve's folder, where it is copied as an input — with the factors from its unit and its coordinates' to the engine's, and, where the engine's reader takes data in another form, the data itself, read by the core's one netCDF reader (§ 3); and the component's frame, with **the coordinates' scaling**: the factor from the frame's unit to the engine's length unit, one converted value with its origin, the frame's `unit`, since the engine's mesh is in the frame's unit |
+| the materials | each body's properties taken at the case ([`materials.md`](materials.md) § 6), each by its name in the property list, converted by the rule above, its origin naming the dataset, femkit's property and the engine's translation: `material:dielectric_2, its dataset demo_value: relative_permittivity = value (femkit); Relative Permittivity = value (elmer)` ([`materials.md`](materials.md) § 8) — a property whose dataset is no single value refused by name, `unsupported` |
+| the conditions and sources | each condition and source the physics states, in femkit's convention — what its kind fixes, its formulation's `defines`: the quantity, the normal, the sign its value takes, each written out ([ADR 0027](../decisions/0027-the-translation.md) decision 24) — each value converted by the rule above, its origin naming the field, femkit's definition and the engine's translation: `normal_flux, n.D = value, n outward (femkit); Surface Charge Density = -value (elmer)` |
+| the engine's translation | its definition's table, `[inputs.conditions]` and `[inputs.sources]`: for each kind it takes, each parameter's keyword, the sign femkit's value takes there and the unit the keyword takes; `[inputs.properties]` and `[inputs.constants]`, the same for each material property and each constant it takes; and `[inputs.meanings]`, `[inputs.steps]` and `[inputs.elements]`, each word's keyword and the engine's own word — every field written out, each row measured or declared not measured (§ 6.1) — which its writer applies generically, a kind, a property, a constant, a meaning, a step kind or an element with no row one it cannot take: its writer refuses it by name and prep refuses the case, `unsupported` |
 | the groups | each group the physics and the assignment name, by its name, with its place — the name its engine resolves to its own region numbers when it runs; never its region IDs, which only the run of the block that makes the engine's mesh tells and its report alone holds ([`geometry.md`](geometry.md) § 8) |
 | the numerics | the study's numerics, as the case holds them: the element's family and its degree, each a value of its own — so a writer refuses by name a family it cannot write, never assuming one (the person, 2026-11-29, as in [ADR 0027](../decisions/0027-the-translation.md) decision 24: "explicit is better than implicit") — and the linear solver's kind and tolerance |
 | the engine's statements | what the study states under the engine's name, `[solve.<engine>]` — engine-only options, decisions, truncations — and the match report's lines |
 | the mesh | the name the solve's run reads its mesh by, its share's placed name — `mesh` for Elmer's folder, `mesh.msh` for Gmsh's file ([`jobs.md`](jobs.md) § 2) |
-| what it writes | each artifact type the engine's definition says a solve of the formulation may write (§ 6.1), with its file as `artifacts.toml` declares it — the one home of that path ([`workflow.md`](workflow.md) § 2.2) — by which the writer names its solve's outputs: Elmer's results folder and output name, `Results Directory "results"` and `Output File Name = "case"`, from `results/case_t0001.vtu` |
+| what it writes | each artifact type the engine's definition says a solve of the formulation writes (§ 6.1), with its file as `artifacts.toml` declares it — the one home of that path ([`workflow.md`](workflow.md) § 2.2) — by which the writer names its solve's outputs: Elmer's results folder and output name, `Results Directory "results"` and `Output File Name = "case"`, from `results/case_t0001.vtu` |
 | the engine's defaults | each parameter its input reads that no field states, with the default its definition declares and why it holds (§ 6.1) |
 | the engine's syntax | its syntax table for a field's formula, from its definition (§ 6.1), by which the one speller of a formula, in `femkit/engines/form.py`, writes a tree — the writer calling it, never spelling an operator in code |
 
@@ -1846,8 +1839,9 @@ branch of the framework.
   an entry or named in `refused` — none dropped silently — and it keeps its
   own list of every line it rendered — each entry's line and its origin's
   line above it — and finds each,
-  verbatim, in the text apply writes — `generated/`'s, and `final/`'s once
-  customizations exist (§ 8) — never through a parse of that text by the
+  verbatim, in the text apply writes — the input's files, and, once
+  customizations exist (M8), the files their finalizers write — never
+  through a parse of that text by the
   code that wrote it: a renderer's or a finalizer's bug leaves no trace in
   what it failed to write, so only two sources compared see a line dropped
   or a value mangled, as the earlier tool's check compares the layout it
@@ -1857,7 +1851,9 @@ branch of the framework.
   code, never the person's to resolve — raised as an exception, exit 1
   ([`api.md`](api.md) § 4.3), naming each line the list holds that the text
   lacks (§ 13). The same check holds the entries the engine's definition
-  says every input states and those none states (§ 6.1) — every Elmer
+  says every input states and those none states, and the files the form
+  says the solve writes to those it declares a solve of the formulation
+  writes, each of them and none other (§ 6.1) — every Elmer
   input sets `Results Directory "results"` and sets no `Output File` and no
   restart, since Elmer writes its default outputs into its mesh folder,
   which the solve shares (below). The file apply writes is the text the
@@ -1940,10 +1936,16 @@ branch of the framework.
   "n:1"` in the solver's section, one nodal unknown on each node of the
   mesh's own elements, gives the same `Result Norm` as none, while `Element
   = "p:1"` stops it at once (`StatElecSolver_init: No support for
-  p-elements in solver!`), so Elmer's parser spells a first-degree Lagrange
-  element so — the one line spelling the element's family and its degree,
-  each handed — and refuses by name another degree, and any family but
-  `lagrange`.
+  p-elements in solver!`), so Elmer's definition's `[inputs.elements]` row
+  spells a first-degree Lagrange element so — the one line spelling the
+  element's family and its degree, each handed — and its writer refuses by
+  name another degree, and any family but `lagrange` (§ 6.1). **Its coordinate system** for a 3-D frame, `full`, and for
+  `axisymmetric` — `Coordinate System = Cartesian` and `Axi Symmetric`,
+  as its writer wrote them before its table held them — has no
+  measurement: no 3-D run and no axisymmetric run of femkit's is recorded,
+  and which coordinate Elmer takes as the radius, against the axis the
+  component's `[frame.symmetry]` names, is not measured; the axis is not
+  handed to its writer (plan § 4, T).
 - **NGSolve's script, measured 2026-11-28 with NGSolve 6.2.2606.** It reads
   its mesh, the MSH 2.2 shared as `mesh.msh`, with Netgen's `ReadGmsh` when
   it runs ([`geometry.md`](geometry.md) § 8). Its matrix's `Inverse()`
@@ -2038,12 +2040,13 @@ whether or not any meshing stage has run (§ 9.1).
 with every other stage of the study, a stage kind of its stages step
 ([ADR 0022](../decisions/0022-one-prep-step.md); [`workflow.md`](workflow.md)
 § 7), and holds it back while a match line of its case is open (§ 6.2):
-femkit renders `generated/` from the engine's input writer's form, in the
-plan, and checks it before anything is written (§ 9.1); the customizations
-are applied into `final/` by the engine package's finalizers — overlays
-merged by name, replaced artifacts swapped, hooks placed where the generated
-input calls them (M8) — and checked the same way; and it writes
-`stage.json` and `job.toml`.
+femkit renders the input from the engine's input writer's form, in the
+plan — the one run of that writer for the solve — and checks it before
+anything is written (§ 9.1), each file at the top of the solve's folder by
+the name the form gives it; and it writes `stage.json` and `job.toml`.
+With M8, the customizations are applied by the engine package's
+finalizers — overlays merged by name, replaced artifacts swapped, hooks
+placed where the rendered input calls them — and checked the same way.
 
 `job.toml` carries all the job needs and nothing it must read elsewhere — the
 prepared case's fields of [`jobs.md`](jobs.md) § 2 — with the study's
@@ -2056,7 +2059,8 @@ prepared case's fields of [`jobs.md`](jobs.md) § 2 — with the study's
 A solve stage's `stage.json` holds, beside what it is made from
 ([`workflow.md`](workflow.md) § 4) — its case, its engine, the environment
 it resolves to and that environment's install fingerprint, the IDs of the
-stages it takes its mesh from and its writer digest, each held there once — `prepared`: the one record
+stages it takes its mesh from, the engine's units every value was converted
+into and its writer digest, each held there once — `prepared`: the one record
 of what the solve was prepared for and what it made
 ([ADR 0027](../decisions/0027-the-translation.md) decision 10), holding
 none of those again:
@@ -2066,10 +2070,10 @@ none of those again:
   their hashes, the truncation and the engine-only options — never its
   resources, which its request alone holds ([`jobs.md`](jobs.md) § 2);
 - the input writer's interface version, the abilities' digests, where each
-  material was found (the project or the library) with its file's hash, the
-  engine's units every value was converted into, and the coordinates'
-  scaling — nothing an observables part says (§ 5.2);
-- every file of `generated/` and `final/` with its SHA-256, and which differ;
+  material was found (the project or the library) with its file's hash, and
+  the coordinates' scaling — nothing an observables part says (§ 5.2);
+- every file of the input as femkit rendered it, with its SHA-256 — and,
+  with M8, each file a customization changed, and which differ;
 - the command, its declared variables, and the files its form says the solve
   writes.
 
@@ -2078,8 +2082,8 @@ Each value's origin and the parameters as asked are in the input itself
 regions in the engine's mesh report alone: no copy of any of them here.
 `case show` shows it in words ([`workflow.md`](workflow.md) § 7), so the
 person never reads it as JSON. Built: the study, each file of the input
-with its SHA-256, the command, the files its form says the solve writes,
-the engine's units and the coordinates' scaling; the rest joins with the
+with its SHA-256, the command, the files its form says the solve writes
+and the coordinates' scaling; the rest joins with the
 match (plan § 4, T) and customizations (M8).
 
 **The request and `prepared.json` refer to it.** `job.toml` lists each
@@ -2284,11 +2288,11 @@ femkit's own outputs.
 
 | command | does | changes | declared in |
 |---|---|---|---|
-| `project new NAME --from SOURCE`, `project list` | a new project, a copy of one of femkit's templates or of one of the person's projects ([`projects.md`](projects.md) § 7); the projects under the root, each with its studies and, for a demo, that it is one and whether femkit's template is newer (not built yet, plan § 4, F) | the new project; the root when it does not exist yet; the root's global library, holding femkit's shipped materials and its record of them, when the root has none ([`materials.md`](materials.md) § 4); nothing | `projects` |
-| `project demos [NAME…]` | the one placer of demos, `demos/<template>`: with no name, every demo missing placed and every one out of date — femkit's template changed — replaced; a demo the person changed, femkit's template unchanged, replaced only when named; its plan naming what replacing moves aside, into the demo's `replaced/<moment>/`, never deleted ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | each demo placed or replaced, with its record; the root and its global library where they are not there yet | `projects` |
-| `project rename NEW`, `project remove`, `project restore --trashed ENTRY [--as NEW]`, `project list --trash` | the project — named by `--project`, or the folder the command runs in — moved, through plan and apply: to its new name; whole to the trash, `.trash/<name>-<moment>/`, never deleted; or one trash entry back, under its name or `--as`'s; the trash listed — each by the project folder's table: refused while a job runs in it, and for a demo, each with its next step ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the project's folder moved, and the ended jobs' addresses under it; nothing inside it | `projects` |
-| `project archive --to FILE [--with-runs]` | a changing operation: its plan the contents, the exact size, what is left out, the links that cannot travel and the `rsync` line; its apply the zip, stored, in its operation folder; every file of the project but femkit's and a run's folders, which `--with-runs` adds, and `.femkit/`; a run still going left out, named; the command line copying it to `--to`, the page downloading it ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | the zip, in femkit's operation folder, and the copy at `--to`; nothing in the project | `projects` |
-| `project upload` (the page alone) | one file the person sends from the page into a folder of the project the layout declares as the person's, its plan made from the file's description — name, size, SHA-256 — a file there replaced only on the person's confirmation, a part's own file only through `project save`'s plan ([`projects.md`](projects.md) § 7); not built yet (plan § 4, F) | that one file | `projects` |
+| `project new NAME --from SOURCE`, `project list` | a new project, a copy of one of femkit's templates or of one of the person's projects ([`projects.md`](projects.md) § 7); the projects under the root, each with its studies and, for a demo, that it is one and whether femkit's template is newer | the new project; the root when it does not exist yet; the root's global library, holding femkit's shipped materials and its record of them, when the root has none ([`materials.md`](materials.md) § 4); nothing | `projects` |
+| `project demos [NAME…]` | the one placer of demos, `demos/<template>`: with no name, every demo missing placed and every one out of date — femkit's template changed, none of the person's files — replaced; a demo the person changed, femkit's template changed since or not, replaced only when named; its plan naming what replacing moves aside into the demo's `replaced/`, in a folder named by the moment the replacement runs, never deleted ([`projects.md`](projects.md) § 7) | each demo placed or replaced, with its record; the root and its global library where they are not there yet | `projects` |
+| `project rename NEW`, `project remove`, `project restore --trashed ENTRY [--as NEW]`, `project list --trash` | the project — named by `--project`, or the folder the command runs in — moved, through plan and apply: to its new name; whole to the trash, `.trash/<name>-<moment>/`, never deleted; or one trash entry back, under its name or `--as`'s; the trash listed — each by the project folder's table: refused while a job runs in it, and for a demo, each with its next step ([`projects.md`](projects.md) § 7) | the project's folder moved, and the ended jobs' addresses under it; nothing inside it | `projects` |
+| `project archive [--with-runs]` | a changing operation: its plan, read off names and sizes alone, the contents, the exact size, what is left out, the links that cannot travel and the `rsync` line; its outcome the zip, stored, made as it is read; every file of the project but femkit's and a run's folders, which `--with-runs` adds, and `.femkit/`; a run still going left out, named; the command line streaming it into its own `--to FILE`, the page downloading it ([`projects.md`](projects.md) § 7) | the file at `--to`, on the command line; nothing in femkit's home or the project | `projects` |
+| `project upload` (the page alone) | one file the person sends from the page into a folder of the project the layout declares as the person's, its plan made from the file's description — name, size, SHA-256 — a file there replaced only on the person's confirmation, a part's own file only through `project save`'s plan ([`projects.md`](projects.md) § 7) | that one file | `projects` |
 | `project check` | every rule of § 3 and the formulation's; each study's pairing; kinds and coverage ([`geometry.md`](geometry.md) § 7) once a geometry exists; each finding with its file, its key and what would be right ([`core.md`](core.md) § 10) — the structure alone, assigning no engine ([`workflow.md`](workflow.md) § 1); and, as a fact beside the findings, the engines that can solve each study, by the one rule `solvers` (§ 5.1) — the person's decision: the one engine-free check shows which engines the structure is ready for | no file | `models`, beside `project graph` — its verb beside its request in `projects` — the one check both run; a built geometry's groups are checked by a part check the workflow registers ([`workflow.md`](workflow.md) § 7) |
 | `project graph [--study S] [--mermaid]` | the project as a graph (§ 11.2), with its issues — the very check `project check` runs, its definitions computed — and, with a study, each group wired through the study's pairing ([`web.md`](web.md) § 7.6) — the structure, engine-neutral: no engine, stage or match line on it ([`workflow.md`](workflow.md) § 1) | nothing | `models` |
 | `material import SOURCE FILE --as NAME --into library\|project [--project P]` | a new material from another source's file, never over or into one ([`materials.md`](materials.md) § 7) | the new material's folder, in the library or the project's `materials/` | `materials` |
@@ -2393,9 +2397,9 @@ derives the graph from the parts, read through the door, and the schemas; it is
 never stored, and no surface draws it from a list of its own.
 
 - **Overview.** One node per part, in the reading order — by its kind's
-  section, then the chain's order ([`projects.md`](projects.md) § 4) — inside
-  the person's grouping folders, drawn as boxes that open and close, each
-  part showing its block word ([`web.md`](web.md) § 7.6); `project graph`'s
+  section, then the chain's order ([`projects.md`](projects.md) § 4) — each
+  of the person's grouping folders a tag on its parts' cards, never a frame,
+  each part showing its block word ([`web.md`](web.md) § 7.6); `project graph`'s
   table and its Mermaid text list the nodes in the same order. The definitions, each with its value in
   its unit where one is at hand; each component, its promised groups as typed ports;
   the physics and mesh recipes; each
@@ -2447,8 +2451,8 @@ never stored, and no surface draws it from a list of its own.
   stages made from a node are those whose `made_from` names it
   ([`workflow.md`](workflow.md) § 3) — one relation, declared on the stage.
 - **Where a node is drawn is the page's, never the project's data**
-  ([`web.md`](web.md) § 2.2): the graph document carries no position; a
-  remembered one lives in the project's view file, which no step reads.
+  ([`web.md`](web.md) § 2.2): the graph document carries no position, and
+  none is stored.
 
 ### 11.3 The web interface
 
@@ -2478,6 +2482,7 @@ these operations, and writes a part only as the person typed it in its text edit
 | the proof record | `<prefix>/.femkit/proofs.json` ([`envs.md`](envs.md) § 4.3) |
 | a benchmark's project | its template's demo, `demos/<template>/` under the projects root, a project like any other ([`projects.md`](projects.md) §§ 1, 7) |
 | femkit's record of each decision's ability digest and engine version, kept when first used | `computed/<study>/decisions.json` ([`projects.md`](projects.md) § 2; § 7) |
+| every field of each part and of a case's `case.json`, listed | generated from their schemas: [`../reference/parts.md`](../reference/parts.md), [`../reference/cases.md`](../reference/cases.md) |
 
 ## 13. Refusals
 
@@ -2490,15 +2495,14 @@ marked (T), (M8) or (M9) is not built yet (plan § 4).
 | refused | kind · code | names | what resolves it |
 |---|---|---|---|
 | an unknown key; a dimensional value without its unit | error · `unloadable`, the part's file not loading | the key | the schema's key; the value with its unit |
-| a part's file stating another shape than femkit reads (§ 2) | error · `unloadable` | the file | the file in the shape femkit reads, as what changed says |
+| a part's file stating another shape than femkit reads (§ 2) | error · `unloadable` | `schema` | the file in the shape femkit reads |
 | a physics whose `meaning` states nothing for the dimension of the component a study pairs it with; an axisymmetric physics paired with a frame stating no axis of revolution | error · `no-meaning`; error · `no-axis` | the physics; the component's frame | a meaning for that dimension; `[frame.symmetry]` |
-| a study's file writing `engine` | error · `unloadable`, in the schema's own words | `engine` | no `engine`: the engine is chosen when the study is solved, `study prep --engine` |
 | a command's `--engine` naming an engine no definition declares | `UsageError` · `no-such-engine` | the name given | one engine of those declared |
 | `result compare` naming one engine twice | `UsageError` · `same-engine` (T) | `--engine` | two engines |
 | `study prep --engine` with an engine whose plan makes no mesh at a geometry order of the study's cases — a component's own mesh at order 2 in NGSolve | `Refused` · `has-findings`, carrying the error `no-input` | the study's `mesh` | an engine whose plan realises it, as `study list` shows them |
 | a study holding a second step, while one step a study is all that is built | error · `not-built` | the step | one step |
 | prepping a study while a part it uses does not load, or has an error | `Refused` · `has-findings` | the part | the part's file, as its finding says |
-| a prep that would write a job whose resources the study does not state — `[meshing]`, `[solve]` with `--engine`, `[observe]` | `Unstated` · `resource-unstated` | the table | the table, stated ([`workflow.md`](workflow.md) § 5) |
+| a prep that would write a job whose resources the study does not state — `[observe]`, where no observables part reads the study, since its reads ride the observe job; `[meshing]` and `[solve]` are required, a study without either not loading | `Unstated` · `resource-unstated` | the table | the table, stated ([`workflow.md`](workflow.md) § 5) |
 | a study an observables part reads that states no `[observe]` | error · `resource-unstated`, found by `project check` | the study, naming the part | `[observe.resources]`, stated (§ 5.1) |
 | a group a physics or a recipe names that the paired component does not promise, or that an observable takes that a component of its studies does not | error · `not-promised` | the group | the group promised, or another pairing |
 | a body with no material or two, an outer boundary with no condition or two ([`geometry.md`](geometry.md) § 7) | error · `uncovered`, `covered-twice` (T) | the piece | an assignment, a condition |

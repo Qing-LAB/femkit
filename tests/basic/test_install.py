@@ -9,7 +9,7 @@ import pytest
 
 import shlex
 
-from tests.kit import apply, ctx, installed, made, planned, refused, run
+from tests.kit import apply, ctx, installed, made, planned, refused, rewrite, run
 from femkit.core.errors import PlanStale, Unstated
 from femkit.core.operations import Plan
 from femkit.envs import layout
@@ -18,7 +18,7 @@ from femkit.envs.state import facts
 NAME = "ngsolve-cuda"  # the CUDA environment: its ngsolve build is compiled for CUDA
 
 
-def set_key(key: str, value: str) -> None:
+def set_key(key: str, value: list[str]) -> None:
     apply("config.set", key=key, value=value)
 
 
@@ -33,12 +33,12 @@ def ids(p: Plan) -> list[str]:
 @pytest.fixture(autouse=True)
 def launcher():
     """Its checks run on two MPI ranks, so a plan needs a launcher (envs.md § 5)."""
-    set_key("launch.mpi", '["mpirun", "-np", "{ranks}"]')
+    set_key("launch.mpi", ["mpirun", "-np", "{ranks}"])
 
 
 @pytest.fixture
 def cuda():
-    set_key("build.cuda_architectures", '["89"]')
+    set_key("build.cuda_architectures", ["89"])
 
 
 def test_a_cuda_build_is_refused_until_its_architectures_are_configured(manager):
@@ -46,7 +46,7 @@ def test_a_cuda_build_is_refused_until_its_architectures_are_configured(manager)
     anything but a setting not stated (config.md § 3.1, core.md § 9)."""
     with refused(Unstated, "setting-unset", "build.cuda_architectures"):
         plan()
-    set_key("build.cuda_architectures", '["89"]')
+    set_key("build.cuda_architectures", ["89"])
     assert ids(plan())[0] == "create"
 
 
@@ -121,18 +121,18 @@ def test_an_engine_create_names_only_the_declared_channels(manager, cuda):
     from femkit.definitions.catalogue import load_control
     create = list(next(s for s in plan(clean=True).steps if s.id.endswith("/create")).argv)
     assert [create[i + 1] for i, a in enumerate(create) if a == "-c"] == \
-        [f"https://conda.anaconda.org/{c}" for c in load_control().channels]   # each by its full address
+        [f"https://conda.anaconda.org/{c}" for c in load_control(ctx().definitions).channels]   # each by its full address
 
 
 def test_a_step_writes_a_path_under_the_home_directory_from_tilde_and_its_command_in_full(manager, cuda, monkeypatch):
     """Fails if a step's line prints a path under the home directory in full, or if its
     command loses the full path a person pastes (api.md § 4.4)."""
-    home = Path(os.environ["FEMKIT_DATA_DIR"]).parent
+    home = Path(os.environ["FEMKIT_HOME"]).parent
     monkeypatch.setenv("HOME", str(home))
     installed(NAME)                                    # where the stand-in keeps it: under the home
     steps = plan(clean=True).steps
     assert not [s.describe for s in steps if f"{home}/" in s.describe]
-    assert next(s for s in steps if s.id.endswith("/remove")).describe.startswith(f"{NAME}: remove femkit-{NAME}, at ~/")
+    assert next(s for s in steps if s.id.endswith("/remove")).describe.startswith(f"remove femkit-{NAME}, at ~/")
     assert f"{home}/" in " ".join(next(s for s in steps if s.id.endswith("/configure:ngsolve")).argv)
 
 
@@ -157,12 +157,13 @@ def test_a_manager_whose_version_does_not_read_leaves_no_manifest(manager_doing,
     from femkit.definitions.catalogue import load_environments
     from femkit.envs import install
     # web's version probe, run in its prefix, answers the definition's own version: a tool's, no manager's
-    manager_doing(f'  "run --no-capture-output") echo {shlex.quote(load_environments()["web"].version)} ;;')
+    version = load_environments(ctx().definitions)["web"].version
+    manager_doing(f'  "run --no-capture-output") echo {shlex.quote(version)} ;;')
     made("web")                                                     # as its create left it
     t = install.target(ctx(), "web")
     t.lock.parent.mkdir(parents=True)
     t.lock.write_text("@EXPLICIT\n")                               # as its lock step left it
-    step = next(s for s in install.plan_steps(t, remove_first=False, discard_lock=False) if s.id == "manifest")
+    step = next(s for s in install.plan_steps(t) if s.id == "manifest")
     assert install.run_step(t, step, tmp_path / "logs")[0] == "failed"
     assert not layout.manifest_file(t.prefix).exists()
 
@@ -177,13 +178,13 @@ def test_an_engine_environments_version_is_what_its_declared_command_states(mana
             'version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]',
             'version_command = ["the-version"]')
     from femkit.definitions.catalogue import load_environments
-    pinned = load_environments()["ngsolve"].version
+    pinned = load_environments(ctx().definitions)["ngsolve"].version
     log = manager_doing(f'  "run --no-capture-output") printf "a warning\\n%s\\n" {shlex.quote(pinned)} ;;')
     made("ngsolve")                                                 # as its create left it
     t = install.target(ctx(), "ngsolve")
     t.lock.parent.mkdir(parents=True)
     t.lock.write_text("@EXPLICIT\n")
-    step = next(s for s in install.plan_steps(t, remove_first=False, discard_lock=False) if s.id == "manifest")
+    step = next(s for s in install.plan_steps(t) if s.id == "manifest")
     install.run_step(t, step, tmp_path / "logs")
     assert log.read_text().splitlines()[-2].endswith("-n femkit-ngsolve the-version")   # before the manager's own version
     assert "the manager's version did not read" in (tmp_path / "logs" / "manifest.log").read_text()  # the version did
@@ -234,3 +235,4 @@ def test_the_audit_says_why_a_module_does_not_import_inside_the_prefix(manager_d
     audit = next(s for s in run("env.log", name="web").steps if s.id == "audit")
     assert audit.outcome == "failed"
     assert "module flask does not import inside the prefix: ModuleNotFoundError" in Path(audit.log).read_text()
+

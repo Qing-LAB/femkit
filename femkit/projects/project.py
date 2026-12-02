@@ -30,8 +30,8 @@ class Project:
 
     @property
     def subject(self) -> str:
-        """Its lock subject (core.md § 5): a name's steps never hold a `.`, so `/` becomes one."""
-        return "project-" + self.name.replace("/", ".")
+        """Its lock subject (core.md § 5): its name written flat, each `/` a `.` (`names.flat`)."""
+        return "project-" + names.flat(self.name)
 
     def path(self, relative: str) -> Path:
         """The one place a path inside the project is formed: ``relative`` is a POSIX path from

@@ -29,21 +29,22 @@ module reads no file, probes nothing and starts nothing.
 | module | offers | § |
 |---|---|---|
 | `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it; the checkout femkit runs from and its install script; and how femkit starts its own Python programs | 3 |
-| `clock` | how femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server log line; and the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system — an operation's folder, a trash entry, a demo's `replaced/<moment>/` (the last two with F) | 6 |
+| `homerule` | the schema of the home's rule, `home.toml` — `HomeRule` — and its one load, `load(root)`: what `dirs` reads it by, and the catalogue for `schema check` | 3 |
+| `clock` | how femkit writes a moment: UTC, ISO 8601, to the second — in every record, event log and server log line, and a study's kept values, their `date_created` ([`models.md`](models.md) § 3); and the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system — an operation's folder, a trash entry, a demo's `replaced/<moment>/` — each taken when its step runs, never held by a plan ([`api.md`](api.md) § 3); standard library only by design, as the supervisor and a program inside an environment write moments too | 6 |
 | `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or tree; `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `schema` | `Model`, the loader, `DefinitionError` and each `Problem` in plain words with what would be right, the placeholder grammar; a field's help, and a template held to it; the one reading of what a name most likely meant, `nearest` and `meant` — "did you mean `x`?" | 2 |
 | `persist` | every write: atomic files and streams, appends, copies, removal, a new folder written whole, a folder emptied or replaced whole, an archive unpacked; TOML and JSON reads and writes; a TOML text's keys with the comments above them | 4 |
 | `locks` | `subject_lock`, and the grammar of a subject's name | 5 |
 | `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
-| `states` | `StateTable`, a machine's table as data; `Binding`, what code gives it; `load`; `Machine`, `Rule`, `Allowed` | 7 |
+| `states` | `StateTable`, a machine's table as data; `Binding`, what code gives it; `load`; `Machine`, `Rule`, `Allowed`; the bindings femkit's start hands down, `provide` and `bindings` | 7 |
 | `process` | `run`, `ProcessResult`, `tail` (a log's last lines), the `Child` block, `start_detached`, `end`, `signal`, a process's `Identity` and `identify`, the one stop grace | 8 |
 | `errors` | `Refusal` and its seven kinds | 9 |
 | `issues` | `Issue` | 10 |
 | `units` | the unit table's schema, `Quantity`, `Units`: one grammar for a quantity, a unit and an expression of named quantities; conversion; and, beside it, the grammar of a formula of a value varying in space, `Units.formula` (with T) | 11, 11.1 |
-| `text` | how a value, a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block are shown | [`api.md`](api.md) § 4.4 |
-| `markdown` | `headings(text)`: a Markdown document's headings and their link anchors, by GitHub's rule — read by a formulation's section check and the document viewer, so a section named in data and its anchor agree; `plain(text, link)`: a Markdown text as one line of plain text, each link as `link` writes it — an importer's citation ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
-| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field`, `Table` — every next step an `Action`; and `Verb`, an operation's name with its request model, one per name ([`api.md`](api.md) § 2) | [`web.md`](web.md) § 7 |
-| `commandline` | the one mapping between a request's fields and a command's arguments, both ways: the command line parses by it, and an `Action` is written as a command by it | [`api.md`](api.md) § 4.1 |
+| `text` | how a value, a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block are shown; a sentence of femkit's own filled with its values, `said` (§ 2.1) | [`api.md`](api.md) § 4.4 |
+| `markdown` | `headings(text)`: a Markdown document's headings and their link anchors, by GitHub's rule — read by a formulation's section check, the document viewer and a field's own section of the manual (`schema.section`), so a section named in data or on a field and its anchor agree; `plain(text, link)`: a Markdown text as one line of plain text, each link as `link` writes it — an importer's citation ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
+| `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field`, `Table` — every next step an `Action`; a help's place in the manual, `Chapter`, read from a field's own `manual` by `explained` alone; and `Verb`, an operation's name with its request model and its manual chapter, one per name, and the verbs femkit's start hands down, `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
+| `commandline` | the one mapping between a request's fields and a command's arguments, both ways: the command line parses by it, and an `Action` is written as a command by it; two fields given together that contradict each other, said as the person types them (`contradicting`); and the command line's own declaration, `commandline.toml` — its own options and words — by its model, `CommandLine`, read once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
 | `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation`, `run_steps`; an operation's address and its folder | [`api.md`](api.md), § 6 |
 
 ## 2. Schema — `core/schema.py`
@@ -70,21 +71,29 @@ def alternatives(annotation) -> list                    # what it may hold, thro
 def classes(annotation), keys_of(annotation), values_of(annotation), items_of(annotation), closed(annotation)
                                                         # its models; a table's keys, values; a list's items; a Literal's texts
 def optional(annotation) -> bool                        # whether it allows None, through Annotated and unions
-def described(field, manual=None) -> str               # its help: its description, `: one of` its closed values,
-                                                        # and, where it states a `doc`, the manual's chapter after it
-def help_text(sentence, values=(), manual=None, *, unit=None) -> str
+def described(field, ctx=None) -> str                  # its help: its description, `: one of` its closed values,
+                                                        # and a declaration's names under `ctx` (`choices`) —
+                                                        # never a chapter of the manual, never its `doc`
+def help_text(sentence, values=(), *, unit=None) -> str
                                                         # the one builder of a help: `described`'s, and a
                                                         # declared key's — its sentence, `, in` and its unit
-def pointer(manual) -> str                              # `(manual: 6 · Materials)`: the chapter by its title,
-def chapter(file) -> str                                # read from docs/manual/<file>'s first heading; refused
-                                                        # for a file the manual lacks
+def pointer(manual) -> str                              # `(manual: 6 · Materials)`: the chapter by its title —
+                                                        # what ends a command's help and heads a file's comments
+def chapter(file) -> str                                # its title, read from docs/manual/<file>'s first
+                                                        # heading; the file's name where the manual lacks it,
+                                                        # a test holding every declared chapter to one it has
+def section(file, anchor) -> str | None                 # that chapter's heading whose anchor is `anchor`, as
+                                                        # written: a field's own place in the manual; none
+                                                        # where the chapter has no such section
 def provide(declaration, names) -> None                 # what gives a declaration's names now, for a field's
                                                         # `choices`: `names(ctx)`, asked under the context
 def choices(field, ctx) -> tuple[str, list[str]] | None # those names under `ctx`'s definitions, named in its
-                                                        # help and refusal (definitions.md § 2.2; with F)
+                                                        # help and refusal (definitions.md § 2.2); asked
+                                                        # without a context, a defect
 def help_findings(text, model, declared=lambda path: None, manual=None) -> list[HelpFinding]
                                                         # where a template of a file `model` reads breaks the rule
-                                                        # that the comment above each key is its help
+                                                        # that the comment above each key is its help, and that
+                                                        # its head names `manual`, its chapter of the manual
 class HelpFinding: line: int | None, key: str, problem: str   # its line from 1 (None: the text), its key path, why
 def field_named(cls, key) -> tuple[str, FieldInfo] | None   # the field a file writes as `key`, alias or name
 def key_path(loc) -> str                                # a problem's place: `builds[1].options`, in a file or a request,
@@ -110,51 +119,76 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   description=...)`. Help text, `docs/reference/` and the web form read that
   description; nothing restates it. A field's **help** is what `described`
   makes of it, one text: its description; then, when its value — or a table's
-  values — is a closed list, `: one of` and each allowed value in backticks,
-  joined by `, `; then, where the field states a `doc`, where the person
-  reads about it: `(manual: <chapter>)`, the manual's chapter that its file or
-  command declares — a part kind's in the layout ([`projects.md`](projects.md)
-  § 4), the settings file's, a command group's ([`api.md`](api.md) § 6) — and
-  a test holds every such chapter to one the manual has
-  ([`../README.md`](../README.md) § 3.1). The `doc` itself, a contract's
-  section, is for the reference pages, which are a developer's; a help, a
-  template's comment and a message a person reads never cite a contract or
-  the plan. An element's
+  values, or else its keys — is a closed list, `: one of` and each allowed
+  value in backticks, joined by `, `; and nothing more. An element's
   `family`, described as "the element family", has the help "the element
   family: one of \`lagrange\`, \`nedelec\`". A description therefore never
-  lists the allowed values itself. A value is a closed list when every
+  lists the allowed values itself, a table's allowed keys among them — a
+  `Literal` key does. A value is a closed list when every
   alternative it allows is a `Literal`'s: a number or `unlimited` is not.
   `help_text` is the one builder of a help: `described` makes a field's with
   it, and each `declared` (below) a declared key's — its sentence, then `, in`
   and its unit.
+- **The manual's chapter, once for the command or the file.** Where the person
+  reads more is said once, as `pointer` writes it, `(manual: <chapter>)`,
+  never after each key or option: at the end of a command's help, the chapter
+  its verb names ([`api.md`](api.md) §§ 2, 4); and at the head of a file
+  femkit ships or writes with each key under its help, the chapter its kind
+  declares — a part kind's in the layout ([`projects.md`](projects.md) §§ 4,
+  7), the settings file's. A test holds every such chapter to one the manual
+  has ([`../README.md`](../README.md) § 3.1).
+- **A field's own place in the manual, chosen for the person.** The page
+  shows one help at a time, and its help of a field or a key, `Help`, links
+  the manual only where the manual explains that field beyond its sentence:
+  the field states it, `manual`, a chapter and the section in it by its
+  anchor, `6-materials.md#several-datasets-in-one-property` — chosen field by
+  field, with the person (2026-12-02), never derived from anything else — and
+  the link opens the chapter at that section ([`web.md`](web.md) § 7.1). A
+  field with none says its sentence alone. A test holds every field's
+  `manual` to a section the manual has, so a link never goes stale; a
+  settings key's request field, in `config init`, `config set` and
+  `bootstrap`, carries its key's.
+- **`doc` is the developer's.** A field's `doc` annotation names the
+  contract's section where the field is defined, for whoever reads the code;
+  no text a person reads cites it — a help, a template's comment, a message,
+  the reference pages ([`definitions.md`](definitions.md) § 2.3) — none
+  cites the plan, and it decides nothing a person sees. A test reads it,
+  holding each `doc` to a section the repository has.
 - **A template's comment above a key is that text**
   ([`projects.md`](projects.md) § 7). `persist.key_comments` reads a
   template's keys with the comments above them (§ 4), and `help_findings`
-  holds them to the schema — given a template's text and the model of the file
-  it is (the settings file's `UserConfig`, a part kind's schema), one finding
-  for each key the schema names whose comment is not its help, each key the
-  schema does not allow, each table the schema names that has no header of its
-  own or holds keys it names inline, and each key of a table the text writes
-  that it neither sets nor shows commented out. A key whose name the person
-  chooses is not compared. `declared(path)` gives the help of a key a
-  declaration outside the schema states — a formulation's parameter, the
-  property list's property ([`web.md`](web.md) § 8.3) — and None for every
-  other key; one test holds every template file to it, each part of every
-  project template and the settings file's (`tests/basic/test_templates.py`).
+  holds them to the schema — given a template's text, the model of the file it
+  is (the settings file's `UserConfig`, a part kind's schema) and the chapter
+  of the manual its kind declares, one finding for each key the schema names
+  whose comment is not its help, each key the schema does not allow, each
+  table the schema names that has no header of its own or holds keys it names
+  inline, and each key of a table the text writes that it neither sets nor
+  shows commented out; and one for the text when its head, `persist.head`
+  (§ 4), does not name that chapter. A key whose name the person chooses is
+  not compared. `declared(path)` gives the help of a key a declaration outside the
+  schema states — a formulation's parameter, the property list's property
+  ([`web.md`](web.md) § 8.3) — and None for every other key; one test holds
+  every template file to it, each part of every project template and the
+  settings file's (`tests/basic/test_templates.py`).
 - **Extra facts on a field** go in `json_schema_extra` under these names only:
   `unset` (what an unset optional key means, [`config.md`](config.md) § 3),
   `ask` (the question `config init` asks for a setting while it is unset,
   [`config.md`](config.md) § 3.2), `beside` (what is measured here and shown
   beside that question) and `propose` (what `config init` proposes a setting
   from) — each the name of one measurement, [`config.md`](config.md) § 3.1,
-  `cli` (how the command line spells it, [`api.md`](api.md) § 4.1: `argument`, or an
-  option's own spelling where the field's name cannot be it, `--from` — and a
-  setting's, which its `config init` option takes, `--activation`),
+  `cli` (how the command line spells it, [`api.md`](api.md) § 4.1: `argument`;
+  `words`, an argument whose words may begin with `-` — `config set`'s value;
+  or an option's own spelling where the field's name cannot be it, `--from` —
+  and a setting's, which its `config init` option takes, `--activation`),
+  `hidden` (a request field femkit itself fills and the person never types —
+  `job launch`'s `--in-sequence` and `--in-job`, which the walk of a job's
+  sequence writes — left out of every help and every form, the command line
+  still taking it, [`api.md`](api.md) § 4.1),
   `roles` (what a job's resource is to the jobs domain — shared with a job's
   members, read only with a scheduler, the queue — [`jobs.md`](jobs.md)
   § 2), `empty` (a list setting's flag that states it empty, and what it says
-  — `no_preamble` — read by `config init`'s request and its report,
-  [`config.md`](config.md) § 3.2), `path` (a field that names a folder or a file, which a step for another
+  — `no_preamble` — read by `config init`'s and `config set`'s requests and
+  their steps, [`config.md`](config.md) § 3.2), `path` (a field that names a folder or a file, which a step for another
   machine gives by its path from the project's folder, [`workflow.md`](workflow.md) § 7),
   `placeholders` (the names a templated field accepts, § 2.1), `ref` (the type of
   object a field refers to by name, read by both the cross-reference check and
@@ -162,11 +196,10 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   `as_reference`), `quantity` (a value written as a quantity, § 11, made with
   `as_quantity`, `QUANTITIES` the one table of the kinds — what each reads,
   its fixed dimension and its sentence — that the loaders, the cases, the
-  forms' units and the reference pages read), `toml` (a
-  field that takes a value as its TOML text, `whole` — `config set`'s
-  `value`, `whole`; a surface writes the text from the value a
-  person gives), `doc` (where the field is defined: a document and its
-  section, so a description holds its sentence and nothing else), `context`
+  forms' units and the reference pages read), `doc` (where the field is defined: a document and its
+  section, so a description holds its sentence and nothing else — the
+  developer's, above), `manual` (where the manual explains the field beyond
+  its sentence: a chapter and its section's anchor — the person's, above), `context`
   (the page's context a request field takes — `project`, `study`,
   `engine` or `target`, [`web.md`](web.md) § 8.1), `for` (the one type of its object
   a field belongs to, when the others never hold it), `stated` (a field a
@@ -175,10 +208,16 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   [`materials.md`](materials.md) § 3), `choices` (the declaration whose names
   a field takes, read when a help or a refusal is built — `importers`,
   `environments`, `templates`, `meshers`, `engines`; `provide` and `choices`
-  above, [`api.md`](api.md) § 6) and `upload` (a request field whose value
+  above, [`api.md`](api.md) § 6), `upload` (a request field whose value
   arrives as a streamed body — at plan the file's description, at apply the
-  same with the stream beside it, [`api.md`](api.md) § 2.3; not built yet,
-  plan § 4, F). A file named by `ref = "file"` is a file of a folder part;
+  same with the stream beside it, [`api.md`](api.md) § 2.3) and `line` (a
+  key of a shipped file the install script reads without a TOML parser,
+  [`envs.md`](envs.md) § 7: `load_text` holds the file's text to it — the
+  key at the start of a line of its table, `key = value`, that line alone
+  holding its whole value, each inline table on it writing its keys `k = v`
+  in the order its model declares them; on a table the file writes under a
+  header of its own, each of its keys so — and refuses the file at the key
+  otherwise, so no file the script would read wrong or skip loads). A file named by `ref = "file"` is a file of a folder part;
   `upload` is the one name for what a request receives — never a third
   meaning of "file".
 - **A pattern holds the whole value.** A text field with a pattern — a name,
@@ -225,11 +264,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   at its key as a finding does (§ 10): an unknown key is one problem at it —
   "`szie` is no key here; did you mean `size`?" — its choices the keys its
   table may still take, the closest first, and a required key it most nearly
-  spells is not said missing besides; a key a model no longer takes, which
-  it declares in `WITHDRAWN` with what a file writing it is told, is said so
-  in those words — a study's `engine`: "the engine is chosen when the study
-  is solved, `femkit study prep STUDY --engine ENGINE`"
-  ([`models.md`](models.md) § 5.1); a value outside a closed list says so,
+  spells is not said missing besides; a value outside a closed list says so,
   its choices those values, the closest first, or its `right` the one value
   when there is one; a value of the wrong kind says what it should be — a
   whole number, a text in quotes, a table — each member of a union what it
@@ -249,6 +284,7 @@ class Placeholder: name: str; optional: bool; argument: str | None; span: tuple[
 def parsed(text: str) -> list[Placeholder]           # the grammar's one reader
 def placeholders(text: str) -> list[tuple[str, str | None]]
 def check_placeholders(text: str, allowed: frozenset[str]) -> str            # none optional
+def templated(*names: str) -> type                    # a sentence's type: each placeholder one of names, alone
 def check_arguments(arguments: list[str], allowed: frozenset[str]) -> list[str]  # `{name?}` alone in one
 def render(text: str, values: dict[str, str]) -> str  # keys: "name" or "name:argument"
 def render_arguments(arguments: list[str], values: dict[str, str | None]) -> list[str]
@@ -257,22 +293,25 @@ def render_arguments(arguments: list[str], values: dict[str, str | None]) -> lis
 One grammar everywhere, here alone: `{name}`, `{name:argument}`, and, in an
 argument list, `{name?}`. Each templated field declares which names it accepts
 and validates with `check_placeholders`, or `check_arguments` for an argument
-list; `docs/reference/` lists them per field. A name the field does not accept
-fails at load, and so does `{name?}` anywhere but alone in an argument of an
-argument list. Rendered, such an argument is left out when its value is
-absent — a geometry script's `MESH`, given only when its contract declares a
-mesh ([`workflow.md`](workflow.md) § 2.1); any other placeholder without a
-value is a defect where the values were made.
+list; `docs/reference/` lists them per field. A sentence femkit says of its
+own, in a table of its words — the command line's, a stage's, a held
+folder's — is typed `templated(*names)`, which declares and checks both, each
+placeholder a name alone, filled by `text.said`. A name the field does not
+accept fails at load, and so does `{name?}` anywhere but alone in an
+argument of an argument list. Rendered, such an argument is left out when
+its value is absent — a geometry script's `MESH`, given only when its
+contract declares a mesh ([`workflow.md`](workflow.md) § 2.1); any other
+placeholder without a value is a defect where the values were made.
 
 ## 3. Directories — `core/dirs.py`
 
 ```python
-HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, each folder's place, the
-                            # withdrawn variables — the one file this module and the install script
-                            # read (config.md § 2), read when asked, never at import
+HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, each folder's place — the one
+                            # file this module and the install script read (config.md § 2)
+def rule() -> HomeRule      # that file, loaded by its model through the one TOML reader (core/homerule.py's
+                            # `load`, `schema.load_toml`), from the checkout when first asked, never at import
 def home() -> Path          # FEMKIT_HOME — an empty value unset — else the default under the home
-                            # folder, ~/.local/share/femkit: the one root; refused while a withdrawn
-                            # variable is set, `withdrawn-variable`
+                            # folder, ~/.local/share/femkit: the one root
 def folders() -> dict[str, Path]   # each folder of the home by its name, from home.toml: config, locks,
                             # cache, state, run — read by every function below and by `config path`
 def config_dir() -> Path    # home()/config
@@ -295,7 +334,9 @@ def install_script() -> Path            # the install script by its absolute pat
 def femkit_argv(python, module, *arguments) -> list[str]   # femkit's own Python program: the module run with -P
 def femkit_env(start) -> dict[str, str]  # its environment: the clean start `start` (envs.md § 4.4) with the
                                          # checkout alone as PYTHONPATH — the door's one addition (§ 8)
-def home_source() -> tuple[Path, str]   # the home, and what chose it: FEMKIT_HOME, or the default
+def home_source() -> tuple[Path, str]   # the home, and what chose it: FEMKIT_HOME, or `default`
+def home_step(label) -> Action          # `export FEMKIT_HOME=PATH`, the folder to fill: the one step that
+                                        # names the home's variable — a socket path too long (web.md § 4)
 ```
 
 **One root, every folder derived from it** ([`config.md`](config.md) § 2;
@@ -308,17 +349,10 @@ lies is the package manager's, asked by its name ([`envs.md`](envs.md) § 1):
 no folder of `dirs` holds one. The web server's supervisor imports this module
 ([`web.md`](web.md) § 4), so it imports only the standard library and the
 core's errors at its top — what it needs of `view` to offer a refusal's next
-step it imports where that refusal is made.
-
-**A withdrawn variable is refused** by `home()`, read with `FEMKIT_HOME` on
-every call: a variable `home.toml`'s withdrawn list names that is set in the
-environment is a `UsageError`, code `withdrawn-variable`, its subject the
-variable, its reason the list's words — what to use instead and the manual's
-section on switching from the split layout — its next steps the shell's
-`unset` of it and the setting of what replaces it: the variables'
-counterpart of a model's `WITHDRAWN` keys (§ 2), told in the words declared
-once. Nothing reads the folder such a variable names. The install script
-reads the same list from the same file. Not built yet (plan § 4, F).
+step it imports where that refusal is made, and the home's model, with the
+one TOML reader, where the rule is first read. `schema check` loads the same
+file by the same model, under its context's definitions, so a home rule that
+does not load is refused there at its key, never first met by a command.
 
 `core/paths.py` holds the one test that a path lies within another — a compiler
 within a prefix, a test's directory within a build tree — and the one walk to the
@@ -336,8 +370,9 @@ reads it or builds a path of the home.
 
 **Every file femkit writes is read back by one reader**, `read_record(file,
 model)` — absent, read, or why it does not read — never a second, and states
-its shape (`schema`): a file written before it stated one reads as its first
-shape, so nothing already made needs making again. The environments'
+its shape (`schema`): one stating none, or a shape its model does not read,
+is there and does not read, saying the shape it reads (§ 2) — never
+converted into it. The environments'
 records (`manifest.json`, `checks.json`, `summary.json`, `spec.json`) and the
 jobs domain's gain theirs with the environments' unification and the parked
 jobs fixes (plan § 4, J).
@@ -358,8 +393,9 @@ with its own — since it states no `schema` of femkit's; it is the one file
 `read_record` reads that femkit did not write (not built, plan § 4, T). Every
 call into the netCDF-C library in the control process holds one
 process-wide lock, `persist.NETCDF_LOCK`, so two threads of one process —
-the web server's, which read there — are never inside it at once: the
-person's earlier tool measured two threads there crashing the process. Its
+the web server's, which read there — are never inside it at once. That two
+threads inside it at once crash the process is not measured in femkit: the
+lock rests on a note of the person's earlier tool. Its
 one writer is the store's, `engines/person/values.py`, inside the
 environment that computed the values, through xarray, in a process of its
 own with one thread, so it holds no lock ([`framework.md`](framework.md)
@@ -375,8 +411,11 @@ def digest(data: bytes | str) -> str                    # the one SHA-256 of byt
                                                        # canonical_sha256 and sha256 rest on it
 def toml_text(data: dict) -> str                       # the text write_toml writes, for a file of a folder written whole
 def write_toml(path: Path, data: dict) -> Path         # atomic
-def write_stream(path, source, accept=None) -> bool     # a stream written whole, or not at all: in place only
-                                                        # when accept takes the written file (a download's digest)
+def write_stream(path, source, accept=None, *, replace=True) -> bool
+                                                        # a stream — a file object, or blocks of bytes — written
+                                                        # whole, or not at all: in place only when accept takes
+                                                        # the written file (an upload's digest); replace=False
+                                                        # never over anything there, a FileExistsError
 def copy_file(source, path) -> Path                    # atomic, as write_stream
 def append_text(path, text) -> None                    # a log's lines added at its end, flushed and fsynced:
                                                         # the one appender, an event log's records too
@@ -388,9 +427,15 @@ def read_bytes(path) -> bytes | None                   # a file's bytes; None wh
 def sha256(path) -> str | None                         # the one digest of a file, read in blocks — a download
                                                         # may be large; None when no file is there
 def empty_folder(path) -> Path                         # an empty folder, whatever was there
-def copy_tree(source, path, only=None) -> Path         # a folder copied to a place not there yet: copied beside
+def copy_tree(source, path, only=None, *, beside=None, into=False) -> Path
+                                                        # a folder copied to a place not there yet: copied beside
                                                         # it and renamed in, whole — an interrupted copy leaves nothing;
-                                                        # `only`: just these files, by their POSIX paths from source
+                                                        # `only`: just these files, by their POSIX paths from source;
+                                                        # `beside`: files written with them, {POSIX path: bytes} (a
+                                                        # demo's record); `into`: into a folder there already, each
+                                                        # file over what is there, as copy_file writes it — the one
+                                                        # copy of a template's files: `project new`'s, a demo placed
+                                                        # and replaced (projects.md § 7)
 def write_folder(path, files) -> Path                  # a new folder holding files, {POSIX path: bytes}, at a place
                                                         # not there yet: written beside it and renamed in, whole
 def move(source, path, *, replace=True) -> Path        # a file or a folder renamed to path: one rename on one
@@ -398,26 +443,35 @@ def move(source, path, *, replace=True) -> Path        # a file or a folder rena
                                                         # anything there — a project renamed, moved to the
                                                         # trash or restored (projects.md § 7); a move between
                                                         # file systems refused, `Refused` · `cross-device`,
-                                                        # found by its plan (with F)
+                                                        # found by its plan, `one_rename(source, path)`
 def read_stream(path) -> Iterator[bytes]               # a file's bytes in blocks, never whole, opened without
-                                                        # following a link (with F)
-def write_zip(path, entries) -> ZipWritten             # a zip written whole, each entry stored, not compressed,
-                                                        # its exact length known before a byte is written;
-                                                        # entries (POSIX path in the zip, source path or link
-                                                        # target); a source shorter when read than measured
-                                                        # fails it, nothing left at path (with F)
+                                                        # following a link
+def zip_stream(entries, cut=None) -> Iterator[bytes]   # a zip's bytes made as its files are read, written nowhere:
+                                                        # each entry stored, not compressed, every one ZIP64, so its
+                                                        # exact length, `zip_size(entries)`, is known from names and
+                                                        # sizes alone — what a plan shows and a download's
+                                                        # Content-Length; entries (POSIX path in the zip, source
+                                                        # path and its size as measured, or a link's target, stored
+                                                        # as a link); a source shorter when read than measured
+                                                        # ends it there, `PlanStale` · `changed-since`; one longer
+                                                        # sent cut at its measured size, so the length stays
+                                                        # exact, and handed to cut(source, measured)
 def replace_folder(fresh, path) -> None                # fresh takes path's place whole: old moved aside, fresh
                                                         # renamed in, old removed — never a half of either
 def unpack_single(archive, path) -> bool               # a gzipped tar's one top folder becomes path, whole
+def link(path, target) -> Path                         # a symbolic link at path to target, a path from the link's
+                                                        # folder, made beside it and renamed in whole — a share
+                                                        # placed by its fixed name (jobs.md § 2)
 BARE                                                   # a key TOML writes bare; any other it quotes — what a key path
                                                        # (§ 2), an address and a template's keys read
 def plain_value(text) -> Any                           # a TOML inline value as a person types it, as plain Python
 def json_value(text) -> Any                            # a JSON text, as plain Python: a file read through the door,
-                                                       # a server's answer, a program's arguments
-def read_toml(path: Path) -> dict
+                                                       # a server's answer, a program's arguments, a request an
+                                                       # address carries
 def read_json(path: Path) -> Any
 def read_record(file, model) -> Read                   # a file femkit wrote: absent, read by its model, or why
-                                                       # not — JSON, or a file of the one store, `.nc` (NETCDF)
+                                                       # not — no UTF-8 text, no JSON, another shape — JSON,
+                                                       # or a file of the one store, `.nc` (NETCDF)
 NETCDF_LOCK                                            # held around every call into the netCDF-C library
 def read_document(path, empty="") -> TOMLDocument     # a TOML file to edit, its comments and order kept
 def exact_number(text) -> Decimal | float              # a TOML float's text as the exact decimal it states
@@ -430,6 +484,10 @@ def document_has(doc, key) -> bool; document_set(doc, key, value)
 def key_comments(text) -> list[KeyComment]             # every key and table header a TOML text writes or shows
                                                        # commented out, with the comment lines directly above it
 class KeyComment: path, line, header, shown, value, comment
+def head(text) -> str                                  # the comment lines a TOML text opens with, read as a key's
+                                                       # are: a template's prose, which names its chapter
+def key_line(text, key) -> int | None                 # the line, from 1, a TOML text writes a key path at, or the
+                                                       # nearest key or table along it that it writes (§ 10)
 def commented_text(data, comment, prose="") -> str    # the inverse of key_comments: the text of a file a person
                                                        # reads as their own, each key under its help; a `Shown`
                                                        # value commented out — the one writer of such a file
@@ -456,7 +514,10 @@ out, its value, and the comment lines directly above it with no blank line
 between that are no key, read without their `#` and joined by single spaces. A
 comment line that reads as a TOML key or table header is a key shown, on one
 line; a shown header heads the shown keys after it until a key is set; a
-statement's value may span lines.
+statement's value may span lines. `head` reads the prose a text opens with
+the same way: the comment lines before its first blank line, each without its
+`#`, joined by single spaces — none where they stand directly above a key,
+whose help they are.
 
 `atomic_write_text` and `write_json` take `private=True` for a file only this
 account may read (a pidfile). `private_dir` makes each folder it creates
@@ -474,7 +535,7 @@ every folder.
 - Appending — a log's lines, an event log's records (§ 6) — is the one
   non-atomic write; each append is flushed and fsynced before it returns.
 - Every read of a file femkit declares or writes goes through these too:
-  `read_text`, `read_bytes`, `read_toml`, `read_json`, `sha256`.
+  `read_text`, `read_bytes`, `read_json`, `sha256`.
 
 ## 5. Locks — `core/locks.py`
 
@@ -509,7 +570,7 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
   other contract's promise that a lock keeps something safe — the control
   environment under a running femkit, the `web` environment under a running
   server, a project or the library under a writer — is this one, within one
-  home. Not built yet (plan § 4, F).
+  home.
 - A non-blocking `flock` on `<locks>/<subject>.lock` (a *subject lock*;
   the solved package lists beside it are *package locks*,
   [`envs.md`](envs.md) § 4.3), held for the `with` block. The kernel releases
@@ -580,17 +641,24 @@ class OperationAddress:            # in core/operations.py: `<subject>/<time>`, 
     def folder(self) -> Path
 ```
 
-An **operation directory** is `<state>/operations/<subject>/<time>/`, or
-`<state>/operations/<operation>/<time>/` for an operation with no subject. It
-holds the event log and each step's log; nothing else names this path. An
-operation over several subjects (`env install ngsolve elmer`) writes one
-directory per subject, and its result names each on its row.
+An **operation directory** is `<state>/operations/<subject>/<time>/` for an
+operation on one subject, or `<state>/operations/<operation>/<time>/` for one
+on none or on several — `project demos` placing two demos, `study prep`
+writing a project's stages — so its name never names one of its subjects as
+if it were the only one; its start record names every subject. It holds the
+event log and each step's log; nothing else names this path. An operation
+whose apply runs each subject apart (`env install ngsolve elmer`, one
+install for each environment) runs each as an operation on that subject,
+with its own directory, and its result names each on its row.
 
 Record kinds, each with `time` (`core/clock.py`, from the operation's
-context): `operation-start` (operation, request, basis — the facts its plan was
-made from — and process, its identity),
+context): `operation-start` (operation, request, subjects, basis — the facts
+its plan was made from — and process, its identity),
 `step-start` (step), `step-log` (step, log: the running step's log, as it reports it to the observer — the runner wraps every apply's observer to record it), `step-end` (step, outcome, log), `operation-end`
-(outcome). A step outcome outside `StepOutcome` is a defect of the step. Progress, the failed step, interruption and what a resume may skip
+(outcome), and `cut` (file, measured): a file that grew after the plan
+measured it, sent cut at that size in the file an outcome is — written by
+`Operation.stream` while the file is made, after the operation's end
+([`api.md`](api.md) § 2.3). A step outcome outside `StepOutcome` is a defect of the step. Progress, the failed step, interruption and what a resume may skip
 are folds over the log; nothing else records them. An operation's result
 becomes visible only through its commit write (§ 4), never through the log.
 
@@ -612,11 +680,16 @@ its table in `femkit/data/states/` and its facts and predicates in its domain
 | `run.toml` | a run of a calculation folder, a stage's among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
 | `calculation.toml` | a calculation folder, past its own states its newest run's — today declaring a run's states again, `past` with the parked fixes (plan § 4, J) | `jobs/folders.py` | [`jobs.md`](jobs.md) § 5.5 |
 | `stage.toml` | a stage of a case's pipeline, past its own states its calculation folder's | `workflow/state.py` | [`workflow.md`](workflow.md) § 6 |
-| `project.toml` | a project folder: `held` while a job runs in it, past that a demo's states for a folder under `demos/`, else `free` — its actions every project's row carries; not built yet (plan § 4, F) | `projects/state.py` | [`projects.md`](projects.md) § 7 |
-| `demo.toml` | a demo in the projects root — not built yet (plan § 4, F) | `projects/demos.py` | [`projects.md`](projects.md) § 7 |
+| `project_folder.toml` | a project folder: `held` while a job runs in it, past that a demo's states for a folder under `demos/`, else `free` — its actions every project's row carries, its refusals every move's and upload's, its tasks `project demos`' | `projects/state.py` | [`projects.md`](projects.md) § 7 |
+| `demo.toml` | a demo in the projects root | `projects/demos.py` | [`projects.md`](projects.md) § 7 |
 
 ```text
 femkit/data/states/<machine>.toml      one machine, declared:
+  label             what a person calls its subject where a report lists it beside subjects of other
+                    kinds — doctor's row (envs.md § 6.1), a finding's `label` (§ 10); optional
+  heading           the heading the next steps its subjects' states allow stand under, where a
+                    report lists them together — a study's stages', the parts' (workflow.md § 7);
+                    optional
   [states]          its states, in order, each with the sentence saying when it is observed; a
                     state's name is `[a-z][a-z0-9_]*`, as every name a condition uses (`states.NAME`)
   [[rules]]         in order: `state`, and `when`, the condition on the machine's named facts that
@@ -628,8 +701,11 @@ femkit/data/states/<machine>.toml      one machine, declared:
                     (a stage, past its own states, is its calculation folder's)
   [tasks]           a machine's own tasks, each with its sentence — what its code does to the
                     subject, said in a plan and an outcome, no state's action, never a next
-                    step — and, optionally, `when`, its guard over the binding's facts: the task
-                    is done only where it holds (a stage's, workflow.md § 6)
+                    step, each `{name}` in it the value the subject gives (`Binding.values`), as
+                    a refusal's (`Machine.said(task, facts)`): a plan's step that is one of them
+                    reads its sentence there, never in code — and, optionally, `when`, its guard
+                    over the binding's facts: the task is done only where it holds (a stage's,
+                    workflow.md § 6; a server's steps, web.md § 4)
   [does]            for a machine with `[tasks]`: each of its states and, for a machine `past`
                     another, each state of the tables down the `past` chain — every one named,
                     a name two tables of the chain share refused — with the tasks its code does
@@ -641,7 +717,8 @@ femkit/data/states/<machine>.toml      one machine, declared:
                     calculation folder and its run — each state's block word, one of the
                     vocabulary's closed list (web.md § 7.6)
   [actions.<state>] each action the state allows, by its name; an empty table: none. An action has
-                    `describe`, and `operation`, a registered operation by its name, with `request`,
+                    `describe`, and `operation`, a registered operation by its name — its verb looked
+                    up by that name only as its next step is built (`view.verb`) — with `request`,
                     its values — a text that is one placeholder alone, `{name}`, is the value the
                     subject gives it, and a key the subject leaves unset is left out — and `fills`,
                     the fields of its request it asks of the person before it runs, each its
@@ -660,6 +737,17 @@ femkit/data/states/<machine>.toml      one machine, declared:
   [next_from.<state>] `subject = "<name>"`: a state whose next steps are another subject's, which
                     the binding hands by that name (`Binding.subjects`; a waiting stage's: the
                     stage it waits on, `source`), in place of its actions — never beside them
+  [refuses.<state>] a state's own words for what it does not allow: `code`, the refusal's code,
+                    kebab-case, and `describe`, its sentence, each `{name}` in it the value the
+                    subject gives under that name (`Binding.values`), as a shell line's;
+                    optionally `kind`, `busy` where the state is another process holding the
+                    subject's lock (§ 9), else `refused`, and `subject`, what the refusal is
+                    about where not the subject's own name — one placeholder alone, a value the
+                    subject gives (a changed file, a run); every action the state does not allow
+                    is refused with them (`Machine.require`), its next steps the state's; a
+                    state with none refuses with `not-allowed`, naming the state. No code writes
+                    a state's refusal by hand. A state down the `past` chain is refused in
+                    the words of the table it is of
 ```
 
 ```python
@@ -679,14 +767,22 @@ class Binding(Generic[F]):                 # what code gives a machine:
                                                     # checked at load
     subjects: Mapping[str, Callable[[F], Any]]      # each other subject `[next_from]` names, from the facts
     drawn: bool                                     # its subject is drawn as a block: `[shows]` required
-    hands: Callable[[F], Any] | None                # for a machine `past` another: the facts it hands that one
-def bindings() -> list[Binding]            # every binding made so far: what `schema check` loads each table to
+    past: Binding | None                            # for a machine `past` another: that machine's binding,
+    hands: Callable[[F], Any] | None                #   and the facts it hands it — both or neither
+def provide(bindings: Iterable[Binding]) -> None   # every binding of femkit's — each module of the registry's
+                                           # MACHINES' — handed at femkit's start (api.md § 6)
+def bindings() -> list[Binding]            # those handed: what `schema check` loads every table bound to, one to
+                                           # one; asked before the start, a defect
 def load(path: Path, binding: Binding[F]) -> Machine[F, Enum]   # the one loader: the table bound;
                                            # its states an enumeration of texts, named after the machine
 class Machine:                             # observe(facts) -> state — its own, or past it the other
                                            # machine's; own(state) -> whether it is its own; allowed(state);
                                            # next(state, facts) -> each next step; word(state) -> its block
-                                           # word; require(state, action, facts, name, label) -> or Refused
+                                           # word; refusal(state, facts, name, action, label) -> the
+                                           # refusal it says to what it does not allow, `[refuses]`'s or
+                                           # `not-allowed`; require(state, action, facts, name, label) ->
+                                           # the action, or that refusal raised; said(task, facts) -> its
+                                           # task's sentence; label, heading -> its table's words
 ```
 
 - **Facts** are gathered by one function per machine, in its domain module,
@@ -697,19 +793,27 @@ class Machine:                             # observe(facts) -> state — its own
   `DefinitionError` at its key path: the last rule is the otherwise and only it;
   every state is produced by some rule; every state has an action row (possibly
   empty); a condition stays inside its grammar and names only the facts the
-  binding names; a request names only values the subject gives; every action
-  names a registered operation whose request has each field the row fills;
-  every state and every action the binding's code reads is declared; a
-  machine `past` another names one
-  that loads, and is not itself named `past` by it; a binding whose subject is
+  binding names; a request names only values the subject gives; every state
+  and every action the binding's code reads is declared; a
+  machine `past` another names the machine its binding hands its facts to
+  (`Binding.past`), one that loads bound to that binding, and is not itself
+  named `past` by it — the binding naming the other's, so no machine is found
+  by its name in what happens to be imported; a refusal is a state's, its code kebab-case,
+  its sentence naming only values the subject gives, its `subject` one of them alone; a task's
+  sentence names only values the subject gives; a binding whose subject is
   drawn as a block says so (`Binding.drawn`), and its table's `[shows]` gives
   every state one word of the vocabulary's list — a table of a subject not
   drawn has none. The catalogue loads each
-  table by its own rules (`definitions.md` § 2); `schema check` checks every
-  table's operations against the registry, and loads every table femkit ships
-  bound to its binding, so a table lacking a fact or a state the code reads is
-  refused there, never first met while the code runs; a domain's `load` checks
-  the rest it gives, once per invocation (`catalogue.machine(ctx, binding)`).
+  table by its own rules (`definitions.md` § 2); `schema check` checks that
+  every action names a registered operation whose request has each field the
+  row fills and asks, and loads every table femkit ships bound to its binding
+  — every binding femkit's start handed (`bindings()`, [`api.md`](api.md)
+  § 6), tables and bindings one to one: a table no binding is of, or a
+  binding of no table, refused — so a table lacking a fact or a state the code
+  reads is refused there, never first met while the code runs; a domain's
+  `load` checks the rest it gives, once per invocation
+  (`catalogue.machine(ctx, binding)`), naming no verb until a next step is
+  built.
 - **A state is the loaded enumeration's member.** Code that acts on a state
   compares it with the member of the machine it observed by, `state is
   m.states.ready`, `m` from the same invocation — never with a state's name
@@ -847,7 +951,12 @@ class UsageError(Refusal)        # a request that does not validate (api.md § 4
 Every refusal is one of these kinds, never a bare `Refusal` — a narrower class a
 domain keeps for itself is answered as the kind it is of; the kind tells a
 surface or a script what sort of problem it is, its code and subject which one
-and about what — as a finding's do (§ 10) — and its next steps say what to do.
+and about what — as a finding's do (§ 10) — and its next steps say what to do,
+wherever there is something to do instead: a request its schema refuses as a
+whole — two of its options contradicting each other, said by
+`commandline.contradicting`, or a value the request as a whole refuses —
+names no field to give again, so it says why and offers none
+([`api.md`](api.md) § 4.1).
 A script, a surface or a test tells two refusals apart by kind, code and
 subject, never by their wording. Every refusal names its code and subject. `Unstated` is the missing statement [`framework.md`](framework.md) § 4
 refuses: a setting, the package manager, a scheduler's kind or command. A
@@ -930,8 +1039,8 @@ class Units:
                                                    # a text is an error whose right is the table to write
     def convert(self, quantity: Quantity, unit: str) -> Fraction   # its value in that unit
     def in_base(self, quantity: Quantity, base) -> Fraction        # its value in a set of base units — each base
-                                                   # dimension's unit, as an engine's definition declares them: the one
-                                                   # conversion into an engine's units (§ 11.1)
+                                                   # dimension's unit, as an engine's definition declares them: into an
+                                                   # engine's units where no row of its table names one (§ 11.1)
     def canonical(self, dimension) -> str | None                   # a base dimension's canonical unit: `m`
     def of(self, dimension) -> list[str]                           # every symbol of it, prefixed ones included
     def shown(self, quantity, display=()) -> str                   # a value for a person, in the first unit of
@@ -1067,10 +1176,12 @@ is the one home of its rules; [`models.md`](models.md) § 3 points here:
   `cos` and `tan` read a plain number as radians and an angle as an angle,
   in degrees as every angle is held, in every case alike.
 - **Handed to an engine converted, in one direction.** Before an engine's
-  input writer is handed a case, femkit converts it here, by one function,
-  `Units.in_base`: every value of the case into the base units the engine's
-  definition declares, each definition a formula names among them — so the
-  writer spells what it is handed and converts nothing
+  input writer is handed a case, femkit converts it here, by the one rule
+  [`models.md`](models.md) § 9.1 states — each value into the unit its row
+  of the engine's translation table says its keyword takes, `convert`, and
+  any other into the base units the engine's definition declares,
+  `in_base` — each definition a formula names among them, so the writer
+  spells what it is handed and converts nothing
   ([`framework.md`](framework.md) § 1, rule 3). **The one radian
   conversion**, stated here alone and exact: an angle, held as its exact
   value in degrees d, enters a formula an engine is handed as the term

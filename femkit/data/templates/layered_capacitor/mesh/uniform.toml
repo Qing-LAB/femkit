@@ -1,27 +1,27 @@
-# One mesh recipe (manual: 3 · Write each part): an even size over the whole slab. The
-# interface is a face of the geometry, so every mesh has a line of nodes on it, and first-order
-# elements hold the potential, linear in each layer, exactly.
+# One mesh recipe (manual: 3 · Write each part): one size over the whole slab. The interface is
+# a face of the geometry, so every mesh has nodes along it, and first-order elements hold the
+# potential, linear in each layer, exactly.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 
 # the largest element size anywhere: a length above 0
 size = {value = 0.25, unit = "m"}
 
-# the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2`
+# the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
 order = 1
 
-# how far each group's measure in the mesh may differ from its measure in the geometry, relative: a plain number, 0 or above
+# how far a group's measure in the mesh may differ from the geometry's, relative: 0 or above
 tolerance = 1e-9
 
-# how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes`
+# how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes`
 # growth = 0.5
 
-# the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
+# the least element quality, as signed inverse condition number, at most 1; unset, only inverted elements are refused
 # quality = 0.3
 
 # a finer size on and near named groups, keyed by the group: each a length above 0

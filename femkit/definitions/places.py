@@ -24,9 +24,9 @@ class PlaceKind(Model):
     sentence: str = Field(description="what the place is, in one plain sentence")
     dimension: dict[int, int] = Field(min_length=1, description="its dimension in a geometry of each dimension it "
                                                                 "exists in, keyed by the geometry's: 2 or 3")
-    bodies: Literal[1, 2] | None = Field(default=None, description="for a face — one dimension less than its "
-                                                                   "geometry — how many bodies it touches, observed "
-                                                                   "once the geometry exists; none for another place")
+    bodies: Literal[1, 2] | None = Field(default=None, description="for a face, how many bodies it touches, "
+                                                                   "observed once the geometry exists; none for "
+                                                                   "another place")
     side: Literal["outside", "inside"] | None = Field(default=None, description="for a face touching one body: on "
                                                                                 "the geometry's outside, or inside "
                                                                                 "the body")

@@ -28,6 +28,7 @@ from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.engines.stages.documents import OUTPUTS, SHARED
 from femkit.jobs import addresses, folders, layout, record, runs, script
+from femkit.jobs.addresses import How
 from femkit.jobs.folders import LaunchRecord, Listed, Prepared
 from femkit.definitions.stages import file_of
 from femkit.jobs import prepare as prepare_
@@ -115,7 +116,7 @@ def _flags(req: LaunchRequest) -> None:
     given = {"--in-sequence": req.in_sequence, "--in-job": req.in_job}
     for flag, value in given.items():
         if value is not None and not req.foreground:
-            raise UsageError(f"{flag} is a sequence's walk's, which waits on each part: it goes with --foreground",
+            raise UsageError(f"{flag} is set by femkit inside a job, and goes with --foreground",
                              code="in-sequence-alone", subject=flag)
     missing = [f for f, v in given.items() if v is None]
     if len(missing) == 1:
@@ -129,14 +130,14 @@ def _inside(ctx: Context, req: LaunchRequest) -> Inside | None:
     seq = Path(req.in_sequence).resolve()
     held = folders.launch_record(ctx, seq)
     if not held.reads:
-        raise Refused(f"the sequence {req.in_sequence} has no launch record that reads: "
+        raise Refused(f"the job's folder {req.in_sequence} has no launch record that reads: "
                       f"{held.problem or 'there is none'}", code="unreadable",
                       subject=str(seq / layout.read_once(ctx).name("launch_record")))
     return Inside(folder=seq, record=held.value)
 
 
-def launchable(ctx: Context, folder: Path, named: str, inside: Inside | None, whole: Path | None = None
-               ) -> tuple[folders.FolderFacts, Enum]:
+def launchable(ctx: Context, folder: Path, named: str, inside: Inside | None, whole: Path | None = None,
+               seen: tuple[folders.FolderFacts, Enum] | None = None) -> tuple[folders.FolderFacts, Enum]:
     """The folder's state, where it allows a launch, or the refusal its state names (jobs.md §§ 5,
     5.3, 5.5): not prepared, prepared and changed since, held by a job still going — but the
     sequence launching it — a launch folder whose every member finished — but inside a sequence,
@@ -144,39 +145,24 @@ def launchable(ctx: Context, folder: Path, named: str, inside: Inside | None, wh
     members has its inputs finished, a member or part prepared apart from it since, named — a member
     going whole with a launch folder not launched yet — but ``whole``, that launch folder, launching
     it — a newest run whose launch record does not read, or one that goes. A launch folder launched
-    before is launched again, which continues it (jobs.md § 1.2)."""
-    m, files = folders.machine(ctx), layout.read_once(ctx)
-    f, state = folders.observe(ctx, folder)
+    before is launched again, which continues it (jobs.md § 1.2). ``seen``: the folder's facts and
+    state, observed already by its caller."""
+    m = folders.machine(ctx)
+    f, state = seen if seen is not None else folders.observe(ctx, folder)
     s = m.states
-    if state is s.unprepared:
-        raise Refused(f"{named} is not prepared: no {files.name('prepared')} that reads",
-                      (view.command(JOB_PREPARE, dir=named),), code="not-prepared", subject=named)
-    if state is s.stale:
-        raise Refused(f"{named}'s {f.differs} changed since it was prepared", (view.command(JOB_PREPARE, dir=named),),
-                      code="prepared-stale", subject=str(folder / f.differs))
-    if state is s.held and not (inside and Path(f.holding.address.folder).resolve() == inside.folder):
-        raise Refused(f"{named} {f.holding.why}: nothing but that job runs it", m.next(state, f),
-                      code="held", subject=named)
-    if state is s.done and inside is None:
-        m.require(state, folders.LAUNCH, f, named)
     if state is s.unready:          # next: what the folder the first unfinished input is made in allows (§ 5)
         wf, ws = folders.observe(ctx, f.waits_on)
-        raise Refused(f"none of {named}'s members has its inputs finished: {f.waits_on} has not finished, and a "
-                      "share is read from a finished run", folders.next_steps(ctx, ws, wf), code="shares-unfinished",
+        raise Refused(f"none of {named}'s stages can start: {f.waits_on}, whose files they read, has not finished",
+                      folders.next_steps(ctx, ws, wf), code="shares-unfinished",
                       subject=str(f.waits_on))
     if state is s.regrouped:
-        raise Refused(f"{f.apart} was prepared apart from {named} since: its members changed, and a launch folder goes "
-                      "whole or not at all", folders.next_steps(ctx, state, f), code="prepared-apart",
+        raise Refused(f"{f.apart} was prepared on its own since {named} was: prepare {named} again, as a whole",
+                      folders.next_steps(ctx, state, f), code="prepared-apart",
                       subject=str(f.apart))
-    if state is s.in_launch and f.launch != whole:
+    passes = (state is s.held and inside is not None and Path(f.holding.address.folder).resolve() == inside.folder
+              or state is s.done and inside is not None or state is s.in_launch and f.launch == whole)
+    if not passes:                  # every other state in its table's own words (core.md § 7)
         m.require(state, folders.LAUNCH, f, named)
-    if state is s.unreadable:
-        raise Refused(f"{named}'s {f.newest.run.name}: {f.newest.words}", code="unreadable",
-                      subject=str(folders.unreadable(ctx, f)))
-    if state in (s.queued, s.running):
-        raise Refused(f"{named}'s {f.newest.run.name} is {state.value}: a run is one start",
-                      (view.command(JOB_STATUS, dir=named), view.command(JOB_LIST)), code="not-allowed",
-                      subject=str(f.newest.run))
     return f, state
 
 
@@ -185,7 +171,7 @@ def _apart(folder: Path, named: str, p: Prepared, launch: Path, target: str) -> 
     with_ = folders.at(folder, p.launch) if p.launch else None
     if p.target != target or with_ != launch:
         why = f"for {p.target}" if p.target != target else ("apart from it" if with_ is None else f"with {with_}")
-        raise Refused(f"{named} was prepared {why}: a member or part runs the script its launch folder prepared",
+        raise Refused(f"{named} was prepared {why}: a job's stage runs the script its job's folder prepared",
                       (view.command(JOB_PREPARE, dir=str(launch)),), code="prepared-apart", subject=named)
 
 
@@ -263,8 +249,8 @@ def from_unfinished(ctx: Context, frm: Path | None) -> Issue | None:
     if seen.state is runs.machine(ctx).states.finished:
         return None
     return Issue(severity="warning", code="from-unfinished", subject="--from",
-                 message=f"{frm} is {seen.state.value}, not finished: it is read as --from names it, each file it "
-                         "shares checked against its outputs.json where it has one")
+                 message=f"{frm} is {seen.state.value}, not finished: its files are read anyway, each checked against "
+                         "its outputs.json where it has one")
 
 
 def _share(ctx: Context, folder: Path, named: str, share, inside: "Inside | None", frm: Path | None
@@ -273,7 +259,6 @@ def _share(ctx: Context, folder: Path, named: str, share, inside: "Inside | None
     each one's run's record names in turn, from the first's newest run, which must be finished; else
     the run `--from` names, where it is a run of the share's folder; else that folder's newest run,
     which must be finished — and, beside it, the run whose record led to it, or none."""
-    names = layout.read_once(ctx)
     made = folders.at(folder, share.folder)
     first = folders.at(folder, share.through[0]) if share.through else made
     if frm is not None and frm.parent.resolve() == first:
@@ -282,7 +267,7 @@ def _share(ctx: Context, folder: Path, named: str, share, inside: "Inside | None
         newest = runs.newest(ctx, first)
         if newest is None or newest.state is not runs.machine(ctx).states.finished:
             said = "has no run" if newest is None else f"has its newest run {newest.state.value}"
-            why = f"it shares {share.file} from {share.through[0] if share.through else share.folder}, which {said}"
+            why = f"it reads {share.file} from {share.through[0] if share.through else share.folder}, which {said}"
             return Left(named, why, first)
         start = newest.run
     if not share.through:
@@ -290,7 +275,7 @@ def _share(ctx: Context, folder: Path, named: str, share, inside: "Inside | None
     run, led = start, None
     for step in [*share.through[1:], share.folder]:
         target = folders.at(folder, step)
-        record = persist.read_record(run / names.record(SHARED), runs.model(SHARED))
+        record = runs.shared(ctx, run)
         entry = next((s for s in (record.value.shares if record.reads else [])
                       if folders.at(run.parent, s.folder) == target), None)
         if entry is None:
@@ -306,7 +291,7 @@ def _alone_from(ctx: Context, folder: Path, frm: Path) -> tuple[view.Action, ...
     or part it names that shares from the run's folder, launched alone with it — once it ran, as a
     member is launched alone only again (§ 1.2) — else the launch folder's status."""
     made = frm.parent.resolve()
-    steps = [view.command(JOB_LAUNCH, dir=str(v.folder), from_run=str(frm)) for v in folders.walk(ctx, folder)
+    steps = [view.command(JOB_LAUNCH, dir=str(v.folder), run=str(frm)) for v in folders.walk(ctx, folder)
              if v.request is not None and v.request.walk is None
              and any(folders.at(v.folder, (s.through or [s.folder])[0]) == made for s in v.request.shares)]
     return tuple(steps) or (view.command(JOB_STATUS, dir=str(folder)),)
@@ -319,16 +304,16 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
     inside = _inside(ctx, req)
     folder, named, files = Path(req.dir).resolve(), req.dir, layout.read_once(ctx)
     if not (folder / files.name("request")).is_file():
-        raise UsageError(f"{named} holds no {files.name('request')}: it is no calculation folder",
+        raise UsageError(f"{named} holds no {files.name('request')}: it is not a stage's or a job's folder",
                          code="no-request", subject=named)
     request = runs.request_of(ctx, folder)
-    frm = Path(req.from_run).resolve() if req.from_run else None
+    frm = Path(req.run).resolve() if req.run else None
     if frm is not None and request.walk is not None:
-        raise UsageError("--from speaks for one folder, launched alone: a launch folder's members read the newest runs "
-                         "they share from", _alone_from(ctx, folder, frm), code="from-in-job", subject="--from")
+        raise UsageError("--from is for a stage launched alone: a job's stages read the newest runs",
+                         _alone_from(ctx, folder, frm), code="from-in-job", subject="--from")
     if frm is not None and not any(folders.at(folder, (s.through or [s.folder])[0]) == frm.parent.resolve()
                                    for s in request.shares):
-        raise UsageError(f"{req.from_run} is no run of a folder {named} shares from",
+        raise UsageError(f"{req.run} is not a run of a stage {named} reads from",
                          tuple({str(f): view.command(JOB_STATUS, dir=str(f)) for f in (
                              folders.at(folder, (s.through or [s.folder])[0]) for s in request.shares)}.values()),
                          code="from-not-shared", subject="--from")
@@ -338,11 +323,12 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
     copy = record.read(folder / files.name("machine"))
     kind = catalogue.schedulers(ctx).get(copy.scheduler.kind)
     if kind is None:
-        raise UsageError(f"{named} is prepared for {p.target}, whose scheduler kind {copy.scheduler.kind!r} femkit has "
-                         "no kind file for", code="no-such-kind", subject=copy.scheduler.kind)
+        raise UsageError(f"{named} is prepared for {p.target}, whose scheduler {copy.scheduler.kind!r} femkit does not "
+                         "know", code="no-such-kind", subject=copy.scheduler.kind)
     if not sends(kind) and inside is None:
         if req.foreground:
-            raise UsageError(f"{named} is prepared for {p.target}, which has a scheduler: its job is not waited on here",
+            raise UsageError(f"{named} is prepared for {p.target}, which has a scheduler: --foreground cannot wait for "
+                             "its job",
                              code="foreground-scheduler", subject="--foreground")
         raise Refused(f"{named} is prepared for {p.target}, which has the scheduler {copy.scheduler.kind}: submitting "
                       "to a scheduler is not built yet", code="not-built", subject=p.target)
@@ -364,7 +350,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
         if isinstance(o, Left):
             if inside is None:
                 source = o.source if o.source is not None else folder
-                raise Refused(f"{named}: {o.why}: a share is read from a finished run",
+                raise Refused(f"{named}: {o.why}; it reads only from a finished run",
                               (view.command(JOB_STATUS, dir=str(source)),), code="shares-unfinished",
                               subject=str(source))
             out.left.append(o)
@@ -377,10 +363,11 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
         listed, member, member_named = v.listed, v.folder, str(v.folder)
         if v.request is None:
             folders.request(ctx, member, member_named)          # refused, as its reader says
+        seen = folders.observe(ctx, member)
         try:
-            mf, ms = launchable(ctx, member, member_named, inside, folder)
-        except Refused as exc:
-            if inside is not None and exc.code == "held":
+            mf, ms = launchable(ctx, member, member_named, inside, folder, seen)
+        except Refused as exc:      # inside a sequence, a member another job holds is left out (jobs.md § 4.2)
+            if inside is not None and seen[1] is m.states.held:
                 out.left.append(Left(member_named, str(exc)))
                 continue
             raise
@@ -398,7 +385,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
                 out.openings.append(o)
     waiting = [x for x in out.left if x.source is not None]
     if request.members is not None and not out.openings and waiting and inside is None:
-        raise Refused(f"none of {named}'s members left to run has its inputs finished: "
+        raise Refused(f"none of {named}'s stages left to run can start, as what they read has not finished: "
                       + "; ".join(f"{x.named}: {x.why}" for x in waiting),
                       tuple({str(x.source): view.command(JOB_STATUS, dir=str(x.source)) for x in waiting}.values()),
                       code="shares-unfinished", subject=named)
@@ -475,7 +462,7 @@ def start(ctx: Context, l: Launching, foreground: bool) -> Started:
         _ridden(ctx, l)
         addresses.add_runs(l.inside.record.job.id, started)
         return Started(job=job, child=child, runs=started, address=None)
-    a = addresses.Address(id=own.id, how="waited on" if foreground else "background", host=own.host, job=own,
+    a = addresses.Address(id=own.id, how=How.waited_on if foreground else How.background, host=own.host, job=own,
                           folder=str(l.folder), runs=[str(r) for r in started],
                           sequence=[str(p) for _, p in l.listed] if l.request.sequence is not None else None,
                           time=when)
@@ -553,13 +540,13 @@ def cancelling(ctx: Context, job_id: str) -> Cancelling:
         raise UsageError(f"no job {job_id} was launched from this machine", (view.command(JOB_LIST),),
                          code="no-such-job", subject=job_id)
     if not held.reads:
-        raise Refused(f"the address of {job_id} does not read: {held.problem}", code="unreadable",
+        raise Refused(f"the record of job {job_id} does not read: {held.problem}", code="unreadable",
                       subject=str(addresses.path(job_id)))
     a: addresses.Address = held.value
     if a.host != record.host_identity():
-        raise Refused(f"{job_id} was launched on {a.host}: ask there", code="other-host", subject=a.host)
-    if a.how == "waited on":
-        raise Refused(f"{job_id} is waited on at its terminal: stop it there, with Ctrl-C", code="waited-on",
+        raise Refused(f"{job_id} was launched on {a.host}: cancel it there", code="other-host", subject=a.host)
+    if a.how is How.waited_on:
+        raise Refused(f"{job_id} runs in the foreground of a terminal: stop it there with Ctrl-C", code="waited-on",
                       subject=job_id)
     now = process.identify(a.job.pid)
     if now is not None and now != a.job.identity():

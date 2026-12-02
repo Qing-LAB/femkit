@@ -95,8 +95,7 @@ def dataset_name(file: str) -> str:
     Refused, `bad-name`, where that is no step of the name rule."""
     name = re.sub(r"[^a-z0-9_]+", "_", PurePath(file).stem.lower()).strip("_")
     if not re.fullmatch(names.STEP, name):
-        raise UsageError(f"the name of {file} gives no dataset's name, which is the file's name in lowercase letters, "
-                         "digits and `_`, starting with a letter: rename the file so its name starts with a letter, "
+        raise UsageError(f"the name of {file} gives no dataset name, which must start with a letter: rename the file "
                          "and import it again", code="bad-name", subject=file)
     return name
 
@@ -104,10 +103,10 @@ def dataset_name(file: str) -> str:
 def imported(importer: Importer, source: str, file: str, data: bytes | None, *, name: str, own: str,
              properties: Mapping[str, Property], dispersion: Dispersion, units: Units,
              manual: str | None = None) -> Imported:
-    """The material ``name`` — its own file called ``own``, its keys' help ending, where its schema
-    states a `doc`, with ``manual``, the chapter of the manual its kind declares — that ``data``,
-    the bytes of ``file`` from ``source``, becomes by ``importer``, its declaration (module
-    docstring); refused as the module docstring lists, each a `UsageError` about ``file``."""
+    """The material ``name`` — its own file called ``own``, its first comment naming ``manual``, the
+    chapter of the manual its kind declares, once — that ``data``, the bytes of ``file`` from
+    ``source``, becomes by ``importer``, its declaration (module docstring); refused as the module
+    docstring lists, each a `UsageError` about ``file``."""
 
     def refused(code: str, message: str) -> UsageError:
         return UsageError(f"{file}: {message}", code=code, subject=file)
@@ -120,25 +119,24 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     _known(doc, "it", importer.mapped, importer.unmapped, refused)
     references = doc.get(keys.references)
     if not isinstance(references, str) or not references.strip():
-        raise refused("no-source", f"it states no `{keys.references}`, and data without a source is never imported")
+        raise refused("no-source", f"it has no `{keys.references}`: femkit imports no data without its source")
     records = doc.get(keys.records)
     if records is not None and (not isinstance(records, list) or not all(isinstance(r, dict) for r in records)):
         raise refused("unreadable", f"its `{keys.records}` is not a list of records, each a table")
     if not records:
         raise refused("no-record", f"it holds no record in `{keys.records}`")
     if len(records) > 1:
-        raise refused("several-records", f"it holds {len(records)} records — "
-                                         f"{', '.join(str(r.get(keys.type)) for r in records)} — and one import is "
-                                         "one dataset: records given apart, each on its own points, would have to "
-                                         "be resampled onto one another to make one, which femkit never does to a "
-                                         "source's data. A file holding one record of a type femkit maps — "
-                                         f"{', '.join(importer.records)} — imports")
+        raise refused("several-records", f"it holds {len(records)} records "
+                                         f"({', '.join(str(r.get(keys.type)) for r in records)}), and one import "
+                                         "makes one dataset: femkit never resamples a source's data to merge them. "
+                                         "Import a file holding one record of a type femkit imports: "
+                                         f"{', '.join(importer.records)}")
     record = records[0]
     kind = record.get(keys.type)
     mapping = importer.records.get(kind) if isinstance(kind, str) else None
     if mapping is None:
-        raise refused("unmapped-record", f"its record is of the type {kind!r}, which femkit's importer maps onto no "
-                                         f"dataset; it maps {', '.join(importer.records)}")
+        raise refused("unmapped-record", f"its record's type is {kind!r}, which femkit cannot import; it imports "
+                                         f"{', '.join(importer.records)}")
     _known(record, "its record", (keys.type, keys.range, *mapping.holds()), {}, refused)
 
     def read(value: Any, what: str) -> str:
@@ -146,7 +144,7 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
         try:
             number(value if isinstance(value, str) else "")
         except UnitError:
-            raise refused("bad-value", f"{what} is {value!r}, no decimal number") from None
+            raise refused("bad-value", f"{what} is {value!r}, not a decimal number") from None
         return value
 
     def quantity(value: str | list[str], unit: str) -> Any:
@@ -160,8 +158,8 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     stated: dict[str, Any] = {}
     for key, value in _conditions(doc, keys.conditions, refused).items():
         if key not in importer.conditions:
-            raise refused("unmapped-condition", f"it states the condition {key!r}, which femkit's importer does not "
-                                                f"map; it maps {', '.join(importer.conditions) or 'none'}")
+            raise refused("unmapped-condition", f"it states the condition {key!r}, which femkit cannot import; it "
+                                                f"imports {', '.join(importer.conditions) or 'none'}")
         condition = importer.conditions[key]
         stated[condition.name] = quantity(read(value, f"its condition {key}"), condition.unit)
     span = record.get(keys.range)
@@ -196,9 +194,9 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     # the help the property list and the dispersion list give its keys, read from the file as it
     # writes them — its dataset's model among them — as a template's is
     helps = declared_by(declared_keys(properties, dispersion, commented_text(material, lambda path: None)))
-    text = commented_text(material, _comments(form, helps, manual),
+    text = commented_text(material, _comments(form, helps),
                           prose=f"Written by `material import` from {source}'s file {PurePath(file).name}; yours "
-                                "from now on, as a file you wrote is" + (f" {pointer(manual)}" if manual else "")
+                                "to edit from now on" + (f" {pointer(manual)}" if manual else "")
                                 + ".")
     return Imported(property=prop, dataset=dataset, files={own: text.encode("utf-8"), **files})
 
@@ -208,11 +206,11 @@ def _document(importer: Importer, data: bytes, refused: Callable[[str, str], Usa
     try:
         doc = READERS[importer.format](data.decode("utf-8"))
     except UnicodeDecodeError as exc:
-        raise refused("unreadable", f"this is not text written in UTF-8: byte {exc.start + 1} is not") from None
+        raise refused("unreadable", f"this is not UTF-8 text, from byte {exc.start + 1}") from None
     except ValueError as exc:
         raise refused("unreadable", f"it does not read as {importer.format.upper()}: {exc}") from None
     if not isinstance(doc, dict):
-        raise refused("unreadable", "it holds no table at its top, as a file of its source does")
+        raise refused("unreadable", "it holds no table at its top, as files from this source do")
     return doc
 
 
@@ -224,13 +222,12 @@ def _known(held: Mapping[str, Any], where: str, mapped: Iterable[str], unmapped:
     mapped = tuple(mapped)
     for key in held:
         if key in unmapped:
-            raise refused("unmapped-key", f"{where} holds `{key}`, which femkit's importer does not map, and nothing "
-                                          f"a file says is dropped: {unmapped[key]}")
+            raise refused("unmapped-key", f"{where} holds `{key}`, which femkit cannot import and never drops: "
+                                          f"{unmapped[key]}")
         if key not in mapped:
-            raise refused("unmapped-key", f"{where} holds `{key}`, which femkit's importer does not know — it reads "
-                                          f"{', '.join(f'`{k}`' for k in mapped)} — and nothing a file says is "
-                                          "dropped; where what it states changes nothing of the data, a copy of the "
-                                          "file without it imports")
+            raise refused("unmapped-key", f"{where} holds `{key}`, which femkit does not know (it reads "
+                                          f"{', '.join(f'`{k}`' for k in mapped)}) and never drops; if it does not "
+                                          "change the data, import a copy of the file without it")
 
 
 def _conditions(doc: dict[str, Any], key: str, refused: Callable[[str, str], UsageError]) -> dict[str, Any]:
@@ -247,9 +244,8 @@ def _notes(doc: dict[str, Any], keys: list[str], refused: Callable[[str, str], U
     stated under two of their names."""
     given = [k for k in keys if k in doc]
     if len(given) > 1:
-        raise refused("unreadable", f"it states its notes twice, under {' and '.join(f'`{k}`' for k in given)}, "
-                                    f"names of one key: a copy of the file holding them under `{keys[0]}` alone "
-                                    "imports")
+        raise refused("unreadable", f"it states its notes twice, under {' and '.join(f'`{k}`' for k in given)}: "
+                                    f"import a copy holding them under `{keys[0]}` alone")
     notes = doc[given[0]] if given else None
     if notes is not None and not isinstance(notes, str):
         raise refused("unreadable", f"its `{given[0]}` is not text")
@@ -320,15 +316,15 @@ def _stated(stated: Mapping[str, Any], unit: str, dispersion: Dispersion) -> dic
     return out
 
 
-def _comments(form: type[Model], helps: Declared, manual: str | None) -> Callable[[tuple[str, ...]], str | None]:
+def _comments(form: type[Model], helps: Declared) -> Callable[[tuple[str, ...]], str | None]:
     """The comment above each key of the new material's file, by its path: its help as the
     property list or the dispersion list states it (``helps``), else as its schema — the
-    material's, its dataset's ``form``, a table's variable's — states it, ending, where the schema
-    states a `doc`, with ``manual``, the chapter of the manual (core.md § 2); a dataset's name,
-    which the source gives, its note; none for a key of `[notes]`, which the person names."""
+    material's, its dataset's ``form``, a table's variable's — states it (core.md § 2); a
+    dataset's name, which the source gives, its note; none for a key of `[notes]`, which the
+    person names."""
 
     def schema_help(model: type[Model], key: str) -> str:
-        return described(field_named(model, key)[1], manual)
+        return described(field_named(model, key)[1])
 
     def comment(path: tuple[str, ...]) -> str | None:
         if (said := helps(path)) is not None:

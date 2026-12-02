@@ -51,14 +51,14 @@ CHUNK = 100_000
 
 def main(argv: list[str]) -> int:
     if len(argv) != 4:
-        return stop("usage: python mesh.py RECIPE GEOMETRY MESH REGIONS", 2)
+        return documents.stop("usage: python mesh.py RECIPE GEOMETRY MESH REGIONS", 2)
     recipe_file, geometry, mesh_file, regions_file = argv
     try:
         recipe = documents.read(recipe_file, "recipe")
     except documents.Malformed as exc:
-        return stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     if not os.path.isfile(geometry):
-        return stop(f"there is no geometry at {geometry}")
+        return documents.stop(f"there is no geometry at {geometry}")
 
     # No option file of the person's is read, so a mesh depends on the geometry and the recipe
     # alone (§ 5); Gmsh's messages go to the run's log.
@@ -69,7 +69,7 @@ def main(argv: list[str]) -> int:
             gmsh.open(geometry)
             groups = mesh(recipe, locate(recipe["groups"]), mesh_file)
         except Exception as exc:
-            return stop(f"Gmsh did not mesh {os.path.basename(geometry)}: {exc}")
+            return documents.stop(f"Gmsh did not mesh {os.path.basename(geometry)}: {exc}")
     finally:
         gmsh.finalize()
     documents.write(regions_file, "regions", documents.make(
@@ -196,13 +196,6 @@ def rule(d: int, order: int, dimension: int) -> str:
     if order == 1 or d == dimension:
         return f"Gauss{max(1, d * (order - 1))}"
     return "Gauss12"
-
-
-def stop(reason: str, status: int = 1) -> int:
-    """The reason, as the last line of the program's output (jobs.md § 2)."""
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
 
 
 if __name__ == "__main__":

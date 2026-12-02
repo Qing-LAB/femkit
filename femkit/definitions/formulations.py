@@ -19,9 +19,9 @@ class StepKind(Model):
     `femkit/data/step_kinds.toml`: one list, closed, each kind read by its name."""
 
     description: str = Field(description="the calculation, in one plain sentence")
-    supplies: list[str] = Field(default_factory=list, description="the variables it supplies a value of, each by its "
-                                "name in femkit's list of variables: what a material's data may vary with under it; "
-                                "none for a calculation that supplies none", json_schema_extra={"doc": "materials.md § 6"})
+    supplies: list[str] = Field(default_factory=list, description="the variables it gives a value of, by name: "
+                                                                  "what a material's data may vary with in it; "
+                                                                  "none if none", json_schema_extra={"doc": "materials.md § 6"})
 
     @model_validator(mode="after")
     def _variables(self, info: ValidationInfo) -> "StepKind":
@@ -85,9 +85,8 @@ class Defines(Model):
     quantity: str = Field(description="the quantity it fixes, in its science document's symbols: `phi`, `n.D`, "
                                       "`[n.D]` (its jump across a face), `rho`")
     normal: Literal["outward", "across", "none"] = Field(description="the normal the quantity is taken along: "
-                                                                     "`outward`, out of the domain; `across`, "
-                                                                     "through a face between two domains; `none`, "
-                                                                     "for a quantity that is no flux")
+                                                                     "`outward` of the domain, `across` a face "
+                                                                     "between two, or `none`")
     sign: Literal[1, -1] = Field(description="the sign its parameter's value takes: the quantity is the sign times "
                                              "the value, written out, `1` or `-1`")
 
@@ -95,9 +94,8 @@ class Defines(Model):
 class KindSpec(Described):
     """A condition or source kind: where it may stand, what it fixes in femkit's convention, and
     its parameters."""
-    on: list[str] = Field(min_length=1, description="the places it may stand on, by their names in the one "
-                                                    "vocabulary of places, `femkit/data/geometry/kinds.toml` "
-                                                    "(geometry.md § 7)")
+    on: list[str] = Field(min_length=1, description="the places it may stand on, by their names in "
+                                                    "`femkit/data/geometry/kinds.toml`")
     defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign",
                              json_schema_extra={"doc": "models.md § 9.1"})
     parameters: dict[str, ParameterSpec] = Field(default_factory=dict, description="each parameter")
@@ -108,7 +106,7 @@ class DerivedSpec(Described):
     unit: str = Field(description="its unit")
 
 
-class Constant(Described):
+class EquationConstant(Described):
     """A physical constant the formulation's equation uses, as every engine must be given it."""
     value: Measure[Number] = as_quantity("its value, with its unit", "constant")
 
@@ -116,12 +114,12 @@ class Constant(Described):
 class Benchmark(Described):
     """A problem with a known answer (models.md § 4, § 6.3): a project of its own, and the
     exact value each of its observables must reproduce."""
-    project: str = Field(description="its project: one of femkit's project templates, by its bare name, a "
-                                     "folder of `femkit/data/templates/` (projects.md § 7)")
+    project: str = Field(description="its project: one of femkit's project templates, by its bare name, a folder of "
+                                     "`femkit/data/templates/`", json_schema_extra={"doc": "projects.md § 7"})
     exercises: list[str] = Field(min_length=1, description="the formulation's condition, source and property "
                                                            "kinds it exercises")
-    tolerance: Number = Field(description="the relative difference a run may show from each reference value, a "
-                                          "plain number; its basis is in the science document's section")
+    tolerance: Number = Field(description="the relative difference a run may show from each reference value; its "
+                                          "basis is in the science document")
     reference: dict[str, Measure[Number]] = as_quantity("each observable of an observables part reading its "
                                                         "studies, by its name, and its exact value, with its unit",
                                                         "constant", min_length=1)
@@ -132,13 +130,13 @@ class FormulationDefinition(Model):
     description: str = Field(description="one line: what it solves")
     science: str = Field(description="its science document, from the checkout's root")
     kinds: list[str] = Field(min_length=1, description="the step kinds it supports, each by its name in the list of "
-                                                       "step kinds (models.md § 4.2)")
+                                                       "step kinds", json_schema_extra={"doc": "models.md § 4.2"})
     unknown: Unknown = Field(description="what it solves for")
-    meanings: dict[Literal["2", "3"], list[str]] = Field(description="what each dimension may mean; a model "
-                                                                        "chooses one")
+    meanings: dict[Literal["2", "3"], list[str]] = Field(description="what a model may take each dimension to "
+                                                                        "mean, choosing one, by the dimension")
     conventions: list[Literal["phasor", "amplitude"]] = Field(default_factory=list,
                                                                description="the conventions a model must choose")
-    constants: dict[str, Constant] = Field(default_factory=dict, description="the physical constants its equation "
+    constants: dict[str, EquationConstant] = Field(default_factory=dict, description="the physical constants its equation "
                                            "uses, each given to every engine as stated here")
     properties: dict[str, PropertySpec] = Field(description="the material properties it reads, each by its name in "
                                                 "femkit's list of material properties",
@@ -148,7 +146,7 @@ class FormulationDefinition(Model):
     derived: dict[str, DerivedSpec] = Field(description="each quantity it derives, which a later step of a study may "
                                                          "take from the step that solves it")
     benchmarks: dict[str, Benchmark] = Field(default_factory=dict, description="its benchmark set: problems with "
-                                             "known answers (models.md § 6.3)")
+                                             "known answers", json_schema_extra={"doc": "models.md § 6.3"})
 
     @model_validator(mode="after")
     def _units_and_science(self, info: ValidationInfo) -> "FormulationDefinition":

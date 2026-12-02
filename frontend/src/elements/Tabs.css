@@ -8,7 +8,6 @@
   transition: color var(--motion-quick) var(--motion-ease-standard), background var(--motion-quick) var(--motion-ease-standard);
 }
 .tabs__tab:hover { color: var(--color-text); background: var(--color-surface-hover); }
-.tabs__tab:focus-visible { outline: none; box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
 .tabs__tab[aria-selected="true"] { color: var(--color-accent-text); background: var(--color-accent-soft); }
 .tabs--quiet .tabs__tab[aria-selected="true"] { background: transparent; }
 .tabs--quiet .tabs__tab[aria-selected="true"]::after {

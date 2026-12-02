@@ -6,6 +6,7 @@ whether the toolchain is proven and says what a person reads. No source is fetch
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,11 +21,12 @@ from femkit.envs.inside import Inside
 RANKS = 2  # the MPI program's run: two ranks prove the launcher starts more than one
 
 
-def run(inside: Inside, declared: Program, *args: str) -> tuple[dict | None, process.ProcessResult]:
+def run(inside: Inside, declared: Program, *args: str,
+        more: Mapping[str, str] | None = None) -> tuple[dict | None, process.ProcessResult]:
     """The toolchain program, as `programs.toml` declares it, inside the environment through the
-    one door (§ 4.4): (its report, read as the program defines it, or None when it gave none; what
-    ran)."""
-    result = inside.run(inside.program(declared, *args), declared=declared)
+    one door (§ 4.4), with ``more`` — what every step of an install inside a prefix runs with: (its
+    report, read as the program defines it, or None when it gave none; what ran)."""
+    result = inside.run(inside.program(declared, *args), declared=declared, more=more)
     return program.read(result.stdout), result
 
 
@@ -38,7 +40,7 @@ def describe(toolchain: Toolchain) -> str:
     """The plan's line for the step."""
     languages = ", ".join(LANGUAGES[lang].name for lang in toolchain.compilers)
     return f"check the toolchain: {languages}" + (f", MPI on {RANKS} ranks" if toolchain.mpi else "") + \
-        " — compiled, linked and run inside the prefix"
+        " — a small program built and run inside the environment"
 
 
 def spec(toolchain: Toolchain, launcher: list[str] | None) -> dict:

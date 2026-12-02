@@ -48,17 +48,18 @@ flowchart LR
 
 ## How to read a part's file
 
-Every file femkit starts you with explains itself: the comment directly
-above each setting — each **key**, in the file's terms — is that key's help,
-and a key shown commented out (`# growth = 0.5`) is one you may set. Every
-quantity that has a unit is a small table of its number and its unit —
-`{value = 1, unit = "m"}`, `{value = 500, unit = "nm"}`, `{value = 9.03,
-unit = "eV"}` — or the name of one of your definitions (`"bias"`); a plain
-number with no unit is written as itself (`4`). A comment followed by a
-blank line is just prose. Every part's file holds `schema`, the version of
-its format: `schema = 2` for a study, a mesh recipe and an observables part,
-whose format changed, `schema = 1` for every other. A file of an older
-version is told what changed since, at its `schema`.
+Every file femkit starts you with explains itself: its first comment names
+the chapter here that explains it, such as `(manual: 3 · Write each part)`;
+the comment directly above each setting — each **key**, in the file's terms
+— is that key's help; and a key shown commented out (`# growth = 0.5`) is one
+you may set. Every quantity that has a unit is a small table of its number
+and its unit — `{value = 1, unit = "m"}`, `{value = 500, unit = "nm"}`,
+`{value = 9.03, unit = "eV"}` — or the name of one of your definitions
+(`"bias"`); a plain number with no unit is written as itself (`4`). A
+comment followed by a blank line is just prose. Every part's file holds
+`schema`, the version of its format: `schema = 2` for a study, a mesh recipe
+and an observables part, `schema = 1` for every other. A file stating
+another version is told, at its `schema`, the one femkit reads.
 
 The full list of every key of every part, with its type and default, is the
 [parts reference](../reference/parts.md); each section below names its table
@@ -67,20 +68,20 @@ there.
 To follow along, make the two projects of chapter 2:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T181952.318071Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170705.978712Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
-  2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+  2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/state/femkit/operations/project-layers/20261128T040244.029019Z
+[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220303.796751Z
 [1/3] make the projects root ~/femkit-projects
-[2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+[2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -97,12 +98,12 @@ $ femkit project new layers --from layered_capacitor --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project layers
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 1 step; logs in ~/.local/state/femkit/operations/project-square/20261128T040244.970353Z
+[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-square/20261130T220304.957826Z
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -116,7 +117,7 @@ $ femkit project new square --from laplace_square --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project square
 ```
 
@@ -132,86 +133,86 @@ file may use:
 ```console
 $ cat ~/femkit-projects/layers/project.toml
 # A layered capacitor (docs/science/electrostatics.md § 9.1): two materials in series between
-# two held potentials, a named interface between them. Its exact potential is linear in each
-# layer, so first-order elements reproduce it on any mesh; the formulation's reference values
+# two held potentials, with a named interface between them. The exact potential is linear in
+# each layer, so first-order elements reproduce it on any mesh; the benchmark's reference values
 # follow from the definitions below and the two materials.
 #
-# This is the project file (manual: 3 · Write each part). Every key's help is the comment
-# directly above it; a key shown commented out is one you may set.
+# This is the project file (manual: 3 · Write each part). The comment above each key is its
+# help; a key shown commented out is one you may set.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # what the project is, in a sentence or two
 description = "A layered capacitor: relative permittivity 1 up to the interface, 4 beyond it, 0 V on the left side and the bias on the right"
 
-# the project's components, by name: each the folder `components/<name>/`, holding `component.toml` and `geometry.py`
+# the project's components, by name: each in `components/<name>/`
 components = ["slab"]
 
-# the project's studies, by name: each the file `studies/<name>.toml`
+# the project's studies, by name: each in `studies/<name>.toml`
 studies = ["potential_distribution"]
 
-# what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
+# what your observables scripts need beyond the `postprocess` environment
 # [postprocess]
-# the conda packages its scripts import beyond what femkit's `postprocess` environment holds, each installed into it on every machine: a package by its name, which a script imports by that name, or `{ conda = "scikit-image", module = "skimage" }` for one it imports by another
+# conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
 # packages = ["pint"]
 
-# the project's definitions, by name: each a number of its type with its unit, written as its value or computed by a function in `definitions.py`; every other part uses one by its name (manual: 3 · Write each part)
+# the project's definitions, by name: each a number with its unit, given as a value or computed in `definitions.py`
 [definitions]
 
 # the slab's extent along x, from the frame's origin
 [definitions.length]
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+# its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
-# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# else its function in `definitions.py`, which reads the others as `defs.<name>`; SI units, angles in degrees
 # function = "length"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "m"
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # the slab's extent along y
 [definitions.height]
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+# its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
-# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# else its function in `definitions.py`, which reads the others as `defs.<name>`; SI units, angles in degrees
 # function = "height"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "m"
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # where the two materials meet, along x: between 0 and the length
 [definitions.interface]
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+# its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 0.5
-# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# else its function in `definitions.py`, which reads the others as `defs.<name>`; SI units, angles in degrees
 # function = "interface"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "m"
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # the potential the right side is held at
 [definitions.bias]
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its value, a number of its type — a `float` may be written `10`, a `complex` as `[real, imaginary]` — its unit written apart, in `unit`; else `function`
+# its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
-# else the name of the function in the project's `definitions.py` that computes it: it takes no arguments, reads every other definition as `defs.<name>`, a plain number in SI units — an angle in degrees — and returns its own the same way
+# else its function in `definitions.py`, which reads the others as `defs.<name>`; SI units, angles in degrees
 # function = "bias"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 ```
 
@@ -234,7 +235,7 @@ unit = "V"
   script, the physics, the mesh recipe and the observables use them by name,
   and a study can vary a written one (chapter 5).
 
-A value written as text, the way femkit once read it:
+A value written as text, its unit inside it, is a mistake:
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
@@ -255,10 +256,10 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x `interface`'s value is "0.5 m", and a value here is a number of its type (`float`); its unit is written apart, in `unit`
+  x `interface`'s value is "0.5 m", not a real number (`float`); write its unit apart, in `unit`
       project.toml, line 63: definitions.interface.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 `project check` lists each part with its state, then its **findings**: here
@@ -304,7 +305,7 @@ def half_gap():
   degrees — and returns its own value the same way: `defs.gap` above is
   `1e-08`, and the `5e-09` it returns is shown as 5 nm. You never convert a
   unit; femkit does, both ways.
-- The file holds imports and functions alone, and may import numpy, scipy,
+- The file may hold only imports and functions, and may import numpy, scipy,
   `math`, `cmath` and `project.definitions`. `project check` reads it without
   running it, and says at its line a `defs.<name>` naming no definition, a
   circle of functions, a function the file lacks, or anything else at its
@@ -329,46 +330,46 @@ $ cat ~/femkit-projects/layers/materials/dielectric_2/material.toml
 # The layered capacitor's second material (manual: 6 · Materials), filling the layer beyond the
 # interface: relative permittivity 4, the benchmark's choice.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the name shown to a person; nothing refers to the material by it, since its folder's name is its name
+# the name shown for it; other files name it by its folder's name
 display = "Dielectric 2"
 
 # its chemical formula, as `Au` or `SiO2`
 # formula = "SiO2"
 
-# other names it goes by, for a person; nothing refers to the material by them
+# other names it goes by, for you to read
 # aliases = ["second layer"]
 
-# each property, by its name in femkit's list of material properties, holding its datasets, each named by its source (manual: 6 · Materials)
+# each property, by name, holding its datasets, each named after its source
 [properties]
 
 # the material's relative permittivity, in 1
 [properties.relative_permittivity]
 
-# the dataset named `constant`
-[properties.relative_permittivity.constant]
+# the dataset named `demo_value`
+[properties.relative_permittivity.demo_value]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "real"
-# where the data comes from: a citation a reader can check, with its DOI where there is one
+# where the data comes from: a citation, with its DOI where it has one
 source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = "all"
 
-# anything kept beside the material; read by no step
+# anything you keep with the material; femkit ignores it
 # [notes]
 ```
 
 Each **property** — here `relative_permittivity`, the one an electrostatics
 calculation reads — holds one or more **datasets**: a dataset is one set of
-values for the property, from one source, here named `constant`, by what
-it holds: a constant relative permittivity. Every
+values for the property, from one source, and named after it: here
+`demo_value`, the value the demo's benchmark chose. Every
 dataset says where it comes from (`source`), whether its values are real or
 complex and, if complex, in which sign convention (`convention`), and over
 what range they hold (`range`). A dataset can be a single value, as here, a
@@ -397,9 +398,9 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
-      materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.constant.value
+      materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.demo_value.value
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 femkit names what it read by its dimension in SI base quantities — a volt is
@@ -437,24 +438,23 @@ left │      low      │     high      │ right
 
 ```console
 $ cat ~/femkit-projects/layers/components/slab/component.toml
-# The slab's contract (manual: 3 · Write each part): what geometry.py beside it reads, the
-# groups it promises — two bodies, the interface between them, and the outer sides — and the
-# material that fills each body.
+# The slab (manual: 3 · Write each part): what geometry.py reads, the groups it promises (two
+# bodies, the interface between them, and the outer sides), and the material that fills each body.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the space the script draws in: its dimension and its unit; its origin is where the script's coordinates are zero, and every point another file gives is measured from it (manual: 3 · Write each part)
+# the space the script draws in: its dimension and unit; other files' points are measured from its origin
 [frame]
 # the geometry's dimension, drawn in the x-y plane when 2: one of `2`, `3`
 dimension = 2
-# the length unit of every number the script writes and of every length handed to it
+# the length unit of the script's numbers, and of the lengths it is handed
 unit = "m"
 
-# for a 2-D geometry a physics treats as axisymmetric: the axis it is revolved about
+# for an axisymmetric 2-D geometry, the axis it turns about
 # [frame.symmetry]
 # the axis of revolution, in the drawing's plane; the drawing lies on one side of it: one of `x`, `y`
 # axis = "y"
@@ -462,25 +462,25 @@ unit = "m"
 # what the script reads beside its own numbers
 [inputs]
 
-# the project's definitions the script reads, by name, each with what it must be — a length reaches the script in the frame's unit, an angle in degrees, a number as itself: one of `length`, `angle`, `number`
+# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle`, `number`
 [inputs.definitions]
 length = "length"
 height = "length"
 interface = "length"
 
-# the files beside the script that it reads, each by its path from the component's folder, with its SHA-256
+# the files the script reads, by path in the component's folder, each with its SHA-256
 # [inputs.files]
 # "profile.csv" = "<the file's SHA-256>"
 
-# what the script writes beside the geometry: a mesh, only for a script that meshes too (manual: 3 · Write each part)
+# what the script writes beside the geometry: a mesh, only for a script that meshes too
 # [outputs]
 
-# a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state, from which every engine's plan starts, taking it on unchanged
+# a mesh the script writes too, naming every group, for one no recipe can describe; engines use it unchanged
 # [outputs.mesh]
 # its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1`, `2`
 # order = 2
 
-# the named groups the script promises, each with its dimension — the frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for a point; every other part names only these
+# the groups the script promises, each with its dimension: the frame's for a body, one less for a face, 0 for a point
 [groups]
 # the layer from x = 0 to the interface
 low = 2
@@ -495,20 +495,20 @@ right = 1
 # the top and the bottom of both layers
 sides = 1
 
-# the material that fills each body group, keyed by the group (manual: 3 · Write each part)
+# the material that fills each body, keyed by its group
 [assign]
 
 [assign.low]
-# the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+# the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 material = "dielectric_1"
-# for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "constant" }
+# the dataset to use, by name, for each property that has several
+# datasets = { relative_permittivity = "demo_value" }
 
 [assign.high]
-# the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+# the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 material = "dielectric_2"
-# for each property whose material holds several datasets, the one used, by its name
-# datasets = { relative_permittivity = "constant" }
+# the dataset to use, by name, for each property that has several
+# datasets = { relative_permittivity = "demo_value" }
 ```
 
 - `[frame]`: the geometry's space — its `dimension`, 2 (drawn in the x-y
@@ -541,26 +541,25 @@ material = "dielectric_2"
 
 The script is yours: a full Python program, written as you like. femkit hands
 it its values in a small JSON file and names the file it writes; the
-script draws the shapes and names the groups, and — unless its contract
-declares a mesh — does not mesh:
+script draws the shapes and names the groups, and — unless component.toml
+lists a mesh among its outputs — does not mesh:
 
 <details>
 <summary>The slab's <code>geometry.py</code></summary>
 
 ```console
 $ cat ~/femkit-projects/layers/components/slab/geometry.py
-"""The layered capacitor's slab: a rectangle `length` by `height` in the x-y plane, its lower-left
-corner at the frame's origin, cut at x = `interface` into two layers that share the face
-between them. It names the groups its contract (component.toml) promises — the bodies `low`
-and `high`, the face `middle` between them, and the outer sides `left` (x = 0), `right`
+"""The layered capacitor's slab (manual: 3 · Write each part): a rectangle `length` by `height`
+in the x-y plane, its lower-left corner at the frame's origin, cut at x = `interface` into two
+layers that share the face between them. It names the groups component.toml promises: the bodies
+`low` and `high`, the face `middle` between them, and the outer sides `left` (x = 0), `right`
 (x = length) and `sides` (the top and the bottom of both layers).
 
-femkit runs it as `python geometry.py INPUTS OUTPUT` (manual: 3 · Write each part). INPUTS is
-a JSON file, {"schema": 2, "definitions": {"length": 1.0, "height": 1.0, "interface": 0.5}}: each
-definition the contract declares, a length in the frame's unit — metres here. OUTPUT is the
-file to write the geometry to; its format is femkit's choice, by its extension. The script
-builds the shapes and names the groups; it does not mesh, since meshing is femkit's next
-step. Run it by hand the same way, with an INPUTS file of your own.
+femkit runs it as `python geometry.py INPUTS OUTPUT`. INPUTS is a JSON file, {"schema": 2,
+"definitions": {"length": 1.0, "height": 1.0, "interface": 0.5}}: each definition component.toml
+lists, a length in the frame's unit (metres here). OUTPUT is the file to write the geometry to,
+in the format its extension names. The script builds the shapes and names the groups; femkit
+meshes them next. To run it by hand, write an INPUTS file of your own.
 """
 
 import json
@@ -638,7 +637,7 @@ if __name__ == "__main__":
 </details>
 
 femkit runs the script for each case of a study, and meshes what it draws,
-with `study prep` (chapter 7). You can also run it yourself, in a
+in the stages `study prep` writes and the meshing job runs (chapter 7). You can also run it yourself, in a
 Python that has Gmsh's Python module — the `gmsh` environment, which femkit
 installs beside its engines, as `femkit-gmsh` (chapter 1): enter it first —
 with an inputs file of your own, in a folder outside the project, since
@@ -679,11 +678,11 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x a material fills a body; `middle` is outer_boundary or interface or embedded
-      components/slab/component.toml, line 68: assign.middle
+  x a material fills a body, and `middle` is outer_boundary or interface or embedded
+      components/slab/component.toml, line 67: assign.middle
       one of: "high", "low"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 A face lies on the outside of the geometry (`outer_boundary`), between two
@@ -710,26 +709,25 @@ promises them:
 
 ```console
 $ cat ~/femkit-projects/layers/physics/electrostatics.toml
-# One physics (manual: 3 · Write each part): the electrostatic potential, stated on the groups
-# it names — never on a component. The face between the two layers is named, so it carries its
-# condition: `interface` states that the potential and the normal displacement are continuous
-# across it.
+# One physics (manual: 3 · Write each part): the electrostatic potential, stated on groups, never
+# on a component. The face between the two layers is a named group, so it has its own condition:
+# `interface`, the potential and the normal displacement continuous across it.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the formulation family it states: one of `electrostatics` (manual: 3 · Write each part)
+# which equations it states: one of `electrostatics`
 formulation = "electrostatics"
 
-# what each dimension of the components it serves means for its formulation, keyed by the dimension (manual: 3 · Write each part)
+# what each dimension of a component means for it, keyed by the dimension
 [meaning]
 # for electrostatics in 2-D: `per unit depth`, or `axisymmetric` about the axis the component's `[frame.symmetry]` names; in 3-D: `full`
 2 = "per unit depth"
 
-# the condition on each outer-boundary group, and on each interface group that carries one, keyed by the group
+# the condition on each outer boundary, and on each interface that has one, keyed by its group
 [conditions]
 
 [conditions.left]
@@ -752,7 +750,7 @@ kind = "insulating"
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "interface"
 
-# each source by its name: its kind, the group it acts in or on, and the parameters its kind lists
+# each source, by name: its kind, its group and its parameters
 # [sources]
 # [sources.charge]
 # which source it is: one of `charge_density`
@@ -796,10 +794,10 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the study `potential_distribution` pairs this physics with the component `slab`, which promises no group `top`
-      physics/electrostatics.toml, line 35: conditions.top
+      physics/electrostatics.toml, line 34: conditions.top
       one of: "middle", "left", "right", "sides"
   - whether `left` and `right` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 The physics names groups only, so the finding names the study that pairs it
@@ -824,30 +822,30 @@ says (chapter 7):
 
 ```console
 $ cat ~/femkit-projects/square/mesh/uniform.toml
-# One mesh recipe (manual: 3 · Write each part): an even size over the whole square. It names
-# no group, so it serves any component; the study's axis varies its `size` as
+# One mesh recipe (manual: 3 · Write each part): one size over the whole square. It names no
+# group, so it works with any component; the study's axis varies its `size`, as
 # `mesh:uniform:size`.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 
 # the largest element size anywhere: a length above 0
 size = {value = 0.1, unit = "m"}
 
-# the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2`
+# the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
 order = 1
 
-# how far each group's measure in the mesh may differ from its measure in the geometry, relative: a plain number, 0 or above
+# how far a group's measure in the mesh may differ from the geometry's, relative: 0 or above
 tolerance = 1e-9
 
-# how fast the size grows away from a group of `sizes`: the size added per unit of distance, a plain number above 0; required with `sizes`
+# how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes`
 # growth = 0.5
 
-# the smallest quality an element may have, by its signed inverse condition number, at most 1; unset, only an inverted element, below 0, is refused
+# the least element quality, as signed inverse condition number, at most 1; unset, only inverted elements are refused
 # quality = 0.3
 
 # a finer size on and near named groups, keyed by the group: each a length above 0
@@ -924,9 +922,9 @@ $ femkit project check --project square
       mesh/uniform.toml, line 13: szie
       one of: size, sizes, note, quality, growth
   - what the study pairs with `mesh:uniform` is checked once that file loads
-      studies/potential_distribution.toml, line 19: mesh
+      studies/potential_distribution.toml, line 17: mesh
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 14: component
 ```
 
 A key femkit does not know makes the file unreadable — its state is
@@ -953,48 +951,46 @@ solves it when you prep it (below):
 
 ```console
 $ cat ~/femkit-projects/square/studies/potential_distribution.toml
-# The potential's distribution across the square (manual: 3 · Write each part): it pairs the
-# square with the physics and a mesh recipe, and holds everything that is not the physics. It names
-# no engine: the engine that solves it is chosen when it is prepped — `femkit study prep
-# potential_distribution --engine elmer` — and that engine's plan meshes it, solves it and reads its
-# solution. Its one axis refines the mesh: `study prep` writes one case per size. Its three jobs —
-# meshing, solving, observing — each ask one core, a short wall and modest memory, ample for the
-# square's small 2-D meshes.
+# The potential across the square (manual: 3 · Write each part): the square, its physics and a
+# mesh recipe, and everything else its solve needs. It names no engine: you choose one when you
+# prep it, `femkit study prep potential_distribution --engine elmer`. Its one axis refines the
+# mesh, so `study prep` writes one case per size. Its three jobs (meshing, solving, observing)
+# each ask for one core, a short wall time and little memory, enough for these small 2-D meshes.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # the component it solves, by name
 component = "square"
 
-# the mesh recipe it meshes with, by name: what mesh is wanted, naming no mesher, which the engine chosen to solve the study meshes its own way
+# the mesh recipe it uses, by name; each engine meshes it its own way
 mesh = "uniform"
 
-# the units values are shown in: each value in the first listed unit of its dimension, else in SI units, angles in degrees
+# the units to show values in, the first of each dimension; others in SI units, angles in degrees
 display = ["m", "V", "V/m"]
 
-# its steps, by name: each solves its physics as a kind of calculation, after any step it takes from; the order they are written in means nothing; one step for now, several in one study not built yet (manual: 3 · Write each part)
+# its steps, by name: each solves a physics as a kind of calculation; one step per study for now
 [steps]
 
 [steps.potential]
 # the physics it solves, by name
 physics = "electrostatics"
-# the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
+# the kind of calculation, one its physics supports: one of `stationary`
 kind = "stationary"
-# when several physics are solved in turn, what it takes from a step that runs before it — a heat step taking an optics step's absorbed power, say: each by what it is to its own physics, then the step's name and a quantity that step derives; not built yet, since a study solves one step until several are
+# what it takes from an earlier step, each as `step.quantity`; not built yet, as a study solves one step
 # takes_from = { heat_source = "optics.absorbed_power_density" }
 
-# how the equations are discretized and solved — the finite element and the linear solver — the same whatever the engine (manual: 3 · Write each part)
+# how the equations are discretized and solved, whatever the engine
 [numerics]
 
 # the finite element
 [numerics.element]
 # the element family: one of `lagrange`, `nedelec`
 family = "lagrange"
-# its polynomial degree: a whole number, 1 or more
+# its polynomial degree, 1 or more
 degree = 1
 
 # the linear solver
@@ -1004,92 +1000,92 @@ kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10
 
-# what varies, each axis keyed by the address of what it varies — a definition written as its value, `project:definitions.side`; a value of the mesh recipe, `mesh:uniform:size`; a numerics field; or a material's dataset — every axis crossed with every other, but those a group steps together, which cross as one; a value one formula gives is that formula, not an axis (manual: 3 · Write each part)
+# what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
 [axes]
 
 # the recipe's size, halved twice
 [axes."mesh:uniform:size"]
 # why it varies: one of `numerical convergence`, `geometry convergence`, `physical sweep`
 class = "numerical convergence"
-# its values, in order: plain numbers — in its `unit` where what it varies has one — or, for a material's dataset, each dataset by its name
+# its values, in order: numbers in its `unit`, or, for a material's dataset, dataset names
 values = [0.1, 0.05, 0.025]
-# the unit its values are in, where what it varies has one: a unit of its dimension
+# the unit of its values, where what it varies has one
 unit = "m"
 
-# groups of axes that step together, each by its name: the n-th case takes each one's n-th value — for values no formula relates, such as each sample's measured sizes (manual: 3 · Write each part)
+# groups of axes that step together, by name: the n-th case takes each one's n-th value
 # [together]
 
 # [together.samples]
-# the address of each axis of the study it steps together, two or more, of one class, with as many values each
+# the axes that step together: two or more, of one class, with as many values each
 # axes = ["project:definitions.side", "project:definitions.bias"]
 # why their values belong together, in a sentence
 # reason = "each square as built, with the bias it was measured at"
 
-# when what is crossed holds axes of more than one class: every axis, and why their full product is needed
+# when axes of more than one class are crossed: every axis, and why the full product is needed
 # [crossing]
-# the address of every axis of the study
+# every axis of the study
 # axes = ["mesh:uniform:size", "project:definitions.bias"]
 # why the full product is needed, in a sentence
 # reason = "the centre must hold half the bias at every size, whatever the bias"
 
-# what belongs to the solve, whatever engine solves it: the resources of the job that solves its cases (manual: 3 · Write each part)
+# what the solve needs, whatever the engine: its job's resources
 [solve]
 
-# the resources of the job that solves the study's cases, each in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that solves the study's cases, one after another
 [solve.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:10:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "2G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that makes its geometries and meshes: its resources alone (manual: 3 · Write each part)
+# the job that makes its geometries and meshes: its resources
 [meshing]
 
-# the resources of the job that makes the study's geometries and meshes, each in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that makes the study's geometries and meshes, one after another
 [meshing.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:05:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that computes its observables, where an observables part reads it: its resources alone (manual: 3 · Write each part)
+# the job that computes its observables: its resources
 [observe]
 
-# the resources of the job that computes the study's observables, each stage in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that computes the study's observables, one stage after another
 [observe.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:05:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"
 ```
 
@@ -1110,6 +1106,8 @@ memory = "1G"
   `project:definitions.bias` the definition `bias` of the project file. Each
   axis has its values and its reason — its `class`: `numerical
   convergence`, `geometry convergence` or `physical sweep`.
+- `[together]`: groups of axes that step together instead of crossing, the
+  n-th case taking each one's n-th value (chapter 5).
 - `[crossing]`: when the axes have more than one reason, every axis and why
   all their combinations are needed.
 - `[solve]`: what belongs to the solve, whatever engine solves it:
@@ -1132,7 +1130,7 @@ A kind of calculation the physics does not have:
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
- # the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
+ # the kind of calculation, one its physics supports: one of `stationary`
 -kind = "stationary"
 +kind = "static"
 ```
@@ -1149,15 +1147,15 @@ $ femkit project check --project square
   Study        study:potential_distribution    studies/potential_distribution.toml              errors    elmer
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   x electrostatics does not support the `static` kind of calculation
-      studies/potential_distribution.toml, line 31: steps.potential.kind
+      studies/potential_distribution.toml, line 29: steps.potential.kind
       one of: "stationary"
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 14: component
 ```
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
- # the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
+ # the kind of calculation, one its physics supports: one of `stationary`
 -kind = "static"
 +kind = "stationary"
 ```
@@ -1191,12 +1189,13 @@ $ femkit project check --project square
   Study        study:potential_distribution    studies/potential_distribution.toml              unchecked  elmer
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary is checked once the geometry of `square` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 14: component
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
-A study file that names an engine is told where the engine is chosen:
+A study names no engine: you choose the engine when you prepare the study
+(chapter 5). A study file that names one does not load:
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
 ```diff
@@ -1216,8 +1215,9 @@ $ femkit project check --project square
   Mesh         mesh:uniform                    mesh/uniform.toml                                complete
   Study        study:potential_distribution    studies/potential_distribution.toml              unloadable
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
-  x `engine` is no key here: the engine is chosen when the study is solved, `femkit study prep STUDY --engine ENGINE`
-      studies/potential_distribution.toml, line 17: engine
+  x `engine` is no key here
+      studies/potential_distribution.toml, line 15: engine
+      one of: together, crossing, note
 ```
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
@@ -1246,142 +1246,141 @@ stored in each layer:
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observables.toml
-# The potential at three points of the slab, each halfway up (manual: 3 · Write each part;
-# docs/science/electrostatics.md § 9.1): halfway through each layer and on the interface between
-# them, each computed by its function in observe.py beside this file, from the solve's output of
-# the study's case. Its functions read no solve's output yet, so no value is computed yet. The
-# formulation's reference values name them.
+# The potential at three points of the slab, halfway up (manual: 3 · Write each part): halfway
+# through each layer, and on the interface between them, each computed by its function in
+# observe.py from the case's solve. These functions do not read the solve yet, so no value is
+# computed yet; the benchmark's reference values name them (docs/science/electrostatics.md § 9.1).
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
+# the studies it reads, by name; their components must have the groups it takes
 studies = ["potential_distribution"]
 
-# its observables, by name, unique across the parts reading one study: each computed by its function (manual: 3 · Write each part)
+# its observables, by name; each name is used once per study
 [observables]
 
 # the potential halfway through the first layer
 [observables.potential_low]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_low"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_low.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
 # the potential on the interface
 [observables.potential_middle]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_middle"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_middle.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
 # the potential halfway through the second layer
 [observables.potential_high]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_high"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_high.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "length", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 ```
 
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_energies/observables.toml
-# The field's energy stored in each layer of the slab, per metre of depth (manual: 3 · Write each
-# part; docs/science/electrostatics.md § 9.1): each computed by its function in observe.py beside
-# this file, from the solve's output of the study's case. Its functions read no solve's output
-# yet, so no value is computed yet. The formulation's reference values name them.
+# The field's energy in each layer of the slab, per metre of depth (manual: 3 · Write each part),
+# each computed by its function in observe.py from the case's solve. These functions do not read
+# the solve yet, so no value is computed yet; the benchmark's reference values name them
+# (docs/science/electrostatics.md § 9.1).
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
+# the studies it reads, by name; their components must have the groups it takes
 studies = ["potential_distribution"]
 
-# its observables, by name, unique across the parts reading one study: each computed by its function (manual: 3 · Write each part)
+# its observables, by name; each name is used once per study
 [observables]
 
 # the field's energy in the first layer, per metre of depth
 [observables.energy_low]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_low"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.energy_low.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 # definitions = ["interface"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
 # the field's energy in the second layer, per metre of depth
 [observables.energy_high]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_high"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.energy_high.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 # definitions = ["interface"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 groups = ["high"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 ```
 
@@ -1404,13 +1403,11 @@ groups = ["high"]
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_potentials/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case` — the folder of the case's finished solve run, `case.run`; the definitions
-# its `takes` names, `case.defs.<name>`, in SI units; the groups it names, `case.groups.<name>`,
-# each with its regions in the case's mesh; the study and the engine whose solve it reads,
-# `case.study` and `case.engine` — and returns a number of its type, in SI units. This file holds
-# functions alone. femkit runs it after each case's solve, in its postprocess environment, as a
-# stage of its own. Reading the potential from the solve's output is not written here yet, so
-# each function says what it would read and computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`; the definitions its `takes` names,
+# `case.defs.<name>`, in SI units; its groups, `case.groups.<name>`, each with its regions in the
+# mesh; and `case.study` and `case.engine`. It returns a number, in SI units. femkit runs this
+# file after each case's solve, in the `postprocess` environment. Reading the potential from the
+# solve is not written yet, so each function says what it would read and computes nothing.
 
 
 def potential_low(case):
@@ -1434,13 +1431,11 @@ def potential_high(case):
 ```console
 $ cat ~/femkit-projects/layers/observables/layer_energies/observe.py
 # The functions that compute this part's observables (manual: 3 · Write each part). Each takes
-# one argument, `case` — the folder of the case's finished solve run, `case.run`; the definitions
-# its `takes` names, `case.defs.<name>`, in SI units; the groups it names, `case.groups.<name>`,
-# each with its regions in the case's mesh; the study and the engine whose solve it reads,
-# `case.study` and `case.engine` — and returns a number of its type, in SI units. This file holds
-# functions alone. femkit runs it after each case's solve, in its postprocess environment, as a
-# stage of its own. Reading each layer's energy from the solve's output is not written here yet,
-# so each function says what it would read and computes nothing.
+# one argument, `case`: its solve's finished run, `case.run`; the definitions its `takes` names,
+# `case.defs.<name>`, in SI units; its groups, `case.groups.<name>`, each with its regions in the
+# mesh; and `case.study` and `case.engine`. It returns a number, in SI units. femkit runs this
+# file after each case's solve, in the `postprocess` environment. Reading each layer's energy
+# from the solve is not written yet, so each function says what it would read and computes nothing.
 
 
 def energy_low(case):
@@ -1481,7 +1476,7 @@ name is an error, said before anything runs.
 
 It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
-declares. `observe.py` holds imports and functions alone, and may import what
+declares. `observe.py` may hold only imports and functions, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
 and the packages its project names in `[postprocess]` (above). `project
 check` reads it without running it. Its functions run after each case's
@@ -1500,7 +1495,7 @@ A function `observe.py` does not have:
 ```diff
  # the field's energy in the first layer, per metre of depth
  [observables.energy_low]
- # the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+ # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 -function = "energy_low"
 +function = "energy_lwo"
 ```
@@ -1522,14 +1517,14 @@ $ femkit project check --project layers
       observables/layer_energies/observables.toml, line 21: observables.energy_low.function
       one of: "energy_high", "energy_low"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
 ```diff
  # the field's energy in the first layer, per metre of depth
  [observables.energy_low]
- # the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+ # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 -function = "energy_lwo"
 +function = "energy_low"
 ```
@@ -1558,10 +1553,10 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
-  x `potential_middle` reads `case.defs.length` (observe.py, line 19), and its `takes.definitions` names no `length`: what a function reads of the case is what its `takes` lists
-      observables/layer_potentials/observables.toml, line 53: observables.potential_middle.takes.definitions
+  x `potential_middle` reads `case.defs.length` (observe.py, line 17), but its `takes.definitions` lists no `length`: list in `takes` what the function reads
+      observables/layer_potentials/observables.toml, line 52: observables.potential_middle.takes.definitions
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 Its `takes` names what it reads; here the function should read the height:
@@ -1578,7 +1573,7 @@ An import of what `postprocess` does not hold, which no machine would have:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- # each function says what it would read and computes nothing.
+ # solve is not written yet, so each function says what it would read and computes nothing.
 +
 +import skimage
 ```
@@ -1596,10 +1591,10 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
-  x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to the project file's `[postprocess] packages`: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` in that list where its conda name differs
-      observables/layer_potentials/observe.py, line 10
+  x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to `[postprocess] packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs
+      observables/layer_potentials/observe.py, line 8
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 As the finding says, named in the project file — here by its conda name,
@@ -1608,10 +1603,10 @@ brings, and each machine installs it into `postprocess` (chapter 1):
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
+ # what your observables scripts need beyond the `postprocess` environment
 -# [postprocess]
 +[postprocess]
- # the conda packages its scripts import beyond what femkit's `postprocess` environment holds, each installed into it on every machine: a package by its name, which a script imports by that name, or `{ conda = "scikit-image", module = "skimage" }` for one it imports by another
+ # conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
 -# packages = ["pint"]
 +packages = [{ conda = "scikit-image", module = "skimage" }]
 ```
@@ -1630,32 +1625,29 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 Take both back out:
 
 <!-- edit ~/femkit-projects/layers/observables/layer_potentials/observe.py -->
 ```diff
- # each function says what it would read and computes nothing.
+ # solve is not written yet, so each function says what it would read and computes nothing.
 -
 -import skimage
 ```
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
- # what the project's observables scripts need beyond femkit's `postprocess` environment, so a copy of the project carries it (manual: 3 · Write each part)
+ # what your observables scripts need beyond the `postprocess` environment
 -[postprocess]
 +# [postprocess]
- # the conda packages its scripts import beyond what femkit's `postprocess` environment holds, each installed into it on every machine: a package by its name, which a script imports by that name, or `{ conda = "scikit-image", module = "skimage" }` for one it imports by another
+ # conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
 -packages = [{ conda = "scikit-image", module = "skimage" }]
 +# packages = ["pint"]
 ```
-
-An observables part written as a single file, `observables/<name>.toml`, as
-femkit once read it, is told that it is now a folder, and is not read.
 
 Its keys: the `ObservablesPart`, `Observable` and `Takes` tables of the
 [parts reference](../reference/parts.md).

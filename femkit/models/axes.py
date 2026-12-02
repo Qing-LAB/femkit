@@ -109,8 +109,8 @@ def target(c: Checking, study: Part, key: str) -> Target | str | None:
     if address.kind == definitions.part and path[:-1] == definitions.keys and path[-1] in _table(c):
         held_now = _table(c)[path[-1]]
         if held_now.function is not None:
-            return (f"`{key}` is computed by its function `{held_now.function}`: an axis sweeps a definition written "
-                    "as its value, and `study prep` computes what is computed from it")
+            return (f"`{key}` is computed by `{held_now.function}`: an axis varies a definition given as a value; vary "
+                    "one it is computed from")
         return Target(address, part, "definition", c.definitions.get(path[-1]), "any")
     if (address.part == Address(refs["mesh"], data.mesh) or (address.part == study.address and path[:1] == (NUMERICS,))) \
             and (now := _at(part.data, path)) is not None:
@@ -123,8 +123,8 @@ def target(c: Checking, study: Part, key: str) -> Target | str | None:
 
 
 def _none(key: str) -> str:
-    return (f"`{key}` is none of what an axis varies: a definition written as its value, a value of the study's "
-            f"mesh recipe, one of its {NUMERICS}, or the dataset a material of its component uses")
+    return (f"`{key}` cannot be varied: an axis varies a definition given as a value, a value of the mesh "
+            f"recipe or of `{NUMERICS}`, or a material's dataset")
 
 
 def varied(c: Checking, study: Part) -> list[str]:
@@ -241,11 +241,11 @@ def check(c: Checking, study: Part) -> Iterator[Issue]:
     classes = {data.axes[a].class_ for unit in units for a in unit} if len(units) > 1 else set()
     if len(classes) > 1 and data.crossing is None:
         yield c.issue(study, *c.opened.layout.objects[CROSSING].keys, code="crossing-missing",
-                      message=f"what is crossed holds axes of {len(classes)} classes ({', '.join(sorted(classes))}), "
-                              "with no `[crossing]` saying why their full product is needed")
+                      message=f"axes of {len(classes)} classes are crossed ({', '.join(sorted(classes))}): add a "
+                              "`[crossing]` saying why the full product is needed")
     elif data.crossing is not None and sorted(data.crossing.axes) != sorted(data.axes):
         yield c.issue(study, *c.opened.layout.objects[CROSSING].keys, "axes", code="crossing-incomplete", right=list(data.axes),
-                      message="the crossing names every axis of the study, and nothing else")
+                      message="the crossing must name every axis of the study, and nothing else")
 
 
 def dimension(c: Checking, found: Target) -> tuple[Dimension, str | None] | None:
@@ -289,16 +289,16 @@ def unit_refused(c: Checking, found: Target, unit: str | None) -> tuple[str, Any
         except UnitError:
             pass
         said = "a material's dataset, by its name" if found.how == "dataset" else "a value with no unit"
-        return f"varies {said}, and states a unit, `{unit}`: its values have none", None
+        return f"varies {said}, so it takes no unit: remove `unit = \"{unit}\"`", None
     right = written_in or c.units.si(wanted)
     if unit is None:
-        return f"states no unit, and its values are numbers in the unit it states: `unit = \"{right}\"`", right
+        return f"has no unit: add `unit = \"{right}\"`", right
     try:
         one = c.units.unit(unit)
     except UnitError as exc:
-        return f"states a unit that does not read: {exc}", right
+        return f"has a unit femkit cannot read: {exc}", right
     if one.dimension != wanted:
-        return f"states `{unit}`, which is not in the dimension of what it varies, {right}", right
+        return f"has the unit `{unit}`, but what it varies is in {right}", right
     return None
 
 
@@ -309,8 +309,7 @@ def refused(c: Checking, study: Part, found: Target, value: Any, unit: str | Non
     if found.how == "dataset":
         return _dataset(c, found, value)
     if isinstance(value, str):
-        return (f"it is a text, and an axis's values are plain numbers" + (f", in its unit, {unit}" if unit else "")
-                + ": a quantity is never written as a text")
+        return "it is a text: write a plain number" + (f", in {unit}" if unit else "")
     if found.how == "definition":
         return _definition(c, _table(c)[found.address.path[-1]], given(value, unit))
     try:
@@ -380,7 +379,7 @@ def _definition(c: Checking, d: Any, value: Measure | Number) -> str | None:
     (models.md § 3): it is complex — a pair no axis's number gives — or, for an `int`, no whole
     number; None where it can. Its dimension is its axis's unit's (`unit_refused`)."""
     if d.type == "complex":
-        return "a complex definition's value is a pair, `[real, imaginary]`, which an axis's number does not give"
+        return "an axis cannot vary a complex definition: its value is a pair, `[real, imaginary]`"
     number = value.value if isinstance(value, Measure) else value
     if d.type == "int" and Fraction(number).denominator != 1:
         return "it is no whole number, and the definition is an `int`"
@@ -401,22 +400,21 @@ def _together(c: Checking, study: Part) -> Iterator[Issue]:
         twice = [a for a in group.axes if a in seen]
         if twice:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-twice", label=twice[0],
-                          message=f"the axis `{twice[0]}` steps together in the group `{seen[twice[0]]}` already, and "
-                                  "an axis is in one group")
+                          message=f"the axis `{twice[0]}` is in the group `{seen[twice[0]]}` already: an axis is in "
+                                  "one group only")
         seen.update({a: name for a in group.axes if a not in seen})
         known = [a for a in group.axes if a in data.axes]
         classes = sorted({data.axes[a].class_ for a in known})
         if len(classes) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-classes",
                           message=f"the group `{name}` steps axes of {len(classes)} classes together "
-                                  f"({', '.join(classes)}): numerical convergence and a physical sweep are different "
-                                  "studies, so a group's axes are of one class")
+                                  f"({', '.join(classes)}): a group's axes must share one class")
         counts = {a: len(data.axes[a].values) for a in known}
         if len(set(counts.values())) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",
                           message=f"the group `{name}` steps axes holding different numbers of values together ("
                                   + ", ".join(f"`{a}` {n}" for a, n in counts.items())
-                                  + "): the n-th case takes each one's n-th value, so each holds as many")
+                                  + "): give each as many values")
 
 
 def crossed(study: Part) -> list[tuple[str, ...]]:

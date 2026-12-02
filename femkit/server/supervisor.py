@@ -115,7 +115,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, start: Mapping[
                                 cwd=dirs.checkout(),  # femkit, from the checkout
                                 env=child_env(start))
             Pidfile(me, child.identity, dirs.host(), listen, echo is not None).write()
-            note(f"child started: pid {child.identity.pid}")   # before its output: one writer at a time
+            note(f"web process started: pid {child.identity.pid}")   # before its output: one writer at a time
             if on_child is not None:
                 on_child(child.identity)
             reader = threading.Thread(target=copy, args=(child,), daemon=True)
@@ -128,18 +128,18 @@ def supervise(listen: Listen, fd: int, python: str, module: str, start: Mapping[
             if asked["stop"]:
                 break
             if protocol.child_exit_action(code, asked=asked["restart"]) == "exit":
-                note(f"child exited with code {code} by itself; not respawned")
+                note(f"web process exited with code {code} by itself; not respawned")
                 return code or 1
             if asked["restart"]:
-                note("restart asked: starting a new child")
+                note("restart asked: starting a new web process")
                 continue
             now = time.monotonic()
             deaths.append(now)
             if protocol.flapping(deaths, now):
-                note(f"child died by signal {-code}, the second time within {protocol.FLAP_WINDOW:g} s: "
+                note(f"web process died by signal {-code}, the second time within {protocol.FLAP_WINDOW:g} s: "
                      "giving up")
                 return 1
-            note(f"child died by signal {-code}: starting a new child")
+            note(f"web process died by signal {-code}: starting a new one")
         note("stopped")
         return 0
     finally:

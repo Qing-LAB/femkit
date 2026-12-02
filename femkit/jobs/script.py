@@ -24,12 +24,13 @@ from pathlib import Path
 from typing import Callable
 
 from femkit.config.probe import GPU_QUERY
-from femkit.core import schema
+from femkit.core import schema, text
 from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
 from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.engines.stages.monitor import JOB_STARTED, WALL
+from femkit.envs import layout as env_layout
 from femkit.envs.manager import Entry
 from femkit.jobs.layout import Catalogue
 from femkit.jobs.request import PYTHON, Resources, Share, wall_seconds
@@ -51,6 +52,28 @@ SHARED = re.compile(r"^share_(\d+)=('[^']*'|\S*)(  # .*)$", re.M)
 def q(word: str | Path) -> str:
     """One word as the shell reads it back unchanged."""
     return shlex.quote(str(word))
+
+
+class Expanded(str):
+    """A value the script expands as it runs — `$python`, `${active:-none}` — written as it stands."""
+
+
+def _literal(text: str) -> str:
+    """``text`` inside a double-quoted shell word, read back unchanged."""
+    return "".join("\\" + c if c in '\\"$`' else c for c in text)
+
+
+def said(files: Catalogue, reason: str, **values: str | Path) -> str:
+    """What the script says when it stops for ``reason``, as the catalogue words it (jobs.md § 4), one
+    double-quoted shell word: each value femkit gives written unchanged, each `Expanded` one the
+    script's own expansion. Refused, as the catalogue refuses it (`Catalogue.stop`), where the
+    catalogue says nothing for ``reason`` or its sentence names a value not given here."""
+    text, out, at = files.stop(reason, values), [], 0
+    for p in parsed(text):
+        value = values[p.name]
+        out += [_literal(text[at:p.span[0]]), value if isinstance(value, Expanded) else _literal(str(value))]
+        at = p.span[1]
+    return '"' + "".join(out) + _literal(text[at:]) + '"'
 
 
 @dataclass(frozen=True)
@@ -164,7 +187,7 @@ def arguments(s: Script) -> list[str]:
     entered and verified (`dry`); any other argument refused, exit 1."""
     where = "RUN, the run's folder" if isinstance(s, Job) else "its launch folder"
     dry = ('[ "$(cd -- "$(dirname -- "$0")" && pwd -P)" = "$(pwd -P)" ] || '
-           f'{{ echo "femkit: --dry-run is typed inside the folder that holds {s.files.name("script")}" >&2; exit 1; }}; '
+           f'{{ echo "femkit:" {said(s.files, "dry-run-elsewhere", script=s.files.name("script"))} >&2; exit 1; }}; '
            'dry=1; set -- "$PWD"') if isinstance(s, Job) else "dry_run; exit 0"
     return ["set -euo pipefail",
             *helpers(),
@@ -185,7 +208,7 @@ def arguments(s: Script) -> list[str]:
             "  *) usage >&2; exit 1 ;;",
             "esac",
             '[ "$(pwd -P)" = "$(cd -- "$1" 2>/dev/null && pwd -P)" ] || '
-            '{ echo "femkit: it runs in $1, and was started in $PWD" >&2; exit 1; }']
+            f'{{ echo "femkit:" {said(s.files, "elsewhere", dir=Expanded("$1"), here=Expanded("$PWD"))} >&2; exit 1; }}']
 
 
 def dry_run(s: Script) -> list[str]:
@@ -216,7 +239,7 @@ def dry_run(s: Script) -> list[str]:
             f"said {q('the command:')} {words(launched(s.command, s), s.shares)}",
             f"said {q('the check:')} {words(s.check, s.shares)}" if s.check else f"said {q('the check: none')}",
             *(f"said {q(line)}" for line in counts),
-            f'said {q(f"the environment: {env.name}, {env.managed} with the manager, entered at")} "$prefix," '
+            f'said {q(f"the environment: {env.name} ({env.managed}), entered at")} "$prefix," '
             '"its python" "$python"',
             *(f"said {q(f'its preamble: {line}')}" for line in env.entry.preamble),
             *(f"said {q(f'entered by: {line}')}" for line in env.entry.activation),
@@ -255,8 +278,7 @@ def once(s: Script) -> list[str]:
     passes it."""
     started = s.files.name("started")
     return [f'if [ -z "$dry" ] && [ -e {q(started)} ]; then',
-            f'  echo "femkit: this run has started already ($PWD/{started}): a run is one start, and '
-            '\\`femkit job launch\\` opens the next" >&2',
+            f'  echo "femkit:" {said(s.files, "started-already", started=Expanded("$PWD/" + _literal(started)))} >&2',
             "  exit 2",
             "fi"]
 
@@ -265,9 +287,7 @@ def gate(s: Script) -> list[str]:
     """3 — the launch-door gate: refused, exit 2, writing nothing, unless `job launch` started it;
     a dry run passes it."""
     return [f'if [ -z "$dry" ] && [ "${{{LAUNCHED_BY}-}}" != {q(CLAIM)} ]; then',
-            '  echo "femkit: this script was not started by its launch: a run is started by \\`femkit job launch\\`, '
-            'which writes its records; no other start is taken" >&2',
-            f'  echo "launched-by: ${{{LAUNCHED_BY}:-NONE}} -- refused at the launch-door gate" >&2',
+            f'  echo "femkit:" {said(s.files, "not-launched", claim=Expanded(f"${{{LAUNCHED_BY}:-none}}"))} >&2',
             "  exit 2",
             "fi"]
 
@@ -326,7 +346,7 @@ def traps(s: Script) -> list[str]:
              "  trap - EXIT"]
     if isinstance(s, Job):
         lines += ['  if [ -z "$stopped_by" ] && [ -z "$ended_written" ]; then',
-                  '    local why="stopped before its end"',
+                  f'    local why={said(s.files, "before-end")}',
                   '    if [ -n "$reason" ]; then why+=": $reason"; elif [ -n "$doing" ]; then '
                   'why+=": $doing ended with exit $status"; fi',
                   f'    record {q(s.files.name("ended"))} "{{\\"status\\": $status, \\"time\\": \\"$(now)\\", '
@@ -381,11 +401,10 @@ def gpus(s: Job) -> list[str]:
             f'if [ -n "$model" ] && [ -n "$dry" ]; then echo "the GPU the driver reports: $model"; '
             f'elif [ -n "$model" ]; then started+=", \\"gpu_model\\": $(json_text "$model")"; '
             f'record {q(s.files.name("started"))} "{{$started}}"; fi',
-            f'[ -n "$visible" ] || stop "{n} GPU{"s" if n > 1 else ""} asked for, and none is visible: the scheduler '
-            'granted none, CUDA_VISIBLE_DEVICES is unset, and the driver lists none"']
+            f'[ -n "$visible" ] || stop {said(s.files, "no-gpu", gpus=text.count(n, "GPU"))}']
 
 
-def entry_block(env: Environment, what: str) -> list[str]:
+def entry_block(env: Environment, what: str, files: Catalogue) -> list[str]:
     """Enter ``env`` as block 8 enters any: a clean start, then its entry's lines — the target's
     preamble verbatim, then the activation of the environment by its name, a failed one stopping the
     run — each absolute file the preamble sources checked readable first, and the manager whose own
@@ -396,36 +415,33 @@ def entry_block(env: Environment, what: str) -> list[str]:
     manager, script = env.entry.manager, env.entry.script
     return [f'doing="entering {what}"',
             *env.start,
-            *(f"[ -r {q(f)} ] || stop {q(f'{by} sources {f}, which is not readable here')}"
+            *(f"[ -r {q(f)} ] || stop {said(files, 'unreadable-source', by=by, file=f)}"
               for f, by in env.entry.sources()),
-            *([f"[ -x {q(manager)} ] || stop {q(f'the activation evaluates the hook of the manager {manager}, which is not here')}"]
-              if manager else []),
+            *([f"[ -x {q(manager)} ] || stop {said(files, 'no-manager', manager=manager)}"] if manager else []),
             "set +u", *env.entry.preamble,
-            *([f"command -v {q(script)} >/dev/null || stop "
-               + q(f"`{last}` sources {script} from PATH, and nothing put it there: after the clean start PATH is "
-                   "the system's own, so the preamble puts the manager's bin on it (a cluster's module does), or the "
-                   "activation is the manager's shell function")] if script else []),
+            *([f"command -v {q(script)} >/dev/null || stop {said(files, 'no-script', line=last, script=script)}"]
+              if script else []),
             *before,
-            f"{last} || stop {q(f'{what} is no environment the manager knows here as {env.managed}')}", "set -u"]
+            f"{last} || stop {said(files, 'no-environment', managed=env.managed)}", "set -u"]
 
 
-def verifying(env: Environment, what: str) -> list[str]:
+def verifying(env: Environment, what: str, files: Catalogue) -> list[str]:
     """Verify the environment entered, as block 9 does: the variable the manager's activation sets
     names an environment of its name, and its own python is there; that prefix is `$prefix` from
     here on."""
     return [f'doing="verifying {what}"',
             f'active="${{{env.active}:-}}"',
             f'[ -n "$active" ] && [ "${{active##*/}}" = {q(env.managed)} ] || '
-            f'stop "the environment entered is ${{active:-none}}, not {env.managed}"',
+            f'stop {said(files, "wrong-environment", active=Expanded("${active:-none}"), managed=env.managed)}',
             'prefix="$active"',
-            'python="$prefix/bin/python"',
-            '[ -x "$python" ] || stop "the environment\'s own python, $python, is not there"']
+            f'python="$prefix/{env_layout.PYTHON}"',
+            f'[ -x "$python" ] || stop {said(files, "no-python", python=Expanded("$python"))}']
 
 
 def enter(s: Job) -> list[str]:
     """8 — a clean start, then enter the environment: the target's preamble, then its activation of
     the environment by its name."""
-    return entry_block(s.environment, f"the environment {s.environment.name}")
+    return entry_block(s.environment, f"the environment {s.environment.name}", s.files)
 
 
 def verify(s: Job) -> list[str]:
@@ -434,12 +450,13 @@ def verify(s: Job) -> list[str]:
     then says what it would run and exits 0 (`dry_run`)."""
     programs = [w for w in (s.command[0], *(s.target.mpi[:1] if s.resources.ranks > 1 and s.target.mpi else ()))
                 if not parsed(w)]
-    return [*verifying(s.environment, f"the environment {s.environment.name}"),
+    program, prefix = Expanded("$1"), Expanded("$prefix")
+    return [*verifying(s.environment, f"the environment {s.environment.name}", s.files),
             "inside() {",
             "  local found",
-            '  found=$(command -v -- "$1") || stop "$1 is not found in $prefix"',
+            f'  found=$(command -v -- "$1") || stop {said(s.files, "not-found", program=program, prefix=prefix)}',
             '  case "$(cd -- "$(dirname -- "$found")" && pwd -P)/" in "$(cd -- "$prefix" && pwd -P)"/*) ;; '
-            '*) stop "$1 resolves to $found, outside $prefix" ;; esac',
+            f'*) stop {said(s.files, "outside", program=program, found=Expanded("$found"), prefix=prefix)} ;; esac',
             "}",
             *(f"inside {q(p)}" for p in programs),
             '[ -z "$dry" ] || { dry_run; exit 0; }']
@@ -488,7 +505,7 @@ def command(s: Job) -> list[str]:
                   words(s.before, s.shares),
                   "status=$?",
                   "set -e",
-                  'if [ "$status" -ne 0 ]; then reason="stopped before the command: what ran before it exited $status"; '
+                  f'if [ "$status" -ne 0 ]; then reason={said(s.files, "before-command", status=Expanded("$status"))}; '
                   'echo "femkit: $reason"; fi']
     return [*lines,
             'if [ "$status" -eq 0 ]; then',
@@ -558,9 +575,9 @@ def control(s: Sequence) -> list[str]:
     """femkit's control environment, entered as block 8 enters any and verified as block 9
     verifies one; its `femkit` command."""
     what = "femkit's control environment"
-    return [*entry_block(s.control, what), *verifying(s.control, what),
+    return [*entry_block(s.control, what, s.files), *verifying(s.control, what, s.files),
             'femkit="$prefix/bin/femkit"',
-            '[ -x "$femkit" ] || stop "the femkit command is not at $femkit"']
+            f'[ -x "$femkit" ] || stop {said(s.files, "no-femkit", femkit=Expanded("$femkit"))}']
 
 
 def parts(s: Sequence) -> list[str]:
@@ -575,7 +592,7 @@ def parts(s: Sequence) -> list[str]:
             '  echo "femkit: the part $2: femkit job launch $1"',
             "  local status=0",
             f'  "$femkit" job launch "$1" --foreground --yes --in-sequence {q(s.folder)} --in-job "$job" || status=$?',
-            '  if [ "$status" -eq 2 ]; then echo "femkit: the launch of $2 was refused: the sequence stops"; exit 2; fi',
+            f'  if [ "$status" -eq 2 ]; then echo "femkit:" {said(s.files, "part-refused", part=Expanded("$2"))}; exit 2; fi',
             '  echo "femkit: the part $2 ended its launch, exit $status"',
             "}",
             *(f"part {q(path)} {q(name)}" for name, path in s.parts),

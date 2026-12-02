@@ -102,7 +102,7 @@ SHAPE = 1
 @dataclass(frozen=True)
 class Pidfile:
     """`serve-<name>.pid`: written by the supervisor at its start and at each child it starts,
-    stating its shape — a dataclass, since the supervisor loads no pydantic (web.md § 4)."""
+    stating its shape — a dataclass, since the supervisor writes it with no model (web.md § 4)."""
 
     supervisor: Identity
     child: Identity | None
@@ -122,7 +122,7 @@ class Pidfile:
 @functools.cache
 def _shape() -> type:
     """The pidfile's model, made from `Pidfile`'s own fields and its shape when it is read — in the
-    control process: the supervisor, which writes it, loads no pydantic (web.md § 4)."""
+    control process: the supervisor, which writes it, holds no model of it (web.md § 4)."""
     from pydantic import Field, create_model
     from femkit.core.schema import Model
     hints = typing.get_type_hints(Pidfile)

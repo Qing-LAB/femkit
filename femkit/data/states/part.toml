@@ -3,11 +3,14 @@
 # a warning or a note changes no state, one predicate with what refuses prep; `unchecked`,
 # something it names that cannot be checked yet. The first rule that holds gives the state.
 
+# The heading the next steps the parts' states allow stand under: each a study's prep.
+heading = "prep a study"
+
 [states]
 unloadable = "its file does not load"
-errors = "it loads, and `project check` has an error on it"
-unchecked = "it loads with no error, but what it names cannot be checked yet"
-complete = "it loads with no error, and all it names is checked"
+errors = "`project check` finds an error in it"
+unchecked = "no error so far, but some of what it names cannot be checked yet"
+complete = "checked, with no error"
 
 [[rules]]
 state = "unloadable"
@@ -45,7 +48,7 @@ unloadable = {}
 errors = {}
 
 [actions.unchecked]
-prep = { describe = "make its cases, each stage the engine composes, and the jobs that run them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
+prep = { describe = "make its cases, stages and jobs", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
 
 [actions.complete]
-prep = { describe = "make its cases, each stage the engine composes, and the jobs that run them", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }
+prep = { describe = "make its cases, stages and jobs", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }

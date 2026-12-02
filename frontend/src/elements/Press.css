@@ -1,0 +1,24 @@
+/* Press: words that act, with no frame of their own — a link, a step, an address, the way to another
+   page, or words in their own look; a hover in each, the page's one focus ring. */
+.press {
+  padding: 0; font: inherit; color: inherit; text-align: start; text-decoration: none;
+  background: none; border: none; border-radius: var(--size-radius-sm); cursor: pointer;
+}
+.press--link {
+  color: var(--color-accent-text); text-decoration: underline;
+  text-decoration-color: var(--color-line-strong); text-underline-offset: var(--size-rule);
+}
+.press--link:hover { text-decoration-color: currentColor; }
+.press--step {
+  padding: var(--space-1) var(--space-2); font-weight: var(--type-weight-medium); color: var(--color-accent-text);
+  transition: background var(--motion-quick) var(--motion-ease-standard);
+}
+.press--step:hover { background: var(--color-surface-hover); }
+.press--address { font-family: var(--type-mono); font-size: var(--type-size-xs); color: var(--color-accent-text); overflow-wrap: anywhere; }
+.press--address:hover { text-decoration: underline; }
+.press--nav {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  font-size: var(--type-size-sm); font-weight: var(--type-weight-medium); color: var(--color-text-muted);
+  transition: background var(--motion-quick) var(--motion-ease-standard), color var(--motion-quick) var(--motion-ease-standard);
+}
+.press--nav:hover { color: var(--color-text); background: var(--color-surface-hover); }

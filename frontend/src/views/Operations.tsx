@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import type { OperationInfo, Workspace as WorkspacePart } from "../generated/schemas";
-import { actFor } from "../kernel/action";
+import { actFor, TONE } from "../kernel/action";
 import { useControl, useDeclared } from "../kernel/declared";
 import { requestFor } from "../kernel/document";
 import { go, OPERATION, usePage } from "../kernel/state";
 import { Flow } from "../elements/ActionButton";
 import { WorkspaceTitle } from "../elements/Banner";
 import { Empty } from "../elements/Empty";
+import { Entry } from "../elements/Entry";
 import { Icon } from "../elements/Icon";
+import { Search } from "../elements/Search";
 import "./Operations.css";
 
 // The Operations workspace (web.md § 2.1, operation view): every operation the page is served, as a
@@ -47,23 +49,21 @@ export function Operations({ workspace }: { workspace: WorkspacePart }) {
   return (
     <div className="operations">
       <aside className="operations__list">
-        <label className="operations__find">
-          <Icon name={find.icon} size="sm" />
-          <input type="search" placeholder={find.label} title={find.help} aria-label={find.label} value={filter}
-                 onChange={(e) => setFilter(e.target.value)} />
-        </label>
+        <Search icon={find.icon} label={find.label} help={find.help} value={filter} onChange={setFilter} />
         <nav className="operations__bands">
           {bands.map(({ key, group, ops }) => (
             <section key={key} className="operations__band" data-group={key}>
               <h4 className="operations__band-title"><Icon name={group.icon} size="sm" />{group.title}</h4>
-              {ops.map((o) => (
-                <button key={o.name} type="button" title={o.description}
-                        className={`operations__item ${o.name === chosen?.name ? "operations__item--chosen" : ""}`}
-                        onClick={() => go({ [OPERATION]: o.name })}>
-                  <span>{o.words.join(" ")}</span>
-                  {o.effect !== "reads" && <span className={`operations__effect operations__effect--${o.effect}`} aria-label={o.effect} />}
-                </button>
-              ))}
+              {ops.map((o) => {
+                const tone = TONE[o.effect as keyof typeof TONE];      // a read's press is quiet: no mark
+                return (
+                  <Entry key={o.name} title={o.description} current={o.name === chosen?.name}
+                         mark={tone === "quiet" ? undefined : { tone, says: page.effects[o.effect as keyof typeof TONE] }}
+                         onClick={() => go({ [OPERATION]: o.name })}>
+                    {o.words.join(" ")}
+                  </Entry>
+                );
+              })}
             </section>
           ))}
         </nav>

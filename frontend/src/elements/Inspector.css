@@ -34,10 +34,4 @@
 .inspector__port-type { color: var(--color-text-muted); font-family: var(--type-mono); }
 .inspector__port-names { flex-basis: 100%; min-width: 0; color: var(--color-text); font-family: var(--type-mono); overflow-wrap: anywhere; }
 .inspector__port-file { flex-basis: 100%; font-family: var(--type-mono); color: var(--color-text-muted); overflow-wrap: anywhere; }
-.inspector__lead {
-  padding: 0; border: none; background: none; font-family: var(--type-mono); font-size: var(--type-size-xs);
-  color: var(--color-accent-text); cursor: pointer; text-align: left; overflow-wrap: anywhere;
-}
-.inspector__lead:hover { text-decoration: underline; }
-.inspector__lead:focus-visible { outline: none; box-shadow: 0 0 0 var(--size-ring) var(--color-ring); border-radius: var(--size-radius-sm); }
 .inspector__loading { margin: 0; font-size: var(--type-size-xs); color: var(--color-text-muted); }

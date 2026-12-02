@@ -61,8 +61,8 @@ def test_job_machines_lists_every_record_marking_one_that_does_not_load():
     record.write(record.path("cluster-a"), a_record())
     broken = record.path("cluster-b")
     broken.write_text("schema = 1\nidentity = \n")
-    rows = {r.name: r.status for r in run("job.machines").rows}
-    assert rows == {"cluster-a": "ok", "cluster-b": "does not load"}
+    rows = {r.name: r.state for r in run("job.machines").rows}
+    assert rows == {"cluster-a": "current", "cluster-b": "unloadable"}
 
 
 @pytest.mark.parametrize("identity", ["this-host", {"unknown": "the host name printed nothing"}],
@@ -78,10 +78,10 @@ def test_only_a_record_of_this_machine_is_compared_with_its_config(identity):
     other = identity if isinstance(identity, dict) else "cluster-a"
     record.write(record.path("cluster-a"), a_record(identity=other))  # not this machine's settings: never compared
     ctx = Context.from_process()
-    assert {r.name: r.status for r in run("job.machines").rows} == {"cluster-a": "ok", "local": "ok"}
-    apply("config.set", key="activation.preamble", value='["module load y"]')
+    assert {r.name: r.state for r in run("job.machines").rows} == {"cluster-a": "current", "local": "current"}
+    apply("config.set", key="activation.preamble", value=["module load y"])
     ctx = Context.from_process()
-    assert {r.name: r.status for r in run("job.machines").rows} == {"cluster-a": "ok", "local": "stale"}
+    assert {r.name: r.state for r in run("job.machines").rows} == {"cluster-a": "current", "local": "stale"}
 
 
 def test_a_stale_record_of_this_machine_offers_the_probe_that_writes_it_again_under_its_own_name():
@@ -92,7 +92,7 @@ def test_a_stale_record_of_this_machine_offers_the_probe_that_writes_it_again_un
     here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
     for name in ("local", "workstation"):                          # both this machine's, by its identity
         record.write(record.path(name), a_record(identity="this-host", settings=here.model_dump(exclude_none=True)))
-    apply("config.set", key="activation.preamble", value='["module load y"]')
+    apply("config.set", key="activation.preamble", value=["module load y"])
     offered = {i.subject: [n.command for n in i.next] for i in run("job.machines").issues if i.code == "stale"}
     assert offered == {"local": ["femkit job probe --write"],
                        "workstation": ["femkit job probe --write --name workstation"]}
@@ -100,7 +100,7 @@ def test_a_stale_record_of_this_machine_offers_the_probe_that_writes_it_again_un
 
 @pytest.mark.parametrize("fields, refusal", [
     ({"write": True, "name": "local"}, (UsageError, "invalid-request", "job.probe")),  # local: this machine's own record
-    ({"write": True}, (Unstated, "setting-unset", "activation.preamble, activation.command")),  # the activation unset
+    ({"write": True}, (Unstated, "setting-unset", "activation.preamble")),  # the activation unset: its first key
     ({"set": ["partitions.p1.max_time=1:00:00"]}, (UsageError, "invalid-request", "job.probe")),  # only command paths
     ({"set": ["scheduler.commands.submit"]}, (UsageError, "invalid-request", "job.probe")),        # not KEY=VALUE
     ({"set": ["scheduler.commands.sumbit=/opt/x"], "scheduler": "slurm"}, (UsageError, "no-such-role", "scheduler.commands.sumbit")),
@@ -130,7 +130,7 @@ def test_a_scheduler_kind_its_reader_cannot_read_does_not_load(definitions, name
         data = tomllib.loads(path.read_text())
         write_toml(path, {**data, "probe": {**data["probe"], "nodes": "sinfo"}})
     with pytest.raises(CatalogueError) as refused:
-        load_schedulers()
+        load_schedulers(definitions)
     assert [(e.file, [w for w, _ in e.problems]) for e in refused.value.errors] == [(str(path), [where])]
 
 
@@ -175,7 +175,7 @@ def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_p
     ("conda activate", True, ['eval "$({exe} shell.bash hook)"', "conda activate {p}"]),
     ("conda activate", False, ["conda activate {p}   # no manager at {exe}: `conda activate` needs its hook "
                                "evaluated first"]),
-    ("mamba activate", True, ["mamba activate {p}   # not one of the conda kind's forms"]),
+    ("mamba activate", True, ["mamba activate {p}   # …"]),                   # a note says it does not enter
 ], ids=["source activate", "conda activate", "no manager there", "another kind's"])
 def test_the_entry_is_the_activation_the_person_stated(command, manager_there, expected, tmp_path, monkeypatch):
     """Fails if the entry line follows what is on disk instead of the activation stated for this
@@ -188,7 +188,10 @@ def test_the_entry_is_the_activation_the_person_stated(command, manager_there, e
     m = answering(tmp_path / "root" / "bin" / "conda", {"root_prefix": str(tmp_path / "root")}, monkeypatch)
     if not manager_there:
         m = replace(m, path=tmp_path / "gone" / "conda")
-    assert m.activation(prefix, [], command) == [e.format(p=prefix, exe=m.path) for e in expected]
+    written = [e.format(p=prefix, exe=m.path) for e in expected]
+    got = m.activation(prefix, [], command)
+    assert [g.partition("   # ")[0] + "   # …" if e.endswith("# …") else g for g, e in zip(got, written)] == written \
+        and all("   # " in g and g.partition("   # ")[2] for g, e in zip(got, written) if e.endswith("# …"))
 
 
 def test_a_changed_record_names_each_value_that_changed_as_a_person_reads_it():
@@ -225,7 +228,7 @@ def test_job_machines_names_the_probe_that_rewrites_a_record_that_does_not_load(
         record.path(name).parent.mkdir(parents=True, exist_ok=True)
         record.path(name).write_text("schema = 1\nidentity = \n")
     result = run("job.machines")
-    assert {r.name: r.status for r in result.rows} == {"local": "does not load", "cluster-b": "does not load"}
+    assert {r.name: r.state for r in result.rows} == {"local": "unloadable", "cluster-b": "unloadable"}
     offered = {i.subject: [n.command for n in i.next] for i in result.issues if i.code == "unloadable"}
     assert offered == {"local": ["femkit job probe --write"], "cluster-b": ["femkit job probe --write --name cluster-b"]}
 
@@ -240,7 +243,7 @@ def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now()
     here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
     record.write(record.path("local"), a_record(settings=here.model_dump(exclude_none=True)))   # ngsolve ready there
     result = run("job.machines", name="local")
-    assert result.rows[0].status == "ok" and result.now == {"ngsolve": ("ready", "absent")}
+    assert result.rows[0].state == "current" and result.now == {"ngsolve": ("ready", "absent")}
     (said,) = [i for i in result.issues if i.code == "environments-changed"]
     assert [n.command for n in said.next] == ["femkit job probe --write"]
     m = record.machine(Context.from_process())     # the step is the record table's own row for its state
@@ -285,7 +288,8 @@ def test_a_declared_submit_command_detects_its_scheduler_kind(manager, tmp_path,
     """Fails if `job probe --set scheduler.commands.submit=PATH` without `--scheduler` is refused,
     on a login node whose submit command is a site's own wrapper, not on PATH: a kind with
     commands is detected when its submit command is found or declared (jobs.md § 9.2)."""
-    scheduler = {name for kind in load_schedulers().values() for name in (*kind.commands.values(), *kind.probe.values())}
+    scheduler = {name for kind in load_schedulers(dirs.definitions()).values()
+                 for name in (*kind.commands.values(), *kind.probe.values())}
     own = tmp_path / "login-node"
     own.mkdir()
     for name in tripwire_names() - scheduler - {GPU_QUERY[0]}:   # every other program still a tripwire

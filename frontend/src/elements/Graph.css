@@ -14,11 +14,11 @@
 .graph--placed .react-flow__viewport { transition: opacity var(--motion-base) var(--motion-ease-out); }
 .graph .react-flow__node.dragging { cursor: grabbing; }
 
-/* A card: its group's colour — a part's section's, a stage's kind's — on its title and its edge. It is
-   as wide as its kind line on one line, from a card's width up to its widest; its name and its slots'
-   words take the width it has, never widen it. An object's card on its own is a small one. */
+/* A card: its section's colour — a part's own, a stage's the one it is made from — on its title and its
+   edge. It is as wide as its kind line on one line, from a card's width up to its widest; its name and
+   its slots' words take the width it has, never widen it. An object's card on its own is a small one. */
 .graph__card {
-  --tint: var(--section, var(--stage, var(--color-line-strong)));
+  --tint: var(--section, var(--color-line-strong));
   position: relative; display: flex; flex-direction: column;
   width: max-content; min-width: var(--size-card); max-width: var(--size-card-wide);
   color: var(--color-text); background: var(--color-surface); cursor: grab;
@@ -28,7 +28,7 @@
               opacity var(--motion-quick) var(--motion-ease-standard);
 }
 .graph__card:hover { box-shadow: var(--layer-lifted-shadow); }
-.graph__card:focus-visible { outline: none; box-shadow: 0 0 0 var(--size-ring) var(--color-ring), var(--layer-lifted-shadow); }
+.graph__card:focus-visible { box-shadow: var(--layer-lifted-shadow); }
 .graph__card--lit { border-color: var(--color-accent); border-top-color: var(--tint); }
 .graph__card--dim { opacity: var(--color-opacity-dim); }
 .graph__card--selected, .graph__card--selected:hover {
@@ -202,7 +202,7 @@
 .graph__legend-group { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .graph__legend-entry { display: inline-flex; align-items: center; gap: var(--space-1); }
 .graph__swatch {
-  --tint: var(--section, var(--stage)); --graph-tab-width: 50%; --graph-tab-height: var(--size-hairline);
+  --tint: var(--section); --graph-tab-width: 50%; --graph-tab-height: var(--size-hairline);
   position: relative; display: inline-grid; place-items: center; flex: none; width: var(--space-6); height: var(--space-4);
   color: var(--tint); background: var(--color-surface); border: var(--size-rule) solid var(--tint); border-radius: var(--size-radius-sm);
 }

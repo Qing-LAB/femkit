@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import Field
 
 from femkit.core import dirs, text, view
+from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.persist import atomic_write_text, write_json
@@ -87,29 +88,29 @@ class BuildOutcome(Outcome):
     def report(self) -> view.Report:
         if self.status != "done":
             return view.Report(blocks=[view.Text(text=line) for line in self.plan.text(brief=True).splitlines()]
-                               + [view.Text(text=f"log: {self.log}")])
+                               + [view.Text(text=text.said(declared().words.log, path=text.path(self.log)))])
         return view.Report(blocks=[view.Text(text=f"built the page: {text.count(len(self.written), 'file')} in "
                                                   f"{text.path(self.static)}")])
 
 
 @operation(WEB_BUILD, result=BuildOutcome, subject=lambda req: ["web-build"])
 class WebBuild:
-    """Build the web page's bundle from frontend/ with the web environment's Node.js, into
-    femkit/web/static/ with its build.json and third-party licenses."""
+    """Build the web page from frontend/ into femkit/web/static/. Uses the web environment's
+    Node.js; writes build.json and the third-party licenses beside it."""
 
     def plan(self, req: BuildRequest, ctx: Context) -> Plan:
         npm = inside.program(ctx, NPM)
         usable(ctx, npm.environment, "web build")
         builds, work = inside.entered(ctx, npm.environment), work_root() / "work"
-        steps = [Step(id="copy", describe=f"copy the declared sources of frontend/ to {text.path(work)}")]
+        steps = [Step(id="copy", describe=f"copy the sources of frontend/ to {text.path(work)}")]
         if req.relock:
             steps.append(Step(id="relock", describe="solve package-lock.json again from package.json",
                               argv=tuple(builds.program(npm, "install", "--package-lock-only", "--ignore-scripts"))))
         steps += [Step(id="install", describe="install the locked packages (npm ci --ignore-scripts)",
                        argv=tuple(builds.program(npm, "ci", "--ignore-scripts"))),
-                  Step(id="build", describe="build the bundle (npm run build)",
+                  Step(id="build", describe="build the page (npm run build)",
                        argv=tuple(builds.program(npm, "run", "build"))),
-                  Step(id="ship", describe=f"write the bundle, build.json and its licenses into "
+                  Step(id="ship", describe=f"write the page, build.json and its licenses into "
                                            f"{text.path(static_dir())}")]
         return Plan(shared=(layout.subject(npm.environment), DOCS_SUBJECT),   # the environment it builds with,
                     steps=tuple(steps))                         # and the files `schema docs` generates for it, in use

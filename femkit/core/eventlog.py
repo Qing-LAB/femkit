@@ -14,7 +14,7 @@ from pydantic import Field
 from femkit.core.schema import Model
 
 FILE = "events.jsonl"   # in its operation's folder; nothing else names it
-KINDS = ("operation-start", "step-start", "step-log", "step-end", "operation-end")
+KINDS = ("operation-start", "step-start", "step-log", "step-end", "operation-end", "cut")
 #: How a step ends: it did what it says, it failed, or the system killed it — a signal, the memory limit.
 StepOutcome = Literal["done", "failed", "killed"]
 OUTCOMES: tuple[str, ...] = get_args(StepOutcome)
@@ -54,7 +54,7 @@ class StepState(Model):
     """One step of an operation, as its event log tells it."""
 
     id: str = Field(description="the step's ID")
-    outcome: StepOutcome | Literal["running"] = Field(description="how it ended; running: started, never ended")
+    outcome: StepOutcome | Literal["running"] = Field(description="how it ended; `running` if it never did")
     log: str | None = Field(default=None, description="its log file")
 
 

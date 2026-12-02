@@ -1,9 +1,7 @@
-// TOML on the page: a value as the person gave it (web.md § 7.3), written either way a request takes
-// it — as its TOML text, where the request takes the value whole as TOML (`Fill.toml`, `config set`'s
-// value — the one convention of every value a person writes into a file, so a decimal stays the text
-// it was typed as), or as JSON; a number held as its text, never as a binary float — and the key a
-// place of a file's text stands at, which the text editor's help and suggestions are found by
-// (web.md § 9.2).
+// TOML on the page: a value as the person gave it (web.md § 7.3) — a number held as its text, never
+// as a binary float — sent as JSON, as a request takes it (§ 7.2), or written as its TOML text where the
+// page shows a value as a file writes it (a key's allowed values, § 8.3); and the key a place of a
+// file's text stands at, which the text editor's help and suggestions are found by (web.md § 9.2).
 
 export class Num {
   constructor(public readonly text: string) {}

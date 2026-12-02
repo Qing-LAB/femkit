@@ -36,12 +36,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from femkit.definitions import catalogue
-from femkit.core import view
+from femkit.core import text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.geometry import steps as geometry
 from femkit.jobs import addresses, prepare, record
+from femkit.jobs.addresses import How
 from femkit.jobs.requests import JOB_CANCEL
 from femkit.materials.assign import GROUP
 from femkit.models import cases, definitions, study as studies
@@ -98,11 +99,11 @@ class Side:
         return self.made[name]
 
 
-def of(ctx: Context, project: Project, address: Address, text: str) -> list[Issue]:
-    """Every line of the impact of saving ``text`` as the file ``address`` names in ``project``
+def of(ctx: Context, project: Project, address: Address, typed: str) -> list[Issue]:
+    """Every line of the impact of saving ``typed`` as the file ``address`` names in ``project``
     (workflow.md § 10), each comparison's in the table's order."""
     before = Side.of(ctx, door.open_project(project, ctx))
-    after = Side.of(ctx, door.open_project(project, ctx, texts={address: text}))
+    after = Side.of(ctx, door.open_project(project, ctx, texts={address: typed}))
     said = _file(after, address)
     lines = [*said, *_findings(before, after, said), *_computed_again(ctx, before, after),
              *_promise(ctx, after, address)]
@@ -156,7 +157,7 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
         return []
     kind, keys = after.opened.layout.project_kind, after.opened.layout.objects[DEFINITION].keys
     return [door.finding(after.opened, Address(kind, None, (*keys, now.order[0])), code=COMPUTED_AGAIN, severity="info",
-                         message=f"what the kept values of {', '.join(f'`{n}`' for n in now.order)} rest on changes: "
+                         message=f"this changes what {', '.join(f'`{n}`' for n in now.order)} are computed from: "
                                  "the next `study prep` of each study computes them again",
                          next=(view.command(PROJECT_CHECK, project=after.opened.project.name),))]
 
@@ -188,9 +189,8 @@ def _promise(ctx: Context, after: Side, address: Address) -> list[Issue]:
                     after.opened, Address(holder.address.kind, holder.address.name, (*keys, group)),
                     code=PROMISE_NOT_HELD, severity="warning",
                     message=f"the geometry built for {name} ({cases.short(sid)}) holds no group `{group}` of dimension "
-                            f"{k.groups[group]}: whether the script keeps this promise is seen when the geometry is "
-                            "made anew",
-                    next=(view.command(STUDY_PREP, project=after.opened.project.name, study=name),)))
+                            f"{k.groups[group]}: the next geometry built shows whether the script makes it",
+                    next=(_prep(after, part),)))
     return out
 
 
@@ -213,19 +213,17 @@ def _cases(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> lis
     old = {m.id for m in held[0]} if not isinstance(held, Refusal) else set()
     out = []
     if made[1]:
-        out.append(line(CASES_WAIT, "info", f"the cases of {name} at {made[1]} {'point' if made[1] == 1 else 'points'} "
-                                            "wait for `study prep` to compute their definitions",
-                        view.command(STUDY_PREP, project=project, study=name)))
+        out.append(line(CASES_WAIT, "info", f"the cases of {name} at {text.count(made[1], 'point')} "
+                                            "wait for `study prep` to compute their definitions", _prep(after, now)))
     gone = sorted(old - {m.id for m in made[0]}) if not made[1] else []
     new = [m.id for m in made[0] if m.id not in old]
     if gone:
-        out.append(line(CASES_GONE, "info", f"{len(gone)} {'case' if len(gone) == 1 else 'cases'} of {name} no longer "
-                                            f"made, kept as written: {', '.join(cases.short(i) for i in gone)}",
+        out.append(line(CASES_GONE, "info", f"{text.count(len(gone), 'case')} of {name} no longer made, kept as "
+                                            f"written: {', '.join(cases.short(i) for i in gone)}",
                         view.command(CASE_LIST, project=project)))
     if new:
-        out.append(line(CASES_NEW, "info", f"{len(new)} new {'case' if len(new) == 1 else 'cases'} of {name}, which "
-                                           f"`study prep` writes: {', '.join(cases.short(i) for i in new)}",
-                        view.command(STUDY_PREP, project=project, study=name)))
+        out.append(line(CASES_NEW, "info", f"{text.count(len(new), 'new case')} of {name}, which `study prep` "
+                                           f"writes: {', '.join(cases.short(i) for i in new)}", _prep(after, now)))
     return out
 
 
@@ -248,11 +246,11 @@ def _engines(ctx: Context, after: Side, name: str) -> list[str]:
     return found
 
 
-def _machines(ctx: Context, after: Side, name: str) -> tuple[list[prepare.Target], list[str]]:
-    """Each machine whose stages study ``name`` has — the target each `stage.json` names, by its
-    record's identity of the host (workflow.md § 4) — by the first record here naming it; and those
-    no record here names."""
-    first = _first(ctx)
+def _machines(ctx: Context, after: Side, study: Part) -> tuple[list[prepare.Target], list[str]]:
+    """Each machine whose stages ``study`` has — the target each `stage.json` names, by its record's
+    identity of the host (workflow.md § 4) — by the first record here naming it; and those no record
+    here names."""
+    name, first = study.address.name, _first(ctx)
     wanted = []
     for (kind, _), folder in sorted(door.stages(after.opened, name).items()):
         held = identity.read(ctx, folder)
@@ -265,7 +263,7 @@ def _machines(ctx: Context, after: Side, name: str) -> tuple[list[prepare.Target
             lacking.append(record.shown(target))
             continue
         try:
-            found.append(prepare.choose(ctx, named[target], lambda n: view.command(STUDY_PREP, study=name, target=n)))
+            found.append(prepare.choose(ctx, named[target], lambda n: _prep(after, study, target=n)))
         except Refusal:
             lacking.append(named[target])
     return found, lacking
@@ -273,13 +271,15 @@ def _machines(ctx: Context, after: Side, name: str) -> tuple[list[prepare.Target
 
 def _derived(ctx: Context, side: Side, study: Part, t: prepare.Target, engine: str) -> graph.Derived | None:
     """A study's workflow graph on one side for the machine ``t`` and the engine ``engine``
-    (workflow.md § 3); none where its cases cannot be made, or no stage's identity can be formed."""
+    (workflow.md § 3); none where its cases cannot be made, or the graph refuses to form — a
+    stage's identity without its fingerprint, a job's resources unstated. A defect is never one of
+    these: it is raised, never a line left unsaid."""
     made = side.cases(ctx, study)
     if isinstance(made, Refusal) or study.data is None or engine not in side.c.plans:
         return None
     try:
         return graph.derive(ctx, side.opened, side.c, study, made[0], t, engine)
-    except (Refusal, KeyError, AttributeError):
+    except Refusal:
         return None
 
 
@@ -303,7 +303,7 @@ def _workflow(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> 
     study's, made impossible where its mesh has no input (§ 2.2), else
     no longer needed; and the stages replaced or dropped, for the jobs going."""
     name, project = now.address.name, after.opened.project.name
-    targets, lacking = _machines(ctx, after, name)
+    targets, lacking = _machines(ctx, after, now)
     out = [door.finding(after.opened, now.address, code=NOT_COMPARED, severity="info",
                         message=f"the stages of {name} made for {machine} are not compared: no record of that machine "
                                 "is here")
@@ -354,6 +354,14 @@ def _workflow(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> 
     return out, dropped
 
 
+def _prep(side: Side, study: Part, **values: str) -> view.Action:
+    """`study prep` of ``study`` with ``values``, the engine it asks of the person — one of those
+    that can solve the study, by the models' one rule (`study.solvers`) — as prep requires one
+    (workflow.md § 7): the next step of a line that waits for prep."""
+    return view.command(STUDY_PREP, project=side.opened.project.name, study=study.address.name, **values,
+                        fills=[view.Fill.of(STUDY_PREP.request, "engine", choices=studies.solvers(side.c, study))])
+
+
 def _stage_line(subject: str, code: str, severity: str, message: str, *next_: view.Action) -> Issue:
     """A line about a stage, by its address: the stage diagram marks it there (web.md § 2.4)."""
     return Issue(severity=severity, code=code, subject=subject, message=message, next=next_)
@@ -372,7 +380,7 @@ def _jobs(ctx: Context, after: Side, dropped: list[tuple[str, graph.Made]]) -> l
             continue
         said.add(job.id)
         out.append(Issue(severity="warning", code=JOB_GOING, subject=str(JobAddress(job.id)),
-                         message=f"the job {job.id} still runs the {s.kind} {cases.short(s.id)}: it "
-                                 f"runs on with what it was given, and its result serves no case of {name} as changed",
-                         next=(view.command(JOB_CANCEL, id=job.id),) if job.how == "background" else ()))
+                         message=f"the job {job.id} is still running the {s.kind} {cases.short(s.id)} as it was "
+                                 f"given; its result serves no case of {name} once changed",
+                         next=(view.command(JOB_CANCEL, id=job.id),) if job.how is How.background else ()))
     return out

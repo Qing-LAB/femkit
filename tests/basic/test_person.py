@@ -161,8 +161,7 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
 
 def test_every_read_of_the_store_holds_the_one_process_wide_lock(tmp_path):
     """Fails if a read of a netCDF file of the store enters the netCDF-C library while another
-    thread of the process holds the store's lock: two threads inside the library at once crash the
-    process, as the person's earlier tool measured (core.md § 4: "Every call into the netCDF-C library
+    thread of the process holds the store's lock (core.md § 4: "Every call into the netCDF-C library
     in the control process holds one process-wide lock, `persist.NETCDF_LOCK`")."""
     file = stored(tmp_path / "values.nc", gap=[1.0])
     done = threading.Event()

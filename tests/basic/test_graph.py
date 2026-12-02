@@ -6,7 +6,6 @@ read-only. On a copy of a template."""
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
 from typing import get_args
 
 import pytest
@@ -31,7 +30,7 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
     before = {p: p.read_bytes() for p in laplace.rglob("*") if p.is_file()}
     result = kit.run("project.graph", project="laplace_square")
     nodes = {n.address: n for n in result.graph.nodes}
-    kinds = layout.read().kinds
+    kinds = layout.read(kit.ctx().definitions).kinds
     assert {a: (n.family, n.kind, n.rank, n.state) for a, n in nodes.items() if n.part is None} == {
         a: ("part", a.split(":")[0], kinds[a.split(":")[0]].rank, "unchecked" if a.startswith("study:") else "complete")
         for a in ("project", "material:vacuum", "component:square", "physics:electrostatics", "mesh:uniform",
@@ -83,6 +82,21 @@ def test_mermaid_draws_each_part_with_its_objects_and_the_wires(laplace):
     assert lines[0] == "flowchart LR" and sum(line.strip().startswith("subgraph") for line in lines) == len(holding)
     assert len(holding) == 6 and "study:potential_distribution" in holding
     assert sum("-->" in line for line in lines) == len(result.graph.wires)
+
+
+def test_the_projects_description_heads_the_graphs_tables_on_a_line_of_its_own(laplace):
+    """Fails if `project graph`'s text does not say the project's description on a line of its own
+    above its tables, or still makes it a column of the nodes' table, or drops it from the graph the
+    page draws its banner from (web.md § 7.5: "headed, as the banner heads the canvas (§ 2.2), by the
+    project's own facts, its description, each on a line of its own and never a column of the
+    nodes' table")."""
+    result = kit.run("project.graph", project="laplace_square")
+    (own,) = [n for n in result.graph.nodes if n.address == result.heads]
+    (fact,) = own.facts
+    lines = result.text().splitlines()
+    header = next(i for i, line in enumerate(lines) if line.split()[:1] == ["node"])
+    assert f"{fact.label}: {fact.value}" in lines[:header] and fact.value
+    assert fact.label not in lines[header] and all(fact.value not in line for line in lines[header:])
 
 
 def test_mermaid_is_a_rendering_of_the_one_graph_never_a_second_copy(laplace):
@@ -237,15 +251,14 @@ def test_each_finding_at_a_file_is_at_one_its_node_or_its_part_opens_as_by_its_p
         assert issue.line is not None and file.text is not None and issue.line <= len(file.text.splitlines())
 
 
-def test_a_studys_node_says_its_cases_written_and_those_it_makes_now_and_nothing_of_an_engine(laplace):
-    """Fails if a study's node does not carry, as facts its operation builds, how many of its cases
-    are written and how many `study prep` makes now — or a part of another kind carries them — or
-    any part's node says anything of an engine, the engines that can solve a study among them, which
-    are the translation's: `project check`, `study list`, the workflow view (web.md § 7.6: "`facts`
-    … in `project graph`, what the project's files give: … a study's cases written and the cases
-    `study prep` makes now"; models.md § 11.2: "no mark of the translation: no engine on it … the
-    engines that can solve a study are a fact `project check` shows … and `study list`, never a
-    node, wire or tag of the flowchart")."""
+def test_a_studys_node_says_the_cases_it_makes_now_and_nothing_of_its_prep_or_an_engine(laplace):
+    """Fails if a study's node does not carry, as a fact its operation builds, how many cases `study
+    prep` makes now — or a part of another kind carries it — or a node says anything of the
+    translation: how many cases a prep wrote, or an engine, the engines that can solve a study among
+    them — `case list`, `project check`, `study list` and the workflow view say those (web.md § 7.6:
+    "the cases a study's `study prep` makes now … never how many are written, which is the
+    translation's"; models.md § 11.2: "no mark of the translation: no engine on it, nothing of its
+    cases prepared or done"; the flowchart is the structure, never the execution)."""
 
     def facts() -> dict[str, list[tuple[str, str]]]:
         return {n.address: [(f.label, f.value) for f in n.facts]
@@ -253,11 +266,10 @@ def test_a_studys_node_says_its_cases_written_and_those_it_makes_now_and_nothing
 
     before = facts()
     assert list(before) == ["project", "study:potential_distribution"]
-    assert [v for _, v in before["study:potential_distribution"]] == ["0", "3"]
+    assert [v for _, v in before["study:potential_distribution"]] == ["3"]
     kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    after = facts()
-    assert [v for _, v in after["study:potential_distribution"]] == ["3", "3"]
-    assert not [(a, said) for a, held in after.items() for said in held if "engine" in " ".join(said) or "elmer" in said[1]]
+    assert facts() == before                                                     # nothing of the prep shows
+    assert not [(a, said) for a, held in before.items() for said in held if "engine" in " ".join(said) or "elmer" in said[1]]
 
 
 def test_the_projects_node_is_called_by_the_projects_name_and_says_its_description(slab):
@@ -281,6 +293,22 @@ def test_a_definitions_node_says_its_value_in_its_unit(slab):
             for n in kit.run("project.graph", project="slab").graph.nodes if n.family == "object" and n.facts}
     assert said == {"project:definitions.length": ["1 m"], "project:definitions.height": ["1 m"],
                     "project:definitions.interface": ["0.5 m"], "project:definitions.bias": ["1 V"]}
+
+
+def test_a_nodes_fact_is_labelled_as_the_stages_file_words_it(definitions, slab):
+    """Fails if the label a node's fact carries — the cases a study makes, a definition's value, the
+    project's description — is written anywhere but `stages.toml`'s `[shown]`, so rewording it there
+    leaves a card saying the old word (workflow.md § 2.1: "`shown`, the words a node's card says of
+    it in the flowchart"; web.md § 7.6)."""
+    shown = definitions / "stages.toml"
+    kit.rewrite(shown, 'makes = "cases `study prep` makes now"', 'makes = "cases today"')
+    kit.rewrite(shown, 'value = "value"', 'value = "worth"')
+    kit.rewrite(shown, 'description = "description"', 'description = "about"')
+    labels = {n.address: {f.label for f in n.facts}
+              for n in kit.run("project.graph", project="slab").graph.nodes if n.facts}
+    assert labels["project"] == {"about"} and labels["project:definitions.bias"] == {"worth"}
+    assert {a: held for a, held in labels.items() if a.startswith("study:")} and \
+        all(held == {"cases today"} for a, held in labels.items() if a.startswith("study:"))
 
 
 def test_a_parts_note_and_a_definitions_note_reach_their_nodes_as_written_and_change_no_value(slab):
@@ -430,9 +458,10 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
     formulation = held["formulation"]
     assert (formulation.json_schema["type"], formulation.json_schema["enum"]) == ("string", ["electrostatics"])
     assert formulation.required and formulation.value == '"electrostatics"'
-    assert formulation.help.doc.document == "docs/manual/3-write-each-part.md"
+    assert (formulation.help.manual.document, formulation.help.manual.at) == (
+        "docs/manual/3-write-each-part.md", "the-physics--physicsnametoml")
     value = held["conditions.left.value"]
-    assert value.required and value.value == '{value = 0, unit = "V"}' and value.help.doc is None
+    assert value.required and value.value == '{value = 0, unit = "V"}' and value.help.manual is None
     assert value.help.sentence == "the potential the boundary is held at, in V"
     assert value.json_schema["unit"] == "V" and {"V", "mV", "kV"} <= set(value.json_schema["units"])
     assert value.json_schema["dimension"] == {"current": -1, "length": 2, "mass": 1, "time": -3}
@@ -448,25 +477,31 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
 @pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor"])
 def test_the_help_beside_each_key_is_the_help_its_templates_comment_shows(tmp_path, template):
     """Fails if, for any key of any part of a template that carries its help as the comment above
-    it, the node's field for that key says another help — its sentence, then where the manual
-    explains it — than the comment: two builders of a key's help, or a key whose help the field
-    lacks (web.md § 8.3: the keys built "by one builder of fragments"; projects.md § 7: "A key's
-    help is the comment above it"; core.md § 2: `help_text` "the one builder of a help")."""
+    it, the node's field for that key says another sentence than the comment: two builders of a
+    key's help, or a key whose help the field lacks (web.md § 8.3: the keys built "by one builder
+    of fragments"; projects.md § 7: "A key's help is the comment above it", "never the manual's
+    chapter"; core.md § 2: `help_text` "the one builder of a help"); or if a field links the manual
+    anywhere but a section of it (web.md § 7.1: "`?` opens the chapter in the document viewer, at
+    that section")."""
     kit.copy_template(tmp_path / "projects", template)
     graph = kit.run("project.graph", project=template).graph
-    compared = 0
+    kinds = layout.read(kit.ctx().definitions).kinds
+    compared, linked = 0, 0
     for node in (n for n in graph.nodes if n.family == "part"):
         text = node.files[0].text
         held = {k.key: k for k in node.keys}
+        chapter = schema.pointer(kinds[node.kind].manual)
+        assert chapter in persist.head(text), node.address
         for entry in persist.key_comments(text):
             field = held.get(schema.key_path(entry.path))
             if field is None or not entry.comment:
                 continue
-            doc = field.help.doc
-            said = field.help.sentence + (f" {schema.pointer(Path(doc.document).name)}" if doc else "")
-            assert said == entry.comment, (node.address, entry.path)
+            assert field.help.sentence == entry.comment, (node.address, entry.path)
             compared += 1
-    assert compared > 40
+            if field.help.manual is not None:
+                assert field.help.manual.at and field.help.manual.section, (node.address, entry.path)
+                linked += 1
+    assert compared > 40 and linked > 10
 
 
 def test_a_key_the_property_list_or_the_step_kinds_declare_is_a_key_like_any_other(laplace):
@@ -509,7 +544,7 @@ def test_a_quantity_key_carries_its_dimension_and_the_unit_tables_symbols_for_it
     size = held["size"]
     assert size.json_schema["dimension"] == {"length": 1} and {"m", "mm", "nm", "um"} <= set(size.json_schema["units"])
     assert size.json_schema["quantity"] == "length" and size.required
-    assert held["order"].json_schema["enum"] == [1, 2] and held["tolerance"].help.doc is None
+    assert held["order"].json_schema["enum"] == [1, 2] and held["tolerance"].help.manual is None
     assert "sizes" in held and "units" not in held["tolerance"].json_schema
 
 

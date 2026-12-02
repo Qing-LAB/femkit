@@ -12,14 +12,14 @@ from click.testing import CliRunner
 from pydantic import Field
 
 from femkit.cli import build
-from femkit.core import text
+from femkit.core import persist, text
 from femkit.core import view
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.issues import Issue
 from tests import kit
-from tests.kit import refused
+from tests.kit import refused, workstation  # noqa: F401 -- a fixture
 from femkit.core.eventlog import EventLog, fold
-from femkit.core.operations import (Ask, Context, Outcome, Plan, Result, SilentObserver, Step, operation,
+from femkit.core.operations import (Ask, Context, Operation, Outcome, Plan, Result, SilentObserver, Step, operation,
                                     operations_root, run_steps)
 from femkit.core.schema import Model
 from femkit.registry import operations
@@ -51,8 +51,8 @@ class EchoResult(Result):
 
 
 #: The toys' verbs: what each declares besides its name and request (api.md § 2).
-READS = dict(on_machine=False, effect="reads")
-CHANGES = dict(on_machine=False, effect="changes")
+READS = dict(on_machine=False, effect="reads", manual=None)
+CHANGES = dict(on_machine=False, effect="changes", manual=None)
 
 
 @operation(view.Verb("toy.echo", EchoRequest, **READS), result=EchoResult)
@@ -225,6 +225,14 @@ class QuietRequest(Model):
 TOYS = {"toy.echo": echo, "toy.write": Write, "toy.sign": Sign}
 
 
+@pytest.fixture(autouse=True)
+def toy_verbs():
+    """Every toy operation's verb of this module, handed to the vocabulary as femkit's start hands its
+    own (api.md § 6): an action's line is written from the verb handed under its operation's name."""
+    with kit.own_verbs(*{op.verb for op in globals().values() if isinstance(op, Operation)}):
+        yield
+
+
 def run(*args: str, input: str | None = None):
     """The toy command line run in this process, its input not a terminal."""
     WRITTEN.clear()
@@ -233,7 +241,10 @@ def run(*args: str, input: str | None = None):
 
 ON_A_TERMINAL = """
 import atexit, json, sys
+from femkit import registry
 from tests.basic import test_api as toy
+registry.operations()
+registry.register_verbs("tests", [op.verb for op in toy.TOYS.values()])
 atexit.register(lambda: print(json.dumps(toy.WRITTEN)))
 toy.build(toy.TOYS)(sys.argv[1:], prog_name="femkit")
 """
@@ -377,7 +388,7 @@ def test_a_second_verb_of_one_name_with_another_request_is_refused():
 STRAY_VERB = """
 from femkit.config.requests import SetRequest
 from femkit.core import view
-view.Verb("config.put", SetRequest, on_machine=False, effect="changes")
+view.Verb("config.put", SetRequest, on_machine=False, effect="changes", manual="1-install.md")
 from femkit import registry
 registry.operations()
 """
@@ -390,6 +401,52 @@ def test_femkit_refuses_to_start_while_one_of_its_verbs_names_no_registered_oper
     p = subprocess.run([sys.executable, "-c", STRAY_VERB], capture_output=True, text=True,
                        cwd=Path(__file__).resolve().parents[2], timeout=60)
     assert p.returncode != 0 and "config.put" in p.stderr
+
+UNEXPLAINED = """
+from femkit.config.requests import SetRequest
+from femkit.core import view
+view.Verb("config.put", SetRequest, on_machine=False, effect="changes", manual=None)
+from femkit import registry
+registry.operations()
+"""
+
+
+def test_femkit_refuses_to_start_while_one_of_its_verbs_names_no_chapter_of_the_manual():
+    """Fails if femkit starts while a verb of its own names no chapter of the manual, so its command's
+    help would end with none (api.md §§ 2, 6). In a process of its own, as femkit starts."""
+    p = subprocess.run([sys.executable, "-c", UNEXPLAINED], capture_output=True, text=True,
+                       cwd=Path(__file__).resolve().parents[2], timeout=60)
+    assert p.returncode != 0 and "no chapter" in p.stderr and "config.put" in p.stderr
+
+
+BEFORE_START = """
+import sys
+from femkit.core import states, view
+import femkit.server.state, femkit.jobs.requests        # a domain imported, femkit not started
+for ask in (lambda: view.verb("doctor"), states.bindings):
+    try:
+        ask()
+    except RuntimeError as exc:
+        print("defect:", exc)
+from femkit import registry
+registry.operations()
+print("after:", view.verb("doctor").name, len(states.bindings()))
+"""
+
+
+def test_a_verb_or_a_binding_asked_before_femkits_start_is_a_defect_and_every_one_after():
+    """Fails if a verb looked up by its name, or the state machines' bindings, are answered before
+    femkit's start from what happens to be imported, rather than refused as a defect; or if after the
+    start the verbs and every binding are not all there (api.md § 6: "a lookup of either before
+    femkit's start is a defect"; core.md § 7). In a process of its own, as femkit starts."""
+    p = subprocess.run([sys.executable, "-c", BEFORE_START], capture_output=True, text=True,
+                       cwd=Path(__file__).resolve().parents[2], timeout=60)
+    lines = p.stdout.splitlines()
+    assert p.returncode == 0 and len([l for l in lines if l.startswith("defect:")]) == 2, p.stdout + p.stderr
+    from femkit.definitions import catalogue
+    tables = len(catalogue.each(kit.ctx().definitions, "states"))
+    assert lines[-1] == f"after: doctor {tables}"
+
 
 def test_every_registered_operation_is_expressible_on_the_web():
     """Fails if an operation's request or result model cannot produce the JSON schema the web
@@ -565,6 +622,7 @@ ACTS_ON_ITS_MACHINE = {
     "config.path": (True, "where this machine's config.toml is"),
     "config.set": (True, "writes this machine's config.toml"),
     "config.show": (True, "this machine's config.toml"),
+    "config.theme": (True, "this machine's theme.toml, laid over femkit's theme"),
     "doctor": (True, "whether this machine is ready"),
     "env.bootstrap": (True, "sets this machine up: its config.toml, its environments, its record"),
     "env.clean": (True, "removes an environment of this machine"),
@@ -584,6 +642,12 @@ ACTS_ON_ITS_MACHINE = {
     "project.graph": (False, "a project's parts as a graph"),
     "project.list": (False, "the projects under the projects root"),
     "project.new": (False, "a project written under the projects root"),
+    "project.demos": (False, "femkit's demos placed under the projects root"),
+    "project.rename": (False, "a project's folder moved under the projects root"),
+    "project.remove": (False, "a project's folder moved to the projects root's trash"),
+    "project.restore": (False, "a trash entry moved back under the projects root"),
+    "project.archive": (False, "a project written as a zip"),
+    "project.upload": (False, "a file written into a project"),
     "project.save": (False, "a file of a project written as typed, the project wherever it is"),
     "result.show": (False, "a study's observables in one engine, read from the project wherever it is "
                            "(models.md § 11.1)"),
@@ -764,7 +828,7 @@ def test_an_operation_is_planned_and_applied_exactly_when_its_verb_does_more_tha
     second home beside the verb, which every action of it carries (api.md § 2: the verb's
     `effect`; web.md § 7.2: the page confirms an action whose effect is not `reads`); or a verb may
     leave its effect out."""
-    verb = view.Verb(f"toy.shaped-{effect}", BookRequest, on_machine=False, effect=effect)
+    verb = view.Verb(f"toy.shaped-{effect}", BookRequest, on_machine=False, effect=effect, manual=None)
 
     class Planned:
         """Planned and applied."""
@@ -783,9 +847,9 @@ def test_an_operation_is_planned_and_applied_exactly_when_its_verb_does_more_tha
         operation(verb, result=WriteOutcome, subject=(lambda r: ["toy"]) if effect != "reads" else None)(
             Planned if shape == "planned" else run)
     with pytest.raises(TypeError):
-        view.Verb("toy.unsaid", BookRequest, on_machine=False)
+        view.Verb("toy.unsaid", BookRequest, on_machine=False, manual=None)
     with pytest.raises(ValueError, match="effect"):
-        view.Verb("toy.erases", BookRequest, on_machine=False, effect="erases")
+        view.Verb("toy.erases", BookRequest, on_machine=False, effect="erases", manual=None)
 
 
 class Foreseen(Outcome):
@@ -857,6 +921,36 @@ def test_a_running_steps_live_line_shows_its_log_and_is_erased_before_anything_e
             assert "\x1b" not in err and "verdict: passed" in err
 
 
+def test_steps_stand_under_their_heading_said_once_in_the_plan_and_as_they_run(tmp_path, capsys):
+    """Fails if steps that name the heading they stand under do not have it said once, above the
+    first of the steps after it that share it — in the plan as text, its brief form too, and in the
+    command line's progress — or if the steps are numbered afresh under each heading, or a step that
+    names none is put under the heading before it (api.md § 3: "a heading is said once, above the
+    steps after it that share it, and the steps are numbered on across headings"; § 4.4)."""
+    from femkit.cli import TerminalObserver
+    one, two = "first: build it, then check it", "second: build it"
+    steps = (Step(id="a", describe="make it", under=one), Step(id="b", describe="check it", under=one),
+             Step(id="c", describe="make it", under=two), Step(id="d", describe="tidy up"))
+    plan = Plan(operation="toy.build", request={}, steps=steps)
+    in_order = [one, "1. make it", "2. check it", two, "3. make it", "4. tidy up"]
+    for shown in (plan.text(), plan.text(brief=True)):
+        assert shown.count(one) == shown.count(two) == 1
+        at = [shown.index(s) for s in in_order]
+        assert at == sorted(at)
+        depth = {line.strip(): len(line) - len(line.lstrip()) for line in shown.splitlines()[1:]}
+        assert depth["1. make it"] > depth[one] == depth["4. tidy up"]      # beneath its heading; the last alone
+    obs = TerminalObserver(live=False)
+    obs.operation_start(plan, tmp_path)
+    for i, step in enumerate(steps, 1):
+        obs.step_start(step, i, len(steps))
+        obs.step_end(step, "done", None)
+    obs.operation_end(plan, "done")
+    err = capsys.readouterr().err
+    assert err.count(one) == err.count(two) == 1
+    at = [err.index(s) for s in (one, "[1/4] make it", "[2/4] check it", two, "[3/4] make it", "[4/4] tidy up")]
+    assert at == sorted(at)
+
+
 @pytest.mark.parametrize("args, data", [
     (("material", "import"), {}),
     (("material", "import", "refractiveindex_info", "x.yml", "--as", "gold", "--into", "lib"),
@@ -870,7 +964,7 @@ def test_a_bad_request_is_refused_alike_from_the_page_and_the_command_line(args,
     person, never pydantic's words"; § 9: "its next steps say what to do"; api.md § 4.1)."""
     out = CliRunner().invoke(build(), [*args, "--json"])
     with refused(UsageError, "invalid-request", "material.import") as caught:
-        operations()["material.import"].request_from(data)
+        operations()["material.import"].request_from(data, kit.ctx())
     assert view.RefusalAnswer.of(caught.value).model_dump(mode="json") == json.loads(out.stdout)
     assert caught.value.next and not {"Field required", "Input should"} & set(str(caught.value).split(": "))
 
@@ -880,9 +974,26 @@ def test_a_key_the_request_does_not_take_is_said_in_the_persons_words_with_the_r
     refused in pydantic's words, or without the request offered again, what was given right kept
     (core.md § 2: "an unknown key is one problem at it … did you mean"; § 9)."""
     with refused(UsageError, "invalid-request", "study.prep") as caught:
-        operations()["study.prep"].request_from({"study": "potential_distribution", "studdy": "x"})
+        operations()["study.prep"].request_from({"study": "potential_distribution", "studdy": "x"}, kit.ctx())
     assert "Extra inputs" not in str(caught.value) and "`studdy` is no key here" in str(caught.value)
     assert [a.call.request for a in caught.value.next] == [{"study": "potential_distribution"}]
+
+
+@pytest.mark.parametrize("args, why", [
+    (("config", "init", "--preamble", "module load x", "--no-preamble"), "--preamble and --no-preamble contradict"),
+    (("serve", "start", "--socket", "--tcp"), "--socket and --tcp contradict"),
+    (("serve", "stop", "--socket", "--port", "8800"), "--socket and --port contradict"),
+    (("env", "install", "model_prep", "--all"), "NAMES... and --all contradict"),
+], ids=["config init", "serve start", "serve stop", "env install"])
+def test_options_that_contradict_each_other_are_refused_saying_why_with_no_next_step(args, why):
+    """Fails if a request refused as a whole — two options that contradict each other — is refused
+    otherwise than as the request's own refusal, without saying why, or with a next step: the very
+    command refused, offered again (api.md § 4.1: "a problem of the whole request ... says why and
+    offers no next step")."""
+    out = CliRunner().invoke(build(), [*args, "--json"])
+    answer = json.loads(out.stdout)
+    assert (out.exit_code, answer["refused"], answer["code"]) == (2, "UsageError", "invalid-request")
+    assert why in answer["message"] and answer["next"] == []
 
 
 def test_a_plan_whose_facts_changed_is_refused_before_any_step_and_offered_again():
@@ -940,33 +1051,199 @@ def test_an_operation_of_one_surface_is_offered_there_alone():
 
 def test_every_command_group_says_in_one_sentence_what_it_holds():
     """Fails if a command group of femkit's — its own, `""`, among them — has no sentence in
-    `femkit --help`, or a sentence is kept for a group no operation has (api.md § 6: the registry's
-    one list of command groups)."""
-    from femkit import registry
-    groups = {name.rpartition(".")[0] for name in registry.operations()}
-    assert groups == set(registry.GROUPS) and all(g.sentence for g in registry.GROUPS.values())
+    `femkit --help`, or a sentence is kept for a group no operation has (api.md § 6: the one table
+    of command groups, `groups.toml`, held to the operations one to one)."""
+    from femkit.definitions import catalogue
+    rows = catalogue.groups(kit.ctx())
+    groups = {name.rpartition(".")[0] for name in operations()}
+    assert groups == set(rows) and all(g.sentence for g in rows.values())
     listing = " ".join(CliRunner().invoke(build(), ["--help"]).output.split())
-    assert all(g.sentence[:40] in listing for g in registry.GROUPS.values())
+    assert all(g.sentence[:40] in listing for g in rows.values())
 
 
-def test_every_help_ends_with_its_groups_chapter_of_the_manual_and_cites_no_contract():
+def test_the_table_of_command_groups_is_held_to_the_operations_one_to_one(definitions):
+    """Fails if `schema check` takes a table of command groups lacking a group of the operations, or
+    holding one no operation has (api.md § 6: "`schema check` holds it to the operations one to one")."""
+    groups = definitions / "groups.toml"
+    shipped = groups.read_text()
+    groups.write_text(shipped.replace("[groups.case]", "[groups.cases]"))
+    out = kit.run("schema.check")
+    said = [i.message for i in out.issues]
+    assert any("'case'" in m and "no row" in m for m in said) and any("groups.cases" in m for m in said), said
+
+
+def test_every_help_ends_with_its_chapter_of_the_manual_once_and_cites_no_contract():
     """Fails if `--help` — femkit's own, a command group's, a command's — does not end with the
-    chapter of the manual its group declares, by the chapter's title; or if any, the help of each
-    argument and option it lists among it, cites a contract or the plan (api.md § 4: "a command's
-    help ends with that chapter, `(manual: <chapter>)`"; docs/README.md § 3.1, M5)."""
-    from femkit import registry
+    chapter of the manual that explains it, by the chapter's title: a group's the table of command
+    groups gives, a command's its verb names, never its group's where another chapter explains it;
+    if the help of an argument or an option it lists names a chapter too — `study prep`'s
+    `--engine`, whose field states a `doc`, among them — so the chapter is said more than once;
+    or if any cites a contract or the plan (api.md §§ 2, 4: "a command's help ends with the chapter
+    its verb names (§ 2), `(manual: <chapter>)`, once: no option or argument repeats it";
+    core.md § 2; docs/README.md § 3.1, M5)."""
     from femkit.core.schema import chapter
+    from femkit.definitions import catalogue
     from tests.basic.test_templates import CITED
+    rows, ops = catalogue.groups(kit.ctx()), operations()
     cli = build()
-    places = [((), "")] + [((g,), g) for g in registry.GROUPS if g] + [
-        (path, ".".join(path[:-1])) for path in kit.commands()]
-    ends, cited = {}, {}
-    for path, group in places:
+    places = [((), rows[""].manual)] + [((g,), row.manual) for g, row in rows.items() if g] + [
+        (path, ops[".".join(path)].verb.manual) for path in kit.commands()]
+    ends, cited, named = {}, {}, {}
+    for path, manual in places:
         lines = CliRunner().invoke(cli, [*path, "--help"]).output.rstrip().splitlines()
         ends[path] = lines[-1].strip()
         cited |= {path: found[0]} if (found := CITED.search("\n".join(lines))) else {}
+        named[path] = "\n".join(lines).count("(manual:")
     assert len(places) > 30 and cited == {}
-    assert ends == {path: f"(manual: {chapter(registry.GROUPS[group].manual)})" for path, group in places}
+    assert ends == {path: f"(manual: {chapter(manual)})" for path, manual in places}
+    assert ends[("project", "check")] == "(manual: 4 · Check it)" != ends[("project",)]
+    assert {path: n for path, n in named.items() if n != 1} == {}
+
+
+def test_a_fills_help_links_the_section_its_field_states_and_nothing_else():
+    """Fails if a value a next step asks of the person — the fill of a field of an operation's
+    request — carries a help linking anything but the place in the manual its field states,
+    `manual`, opened at that section: a link made from the field's `doc`, a contract's section, or
+    from its command's chapter; or any link where its field states none (web.md § 7.1: "a help of a
+    field or a key links the manual only where its field states its own place there"; core.md § 2:
+    `manual` "chosen field by field ..., never derived")."""
+    from femkit.core.schema import MANUAL_DIR, field_extras
+    asked = [(op.verb, name, field) for op in operations().values()
+             for name, field in op.request.model_fields.items()]
+    said = {}
+    for verb, name, _ in asked:
+        chapter = view.command(verb, fills=[view.Fill(field=name, label=name)]).fills[0].help.manual
+        said[(verb.name, name)] = (chapter.document, chapter.at) if chapter else None
+    stated = {(verb.name, name): field_extras(field).get("manual") for verb, name, field in asked}
+    assert said == {key: (str(MANUAL_DIR / m.partition("#")[0]), m.partition("#")[2]) if m else None
+                    for key, m in stated.items()}
+    assert sum(m is not None for m in stated.values()) > 20
+    assert said[("env.validate", "gpu")] == ("docs/manual/1-install.md", "the-gpu-checks----gpu")
+    assert said[("study.prep", "engine")] is not None and said[("job.launch", "in_job")] is None
+
+
+def test_every_place_in_the_manual_a_field_states_is_a_section_the_manual_holds():
+    """Fails if a field's `manual` — a part file's key, a setting, a command's option — names a
+    chapter the manual lacks, no section, or a section the chapter does not hold, so its `?` would
+    open the chapter's top or nowhere (core.md § 2: "a test holds every `manual` to an existing
+    section"); or if the walk finds no field stating one."""
+    from femkit import reference
+    from femkit.core.schema import chapter, field_extras, section
+    models = [m for _, _, listed in reference.pages().values() for m in listed]
+    models += [op.request for op in operations().values()]
+    seen, stated = set(), {}
+    while models:
+        model = models.pop()
+        if model in seen:
+            continue
+        seen.add(model)
+        for name, field in model.model_fields.items():
+            models += reference._nested(field.annotation)
+            if (manual := field_extras(field).get("manual")) is not None:
+                stated[f"{model.__name__}.{name}"] = manual
+    missing = {}
+    for where, manual in stated.items():
+        file, _, at = manual.partition("#")
+        try:
+            chapter(file)
+        except ValueError as exc:
+            missing[where] = str(exc)
+            continue
+        if not at or section(file, at) is None:
+            missing[where] = manual
+    assert len(stated) > 60 and missing == {}
+
+
+def test_an_option_femkit_fills_itself_is_taken_but_never_shown_in_a_help_or_a_form():
+    """Fails if `job launch`'s `--in-sequence` and `--in-job`, which the walk of a job's sequence
+    writes and the person never types, are listed in its help or asked on the page's form, or if the
+    command line no longer takes them — declared `hidden` on their fields, no branch on a name (api.md
+    § 4.1; docs/README.md § 3.2, T6)."""
+    from femkit.core import commandline
+    from femkit.jobs.requests import LaunchRequest
+    hidden = [n for n, f in LaunchRequest.model_fields.items() if commandline.hidden(f)]
+    assert hidden == ["in_sequence", "in_job"]
+    shown = CliRunner().invoke(build(), ["job", "launch", "--help"]).output
+    assert "--foreground" in shown and "--in-job" not in shown and "--in-sequence" not in shown
+    assert {"--in-job", "--in-sequence"} <= kit.commands()[("job", "launch")]
+    refused = CliRunner().invoke(build(), ["job", "launch", "x", "--in-job", "7", "--json"])
+    assert json.loads(refused.stdout)["refused"]                       # taken: the request's own refusal, not click's
+
+
+def test_an_options_help_writes_its_value_as_a_refusal_writes_it():
+    """Fails if an option's help names its value by click's type — `--from TEXT` — where a refusal and
+    a next step write it by its field, `--from SOURCE`: the one mapping, both ways (api.md § 4.1)."""
+    shown = " ".join(CliRunner().invoke(build(), ["project", "new", "--help"]).output.split())
+    assert "--from SOURCE" in shown and "TEXT" not in shown
+
+
+def test_an_options_value_is_written_as_the_shell_takes_it_and_a_repeated_one_with_dots():
+    """Fails if an option's help or refusal writes a choice holding a space unquoted — `--activation
+    source activate|…`, which typed so passes two words — or an option given once for each value
+    without its `...` — `--mpi MPI` — so the person cannot tell it repeats (api.md § 4.1)."""
+    shown = " ".join(CliRunner().invoke(build(), ["config", "init", "--help"]).output.split())
+    assert "--activation 'source activate'|'conda activate'|'mamba activate'" in shown
+    assert "--mpi MPI..." in shown and "--preamble PREAMBLE..." in shown
+    out = CliRunner().invoke(build(), ["config", "init", "--mpi", "mpiexec", "--json"])
+    assert json.loads(out.stdout)["message"].startswith("--mpi MPI... is `mpiexec`")
+
+
+def test_a_value_given_as_words_takes_each_word_as_typed_one_beginning_with_a_dash_among_them():
+    """Fails if `config set`'s value cannot be typed as its words — `-np` read as an option the command
+    lacks and refused, a list's words not each its item — or if the command's own options stop being
+    read as options among them, `--dry-run` taken as a word of the value (api.md § 4.1: `words`;
+    config.md § 3.2: "a word may begin with `-`, `config set launch.mpi mpirun -np {ranks}`")."""
+    from femkit.config import settings
+    out = CliRunner().invoke(build(), ["config", "set", "launch.mpi", "mpirun", "-np", "{ranks}", "--dry-run", "--json"])
+    plan = json.loads(out.stdout)["plan"]
+    assert plan["request"]["value"] == ["mpirun", "-np", "{ranks}"]
+    assert [s["describe"] for s in plan["steps"]] == ["set launch.mpi: unset -> mpirun -np {ranks}"]
+    assert not settings.config_file().exists()
+    out = CliRunner().invoke(build(), ["config", "set", "build.cuda_architectures", "80", "90", "--yes"])
+    assert out.exit_code == 0
+    assert settings.load(Context.from_process(), fresh=True).config.build.cuda_architectures == ["80", "90"]
+
+
+def test_every_command_names_a_chapter_of_the_manual_that_shows_it():
+    """Fails if a command of the command line's names, as its verb's chapter, one that never shows it
+    typed — `femkit project check` in chapter 4 — so its help would send the person where it is not
+    explained (docs/README.md § 3.1, M5: "a command's help name the manual's chapter that explains
+    them"; api.md § 2)."""
+    from femkit.core import dirs
+    from femkit.core.schema import MANUAL_DIR
+    ops = operations()
+    elsewhere = sorted(" ".join(path) for path in kit.commands()
+                       if f"femkit {' '.join(path)}" not in (dirs.checkout() / MANUAL_DIR
+                                                            / ops[".".join(path)].verb.manual).read_text())
+    assert len(kit.commands()) > 30 and elsewhere == []
+
+
+def test_every_help_on_the_command_line_is_short_and_in_the_persons_words():
+    """Fails if a command group's sentence, or a command's one-line help — the line `--help` lists
+    it by — is longer than `text.LINE`; a command's help longer than `text.HELP`; the help of an
+    option every command has longer than `text.SENTENCE`; or if any of them holds a word of
+    femkit's design, `text.INTERNAL` (docs/README.md § 3.2, T2, T4) — each request field's help
+    held so with every field of an operation, below."""
+    from femkit.core.commandline import declared
+    from femkit.definitions import catalogue
+    cli = build()
+    broken = [b for name, group in catalogue.groups(kit.ctx()).items()
+              for b in kit.unwritten(f"femkit {name} --help".replace("  ", " "), group.sentence, text.LINE)]
+    for path in kit.commands():
+        command = cli
+        for word in path:
+            command = command.commands[word]
+        typed = " ".join(path)
+        broken += kit.unwritten(f"{typed}: its line", command.short_help, text.LINE)
+        broken += kit.unwritten(f"{typed}: its help", command.op.doc, text.HELP)
+    own = declared()
+    broken += [b for name in type(own.options).model_fields
+               for b in kit.unwritten(name, getattr(own.options, name).help, text.SENTENCE)]
+    broken += [b for name in type(own.words).model_fields
+               for b in kit.unwritten(name, getattr(own.words, name), text.SENTENCE)]
+    broken += [b for name in type(own.templates).model_fields for line in getattr(own.templates, name).splitlines()
+               for b in kit.unwritten(name, line, text.SENTENCE)]
+    assert len(kit.commands()) > 30 and broken == []
 
 
 def test_every_field_of_an_operation_is_a_sentence_and_names_where_it_is_defined_as_its_doc():
@@ -975,12 +1252,22 @@ def test_every_field_of_an_operation_is_a_sentence_and_names_where_it_is_defined
     document or a section the repository lacks: a field's help, a column's help and a reference
     page would cite a contract, or point nowhere (web.md § 7.1: "a schema's description is a
     sentence and nothing else; a reference to a document is a `doc` annotation beside it"; core.md
-    § 2: `doc`, "where the field is defined")."""
+    § 2: `doc`, "where the field is defined"); or if that sentence, or a computed field's, is longer
+    than `text.SENTENCE` or holds a word of femkit's design, `text.INTERNAL` (docs/README.md § 3.2,
+    T2, T4)."""
     from pydantic import BaseModel
-    from femkit.core import dirs
+    from femkit.core import dirs, persist
+    from femkit.core.markdown import headings
     from femkit.core.schema import classes, field_extras, items_of, values_of
     seen: set = set()
-    cited, nowhere = [], []
+    cited, nowhere, unwritten = [], [], []
+
+    def found(doc: str) -> bool:
+        """Whether a `doc` annotation names a document of the repository, and a section it holds."""
+        document, _, section = doc.partition(" § ")
+        held = persist.read_text(dirs.checkout() / (document if "/" in document else f"docs/contracts/{document}"))
+        return held is not None and (not section or any(
+            h.anchor == section or h.text.split(" ", 1)[0].rstrip(".") == section for h in headings(held)))
 
     def inside(annotation) -> list[type[BaseModel]]:
         """The models a field holds: itself, a list's items, a table's values."""
@@ -991,12 +1278,13 @@ def test_every_field_of_an_operation_is_a_sentence_and_names_where_it_is_defined
         if model in seen:
             return
         seen.add(model)
+        unwritten.extend(b for name, field in model.model_computed_fields.items()
+                         for b in kit.unwritten(f"{model.__name__}.{name}", field.description or "", text.SENTENCE))
         for name, field in model.model_fields.items():
+            unwritten.extend(kit.unwritten(f"{model.__name__}.{name}", field.description or "", text.SENTENCE))
             if "§" in (field.description or ""):
                 cited.append(f"{model.__name__}.{name}")
-            at = view.Help.of("a sentence", field_extras(field).get("doc"))
-            if at is not None and at.doc is not None and not (
-                    (dirs.checkout() / at.doc.document).is_file() and (at.doc.section is None or at.doc.anchor)):
+            if (doc := field_extras(field).get("doc")) is not None and not found(doc):
                 nowhere.append(f"{model.__name__}.{name}")
             for inner in inside(field.annotation):
                 walk(inner)
@@ -1004,18 +1292,20 @@ def test_every_field_of_an_operation_is_a_sentence_and_names_where_it_is_defined
     for op in operations().values():
         walk(op.request)
         walk(op.result)
-    assert len(seen) > 50 and (cited, nowhere) == ([], [])
+    assert len(seen) > 50 and (cited, nowhere, unwritten) == ([], [], [])
 
 
 def test_a_value_a_declaration_holds_is_named_in_its_help_and_its_refusal_as_declared_now(definitions):
     """Fails if an argument or option whose values a declaration holds — `material import SOURCE`,
     the importers; `env install NAMES`, the environments; `project new --from`, the templates —
     does not name them in its help, or `SOURCE` or `NAMES` left out does not in its refusal; or if the names
-    are read when the command line is built, or at import, not when the help is made — so a help
-    misses a declaration of the definitions femkit is pointed at (core.md § 2, `choices`; api.md
-    § 4: "a value not among its choices, is said … with the choices")."""
+    are read when the command line is built, or at import, not when the help is made, or under
+    another context than the one the command line is handed — so a help misses a declaration of
+    the test's own definitions (core.md § 2, `choices`; api.md § 4: "a value not among its choices,
+    is said … with the choices"; definitions.md § 2.2: "`schema.provide`'s givers … take the context
+    they are asked under")."""
     import shutil
-    cli = build()                                                       # before the definitions change
+    cli = build(ctx=kit.ctx())                                          # before the definitions change
     shutil.copytree(definitions / "templates" / "laplace_square", definitions / "templates" / "square_too")
     shutil.copy(definitions / "importers" / "refractiveindex_info.toml", definitions / "importers" / "another.toml")
     kit.rewrite(definitions / "properties.toml", 'refractiveindex_info = "nk"',
@@ -1028,15 +1318,17 @@ def test_a_value_a_declaration_holds_is_named_in_its_help_and_its_refusal_as_dec
     def refusal(*args: str) -> str:
         return json.loads(CliRunner().invoke(cli, [*args, "--json"]).output)["message"]
 
-    assert "SOURCE the source the file comes from, by its importer's name; the importers: `another`, " \
-           "`refractiveindex_info` (manual: 6 · Materials)" in said("material", "import", "--help")
-    assert "the environments to install; the environments: `elmer`, `elmer-cuda`, `gmsh`, `model_prep`, " \
+    from femkit.materials.requests import ImportRequest
+    from femkit.projects.requests import NewRequest
+    source, copied = ImportRequest.model_fields["source"].description, NewRequest.model_fields["source"].description
+    assert f"SOURCE {source}: one of `another`, `refractiveindex_info`" in said("material", "import", "--help")
+    assert ": one of `elmer`, `elmer-cuda`, `gmsh`, `model_prep`, " \
            "`ngsolve`, `ngsolve-cuda`, `postprocess`, `tools`, `web`" in said("env", "install", "--help")
-    assert "your projects by its path from the projects root; the templates: `laplace_square`, " \
-           "`layered_capacitor`, `square_too`" in said("project", "new", "--help")
-    assert "SOURCE is missing: the source the file comes from, by its importer's name; the importers: `another`, " \
-           "`refractiveindex_info`" in refusal("material", "import")
-    assert "NAMES... is missing: the environments to install; the environments: `elmer`, `elmer-cuda`, `gmsh`, " \
+    assert f"{' '.join(copied.split())}: one of `laplace_square`, `layered_capacitor`, `square_too`" \
+        in said("project", "new", "--help")
+    assert f"SOURCE is missing: {source}: one of `another`, `refractiveindex_info`" \
+        in refusal("material", "import")
+    assert ": one of `elmer`, `elmer-cuda`, `gmsh`, " \
            "`model_prep`, `ngsolve`, `ngsolve-cuda`, `postprocess`, `tools`, `web`" in refusal("env", "install")
 
 
@@ -1073,7 +1365,7 @@ def test_a_plans_findings_come_with_its_outcome_once_carried_by_the_runner(copie
     every operation, never copied by each apply")."""
     op = Noted
     c = Context.from_process()
-    outcome = op.apply(op.plan(op.request_from({"copies": copies}), c), c)
+    outcome = op.apply(op.plan(op.request_from({"copies": copies}, c), c), c)
     assert outcome.issues == [NOTE]
 
 
@@ -1111,7 +1403,7 @@ def test_a_verb_states_whether_it_acts_on_its_machine_with_no_default():
     default — so a new operation that does is offered for another machine as a step run here (api.md
     § 2, the verb)."""
     with pytest.raises(TypeError):
-        view.Verb("toy.undeclared", BookRequest)
+        view.Verb("toy.undeclared", BookRequest, effect="reads", manual=None)
 
 
 def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_verb():
@@ -1134,7 +1426,7 @@ def test_a_step_for_another_machine_is_made_by_the_one_core_function_from_its_ve
 
 def test_a_shell_line_needing_a_persons_value_writes_what_it_asks_for_never_an_example():
     """Fails if a shell line that needs a value only the person knows is written with an example in
-    its place, as if it were theirs — `export FEMKIT_RUNTIME_DIR=/a/shorter/path` — rather than as
+    its place, as if it were theirs — `export FEMKIT_HOME=/a/shorter/path` — rather than as
     what it asks for, its example said apart as help, as an operation's value still to fill is
     (web.md § 7.2: `fills`)."""
     from femkit.core import dirs
@@ -1142,19 +1434,17 @@ def test_a_shell_line_needing_a_persons_value_writes_what_it_asks_for_never_an_e
     step = view.shell("export X={path}", fills=[view.Fill(field="path", label="an absolute path",
                                                            example="/absolute/path")])
     assert step.command == "export X=PATH" and str(step) == "export X=PATH   # PATH e.g. /absolute/path"
-    with refused(UsageError, "not-absolute", "FEMKIT_STATE_DIR") as caught:
-        dirs.folder_from("FEMKIT_STATE_DIR", "relative/place", "the state directory")
+    with refused(UsageError, "not-absolute", "FEMKIT_HOME") as caught:
+        dirs.folder_from("FEMKIT_HOME", "relative/place", "femkit's home")
     (offered,) = caught.value.next
-    assert offered.command == "export FEMKIT_STATE_DIR=PATH" and offered.fills[0].example
+    assert offered.command == "export FEMKIT_HOME=PATH" and offered.fills[0].example
 
 
-def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_toml_its_help_and_whether_required():
+def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_help_and_whether_required():
     """Fails if the one builder of a fill leaves out a field's schema fragment with the definitions it
-    names, whether the request takes its TOML text, its help, or whether its request requires it — so
-    the page would build a fill of its own, or lose a value's form (web.md § 7.2: "`fills` — each request
-    field the action still needs, whole")."""
+    names, its help, or whether its request requires it — so the page would build a fill of its own, or
+    lose a value's form (web.md § 7.2: "`fills` — each request field the action still needs, whole")."""
     from pydantic import Field as F
-    from femkit.config.requests import SetRequest
     from femkit.core.schema import Model as M
 
     class Inner(M):
@@ -1167,5 +1457,96 @@ def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_toml_its_
     held = view.Fill.of(Asked, "inner")
     assert held.required and "$defs" in held.json_schema and held.help.sentence == "a record of its own"
     assert not view.Fill.of(Asked, "maybe").required
-    value = view.Fill.of(SetRequest, "value")
-    assert value.toml == "whole"
+
+
+# ------------------------------------------------------------------ a plan made again later is the same plan
+
+#: What `config init` is given here: every key that would be measured, so nothing is (basic tier),
+#: and what only a person states (config.md § 3.1).
+STATED = {"cuda_architectures": ["80"], "mpi": ["mpirun", "-np", "{ranks}"], "no_preamble": True,
+          "command": "conda activate"}
+#: The study every plan below that takes one prepares: the Laplace square's, solved by Elmer, and the
+#: environments its stages run in.
+STUDY = {"project": "first", "study": "potential_distribution", "engine": "elmer"}
+SOLVING = ("gmsh", "elmer", "postprocess")
+
+
+def _worked_on(root: Path) -> dict:
+    """A projects root as a person's stands after some work, under the test's own home: config.toml
+    written, the environments that solve the Laplace square in Elmer installed and checked, this
+    machine's record written, the square copied as `first` and its study prepped, a project in the
+    trash, the demos placed and one changed. What a plan below names of it: the trash entry, the
+    job `study prep` wrote, and `first`'s project file."""
+    kit.apply("config.init", **STATED, projects=str(root))
+    kit.apply("config.set", key="web.upload_max_mb", value=["1"])
+    for name in SOLVING:
+        kit.installed(name, outcomes=[])
+    kit.apply("job.probe", write=True)
+    kit.apply("project.new", name="first", source="laplace_square")
+    kit.apply("project.new", name="gone", source="laplace_square")
+    entry = kit.apply("project.remove", project="gone").to
+    kit.apply("project.demos")
+    kit.rewrite(root / "demos" / "laplace_square" / "project.toml", "description", "# mine\ndescription")
+    prepped = kit.apply("study.prep", **STUDY)
+    launch = next(a.call.request for a in prepped.next if a.call and a.call.operation == "job.launch")
+    return {"entry": entry, "launch": launch, "file": root / "first" / "project.toml"}
+
+
+def _uploaded(data: bytes) -> dict:
+    """An upload's description: its name, its size and its SHA-256 (api.md § 2.3)."""
+    return {"name": "notes.txt", "size": len(data), "sha256": persist.digest(data)}
+
+
+#: Each changing operation's request on that root, or why it is not planned there.
+PLANNED_ON = {
+    "config.init": lambda w: STATED,
+    "config.set": lambda w: {"key": "build.jobs", "value": ["4"]},
+    "schema.docs": lambda w: {},
+    "env.clean": lambda w: {"name": "gmsh"},
+    "env.install": lambda w: {"names": ["gmsh"], "clean": True},
+    "env.validate": lambda w: {"name": "gmsh"},
+    "env.bootstrap": lambda w: STATED,
+    "job.probe": lambda w: {"write": True},
+    "job.prepare": lambda w: {"dir": w["launch"]["dir"]},
+    "job.launch": lambda w: w["launch"],
+    "job.cancel": "it needs a job of this machine still running, which only a launch starts",
+    "material.import": lambda w: {"source": "refractiveindex_info", "name": "gold", "into": "library",
+                                  "file": str(Path(__file__).parent / "data" / "refractiveindex_info" / "Johnson.yml")},
+    "project.save": lambda w: {"project": "first", "address": "project", "text": w["file"].read_text() + "# mine\n",
+                               "sha256": persist.sha256(w["file"])},
+    "project.new": lambda w: {"name": "second", "source": "first"},
+    "project.demos": lambda w: {"names": ["laplace_square"]},
+    "project.rename": lambda w: {"project": "first", "new": "renamed"},
+    "project.remove": lambda w: {"project": "first"},
+    "project.restore": lambda w: {"trashed": w["entry"]},
+    "project.archive": lambda w: {"project": "first"},
+    "project.upload": lambda w: {"project": "first", "folder": "custom", "file": _uploaded(b"mine\n")},
+    "serve.start": "it starts the page's server, which needs the web environment: the web tier's",
+    "serve.foreground": "it runs the page's server, which needs the web environment: the web tier's",
+    "serve.restart": "it needs the page's server running: the web tier's",
+    "serve.stop": "it needs the page's server running: the web tier's",
+    "study.prep": lambda w: STUDY,
+    "web.build": "it builds with the web environment's Node.js, which no basic test reaches",
+}
+
+
+def test_every_changing_operation_plans_alike_made_again_later(manager, workstation, tmp_path):
+    """Fails if a changing operation's plan holds anything that differs between two plans of an
+    unchanged world — a moment above all: a trash entry's, a demo's `replaced/<moment>/`, the time a
+    machine record states — so the same request planned again an hour later, over the same files, is
+    another plan, and the page, which plans again to apply, refuses it as changed since it was
+    shown; or if an operation is registered that this list neither plans nor says why not (api.md
+    § 3: "A plan holds nothing that differs between two plans of an unchanged world"; web.md § 1)."""
+    changing = {name for name, op in operations().items() if op.changes}
+    assert changing == set(PLANNED_ON), changing ^ set(PLANNED_ON)
+    world = _worked_on(tmp_path / "projects")
+    differ = {}
+    for name, given in sorted(PLANNED_ON.items()):
+        if isinstance(given, str):
+            continue
+        request = given(world)
+        now, later = kit.planned(name, **request)[1], kit.planned_later(name, **request)
+        if now.digest() != later.digest():
+            differ[name] = [k for k, v in now.model_dump(mode="json", exclude={"report"}).items()
+                            if later.model_dump(mode="json", exclude={"report"})[k] != v]
+    assert not differ, differ

@@ -5,7 +5,7 @@
 **Authority:** none of its own: it shows what femkit does, and the basic
 tests run each example and hold it to what femkit prints
 
-This manual is for the person who uses femkit: what to type, what to write,
+This manual is for you, as you use femkit: what to type, what to write,
 and what femkit says back, step by step. Every example in it is real: the
 tests run each one, in order, on a fresh machine of their own, and check
 that femkit prints exactly what the manual shows.
@@ -40,8 +40,9 @@ The dashed steps are not built yet.
 
 1. [Install and set up](1-install.md) — the install, the commands you type
    every day, your settings, and where femkit keeps its files.
-2. [Start a project](2-start-a-project.md) — your projects root, the
-   templates, and a copy of one of your own projects.
+2. [Start a project](2-start-a-project.md) — your projects root, femkit's
+   demos, the templates, a copy of one of your own projects; renaming a
+   project, the trash, a project as one zip, and a file sent from the page.
 3. [Write each part](3-write-each-part.md) — the project file, a material,
    a component, the physics, a mesh recipe, a study, and observables, each
    with a whole example and a mistake.
@@ -71,9 +72,9 @@ The dashed steps are not built yet.
   shell that has `~/.local/bin` on its path, with nothing activated first
   (chapter 1). Inside a project's folder, a command works on that project;
   elsewhere, `--project NAME` names it.
-- Every `--help`, and every comment in the files femkit starts you with,
-  ends by naming the chapter here that explains it:
-  `(manual: 4 · Check it)`.
+- Every `--help` ends by naming the chapter here that explains it,
+  `(manual: 4 · Check it)`, and every file femkit starts you with names its
+  chapter once, in its first comment.
 - The examples answer `--yes`, so a command that changes something runs
   without asking; typed without it, femkit shows its plan and asks whether
   to proceed first.
@@ -89,29 +90,69 @@ The dashed steps are not built yet.
 
 ## Words femkit uses
 
+Every text femkit shows — on the command line, on the page, in the comments
+of the files it gives you — uses these words, each for one thing alone.
+
+**Things**
+
 | word | means | chapter |
 |---|---|---|
-| projects root | the one folder that holds all your projects and your material library | 1, 2 |
+| femkit's home | the folder femkit keeps your settings, machine records and logs in: `~/.local/share/femkit`, or the folder `FEMKIT_HOME` names | 1 |
+| settings | your choices for this machine, in femkit's `config.toml`; `config show` prints them | 1 |
+| environment | the installed programs one step runs in — `gmsh`, `elmer`, `postprocess` — which conda lists as `femkit-<name>` | 1 |
+| control environment | `femkit`, the environment femkit itself runs in | 1 |
+| saved package list | the exact packages an environment was built from, kept so `env install` builds it again the same; `--clean` discards it | 1 |
+| developer tools | the test tools an environment takes only on request, `--with-dev-tools` | 1 |
+| engine | a solver, Elmer or NGSolve, chosen when you prep a study — `--engine elmer` — and never written in a file | 1, 5 |
+| machine record | what `job probe` measured about a machine: its scheduler, queues and GPUs; `--target` names one | 1, 7 |
+| plan | the numbered steps a command will take, shown before it changes anything; `--dry-run` shows the plan alone | 1 |
+| next step | a command femkit prints under `next --`, ready to paste | 1 |
+| the page | femkit's web page, served by `serve start` | 1 |
+| projects root | the folder that holds all your projects and your global library | 1, 2 |
+| global library | your materials, shared by every project, in the projects root's `materials/`; a name starting `GLOBAL/` is one of them | 2, 6 |
 | template | a whole, working project femkit ships, which you copy to start | 2 |
+| demo | a template placed in your projects root, under `demos/`, to open, check and run | 2 |
+| trash | the projects root's `.trash/`, where `project remove` moves a project | 2 |
+| project | a folder of small files that describe your calculations; its project file is `project.toml` | 2, 3 |
 | part | one file of a project, or one folder of files: the project file, a material, a component, a physics, a mesh recipe, a study, an observables part | 3 |
-| key | one setting in a file, written `name = value`; `assign.high.material` is `material` under `[assign.high]` | 3 |
-| component | one geometry: its script, and the file saying what it needs and promises | 3 |
+| key | one setting in a file, `name = value`; `assign.high.material` is `material` under `[assign.high]` | 3 |
+| definition | a named number with its unit, in the project file: written as a value, or computed by a function in `definitions.py` | 3 |
+| component | one geometry: its script, `geometry.py`, and `component.toml`, which says what the script reads and the groups it promises | 3 |
 | group | a named piece of a geometry — a body, a face, an edge or a point — that its script promises | 3 |
-| engine | a solver, Elmer or NGSolve: the one you choose to solve a study when you prep it, `study prep potential_distribution --engine elmer` — never written in a file | 1, 3, 5 |
-| plan of an engine | how an engine makes and solves a case, after the geometry: Elmer's meshes with Gmsh, converts with ElmerGrid, solves, and reads its solution into the form every engine gives | 3, 7 |
-| environment | the installed programs one step runs in: the geometry in `gmsh`, each step after it where its engine's plan says, your observables in `postprocess` | 1 |
-| plan | the numbered steps a command will take, shown before it changes anything | 1 |
-| finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
-| study | what to solve, on which component, and what varies — any engine solves it | 3, 5 |
-| observable | a number, or an array, a function of yours computes from each solved case | 3 |
+| material | a substance's properties, each given by one or more datasets | 3, 6 |
+| dataset | one source's values for a property of a material: a value, a table or a formula | 6 |
+| physics | the equations solved on a component, and their conditions on its groups | 3 |
+| mesh recipe | the mesh a study wants — its element size, its order — naming no mesher | 3 |
+| study | what to solve, on which component, with which mesh, and what varies; any engine solves it | 3, 5 |
 | axis | one thing a study varies, with its values | 5 |
 | case | one calculation: your study's settings at one point of its sweep | 5 |
-| stage | one step of one case — its geometry, mesh, solve, the engine's read of it, or your observables — run in a folder of its own | 7 |
-| job | what runs a study's stages: its meshing, its solves, its observables — three jobs, each launched with `job launch` | 7 |
-| dataset | one source's values for a property of a material: a value, a table or a formula | 6 |
-| SHA-256 | a 64-character fingerprint computed from a file's bytes; it changes when any byte does | 3, 6 |
-| material library | your materials shared by all your projects, in the projects root's `materials/`; femkit calls it the global library | 2, 6 |
-| `GLOBAL/` | opens a material's name that means your library's | 6 |
+| observables part | your `observe.py`, and the file naming what it computes from each solved case | 3 |
+| observable | a number or an array your function computes from each solved case | 3, 7 |
+| result | a case's observables, as `result show` shows them | 7 |
+| finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
+| stage | one step of one case — its geometry, mesh, solve, the engine's read of it, or your observables — with a folder of its own | 7 |
+| an engine's stages | how an engine makes and solves a case: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, solves, then reads its solution | 3, 7 |
+| job | what runs a study's stages: its meshing, its solves, its observables — three jobs, each started with `job launch` | 7 |
+| batch | the stages of one kind that a job runs one after another, each batch a folder under the study's `runs/<study>/launch/` | 7 |
+| run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
+| run script | `run.sh`, which `job prepare` writes in a folder for its machine, and a run executes | 7 |
+| SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
+
+**What the commands do**
+
+| word | means | chapter |
+|---|---|---|
+| check | read every file of a project and say what is wrong; changes nothing — `project check` | 4 |
+| prep | turn a study into its cases, its stages' folders and its three jobs, for one engine — `study prep` | 5, 7 |
+| prepare | write a folder's run script for its machine — `job prepare` | 7 |
+| launch | start a job, or one stage, from its folder — `job launch` | 7 |
+| probe | measure a machine and write its record — `job probe` | 1 |
+| install, validate, clean | build an environment, prove it with its checks, remove it — `env install`, `env validate`, `env clean` | 1 |
+| place | put femkit's demos in your projects root — `project demos` | 2 |
+| remove, restore | move a project to the trash, and bring it back — `project remove`, `project restore` | 2 |
+| archive | write a project as one zip — `project archive` | 2 |
+| upload | send one file from the page into a project's folder | 2 |
+| import | make a material from another source's file — `material import` | 6 |
 
 ## Where else to look
 

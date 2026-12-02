@@ -4,7 +4,9 @@
 
 **Status:** accepted (2026-11-27); it amends decision 5 of
 [ADR 0016](0016-every-step-runs-from-a-run-folder.md): a run no longer keeps
-the shell it is started in
+the shell it is started in; two departures added by the person's decisions
+of 2026-12-01: pip's and npm's settings set aside, and a recipe change
+rebuilding
 
 **Authority:** the reasons and the alternatives only;
 [`envs.md`](../contracts/envs.md) §§ 1, 3, 4.4, 7,
@@ -98,6 +100,20 @@ recipe decides."**
 - **Channels overridden.** The earlier tool honours the person's channels and
   mirrors; femkit names its own on every create, delivery and removal, and
   sets the person's aside: the recipe decides what goes in.
+- **pip's and npm's settings set aside too.** The earlier tool honours a
+  site's registry mirror for npm and the person's own pip configuration;
+  femkit runs the opt-in pip install with pip's own `--isolated`, which reads
+  no configuration file of the person's nor any `PIP_*` variable, and npm on
+  its own configuration and npm's own registry. The person, asked on
+  2026-12-01 whether an environment ignores their own pip and npm settings
+  as it ignores their conda ones: **"Ignore both"**.
+- **A recipe change rebuilds.** The earlier tool, its recipe changed, installs
+  into the existing environment only what is absent; femkit removes an
+  `outdated` environment and builds it again from its definition, so what it
+  holds is what the recipe now solves to, nothing kept from the old one. The
+  person, asked on 2026-12-01 whether a recipe change rebuilds an environment
+  or installs into it: **"Rebuild"**. The packages a project adds, which
+  change no recipe, are still delivered into it as it stands.
 
 ## Alternatives not chosen
 
@@ -115,6 +131,7 @@ recipe decides."**
   to be delivered.
 - What femkit's own control process finds on `PATH` — a scheduler's commands
   for the probe, the GPU query — and the loaded modules `config init` shows
-  are read in the clean start the `femkit` command begins it from.
+  are read in the shell the `femkit` command was typed in, which it keeps but
+  `femkit_sheds` (decision 4).
 - A mamba install records none of the person's settings: where mamba says it
   read them is not measured, nor whether it honours default or pinned packages.

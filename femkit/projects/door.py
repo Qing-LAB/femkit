@@ -30,7 +30,8 @@ no stray, never copied.
 
 The global library of each kind the layout declares with one (materials.md § 4) is read when a
 project opens: whether the root holds it yet, the parts it holds, by name, and its record of what
-`project new` copied into it from femkit's shipped parts (`materials/.femkit/shipped.json`); and
+`project new` copied into it from femkit's shipped parts (`materials/.femkit/shipped.json`, the one
+record of a copy femkit placed, `placed`); and
 each part of it a loaded part of the project names — `GLOBAL/<name>`, or a name the project holds
 no part of — loaded as the project's own are, its address `<kind>:GLOBAL/<name>` and its files
 named by their full paths, since they lie outside the project, with the digest of its folder's
@@ -51,8 +52,6 @@ and, where there is one, the key, each message a plain sentence that leaves both
 - `unreadable` (error), likewise: such a file is there and cannot be read;
 - `outside-part` (error), subject the declaring key's address: a declared file whose path
   leaves the part's folder, or is hidden;
-- `now-a-folder` (error), subject the file's path in the project: a file of the form a folder
-  kind's parts once had, `observables/<o>.toml` — its part is now a folder (projects.md § 4);
 - `stray` (warning), subject the file's path in the project: a file in the tree no part kind
   declares, or in a loaded part's folder that neither its kind fixes nor its file declares —
   never read; its message names the folder the person's own files go in. A library's folders are
@@ -75,16 +74,17 @@ address.
 from __future__ import annotations
 
 import io
+import os
 import re
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterable, Literal, Mapping
+from typing import Any, Callable, Iterable, Literal, Mapping
 
-from pydantic import Field
 
 from femkit.core import persist, view
 from femkit.core.errors import Refusal, Refused, UsageError
-from femkit.core.text import path as shown_path
+from femkit.core.text import count, path as shown_path
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import (DefinitionError, Model, Problem, key_path, load_text, parsed, references as cited,
@@ -92,7 +92,7 @@ from femkit.core.schema import (DefinitionError, Model, Problem, key_path, load_
 from femkit.core.view import Action
 from femkit.definitions import catalogue
 from femkit.projects import layout as layouts
-from femkit.projects import addresses, names, schemas
+from femkit.projects import addresses, names, placed, schemas
 from femkit.projects.requests import PROJECT_SAVE
 from femkit.projects.addresses import Address
 from femkit.projects.layout import Layout, PartKind
@@ -245,6 +245,48 @@ def line_of(opened: Opened, file: str, key: str | None) -> int | None:
 
 # ------------------------------------------------------------------ the tree
 
+@dataclass(frozen=True)
+class Found:
+    """One thing in a project's tree, as `walk` finds it: its POSIX path from the folder walked;
+    what it is — a file, a link, never followed, a folder, or other (a pipe, a socket); and its
+    size, a link's own."""
+
+    path: str
+    kind: Literal["file", "link", "folder", "other"]
+    size: int
+
+
+def walk(folder: Path, enter: Callable[[str], bool] = lambda path: True) -> list[Found]:
+    """Every file, link and folder under ``folder``, by its POSIX path from it, each folder's
+    things in the order of their names before the folders inside it are walked: the one walker of
+    a project's tree (projects.md § 6). A link is never followed; a folder ``enter`` refuses, by its
+    path, is listed and never entered. None where ``folder`` is no folder."""
+    if not Path(folder).is_dir():
+        return []
+    found: list[Found] = []
+    for here, dirs, files in os.walk(folder):
+        base = Path(here)
+        at = PurePosixPath(base.relative_to(folder))
+        entered = []
+        for name in sorted([*dirs, *files]):
+            info = os.lstat(base / name)
+            kind = ("link" if stat.S_ISLNK(info.st_mode) else "folder" if stat.S_ISDIR(info.st_mode)
+                    else "file" if stat.S_ISREG(info.st_mode) else "other")
+            rel = (at / name).as_posix()
+            found.append(Found(rel, kind, info.st_size))
+            if kind == "folder" and enter(rel):
+                entered.append(name)
+        dirs[:] = sorted(entered)
+    return found
+
+
+def files_in(folder: Path, skip: Iterable[str] = ()) -> list[str]:
+    """Every file and link under ``folder`` — a link counted as a file, never followed — by its
+    POSIX path from it, sorted; none in a folder at its top that ``skip`` names, never walked."""
+    held = frozenset(skip)
+    return sorted(f.path for f in walk(folder, lambda path: path not in held) if f.kind != "folder")
+
+
 def _inventory(project: Project, layout: Layout) -> list[str]:
     """Every file in the project's folder, as POSIX paths from it, but those an editor keeps
     beside what it edits."""
@@ -252,17 +294,16 @@ def _inventory(project: Project, layout: Layout) -> list[str]:
 
 
 def _files(folder: Path, relative, layout: Layout) -> list[str]:
-    """Every file in ``folder``, as ``relative`` names it, but those an editor keeps beside what
-    it edits."""
-    return sorted({f for p in folder.rglob("*") if p.is_file() and not layout.edited(f := relative(p))}
-                  if folder.is_dir() else set())
+    """Every file in ``folder`` — a link read as the file it names — as ``relative`` names it, but
+    those an editor keeps beside what it edits."""
+    return sorted({f for e in walk(folder) if (e.kind == "file" or e.kind == "link" and (folder / e.path).is_file())
+                   and not layout.edited(f := relative(folder / e.path))})
 
 
 def _classify(layout: Layout, files: list[str]) -> tuple[dict[str, tuple[str, str | None]], list[str],
                                                           dict[str, list[str]]]:
-    """Each part's own file → (kind, name); the files no part kind declares — a file of the form a
-    folder kind's parts once had among them, which `_was` tells apart; and each folder part's own
-    file → the other files in its folder, which its kind and its file judge. A written folder's
+    """Each part's own file → (kind, name); the files no part kind declares; and each folder part's
+    own file → the other files in its folder, which its kind and its file judge. A written folder's
     files are its writer's, never read. Whether a folder is a part or a group is the layout's."""
     parts: dict[str, tuple[str, str | None]] = {}
     folders: dict[str, str] = {}                                     # a part's folder, ending in `/` → its own file
@@ -333,13 +374,12 @@ def open_project(project: Project, ctx: Context, layout: Layout | None = None,
     given = dict(texts or {})
     for file, (kind, name) in sorted(found.items(), key=lambda item: layout.chain(*item[1])):   # the chain's order
         _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given)
-    opened.issues += [_was(opened, f, kind) if (kind := _once(layout, f)) is not None else
-                      _stray(opened, f, "femkit reads only the project's parts, and this file is none of them")
+    opened.issues += [_stray(opened, f, "femkit ignores this file: it is no part of the project")
                       for f in stray]
     for kind, folder in layout.libraries().items():
         _library(opened, kind, Library(project.root, folder), context, given)
     for address in given:
-        raise UsageError(f"{address} names no file the project {project.name} holds, so no text stands in its place",
+        raise UsageError(f"{address} is no file of the project {project.name}",
                          code="no-such-file", subject=str(address))
     return opened
 
@@ -361,7 +401,7 @@ def _load(opened: Opened, home: Home, file: str, address: Address, others: list[
     except DefinitionError as exc:
         problems = exc.problems
     except UnicodeDecodeError as exc:                      # a part that cannot be read is a finding on it
-        problems = [Problem("", f"this is not text written in UTF-8: byte {exc.start + 1} is not")]
+        problems = [Problem("", f"this file is not UTF-8 text, from byte {exc.start + 1}")]
     except OSError as exc:
         problems = [Problem("", f"femkit cannot read this file: {exc.strerror or exc}")]
     opened.issues += [Issue(severity="error", code=schemas.UNLOADABLE, subject=str(address), file=shown,
@@ -410,7 +450,7 @@ def _take(opened: Opened, kind: str, wanted: Iterable[str], context: dict,
 def seeding() -> Action:
     """What makes a projects root's global library, where it has none yet: the next `project new`,
     which makes it holding femkit's shipped parts (materials.md § 4)."""
-    return view.command(PROJECT_NEW, note="a new project makes the global library, holding femkit's shipped materials",
+    return view.command(PROJECT_NEW, note="a new project makes your global library, with femkit's materials",
                         fills=[view.Fill(field="name", label="the new project's name"),
                                view.Fill(field="source", label="a template, or a project to copy")])
 
@@ -435,65 +475,27 @@ def _wanted(opened: Opened, kind: str) -> set[str]:
     return out
 
 
-class ShippedRecord(Model):
-    """`<library>/.femkit/shipped.json` (materials.md § 4): what `project new` copied into a new
-    root's library from femkit's shipped parts — femkit's own side file, never a part."""
-
-    schema_: Literal[1] = Field(alias="schema", description="the shape this file is written in, raised when it "
-                                                            "changes")
-    copied: dict[str, str] = Field(default_factory=dict, description="each part copied, by its name, with the "
-                                                                     "digest of femkit's files it was copied from")
-
-
 def _record(opened: Opened, library: Library) -> dict[str, str]:
-    """A library's record of femkit's copies, read by the one reader of a file femkit writes
-    (`persist.read_record`, core.md § 4); none where it has none. One that does not read is a
-    warning on it, and records none."""
+    """A library's record of femkit's copies — the one record of a copy femkit placed from its
+    shipped data (`placed`, projects.md § 7) — each copy by its name with the digest of femkit's
+    files it came from; none where it has none. One that does not read is a warning on it, and
+    records none."""
     path = library.path(f"{library.folder}/{SHIPPED}")
-    try:
-        held = persist.read_record(path, ShippedRecord)
-    except (OSError, UnicodeDecodeError) as exc:               # there, and not to be read as text
-        held = persist.Read(True, None, f"femkit cannot read it: {exc}")
+    held = placed.read(path)
     if held.reads:
-        return held.value.copied
+        return {name: copy.digest for name, copy in held.value.copied.items()}
     if held.there:
         opened.issues.append(Issue(severity="warning", code=schemas.UNLOADABLE, subject=str(path), file=str(path),
-                                   message=f"femkit's record of what it copied into your library does not load, so "
-                                           f"no change to femkit's shipped parts is offered: {held.problem}"))
+                                   message=f"femkit's record of the materials it copied into your library does not "
+                                           f"load, so no update of them is offered: {held.problem}"))
     return {}
-
-
-#: The finding of a file of the form a folder kind's parts once had (projects.md § 4).
-NOW_A_FOLDER = "now-a-folder"
-
-
-def _once(layout: Layout, file: str) -> str | None:
-    """The folder kind whose parts were once each one file of the form ``file`` has —
-    `<folder>/<name>.toml`, as the kind's `was` declares (projects.md § 4); None for any other."""
-    rel = PurePosixPath(file)
-    if len(rel.parts) < 2 or rel.suffix != ".toml" or not names.valid(PurePosixPath(*rel.parts[1:]).with_suffix("")
-                                                                     .as_posix()):
-        return None
-    return next((kind for kind, k in layout.kinds.items() if k.was == "file" and k.folder == rel.parts[0]), None)
-
-
-def _was(opened: Opened, file: str, kind: str) -> Issue:
-    """A file of the form ``kind``'s parts once had — one file each — told that its part is now a
-    folder, holding its own file and the files its kind fixes, as the templates show (projects.md
-    § 4): never a stray; its finding the door's, `now-a-folder`."""
-    k = opened.layout.kinds[kind]
-    name = PurePosixPath(*PurePosixPath(file).parts[1:]).with_suffix("").as_posix()
-    holds = " and ".join(f"`{f}`" for f in [k.file, *k.files])
-    return Issue(severity="error", code=NOW_A_FOLDER, subject=file, file=file,
-                 message=f"a part of the kind {kind} is now a folder, `{k.folder}/{name}/`, holding {holds}, as "
-                         "femkit's templates show: this file is no longer read")
 
 
 def _stray(opened: Opened, file: str, why: str) -> Issue:
     """A file femkit does not read (projects.md § 6): why, and where the person's own files go."""
     own = opened.layout.person_writes()
     return Issue(severity="warning", code="stray", subject=file, file=file,
-                 message=why + (f"; your own files go in {own[0]}/" if own else ""))
+                 message=why + (f"; put your own files in {own[0]}/" if own else ""))
 
 
 def _hold(opened: Opened, part: Part, kind: PartKind, others: list[str], home: Home, folder: str | None,
@@ -523,10 +525,9 @@ def _hold(opened: Opened, part: Part, kind: PartKind, others: list[str], home: H
             return Issue(severity="error", code=code, subject=str(at), file=path, message=message)
 
         if not names.FILE.fullmatch(name):
-            opened.issues.append(problem("outside-part", f"{name!r} is no file of the folder {part.folder}/: a file "
-                                                         "here is named by its path from that folder, in steps of "
-                                                         "letters, digits, `.`, `_` and `-`, none starting with `.` "
-                                                         "or `-`"))
+            opened.issues.append(problem("outside-part", f"{name!r} is no file in the folder {part.folder}/: name it "
+                                                         "by its path in that folder, with letters, digits, `.`, `_` "
+                                                         "and `-`, no step starting with `.` or `-`"))
             continue
         try:
             text = given.pop(Address(part.address.kind, part.address.name, file=name), None)
@@ -543,7 +544,7 @@ def _hold(opened: Opened, part: Part, kind: PartKind, others: list[str], home: H
         opened.held[path] = Held(part=part.address, name=name, file=path, key=keys, data=data,
                                  sha256=persist.digest(data))
     if part.data is not None and home == opened.project:
-        opened.issues += [_stray(opened, f, f"femkit reads only the files {the} names, and this is none of them")
+        opened.issues += [_stray(opened, f, f"femkit ignores this file: {the} does not name it")
                           for f in others if f not in opened.held]
 
 
@@ -554,7 +555,7 @@ def _output(opened: Opened, relative: str) -> Path:
     top = PurePosixPath(relative).parts[0] if relative else ""
     folder = opened.layout.folders.get(top)
     if folder is None or folder.writer != "femkit" or relative == top:
-        raise UsageError(f"{relative!r} is no file in a folder femkit writes: "
+        raise UsageError(f"{relative!r} is not in a folder femkit writes: "
                          f"{', '.join(f for f, v in opened.layout.folders.items() if v.writer == 'femkit')}",
                          code="not-femkits", subject=relative)
     return opened.project.path(relative)
@@ -664,15 +665,30 @@ def definitions_file(opened: Opened, study: str) -> str:
     return _formed(opened, "definitions", study=study)
 
 
+def comment(opened: Opened, part: Part, keys: tuple[str, ...]) -> str | None:
+    """The comment the person wrote directly above ``keys`` in ``part``'s file, as its text reads
+    (`persist.key_comments`): what a definition or an observable is, in their words — the
+    `long_name` the one store gives it (models.md § 3); none where none is written."""
+    written = opened.texts.get(part.file) or ""
+    return next((k.comment for k in persist.key_comments(written) if k.path == keys and k.comment), None)
+
+
+def _pattern(opened: Opened, what: str, **fixed: str) -> re.Pattern:
+    """The pattern of every path the layout forms ``what`` by (projects.md § 2): each step of its
+    template a group of its own, by its name, but those ``fixed`` gives."""
+    path = opened.layout.formed(what)
+    pattern, at = [], 0
+    for p in parsed(path):
+        pattern += [re.escape(path[at:p.span[0]]),
+                    re.escape(fixed[p.name]) if p.name in fixed else f"(?P<{p.name}>{STEPS[p.name]})"]
+        at = p.span[1]
+    return re.compile("".join(pattern) + re.escape(path[at:]))
+
+
 def cases(opened: Opened) -> dict[str, dict[str, str]]:
     """Every case's file the project holds, by its study, then its ID: each file of the project
     where the layout declares a case's file is formed (projects.md § 2)."""
-    path = opened.layout.formed("case")
-    pattern, at = [], 0
-    for p in parsed(path):
-        pattern += [re.escape(path[at:p.span[0]]), f"(?P<{p.name}>{STEPS[p.name]})"]
-        at = p.span[1]
-    case = re.compile("".join(pattern) + re.escape(path[at:]))
+    case = _pattern(opened, "case")
     found: dict[str, dict[str, str]] = {}
     for f in opened.files:
         if match := case.fullmatch(f):
@@ -685,17 +701,11 @@ def stages(opened: Opened, study: str) -> dict[tuple[str, str], Path]:
     each folder, holding a file, where the layout declares a stage's folder is formed (projects.md
     § 2) — what `case list` reads a stage's `stage.json` in, whichever machine made it (workflow.md
     § 4)."""
-    path = opened.layout.formed("stage")
-    pattern, at = [], 0
-    for p in parsed(path):
-        pattern += [re.escape(path[at:p.span[0]]),
-                    re.escape(study) if p.name == "study" else f"(?P<{p.name}>{STEPS[p.name]})"]
-        at = p.span[1]
-    stage = re.compile("".join(pattern) + re.escape(path[at:]) + "/")
+    stage = _pattern(opened, "stage", study=study)
     found: dict[tuple[str, str], Path] = {}
     for f in opened.files:
-        if match := stage.match(f):
-            found.setdefault((match["kind"], match["id"]), opened.project.path(f[:match.end() - 1]))
+        if (match := stage.match(f)) and f[match.end():].startswith("/"):
+            found.setdefault((match["kind"], match["id"]), opened.project.path(f[:match.end()]))
     return found
 
 
@@ -718,13 +728,13 @@ def unchanged(ctx: Context, home: Home, address: Address, sha256: str) -> Path:
     alike."""
     k = layouts.read_once(ctx).kinds[address.kind]
     if address.path or in_library(address) != isinstance(home, Library) or (address.file and k.shape != "folder"):
-        raise UsageError(f"{address} names no file saved here: a part's own file, or a file of a part's folder — "
-                         "the project's, or the global library's", code="bad-address", subject=str(address))
+        raise UsageError(f"{address} is no file that can be saved: a part, or a file of a part's folder, in the project "
+                         "or your global library", code="bad-address", subject=str(address))
     path = home.path(_where(k, address))
     now = persist.sha256(path)
     if now != sha256:
-        raise Refused(f"{shown_path(path)} {'is gone' if now is None else 'changed'} since it was opened, so the "
-                      "text is not saved over it: open it again", code="file-changed", subject=str(address))
+        raise Refused(f"{shown_path(path)} {'is gone' if now is None else 'changed'} since you opened it, so it is "
+                      "not saved over: open it again", code="file-changed", subject=str(address))
     return path
 
 
@@ -761,10 +771,10 @@ def new_part(home: Home, layout: Layout, kind: str, name: str) -> Path:
         relative = "/".join([k.folder, *steps[:i]])
         there = home.path(relative)
         if 0 < i < len(steps) and home.path(f"{relative}/{k.file}").is_file():
-            raise Refused(f"{shown_path(there)} is the {kind} {'/'.join(steps[:i])}: a new {kind} is never made "
-                          "into it", code="inside-part", subject=name)
+            raise Refused(f"{shown_path(there)} is the {kind} {'/'.join(steps[:i])}: a new {kind} cannot go inside "
+                          "it", code="inside-part", subject=name)
         if there.is_symlink() or (there.exists() and (i == len(steps) or not there.is_dir())):
-            raise Refused(f"{shown_path(there)} is there already: a new {kind} is never made over it",
+            raise Refused(f"{shown_path(there)} already exists; choose another name",
                           code="exists", subject=name)
     return home.path(f"{k.folder}/{name}")
 
@@ -811,8 +821,8 @@ def text(opened: Opened, address: Address) -> str:
         try:
             return held.data.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise unloadable(opened, part, f"holds {address.file}, which is not text written in UTF-8: byte "
-                                           f"{exc.start + 1} is not", subject=address) from None
+            raise unloadable(opened, part, f"holds {address.file}, which is not UTF-8 text, from byte "
+                                           f"{exc.start + 1}", subject=address) from None
     held = opened.texts.get(part.file)
     if held is None:
         raise unloadable(opened, part, "could not be read", subject=address)
@@ -843,10 +853,47 @@ def file(opened: Opened, address: Address) -> view.File:
     except UsageError:
         return view.File(address=str(address), path=path)
     kept = held.sha256 if held is not None else opened.sha256[part.file]
-    save = view.command(PROJECT_SAVE, label=f"save {path}", note="writes it exactly as typed, its impact shown first",
+    save = view.command(PROJECT_SAVE, label=f"save {path}", note="saves it as typed, showing first what changes",
                         project=opened.project.name, address=str(address), sha256=kept,
                         fills=[view.Fill(field="text", label="the file's new text, as typed")])
     return view.File(address=str(address), path=path, text=read, sha256=kept, save=save)
+
+
+# ------------------------------------------------------------------ what a copy takes (projects.md §§ 4, 7)
+
+def written(opened: Opened) -> tuple[list[str], list[Issue]]:
+    """What the person writes, by its path from the project's folder (projects.md §§ 4, 7): each
+    part of a kind the person writes with the files it fixes and declares — all its folder's, for
+    a folder part that does not load, whose declarations cannot be read — and each folder the
+    person writes; never what femkit or a run writes, nor a stray. And each file left out, as an
+    `info` finding `not-copied` saying why — a folder femkit or a run writes once, with how many
+    files it holds."""
+    layout = opened.layout
+    def writer(kind: str) -> str:
+        return layout.kinds[kind].writer
+
+    theirs = [p for p in opened.parts.values() if writer(p.address.kind) == "person" and not p.library]
+    kept = {p.file for p in theirs} | {h.file for h in opened.held.values()
+                                       if writer(h.part.kind) == "person" and not in_library(h.part)}
+    unread = tuple(p.folder + "/" for p in theirs if p.folder is not None and p.data is None)
+    kept |= {f for f in opened.files if unread and f.startswith(unread)}
+    kept |= {f for f in opened.files if "/" in f and f.split("/")[0] in layout.person_writes()}
+    kinds = {p.file: p.address.kind for p in opened.parts.values()} | {h.file: h.part.kind for h in opened.held.values()}
+    left: list[Issue] = []
+    folders: dict[str, int] = {}
+    for f in (f for f in opened.files if f not in kept):
+        top = f.split("/")[0]
+        if "/" in f and top in layout.folders:
+            folders[top] = folders.get(top, 0) + 1
+            continue
+        why = (f"{layout.writers[writer(kinds[f])]} this file" if f in kinds
+               else "femkit ignores this file: it is no part of the project")
+        left.append(Issue(severity="info", code="not-copied", subject=f, file=f, message=f"not copied: {why}"))
+    left += [Issue(severity="info", code="not-copied", subject=f"{top}/", file=f"{top}/",
+                   message=f"not copied: {layout.writers[layout.folders[top].writer]} what this folder holds "
+                           f"({count(n, 'file')})")
+             for top, n in sorted(folders.items())]
+    return sorted(kept), left
 
 
 # ------------------------------------------------------------------ references
@@ -896,16 +943,17 @@ class Shipped:
     digest: str                  # the digest of those files (`_digest`)
 
 
-def shipped_library(folder: str) -> Library:
-    """femkit's shipped parts of the kind whose folder is ``folder``, read as a library is:
-    `femkit/data/materials/`, femkit's shipped materials (materials.md § 4)."""
-    return Library(catalogue.data_root(), folder)
+def shipped_library(root: Path, folder: str) -> Library:
+    """femkit's shipped parts of the kind whose folder is ``folder``, under ``root``, the folder of
+    definitions read (definitions.md § 2.2), read as a library is: `materials/`, femkit's shipped
+    materials (materials.md § 4)."""
+    return Library(root, folder)
 
 
-def shipped(layout: Layout, kind: str) -> dict[str, Shipped]:
-    """femkit's shipped parts of ``kind``, each by its name: its own file, every file of its
-    folder, and their digest — what a new library records it copied (materials.md § 4)."""
-    library = shipped_library(layout.kinds[kind].folder)
+def shipped(root: Path, layout: Layout, kind: str) -> dict[str, Shipped]:
+    """femkit's shipped parts of ``kind`` under ``root``, each by its name: its own file, every file
+    of its folder, and their digest — what a new library records it copied (materials.md § 4)."""
+    library = shipped_library(root, layout.kinds[kind].folder)
     found, _, inside = _classify(layout, _files(library.place, library.relative, layout))
     out: dict[str, Shipped] = {}
     for file, (k, name) in sorted(found.items()):
@@ -917,24 +965,30 @@ def shipped(layout: Layout, kind: str) -> dict[str, Shipped]:
 
 
 def _digest(library: Library, folder: str, files: Iterable[str]) -> str:
-    """The digest of a part's files: the SHA-256 of the canonical JSON of each file's SHA-256, by
+    """The digest of a part's files, the one record's (`placed.digest`): each file's SHA-256, by
     its path from the part's ``folder`` — so where the part lies changes nothing."""
-    return persist.canonical_sha256({PurePosixPath(f).relative_to(folder).as_posix(): persist.sha256(library.path(f))
-                                     for f in files})
+    return placed.digest({PurePosixPath(f).relative_to(folder).as_posix(): persist.sha256(library.path(f))
+                          for f in files})
 
 
 def seed(library: Library, source: Library, files: Iterable[str], copied: Mapping[str, str]) -> None:
     """A new global library (materials.md § 4; projects.md § 7): ``files`` of ``source`` — femkit's
     shipped parts, each by its path from femkit's data — and its record of each part copied, by
-    name, with the digest of femkit's files then, written as ``library``'s folder, which is not
-    there yet: one folder built apart and moved into place whole (core.md § 4), so an interruption
-    leaves no library, never one without its record. Never over anything there: a folder there
-    already is a `FileExistsError`; a file of ``files`` gone meanwhile, a `FileNotFoundError`."""
-    record = ShippedRecord(schema=1, copied=dict(copied)).model_dump(mode="json", by_alias=True)
-    written = {SHIPPED: persist.json_text(record).encode("utf-8")}
+    name, with the digest of femkit's files then and each placed file's SHA-256, in the one record
+    shape (`placed`), written as ``library``'s folder, which is not there yet: one folder built
+    apart and moved into place whole (core.md § 4), so an interruption leaves no library, never one
+    without its record. Never over anything there: a folder there already is a `FileExistsError`; a
+    file of ``files`` gone meanwhile, a `FileNotFoundError`."""
+    written: dict[str, bytes] = {}
+    held: dict[str, dict[str, str]] = {name: {} for name in copied}
     for f in files:
         data = persist.read_bytes(source.path(f))
         if data is None:
             raise FileNotFoundError(f"{source.path(f)} is gone")
-        written[PurePosixPath(f).relative_to(source.folder).as_posix()] = data
-    persist.write_folder(library.place, written)
+        inside = PurePosixPath(f).relative_to(source.folder)
+        written[inside.as_posix()] = data
+        name = next((n for n in copied if inside.as_posix().startswith(f"{n}/")), None)
+        if name is not None:
+            held[name][inside.relative_to(name).as_posix()] = persist.digest(data)
+    record = {name: placed.Copy(digest=digest, files=held[name]) for name, digest in copied.items()}
+    persist.write_folder(library.place, {**written, SHIPPED: placed.text(record).encode("utf-8")})

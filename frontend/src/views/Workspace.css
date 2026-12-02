@@ -24,20 +24,3 @@
 .workspace__empty { margin: 0; text-align: center; color: var(--color-text-muted); }
 .workspace__landing { display: flex; flex-direction: column; gap: var(--space-4); }
 .workspace__cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--size-node), 100%), 1fr)); gap: var(--space-3); }
-.workspace__card {
-  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--space-3); align-items: center;
-  padding: var(--space-4); text-align: left; font: inherit; color: var(--color-text); cursor: pointer;
-  background: var(--color-surface); border: var(--size-hairline) solid var(--color-line); border-radius: var(--size-radius);
-  box-shadow: var(--layer-raised-shadow);
-  transition: box-shadow var(--motion-quick) var(--motion-ease-standard), border-color var(--motion-quick) var(--motion-ease-standard),
-              transform var(--motion-quick) var(--motion-ease-standard);
-}
-.workspace__card:hover { border-color: var(--color-accent); box-shadow: var(--layer-lifted-shadow); transform: translateY(calc(var(--size-hairline) * -1)); }
-.workspace__card:focus-visible { outline: none; box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
-.workspace__card--start { border-style: dashed; background: var(--color-surface-sunken); box-shadow: none; }
-.workspace__card-icon {
-  grid-row: 1 / -1; display: grid; place-items: center; width: var(--space-10); height: var(--space-10);
-  color: var(--color-accent-text); background: var(--color-accent-soft); border-radius: var(--size-radius);
-}
-.workspace__card-name { font-weight: var(--type-weight-strong); overflow-wrap: anywhere; }
-.workspace__card-detail { font-size: var(--type-size-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }

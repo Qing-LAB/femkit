@@ -18,9 +18,9 @@ import typing
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Any, Callable, ClassVar, Generic, Iterable, Iterator, Literal, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, Callable, Generic, Iterable, Iterator, Literal, NamedTuple, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, Strict, ValidationError
 from pydantic.fields import FieldInfo
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
@@ -29,6 +29,7 @@ from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
 
 if TYPE_CHECKING:
+    from femkit.core.operations import Context
     from femkit.core.view import Action
 
 M = TypeVar("M", bound="Model")
@@ -38,14 +39,9 @@ SHA256 = re.compile(r"[0-9a-f]{64}")   # a SHA-256 digest, as its hex text
 
 class Model(BaseModel):
     """Unknown keys are refused; a loaded value never changes. What it writes holds every field,
-    so its serialization schema marks every field present, defaults too. A key a model no longer
-    takes may be declared in `WITHDRAWN`, with what a file writing it is told (core.md § 2)."""
+    so its serialization schema marks every field present, defaults too."""
 
     model_config = ConfigDict(extra="forbid", frozen=True, json_schema_serialization_defaults_required=True)
-
-    #: Each key the model no longer takes, by its name, with what a file writing it is told — said
-    #: in place of the keys the table may still take (`problems`).
-    WITHDRAWN: ClassVar[dict[str, str]] = {}
 
 
 class Problem(tuple):
@@ -260,9 +256,8 @@ class _Said:
 def problems(model: type[BaseModel], data: Any, errors: Iterable[dict]) -> list[Problem]:
     """pydantic's errors in validating ``data`` by ``model`` as the problems a person reads (core.md
     § 2; models.md § 13), each at the key path its file writes: an unknown key, at it, with the
-    keys its table may still take, closest first — `szie` is no key here; did you mean `size`? — or,
-    for a key its model no longer takes, what its `WITHDRAWN` tells a file writing it; a value
-    outside a closed list, with those values, or the one that is right; a value of the wrong
+    keys its table may still take, closest first — `szie` is no key here; did you mean `size`?; a
+    value outside a closed list, with those values, or the one that is right; a value of the wrong
     kind, with what it should be; a missing key, at its table — said once, at the unknown key, when
     one beside it most nearly spells it. The problems at one key are joined into one, as the
     members of a union each give theirs."""
@@ -280,10 +275,6 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
     kind, name = err["type"], keys[-1] if keys else None
     if kind == "extra_forbidden" and name is not None:
         table = keys[:-1]
-        withdrawn = [getattr(cls, "WITHDRAWN", {}) for m in _walk(model, err["loc"][:-1])[1] or () for cls in classes(m)]
-        gone = next((w[str(name)] for w in withdrawn if str(name) in w), None)
-        if gone is not None:                              # a key the model no longer takes, said in its words
-            return _Said(keys, f"`{name}` is no key here: {gone}")
         written = _at(data, table)
         free = [k for k in _keys_of(_walk(model, err["loc"][:-1])[1])
                 if not isinstance(written, dict) or k not in written]
@@ -294,6 +285,12 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
     if kind == "missing" and name is not None:
         return _Said(keys[:-1], missing=keys)
     if "[key]" in err["loc"] and name is not None:       # a table's key, not its value, is wrong
+        closed_keys = [str(k) for m in _walk(model, err["loc"][:-2])[1] or () for k in allowed(keys_of(m))] \
+            if kind == "literal_error" else []
+        if closed_keys:                                  # a table whose keys are a closed list: as a model's key
+            ranked = _closest(str(name), closed_keys)
+            return _Said(keys, f"`{name}` is no key here" + meant(str(name), ranked),
+                         values=tuple(key_path((k,)) for k in ranked))
         return _Said(keys, f"`{name}` cannot name an entry of this table: its help says how one is named")
     values = [v for m in members or () for v in allowed(m)] if kind == "literal_error" else []
     if values:
@@ -381,8 +378,88 @@ def _shown(value: Any) -> str:
 def load_text(text: str, model: type[M], file: Path | str, context: dict | None = None) -> M:
     """The one TOML reader (core.md § 2): ``text``, as the file ``file`` holds it, read
     (`parse_text`) and validated by ``model`` with ``context`` — the outside facts its validators
-    read."""
-    return validate(model, parse_text(text, file), file, context)
+    read — and each key its model marks `line` held to its one line (`off_line`)."""
+    data = parse_text(text, file)
+    loaded = validate(model, data, file, context)
+    wrong = off_line(text, model, data)
+    if wrong:
+        raise DefinitionError(file, wrong)
+    return loaded
+
+
+#: The extra that marks a key of a shipped file the install script reads without a TOML parser, its
+#: value from its one line (core.md § 2; envs.md § 7).
+LINE = "line"
+
+
+@functools.cache
+def _lined(model: type[BaseModel], seen: frozenset = frozenset()) -> bool:
+    """Whether ``model``, or a model one of its fields holds, marks a key `line`."""
+    seen = seen | {model}
+    return any(field_extras(f).get(LINE) or any(_lined(c, seen) for c in classes(f.annotation) if c not in seen)
+               for f in model.model_fields.values())
+
+
+def off_line(text: str, model: type[BaseModel], data: Any) -> list[tuple[str, str]]:
+    """Each key ``model`` marks `line` that ``text`` does not write as the install script reads it
+    (core.md § 2; envs.md § 7): at the start of a line of its table, `key = value`, that line alone
+    holding its whole value, each inline table on it writing its keys `k = v` in the order its
+    model declares them — and, for a key the file writes as a table under a header of its own,
+    each of that table's keys so. None for a model that marks none."""
+    if not _lined(model) or not isinstance(data, dict):
+        return []
+    lines, out = text.splitlines(), []
+
+    def table(path: tuple[str, ...]) -> list[str]:
+        """The lines of the table at ``path``: the top's, before the first header; another's, under
+        its header, written as its keys are joined."""
+        header, inside, held = "[" + ".".join(path) + "]", not path, []
+        for line in lines:
+            if line.startswith("["):
+                inside = line.split("#", 1)[0].strip() == header
+            elif inside:
+                held.append(line)
+        return held
+
+    def one(rows: list[str], key: str, value: Any, at: tuple, of: type[BaseModel] | None) -> None:
+        found = next((r for r in rows if r.startswith(f"{key} = ")), None)
+        if found is None:
+            out.append((key_path(at), f"write `{key} = …` at the start of one line: the install script reads it so"))
+            return
+        try:
+            alone = tomllib.loads(found, parse_float=persist.exact_number)
+        except tomllib.TOMLDecodeError:
+            alone = None
+        if alone != {key: value}:
+            out.append((key_path(at), f"write all of `{key}` on its one line: the install script reads that line alone"))
+            return
+        if isinstance(value, dict):
+            order = [f.alias or n for n, f in of.model_fields.items() if (f.alias or n) in value] if of else list(value)
+            spaced = all(re.search(r"[{,]\s*" + re.escape(k) + " = ", found) for k in value)
+            if order != list(value) or not spaced:
+                out.append((key_path(at), f"write its keys as `k = v`, in this order: {', '.join(order)}: the install "
+                                          "script reads them so"))
+
+    def walk(m: type[BaseModel], values: dict, path: tuple[str, ...]) -> None:
+        for name, f in m.model_fields.items():
+            key = f.alias or name
+            if key not in values:
+                continue
+            value, held = values[key], classes(f.annotation)
+            if not field_extras(f).get(LINE):
+                if held and isinstance(value, dict):
+                    walk(held[0], value, (*path, key))
+                continue
+            own = table((*path, key))
+            if isinstance(value, dict) and own and not any(r.startswith(f"{key} = ") for r in table(path)):
+                entries = classes(values_of(f.annotation))      # each a line of a table under its own header
+                for k, v in value.items():
+                    one(own, k, v, (*path, key, k), entries[0] if entries else None)
+            else:
+                one(table(path), key, value, (*path, key), held[0] if held else None)
+
+    walk(model, data, ())
+    return out
 
 
 def parse_text(text: str, file: Path | str) -> dict[str, Any]:
@@ -516,6 +593,24 @@ def check_placeholders(text: str, allowed: frozenset[str]) -> str:
     return _check(text, allowed, optional_alone=False)
 
 
+def templated(*names: str) -> Any:
+    """The type of a sentence femkit says of its own, written as a template of the grammar (core.md
+    § 2.1): a text whose every placeholder is one of ``names`` by its name alone — none optional,
+    none with an argument — declared beside it (`placeholders`, which the reference lists) and
+    refused at load, at its key, otherwise; what `text.said` fills. The one way a word table's field
+    names the values it is filled with."""
+    allowed = frozenset(names)
+
+    def check(text: str) -> str:
+        for p in parsed(text):
+            if p.optional or p.argument is not None:
+                raise ValueError(f"{text[p.span[0]:p.span[1]]}: a sentence's placeholder is a name alone, "
+                                 f"`{{{p.name}}}`")
+        return check_placeholders(text, allowed)
+
+    return Annotated[str, AfterValidator(check), Field(json_schema_extra={"placeholders": sorted(allowed)})]
+
+
 def check_arguments(arguments: list[str], allowed: frozenset[str]) -> list[str]:
     """Return an argument list when every placeholder in it is one ``allowed`` names, an optional
     one only alone in its argument (core.md § 2.1)."""
@@ -636,8 +731,8 @@ class Measure(Model, Generic[V]):
     """A quantity in the one form a file writes it in (core.md § 11): its number — or, for a
     point, a line or a range, its numbers — and the one unit they are in."""
 
-    value: V = Field(description="its number; for a point, a line or a range, its numbers, all in its unit")
-    unit: str = Field(description="the unit its number is in: a unit femkit reads, or a product of them",
+    value: V = Field(description="its number, or its numbers for a point, a line or a range")
+    unit: str = Field(description="the unit of its numbers, such as `nm` or `F/m`",
                       json_schema_extra={"quantity": "unit"})
 
     @classmethod
@@ -761,39 +856,38 @@ def field_extras(field: FieldInfo) -> dict:
     return found
 
 
-def described(field: FieldInfo, manual: str | None = None) -> str:
+def described(field: FieldInfo, ctx: "Context | None" = None) -> str:
     """A field's help, one text (core.md § 2): its description; then, when its value — or a
-    table's values — is a closed list, `: one of` and each allowed value in backticks; then, for
-    a field whose values a declaration holds (`choices`), the names it holds now; then, where the
-    field states a `doc`, the chapter of the manual that explains it — ``manual``, the chapter its
-    file or command declares — as `(manual: <title>)`. The `doc` itself is the reference pages':
-    a help never cites a contract."""
-    values = _closed_list(field.annotation) or _closed_list(values_of(field.annotation))
-    return help_text(field.description, values, manual if field_extras(field).get("doc") else None,
-                     among=choices(field))
+    table's values, or else its keys — is a closed list, `: one of` and each allowed value in
+    backticks; then, for a field whose values a declaration holds (`choices`), the names it holds
+    now under ``ctx``'s definitions. Never the manual's chapter, which the command or the file
+    holding the field names once (`pointer`), and never its `doc`, the developer's."""
+    values = (_closed_list(field.annotation) or _closed_list(values_of(field.annotation))
+              or _closed_list(keys_of(field.annotation)))
+    return help_text(field.description, values, among=choices(field, ctx))
 
 
-def help_text(sentence: str | None, values: Iterable[Any] = (), manual: str | None = None, *,
-              unit: str | None = None, among: tuple[str, list[str]] | None = None) -> str:
+def help_text(sentence: str | None, values: Iterable[Any] = (), *, unit: str | None = None,
+              among: tuple[str, list[str]] | None = None) -> str:
     """A help, one text (core.md § 2; projects.md § 7): ``sentence``; then, for a key a
     declaration states with its ``unit`` — a formulation's parameter, the property list's
     property — `, in` and the unit; then, when ``values`` — a closed list — are given, `: one of`
     and each in backticks; then, for ``among`` — a declaration's name and the names it holds —
-    `; the <declaration>:` and each in backticks; then the manual's chapter ``manual``, by its
-    title, `(manual: 6 · Materials)`. The one builder of a help: what `described` makes of a
-    field, and what each `declared` makes of a declaration's key."""
+    `: one of` and each name in backticks, as a closed list is said. The one builder of a help:
+    what `described` makes of a field, and what each `declared` makes of a declaration's key."""
     shown = [f"`{v if isinstance(v, str) else persist.inline_text(v)}`" for v in values]
     closed_list = shown and "one of " + ", ".join(shown)
     said = f"{sentence}, in {unit}" if sentence and unit else sentence
     text = ": ".join(part for part in (said, closed_list) if part)
     if among is not None:
-        text += f"; the {among[0]}: " + ", ".join(f"`{name}`" for name in among[1])
-    return text + (f" {pointer(manual)}" if manual else "")
+        text += (": " if text else "") + "one of " + (", ".join(f"`{name}`" for name in among[1]) or "none")
+    return text
 
 
 def pointer(manual: str) -> str:
-    """Where a help sends the person: the manual's chapter ``manual`` by its title, `(manual: 6 ·
-    Materials)` — what ends a field's help and a command's (core.md § 2; api.md § 4)."""
+    """Where the person reads more: the manual's chapter ``manual`` by its title, `(manual: 6 ·
+    Materials)` — said once, at the end of a command's help and at the head of a file femkit gives
+    with each key under its help, never after each key or option (core.md § 2; api.md § 4)."""
     return f"(manual: {chapter(manual)})"
 
 
@@ -818,37 +912,55 @@ def chapter(file: str) -> str:
     manual has. A `ValueError` for a name no chapter could have (`chapter_name`)."""
     if not chapter_name(file):
         raise ValueError(f"{file!r} is no chapter of the manual: a file's name in {MANUAL_DIR}/, ending in .md")
-    text = persist.read_text(dirs.checkout() / MANUAL_DIR / file)
-    found = headings(text) if text is not None else []
+    found = _headings(file)
     return found[0].text if found else file
+
+
+def section(file: str, anchor: str) -> str | None:
+    """The heading of the manual's chapter ``file`` whose anchor is ``anchor``, as written — its code
+    spans the page renders as code — a field's own place in the manual (core.md § 2); none where the
+    chapter has no such section: a help is never refused for a document, and a basic test holds
+    every field's section to one the manual has."""
+    return next((h.text for h in _headings(file) if h.anchor == anchor), None)
+
+
+def _headings(file: str) -> list:
+    """The headings of the manual's chapter ``file``, none where the checkout holds no such file."""
+    text = persist.read_text(dirs.checkout() / MANUAL_DIR / file)
+    return headings(text) if text is not None else []
 
 
 # ---------------------------------------------------------------- values a declaration holds
 #
 # A request field whose values are the names a declaration holds — the importers, the
 # environments, the templates — names that declaration in `choices` (core.md § 2). What gives its
-# names is registered at start (api.md § 6) and called only when a help is built, never at import:
-# a help names the declarations of that moment, those `FEMKIT_DEFINITIONS_DIR` points at.
+# names is registered at start (api.md § 6) and called only when a help is built, never at import,
+# with the context the help is asked under: a help names the declarations of that moment, in that
+# context's definitions (definitions.md § 2.2).
 
-_PROVIDERS: dict[str, Callable[[], Iterable[str]]] = {}
+_PROVIDERS: dict[str, Callable[["Context"], Iterable[str]]] = {}
 
 
-def provide(declaration: str, names: Callable[[], Iterable[str]]) -> None:
-    """Register ``names``, what gives the names ``declaration`` holds, for every field naming it in
-    `choices`."""
+def provide(declaration: str, names: Callable[["Context"], Iterable[str]]) -> None:
+    """Register ``names``, what gives the names ``declaration`` holds under a context, for every
+    field naming it in `choices`."""
     _PROVIDERS[declaration] = names
 
 
-def choices(field: FieldInfo) -> tuple[str, list[str]] | None:
-    """The declaration ``field`` names in `choices`, and the names it holds now; None for a field
-    naming none, for a declaration none is registered for, and while the declarations do not load
-    — what reads them says why — or hold no name."""
+def choices(field: FieldInfo, ctx: "Context | None") -> tuple[str, list[str]] | None:
+    """The declaration ``field`` names in `choices`, and the names it holds now in ``ctx``'s
+    definitions; None for a field naming none, for a declaration none is registered for, and while
+    the declarations do not load — what reads them says why — or hold no name. A field naming one,
+    asked without a context, is a defect: its names are always some context's."""
     declaration = field_extras(field).get("choices")
     names = _PROVIDERS.get(declaration) if isinstance(declaration, str) else None
     if names is None:
         return None
+    if ctx is None:
+        raise RuntimeError(f"the names {declaration!r} holds are asked without a context: they are the "
+                           "definitions' of the context a help or a refusal is made under")
     try:
-        held = [str(name) for name in names()]
+        held = [str(name) for name in names(ctx)]
     except DefinitionError:
         return None
     return (declaration, held) if held else None
@@ -918,15 +1030,16 @@ class HelpFinding:
 
 def help_findings(text: str, model: type[BaseModel], declared: Declared = lambda path: None,
                   manual: str | None = None) -> list[HelpFinding]:
-    """Where ``text``, a template of a file ``model`` reads, breaks projects.md § 7: a key the
-    schema names — a key whose name it fixes, or a table header ending in one — whose comment
-    is not its help (`described`, ending, where the field states a `doc`, with ``manual``, the
-    chapter of the manual the file declares); a key the schema does not allow; a table the schema
-    names that is not written as its own header, or one holding such keys written inline; a key
-    of a table the text writes that it neither sets nor shows commented out. A key whose name the
-    person chooses carries a note, never compared. ``declared`` gives, by its path, the help of
-    a key a declaration outside the schema states — a formulation's parameter, the property
-    list's property: its sentence, then `, in` and its unit — and None for every other key."""
+    """Where ``text``, a template of a file ``model`` reads, breaks projects.md § 7: its head
+    (`persist.head`) not naming ``manual``, the chapter of the manual the file declares, as
+    `pointer` writes it; a key the schema names — a key whose name it fixes, or a table header
+    ending in one — whose comment is not its help (`described`), which never names the chapter; a
+    key the schema does not allow; a table the schema names that is not written as its own
+    header, or one holding such keys written inline; a key of a table the text writes that it
+    neither sets nor shows commented out. A key whose name the person chooses carries a note,
+    never compared. ``declared`` gives, by its path, the help of a key a declaration outside the
+    schema states — a formulation's parameter, the property list's property: its sentence, then
+    `, in` and its unit — and None for every other key."""
     try:
         tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
@@ -935,13 +1048,15 @@ def help_findings(text: str, model: type[BaseModel], declared: Declared = lambda
     written = {e.path[:n] for e in entries for n in range(1, len(e.path) + 1)}
     headed: set[tuple[str, ...]] = set()
     findings: list[HelpFinding] = []
+    if manual is not None and pointer(manual) not in persist.head(text):
+        findings.append(HelpFinding(None, "", f"its first comment does not name its chapter, {pointer(manual)!r}"))
 
     def help_of(path: tuple[str, ...]) -> tuple[str | None, bool]:
         """Its help, None when the person names it; and whether the schema allows it."""
         if (sentence := declared(path)) is not None:
             return sentence, True
         how, field, _ = _place(model, path)
-        return (described(field, manual) if field is not None else None), how != "unknown"
+        return (described(field) if field is not None else None), how != "unknown"
 
     for e in entries:
         key = key_path(e.path)
@@ -967,7 +1082,7 @@ def help_findings(text: str, model: type[BaseModel], declared: Declared = lambda
             for name, field in models[0].model_fields.items():
                 if (path := (*table, field.alias or name)) not in written:
                     findings.append(HelpFinding(line, key_path(path), f"neither set nor shown; show it commented "
-                                                f"out under its help, {described(field, manual)!r}"))
+                                                f"out under its help, {described(field)!r}"))
     return findings
 
 
@@ -1026,9 +1141,10 @@ class DeclaredKey:
     formulation and each condition's kind, among the families and the kinds the formulations declare,
     and each parameter its kind lists; a step's kind; a material's property, as the property list
     states it, and its model's parameters — at its path in the text: its sentence, the units it is
-    written in, the values it may take, whether it must be stated, and the manual's chapter its
-    help ends with. Its help is `help_text`'s: what a template's comment above it reads, and what
-    is shown beside it."""
+    written in, the values it may take, whether it must be stated, and where the page's help of it
+    links the manual: the field it stands for's own place there, where it has one (web.md § 7.1).
+    Its help is `help_text`'s: what a template's comment above it reads, and what is shown beside
+    it."""
 
     path: tuple[str, ...]
     sentence: str | None
@@ -1042,10 +1158,10 @@ class DeclaredKey:
         """Its unit as its help says it: its units joined by ` or `; none for a key of no unit."""
         return " or ".join(self.units) or None
 
-    def help(self, manual: bool = True) -> str:
+    def help(self) -> str:
         """Its help, by the one builder (`help_text`): its sentence, `, in` and its unit, `: one of`
-        its values — and, with ``manual``, the manual's chapter it ends with."""
-        return help_text(self.sentence, self.values, self.manual if manual else None, unit=self.unit)
+        its values."""
+        return help_text(self.sentence, self.values, unit=self.unit)
 
 
 def declared_by(keys: Iterable[DeclaredKey]) -> Declared:

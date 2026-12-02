@@ -4,18 +4,22 @@
 # `environment`, it holds `conda-meta/`; `python`, its `bin/python` can be run; `stamp`, its
 # stamp file is there; `stamp_matches`, the stamp holds the SHA-256 of channels.txt then
 # control.txt; `command`, its `femkit` command is the one the install script writes from this
-# checkout; `linked`, `<bin>/femkit` is a link to that command (envs.md § 7). The first rule that
-# holds gives the state.
+# checkout; `linked`, the install script recorded where it linked that command, beside it in the
+# prefix, and the link that record names is a link to it (envs.md § 7). The first rule that holds
+# gives the state.
 #
 # scripts/install-env.sh observes it too, by these rules written in bash, since it runs before
 # femkit can; tests/basic/test_entry.py holds the two equal on every way the prefix can stand.
 
+# What a person calls it where a report lists it beside other kinds of subject: doctor's row.
+label = "control environment"
+
 [states]
-absent = "the manager names no environment femkit"
-broken = "no conda-meta/, no bin/python, or no stamp file"
-outdated = "the stamp's SHA-256 is not that of channels.txt then control.txt"
-unlinked = "its femkit command is missing, or is not the one the script writes from this checkout, or <bin>/femkit is not a link to it"
-current = "otherwise: Python runs femkit from it, its femkit command runs this checkout, and femkit is linked"
+absent = "not installed"
+broken = "it is there, but conda-meta/, bin/python or its stamp file is missing"
+outdated = "channels.txt or control.txt changed since it was built"
+unlinked = "its femkit command is missing, or not linked to this checkout"
+current = "installed, and its femkit command runs this checkout"
 
 [[rules]]
 state = "absent"
@@ -51,6 +55,6 @@ bootstrap = { describe = "remove it, create it", shell = "bash {script} bootstra
 bootstrap = { describe = "remove it, create it", shell = "bash {script} bootstrap" }
 
 [actions.unlinked]
-bootstrap = { describe = "write its femkit command, naming this checkout, and link it", shell = "bash {script} bootstrap" }
+bootstrap = { describe = "write and link its femkit command", shell = "bash {script} bootstrap" }
 
 [actions.current]

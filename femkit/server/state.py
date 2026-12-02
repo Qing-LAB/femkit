@@ -7,13 +7,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from femkit.core import dirs, locks, states, view
-from femkit.core.errors import Busy, Refused
+from femkit.core import dirs, locks, states, text
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.server import protocol
-from femkit.server.protocol import Pidfile
-from femkit.server.requests import SERVE_STATUS
+from femkit.server.protocol import Listen, Pidfile
 
 
 @dataclass(frozen=True)
@@ -41,10 +39,13 @@ def facts(name: str) -> ServerFacts:
 #: The action of a running server's state that replaces its child: what `serve status` offers for
 #: a server up and not answering (web.md § 4).
 RESTART = "restart"
-#: What femkit's code does to a server, by the names its table's `[tasks]` gives them (web.md § 4):
-#: a stale server's files removed, the server started, stopped, its child replaced — each of `serve
-#: start`, `stop` and `restart` doing its own of those its state lists (`CLEAN` the first two's).
-CLEAN, START, STOP, NEW_CHILD = "clean", "start", "stop", "restart"
+#: What femkit's code does to a server, by the names its table's `[tasks]` gives them, each a step of
+#: a plan, its sentence the table's (web.md § 4): a stale server's files removed; the server started
+#: — it listens, writes its token, then detaches and is waited on, or runs here; stopped and waited
+#: on; its child replaced and waited on — each of `serve start`, `foreground`, `stop` and `restart`
+#: doing its own of those its state lists (`CLEAN` a start's and a stop's).
+CLEAN, LISTEN, TOKEN, DETACH, ANSWER, ATTACH = "clean", "listen", "token", "detach", "answer", "attach"
+STOP, GONE, NEW_CHILD, ANSWERED = "stop", "gone", "restart", "answered"
 
 BINDING = states.Binding("server", {
     "another_host": lambda f: f.pidfile is not None and f.pidfile.host != f.here,
@@ -54,8 +55,16 @@ BINDING = states.Binding("server", {
 }, values={  # how a request names the server: its port, or its socket — the one its name is
     "port": lambda f: protocol.target(f.name).get("port"),
     "socket": lambda f: protocol.target(f.name).get("socket"),
+    # what its sentences name: where it listens, its token's file, its supervisor's process and host,
+    # and the process holding its lock, as the kernel's lock table names it
+    "address": lambda f: Listen.named(f.name).describe(),
+    "token": lambda f: text.path(protocol.token_file(f.name)),
+    "pid": lambda f: f.pidfile.supervisor.pid if f.pidfile else None,
+    "host": lambda f: f.pidfile.host if f.pidfile else None,
+    "holder": lambda f: locks.holders().get(protocol.subject(f.name), "not found") if f.locked else None,
 }, reads=frozenset({"elsewhere", "starting", "running"}),
-   acts=frozenset({"start", "stop", RESTART}), tasks=frozenset({CLEAN, START, STOP, NEW_CHILD}))
+   acts=frozenset({"start", "stop", RESTART}),
+   tasks=frozenset({CLEAN, LISTEN, TOKEN, DETACH, ANSWER, ATTACH, STOP, GONE, NEW_CHILD, ANSWERED}))
 
 
 def machine(ctx: Context) -> states.Machine:
@@ -69,20 +78,7 @@ def does(ctx: Context, f: ServerFacts, state: Enum) -> tuple[str, ...]:
     return machine(ctx).does(state, f)
 
 
-def label(name: str) -> str:
-    """How a sentence names this server: `the server on port 8000`, or on the socket."""
-    return "the server on the socket" if name == protocol.SOCKET_NAME else f"the server on port {name}"
-
-
 def require(ctx: Context, f: ServerFacts, state: Enum, action: str) -> None:
-    """Refused, with what the state allows; `elsewhere` and `starting` name why."""
-    m = machine(ctx)
-    if state is m.states.elsewhere and action not in m.allowed(state):
-        raise Refused(f"{label(f.name)} runs on {f.pidfile.host}, not here: act on it there", code="elsewhere",
-                      subject=f.name)
-    if state is m.states.starting and action not in m.allowed(state):
-        holder = locks.holders().get(protocol.subject(f.name))   # as the kernel's lock table names it
-        by = f"process {holder}" if holder is not None else "another command"
-        raise Busy(f"{label(f.name)} is being started or stopped by {by}; look again in a moment",
-                   (view.command(SERVE_STATUS, **protocol.target(f.name)),), code="starting", subject=f.name)
-    m.require(state, action, f, f.name, label(f.name))
+    """Refused as the state says (core.md § 7): `elsewhere` and `starting` in their table's own
+    words, any other with what it allows."""
+    machine(ctx).require(state, action, f, f.name, f"the server on {Listen.named(f.name).describe()}")

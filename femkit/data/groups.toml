@@ -1,0 +1,92 @@
+# The command groups (api.md § 6; web.md § 8.1): each by its name — the first word of its commands,
+# `""` the group of femkit's own commands and of `femkit --help` itself — in the person's order of
+# work, the order the page lists them in. The command line reads each one's sentence, which
+# `femkit --help` lists, and the chapter of the manual its help ends with; the page its title, its
+# icon and its accent token, which band it apart wherever it is listed. `schema check` holds it to
+# the operations one to one.
+
+schema = 1
+
+[groups.project]
+title = "Projects"
+sentence = "projects: start one, check it, list, rename or remove them"
+manual = "2-start-a-project.md"
+icon = "folder"
+accent = "group-project"
+
+[groups.material]
+title = "Materials"
+sentence = "materials: import one from another source's file"
+manual = "6-materials.md"
+icon = "layers"
+accent = "group-material"
+
+[groups.study]
+title = "Studies"
+sentence = "a project's studies: list them, prep one, show its workflow"
+manual = "5-studies-and-cases.md"
+icon = "flask-conical"
+accent = "group-study"
+
+[groups.result]
+title = "Results"
+sentence = "a study's results: each case's observables in one engine"
+manual = "7-run-a-study.md"
+icon = "chart-line"
+accent = "group-result"
+
+[groups.case]
+title = "Cases"
+sentence = "the cases of a study: list them, or show one in full"
+manual = "7-run-a-study.md"
+icon = "list"
+accent = "group-case"
+
+[groups.job]
+title = "Jobs"
+sentence = "jobs and machine records: prepare, launch, status, probe"
+manual = "7-run-a-study.md"
+icon = "cpu"
+accent = "group-job"
+
+[groups.env]
+title = "Environments"
+sentence = "environments: bootstrap, install, validate, list, clean, log"
+manual = "1-install.md"
+icon = "package"
+accent = "group-env"
+
+[groups.config]
+title = "Settings"
+sentence = "your settings on this machine"
+manual = "1-install.md"
+icon = "settings"
+accent = "group-config"
+
+[groups.serve]
+title = "Server"
+sentence = "the web page's server: start, stop, status"
+manual = "1-install.md"
+icon = "server"
+accent = "group-serve"
+
+[groups.web]
+title = "Web page"
+sentence = "build the web page from its sources"
+manual = "1-install.md"
+icon = "globe"
+accent = "group-web"
+
+[groups.schema]
+title = "Definitions"
+sentence = "check femkit's definitions; write the reference pages"
+manual = "1-install.md"
+icon = "file-code"
+accent = "group-schema"
+
+[groups.""]
+title = "femkit"
+sentence = "femkit — a solver-neutral finite-element workbench."
+manual = "1-install.md"
+icon = "stethoscope"
+accent = "group-femkit"

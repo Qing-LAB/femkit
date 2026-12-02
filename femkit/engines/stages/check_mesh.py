@@ -31,20 +31,20 @@ USAGE = "usage: python check_mesh.py RECIPE REGIONS CHECKED OUTPUTS MESH"
 
 def main(argv: list[str]) -> int:
     if len(argv) != 5:
-        return stop(USAGE, 2)
+        return documents.stop(USAGE, 2)
     recipe_file, regions_file, checked, outputs, mesh = argv
     try:
         recipe = documents.read(recipe_file, "recipe")
         regions = documents.read(regions_file, "regions")
     except documents.Malformed as exc:
         documents.judged(checked, outputs, str(exc), [])
-        return stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     problems = judge(recipe, regions)
     if not os.path.isfile(mesh):
         problems.append(f"the mesher wrote no {os.path.basename(mesh)}")
     reason = "; ".join(problems) or None
     documents.judged(checked, outputs, reason, [regions_file, mesh])
-    return 0 if reason is None else stop(reason)
+    return 0 if reason is None else documents.stop(reason)
 
 
 def judge(recipe: dict, regions: dict) -> list[str]:
@@ -74,13 +74,6 @@ def judge(recipe: dict, regions: dict) -> list[str]:
             elif quality is not None and least is None and quality < 0:
                 problems.append(f"`{name}` holds an inverted element, of quality {quality:.3g}")
     return problems
-
-
-def stop(reason: str, status: int = 1) -> int:
-    """The reason, as the last line of the check's output (jobs.md § 2)."""
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
 
 
 if __name__ == "__main__":

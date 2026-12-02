@@ -23,20 +23,20 @@ flowchart LR
 To follow along:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T182005.472539Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170743.946425Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
-  2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+  2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 3 steps; logs in ~/.local/state/femkit/operations/project-square/20261128T040312.731096Z
+[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220342.461299Z
 [1/3] make the projects root ~/femkit-projects
-[2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+[2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -50,7 +50,7 @@ $ femkit project new square --from laplace_square --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project square
 ```
 
@@ -61,8 +61,8 @@ $ femkit study list --project square
 [study list] square: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      3      elmer
-next -- what the parts' states allow:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 The Laplace template's study `potential_distribution` varies one thing —
@@ -76,15 +76,15 @@ error (chapter 4); when it cannot, `study list` says why.
 ```console
 $ femkit study prep potential_distribution --project square --engine elmer --dry-run
 [study prep] plan: 3 steps
-  1. write cases/potential_distribution/156e8ac89307…/case.json: mesh:uniform:size = 0.1 m
-  2. write cases/potential_distribution/ef05773679c6…/case.json: mesh:uniform:size = 0.05 m
-  3. write cases/potential_distribution/a5c0a2aeb9e9…/case.json: mesh:uniform:size = 0.025 m
+  1. write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
+  2. write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
+  3. write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
 potential_distribution: 3 cases to write, 0 kept
   case                                                              point                        written
-  156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1  mesh:uniform:size = 0.1 m    to write
-  ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21  mesh:uniform:size = 0.05 m   to write
-  a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08  mesh:uniform:size = 0.025 m  to write
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a  mesh:uniform:size = 0.1 m    to write
+  95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782  mesh:uniform:size = 0.05 m   to write
+  42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9  mesh:uniform:size = 0.025 m  to write
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -98,25 +98,25 @@ the value of each axis there, here the mesh recipe `uniform`'s `size`.
 ```console
 $ femkit study prep potential_distribution --project square --engine elmer --yes
 [study prep] plan: 3 steps
-  1. write cases/potential_distribution/156e8ac89307…/case.json: mesh:uniform:size = 0.1 m
-  2. write cases/potential_distribution/ef05773679c6…/case.json: mesh:uniform:size = 0.05 m
-  3. write cases/potential_distribution/a5c0a2aeb9e9…/case.json: mesh:uniform:size = 0.025 m
-[study prep] 3 steps; logs in ~/.local/state/femkit/operations/project-square/20261129T162540.003511Z
-[1/3] write cases/potential_distribution/156e8ac89307…/case.json: mesh:uniform:size = 0.1 m
-[2/3] write cases/potential_distribution/ef05773679c6…/case.json: mesh:uniform:size = 0.05 m
-[3/3] write cases/potential_distribution/a5c0a2aeb9e9…/case.json: mesh:uniform:size = 0.025 m
+  1. write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
+  2. write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
+  3. write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
+[study prep] 3 steps; logs in ~/.local/share/femkit/state/operations/project-square/20261130T170750.230148Z
+[1/3] write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
+[2/3] write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
+[3/3] write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
 [study prep] potential_distribution: 3 cases written, 0 kept
   case                                                              point                        written
-  156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1  mesh:uniform:size = 0.1 m    now
-  ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21  mesh:uniform:size = 0.05 m   now
-  a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a  mesh:uniform:size = 0.1 m    now
+  95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782  mesh:uniform:size = 0.05 m   now
+  42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9  mesh:uniform:size = 0.025 m  now
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ ls ~/femkit-projects/square/cases/potential_distribution
-156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1
-a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08
-ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21
+42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9
+5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a
+95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782
 ```
 
 Prep wrote the cases and went no further: a case needs no machine, but the
@@ -144,10 +144,10 @@ three it has are **kept**, written `before`:
 $ femkit study prep potential_distribution --project square --engine elmer --yes
 [study prep] potential_distribution: 0 cases written, 3 kept
   case                                                              point                        written
-  156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1  mesh:uniform:size = 0.1 m    before
-  ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21  mesh:uniform:size = 0.05 m   before
-  a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08  mesh:uniform:size = 0.025 m  before
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a  mesh:uniform:size = 0.1 m    before
+  95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782  mesh:uniform:size = 0.05 m   before
+  42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9  mesh:uniform:size = 0.025 m  before
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -159,15 +159,15 @@ $ femkit case list --project square
 [case list] square: 3 cases written
 potential_distribution: 3 cases written; makes 3 cases
   case          point                        made now
-  156e8ac89307  mesh:uniform:size = 0.1 m    yes
-  ef05773679c6  mesh:uniform:size = 0.05 m   yes
-  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  yes
+  5aed09511452  mesh:uniform:size = 0.1 m    yes
+  95b249fe0a6d  mesh:uniform:size = 0.05 m   yes
+  42f65a5a9dbc  mesh:uniform:size = 0.025 m  yes
   case          body    material  found now  property               dataset     source                                                                                                                               changed since
-  156e8ac89307  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  ef05773679c6  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  a5c0a2aeb9e9  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-next -- what the parts' states allow:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+  5aed09511452  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  95b249fe0a6d  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  42f65a5a9dbc  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 For each study, the first table lists its cases in the order of their
@@ -187,7 +187,7 @@ second order:
 
 <!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
 ```diff
- # the geometry order — how closely elements follow a curved surface, 2 bending them to it: one of `1`, `2`
+ # the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
 -order = 1
 +order = 2
 ```
@@ -197,15 +197,15 @@ $ femkit case list --project square
 [case list] square: 3 cases written
 potential_distribution: 3 cases written; makes 3 cases
   case          point                        made now
-  156e8ac89307  mesh:uniform:size = 0.1 m    no
-  ef05773679c6  mesh:uniform:size = 0.05 m   no
-  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  no
+  5aed09511452  mesh:uniform:size = 0.1 m    no
+  95b249fe0a6d  mesh:uniform:size = 0.05 m   no
+  42f65a5a9dbc  mesh:uniform:size = 0.025 m  no
   case          body    material  found now  property               dataset     source                                                                                                                               changed since
-  156e8ac89307  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  ef05773679c6  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  a5c0a2aeb9e9  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-next -- what the parts' states allow:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+  5aed09511452  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  95b249fe0a6d  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  42f65a5a9dbc  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 The three cases are still there, and the study no longer makes them
@@ -214,40 +214,40 @@ The three cases are still there, and the study no longer makes them
 ```console
 $ femkit study prep potential_distribution --project square --engine elmer --yes
 [study prep] plan: 3 steps
-  1. write cases/potential_distribution/0f1d8074d928…/case.json: mesh:uniform:size = 0.1 m
-  2. write cases/potential_distribution/8b5603cdbb21…/case.json: mesh:uniform:size = 0.05 m
-  3. write cases/potential_distribution/5d7976774dcb…/case.json: mesh:uniform:size = 0.025 m
-[study prep] 3 steps; logs in ~/.local/state/femkit/operations/project-square/20261129T162546.734778Z
-[1/3] write cases/potential_distribution/0f1d8074d928…/case.json: mesh:uniform:size = 0.1 m
-[2/3] write cases/potential_distribution/8b5603cdbb21…/case.json: mesh:uniform:size = 0.05 m
-[3/3] write cases/potential_distribution/5d7976774dcb…/case.json: mesh:uniform:size = 0.025 m
+  1. write cases/potential_distribution/05d722f1b84e…/case.json: mesh:uniform:size = 0.1 m
+  2. write cases/potential_distribution/d4032f802175…/case.json: mesh:uniform:size = 0.05 m
+  3. write cases/potential_distribution/07073cf5e98e…/case.json: mesh:uniform:size = 0.025 m
+[study prep] 3 steps; logs in ~/.local/share/femkit/state/operations/project-square/20261130T170757.419264Z
+[1/3] write cases/potential_distribution/05d722f1b84e…/case.json: mesh:uniform:size = 0.1 m
+[2/3] write cases/potential_distribution/d4032f802175…/case.json: mesh:uniform:size = 0.05 m
+[3/3] write cases/potential_distribution/07073cf5e98e…/case.json: mesh:uniform:size = 0.025 m
 [study prep] potential_distribution: 3 cases written, 0 kept
   case                                                              point                        written
-  0f1d8074d9285bd8731d50fc09e2b290522d299c3ac4c93fa0b946069dde74e5  mesh:uniform:size = 0.1 m    now
-  8b5603cdbb21e0fcdfa754801b84e2039cf26360f4ad29ce26578d071b447453  mesh:uniform:size = 0.05 m   now
-  5d7976774dcb215472f0e690ae51dfe4bf7f097881174b07c84d46d49d26192d  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  05d722f1b84ed65ebd8ad449ca5140ee7569806c0a3e36481cf93ad303188c64  mesh:uniform:size = 0.1 m    now
+  d4032f802175ab3adacceca24fa19664581f26a29f17e8d4b0e2d306a2a3f6de  mesh:uniform:size = 0.05 m   now
+  07073cf5e98ed0b4409ed35897326005de851cfb7ef058d7928194c4758db997  mesh:uniform:size = 0.025 m  now
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project square
 [case list] square: 6 cases written
 potential_distribution: 6 cases written; makes 3 cases
   case          point                        made now
-  0f1d8074d928  mesh:uniform:size = 0.1 m    yes
-  8b5603cdbb21  mesh:uniform:size = 0.05 m   yes
-  5d7976774dcb  mesh:uniform:size = 0.025 m  yes
-  156e8ac89307  mesh:uniform:size = 0.1 m    no
-  ef05773679c6  mesh:uniform:size = 0.05 m   no
-  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  no
+  05d722f1b84e  mesh:uniform:size = 0.1 m    yes
+  d4032f802175  mesh:uniform:size = 0.05 m   yes
+  07073cf5e98e  mesh:uniform:size = 0.025 m  yes
+  5aed09511452  mesh:uniform:size = 0.1 m    no
+  95b249fe0a6d  mesh:uniform:size = 0.05 m   no
+  42f65a5a9dbc  mesh:uniform:size = 0.025 m  no
   case          body    material  found now  property               dataset     source                                                                                                                               changed since
-  0f1d8074d928  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  8b5603cdbb21  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  5d7976774dcb  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  156e8ac89307  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  ef05773679c6  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-  a5c0a2aeb9e9  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-next -- what the parts' states allow:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+  05d722f1b84e  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  d4032f802175  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  07073cf5e98e  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  5aed09511452  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  95b249fe0a6d  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  42f65a5a9dbc  domain  vacuum    vacuum     relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+next -- prep a study:
+    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 Prep never deletes a case: the old ones stay, each marked `no`, so
@@ -270,7 +270,7 @@ meet, and the mesh size with it, in `potential_distribution`:
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 1 step
   1. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 1 step; logs in ~/.local/state/femkit/operations/project-layers/20261128T040323.172740Z
+[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T220357.694436Z
 [1/1] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -287,13 +287,13 @@ $ femkit project new layers --from layered_capacitor --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project layers
 ```
 
 <!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
 ```diff
- # what varies, each axis keyed by the address of what it varies — a definition written as its value, `project:definitions.side`; a value of the mesh recipe, `mesh:uniform:size`; a numerics field; or a material's dataset — every axis crossed with every other, but those a group steps together, which cross as one; a value one formula gives is that formula, not an axis (manual: 3 · Write each part)
+ # what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
 -# [axes]
 +[axes]
 +
@@ -321,14 +321,14 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            errors    elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x what is crossed holds axes of 2 classes (numerical convergence, physical sweep), with no `[crossing]` saying why their full product is needed
+  x axes of 2 classes are crossed (numerical convergence, physical sweep): add a `[crossing]` saying why the full product is needed
       studies/potential_distribution.toml: crossing
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
-  x what is crossed holds axes of 2 classes (numerical convergence, physical sweep), with no `[crossing]` saying why their full product is needed
+  x axes of 2 classes are crossed (numerical convergence, physical sweep): add a `[crossing]` saying why the full product is needed
       studies/potential_distribution.toml: crossing
-[study prep] refused: the parts `study:potential_distribution` uses have findings to resolve
+[study prep] refused: the parts `study:potential_distribution` uses have errors to fix
 next -- instead:
     femkit project check --project layers
 ```
@@ -341,10 +341,10 @@ commented out; uncomment it:
 
 <!-- edit ~/femkit-projects/layers/studies/potential_distribution.toml -->
 ```diff
- # when what is crossed holds axes of more than one class: every axis, and why their full product is needed
+ # when axes of more than one class are crossed: every axis, and why the full product is needed
 -# [crossing]
 +[crossing]
- # the address of every axis of the study
+ # every axis of the study
 -# axes = ["project:definitions.interface", "mesh:uniform:size"]
 +axes = ["project:definitions.interface", "mesh:uniform:size"]
  # why the full product is needed, in a sentence
@@ -357,25 +357,25 @@ $ femkit study list --project layers
 [study list] layers: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      6      elmer
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 $ femkit study prep potential_distribution --project layers --engine elmer --dry-run
 [study prep] plan: 6 steps
-  1. write cases/potential_distribution/a3fb8867760a…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m
-  2. write cases/potential_distribution/fad634c95bda…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m
-  3. write cases/potential_distribution/ff8b76b674c6…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m
-  4. write cases/potential_distribution/e100eef365d7…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m
-  5. write cases/potential_distribution/831e44177b24…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m
-  6. write cases/potential_distribution/90472a6d8de8…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m
+  1. write cases/potential_distribution/05d7111666be…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m
+  2. write cases/potential_distribution/c301e04b1a64…/case.json: project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m
+  3. write cases/potential_distribution/972c681b5f7a…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m
+  4. write cases/potential_distribution/4323f96c26ef…/case.json: project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m
+  5. write cases/potential_distribution/1e322e2d6bee…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m
+  6. write cases/potential_distribution/5cbb896591b7…/case.json: project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m
 potential_distribution: 6 cases to write, 0 kept
   case                                                              point                                                                written
-  a3fb8867760afd86aed08464f3c8c9d306a0f35442c71b5a05013f103c0494b7  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m   to write
-  fad634c95bdaf16dc677159098c28563d2920cb364e35fde1b8f04cb89bf3bee  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m  to write
-  ff8b76b674c6c24628cf9bc3c014783ce7b50fc13a778e22c93bac82c6814412  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m    to write
-  e100eef365d75ffa9d1a08c7069f0dafdc8005bc647783ba1325c241e61412a1  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m   to write
-  831e44177b2409f0abd914f9e75da4e7c84d2096cda5bc04c1c81db5daf2dae7  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m   to write
-  90472a6d8de8973f2560af1451a41578b9a58150b4cf36870584063965b5e943  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m  to write
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  05d7111666be8c186abfd3d2b119d7213fe0237e4dfe46026779d8f66ed7e24b  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.25 m   to write
+  c301e04b1a6418ce3a606ea19bc097952f38e408477abd89646802fa2828871e  project:definitions.interface = 0.25 m, mesh:uniform:size = 0.125 m  to write
+  972c681b5f7a55cfb00ee3f2933d583d6bb00caf499eaf0a93b8388f69ee54eb  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.25 m    to write
+  4323f96c26efe450c73b3eedf33e64cc23b403117affc70a3dea2c48a6417aba  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m   to write
+  1e322e2d6bee62e110ce8b720b663464212c9683f3082a3d95ec6e668e70e664  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m   to write
+  5cbb896591b7892b5ce31fdaa34bdf784156b2fc92a0684578adf33fa8dd3258  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m  to write
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -385,6 +385,20 @@ it moves with it: the geometry script is handed `interface` at each case's
 value, and the observable `potential_middle` of `layer_potentials`, whose
 function reads `case.defs.interface`, reads the potential on the interface
 wherever it lies.
+
+### Axes that step together — `[together]`
+
+Some values go in pairs: each sample you made has its own gap and its own
+measured tip radius, so three samples are three cases, not nine. Name such
+axes as a group under `[together]` — `[together.samples]`, with `axes`, the
+addresses of two or more of the study's axes, and `reason`, why their values
+belong together. The n-th case takes each one's n-th value, so they hold as
+many values each, and they are of one class. The group crosses the other
+axes as one axis, at the place of its first. A group naming an address no
+axis has, an axis in two groups, axes of two classes, or axes holding
+different numbers of values is an error at the group. A value that follows
+from another by a formula is no axis: compute it in `definitions.py`
+(chapter 3).
 
 ## The engine that solves them — `--engine`
 
@@ -398,7 +412,7 @@ engine that can:
 
 ```console
 $ femkit study prep potential_distribution --project layers --dry-run
-[study prep] refused: no engine is named for the study potential_distribution: its stages are the translation of its structure for an engine, so the engine that solves it is named, `--engine`
+[study prep] refused: no engine is named for the study potential_distribution: choose the one that solves it with --engine
 next -- instead:
     femkit study prep --project layers potential_distribution --engine elmer
 ```
@@ -407,7 +421,7 @@ An engine femkit does not have is refused, with the one you may mean:
 
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmr --dry-run
-[study prep] refused: `elmr` is no engine femkit solves with: elmer, ngsolve; did you mean `elmer`?
+[study prep] refused: `elmr` is not an engine; the engines: elmer, ngsolve; did you mean `elmer`?
 next -- instead:
     femkit study prep --project layers potential_distribution --engine elmer
 ```

@@ -21,7 +21,7 @@ from femkit.core.persist import write_toml
 from femkit.core.schema import LENGTH, DefinitionError, Measured, Model, as_quantity
 from femkit import registry
 from femkit.definitions import catalogue
-from femkit.projects import addresses, door, layout, location, schemas
+from femkit.projects import addresses, door, layout, location
 from femkit.projects.addresses import Address
 from femkit.projects.door import Opened
 from femkit.projects.layout import Layout
@@ -104,7 +104,11 @@ LAYOUT = {
         "computed": {"writer": "femkit", "moves": "yes", "holds": {"definitions": "{study}/definitions.nc"}},
         ".femkit": {"writer": "femkit", "moves": "local"},
         "custom": {"writer": "person", "moves": "yes"},
+        "replaced": {"writer": "femkit", "moves": "yes", "holds": {"moment": "{moment}"}},
     },
+    "trash": ".trash",
+    "demos": "demos",
+    "writers": {"person": "you write", "femkit": "femkit writes", "run": "a run writes"},
     "objects": {
         "parameter": {"part": "project", "table": "parameters", "named": True},
     },
@@ -124,7 +128,7 @@ def toy_layout(definitions) -> Layout:
     registers its own, and taken back after."""
     with kit.own_parts(SCHEMAS):
         write_layout(definitions, LAYOUT)
-        yield layout.load()
+        yield layout.load(kit.ctx().definitions)
 
 
 # ------------------------------------------------------------------ a small project
@@ -360,8 +364,8 @@ def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     imported"; the stage's and launch folders "as the layout declares `runs/`"). The tests' layout
     loads (the fixture), so each refusal is the one change's."""
     write_layout(definitions, spoiled(*spoil))
-    with kit.refused(DefinitionError, "definition-invalid", str(layout.file())):
-        layout.load()
+    with kit.refused(DefinitionError, "definition-invalid", str(layout.file(kit.ctx().definitions))):
+        layout.load(kit.ctx().definitions)
 
 
 def test_the_two_orders_are_by_rank_then_the_kinds_place_then_name_and_by_section_first():
@@ -370,7 +374,7 @@ def test_the_two_orders_are_by_rank_then_the_kinds_place_then_name_and_by_sectio
     lower rank first, wherever its kind is placed — or the reading order is not by section first,
     then the same; or an object does not take its part kind's place (projects.md § 4: "Two
     orders, each declared here alone")."""
-    shipped = layout.read().model_dump(mode="json", by_alias=True)
+    shipped = layout.read(kit.ctx().definitions).model_dump(mode="json", by_alias=True)
     toy = {**shipped, "sections": ["Near", "Far"], "objects": {"thing": {"part": "second", "table": "things",
                                                                          "named": True}},
            "kinds": {"project": {**shipped["kinds"]["project"], "rank": 0, "section": "Near"},
@@ -389,25 +393,22 @@ def test_the_two_orders_are_by_rank_then_the_kinds_place_then_name_and_by_sectio
 
 # ------------------------------------------------------------------ the shipped layout and the templates
 
-def test_the_shipped_layout_reads_before_any_part_schema_and_binds_once_each_is_registered():
-    """Fails if the shipped layout, with no part schema registered, breaks its own rules or binds
-    — each schema refused at its kind's key — or, each one registered, does not open every
-    template whole: every part loaded, each file its kind fixes — a component's script, an
+def test_the_shipped_layout_reads_before_any_part_schema_and_binds_once_each_is_registered(definitions):
+    """Fails if the shipped layout, its kinds naming schemas no package registered, breaks its own
+    rules or binds — each schema refused at its kind's key — or, each one registered, does not open
+    every template whole: every part loaded, each file its kind fixes — a component's script, an
     observables part's `observe.py` — and its `definitions.py` read with their digests, and nothing else found (projects.md § 4: the shipped layout; § 2: `definitions.py`;
     § 6: "a key no package registered is refused"; § 7: the templates)."""
+    import re
     registry.part_schemas()
-    held = schemas.registered()
-    for key in held:
-        schemas.unregister(key)
-    try:
-        shipped = layout.read()
-        with kit.refused(DefinitionError, "definition-invalid") as caught:
-            layout.load()
-        assert {where for where, _ in caught.value.problems} == {f"kinds.{k}.schema" for k in shipped.kinds}
-    finally:
-        for key, model in held.items():
-            schemas.register(key, model)
-    assert layout.load() == shipped
+    as_shipped = layout.file(definitions).read_text()
+    layout.file(definitions).write_text(re.sub(r'^schema = "', 'schema = "unregistered.', as_shipped, flags=re.M))
+    unbound = layout.read(kit.ctx().definitions)
+    with kit.refused(DefinitionError, "definition-invalid") as caught:
+        layout.load(kit.ctx().definitions)
+    assert {where for where, _ in caught.value.problems} == {f"kinds.{k}.schema" for k in unbound.kinds}
+    layout.file(definitions).write_text(as_shipped)
+    assert layout.load(kit.ctx().definitions) == layout.read(kit.ctx().definitions)
     for name, folder in catalogue.templates(kit.ctx()).items():
         opened = door.open_project(Project(folder.parent, name), kit.ctx())
         assert opened.issues == [] and all(p.data is not None for p in opened.parts.values()), name
@@ -418,24 +419,21 @@ def test_the_shipped_layout_reads_before_any_part_schema_and_binds_once_each_is_
             "definitions.py": hashlib.sha256((folder / "definitions.py").read_bytes()).hexdigest()}, name
 
 
-@pytest.mark.parametrize("verb, request_", [("project.list", {}), ("project.check", {"project": "laplace_square"}),
-                                             ("case.list", {"project": "laplace_square"})])
-def test_one_invocation_reads_the_layout_once_each_way(laplace, monkeypatch, verb, request_):
-    """Fails if one invocation reads the layout's file more than once by its own rules, or more
-    than once bound to the registered schemas — finding the projects, opening one and listing it
-    each read it through the invocation's context (api.md § 2.4: "a file is read once per
-    invocation"; projects.md § 4: "read two ways")."""
-    reads: list[bool] = []
-    real = layout.load_toml
-
-    def counted(path, model, context=None, **more):
-        if path == layout.file():
-            reads.append(bool(context))
-        return real(path, model, context, **more)
-
-    monkeypatch.setattr(layout, "load_toml", counted)
-    kit.run(verb, **request_)
-    assert reads.count(False) <= 1 and reads.count(True) <= 1, reads
+@pytest.mark.parametrize("verb, request_, ways", [
+    ("project.list", {}, 2), ("project.check", {"project": "laplace_square"}, 2),
+    ("case.list", {"project": "laplace_square"}, 2)])
+def test_one_invocation_reads_the_layout_once_each_way(laplace, verb, request_, ways):
+    """Fails if one invocation opens the layout's file more often than the ways it reads it — by
+    its own rules, and bound to the registered schemas — finding the projects, opening one — a
+    template, for its demo's state, among them — and listing it each reading it through the
+    invocation's context, the opens counted as the
+    interpreter observes them (api.md § 2.4: "a file is read once per invocation"; projects.md
+    § 4: "read two ways"; testing.md § 2.1: "a reading counted … read from what femkit
+    observes")."""
+    file = layout.file(kit.ctx().definitions)
+    with kit.opens() as seen:
+        kit.run(verb, **request_)
+    assert seen.count(file) == ways, seen
 
 
 # ------------------------------------------------------------------ what the review of C found
@@ -658,7 +656,7 @@ def test_the_door_forms_each_stages_and_launch_folder_and_each_cases_file_as_the
     elsewhere["folders"]["runs"]["holds"] = {"stage": "{study}/stages/{kind}/{id}", "launch": "{study}/jobs/{name}"}
     elsewhere["folders"]["cases"]["holds"] = {"case": "{study}/written/{id}/the-case.json"}
     write_layout(definitions, elsewhere)
-    opened = door.open_project(demo, kit.ctx(), layout.load())
+    opened = door.open_project(demo, kit.ctx(), layout.load(kit.ctx().definitions))
     assert door.stage_folder(opened, "baseline", "geometry", STAGE_ID) == \
         demo.folder / "runs" / "baseline" / "stages" / "geometry" / STAGE_ID
     assert door.launch_folder(opened, "baseline", "mesh-elmer-001") == \
@@ -667,7 +665,8 @@ def test_the_door_forms_each_stages_and_launch_folder_and_each_cases_file_as_the
     assert written == f"cases/sweeps/gap_sweep/written/{STAGE_ID}/the-case.json"
     door.write_output(opened, written, {"schema": 1})
     door.write_output(opened, f"cases/sweeps/gap_sweep/{STAGE_ID}/case.json", {})
-    assert door.cases(door.open_project(demo, kit.ctx(), layout.load())) == {"sweeps/gap_sweep": {STAGE_ID: written}}
+    again = door.open_project(demo, kit.ctx(), layout.load(kit.ctx().definitions))
+    assert door.cases(again) == {"sweeps/gap_sweep": {STAGE_ID: written}}
 
 
 NEW_HEAT = 'groups = ["arms"]\norder = 3\n'
@@ -710,24 +709,17 @@ def test_a_text_in_place_is_read_as_its_file_would_be_and_one_naming_no_file_is_
             door.open_project(demo, kit.ctx(), toy_layout, texts={address: NEW_HEAT})
 
 
-def test_a_save_reads_the_layout_once_through_its_invocation(demo, toy_layout, monkeypatch):
-    """Fails if a save reads the layout's file again in an invocation that has read it, rather than
-    through the invocation's context (api.md § 2.4: "a file is read once per invocation"; projects.md
-    § 4: "read two ways")."""
+def test_a_save_reads_the_layout_once_through_its_invocation(demo, toy_layout):
+    """Fails if a save opens the layout's file again in an invocation that has read it, rather than
+    reading it through the invocation's context, the opens counted as the interpreter observes them
+    (api.md § 2.4: "a file is read once per invocation"; projects.md § 4: "read two ways";
+    testing.md § 2.1)."""
     c = kit.ctx()
     layout.read_once(c)
-    reads: list[Path] = []
-    real = layout.load_toml
-
-    def counted(path, model, context=None, **more):
-        if path == layout.file():
-            reads.append(path)
-        return real(path, model, context, **more)
-
-    monkeypatch.setattr(layout, "load_toml", counted)
     path = demo.folder / "physics/heat.toml"
-    door.save_text(c, demo, Address("physics", "heat"), HEAT, hashlib.sha256(path.read_bytes()).hexdigest())
-    assert reads == [] and path.read_text() == HEAT
+    with kit.opens() as seen:
+        door.save_text(c, demo, Address("physics", "heat"), HEAT, hashlib.sha256(path.read_bytes()).hexdigest())
+    assert layout.file(c.definitions) not in seen and path.read_text() == HEAT
 
 
 @pytest.mark.parametrize("address, relative", [

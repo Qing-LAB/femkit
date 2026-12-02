@@ -25,12 +25,14 @@ export function optional(schema: Schema, root: Schema = {}): { inner: Schema; op
   return { inner: s, optional: false };
 }
 
-export type Kind = "fixed" | "choice" | "boolean" | "integer" | "number" | "text" | "list" | "record" | "map" | "json";
+export type Kind = "fixed" | "choice" | "boolean" | "integer" | "number" | "text" | "list" | "record" | "map" | "json"
+  | "upload";
 
-/** What input a value takes: held (a const), a choice of a closed list, a number, a text, a list of
- *  these, a record of fields, or JSON as the last resort. */
+/** What input a value takes: a file the person picks (an upload, api.md § 2.3), held (a const), a choice
+ *  of a closed list, a number, a text, a list of these, a record of fields, or JSON as the last resort. */
 export function kindOf(schema: Schema, root: Schema = {}): Kind {
   const s = resolve(schema, root);
+  if (s.upload === true) return "upload";
   if ("const" in s) return "fixed";
   if (s.enum) return "choice";
   if (s.type === "boolean") return "boolean";

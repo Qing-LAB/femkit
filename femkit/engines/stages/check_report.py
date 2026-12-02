@@ -28,13 +28,13 @@ USAGE = "usage: python check_report.py RECIPE HANDED REGIONS REPORT CHECKED OUTP
 
 def main(argv: list[str]) -> int:
     if len(argv) != 7:
-        return stop(USAGE, 2)
+        return documents.stop(USAGE, 2)
     recipe_file, handed_file, regions_file, report_file, checked, outputs, mesh = argv
     status = documents.command_status()
     if status:
         reason = f"the conversion exited {status}"
         documents.judged(checked, outputs, reason, [])
-        return stop(reason)
+        return documents.stop(reason)
     try:
         recipe = documents.read(recipe_file, "recipe")
         handed = documents.read(handed_file, "handed")
@@ -42,20 +42,14 @@ def main(argv: list[str]) -> int:
         report = documents.read(report_file, "report")
     except documents.Malformed as exc:
         documents.judged(checked, outputs, str(exc), [])
-        return stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     problems = reports.held(report, regions, handed["groups"], recipe["tolerance"])
     files = documents.files_of(mesh)
     if not files:
         problems.append(f"the conversion wrote no {os.path.basename(mesh)}")
     reason = "; ".join(problems) or None
     documents.judged(checked, outputs, reason, [*files, report_file])
-    return 0 if reason is None else stop(reason)
-
-
-def stop(reason: str, status: int = 1) -> int:
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
+    return 0 if reason is None else documents.stop(reason)
 
 
 if __name__ == "__main__":

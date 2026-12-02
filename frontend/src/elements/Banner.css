@@ -1,6 +1,6 @@
 /* Banner: the brand in the top bar; the hero — the accent's gradient with a quiet depth — before a
    project is open; a workspace's title and tagline. */
-.banner { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none; color: inherit; }
+.banner { display: inline-flex; align-items: center; gap: var(--space-2); }
 .banner__mark { width: var(--size-mark); height: var(--size-mark); }
 .banner__name { font-size: var(--type-size-lg); font-weight: var(--type-weight-bold); letter-spacing: var(--type-tracking-tight); }
 

@@ -10,9 +10,8 @@
 ## Decision
 
 The project, its Python package, its command, its entry script, its environment
-variables (`FEMKIT_*`), its user directories and its schema IDs
-(`femkit/<kind>@<major>`) are all named `femkit`. The repository folder carries
-the same name.
+variables (`FEMKIT_*`) and its user directories are all named `femkit`. The
+repository folder carries the same name.
 
 ## Reason
 
@@ -25,6 +24,6 @@ conda-forge when chosen.
 ## Consequences
 
 One name everywhere, with no aliases: the command, the package, the install
-script, the environment variables, the user directories and the schema IDs. A
-hosted service, if one is ever built, can take its own deployment name without
-changing the package or its schemas.
+script, the environment variables and the user directories. A hosted service,
+if one is ever built, can take its own deployment name without changing the
+package.

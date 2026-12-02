@@ -14,14 +14,15 @@ where its filler type's declarations lie. Each slot is filled from its declared 
 generic function, never a kind's, filler's or engine's name — `_environment`, `_inputs`, `_outputs`,
 `_program`, `_check`: stated by the kind; `filler`, the filler's declaration by the field its type
 maps the slot to; `plan`, the stage before it, the last block of the route, by the role's name;
-`form`, its engine's form — the parser's write of what the framework built, the files it says the
-solve writes and the run-status record its check writes; `solve`, the files the form of the solve it
-takes from says that solve writes; `brings`, the standard forms the part's observables take. An
-input `through` another is read through the runs that input's stage took from back to the stage
-that writes its type.
+`form`, its engine's — the files its engine's definition declares a solve of its formulation
+writes, and the run-status record its check writes, never its parser's write, which prep alone runs
+(workflow.md § 4); `solve`, the files the solve it takes from gives; `brings`, the standard forms
+the part it brings declares it takes (`forms`). An input `through` another is read through the runs
+that input's stage took from back to the stage that writes its type.
 
 Each stage's identity is the one rule's (`identity.made`): its kind, what it takes from, its
-documents — built here (`documents`), the very documents folder writing hands it — its filler, the
+documents — built by identity's builders (`identity.built`), the very documents folder writing
+hands it — its filler, the
 plan, what it brings, an engine-filled kind's extras (the case, a digest of what the engine's
 parser's write is handed, the writer digest), its engine, its programs, the target's machine and the
 fingerprint of its environment as its request resolves it — the `-cuda` twin where the GPUs it states
@@ -29,10 +30,12 @@ ask one (`prepare.twin`).
 
 Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
 its address, kind, typed ports, state, word and actions, `made_from`, the parts and stages it is made
-from, and, for a kind keyed by the engine, the engine; each output port with the file the stage's
-newest finished run holds and the lines that open it (`outputs`, workflow.md § 8); a wire joins each
-output to the input it feeds; each case is a box around the stages it alone needs, and the stages
-several cases share lie in a box of their own.
+from, and, for a kind keyed by the engine, the engine; what a person reads of it, its facts — the
+environment it runs in and its folder, each by the label `stages.toml`'s `shown` gives it; each
+output port with the file the stage's newest finished run holds and the lines that open it
+(`outputs`, workflow.md § 8); a wire joins each output to the input it feeds; each case is a box of
+the stages it alone needs, and the stages several cases share lie in a box of their own, its tag
+`shown`'s too.
 
 Whether the engine's plan realises the study's mesh at each geometry order of its cases is asked
 when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
@@ -56,16 +59,15 @@ from femkit.core import persist, text, view
 from femkit.core.errors import Refusal, Unstated
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import field_extras, render_arguments
+from femkit.core.schema import field_extras, render, render_arguments
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import Plan, blocks
-from femkit.definitions.stages import ENGINE, PYTHON, Filler, StageKind, Stages, Step, is_placeholder, ran
+from femkit.definitions.stages import PYTHON, ConceptualStep, Filler, StageKind, Stages, is_placeholder
 from femkit.engines import parsing
-from femkit.jobs import prepare, runs
+from femkit.jobs import layout, prepare, runs
 from femkit.jobs.request import Resources
 from femkit.models import cases, inputs as solving, study as studies
-from femkit.models.observables import SCRIPT
 from femkit.projects import door
 from femkit.projects.addresses import Stage as StageAddress
 from femkit.projects.checking import Checking
@@ -110,7 +112,8 @@ class Input:
 class Made:
     """One stage, as the graph derives it: its kind and its slots filled; what it is made from and
     its ID; its folder; the outputs it gives and the inputs it takes; what the person brings to it;
-    its case; the parts and stages it is made from; its engine, and what fills it."""
+    its case, and every real definition's value at its point; the parts and stages it is made from;
+    its engine, and what fills it."""
 
     kind: str
     declared: StageKind
@@ -129,15 +132,16 @@ class Made:
     documents: dict[str, Any] = field(default_factory=dict)   # each document it is handed, by its kind
     case: cases.Case | None = None
     case_id: str | None = None
+    values: dict[str, Any] = field(default_factory=dict)       # every real definition's value at its case's point
     made_from: list[str] = field(default_factory=list)
     engine: str | None = None
     filler: str | None = None
-    handed: Any = None                                         # for a kind its engine's form fills: what its write is handed
-    form: Any = None                                           # … and the form its write returned
+    handed: Any = None                                         # for a kind an engine fills: what its write is handed
     part: Part | None = None                                   # the part it brings
     study: Part | None = None
     declaration: Any = None                                    # its filler's declaration, where one fills it
-    extra: dict = field(default_factory=dict)                  # what its documents read beside its case
+    extra: dict = field(default_factory=dict)                  # what its documents read beside its case: the
+                                                               # solve's rank count a partitioning converter cuts for
 
     @property
     def takes_from(self) -> dict[str, tuple[str, "Made", str]]:
@@ -182,7 +186,8 @@ class Filling:
 class Context_:
     """What deriving a study's stages reads beside the project: the stage declarations; the engine,
     the environment it resolves to, its definition and its plan; the artifact types; the programs;
-    and each type of shipped definition a filler type's declarations lie in, by its name."""
+    each type of shipped definition a filler type's declarations lie in, by its name; and the folder
+    of definitions all are read under (definitions.md § 2.2)."""
 
     stages: Stages
     engine: str
@@ -192,6 +197,7 @@ class Context_:
     artifacts: Mapping[str, Any]
     programs: Mapping[str, Any]
     declared: Callable[[str], Mapping[str, Any]]
+    root: Path
 
     def filling(self, kind: StageKind, block: str | None) -> Filling | None:
         """What fills a stage of ``kind`` — chosen by its filler type's rule, its declaration where
@@ -201,7 +207,7 @@ class Context_:
         f = self.stages.fillers[kind.filled_by]
         name, key = CHOSEN[f.rule](self, block)
         return Filling(type=kind.filled_by, filler=f, name=name, declaration=self.declared(f.declarations)[key],
-                       file=catalogue.located(f.declarations, key))
+                       file=catalogue.located(self.root, f.declarations, key))
 
 
 #: How a filler is chosen, by each filler type's rule (workflow.md § 2.1), each by one generic
@@ -229,22 +235,25 @@ def _from_filler(kind_name: str, filling: Filling, slot: str) -> Any:
 
 
 def _given(template: list[str] | None, filling: Filling | None) -> list[str] | None:
-    """A template whose program is a placeholder its filler type gives, with that program's path."""
-    if template and len(template) > 1 and is_placeholder(ran(template)) and filling is not None:
-        name = ran(template)[1:-1]
-        if name in filling.filler.gives:
-            return [template[0], _field(filling.declaration, filling.filler.gives[name]), *template[2:]]
-    return template
+    """A template each of whose arguments that is a placeholder its filler type gives a program for
+    — `{parser}` — stands as that program's path, wherever it stands."""
+    if template is None or filling is None:
+        return template
+    programs = filling.filler.programs
+    return [_field(filling.declaration, programs[a[1:-1]]) if is_placeholder(a) and a[1:-1] in programs else a
+            for a in template]
 
 
 def _environment(k: Context_, kind_name: str, kind: StageKind, filling: Filling | None) -> str:
     """The environment a stage of ``kind`` runs in, by its slot's source: the kind's own; or its
-    filler's field — the environment the engine resolves to through the catalogue where that field
-    is the engine's (`ENGINE`, framework.md § 5)."""
+    filler's — the environment its filler's declaration is, the engine's as the catalogue resolves
+    it, for a kind its filler type lists in `own` (framework.md § 5); else the one the field its
+    filler type maps names."""
     if kind.sourced("environment") is None:
         return kind.environment
-    named = filling.filler.slot(kind_name, "environment")
-    return k.environment if named == ENGINE else _field(filling.declaration, named)
+    if kind_name in filling.filler.own:
+        return k.environment
+    return _field(filling.declaration, filling.filler.slot(kind_name, "environment"))
 
 
 def _program(kind_name: str, kind: StageKind, filling: Filling | None) -> list[str] | None:
@@ -265,7 +274,8 @@ def _check(kind_name: str, kind: StageKind, filling: Filling | None) -> list[str
     return _given(kind.check, filling)
 
 
-def _blocks(k: Context_, name: str, step: Step, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
+def _blocks(k: Context_, name: str, step: ConceptualStep,
+            given: bool) -> tuple[list[tuple[str, str | None]], bool]:
     """The blocks that realise the conceptual step ``name``, each a kind with the block's name of
     its filler: its own kinds for every engine; or those the engine's plan composes for it — and
     whether they realise the study's mesh recipe (`meshers.blocks`; definitions.md § 4.8)."""
@@ -301,9 +311,9 @@ def _inputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | Non
     """Each input of a stage, by role, from its source (workflow.md § 2.1): its filler's — each
     artifact its declaration reads, from the latest stage before it that gives its type; or the
     kind's roles, each from its own source — `plan`, the stage before it, the last block of the
-    route or the geometry, by the role's name; `solve`, each file the form of the solve it takes
-    from says that solve writes; `brings`, each standard form the part it brings takes, where a
-    stage before it gives it — or by its type, from the latest stage before it that gives it, read
+    route or the geometry, by the role's name; `solve`, each file the solve it takes from gives;
+    `brings`, each standard form the part it brings declares it takes (`forms`), where a stage
+    before it gives it — or by its type, from the latest stage before it that gives it, read
     `through` the stage another of its inputs comes from where the role says so."""
     def find(type_: str) -> tuple[Made, str] | None:
         for s in reversed(chain):
@@ -331,7 +341,7 @@ def _inputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | Non
             fed[role] = via[0] if via else solve
         elif inp.source == "brings":
             feeding = set()
-            for form_ in _forms(part):
+            for form_ in part.data.forms if part is not None else ():
                 found = find(form_)
                 if found is not None:
                     out[f"{role}.{form_}"] = Input(type=form_, source=found[0], role=found[1])
@@ -344,18 +354,19 @@ def _inputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | Non
     return out
 
 
-def _outputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | None, written: Any,
+def _outputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | None, handed: Any,
              part: Part | None, read_after: set[str]) -> tuple[dict[str, str], dict[str, bool]]:
     """Each output a stage gives, by role, and each it gives only when asked with whether it is
     (workflow.md § 2.1): its filler's, what its declaration writes; its form's — each artifact
-    type its engine's form says this solve writes, and the run-status record its check writes
-    (`stages.toml`'s `status`, models.md § 9.1); or the kind's own, and each it gives when asked
-    that the part it brings declares under `[outputs]` by its role, or that a block after it reads."""
+    type its engine's definition declares a solve of its formulation writes, as it is handed them,
+    and the run-status record its check writes (`stages.toml`'s `status`, models.md § 9.1), no
+    input written; or the kind's own, and each it gives when asked that the part it brings declares
+    under `[outputs]` by its role, or that a block after it reads."""
     source = kind.sourced("outputs")
     if source == "filler":
         return dict(_from_filler(kind_name, filling, "outputs")), {}
     if source == "form":
-        return {role_of(t): t for t in (*written.writes, k.stages.status)}, {}
+        return {role_of(t): t for t in (*handed.writes, k.stages.status)}, {}
     declared = getattr(part.data, "outputs", None) if part is not None else None
     fields_ = type(declared).model_fields if declared is not None else {}
     asks = {role: getattr(declared, role) is not None if role in fields_ else ty in read_after
@@ -372,17 +383,9 @@ def job_resources(opened: Opened, study: Part, stages: Stages, job: str) -> Reso
     for step in table.split("."):
         held = getattr(held, step, None) if held is not None else None
     if held is None:
-        raise Unstated(f"the study {study.address.name} states no `[{table}]`: the resources of its {job} job are stated, "
-                       "never defaulted", (view.command(PROJECT_CHECK, project=opened.project.name),),
+        raise Unstated(f"the study {study.address.name} has no `[{table}]`: add it, with the resources of its {job} job", (view.command(PROJECT_CHECK, project=opened.project.name),),
                        code="resource-unstated", subject=table)
     return held
-
-
-def documents(s: Made, h) -> dict[str, Any]:
-    """The documents a stage is handed, each by its kind, built from its listed context alone
-    (workflow.md § 5) — those its filler's form gives aside, which prep builds."""
-    from femkit.workflow import folder_writing
-    return {d: folder_writing.BUILDERS[d](s, h) for d in s.declared.documents if d in folder_writing.BUILDERS}
 
 
 def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: list[cases.MadeCase],
@@ -391,22 +394,23 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
     machine ``t`` and the engine ``engine`` (workflow.md §§ 3, 4): for each case, `stages.toml`'s
     conceptual steps in order, each by the kinds that realise it for every engine or the blocks the
     engine's plan composes for it, each kind's stages as its `per` makes them, each slot from its
-    declared source."""
-    from femkit.workflow.folder_writing import Handing, within
+    declared source — no engine's input written, which prep alone writes (workflow.md § 4)."""
     env_name = c.engines[engine]
     k = Context_(stages=catalogue.stages(ctx), engine=engine, environment=env_name,
                  definition=catalogue.environments(ctx)[env_name], plan=c.plans[engine],
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
-                 declared=lambda kind: catalogue.declared(ctx, kind))
+                 declared=lambda kind: catalogue.declared(ctx, kind), root=ctx.definitions)
     units, places = catalogue.units(ctx), catalogue.places(ctx)
-    handing = Handing(units=units, places=places)
     component = studies.cites(c, "component", study.data.component)
     recipe = studies.cites(c, "mesh", study.data.mesh)
     given = studies.given(component.data)
     plan_sha = persist.canonical_sha256(k.plan.model_dump(mode="json"))
     physics = _physics(c, study)
     formulation = c.formulations[physics.data.formulation]
-    origins = solving.Origins(study=study, physics=physics, component=component, materials={})
+    origins = solving.Origins(study=study, physics=physics, component=component)
+    handing = identity.Handing(units=units, places=places, artifacts=k.artifacts, programs=k.programs,
+                               status=k.stages.status, shared=layout.read_once(ctx).name("shared"),
+                               formulation=formulation, parser=k.definition.parser.path, opened=opened)
     readers, read_after = _readers(opened, study), _read_after(k, given)
     jobs: dict[str, Resources] = {}
     stages: dict[str, Made] = {}
@@ -421,22 +425,19 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
               part: Part | None, realises: bool) -> Made:
         filling = k.filling(kind, block)
         takes = _inputs(k, kind_name, kind, filling, chain, part)
-        handed = written = extras = None
+        handed = extras = None
         extra: dict = {}
-        if kind.sourced("outputs") == "form":     # its engine's form: the parser's write of what the framework built
+        if kind.sourced("outputs") == "form":     # an engine fills it: what its parser's write is handed, unwritten
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)
             handed = solving.handed(m.case, origins, formulation, k.definition, units, places, k.artifacts,
                                     mesh=(k.artifacts[mesh.type].file, role))
-            written = solving.parser(k.definition).write(handed)
             extras = {"case": m.id, "handed": persist.canonical_sha256(asdict(handed)),
-                      "units": k.definition.inputs.units, "writer": solving.digest(k.definition), "statements": {}}
-            extra["units"] = k.definition.inputs.units
-        gives, asked = _outputs(k, kind_name, kind, filling, written, part, read_after)
+                      "units": k.definition.inputs.units, "writer": solving.digest(k.definition)}
+        gives, asked = _outputs(k, kind_name, kind, filling, handed, part, read_after)
         environment = _environment(k, kind_name, kind, filling)
-        gpus = 0 if kind.one_process else within(kind, job(kind.job)).gpus   # one process states no GPU (§ 5)
+        gpus = 0 if kind.one_process else identity.within(kind, job(kind.job)).gpus   # a job's read where it counts
         if getattr(filling.declaration if filling is not None else None, "partitions", False):
             extra["ranks"] = job(k.stages.kinds[k.plan.solve.kind].job).ranks
-        extra |= _documented(ctx, c, k, study, m, kind, part, takes, gives, environment, formulation, units)
         made_from = [*dict.fromkeys(i.source.address for i in takes.values()),
                      *([str(part.address)] if part is not None else []),
                      *([str(recipe.address)] if realises else []), str(study.address)]
@@ -445,11 +446,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
         probe = Made(kind=kind_name, declared=kind, environment=environment, program=_program(kind_name, kind, filling),
                      check=_check(kind_name, kind, filling), before=kind.before, made=None, id="", address="",
                      folder=Path(), gives=gives, asked=asked, takes=takes, brings=brings, case=m.case, case_id=m.id,
-                     made_from=made_from, engine=engine if "engine" in kind.per else None,
-                     filler=filling.name if filling is not None else None, handed=handed, form=written, part=part,
+                     values=m.definitions, made_from=made_from, engine=engine if "engine" in kind.per else None,
+                     filler=filling.name if filling is not None else None, handed=handed, part=part,
                      study=study, declaration=filling.declaration if filling is not None else None, extra=extra)
-        probe.documents = documents(probe, handing)
-        run = sorted({ran(tm) for tm in (probe.program, probe.check, kind.before) if tm and ran(tm) in k.programs})
+        probe.documents = identity.built(probe, handing)
+        run = identity.programs_in([probe.program, probe.check, kind.before], k.programs)
         made = identity.made(ctx, kind_name, run, t, prepare.twin(ctx, environment, gpus),
                              {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()},
                              documents=probe.documents,
@@ -481,50 +482,6 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
         raise there_all(opened, t, exc) from None
     return Derived(opened=opened, study=study, target=t, engine=engine, stages=stages, cases=order, issues=[],
                    engines=studies.solvers(c, study))
-
-
-def _documented(ctx: Context, c: Checking, k: Context_, study: Part, m: cases.MadeCase, kind: StageKind,
-                part: Part | None, takes: dict[str, Input], gives: dict[str, str], environment: str,
-                formulation: Any, units) -> dict:
-    """What a stage's documents read beside its case (workflow.md § 5), for each document its kind
-    is handed that reads more: a `read` document, the formulation's field and unit, the standard
-    form the stage gives, the role it is handed the run-status record under and the file's
-    provenance; an `observe` document, each observable of the part it brings with its function,
-    type and units, the values at the case's point of the definitions they take — the case's own,
-    never the check frame's — the study, the engine, the solve's folder, the file of the run's
-    record of what it shared, the part's script, its time limit and the file's provenance."""
-    attributes = {"study": study.address.name, "case": m.id, "engine": k.engine, "environment": environment}
-    extra: dict = {}
-    if "read" in kind.documents:
-        form_type = next(ty for ty in gives.values() if k.artifacts[ty].form is not None)
-        extra |= {"field": formulation.unknown.name, "unit": formulation.unknown.unit,
-                  "form": k.artifacts[form_type].form.model_dump(mode="json"),
-                  "status": next(r for r, i in takes.items() if i.type == k.stages.status),
-                  "attributes": {**attributes, "parser": k.definition.parser.path}}
-    if "observe" in kind.documents:
-        from femkit.jobs import layout
-        observables, taken = {}, set()
-        for name, o in part.data.observables.items():
-            one = units.unit(o.unit)
-            observables[name] = {"function": o.function, "type": o.type, "units": units.si(one.dimension),
-                                 "declared_unit": o.unit, "long_name": name.replace("_", " "),
-                                 "dims": {d: units.si(units.unit(u).dimension) for d, u in o.dims.items()},
-                                 "line": None}
-            taken |= set(o.takes.definitions)
-        defs = {name: float(m.definitions[name].value) if name in m.definitions else None for name in sorted(taken)}
-        solve = next(i.source for i in takes.values() if i.source.declared.sourced("outputs") == "form")
-        held = {h.name: h.data for h in c.opened.held_by(part.address).values()}
-        extra["observe"] = {"observables": observables, "defs": defs, "study": study.address.name, "engine": k.engine,
-                            "solve": f"{solve.kind}/{solve.id}", "shared": layout.read_once(ctx).name("shared"),
-                            "script": SCRIPT, "timeout": k.programs[ran(kind.program)].timeout,
-                            "attributes": {"schema": OBSERVED, **attributes, "part": str(part.address),
-                                           "script_sha256": persist.digest(held.get(SCRIPT, b""))}}
-    return extra
-
-
-#: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md § 2):
-#: written here, held on read by its model in the results domain.
-OBSERVED = 1
 
 
 def _through(start: Made, target: Made) -> list[Made]:
@@ -563,13 +520,6 @@ def _readers(opened: Opened, study: Part) -> list[Part]:
                     and study.address.name in getattr(part.data, kind.reads, ()):
                 out.append(part)
     return out
-
-
-def _forms(part: Part | None) -> list[str]:
-    """The standard forms the observables of a reading part take."""
-    if part is None:
-        return []
-    return list(dict.fromkeys(f for o in part.data.observables.values() for f in o.takes.forms))
 
 
 def observed(ctx: Context, derived: Derived, target: str | None) -> dict[str, state.Seen]:
@@ -640,7 +590,7 @@ def outputs(ctx: Context, derived: Derived, seen: Mapping[str, state.Seen]
                 except Refusal as exc:
                     said.setdefault((exc.code, exc.subject), door.finding_of(
                         derived.opened, exc, "warning",
-                        f"the outputs made in {env} are shown without the line that opens them: {exc}"))
+                        f"the outputs made in {env} are shown without the command that opens them: {exc}"))
                 else:
                     actions = [there(derived.opened, t, view.shell(" && ".join([*entry.lines, shlex.join(
                         render_arguments(a.opened.command, {"file": located(derived.opened, t, file)}))])))]
@@ -650,9 +600,9 @@ def outputs(ctx: Context, derived: Derived, seen: Mapping[str, state.Seen]
 
 # ------------------------------------------------------------------ the graph document
 
-def _boxes(derived: Derived) -> list[Box]:
-    """Each case a box around the stages it alone needs, and the stages several cases share in a
-    box of their own for each set of cases they serve (web.md § 7.6)."""
+def _boxes(derived: Derived, shown: Any) -> list[Box]:
+    """Each case a box of the stages it alone needs, and the stages several cases share in a box of
+    their own for each set of cases they serve, its tag ``shown``'s (web.md § 7.6)."""
     study = derived.study.address.name
     address = {case_id: door.case_file(derived.opened, study, case_id) for case_id, _ in derived.cases}
     serving: dict[str, list[str]] = {}
@@ -665,22 +615,20 @@ def _boxes(derived: Derived) -> list[Box]:
     for m, served in serving.items():
         if len(served) > 1:
             shared.setdefault(tuple(served), []).append(m)
-    return [*boxes, *(Box(address="+".join(served), label=f"shared by {text.count(len(served), 'case')}", kind=SHARED,
-                          members=members, serves=list(served)) for served, members in shared.items())]
+    return [*boxes, *(Box(address="+".join(served), label=render(shown.shared, {"cases": str(len(served))}),
+                          kind=SHARED, members=members, serves=list(served)) for served, members in shared.items())]
 
 
-def facts(s: Made) -> list[Fact]:
-    """What a person reads of a stage (web.md § 7.6): the environment it runs in, its engine where
-    its kind is keyed by one, and its calculation folder."""
-    return [Fact(label="environment", value=s.environment), *([Fact(label="engine", value=s.engine)] if s.engine
-                                                              else []),
-            Fact(label="folder", value=text.path(s.folder))]
+def facts(s: Made, shown: Any) -> list[Fact]:
+    """What a person reads of a stage (web.md § 7.6): the environment it runs in and its calculation
+    folder, each by the label ``shown`` — `stages.toml`'s — gives it; its engine is the node's own."""
+    return [Fact(label=shown.environment, value=s.environment), Fact(label=shown.folder, value=text.path(s.folder))]
 
 
 def graph(ctx: Context, derived: Derived, seen: Mapping[str, state.Seen],
           made: Mapping[tuple[str, str], Output]) -> Graph:
     """The workflow graph's document (web.md § 7.6; workflow.md § 3)."""
-    m = state.machine(ctx)
+    m, shown = state.machine(ctx), catalogue.stages(ctx).shown
     feeds: dict[tuple[str, str], list[str]] = {}
     wires = []
     for s in derived.stages.values():
@@ -702,5 +650,5 @@ def graph(ctx: Context, derived: Derived, seen: Mapping[str, state.Seen],
                                label=s.kind, state=now.state.value, shows=m.word(now.state),
                                ports=ports, made_from=s.made_from, engine=s.engine,
                                actions=[there(derived.opened, derived.target, a) for a in state.next_steps(ctx, now)],
-                               environment=s.environment, folder=str(s.folder), facts=facts(s)))
-    return Graph(nodes=nodes, wires=wires, boxes=_boxes(derived))
+                               facts=facts(s, shown)))
+    return Graph(nodes=nodes, wires=wires, boxes=_boxes(derived, shown))

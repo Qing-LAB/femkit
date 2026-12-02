@@ -1,6 +1,6 @@
-"""The layout, declared as data (projects.md § 4): `femkit/data/project/layout.toml` — or the
-test's own, by `FEMKIT_DEFINITIONS_DIR` — declares each part kind, each folder that holds no
-part, and the object types inside the parts. The door, the graph, the checks and the page read
+"""The layout, declared as data (projects.md § 4): `project/layout.toml` among the definitions an
+operation reads (`ctx.definitions`, definitions.md § 2.2) declares each part kind, each folder that
+holds no part, and the object types inside the parts. The door, the graph, the checks and the page read
 this one declaration; adding a part kind is an entry there and its schema, registered at start
 (projects.md § 6).
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import typing
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -27,7 +28,6 @@ from pydantic import BaseModel, Field, ValidationInfo, model_validator
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import Model, chapter_name, field_named, load_toml, parsed, refuse
-from femkit.definitions.catalogue import data_root
 from femkit.projects import addresses, schemas
 from femkit.projects.addresses import Address
 from femkit.projects.names import FILE, STEP
@@ -63,18 +63,14 @@ class PartKind(Model):
                                                      "with `GLOBAL/`")
     writer: Writer = Field(default="person", description="who writes its files")
     moves: Moves = Field(default="yes", description="whether it moves with the project, is regenerated, or stays local")
-    was: Literal["file"] | None = Field(default=None, description="for a `folder` kind whose parts were once each "
-                                        "one file, `<folder>/<name>.toml`: `file` — a file of that form is told that "
-                                        "the kind is now a folder, never left a stray",
-                                        json_schema_extra={"doc": "projects.md § 4"})
-    reads: str | None = Field(default=None, description="the field of its schema naming the parts of another kind "
-                                                       "it reads, by their names — an observables part's `studies`: "
-                                                       "the reading relation a stage kind's `per = reader` reads "
-                                                       "(workflow.md § 2.1)")
-    manual: str | None = Field(default=None, description="for a kind the person writes, the chapter of the user "
+    reads: str | None = Field(default=None, description="the field of its schema naming the parts of another kind it "
+                                                       "reads, by their names — an observables part's `studies`: the "
+                                                       "reading relation a stage kind's `per = reader` reads",
+                                                       json_schema_extra={"doc": "workflow.md § 2.1"})
+    manual: str | None = Field(default=None, description="for a kind you write, the chapter of the user "
                                                          "manual that explains it, by its file's name in "
-                                                         "`docs/manual/`, `6-materials.md`: the help of its keys ends "
-                                                         "with it (core.md § 2); none: its keys' help names none")
+                                                         "`docs/manual/`, `6-materials.md`: each of its files names it "
+                                                         "in its first comment; none: none named")
 
     @model_validator(mode="after")
     def _shape(self) -> "PartKind":
@@ -97,8 +93,6 @@ class PartKind(Model):
             raise ValueError(f"a file is fixed or optional, never both: {', '.join(both)}")
         if self.library and self.shape == "single":
             raise ValueError("the project file has no library")
-        if self.was is not None and self.shape != "folder":
-            raise ValueError("only a `folder` kind was once another shape: its parts' files of that shape are told so")
         return self
 
     @property
@@ -110,9 +104,10 @@ class PartKind(Model):
 #: with the steps its path is formed from: a stage's calculation folder, by its study, its kind and
 #: its ID (workflow.md § 4); a launch folder, by its study and its name (jobs.md § 1.2); a case's
 #: file, by its study and its ID (models.md § 5.3); a study's computed definitions' values, kept,
-#: by its study (models.md § 3). The layout declares each once.
+#: by its study (models.md § 3); in a demo, what one replacement moved aside, by its moment
+#: (projects.md § 7). The layout declares each once.
 FORMED = {"stage": ("study", "kind", "id"), "launch": ("study", "name"), "case": ("study", "id"),
-          "definitions": ("study",)}
+          "definitions": ("study",), "moment": ("moment",)}
 
 
 class Folder(Model):
@@ -120,11 +115,12 @@ class Folder(Model):
     results, `.femkit` — or the person's own, `custom`. Its files are never read as parts, and
     none is a stray finding."""
 
-    writer: Writer = Field(description="who writes it: femkit, a run, or the person")
+    writer: Writer = Field(description="who writes it: femkit, a run, or you")
     moves: Moves = Field(description="whether it moves with the project, is regenerated, or stays local")
     holds: dict[str, str] = Field(default_factory=dict, description="what the door forms inside it, each by what it "
                                   "is — a stage's calculation folder, `stage`; a launch folder, `launch`; a case's "
-                                  "file, `case`; a study's kept definitions, `definitions` — with its path from this "
+                                  "file, `case`; a study's kept definitions, `definitions`; in a demo, what one "
+                                  "replacement moved aside, `moment` — with its path from this "
                                   "folder, each step it is formed from a placeholder of its own: `{study}/{kind}/{id}`",
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
 
@@ -205,13 +201,24 @@ class Layout(Model):
                                     "the one it edits — a backup, a swap file, a lock — each a pattern, `*~`: such a "
                                     "file is no part and no stray, and a copy leaves it out")
     listed: str | None = Field(default=None, description="the part kind whose parts `project list` names beside each "
-                                                         "project, its studies (web.md § 8.6); none: no part is named")
+                                                         "project, its studies; none: no part is named",
+                                                         json_schema_extra={"doc": "web.md § 8.6"})
+    trash: str = Field(description="the projects root's folder a removed project is moved to, `.trash`: one step the "
+                                   "name rule cannot write, so it is never a project's name, and the root's search for "
+                                   "projects passes it by", json_schema_extra={"doc": "projects.md § 4"})
+    demos: str = Field(description="the projects root's folder that holds femkit's demos, `demos`: one step of the "
+                                   "name rule, where `project demos` alone places a project",
+                       json_schema_extra={"doc": "projects.md § 4"})
+    writers: dict[Writer, str] = Field(description="what a sentence says of each writer — who writes a file a copy "
+                                                   "leaves out", json_schema_extra={"doc": "projects.md § 4"})
 
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Layout":
         problems: list[tuple[tuple, str]] = []
         problems += [(("kinds", k), "a kind's name is one step of the name rule") for k in self.kinds
                      if not re.fullmatch(STEP, k)]
+        problems += [(("writers",), f"what is said of {w!r} is not given: every writer's is")
+                     for w in typing.get_args(Writer) if w not in self.writers]
         problems += [(("kinds", k), f"`{k}:` names what femkit makes, so no part kind is named {k!r} (they are: "
                                     f"{', '.join(addresses.MADE)})") for k in self.kinds if k in addresses.MADE]
         single = [k for k, v in self.kinds.items() if v.shape == "single"]
@@ -238,6 +245,12 @@ class Layout(Model):
                 problems.append(((*at, "table"), f"{o.table!r} is no table: bare keys joined by `.`"))
         problems += [(("editor_files",), f"{p!r} is no pattern of a file's name: not empty, and no `/`")
                      for p in self.editor_files if not p or "/" in p]
+        if "/" in self.trash or self.trash in ("", ".", "..") or re.fullmatch(STEP, self.trash):
+            problems.append((("trash",), f"{self.trash!r} is no folder the name rule keeps from a project: one step, "
+                                         "which no project's name can be — `.trash`"))
+        if not re.fullmatch(STEP, self.demos) or self.demos in self.libraries().values():
+            problems.append((("demos",), f"{self.demos!r} is no folder of the demos: one step of the name rule, no "
+                                         "library's"))
         if self.listed is not None and not (self.listed in self.kinds and self.kinds[self.listed].named):
             problems.append((("listed",), f"{self.listed!r} is no part kind whose parts are named"))
         problems += [(("sections",), f"{s!r} is declared twice: each section once, in its order")
@@ -302,6 +315,15 @@ class Layout(Model):
         """The folders holding no part that the person writes — where their own files go."""
         return [f for f, v in self.folders.items() if v.writer == "person"]
 
+    def made(self) -> frozenset[str]:
+        """The folders holding no part that femkit or a run writes — never the person's, never
+        counted as their change, taken by an archive only with its runs (projects.md §§ 4, 7)."""
+        return frozenset(f for f, v in self.folders.items() if v.writer != "person")
+
+    def local(self) -> frozenset[str]:
+        """The folders holding no part that stay local, never moving with the project: `.femkit`."""
+        return frozenset(f for f, v in self.folders.items() if v.moves == "local")
+
     def named(self) -> dict[str, bool]:
         """Each kind, and whether its parts are named — what an address is parsed against."""
         return {k: v.named for k, v in self.kinds.items()}
@@ -313,8 +335,8 @@ class Layout(Model):
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
         if not made and not isinstance(found, Address):
-            raise UsageError(f"{text!r} names what femkit makes; a part, a value in one or a part's file is asked for "
-                             "here", code="bad-address", subject=text)
+            raise UsageError(f"{text!r} names a stage, a job's folder or a job; name a part, a value in it, or a part's "
+                             "file", code="bad-address", subject=text)
         return found
 
     def fixed(self) -> dict[str, list[str]]:
@@ -322,34 +344,44 @@ class Layout(Model):
         kind's `brings`, and the file its program runs, are held to (definitions.md § 2.2)."""
         return {k: list(v.files) for k, v in self.kinds.items()}
 
+    def script(self, kind: str) -> str:
+        """The file of the person's Python a part of ``kind`` holds, by its fixed name — the one file
+        its row fixes beside its own (framework.md § 6): `observe.py` for an observables part, what
+        its check reads and the stage bringing it runs (projects.md § 4)."""
+        (held,) = self.kinds[kind].files
+        return held
+
     def libraries(self) -> dict[str, str]:
         """Each kind the projects root holds a global library of, and that library's folder at the
         root (projects.md §§ 1, 4)."""
         return {k: v.folder for k, v in self.kinds.items() if v.library}
 
 
-def file() -> Path:
-    return data_root() / "project" / "layout.toml"
+def file(root: Path) -> Path:
+    """`project/layout.toml` under ``root``, the folder of definitions read."""
+    return root / "project" / "layout.toml"
 
 
-def read() -> Layout:
-    """The layout by its own rules: what finding projects, `project new`'s names and `schema
-    check` read, before or whether any part schema is registered (projects.md § 4)."""
-    return load_toml(file(), Layout)
+def read(root: Path) -> Layout:
+    """The layout under ``root`` by its own rules: what finding projects, `project new`'s names
+    and `schema check` read, before or whether any part schema is registered (projects.md § 4)."""
+    return load_toml(file(root), Layout)
 
 
-def load() -> Layout:
-    """The layout bound to the part schemas registered at start (projects.md § 6): what opening a
-    project reads. A `DefinitionError` names each problem at its key path — a schema no package
-    registered among them."""
-    return load_toml(file(), Layout, {"schemas": frozenset(schemas.registered())})
+def load(root: Path) -> Layout:
+    """The layout under ``root`` bound to the part schemas registered at start (projects.md § 6):
+    what opening a project reads. A `DefinitionError` names each problem at its key path — a schema
+    no package registered among them."""
+    return load_toml(file(root), Layout, {"schemas": frozenset(schemas.registered())})
 
 
 def read_once(ctx: Context) -> Layout:
-    """The layout by its own rules (`read`), read once per invocation (api.md § 2.4)."""
-    return ctx.cached("project/layout", read)
+    """The layout by its own rules (`read`), under the context's definitions, read once per
+    invocation (api.md § 2.4)."""
+    return ctx.cached("project/layout", lambda: read(ctx.definitions))
 
 
 def load_once(ctx: Context) -> Layout:
-    """The layout bound to the registered part schemas (`load`), read once per invocation."""
-    return ctx.cached("project/layout bound", load)
+    """The layout bound to the registered part schemas (`load`), under the context's definitions,
+    read once per invocation."""
+    return ctx.cached("project/layout bound", lambda: load(ctx.definitions))

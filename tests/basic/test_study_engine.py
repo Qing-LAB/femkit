@@ -1,8 +1,7 @@
 """A study is the problem's design and names no engine; its observables come after it (ADR 0025;
-models.md §§ 2, 5.1, 5.2, 11; projects.md § 4): a file writing `engine` told the engine is chosen
-when the study is solved; the engines that can solve a study shown as a fact, and alone offered as
-the engine its prep asks for; each part kind's second shape, an earlier one told what changed; a
-mesh recipe writing `mesher` told each engine meshes it its own way;
+models.md §§ 2, 5.1, 5.2, 11; projects.md § 4): a file writing `engine` not loading; the engines
+that can solve a study shown as a fact, and alone offered as the engine its prep asks for; a part's
+file stating another shape not loading; a mesh recipe writing `mesher` not loading;
 the observables part — a folder, its file and its script read without running it, ranked after
 the studies it reads, the wire from each study to it; and an error in it holding back nothing a
 study makes. On copies of the templates."""
@@ -12,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from femkit.core.errors import Refused
+from femkit.models.study import Study
 from tests import kit
 from tests.kit import laplace, slab  # noqa: F401 -- fixtures
 
@@ -37,16 +37,13 @@ def state(result, part: str) -> str:
 
 # ------------------------------------------------------------------ a study names no engine
 
-def test_a_study_writing_engine_is_told_the_engine_is_chosen_when_it_is_solved(laplace):
-    """Fails if a study's file that writes `engine` loads, or is not one finding at `engine` saying
-    that the engine is chosen when the study is solved, with the command that chooses it (models.md
-    § 5.1: "A study's file that writes `engine` does not load: its finding, at `engine`, says that
-    the engine is chosen when the study is solved, and the command that chooses it"; ADR 0025
-    decision 1)."""
+def test_a_study_writing_engine_does_not_load_its_finding_at_the_key(laplace):
+    """Fails if a study's file that writes `engine` loads, or is not one finding at `engine`, the
+    finding of any unknown key (models.md § 5.1: "A study's file that writes `engine` does not load:
+    an unknown key, at it"; ADR 0025 decision 1)."""
     kit.rewrite(laplace / STUDY, 'component = "square"', 'component = "square"\nengine = "elmer"')
     (found,) = at(checked(), "unloadable", STUDY, "engine")
-    assert "chosen when the study is solved" in found.message
-    assert "femkit study prep STUDY --engine ENGINE" in found.message
+    assert "`engine` is no key here" in found.message
     assert kit.opened(laplace).parts["study:potential_distribution"].data is None
 
 
@@ -94,45 +91,31 @@ def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(l
     assert offered() == [["elmer"]] * 3
 
 
-# ------------------------------------------------------------------ the second shapes
+# ------------------------------------------------------------------ the shapes
 
-@pytest.mark.parametrize("file, what", [
-    (STUDY, "environments"),
-    ("mesh/uniform.toml", "mesher"),
-    (f"{PART}/observables.toml", "observe.py"),
-])
-def test_a_file_of_an_earlier_shape_is_told_what_changed(laplace, file, what):
-    """Fails if a study's, a recipe's or an observables part's file stating its first shape,
-    `schema = 1`, is not one finding at `schema` naming the shape it states, the one femkit reads,
-    and what changed between them (models.md § 2)."""
+@pytest.mark.parametrize("file", [STUDY, "mesh/uniform.toml", f"{PART}/observables.toml"])
+def test_a_part_file_stating_another_shape_is_one_finding_at_schema_naming_the_one_femkit_reads(laplace, file):
+    """Fails if a study's, a recipe's or an observables part's file stating another shape than its
+    kind's, `schema = 1`, loads, or is not one finding at `schema`, the finding of any value outside
+    its closed list, naming the shape femkit reads (models.md § 2: "A file stating another number
+    does not load: it is the finding every file that does not match its schema gets, at `schema`,
+    naming the number femkit reads")."""
     kit.rewrite(laplace / file, "schema = 2", "schema = 1")
     (found,) = at(checked(), "unloadable", file, "schema")
-    assert "shape 1" in found.message and "schema = 2" in found.message and what in found.message
+    assert "it should be `2`" in found.message
 
 
-def test_a_recipe_writing_mesher_is_told_each_engine_meshes_it_its_own_way(laplace):
-    """Fails if a recipe's file that writes `mesher` loads, or is not one finding at `mesher` saying
-    that a recipe names no mesher — each engine meshes it its own way when the study is solved —
-    with the command that chooses the engine (geometry.md § 6: "a mesh recipe ... naming no
-    mesher"; models.md § 2; ADR 0027)."""
+def test_a_recipe_writing_mesher_does_not_load_its_finding_at_the_key(laplace):
+    """Fails if a recipe's file that writes `mesher` loads, or is not one finding at `mesher`, the
+    finding of any unknown key (geometry.md § 6: "A file that writes `mesher` does not load: an
+    unknown key, at it"; ADR 0027)."""
     kit.rewrite(laplace / "mesh/uniform.toml", "schema = 2\n", 'schema = 2\nmesher = "gmsh"\n')
     (found,) = at(checked(), "unloadable", "mesh/uniform.toml", "mesher")
-    assert "names no mesher" in found.message and "--engine ENGINE" in found.message
+    assert "`mesher` is no key here" in found.message
     assert kit.opened(laplace).parts["mesh:uniform"].data is None
 
 
 # ------------------------------------------------------------------ the observables part
-
-def test_an_observables_part_of_its_first_shape_is_told_it_is_now_a_folder(laplace):
-    """Fails if a file of the observables part's first shape, `observables/<o>.toml`, is left a stray
-    or read, rather than told, as an error, that the part is now a folder holding `observables.toml`
-    and `observe.py` (projects.md § 4)."""
-    (laplace / "observables" / "old.toml").write_text("schema = 1\n")
-    result = checked()
-    (found,) = at(result, "now-a-folder", "observables/old.toml")
-    assert found.severity == "error" and "observables/old/" in found.message and "observe.py" in found.message
-    assert not at(result, "stray", "observables/old.toml")
-
 
 OBSERVABLES, SCRIPT = f"{PART}/observables.toml", f"{PART}/observe.py"
 

@@ -12,11 +12,11 @@
 
 [states]
 unreadable = "its launch record, launched.json, does not read"
-finished = "ended.json with status 0, and its check passed or no check stated"
-failed = "it ended with another status, its check did not hold, or its job is over with no exit recorded"
-running = "started, and nothing says it is over"
+finished = "it ended with status 0 and passed its check, if it has one"
+failed = "it ended with an error, failed its check, or stopped without an exit status"
+running = "it has started and not ended"
 queued = "launched, not started"
-pending = "otherwise: opened, never launched"
+pending = "set up, never launched"
 
 [[rules]]
 state = "unreadable"
@@ -67,7 +67,7 @@ pending = "needs update"
 # finished or failed one, a new run, as asked. Cancelling is a job's, not a run's (§ 5.4). A
 # request names the run's calculation folder, `{dir}`.
 [actions.pending]
-launch = { describe = "fill it again, and launch it", operation = "job.launch", request = { dir = "{dir}" } }
+launch = { describe = "fill it again and launch it", operation = "job.launch", request = { dir = "{dir}" } }
 
 [actions.queued]
 

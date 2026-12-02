@@ -32,6 +32,7 @@ from femkit.core.schema import Model
 from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.models import cases
+from femkit.models.observables import OBSERVED
 from femkit.results.requests import RESULT_SHOW, ShowRequest
 from femkit.workflow import graph, operations as workflow, state
 from femkit.workflow.requests import STUDY_FLOW
@@ -41,7 +42,7 @@ class ObservedAttributes(Model):
     """What a case's observables' file says of itself (models.md §§ 3, 10.1): its shape and its
     provenance."""
 
-    schema_: Literal[graph.OBSERVED] = Field(alias="schema", description="the shape of the file",
+    schema_: Literal[OBSERVED] = Field(alias="schema", description="the shape of the file",
                                              json_schema_extra={"doc": "models.md § 2"})
     study: str = Field(description="the study")
     case: str = Field(description="the case, by its ID")
@@ -75,12 +76,11 @@ class ResultRow(Model):
     case: str = Field(description="the case, by its ID", json_schema_extra={"doc": "models.md § 5.3"})
     point: str = Field(default="", description="its axis values")
     observable: str = Field(default="", description="the observable, by its name")
-    value: str = Field(default="", description="its value, in the study's display units: a complex one its real and "
-                                               "imaginary parts in the one unit; an array, the dimensions it lies over",
+    value: str = Field(default="", description="its value, in the study's display units; for an array, the dimensions "
+                                               "it lies over",
                        json_schema_extra={"doc": "models.md § 11.1"})
-    fidelity: str = Field(default="", description="how faithful its solve is: `not matched` until the match is "
-                                                  "built", json_schema_extra={"doc": "models.md § 10.1"})
-    converged: str = Field(default="", description="whether its solve's solver converged, as the engine says",
+    fidelity: str = Field(default="", description="how faithful its solve is: `not matched` for now", json_schema_extra={"doc": "models.md § 10.1"})
+    converged: str = Field(default="", description="whether its solve converged, as the engine says",
                            json_schema_extra={"doc": "models.md § 9.1"})
     state: str = Field(default="", description="for a case with no result yet, its observe stage's state")
 
@@ -95,24 +95,23 @@ class ResultArray(Model):
 
     case: str = Field(description="the case, by its ID")
     observable: str = Field(description="the observable, by its name")
-    units: dict[str, str] = Field(description="each dimension it lies over, in order, with its coordinate's unit")
-    points: list[dict[str, str]] = Field(default_factory=list, description="each point: each dimension's coordinate "
-                                         "in its unit, and its value, `value` — every point, never a sample")
+    units: dict[str, str] = Field(description="each dimension it lies over, with its coordinate's unit")
+    points: list[dict[str, str]] = Field(default_factory=list, description="every point: its coordinates and its "
+                                         "`value`")
 
 
 class ResultShow(Result):
-    project: str = Field(description="the project, by its path from the projects root")
+    project: str = Field(description="the project, by its path under the projects root")
     study: str = Field(description="the study, by its name")
-    engine: str = Field(description="the engine whose solves' results are shown")
-    case: str | None = Field(default=None, description="the case shown alone, as it was named: its ID or a prefix of "
-                                                       "it; none: every case",
+    engine: str = Field(description="the engine whose results are shown")
+    case: str | None = Field(default=None, description="the case shown alone, as you named it; none: every case",
                              json_schema_extra={"doc": "models.md § 11.1"})
     rows: list[ResultRow] = Field(default_factory=list, description="each observable of each case, or why a case has "
                                                                     "none yet")
-    arrays: list[ResultArray] = Field(default_factory=list, description="for one case, each array-valued observable "
-                                      "whole, a table of its own", json_schema_extra={"doc": "models.md § 11.1"})
-    next: list[view.Action] = Field(default_factory=list, description="what to do next: each case holding an array, "
-                                    "shown alone; the study's stages")
+    arrays: list[ResultArray] = Field(default_factory=list, description="for one case, each array observable whole, "
+                                      "in a table of its own", json_schema_extra={"doc": "models.md § 11.1"})
+    next: list[view.Action] = Field(default_factory=list, description="the next steps: each case with an array, shown "
+                                    "alone; the study's stages")
 
     @property
     def report(self) -> view.Report:
@@ -133,8 +132,8 @@ class ResultShow(Result):
         for a in self.arrays:
             blocks.append(view.Text(text=f"{a.observable} of {cases.short(a.case)}, over {', '.join(a.units)}"))
             blocks.append(view.Table.over(
-                [*(view.Column(key=d, label=d, help=view.Help.of(f"its coordinate along {d}, in {unit}",
-                                                                  "models.md § 11.1")) for d, unit in a.units.items()),
+                [*(view.Column(key=d, label=d, help=view.Help.of(f"its coordinate along {d}, in {unit}"))
+                   for d, unit in a.units.items()),
                  view.column(ResultPoint, "value")], a.points))
         if waiting:
             blocks.append(view.Table.of(ResultRow, [{"case": cases.short(r.case), "point": r.point, "state": r.state}
@@ -161,7 +160,7 @@ def _by_case(rows: list[ResultRow]) -> view.Table:
         row[OBSERVABLE + r.observable] = r.value
     columns = [view.column(ResultRow, "case"), view.column(ResultRow, "point"),
                *(view.Column(key=OBSERVABLE + n, label=n, help=view.Help.of(
-                   f"the observable {n}, in the study's display units", "models.md § 11.1")) for n in names),
+                   f"the observable {n}, in the study's display units")) for n in names),
                view.column(ResultRow, "fidelity"), view.column(ResultRow, "converged")]
     return view.Table.over(columns, held.values())
 
@@ -207,10 +206,9 @@ def _length(values: Any, depth: int) -> int:
 
 @operation(RESULT_SHOW, result=ResultShow)
 def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
-    """Show a study's observables in the engine --engine names: every case's, or one case's — each
-    value in the study's display units, its fidelity and whether its solve converged, an array
-    whole for one case; a case with no result yet named with its observe stage's state. Changes
-    nothing but what reading a run writes once: that its job is over."""
+    """Show a study's observables in one engine. Every case's, or one's with its arrays whole, in
+    the study's display units, with whether it converged; a case with no result yet shows its
+    state. Changes nothing but the record of an ended job."""
     opened, c, part, made, t, _ = workflow.flowed(req, ctx, RESULT_SHOW)
     derived = graph.derive(ctx, opened, c, part, made, t, req.engine)
     seen = graph.observed(ctx, derived, req.target)
@@ -225,7 +223,7 @@ def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
     alone: dict[str, view.Action] = {}
     display = part.data.display
     for m in chosen:
-        point = cases.at_point(m.point) or "the one point"
+        point = cases.at_point(m.point)
         observes = [s for s in derived.stages.values() if s.case_id == m.id and s.part is not None
                     and s.part.address.kind in reading]
         for s in observes:

@@ -17,7 +17,7 @@ from werkzeug.serving import BaseWSGIServer, WSGIRequestHandler
 from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen, event_line
 from femkit.web.app import STREAMS
 
-THREADS = 16          # above the app's cap on event streams, checked when the server starts
+THREADS = 16          # the server's threads: above the app's cap on event streams, checked when it starts
 READ_TIMEOUT = 15.0   # seconds a connection may take to send a request, and stay idle
 
 
@@ -49,10 +49,10 @@ class _Handler(WSGIRequestHandler):
         pass  # werkzeug's own lines would carry the full request line
 
     def handle_one_request(self) -> None:
-        """A request's line and headers must all arrive within READ_TIMEOUT, not each read:
-        a client sending one byte at a time would otherwise hold a thread for ever."""
+        """A request's line and headers must all arrive within the server's read limit, not each
+        read: a client sending one byte at a time would otherwise hold a thread for ever."""
         self._began = time.monotonic()
-        self._deadline = threading.Timer(READ_TIMEOUT, self._expire)
+        self._deadline = threading.Timer(self.server.read_timeout, self._expire)
         self._deadline.daemon = True
         self._deadline.start()
         try:
@@ -75,12 +75,16 @@ class _Handler(WSGIRequestHandler):
 class BoundedServer(BaseWSGIServer):
     multithread = True  # HTTP/1.1, as werkzeug enables for a threaded server
 
-    def __init__(self, listen: Listen, app, fd: int) -> None:
-        if STREAMS >= THREADS:  # each open stream holds a thread: requests would find none free (web.md § 5)
-            raise RuntimeError(f"the cap on event streams, {STREAMS}, is not below the {THREADS} threads "
+    def __init__(self, listen: Listen, app, fd: int, *, threads: int, read_timeout: float) -> None:
+        """The server on ``fd``, its configuration ``threads`` serving requests and ``read_timeout``,
+        the seconds a connection may take to send a request and stay idle (web.md §§ 4, 5) — each
+        handed by its caller, the server's child handing `THREADS` and `READ_TIMEOUT` (testing.md
+        § 2.1)."""
+        if STREAMS >= threads:  # each open stream holds a thread: requests would find none free (web.md § 5)
+            raise RuntimeError(f"the cap on event streams, {STREAMS}, is not below the {threads} threads "
                                "that serve requests")
-        self.listen_on = listen
-        self.pool = ThreadPoolExecutor(max_workers=THREADS, thread_name_prefix="request")
+        self.listen_on, self.read_timeout = listen, read_timeout
+        self.pool = ThreadPoolExecutor(max_workers=threads, thread_name_prefix="request")
         host = f"unix://{listen.socket}" if listen.socket else LOOPBACK
         super().__init__(host, listen.port or 0, app, handler=_Handler, fd=fd)
 
@@ -95,7 +99,7 @@ class BoundedServer(BaseWSGIServer):
         return True
 
     def process_request(self, request, client_address) -> None:
-        request.settimeout(READ_TIMEOUT)
+        request.settimeout(self.read_timeout)
         self.pool.submit(self._serve, request, client_address)
 
     def _serve(self, request, client_address) -> None:

@@ -29,7 +29,7 @@ from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, load_toml
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
-from femkit.engines.stages.documents import CHECKED, OUTPUTS
+from femkit.engines.stages.documents import CHECKED, OUTPUTS, SHARED
 from femkit.engines.stages.monitor import CLOSED
 from femkit.jobs import layout, record
 from femkit.jobs.request import JobRequest, context, wall_seconds
@@ -62,11 +62,10 @@ class Job(Model):
 class Launched(Model):
     """`launched.json`, written by `job launch` once the start succeeded."""
 
-    time: str = Field(description="when it went")
-    identity: str = Field(description="the identity of the machine it was launched from")
-    job: Job = Field(description="the job it rides: the run script's process, or its walk's")
-    wall: str | None = Field(default=None, description="the wall a queue job was sent with (plan § 4, M4); a run "
-                                                       "here is sent with none")
+    time: str = Field(description="when it was launched")
+    identity: str = Field(description="the machine it was launched from")
+    job: Job = Field(description="the job it runs in: its run script's process, or its job's")
+    wall: str | None = Field(default=None, description="the wall time a queued job was sent with; none for a run here")
 
 
 class Started(Model):
@@ -343,17 +342,16 @@ def observe(ctx: Context, run: Path) -> Seen:
 
 
 def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
-    """What a person reads beside a run's state (jobs.md § 5.2): for `finished`, each warning its
-    check recorded beside it — a solve that did not converge, `not-converged` (§ 2); for `failed`,
-    the evidence that says so — how it ended, its verdict, the job's word, the monitor's closing
-    record — with *never started* or *cancelled* where its records say so."""
+    """What a person reads beside a run's state (jobs.md § 5.2): for `pending` and `queued`, the
+    state's own sentence in its table; for `finished`, each warning its check recorded beside it — a
+    solve that did not converge, `not-converged` (§ 2); for `failed`, the evidence that says so — how
+    it ended, its verdict, the job's word, the monitor's closing record — with *never started* or
+    *cancelled* where its records say so."""
     out: list[str] = []
     if state is m.states.unreadable:
         out.append(f"{f.files.name('launched')} {f['launched'].problem}")
-    elif state is m.states.pending:
-        out.append("opened, never launched")
-    elif state is m.states.queued:
-        out.append("launched, not started yet")
+    elif state in (m.states.pending, m.states.queued):
+        out.append(next(r.describe for r in m.rules if r.state is state))
     elif state is m.states.running:
         out.append(_running(f))
     elif state is m.states.finished:
@@ -393,17 +391,17 @@ def _failed(f: RunFacts) -> list[str]:
         out.append("its check stopped before its verdict")
     if out:
         return out
-    cancelled = f["cancel"].there
+    cancelled, early = f["cancel"].there, f.files.stop("before-end", ())   # the run script's own words (§ 4)
     if f["gone"].there:
         gone = f["gone"].value
         if not f["started"].there:
             out.append("never started" + (f": {gone.found}" if gone else ""))
         else:
-            out.append("stopped before its end" + (f": {gone.found}" if gone else ""))
+            out.append(early + (f": {gone.found}" if gone else ""))
     elif f.closed:
-        out.append("stopped before its end: no exit recorded")
+        out.append(f"{early}: no exit recorded")
     else:
-        out.append("stopped before its end: nothing was written for longer than its time limit")
+        out.append(f"{early}: nothing was written for longer than its time limit")
     if cancelled:
         out.append("cancelled")
     return out
@@ -413,6 +411,13 @@ def newest(ctx: Context, folder: Path) -> Seen | None:
     """The folder's newest run, observed; None when it has none."""
     found = runs(ctx, folder)
     return observe(ctx, found[-1]) if found else None
+
+
+def shared(ctx: Context, run: Path) -> persist.Read:
+    """A run's record of what it shared, `shared.json` — each share, the run it was read in and how
+    that run was found — read by its one model through the run door (jobs.md § 5.1): there or not,
+    and why it does not read."""
+    return persist.read_record(run / layout.read_once(ctx).record(SHARED), model(SHARED))
 
 
 def output(run: Path, name: str) -> Path:

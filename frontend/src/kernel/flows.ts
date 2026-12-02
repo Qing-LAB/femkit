@@ -3,8 +3,8 @@
 // redraws, or removes, the press. Drawn once, by the shell — in a dialog, or docked beside the
 // workspaces, so a plan's marks are seen on every diagram while it is shown (a save's impact, § 2.4).
 
-import { useSyncExternalStore } from "react";
 import type { Act, Given } from "./action";
+import { store } from "./store";
 
 /** An action open: the values its holder gave it, whether it is docked, and what its holder is told
  *  of how it ended. */
@@ -16,23 +16,19 @@ export interface Opened {
   done?: (ok: boolean) => void;
 }
 
-let opened: Opened[] = [];
+const opened = store<Opened[]>([]);
 let next = 1;
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((l) => l());
 
 /** Open ``act`` in a dialog of its own, or docked. */
 export function open(act: Act, how: Omit<Opened, "id" | "act"> = {}): void {
-  opened = [...opened, { id: next++, act, ...how }];
-  changed();
+  opened.set([...opened.get(), { id: next++, act, ...how }]);
 }
 
 /** The dialog ``id`` closed by the person. */
 export function close(id: number): void {
-  opened = opened.filter((o) => o.id !== id);
-  changed();
+  opened.set(opened.get().filter((o) => o.id !== id));
 }
 
 export function useOpened(): Opened[] {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => opened);
+  return opened.use();
 }

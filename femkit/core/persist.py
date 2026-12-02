@@ -3,25 +3,30 @@
 from __future__ import annotations
 
 import copy
+import errno
 import json
 import hashlib
 import os
 import re
 import shutil
 import stat
+import struct
 import tarfile
 import tempfile
 import threading
+import time
 import tomllib
+import zlib
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path, PurePosixPath
-from typing import IO, Any, Callable, Iterable, Mapping
+from typing import IO, Any, Callable, Iterable, Iterator, Mapping
 
 import tomlkit
 
-from femkit.core.errors import UsageError
+from femkit.core.errors import PlanStale, Refused, UsageError
+from femkit.core.paths import nearest_existing
 
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
@@ -37,10 +42,14 @@ def _umask() -> int:
 
 
 def _atomic(path: Path, fill: Callable[[IO], object], *, binary: bool = False, private: bool = False,
-            accept: Callable[[Path], bool] | None = None) -> bool:
+            accept: Callable[[Path], bool] | None = None, replace: bool = True) -> bool:
     """``fill`` writes a file beside ``path``, which takes its place only when ``accept`` takes it:
-    a reader sees the old file or the new one, never a part. False, nothing changed, when refused."""
+    a reader sees the old file or the new one, never a part. False, nothing changed, when refused.
+    ``replace``: over what is there; without it, never over anything there — a `FileExistsError`,
+    before a byte is written and again before it takes the place."""
     path = Path(path)
+    if not replace and (path.exists() or path.is_symlink()):
+        raise FileExistsError(f"{path} is there already")
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)  # 0600 as made
     try:
@@ -53,6 +62,8 @@ def _atomic(path: Path, fill: Callable[[IO], object], *, binary: bool = False, p
         if accept is not None and not accept(Path(tmp)):
             Path(tmp).unlink(missing_ok=True)
             return False
+        if not replace and (path.exists() or path.is_symlink()):
+            raise FileExistsError(f"{path} is there already")
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -67,10 +78,21 @@ def atomic_write_text(path: Path, text: str, *, private: bool = False) -> Path:
     return Path(path)
 
 
-def write_stream(path: Path, source: IO[bytes], accept: Callable[[Path], bool] | None = None) -> bool:
-    """``source`` read to its end into ``path``, whole or not at all: it takes ``path``'s place only
-    when ``accept`` takes the written file — a download whose digest matches; False otherwise."""
-    return _atomic(path, lambda fh: shutil.copyfileobj(source, fh, length=1 << 20), binary=True, accept=accept)
+def write_stream(path: Path, source: IO[bytes] | Iterable[bytes], accept: Callable[[Path], bool] | None = None, *,
+                 replace: bool = True) -> bool:
+    """``source`` — a file object, or blocks of bytes — read to its end into ``path``, whole or not
+    at all: it takes ``path``'s place only when ``accept`` takes the written file — an upload whose
+    digest matches; False otherwise. ``replace``: over a file there; without it, never over
+    anything there, a `FileExistsError` (core.md § 4)."""
+
+    def fill(fh: IO) -> None:
+        if hasattr(source, "read"):
+            shutil.copyfileobj(source, fh, length=1 << 20)
+            return
+        for block in source:
+            fh.write(block)
+
+    return _atomic(path, fill, binary=True, accept=accept, replace=replace)
 
 
 def copy_file(source: Path, path: Path) -> Path:
@@ -145,20 +167,34 @@ def _inside(folder: Path, rel: str) -> Path:
     return Path(folder).joinpath(*steps)
 
 
-def copy_tree(source: Path, path: Path, only: Iterable[str] | None = None) -> Path:
+def copy_tree(source: Path, path: Path, only: Iterable[str] | None = None, *,
+              beside: Mapping[str, bytes] | None = None, into: bool = False) -> Path:
     """A copy of the folder ``source`` at ``path``, which is not there yet: copied beside it and
     renamed in, whole — an interrupted copy leaves nothing at ``path`` (core.md § 4). ``only``:
-    just these files, each by its POSIX path from ``source``, in the folders that hold them."""
+    just these files, each by its POSIX path from ``source``, in the folders that hold them;
+    ``beside``: files written with them, each by its POSIX path with its bytes — a demo's record.
+    ``into``: the files ``only`` names copied into ``path``, a folder there already, each written
+    over what is there, whole, as `copy_file` writes it. The one copy of a template's files:
+    `project new`'s, a demo placed and replaced (projects.md § 7)."""
+    if into:
+        for rel in only or ():
+            copy_file(_inside(source, rel), _inside(path, rel))
+        for rel, data in (beside or {}).items():
+            _atomic(_inside(path, rel), lambda fh, data=data: fh.write(data), binary=True)
+        return Path(path)
 
     def fill(fresh: Path) -> None:
         if only is None:
             shutil.copytree(source, fresh)
-            return
-        fresh.mkdir()
-        for rel in only:
-            _inside(source, rel)
+        else:
+            fresh.mkdir()
+            for rel in only:
+                _inside(source, rel)
+                _inside(fresh, rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(_inside(source, rel), _inside(fresh, rel))
+        for rel, data in (beside or {}).items():
             _inside(fresh, rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(_inside(source, rel), _inside(fresh, rel))
+            _inside(fresh, rel).write_bytes(data)
 
     return _new_folder(path, fill)
 
@@ -177,15 +213,151 @@ def write_folder(path: Path, files: Mapping[str, bytes]) -> Path:
     return _new_folder(path, fill)
 
 
-def move(source: Path, path: Path) -> Path:
-    """The file ``source`` renamed to ``path``, replacing what is there: one rename, so a reader
-    finds the file whole at one place or the other, and its bytes are never read or written
-    again. Across file systems a rename is impossible, and the error says so: copying instead
-    would be a second, non-atomic way to write (core.md § 4)."""
+def move(source: Path, path: Path, *, replace: bool = True) -> Path:
+    """The file or folder ``source`` renamed to ``path``: one rename on one file system, so a reader
+    finds it whole at one place or the other, and its bytes are never read or written again — never
+    a copy, which would be a second, non-atomic way to write (core.md § 4). ``replace``: over what
+    is there, a file; without it, never over anything there — a project renamed, moved to the
+    trash or restored (projects.md § 7), each under its names' locks — a `FileExistsError` where
+    something is. Across file systems a rename is impossible: refused, `Refused` · `cross-device`,
+    naming both, which a plan finds first (`one_rename`)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(source, path)
+    if not replace and (path.exists() or path.is_symlink()):
+        raise FileExistsError(f"{path} is there already")
+    try:
+        (os.replace if replace else os.rename)(source, path)
+    except OSError as exc:
+        if exc.errno == errno.EXDEV:
+            raise _cross_device(Path(source), path) from None
+        raise
     return path
+
+
+def _cross_device(source: Path, path: Path) -> Refused:
+    return Refused(f"{source} and {path} are on different file systems; femkit moves only within one",
+                   code="cross-device", subject=f"{source} -> {path}")
+
+
+def one_rename(source: Path, path: Path) -> None:
+    """Whether moving ``source`` to ``path`` is one rename — both on one file system, as the
+    nearest folder that holds ``path`` is — refused, `Refused` · `cross-device`, naming both,
+    where it is not: what a plan of a move finds before it is applied (projects.md § 7)."""
+    there = nearest_existing(Path(path).parent)
+    if there is not None and os.lstat(source).st_dev != os.stat(there).st_dev:
+        raise _cross_device(Path(source), Path(path))
+
+
+def read_stream(path: Path, block: int = 1 << 20) -> Iterator[bytes]:
+    """A file's bytes in blocks, never whole — a download may be larger than memory — opened
+    without following a link: a link at ``path`` is an `OSError` (core.md § 4)."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "rb") as fh:
+        while chunk := fh.read(block):
+            yield chunk
+
+
+@dataclass(frozen=True)
+class ZipEntry:
+    """One entry of a zip `zip_stream` makes: its POSIX path in the zip; and its source, a file by
+    its path, with its size as measured — or a link's target, stored as a link."""
+
+    name: str
+    source: Path | None = None
+    size: int = 0
+    link: str | None = None
+
+    @property
+    def length(self) -> int:
+        """The bytes it stores: its file's, as measured, or its link's target's."""
+        return len(self.link.encode("utf-8")) if self.link is not None else self.size
+
+
+# A zip as `zip_stream` makes it (core.md § 4): every entry stored and ZIP64 whatever its size — a local
+# header with its ZIP64 extra, the bytes as read, a ZIP64 data descriptor with the CRC computed on the
+# way, then the central directory, each record with its ZIP64 extra, and the ZIP64 end records — so
+# every byte that is not a file's own is fixed by the names and the sizes (APPNOTE 4.3, 4.5.3).
+_ZIP_VERSION = 45                                   # ZIP64 (APPNOTE 4.4.3)
+_ZIP_MADE_BY = (3 << 8) | _ZIP_VERSION              # on Unix: an entry's mode, a link's among them, is read
+_ZIP_FLAGS = 0x0808                                 # names in UTF-8; a data descriptor after each entry
+_ZIP_LOCAL, _ZIP_DESCRIPTOR, _ZIP_CENTRAL = 30 + 20, 24, 46 + 28
+_ZIP_END = 56 + 20 + 22                             # the ZIP64 end record, its locator, the end record
+_ZIP_FILE, _ZIP_LINK = (stat.S_IFREG | 0o644) << 16, (stat.S_IFLNK | 0o777) << 16
+
+
+def zip_size(entries: Iterable[ZipEntry]) -> int:
+    """The exact length of the zip `zip_stream` makes of ``entries``, from their names and sizes
+    alone — known before a byte is read (core.md § 4): what a plan shows, and a download's
+    `Content-Length`."""
+    return _ZIP_END + sum(_ZIP_LOCAL + _ZIP_DESCRIPTOR + _ZIP_CENTRAL + 2 * len(e.name.encode("utf-8")) + e.length
+                          for e in entries)
+
+
+def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | None = None) -> Iterator[bytes]:
+    """The zip of ``entries``, made as their files are read and written nowhere (core.md § 4): each
+    entry stored, not compressed, so its length is `zip_size` exactly; a file read in blocks without
+    following a link, and a link stored as one. A file shorter when it is read than when it was
+    measured ends it there, short of its length — `PlanStale` · `changed-since`, naming it: a
+    download reads as failed and a file written from it is not written, never a short zip taken for
+    whole. A file longer is sent cut at its measured size, so the length stays exact, and handed to
+    ``cut`` with that size."""
+    central: list[bytes] = []
+    offset = 0
+    for entry in entries:
+        name = entry.name.encode("utf-8")
+        when = _dos_time(entry)
+        size = entry.length
+        yield (struct.pack("<IHHHHHIIIHH", 0x04034B50, _ZIP_VERSION, _ZIP_FLAGS, 0, *when, 0, 0xFFFFFFFF,
+                           0xFFFFFFFF, len(name), 20)
+               + name + struct.pack("<HHQQ", 0x0001, 16, size, size))
+        crc = 0
+        if entry.link is not None:
+            data = entry.link.encode("utf-8")
+            crc = zlib.crc32(data)
+            yield data
+        else:
+            sent, more = 0, False
+            blocks = read_stream(entry.source)
+            try:
+                while sent < entry.size and (block := next(blocks, b"")):
+                    kept = block[:entry.size - sent]
+                    more = len(kept) < len(block)
+                    crc = zlib.crc32(kept, crc)
+                    sent += len(kept)
+                    yield kept
+                if sent != entry.size:
+                    raise _changed(entry)
+                more = more or bool(next(blocks, b""))           # more there than measured: sent cut
+            finally:
+                blocks.close()
+            if more and cut is not None:
+                cut(entry.source, entry.size)
+        yield struct.pack("<IIQQ", 0x08074B50, crc, size, size)
+        central.append(struct.pack("<IHHHHHHIIIHHHHHII", 0x02014B50, _ZIP_MADE_BY, _ZIP_VERSION, _ZIP_FLAGS, 0,
+                                   *when, crc, 0xFFFFFFFF, 0xFFFFFFFF, len(name), 28, 0, 0, 0,
+                                   _ZIP_LINK if entry.link is not None else _ZIP_FILE, 0xFFFFFFFF)
+                       + name + struct.pack("<HHQQQ", 0x0001, 24, size, size, offset))
+        offset += _ZIP_LOCAL + len(name) + size + _ZIP_DESCRIPTOR
+    directory = b"".join(central)
+    yield directory
+    n = len(central)
+    yield struct.pack("<IQHHIIQQQQ", 0x06064B50, 44, _ZIP_MADE_BY, _ZIP_VERSION, 0, 0, n, n, len(directory), offset)
+    yield struct.pack("<IIQI", 0x07064B50, 0, offset + len(directory), 1)
+    yield struct.pack("<IHHHHIIH", 0x06054B50, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+
+
+def _changed(entry: ZipEntry) -> PlanStale:
+    """A file of a zip that is shorter when it is read than when it was measured."""
+    return PlanStale(f"{entry.source} got shorter since the zip was planned ({entry.size} bytes then); "
+                     "the zip stops here", code="changed-since", subject=str(entry.source))
+
+
+def _dos_time(entry: ZipEntry) -> tuple[int, int]:
+    """An entry's modification time as a zip holds it — its time, its date — from its file, a link's
+    own, and no earlier than 1980, the first a zip can hold."""
+    when = time.localtime(os.lstat(entry.source).st_mtime) if entry.source is not None else time.localtime()
+    y, mo, d, h, mi, s = max((1980, 1, 1, 0, 0, 0), tuple(when[:6]))
+    return (h << 11) | (mi << 5) | (s // 2), ((y - 1980) << 9) | (mo << 5) | d
 
 
 def replace_folder(fresh: Path, path: Path) -> None:
@@ -249,11 +421,6 @@ def write_toml(path: Path, data: dict) -> Path:
     return atomic_write_text(path, toml_text(data))
 
 
-def read_toml(path: Path) -> dict:
-    with open(path, "rb") as fh:
-        return tomllib.load(fh)
-
-
 def link(path: Path, target: str) -> Path:
     """A symbolic link at ``path`` to ``target``, a path relative to the link's folder, made beside it
     and renamed into place whole — how `job launch` places a share by the fixed name its program
@@ -273,9 +440,9 @@ def read_json(path: Path) -> Any:
 
 
 def json_value(text: str) -> Any:
-    """A JSON text read already — one of femkit's outputs a project's door reads (projects.md § 6)
-    — as plain Python, as `read_json` reads a file; a ValueError saying why for one that is not
-    JSON."""
+    """A JSON text read already — one of femkit's outputs a project's door reads (projects.md § 6),
+    a server's answer, a program's arguments, a request an address carries — as plain Python, as
+    `read_json` reads a file; a ValueError saying why for one that is not JSON."""
     return json.loads(text)
 
 
@@ -297,15 +464,14 @@ class Read:
 #: translator gives — is netCDF, and named so (core.md § 4; models.md § 3).
 NETCDF = ".nc"
 #: Held around every call into the netCDF-C library in this process, so no two threads — the web
-#: server's — are inside it at once: the person's earlier tool measured two threads there crashing
-#: the process (core.md § 4).
+#: server's — are inside it at once (core.md § 4).
 NETCDF_LOCK = threading.Lock()
 
 
 def read_record(file: Path, model: type) -> Read:
     """A file femkit writes, by its model — the one reader of every such file (core.md § 4): absent,
-    read, or there and not reading, with why — one that is no JSON, or whose shape is not the
-    model's: a file stating another `schema` among them. A file of the one store (`NETCDF`) is read
+    read, or there and not reading, with why — one that is no UTF-8 text, no JSON, or whose shape is
+    not the model's: a file stating another `schema` among them. A file of the one store (`NETCDF`) is read
     through netCDF4, under `NETCDF_LOCK`, as its model describes it: `{"attributes": {...},
     "variables": {name: {"dimensions": [...], "attributes": {...}, "values": [...]}}}`, each value
     a plain number of its stored type; its `schema` is among its attributes, held to its model as
@@ -313,7 +479,10 @@ def read_record(file: Path, model: type) -> Read:
     from femkit.core.schema import DefinitionError, validate   # the schema reads its files through this module
     if Path(file).suffix == NETCDF:
         return _read_netcdf(Path(file), model, validate, DefinitionError)
-    held = read_text(file)
+    try:
+        held = read_text(file)
+    except UnicodeDecodeError as exc:
+        return Read(True, None, f"is not UTF-8 text: {exc}")
     if held is None:
         return Read(False)
     try:
@@ -378,10 +547,11 @@ def private_dir(path: Path, *, make: bool = True) -> Path:
     others and not sticky (a group's write counts unless the group is this account's own).
     ``make=False``: only the refusals, nothing made or changed — what a plan checks."""
     path = Path(path)
-    missing = [p for p in [path, *path.parents] if not p.exists()]
+    chain, there = [path, *path.parents], nearest_existing(path)
+    missing = chain[:chain.index(there)] if there is not None else chain   # the folders not made yet
     if not make:
-        if missing and missing[-1].parent.exists():
-            for above in [missing[-1].parent.resolve(), *missing[-1].parent.resolve().parents]:
+        if missing and there is not None:
+            for above in [there.resolve(), *there.resolve().parents]:
                 if _replaceable_by_others(above.stat()):
                     raise UsageError(f"{above} lets other accounts replace what is inside it, so {path} below it "
                                      "cannot be kept private", code="not-private", subject=str(path))
@@ -390,7 +560,7 @@ def private_dir(path: Path, *, make: bool = True) -> Path:
         folder.mkdir(mode=PRIVATE_DIR)
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or info.st_uid != os.getuid():
-        raise UsageError(f"{path} is not a folder of this account's own", code="not-private", subject=str(path))
+        raise UsageError(f"{path} is not a folder this account owns", code="not-private", subject=str(path))
     if info.st_mode & 0o077 and make:
         os.chmod(path, PRIVATE_DIR)
     for above in path.resolve().parents:
@@ -605,6 +775,22 @@ def key_comments(text: str) -> list[KeyComment]:
                                 comment=" ".join(a for a in above if a)))
         above = []
     return found
+
+
+def head(text: str) -> str:
+    """The prose ``text`` opens with, read as `key_comments` reads a key's comment: its comment
+    lines before its first blank line, each without its `#`, joined by single spaces — a
+    template's head, which names its chapter of the manual (projects.md § 7). Nothing where those
+    lines stand directly above a key, set or shown commented out, whose help they are, or where the
+    text opens with none."""
+    said: list[str] = []
+    for line in (held.strip() for held in text.splitlines()):
+        if not line:
+            break
+        if not line.startswith("#") or _written(line[1:].strip()) is not None:
+            return ""                    # a key, set or shown: the lines above it are its help
+        said.append(line[1:].strip())
+    return " ".join(s for s in said if s)
 
 
 _STEP = re.compile(rf'\s*(?:\.\s*)?(?:({_PART})|\[(\d+)\])')

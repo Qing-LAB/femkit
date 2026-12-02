@@ -34,7 +34,7 @@ FILE_STEP = re.compile(names.FILE_STEP)
 
 
 def _refuse(text: str, why: str) -> UsageError:
-    return UsageError(f"{text!r} is no address: {why}; an address is <kind>:<name>[:<dotted path>], "
+    return UsageError(f"{text!r} is not an address: {why}; an address is <kind>:<name>[:<dotted path>], "
                       f"<kind>:<name>@<file>, or one of {', '.join(f'{form}:…' for form in MADE)}",
                       code="bad-address", subject=text)
 

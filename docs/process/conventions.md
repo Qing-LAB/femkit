@@ -19,6 +19,7 @@ for code and configuration, and working practice;
 | Environment changes, cluster submissions and history are the person's decisions | 6 |
 | Work on disjoint files is split among helpers, each in its own worktree; the main line integrates and reviews; nothing edits a checkout a running check reads | 6 |
 | What the person types, writes or sees is in the manual, changed in the same change, its examples run by the tests | 1 |
+| Every text the person reads is short, plain and on topic, in the manual's words ([`docs/README.md`](../README.md) § 3.2) | 7 |
 
 ## 1. The order of work
 
@@ -139,13 +140,25 @@ finished work.
   an abstraction, as a last resort.
 - **No compatibility shims.** Before 1.0, a rename changes code, schema,
   documents, examples and tests in one change, and nothing keeps the old name
-  alive.
+  alive. Before a released version, femkit carries no code, contract text or
+  manual section for an earlier format or folder layout: a file that does not
+  match today's schema is invalid, with the finding every invalid file gets.
 - **Parallel by default.** A build enables its parallel variant (MPI, and
   ParMmg beside Mmg); a serial-only build states why.
 - **Scientific correctness before convenience.** Physical intent reaches the
   solver input with nothing absorbed silently; what an engine cannot do is
   refused, never approximated silently ([`design.md`](../design.md)). Clarity beats
   cleverness.
+- **What is not measured keeps working.** femkit prepares what the person
+  wrote and never refuses on an engine's behalf what no measurement shows the
+  engine cannot do: a setting, a shape or an element no run has proven yet is
+  said to be not measured, where the person reads it, and is prepared all the
+  same; a refusal is kept for what was measured to fail. A refusal added where
+  femkit worked before is a defect (the person, 2026-12-01: "you are neither
+  elmer nor any other engine"). Whether and how an engine takes a component
+  is the translation's to say, for its own engine, and the workflow takes
+  what it says as that card's output or error; no layer above it judges,
+  decides or refuses it ahead of it (the person, 2026-12-02).
 
 ### 2.1 The web page
 
@@ -167,9 +180,14 @@ holistic review against them:
    action's run are state machines; what the page offers comes from the
    documents.
 5. **Nothing handcrafted, nothing twice.** No field, kind, operation name,
-   address, sentence, template or magic value is written in code — the
-   server's or the page's; no logic, style or type exists twice; a type the
-   server defines is generated, never retyped.
+   address, template or magic value is written in code — the server's or the
+   page's; no logic, style or type exists twice; a type the server defines is
+   generated, never retyped. The interface's words are data: the page's, the
+   command line's own, and those of a state machine declared as data, each
+   read from its file and checked at load. A sentence a check raises — a
+   refusal, a finding — is written in code beside that check, from what the
+   check holds; the page shows it as given and keeps no copy of its own (the
+   person, 2026-12-02: "code has direct logic, while pages are interface").
 
 Extensibility, logic and cleanness decide between two ways that both work: a
 new field, kind, operation or workspace changes data or one view, never the
@@ -193,7 +211,10 @@ These hold for every change; a review checks each.
   process through the copied `process.run`, and writes its documents through
   `documents.write`, a mesh through the library whose format it is.
 - **Refuse, do not guess.** A missing choice or a disallowed state is a
-  `Refusal` with `next` commands, never a default chosen silently. What a
+  `Refusal` with `next` commands, never a default chosen silently — none
+  where its schema refuses the request as a whole, as when it contradicts
+  itself, which only the person settles ([`core.md`](../contracts/core.md)
+  § 9). What a
   machine record says, or does not say, follows
   [`framework.md`](../contracts/framework.md) § 4.
 - **Environments through their manager.** A command femkit runs inside an
@@ -255,17 +276,10 @@ suite refuses a session the runner did not start (§ 4.1).
   ([`testing.md`](../contracts/testing.md) § 4, its one home; the person,
   2026-11-29: "make sure our test will always stay with this script rather
   than using handcrafted test code", "discipline the test process so we
-  benefit from parallelism and good log practice"). Every test session — a
-  tier, a file, one test, a helper's check, a reviewer's reproduction — is
-  `python tools/testrun.py run …`, never pytest by hand, an editor's test
-  button or a script of one's own, which the suite refuses. The run fits the
-  moment: the targeted set after a change, `run lf` after a fix, a whole
-  tier once at a step's end or before work lands, in the background while
-  other work goes on. Results are read from the log (`status`, `failed`), and
-  a report names the tier run, its log and each failure's recorded reason.
-  One run at a time per checkout; helpers in parallel each work in a
-  worktree of their own. What the runner cannot yet select is a change to
-  the runner, agreed like any other, never a harness written beside it.
+  benefit from parallelism and good log practice"): every test session — a
+  helper's check and a reviewer's reproduction among them — is the
+  runner's, and what it cannot yet select is a change to the runner, agreed
+  like any other, never a harness written beside it.
 - **One cluster job per submission**, submitted deliberately, never a burst.
 - **Facts are checked, not assumed.** A claim about an upstream project, a
   tool or a machine is checked against its source, its documentation or a
@@ -301,3 +315,6 @@ Before a change lands:
 - Does each document say what is true now, and the plan only what is not yet?
 - Does the manual show what the person now types, writes and sees, in their
   words, and do its examples run?
+- Is every text the person reads — a help, a line femkit prints, a refusal,
+  a hint on the page, a template's comment — short, plain, on topic and true,
+  in the glossary's words ([`docs/README.md`](../README.md) § 3.2)?

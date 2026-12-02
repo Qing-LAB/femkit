@@ -7,19 +7,30 @@ it, which a layer above the door says, since only it reads a study's cases — n
 first error being the project's next step: the one filter every reader of the parts' steps reads
 through (`observe`). The errors on a part are one predicate, `errors`: its state reads it, and so
 does what refuses the prep of a study that uses the part (models.md § 5.3) — the findings on it, by
-their subject (`on`). A project's state is a count over its parts, never a machine of its own."""
+their subject (`on`). A project's state is a count over its parts, never a machine of its own.
+
+A project folder — the folder a project is, under the projects root — is another subject: what may
+be done to it, by the rules `femkit/data/states/project_folder.toml` declares over the facts gathered
+here (`folder_facts`): `held` while a job still runs in it, or one launched on another host may, past that a
+demo's states for a demo's place (`demos.py`), otherwise `free` (projects.md § 7); what each state
+refuses, in its table's words; and what `project demos` does to a demo's place in each."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
 from typing import Iterable, Mapping, NamedTuple, Sequence
 
-from femkit.core import states, view
+from femkit.core import dirs, states, view
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.view import Shows
 from femkit.definitions import catalogue
+from femkit.jobs import addresses
+from femkit.projects import demos, door, names
 from femkit.projects.door import UNCHECKED, Opened, Part
+from femkit.projects.layout import Layout
+from femkit.projects.project import Project
 
 
 @dataclass(frozen=True)
@@ -105,6 +116,84 @@ def observe(ctx: Context, opened: Opened, issues: Iterable[Issue],
     return out
 
 
+def heading(ctx: Context) -> str:
+    """The heading the parts' next steps stand under, as their table words it (projects.md § 8)."""
+    return catalogue.machine(ctx, BINDING).heading or ""
+
+
 def steps(seen: dict[str, Seen], order: Iterable[str]) -> list[view.Action]:
     """Every part's next steps, the parts in ``order``, each step once (projects.md § 8)."""
     return list({a.command: a for address in order if address in seen for a in seen[address].next}.values())
+
+
+# ------------------------------------------------------------------ a project folder (projects.md § 7)
+
+@dataclass(frozen=True)
+class FolderFacts:
+    """What is observed of a project folder under the projects root: the jobs still running in it,
+    and another host's, which may — the jobs domain's one containment test — and, for a demo's place,
+    its demo's facts; the folders an upload may go into."""
+
+    project: str                                    # its name: its path from the projects root
+    held: tuple[addresses.Address, ...]             # each job running in it, or another host's that may
+    demo: demos.DemoFacts | None                    # for `demos/<template>`, its demo's facts
+    folders: tuple[str, ...] = ()                   # the folders of it an upload may go into
+    named: bool = False                             # `project demos` names its demo: whether a changed one
+                                                    # is replaced
+
+    @property
+    def job(self) -> str | None:
+        """The first job launched from this machine running in it, which `job cancel` stops; none
+        where only another host's may run, which cannot be asked from here (jobs.md § 5.4)."""
+        here = dirs.host()
+        return next((a.id for a in self.held if a.host == here), None)
+
+    @property
+    def jobs(self) -> str:
+        """Each job running in it, one launched on another host with where to ask."""
+        here = dirs.host()
+        return ", ".join(a.id if a.host == here else f"{a.id} (on {a.host}: ask there)" for a in self.held)
+
+
+#: What `project demos` does to a demo's place, its table's tasks (projects.md § 7).
+PLACE, REPLACE, LEAVE = "place", "replace", "leave"
+
+FOLDER = states.Binding("project_folder", {
+    "held": lambda f: bool(f.held),
+    "demo": lambda f: f.demo is not None,
+    "named": lambda f: f.named,
+    "edited": lambda f: f.demo is not None and bool(f.demo.edited),
+}, values={"project": lambda f: f.project, "job": lambda f: f.job, "jobs": lambda f: f.jobs},
+   choices={"folder": lambda f: f.folders}, reads=frozenset({"held", "free"}),
+   acts=frozenset({"rename", "remove", "archive", "upload"}), tasks=frozenset({PLACE, REPLACE, LEAVE}),
+   past=demos.BINDING, hands=lambda f: f.demo)
+
+
+def folder_machine(ctx: Context) -> states.Machine:
+    """The project folder's machine, read from `project_folder.toml`, past it a demo's (`demo.toml`)."""
+    return catalogue.machine(ctx, FOLDER)
+
+
+def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
+    """Every folder of the project the layout declares as the person's, by its path from the
+    project's folder (projects.md § 7): the project's own, `.`; each part kind's folder, there or
+    not, so a remote project can gain a new part; each folder the person writes — `custom/` — there
+    or not; and every folder inside those, a group's or a part's, never through a link."""
+    tops = [k.folder for k in layout.kinds.values() if k.folder] + layout.person_writes()
+    found = {".", *tops}
+    for top in tops:
+        base = project.folder / top
+        if not base.is_symlink():
+            found |= {f"{top}/{f.path}" for f in door.walk(base, lambda path: not PurePosixPath(path).name.startswith("."))
+                      if f.kind == "folder" and not PurePosixPath(f.path).name.startswith(".")}
+    return tuple(sorted(found))
+
+
+def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False) -> FolderFacts:
+    """The facts of the project folder ``project`` under the projects root ``top``: the jobs still
+    running in it, and for a demo's place, `demos/<template>`, its demo's facts — ``named``, whether
+    `project demos` names that demo."""
+    steps = names.steps(project.name)
+    folders = upload_folders(project, layout) if project.folder.is_dir() else ()
+    demo = demos.facts(ctx, top, layout, steps[1], folders) if len(steps) == 2 and steps[0] == layout.demos else None
+    return FolderFacts(project.name, tuple(addresses.inside(project.folder)), demo, folders, named)

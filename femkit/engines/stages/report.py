@@ -4,8 +4,8 @@ mesher makes the engine's mesh and writes its report.
 
 Every handed group in the report, with at least one region and one element there, and its measure
 there within the recipe's `tolerance`, relative, of the region map's `measure` — a point's, which
-has none, aside. Standard library only: it lies beside the programs that run with it in a job
-(framework.md § 1).
+has none, and one the report could not measure, null, aside. Standard library only: it lies beside
+the programs that run with it in a job (framework.md § 1).
 """
 
 

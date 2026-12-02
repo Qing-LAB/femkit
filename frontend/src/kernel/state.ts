@@ -5,8 +5,8 @@
 // the declaration's (§ 8.1): a context changed clears every context that depends on it, and the
 // selection.
 
-import { useSyncExternalStore } from "react";
 import type { ContextPart } from "../generated/schemas";
+import { store } from "./store";
 
 /** The page's own keys beside the context's: the workspace in view, the node selected, the
  *  operation the Operations workspace shows. */
@@ -23,12 +23,10 @@ function fromAddress(): PageState {
   return state;
 }
 
-let current: PageState = fromAddress();
-let drawer: string | null = null;
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((l) => l());
+const page = store<PageState>(fromAddress());
+const drawer = store<string | null>(null);
 
-window.addEventListener("hashchange", () => { current = fromAddress(); changed(); });
+window.addEventListener("hashchange", () => page.set(fromAddress()));
 
 /** Every context that depends on ``key``, through the declaration's `depends`, transitively. */
 function dependents(key: string, context: ContextPart[]): string[] {
@@ -39,6 +37,7 @@ function dependents(key: string, context: ContextPart[]): string[] {
 /** A move of the page: a history entry, or — for a selection alone, or a choice the page made itself
  *  (``replace``) — the current one replaced. */
 export function go(patch: PageState, context: ContextPart[] = [], replace = false): void {
+  const current = page.get();
   const next: PageState = { ...current, ...patch };
   for (const key of Object.keys(patch)) {
     if (patch[key] === current[key] || !context.some((c) => c.key === key)) continue;
@@ -49,21 +48,19 @@ export function go(patch: PageState, context: ContextPart[] = [], replace = fals
   const address = window.location.pathname + window.location.search + "#" + new URLSearchParams(next).toString();
   if (replace || Object.keys(patch).every((k) => k === SELECTED)) history.replaceState(null, "", address);
   else history.pushState(null, "", address);
-  current = next;
-  changed();
+  page.set(next);
 }
 
 /** The page state now. */
 export function usePage(): PageState {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => current);
+  return page.use();
 }
 
 /** Open a drawer by its name, or close it (``null``): held by the page, never in the address. */
 export function openDrawer(name: string | null): void {
-  drawer = name;
-  changed();
+  drawer.set(name);
 }
 
 export function useDrawer(): string | null {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => drawer);
+  return drawer.use();
 }

@@ -47,18 +47,18 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     listed = c.opened.libraries.get(part.address.kind)
     name = names.bare(part.address.name)
     recorded = listed.shipped.get(name) if listed is not None else None
-    now = door.shipped(c.opened.layout, part.address.kind).get(name) if recorded is not None else None
+    now = door.shipped(c.shipped, c.opened.layout, part.address.kind).get(name) if recorded is not None else None
     if now is None or now.digest == recorded or listed.digests.get(name) == now.digest:
         return
     theirs = load_text(catalogue.shipped(now.file), type(part.data), now.file, {"units": c.units}) \
         if part.data is not None else None
     keys = differing(part.data.model_dump(by_alias=True), theirs.model_dump(by_alias=True)) if theirs else []
-    which = (f"these keys differ from your copy, and some may be your own edits: "
+    which = (f"these keys differ from your copy, some perhaps your own edits: "
              f"{', '.join(f'`{key_path(k)}`' for k in keys)}" if keys
              else "its keys are your copy's; its comments or its other files differ")
     yield c.issue(part, code="shipped-changed", severity="info",
-                  message=f"femkit's shipped `{name}` has changed since it was copied into your library, and is "
-                          f"offered, never applied: {which}; femkit's file is {now.file}")
+                  message=f"femkit's `{name}` changed since it was copied into your library; nothing is "
+                          f"applied: {which}; femkit's file is {now.file}")
 
 
 REGISTERS = Registration(checks={KEY: check})

@@ -14,11 +14,13 @@ exception of `models.md` § 8.4. Decision 2's observable's point, and its
 observable is a typed value, as a definition is, computed by the person's
 function; none has a point. Decisions 1's types and 6's file amended by ADR
 0025 (decision 6): a typed value may also be an array with named dimensions
-and coordinates, and the kept values are written through xarray, their
-metadata by the CF conventions, and the time leaves the file — the run's
-records hold it, so the same values are the same bytes, and the file's
-provenance names the study it is kept for and `definitions.py`'s SHA-256
-once, as the script that computed it. Decision 7's list of what `definitions.py`
+and coordinates; the kept values are written through xarray, their metadata
+by the CF conventions; and the file's provenance names the study it is kept
+for and `definitions.py`'s SHA-256 once, as the script that computed it.
+Decision 6's time is written again (the person, 2026-12-02: "write the
+time again, as provenance only"), as `date_created`, never compared
+([`models.md`](../contracts/models.md) § 3).
+Decision 7's list of what `definitions.py`
 may import amended by ADR 0025 (decision 5): the modules `model_prep`'s
 definition declares it provides, beside `project.definitions`, `math` and
 `cmath`. Its alternative of arithmetic as text stands for definitions, and

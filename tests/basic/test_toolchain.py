@@ -21,7 +21,7 @@ from femkit.envs import checks, install, toolchain
 def test_every_environment_with_builds_solves_its_own_toolchain():
     """Fails if an engine environment's solve lacks its toolchain's compilers, sysroot or build
     tools — they would come from wherever the solver or the host chose (definitions.md § 4.6)."""
-    for name, env in load_environments().items():
+    for name, env in load_environments(ctx().definitions).items():
         if env.builds:
             assert env.toolchain and set(env.toolchain.packages) <= set(env.packages.conda), name
 
@@ -30,7 +30,7 @@ def test_the_toolchain_is_proven_before_any_source_is_fetched(manager):
     """Fails if the toolchain check is missing from an install, or comes after a download
     (envs.md § 4.1)."""
     c = ctx()
-    apply("config.set", key="launch.mpi", value='["mpirun", "-np", "{ranks}"]')
+    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])
     ids = [s.id.split("/", 1)[1] for s in planned("env.install", names=["elmer"])[1].steps]
     assert ids.index("forbid") < ids.index("toolchain") < min(i for i, s in enumerate(ids) if s.startswith("fetch:"))
 
@@ -43,7 +43,7 @@ def test_an_mpi_environment_is_refused_while_launch_mpi_is_unset_and_told_how_to
         planned("env.install", names=["elmer"])
     (step,) = caught.value.next
     (fill,) = step.fills
-    assert step.call.operation == "config.set" and fill.field == "value" and fill.toml
+    assert step.call.operation == "config.set" and fill.field == "value"
     apply(step.call.operation, **step.call.request, value=fill.example)  # the step it offers, with the value it offers
     assert planned("env.install", names=["elmer"])[1].steps
 
@@ -67,7 +67,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
     manager_doing('  "env list") @LISTS@ ;;\n  "info --json") @FOLDERS@ ;;\n'   # where its environments are,
                   '  "config --show-sources") @SETTINGS@ ;;\n'                # as it keeps them; the settings it read
                   f'  *) env -0 > "$(mktemp -p {shlex.quote(str(handed))})"; exit 1 ;;')   # each fails at once
-    apply("config.set", key="launch.mpi", value='["mpirun", "-np", "{ranks}"]')  # its toolchain check runs MPI
+    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])  # its toolchain check runs MPI
     made("ngsolve")                                                  # as its create left it
     t = install.target(ctx(), "ngsolve")
     env = t.env
@@ -78,7 +78,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
         run()
         return [dict(v.split("=", 1) for v in f.read_bytes().decode().split("\0") if v) for f in handed.iterdir()]
 
-    steps = install.plan_steps(t, remove_first=False, discard_lock=True)
+    steps = install.plan_steps(t, discard_lock=True)
     confined = {s.id: seen(lambda: install.run_step(t, s, tmp_path / "logs"))
                 for s in steps if s.id.split(":")[0] in INSIDE}
     work = tmp_path / "check"

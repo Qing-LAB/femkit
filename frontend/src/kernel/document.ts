@@ -3,10 +3,11 @@
 // core.md § 2) — run through the client, and read again when the context changes or a change was
 // applied. The page names no field: the request model says which context each field takes.
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { OperationInfo, RunAnswer } from "../generated/schemas";
 import { Outcome, server } from "./client";
 import type { PageState } from "./state";
+import { store } from "./store";
 
 /** The request ``op`` takes from the context ``state``: each field marked with a context, the value
  *  chosen for it. */
@@ -21,17 +22,11 @@ export function requestFor(op: OperationInfo, state: PageState): { request: Reco
 
 // Each apply that ended moves the generation on: every document is read again, since what it shows
 // may have changed (web.md § 8.5).
-let generation = 0;
-const listeners = new Set<() => void>();
+const generation = store(0);
 
 /** Say that a change was applied: every document on the page is read again. */
 export function changed(): void {
-  generation += 1;
-  listeners.forEach((l) => l());
-}
-
-function useGeneration(): number {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => generation);
+  generation.set(generation.get() + 1);
 }
 
 export type Read = { kind: "waiting" } | { kind: "incomplete" } | Outcome<RunAnswer>;
@@ -43,7 +38,7 @@ export function useDocument(op: OperationInfo | undefined, state: PageState, nee
   const request = op ? requestFor(op, state).request : {};
   const complete = !!op && needs.every((n) => state[n]);
   const key = op ? `${op.name} ${JSON.stringify(request)}` : "";
-  const fresh = useGeneration();
+  const fresh = generation.use();
   const [read, setRead] = useState<{ key: string; outcome: Read }>({ key: "", outcome: { kind: "waiting" } });
   const load = useCallback(async (live: () => boolean) => {
     if (!op) return;

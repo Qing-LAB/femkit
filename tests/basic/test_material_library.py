@@ -16,6 +16,7 @@ from pathlib import Path
 
 from tests import kit
 from tests.kit import laplace, slab  # noqa: F401 -- fixtures
+from femkit.core import persist
 from femkit.core.errors import Busy, PlanStale, Refused, UsageError
 from femkit.definitions import catalogue
 from femkit.projects import door
@@ -28,8 +29,9 @@ VACUUM = f"{LIBRARY}/vacuum/material.toml"         # femkit's shipped vacuum, as
 
 
 def shipped_names() -> list[str]:
-    """The materials femkit ships, by their names: their folders' paths in `femkit/data/materials/`."""
-    folder = catalogue.data_root() / LIBRARY
+    """The materials femkit ships, by their names: their folders' paths in the `materials/` of the
+    definitions the test's context reads."""
+    folder = kit.ctx().definitions / LIBRARY
     return sorted(p.parent.relative_to(folder).as_posix() for p in folder.rglob("material.toml"))
 
 
@@ -56,7 +58,7 @@ def test_project_new_on_a_root_without_a_library_seeds_it_with_femkits_shipped_m
     `project new` finds the root without `materials/`, it makes it and copies the shipped
     materials into it, and records … each copied material's name and the digest"; "They are the
     person's from then on"; projects.md § 7)."""
-    shipped = catalogue.data_root() / LIBRARY
+    shipped = kit.ctx().definitions / LIBRARY
     root = tmp_path / "projects"
     kit.set_root(root)
     op, plan, c = kit.planned("project.new", name="first", source="laplace_square")
@@ -65,8 +67,9 @@ def test_project_new_on_a_root_without_a_library_seeds_it_with_femkits_shipped_m
     library = root / LIBRARY
     assert {f: b for f, b in kit.tree(library).items() if not f.startswith(".femkit/")} == kit.tree(shipped)
     record = json.loads((library / ".femkit" / "shipped.json").read_text())
-    assert sorted(record["copied"]) == shipped_names() and "vacuum" in record["copied"]
-    assert all(re.fullmatch("[0-9a-f]{64}", d) for d in record["copied"].values())
+    assert record["schema"] == 2 and sorted(record["copied"]) == shipped_names() and "vacuum" in record["copied"]
+    assert all(re.fullmatch("[0-9a-f]{64}", c["digest"]) for c in record["copied"].values())
+    assert record["copied"]["vacuum"]["files"] == {"material.toml": persist.sha256(library / "vacuum" / "material.toml")}
     kit.rewrite(library / "vacuum" / "material.toml", 'display = "Vacuum"', 'display = "My vacuum"')
     (library / "mine").mkdir()
     (library / "mine" / "material.toml").write_text((library / "vacuum" / "material.toml").read_text())
@@ -80,6 +83,24 @@ def test_project_new_on_a_root_without_a_library_seeds_it_with_femkits_shipped_m
     assert len(kit.planned("project.new", name="first", source="laplace_square")[1].steps) == 2
     kit.apply("project.new", name="first", source="laplace_square")
     assert sorted(json.loads((older / LIBRARY / ".femkit" / "shipped.json").read_text())["copied"]) == shipped_names()
+
+
+def test_a_record_that_does_not_read_is_a_warning_offering_no_change(definitions, tmp_path):
+    """Fails if a library's `shipped.json` that does not read — here no JSON — is not there and not
+    reading: a warning `unloadable` at it, no change to femkit's shipped materials offered
+    (materials.md § 4: "A record that does not read … is a warning on it, `unloadable`, and no
+    change is offered"; projects.md § 7: "Its record"; core.md § 4)."""
+    from femkit.projects import placed
+    project = kit.copy_template(tmp_path / "projects", "laplace_square")
+    record = project.parent / LIBRARY / ".femkit" / "shipped.json"
+    record.write_text("{")
+    held = placed.read(record)
+    assert (held.there, held.reads) == (True, False)
+    kit.rewrite(project / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
+    kit.rewrite(definitions / VACUUM, 'display = "Vacuum"', 'display = "The vacuum"')
+    found = [(i.code, i.severity, i.subject) for i in kit.run("project.check", project="laplace_square").issues
+             if i.code in ("shipped-changed", "unloadable")]
+    assert found == [("unloadable", "warning", str(record))]
 
 
 def test_the_seed_holds_the_librarys_lock_and_never_lands_over_what_came_meanwhile(tmp_path):

@@ -8,9 +8,10 @@
 #      can drive; you choose (--yes takes the proposal);
 #   2. makes sure the control environment, the manager's environment `femkit`, exists and
 #      is current (`bootstrap` creates or rebuilds it; every other verb requires it), writes
-#      into it the `femkit` command, which runs femkit from this checkout, and links that
-#      command from ~/.local/bin/femkit, so `femkit` is on the path of every shell that has
-#      ~/.local/bin on it;
+#      into it the `femkit` command, which runs femkit from this checkout, links that command
+#      from <bin>/femkit -- the folder --bin names, else the one it linked in last, else
+#      ~/.local/bin -- so `femkit` is on the path of every shell that has <bin> on it, and
+#      records where it linked it, beside the command;
 #   3. forwards "$@" verbatim to its own `python -m femkit env ...`.
 # Every command it starts -- the manager's, femkit's -- begins from the clean start
 # femkit/data/process.toml declares (envs.md § 4.4), as femkit/envs/start.py writes it.
@@ -31,6 +32,7 @@ CHANNELS_TXT="$REPO_ROOT/femkit/data/channels.txt"   # the channel order, one na
 CONTROL_TXT="$REPO_ROOT/femkit/data/control.txt"     # the control environment's packages
 LAUNCHER_TXT="$REPO_ROOT/femkit/data/launcher.sh"   # the `femkit` command's text, filled by write_launcher
 PROCESS_TOML="$REPO_ROOT/femkit/data/process.toml"   # the clean start every manager command begins from
+HOME_TOML="$REPO_ROOT/femkit/data/home.toml"         # femkit's home: its variable, default, folders
 
 normal_path() {  # a path written as Python's pathlib writes it: no empty or `.` step, no `/` at its end
     # (`..` is kept, as pathlib keeps it), so the places the script forms are the text femkit forms
@@ -43,29 +45,36 @@ normal_path() {  # a path written as Python's pathlib writes it: no empty or `.`
     printf '%s\n' "${lead}${out#/}"
 }
 
-folder_from() {  # folder_from VALUE WHAT: a folder a variable names, by femkit/core/dirs.py's rule
+folder_from() {  # folder_from VALUE WHAT: a folder a variable or an option names, by femkit/core/dirs.py's rule
     local path="$1"
     [[ "$path" == "~" || "$path" == "~/"* ]] && path="$HOME${path#\~}"
     if [[ "$path" != /* ]]; then
-        echo "[femkit] refused: the $2 directory must be an absolute path, not $path" >&2
+        echo "[femkit] refused: $2 must be an absolute path, not $path" >&2
         exit 2
     fi
     normal_path "$path"
 }
 
-# femkit's folders, by the rules of femkit/core/dirs.py; tests/basic/test_entry.py holds the two
+# femkit's home and the control environment's lock in it, by the one rule femkit/data/home.toml
+# declares, as femkit/core/dirs.py reads it (resolve_home); tests/basic/test_entry.py holds the two
 # together. The control environment's place is the manager's: asked of it by its name (envs.md § 1).
-DATA_DIR="$(folder_from "${FEMKIT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/femkit}" data)"
-BIN_DIR="$(folder_from "${FEMKIT_BIN_DIR:-$HOME/.local/bin}" bin)"
-LINK="$BIN_DIR/femkit"    # the link that puts the `femkit` command on a shell's path (envs.md § 7)
 NAMING_TOML="$REPO_ROOT/femkit/data/naming.toml"   # every environment's name with the manager (envs.md § 1)
 CONTROL_NAME=""   # the control environment's name with the manager, read from NAMING_TOML (main)
 CONTROL=""        # its prefix, as the manager lists it (locate_control); none while it lists none
 STAMP=""
 LAUNCHER=""       # the `femkit` command in it, which LINK names
+HOME_DIR=""       # femkit's home (resolve_home)
 # The control environment's lock, the file femkit/core/locks.py takes for the subject `control`
 # (core.md § 5): held alone to create or remove the environment, shared while femkit runs from it.
-CONTROL_LOCK="$DATA_DIR/locks/control.lock"
+CONTROL_LOCK=""
+# The `femkit` link (envs.md § 7), the script's alone: <bin>/femkit, <bin> the folder --bin names, else
+# the one the record beside the command names, else --bin's default (resolve_link); the record, the
+# one home of where the link lies, is written beside the command each time the link is.
+BIN_DEFAULT="~/.local/bin"   # --bin's default, as the usage states it
+BIN_ARG=""        # the folder --bin names; never forwarded
+BIN_DIR=""
+LINK=""
+RECORDED=""       # the link the record named when this run began, read before a rebuild removes the prefix
 
 AUTO_YES=0
 DRY_RUN=0
@@ -75,32 +84,38 @@ NO_ACTION=0   # --dry-run / --help: look, never create or remove
 
 usage() {
     cat <<'EOF'
-femkit environment installer -- thin shim over `femkit env ...`.
+femkit's install script: sets up femkit and its environments.
 
-Needs conda or mamba on the system (micromamba is found, and listed, but
-femkit cannot drive it yet). Looks on PATH, at MAMBA_EXE / CONDA_EXE, above an
-active CONDA_PREFIX and in the usual install folders, lists every manager found,
-and proposes the first femkit can drive; you choose, or --yes takes the proposal.
-FEMKIT_ENV_MANAGER=conda (a name on PATH, or a path) makes the choice up front.
+Needs conda or mamba (micromamba is listed, but not supported yet). It lists
+every package manager it finds and proposes the first femkit supports: choose
+one, or give --yes to take it. FEMKIT_ENV_MANAGER=conda (a name on PATH, or a
+path) chooses up front.
 
 COMMON TASKS:
-    bash scripts/install-env.sh bootstrap           # control env, config (asked), both engines, record, doctor
+    bash scripts/install-env.sh bootstrap           # set up this machine: everything femkit needs
     bash scripts/install-env.sh bootstrap --clean   # the same, every environment rebuilt
     bash scripts/install-env.sh install ngsolve --yes
     bash scripts/install-env.sh validate elmer
     bash scripts/install-env.sh list
 
 With --yes nothing is asked: give --preamble LINE (once per line) or
---no-preamble, --activation COMMAND, and --projects PATH, on the line instead.
+--no-preamble, --activation COMMAND, and --projects PATH instead.
 
-Every verb after `bootstrap` is forwarded verbatim to `femkit env`;
-its flags are Python's:  bash scripts/install-env.sh <verb> --help
+Every command after `bootstrap` is passed on to `femkit env`; for its options:
+    bash scripts/install-env.sh <command> --help
 
-Each run but a --dry-run or --help writes the `femkit` command into the control
-environment, naming this checkout, and links it from ~/.local/bin/femkit. Day to
-day, type `femkit ...` in any shell and any folder; `conda activate femkit`
-enters the control environment the way you enter any of conda's.
+Each run but --dry-run or --help writes the `femkit` command for this checkout
+and links it from <bin>/femkit. Then type `femkit ...` in any shell and any
+folder; `conda activate femkit` enters femkit's environment like any of yours.
+
+THIS SCRIPT'S OWN OPTIONS:
+    --yes, -y    take the proposed manager, and confirm a rebuild, without asking
+    --dry-run    show what would happen; create, remove and link nothing (passed on)
+    --clean      rebuild the control environment, and every default one (passed on)
+    --help, -h   this text, or femkit's help after a command (passed on)
 EOF
+    printf '    --bin DIR    the folder of the `femkit` link, never passed on; default: the\n'
+    printf '                 folder it was linked in last, else %s\n' "$BIN_DEFAULT"
 }
 
 quoted() {  # $1 as one shell word, as Python's shlex.quote writes it: as it stands where it is safe
@@ -185,7 +200,7 @@ show_found() {  # each manager found: a number when femkit can drive it, else wh
             i=$((i + 1))
             printf '    %s  %-10s %s   # %s\n' "$i" "$(basename "$path")" "$path" "${entry#*|}" >&2
         else
-            printf '    -  %-10s %s   # %s; femkit has no kind file for %s yet (it has: %s)\n' \
+            printf '    -  %-10s %s   # %s; femkit does not support %s yet (it supports: %s)\n' \
                 "$(basename "$path")" "$path" "${entry#*|}" "$(basename "$path")" "$(kinds_list)" >&2
         fi
     done
@@ -225,7 +240,7 @@ require_conda() {
     if ((${#drivable[@]} == 0)); then
         if ((${#FOUND[@]})); then
             show_found
-            refuse "femkit can drive none of these (it has kind files for: $(kinds_list)); looked at $LOOKED; on a cluster, load the manager's module in this shell first" \
+            refuse "femkit supports none of these (it supports: $(kinds_list)); looked at $LOOKED; on a cluster, load the manager's module in this shell first" \
                 "FEMKIT_ENV_MANAGER=/path/to/conda $SELF $*"
         fi
         refuse "no conda, mamba or micromamba found (looked at $LOOKED); on a cluster, load the manager's module in this shell first" \
@@ -240,13 +255,13 @@ require_conda() {
         show_found
     fi
     if [[ -n "$blocked" ]] && ((AUTO_YES)); then
-        refuse "FEMKIT_ENV_MANAGER names $(basename "$blocked"), which femkit cannot drive yet; with --yes nothing is chosen in its place" \
+        refuse "FEMKIT_ENV_MANAGER names $(basename "$blocked"), which femkit does not support yet; with --yes nothing is chosen in its place" \
             "FEMKIT_ENV_MANAGER=${entry%%|*} $SELF $*" \
             "unset FEMKIT_ENV_MANAGER   # then run it again, and choose"
     fi
     if ((ask)); then
-        [[ -t 0 ]] || refuse "no terminal to choose the env manager on" "$SELF $* --yes"
-        read -r -p "[femkit] use which env manager? [1] " answer || refuse "no answer"
+        [[ -t 0 ]] || refuse "no terminal to choose the package manager on" "$SELF $* --yes"
+        read -r -p "[femkit] use which package manager? [1] " answer || refuse "no answer"
         answer="${answer:-1}"
         [[ "$answer" =~ ^[0-9]+$ ]] && ((answer >= 1 && answer <= ${#drivable[@]})) \
             || refuse "no manager numbered $answer; nothing was changed"
@@ -268,8 +283,9 @@ control_digest() {  # the SHA-256 of channels.txt then control.txt, as femkit's 
 # variables, only those its `passes` -- with each kind's `passes` -- name and none its `removes`
 # name; of its exported functions, only those a kind names in its `functions` stay exported;
 # `PATH` its `path`, then its `sets`. Each list is one line there, read without a TOML parser, as the
-# kind files' commands are. START holds it as the very lines femkit's `start.lines` writes -- the
-# `femkit` command's own start (write_launcher); `clean` runs a command from it.
+# kind files' commands are. START holds it as the very lines femkit's `start.lines` writes;
+# `clean` runs a command from it. The `femkit` command and the forward start femkit otherwise:
+# the shell kept but `femkit_sheds` (own_lines).
 toml_strings() {  # toml_strings FILE KEY: each quoted word of the one-line list or table KEY holds
     local line rest
     line="$(grep -E "^$2 = " "$1")" || { say "$1 has no one-line $2"; exit 1; }
@@ -428,7 +444,7 @@ settings_refused() {
     sources="$(clean "${argv[@]}")" || refuse "the manager does not say which of your settings it read: \`${argv[*]}\` failed"
     sources="${sources//$'\n'/ }"
     while IFS= read -r line; do
-        [[ "$line" =~ ^([A-Za-z0-9_]+)\ =\ \{\ (when\ =\ ([^,]*),\ )?change\ =\ \"(.*)\"\ \}$ ]] || continue
+        [[ "$line" =~ ^([A-Za-z0-9_]+)\ =\ \{[[:space:]]*(when\ =\ ([^,[:space:]]*)[[:space:]]*,[[:space:]]*)?change\ =\ \"(.*)\"[[:space:]]*\}[[:space:]]*(#.*)?$ ]] || continue
         key="${BASH_REMATCH[1]}"; when="${BASH_REMATCH[3]}"; change="${BASH_REMATCH[4]}"
         hit="$(setting_source "$sources" "$key" "$when")"
         [[ -n "$hit" ]] && refuse "your setting $key, in $hit: $change"
@@ -478,8 +494,20 @@ control_state() {
     elif [[ ! -d "$CONTROL/conda-meta" || ! -x "$CONTROL/bin/python" || ! -f "$STAMP" ]]; then echo broken
     elif [[ "$(cat "$STAMP")" != "$(control_digest)" ]]; then echo outdated
     elif ! [[ -f "$LAUNCHER" && "$(cat "$LAUNCHER"; printf x)" == "${LAUNCHER_TEXT}x" ]]; then echo unlinked
-    elif ! [[ -L "$LINK" && "$(readlink "$LINK")" == "$LAUNCHER" ]]; then echo unlinked
+    elif ! linked "$(recorded)"; then echo unlinked
     else echo current; fi
+}
+
+recorded() {  # the link the record beside the `femkit` command names; nothing where there is no record
+    local named=""
+    if [[ -n "$CONTROL" && -f "$CONTROL/.femkit/control.link" ]]; then
+        IFS= read -r named < "$CONTROL/.femkit/control.link" || true
+    fi
+    printf '%s' "$named"
+}
+
+linked() {  # linked PATH: PATH is a link to the control environment's `femkit` command
+    [[ -n "$1" && -L "$1" && "$(readlink "$1")" == "$LAUNCHER" ]]
 }
 
 # ------------------------------------------------------------------ the control environment's lock (§ 7.3)
@@ -639,7 +667,8 @@ shell_word() {  # $1 as one single-quoted shell word, each ' in it written '\'' 
 }
 
 # The `femkit` command: femkit/data/launcher.sh, its one source, with {checkout} and then {python}
-# each replaced by a shell word, and {start} by the clean start's lines (START) -- as doctor fills it
+# each replaced by a shell word, and {sheds} by what femkit's own process sheds of the shell (own_lines)
+# -- as doctor fills it
 # to see whether the command there names this checkout (femkit/envs/control.py). Held whole, its last
 # newline kept, so control_state compares the file with it as doctor does; made once the control
 # environment's prefix is known.
@@ -650,7 +679,7 @@ launcher_text() {
     IFS= read -r -d '' LAUNCHER_TEXT < "$LAUNCHER_TXT" || true
     LAUNCHER_TEXT="${LAUNCHER_TEXT//\{checkout\}/$(shell_word "$REPO_ROOT")}"
     LAUNCHER_TEXT="${LAUNCHER_TEXT//\{python\}/$(shell_word "$CONTROL/bin/python")}"
-    LAUNCHER_TEXT="${LAUNCHER_TEXT//\{start\}/$(own_lines)}"
+    LAUNCHER_TEXT="${LAUNCHER_TEXT//\{sheds\}/$(own_lines)}"
 }
 
 # Written whole, then moved into place, in the control prefix and nowhere else, and linked from
@@ -664,24 +693,77 @@ write_launcher() {
         mv -f "$LAUNCHER.tmp" "$LAUNCHER"
         say "femkit command: $LAUNCHER   # runs femkit from $REPO_ROOT"
     fi
-    [[ -L "$LINK" && "$(readlink "$LINK")" == "$LAUNCHER" ]] && return 0
-    if [[ -e "$LINK" && ! -L "$LINK" ]]; then
-        refuse "$LINK is a file of yours, not the link this script makes; nothing was changed there" \
-            "mv $(shell_word "$LINK") $(shell_word "$LINK.yours")   # then run this again"
+    if ! linked "$LINK"; then
+        if [[ -e "$LINK" && ! -L "$LINK" ]]; then
+            refuse "$LINK is a file of yours, not the link this script makes; nothing was changed there" \
+                "mv $(shell_word "$LINK") $(shell_word "$LINK.yours")   # then run this again"
+        fi
+        mkdir -p "$BIN_DIR"
+        ln -s "$LAUNCHER" "$LINK.tmp.$$"
+        mv -fT "$LINK.tmp.$$" "$LINK"
+        say "femkit is on the path of every shell that has $BIN_DIR on it: $LINK -> $LAUNCHER"
     fi
-    mkdir -p "$BIN_DIR"
-    ln -s "$LAUNCHER" "$LINK.tmp.$$"
-    mv -fT "$LINK.tmp.$$" "$LINK"
-    say "femkit is on the path of every shell that has $BIN_DIR on it: $LINK -> $LAUNCHER"
+    local record="$CONTROL/.femkit/control.link"   # where the link lies, beside the command: its one home
+    if [[ "$(recorded)" != "$LINK" ]]; then
+        mkdir -p "$CONTROL/.femkit"
+        printf '%s\n' "$LINK" > "$record.tmp"
+        mv -f "$record.tmp" "$record"
+    fi
+    # A link it made elsewhere before, moved by --bin: removed only where it still links the command.
+    if [[ -n "$RECORDED" && "$RECORDED" != "$LINK" ]] && linked "$RECORDED"; then
+        rm -f "$RECORDED"
+        say "the femkit link moved to $LINK; $RECORDED removed"
+    fi
 }
 
-on_path() {  # whether a new shell finds `femkit`: <bin> on this shell's PATH; else the one line that puts it there
+# Whether a new shell finds `femkit`: <bin> on this shell's PATH; else the one line that puts it there, or
+# the lines `env bootstrap` ends with, which enter the control environment by the activation you stated
+# -- written by femkit's one writer of an environment's entry lines, never here (envs.md § 7).
+on_path() {
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;
         *) say "$BIN_DIR is not on this shell's PATH, so a new shell does not find femkit; add this line to your ~/.bashrc:"
            printf '    export PATH=%s:"$PATH"\n' "$(quoted "$BIN_DIR")" >&2
-           say "or enter the control environment the way you enter any of $(basename "$ENV_MGR")'s: $(basename "$ENV_MGR") activate $CONTROL_NAME" ;;
+           say "or enter the control environment by the lines bootstrap ends with" ;;
     esac
+}
+
+# ------------------------------------------------------------------ femkit's home (config.md § 2)
+
+home_value() {  # home_value KEY: the text of home.toml's one-line `KEY = "..."`
+    local line
+    line="$(grep -E "^$1 = \"" "$HOME_TOML")" || { say "$HOME_TOML has no one-line $1"; exit 1; }
+    line="${line#*= \"}"
+    printf '%s\n' "${line%\"*}"
+}
+
+home_folder() {  # home_folder NAME: the place of the home's folder NAME, from home.toml's one-line `folders`
+    local line
+    line="$(grep -E '^folders = \{' "$HOME_TOML")" || { say "$HOME_TOML has no one-line folders"; exit 1; }
+    [[ "$line" =~ [{,][[:space:]]*$1\ =\ \"([^\"]*)\" ]] || { say "$HOME_TOML declares no folder $1"; exit 1; }
+    printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
+resolve_home() {  # femkit's home, by home.toml's rule, and the control environment's lock in it
+    local variable
+    variable="$(home_value variable)"
+    if [[ -n "${!variable:-}" ]]; then   # an empty value is unset
+        HOME_DIR="$(folder_from "${!variable}" "femkit's home")"
+    else
+        HOME_DIR="$(normal_path "$HOME/$(home_value default)")"
+    fi
+    CONTROL_LOCK="$HOME_DIR/$(home_folder locks)/control.lock"
+}
+
+# Where the `femkit` link goes (envs.md § 7): the folder --bin names, else the one the record beside
+# the command names -- read before anything is removed, so a rebuilt control environment is linked where
+# it was -- else --bin's default.
+resolve_link() {
+    RECORDED="$(recorded)"
+    if [[ -n "$BIN_ARG" ]]; then BIN_DIR="$(folder_from "$BIN_ARG" "--bin's folder")"
+    elif [[ -n "$RECORDED" ]]; then BIN_DIR="$(normal_path "$(dirname "$RECORDED")")"
+    else BIN_DIR="$(folder_from "$BIN_DEFAULT" "--bin's folder")"; fi
+    LINK="$BIN_DIR/femkit"
 }
 
 # ------------------------------------------------------------------ forwarding
@@ -699,20 +781,25 @@ dispatch() {
 
 # ------------------------------------------------------------------ main (§ 7.3)
 
-if [[ $# -eq 0 ]]; then
-    printf 'No verb given. First-time install on a fresh machine?\n    %s bootstrap\n\n' "$SELF" >&2
-    usage >&2
-    exit 2
-fi
-
-for arg in "$@"; do
-    case "$arg" in
+FORWARD=()   # every argument but --bin and its folder, which are the script's alone
+while (($#)); do
+    case "$1" in
+        --bin)     (($# >= 2)) || refuse "--bin needs the folder of the femkit link" "$SELF $* <folder>"
+                   BIN_ARG="$2"; shift 2; continue ;;
         --yes|-y)  AUTO_YES=1 ;;
         --dry-run) DRY_RUN=1 ;;
         --clean)   CLEAN=1 ;;
         --help|-h) WANT_HELP=1 ;;
     esac
+    FORWARD+=("$1"); shift
 done
+set -- "${FORWARD[@]+"${FORWARD[@]}"}"
+
+if [[ $# -eq 0 ]]; then
+    printf 'No verb given. First-time install on a fresh machine?\n    %s bootstrap\n\n' "$SELF" >&2
+    usage >&2
+    exit 2
+fi
 # Only looking needs no consent, and changes nothing.
 if ((DRY_RUN || WANT_HELP)); then NO_ACTION=1; AUTO_YES=1; fi
 ARGS="$*"   # the command as typed, which the lock's file names as its holder
@@ -727,18 +814,20 @@ case "$1" in
         exit 0
         ;;
     bootstrap)
+        resolve_home
         require_conda "$@"
         CONTROL_NAME="$(toml_strings "$NAMING_TOML" control)"
         start_lines
         hold_control shared   # what the state is observed from stays as it is while this runs
         locate_control
+        resolve_link
         state="$(control_state)"
         say "control environment $CONTROL_NAME: $state   # ${CONTROL:-the manager lists none}"
         if ((WANT_HELP)) && ! usable "$state"; then
             usage; exit 0   # femkit's own help needs the control environment; this one does not
         fi
         if ((NO_ACTION)) && ! usable "$state"; then
-            refuse "--dry-run needs the control environment, which is $state; making it is the install you did not ask for" \
+            refuse "--dry-run needs the control environment, which is $state; run bootstrap without --dry-run to make it" \
                 "$SELF bootstrap"
         fi
         ((NO_ACTION)) && CLEAN=0   # look at a rebuild, never do one
@@ -755,11 +844,13 @@ case "$1" in
         dispatch "$@"
         ;;
     *)
+        resolve_home
         require_conda "$@"
         CONTROL_NAME="$(toml_strings "$NAMING_TOML" control)"
         start_lines
         hold_control shared
         locate_control
+        resolve_link
         state="$(control_state)"
         if usable "$state"; then
             ((NO_ACTION)) || write_launcher

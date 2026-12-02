@@ -3,7 +3,7 @@
 **Role:** ADR
 
 **Status:** accepted (2026-11-29), the person's, its shape copied from the
-person's earlier tool; built with plan § 4, F
+person's earlier tool; built
 
 **Authority:** the reasons and the alternatives only;
 [`definitions.md`](../contracts/definitions.md) § 4.1,
@@ -32,10 +32,12 @@ are pip packages installed by the environment's own pip, and a step puts
 chromium inside the prefix, pointing `PLAYWRIGHT_BROWSERS_PATH` there and
 writing the activation hook with a literal `$CONDA_PREFIX`; `playwright
 install-deps` is never run and nothing needs elevated privilege, a missing
-system library being a host prerequisite; doctor's `opt-in:` row says what
-is absent and the command, never failing the health check; a test that needs
-the tooling skips, naming that command; a rebuild leaves the tooling out and
-says which flag puts it back.
+system library being a host prerequisite; doctor's `opt-in:` row says which
+opt-in packages are absent and the command, never failing the health check;
+a test that needs the tooling skips, naming that command; its install
+script's rebuild of the environment the tests run in says the tooling goes
+and the command that puts it back. Where femkit does otherwise, the
+departures below say so and why.
 
 ## Decision
 
@@ -68,16 +70,18 @@ says which flag puts it back.
    prefix runs with — its temporary folder, pip's cache, npm's — is
    declared once, for every step, as the earlier tool's one environment for
    a step is.
-5. **Said, never required.** Whether each opt-in package is in the prefix
-   is read off disk, as the earlier tool's audit reads it — a conda
-   package's record in `conda-meta/`, a pip package's `*.dist-info` — and
-   never recorded in the manifest; doctor's `opt-in:` row and `env list` say
-   which are absent and the command; their absence never makes an
-   environment or the machine less than ready.
+5. **Said, never required.** Whether each opt-in record is in the prefix
+   is read off disk, as the earlier tool's audit reads a package — a conda
+   package's record in `conda-meta/`, a pip package's `*.dist-info`, a
+   step's by the file it declares it `leaves`, the browser step's
+   Playwright's own mark of a whole download — and never recorded in the
+   manifest; doctor's `opt-in:` row and `env list` say which are absent and
+   the command; their absence never makes an environment or the machine
+   less than ready.
 6. **The web tier runs through the web environment's own activation** —
-   the manager's own `run` of the runner, as the earlier tool runs its tests
-   — so the hook sets the browser's place and the tests set nothing; the
-   runner itself enters no environment.
+   the manager's own `run` of the runner (departures below) — so the hook
+   sets the browser's place and the tests set nothing; the runner itself
+   enters no environment.
 7. **A browser test skips, naming what to do**: the command where the
    tooling or the browser is absent; the launch's error, a host
    prerequisite, where a browser cannot start for want of the system's
@@ -89,6 +93,46 @@ says which flag puts it back.
   tool's step is one `bash -c` line writing its own hook; femkit declares
   the step's words and the hook's variables, and its code writes the hook
   where the manager kind says, since femkit keeps no shell string in data.
+- **Only what is absent is taken, a step's result read too**: the earlier
+  tool's install runs its pip packages and every step on each run, gating
+  only its conda packages on what is absent, and its doctor counts the
+  opt-in packages alone, not what a step puts down. femkit's `dev-tools` is
+  a task of the environment's table, guarded, as every task there is, by a
+  fact observed — an opt-in item absent — so a ready environment asked again
+  does nothing and the plan shows only what changes. That guard must then
+  read a step's result too: read off its packages alone, a browser step
+  that failed or never ran left `--with-dev-tools` planning nothing while a
+  browser test named that very command. So each step declares the file it
+  `leaves`, the browser's Playwright's `INSTALLATION_COMPLETE`, and doctor
+  and `env list` say a step absent as they say a package. Once the task
+  runs, every step runs, as the earlier tool runs them: a step runs a tool
+  the packages provide, which the task may have just put down anew, and
+  Playwright's install skips a browser already whole.
+- **The plan says what it leaves out**, `opt-in-left-out`: the earlier
+  tool's plan omits an opt-in record and says nothing of it, its install
+  script's rebuild of the environment its tests run in alone saying the
+  tooling goes; femkit's plan of every install that makes the prefix anew
+  names the opt-in items it leaves out and the flag that puts them back —
+  the person, 2026-11-30: "explicit is better than implicit".
+- **The web tier is started inside its environment by the manager's
+  `run`**: the earlier tool's browser tests run in its host environment,
+  the one its whole suite runs in, activated in the person's shell, so the
+  hook applies by that activation and its tier is `python tools/testrun.py
+  run e2e` as every other is. femkit's suite runs on the control
+  environment, and the web environment is a separate one, so its tier is
+  started inside it by the manager's own `run` of the runner
+  ([`testing.md`](../contracts/testing.md) § 4.1): the manager's own `run`
+  applies its activation, the hook among it, and nothing is activated in the
+  person's shell.
+- **Every step inside a prefix is handed its folders, made there**: the
+  earlier tool hands a step that only reads the environment — its install's
+  verify — only the step folders already there, so it makes nothing in an
+  environment it reads, the host's own temporary folder standing otherwise.
+  femkit hands the audit and the version command, as every step of an
+  install run inside the prefix, `process.toml`'s step variables, each
+  folder made, so nothing a step of an install writes — a read-only step's
+  temporary files included — lands outside femkit's own folders: the
+  environment's prefix, removed with it.
 
 ## Alternatives not chosen
 
@@ -108,8 +152,8 @@ says which flag puts it back.
 ## Consequences
 
 - An environment definition's package entries — conda's and pip's — may be
-  records with `opt_in`; `[[steps]]` joins the schema, each its `argv` and
-  its `hook`; the manager kinds gain where hooks go; `process.toml` the
+  records with `opt_in`; `[[steps]]` joins the schema, each its `argv`, its
+  `hook` and the file it `leaves`; the manager kinds gain where hooks go; `process.toml` the
   variables every step inside a prefix runs with; the environment table
   gains the `dev-tools` task; § 3.1's facts gain `opt_in_present`.
 - doctor gains the `opt-in:` row; `env list` its column.

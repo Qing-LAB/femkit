@@ -3,14 +3,16 @@ import type { Fill } from "../generated/schemas";
 import { useControl, useSaying } from "../kernel/declared";
 import { kindOf, optional, resolve, Schema, words } from "../kernel/schema";
 import { Num, Value, write } from "../kernel/toml";
+import { describe } from "../kernel/uploads";
 import { Button } from "./Button";
 import { Help } from "./Help";
+import { Choice, Input, LongText } from "./Input";
 import "./Field.css";
 
 // One value to fill (web.md §§ 7.2–7.3, 9.2): a `Fill` — its label, its help, its schema fragment, whole
 // — the one input every form is drawn with, an operation's request and an action's values alike. A
 // number stays the text it was typed as; every value is checked by the server's plan or run, never
-// here (§ 5).
+// here (§ 5). An upload is a file the person picks, given as its description (`kernel/uploads.ts`).
 
 function text(v: Value | undefined): string {
   if (v === undefined) return "";
@@ -29,12 +31,18 @@ function Control({ id, name, schema, root, value, onChange, disabled, suggest }:
   const remove = useControl("remove");
   const s = resolve(optional(schema, root).inner, root);
   switch (kindOf(s, root)) {
+    case "upload":
+      return <Input id={id} type="file" disabled={disabled}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      onChange(file ? await describe(file) : undefined);
+                    }} />;
     case "fixed":
       return <span className="field__fixed">{String(s.const)}</span>;
     case "choice": {
       const options = s.enum as unknown[];
       return (
-        <select id={id} className="field__input" value={text(value)} disabled={disabled}
+        <Choice id={id} value={text(value)} disabled={disabled}
                 onChange={(e) => {
                   const picked = options.find((o) => String(o) === e.target.value);
                   onChange(picked === undefined ? undefined : typeof picked === "number" ? new Num(String(picked))
@@ -42,25 +50,25 @@ function Control({ id, name, schema, root, value, onChange, disabled, suggest }:
                 }}>
           <option value="">{choose.label}</option>
           {options.map((o) => <option key={String(o)} value={String(o)}>{String(o)}</option>)}
-        </select>
+        </Choice>
       );
     }
     case "boolean":
       return (
-        <label className="field__switch">
+        <label className="field__switch" data-focus="frame">
           <input id={id} type="checkbox" checked={value === true} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
           <span className="field__track" aria-hidden="true" />
         </label>
       );
     case "integer":
     case "number":
-      return <input id={id} className="field__input field__input--mono" inputMode="decimal" value={text(value)}
+      return <Input id={id} mono inputMode="decimal" value={text(value)}
                     disabled={disabled} spellCheck={false}
                     onChange={(e) => onChange(e.target.value === "" ? undefined : new Num(e.target.value.trim()))} />;
     case "text":
       return (
         <>
-          <input id={id} className="field__input" value={text(value)} disabled={disabled} spellCheck={false}
+          <Input id={id} value={text(value)} disabled={disabled} spellCheck={false}
                  pattern={s.pattern} list={suggest ? `${id}-names` : undefined}
                  onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)} />
           {suggest && <datalist id={`${id}-names`}>{suggest.map((n) => <option key={n} value={n} />)}</datalist>}
@@ -113,7 +121,7 @@ function Control({ id, name, schema, root, value, onChange, disabled, suggest }:
       );
     }
     default:
-      return <textarea id={id} className="field__input field__input--mono" defaultValue={value === undefined ? "" : JSON.stringify(value)}
+      return <LongText id={id} mono defaultValue={value === undefined ? "" : JSON.stringify(value)}
                        disabled={disabled} spellCheck={false} onChange={(e) => {
                          try { onChange(e.target.value.trim() ? JSON.parse(e.target.value) : undefined); }
                          catch { onChange(e.target.value); }
@@ -136,7 +144,7 @@ export function Field({ fill, value, onChange, disabled, suggest }: {
       </label>
       <Control id={id} name={fill.field} schema={schema} root={schema} value={value} onChange={onChange}
                disabled={disabled} suggest={suggest} />
-      {fill.example && <span className="field__hint">{fill.example}</span>}
+      {fill.example && <span className="field__hint">{[fill.example].flat().join(" ")}</span>}
     </div>
   );
 }

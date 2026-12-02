@@ -49,7 +49,7 @@ USAGE = "usage: python check_geometry.py CONTRACT PLACES GEOMETRY GROUPS BREP CH
 
 def main(argv: list[str]) -> int:
     if len(argv) < 7:
-        return stop(USAGE, 2)
+        return documents.stop(USAGE, 2)
     contract_file, places_file, geometry, groups_file, brep, checked, outputs, *rest = argv
     try:
         contract = documents.read(contract_file, "contract")
@@ -147,7 +147,7 @@ def verdict(checked: str, outputs: str, reason: str | None, files: list[str], st
     (`documents.judged`) — and its exit status: 0 when it passed, else ``status``, the reason its
     last line."""
     documents.judged(checked, outputs, reason, files)
-    return 0 if reason is None else stop(reason, status)
+    return 0 if reason is None else documents.stop(reason, status)
 
 
 def observe(dimension: int) -> dict:
@@ -196,13 +196,6 @@ def crossing(axis: str) -> str | None:
 #: Gmsh's tighter box (`Geometry.OCCBoundsUseStl`) is drawn from a triangulation that cuts inside
 #: a curve — the same disk read from x = 1.07e-4 — so a bulge across the axis could hide in it.
 BOX_SLACK = 1e-7
-
-
-def stop(reason: str, status: int = 1) -> int:
-    """The reason, as the last line of the check's output (jobs.md § 2)."""
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
 
 
 if __name__ == "__main__":

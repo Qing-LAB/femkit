@@ -114,7 +114,7 @@ def test_counting_rules():
                rec("a"), rec("a [teardown]", "failed"),
                {"event": "collect", "run": "r1", "nodeid": "t_broken.py", "outcome": "failed", "reason": "ImportError"},
                rec("b", "skipped", reason="no GPU"), rec("c", "xfailed", reason="known"), done(1)]
-    path = Path(os.environ["FEMKIT_CACHE_DIR"]) / "b.jsonl"
+    path = Path(os.environ["FEMKIT_HOME"]) / "b.jsonl"
     s = testrun.summarise("b", str(write_log(path, records)))
     assert s["ran"] == 3
     assert (s["passed"], s["failed"], s["skipped"], s["xfailed"]) == (1, 2, 1, 1)
@@ -318,30 +318,58 @@ def test_a_set_of_single_tests_runs_in_one_process_unless_workers_are_given(monk
     assert testrun.select("basic", [], None)[2] == 3
 
 
-def test_a_canary_sees_a_write_at_the_depth_femkit_writes(tmp_path):
-    """Fails if a canary's fingerprint misses a file added, rewritten or removed below the folder
-    it watches — a run that wrote there would pass as clean (testing.md § 2.2)."""
-    from tests.conftest import _shallow, _tree
-    run_folder = tmp_path / "operations" / "env-x"                 # two levels down, as a run's log is
-    run_folder.mkdir(parents=True)
-    log = run_folder / "events.jsonl"
+#: The person's own server, as the home canary meets it: a process the run did not start, writing
+#: its log into the home, a line at a time, until its input closes.
+SERVER_WRITING = """
+import sys, time
+with open(sys.argv[1], "a") as log:
+    print("up", flush=True)
+    while not sys.stdin.closed and sys.stdin.readline():
+        log.write("a line\\n")
+        log.flush()
+"""
 
-    def measured_at_the_start(fingerprint):                         # long before the run writes: an earlier time
-        for path in (log, run_folder):
-            if path.exists():
-                os.utime(path, (1, 1))
-        return fingerprint(tmp_path)
 
-    for fingerprint in (_shallow, _tree):
-        before = measured_at_the_start(fingerprint)
-        log.write_text(f"{fingerprint.__name__}\n")
-        assert fingerprint(tmp_path) != before, "a file added"
-        before = measured_at_the_start(fingerprint)
-        log.write_text("rewritten\n")
-        assert fingerprint(tmp_path) != before or fingerprint is _shallow, "a file rewritten"   # _shallow: its folder's time
-        before = measured_at_the_start(fingerprint)
-        log.unlink()
-        assert fingerprint(tmp_path) != before, "a file removed"
+def test_the_home_canary_tells_a_tests_writes_from_the_persons(tmp_path):
+    """Fails if what a test's process does inside the person's home — a folder made, a file written,
+    one moved in, one removed — or a femkit it starts with that home goes unseen, or if what the
+    person's own server writes there meanwhile, its log, is counted against the run (testing.md
+    § 2.2: "Told by the writer, never guessed from the home's contents")."""
+    from femkit.core import dirs
+    from tests import kit
+    account = tmp_path / "account"
+    home = account / dirs.rule().default                                # their home where FEMKIT_HOME is unset
+    (home / "state" / "logs").mkdir(parents=True)
+    log = home / "state" / "logs" / "serve-8000.log"
+    server = subprocess.Popen([sys.executable, "-c", SERVER_WRITING, str(log)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True)          # theirs: started before the run watches
+    assert server.stdout.readline().strip() == "up"
+    outside = tmp_path / "outside.toml"
+    try:
+        with kit.writes_into(home) as reached:
+            for _ in range(3):                                           # their server writes, meanwhile
+                server.stdin.write("go\n")
+                server.stdin.flush()
+            assert wait_until(lambda: log.read_text().count("a line") == 3)
+            assert reached == []
+            outside.write_text("x")                                      # the test's own folder: not theirs
+            (tmp_path / "its-own-home").mkdir()
+            subprocess.run([sys.executable, "-c", "pass"], env={**os.environ, "FEMKIT_HOME": str(tmp_path)},
+                           check=True)
+            assert reached == []
+            (home / "config").mkdir()
+            (home / "config" / "config.toml").write_text("x")
+            os.rename(outside, home / "config" / "moved.toml")
+            (home / "config" / "moved.toml").unlink()
+            subprocess.run([sys.executable, "-c", "pass"], env={**os.environ, "FEMKIT_HOME": str(home)}, check=True)
+            unset = {k: v for k, v in os.environ.items() if k != "FEMKIT_HOME"}
+            subprocess.run([sys.executable, "-c", "pass"], env={**unset, "HOME": str(account)}, check=True)
+    finally:
+        server.stdin.close()
+        server.wait()
+    said = [line.split(" ")[0] for line in reached]
+    assert said == ["os.mkdir", "open", "os.rename", "os.remove", "subprocess.Popen", "subprocess.Popen"], reached
+    assert str(home / "config" / "config.toml") in reached[1] and all(str(home) in r for r in reached[-2:])
 
 
 def test_the_kit_refuses_outside_a_test(monkeypatch):
@@ -352,7 +380,7 @@ def test_the_kit_refuses_outside_a_test(monkeypatch):
     with pytest.raises(RuntimeError, match="only inside a test"):
         kit.ctx()
     with pytest.raises(RuntimeError, match="only inside a test"):
-        kit.apply("config.set", key="paths.projects", value='"/nowhere"')
+        kit.apply("config.set", key="paths.projects", value=["/nowhere"])
 
 
 def test_every_runs_log_and_console_text_are_kept_in_history_when_the_tier_runs_again(tmp_path):

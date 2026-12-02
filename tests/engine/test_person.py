@@ -6,10 +6,11 @@ in `postprocess`; and `project check` computing a project's definitions through 
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 
-from femkit.core import persist
+from femkit.core import clock, persist
 from femkit.core.units import Quantity
 from femkit.engines.person import definitions as program
 from femkit.models import definitions
@@ -48,29 +49,35 @@ ATTRIBUTES = {"study": "potential_distribution", "script_sha256": "a" * 64, "def
               "environment": "model_prep", "fingerprint": "c" * 64}
 
 
-def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata_and_no_time(tmp_path):
+def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_path):
     """Fails if femkit's program in `model_prep` does not keep, along `point`, one variable per
     constant and per computed definition of its declared type — a complex one by netCDF4's
     convention — its values in SI with `units`, `declared_unit`, `long_name` and its declared type,
-    the file's `schema` and provenance as its attributes and no time — read back by the one reader —
-    or if the same values written twice are not the same bytes (models.md § 3: "One store …
-    the same result is the same bytes"; "The kept values")."""
+    and the file's `schema` and provenance as its attributes, read back by the one reader; or if the
+    same values written again do not read back the same (models.md § 3: "One store for every
+    declared output femkit keeps", "One writer, through xarray"; "The kept values"). What is
+    compared is what the reader gives back, never the file's bytes: the netCDF library writes bytes
+    of its own, the moment it made the complex type among them — and never when the values were
+    computed, provenance alone."""
     sets = [{"gap": 1e-8, "layers": 2, "amplitude": [1.0, 0.5]}, {"gap": 3e-8, "layers": 5, "amplitude": [0.0, -1.0]}]
     (tmp_path / "definitions.py").write_text(FILE)
     (tmp_path / "document.json").write_text(json.dumps(program.document(
         "definitions.py", SPEC, ["half", "doubled", "count"], sets, ATTRIBUTES)))
     argv = ["python", "-P", "-m", program.__name__, "document.json", "values.nc"]
-    first = kit.inside("model_prep", argv, tmp_path, checkout=True)
-    assert first.ok, first.stdout
-    once = (tmp_path / "values.nc").read_bytes()
+    ran = kit.inside("model_prep", argv, tmp_path, checkout=True)
+    assert ran.ok, ran.stdout
+    first = persist.read_record(tmp_path / "values.nc", definitions.KeptValues)
+    assert first.reads, first.problem
     assert kit.inside("model_prep", argv, tmp_path, checkout=True).ok
-    assert (tmp_path / "values.nc").read_bytes() == once
     held = persist.read_record(tmp_path / "values.nc", definitions.KeptValues)
     assert held.reads, held.problem
+    assert held.value.digest() == first.value.digest() and held.value.variables == first.value.variables
+    assert all(clock.stamp(datetime.fromisoformat(f.value.attributes.created)) == f.value.attributes.created
+               for f in (first, held))                                        # when, as femkit writes a moment
     assert held.value.entries() == [
         {"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j, "half": 5e-9, "doubled": 2 + 1j, "count": 6},
         {"gap": 3e-8, "layers": 5, "amplitude": -1j, "half": 1.5e-8, "doubled": -2j, "count": 15}]
-    assert held.value.rests_on() == ATTRIBUTES
+    assert held.value.rests_on() == definitions.RestsOn(**ATTRIBUTES)
     assert {n: v.attributes for n, v in held.value.variables.items()} == {
         n: {"units": s["units"], "declared_unit": s["declared_unit"], "long_name": s["long_name"],
             "declared_type": s["type"]} for n, s in SPEC.items()}

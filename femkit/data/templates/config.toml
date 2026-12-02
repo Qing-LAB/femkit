@@ -1,34 +1,34 @@
-# femkit user configuration: choices for this machine.
-# Every key is optional, and the comment directly above it is its help; a key shown commented
-# out is one you may set. `femkit config show` prints what an unset key means.
-# The keys and their types: docs/reference/config.md.
+# femkit's settings for this machine (manual: 1 · Install and set up).
+# Every key is optional; the comment above it says what it sets. To set a key, remove the `#`
+# before it and write your value. `femkit config show` says what each unset key means.
+# Every key and its type: docs/reference/config.md.
 
-# where things go
+# folders
 [paths]
-# the projects root: the person's global material library and their projects (manual: 1 · Install
-# and set up)
+# the folder that holds your projects and your global library
 # projects = "/path/to/projects"
 
-# how builds are made
+# how environments are built
 [build]
-# GPU architectures the CUDA environments (<name>-cuda) target, e.g. ["80", "90"]
+# the GPU architectures the -cuda environments are built for
 # cuda_architectures = ["80", "90"]
-# parallel compile jobs
+# how many compile jobs an install runs at once
 # jobs = 8
 
-# how processes start
+# how programs start on several processes
 [launch]
-# how a multi-rank process starts, e.g. ["mpirun", "-np", "{ranks}"]; must pass {ranks}
+# how a program starts on several processes; must hold {ranks}
 # mpi = ["mpirun", "-np", "{ranks}"]
 
-# how a job's shell gets ready
+# how a job enters an environment
 [activation]
-# the shell lines a run script runs on this machine before it enters an environment — a batch job
-# starts a fresh shell, so a `module load` that puts the manager on PATH belongs here; [] states
-# that none are needed (manual: 1 · Install and set up)
+# the shell lines a job runs here first, if any, such as a `module load`
 # preamble = ["module load mamba"]
-# how a shell on this machine enters an environment after the preamble — by the activate script on
-# PATH, which a cluster's module puts there, or by the manager's shell function, its own hook
-# evaluated first: one of `source activate`, `conda activate`, `mamba activate` (manual: 1 · Install
-# and set up)
+# how a shell here enters an environment, after the preamble's lines: one of `source activate`,
+# `conda activate`, `mamba activate`
 # command = "source activate"
+
+# the web page
+[web]
+# the largest file, in MB, you may upload from the page
+# upload_max_mb = 200

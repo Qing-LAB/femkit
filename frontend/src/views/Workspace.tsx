@@ -1,24 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
-  ContextPart, Graph as GraphPart, Issue as IssuePart, Next as NextPart, OperationInfo, Shown, Workspace as WorkspacePart,
+  Action, ContextPart, Graph as GraphPart, Issue as IssuePart, Next as NextPart, OperationInfo, Shown,
+  Workspace as WorkspacePart,
 } from "../generated/schemas";
 import bundle from "../generated/bundle.json";
 import { actFor } from "../kernel/action";
 import { contextsOf, useChoices } from "../kernel/choices";
-import { useDeclared } from "../kernel/declared";
+import { familyOf, said, useDeclared } from "../kernel/declared";
 import { Read, requestFor, useDocument } from "../kernel/document";
 import { useRuns } from "../kernel/runs";
 import { go, openDrawer, SELECTED, useDrawer, usePage, WORKSPACE } from "../kernel/state";
 import { measure } from "../kernel/tokens";
-import { DefectShown, RefusalShown } from "../elements/ActionButton";
+import { Actions, DefectShown, RefusalShown } from "../elements/ActionButton";
 import { open } from "../kernel/flows";
 import { useMarks } from "../kernel/marks";
+import { Badge } from "../elements/Badge";
 import { Banner, WorkspaceTitle } from "../elements/Banner";
 import { Button } from "../elements/Button";
 import { Drawer } from "../elements/Drawer";
 import { Empty } from "../elements/Empty";
 import { Graph, related, type Sought } from "../elements/Graph";
-import { Icon } from "../elements/Icon";
 import { Inspector } from "../elements/Inspector";
 import { Issue, Issues, OpenIssue } from "../elements/Issue";
 import { Next } from "../elements/Next";
@@ -26,6 +27,7 @@ import { Parts } from "../elements/Parts";
 import { Progress } from "../elements/Progress";
 import { Report } from "../elements/Report";
 import { Tabs } from "../elements/Tabs";
+import { Tile } from "../elements/Tile";
 import { Chooser, ContextBar } from "../elements/Context";
 import "./Workspace.css";
 
@@ -53,23 +55,22 @@ function Lost({ read }: { read: Read }) {
 
 /** The first step offered before anything is shown: its operation as a form, in a dialog, the
  *  values ``given`` already filled — a template to copy. */
-function First({ op, given = {}, children, card }: {
-  op: OperationInfo; given?: Record<string, string>; children: React.ReactNode; card?: boolean;
-}) {
+function useFirst(op: OperationInfo | undefined): (given?: Record<string, string>) => void {
   const state = usePage();
-  const start = () => open(actFor(op, { ...requestFor(op, state).request, ...given }));
-  return card ? <button type="button" className="workspace__card workspace__card--start" title={op.description}
-                        onClick={start}>{children}</button>
-              : <Button title={op.description} onClick={start}>{children}</Button>;
+  return (given = {}) => { if (op) open(actFor(op, { ...requestFor(op, state).request, ...given })); };
 }
 
-/** Under the hero (web.md § 10.2): a context's choices as cards, each choosing it, and the first step
+/** Under the hero (web.md § 10.2): a context's choices as cards, each choosing it — where its row opens
+ *  anything (`opens`), else offering its actions alone — with the word its row holds for the tag the
+ *  declaration names (a demo, and its state), and its row's own actions, the server's, by the one
+ *  `Actions` element (§ 8.6) — a project's copy, rename, download, upload, removal; and the first step
  *  started from each choice of the request field the declaration names. */
 function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: OperationInfo; part: ContextPart }) {
   const { page } = useDeclared();
   const state = usePage();
   const choices = useChoices(part, state);
   const landing = workspace.landing!;
+  const start = useFirst(op);
   const starts = op && landing.starts ? op.choices[landing.starts] ?? [] : [];
   const verb = op?.words.join(" ");
   return (
@@ -77,23 +78,20 @@ function Landing({ workspace, op, part }: { workspace: WorkspacePart; op?: Opera
       <section className="workspace__cards" aria-label={part.label}>
         {(choices ?? []).map((c) => {
           const detail = landing.detail ? c.row[landing.detail] : undefined;
+          const held = landing.actions ? c.row[landing.actions] : undefined;
+          const actions = Array.isArray(held) ? held as Action[] : [];
+          const word = landing.tag ? c.row[landing.tag.key] : undefined;
           return (
-            <button key={c.value} type="button" className="workspace__card" title={part.help}
-                    onClick={() => go({ [part.key]: c.value }, page.context)}>
-              <span className="workspace__card-icon"><Icon name={workspace.icon} /></span>
-              <span className="workspace__card-name">{c.label}</span>
-              {Array.isArray(detail) && detail.length > 0 && (
-                <span className="workspace__card-detail">{detail.map(String).join(" · ")}</span>
-              )}
-            </button>
+            <Tile key={c.value} icon={workspace.icon} name={c.label} title={part.help}
+                  word={landing.tag && typeof word === "string" ? <Badge>{said(landing.tag.says, { value: word })}</Badge> : undefined}
+                  detail={Array.isArray(detail) && detail.length > 0 ? detail.map(String).join(page.says.between) : undefined}
+                  onPress={c.opens ? () => go({ [part.key]: c.value }, page.context) : undefined}
+                  foot={actions.length > 0 ? <Actions actions={actions} /> : undefined} />
           );
         })}
         {op && starts.map((s) => (
-          <First key={s} op={op} given={{ [landing.starts!]: s }} card>
-            <span className="workspace__card-icon"><Icon name={page.controls.add.icon} /></span>
-            <span className="workspace__card-name">{verb}</span>
-            <span className="workspace__card-detail">{s}</span>
-          </First>
+          <Tile key={s} dashed icon={page.controls.add.icon ?? undefined} name={verb} detail={s} title={op.description}
+                onPress={() => start({ [landing.starts!]: s })} />
         ))}
       </section>
     </div>
@@ -129,6 +127,8 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   const drawer = useDrawer();
   const op = workspace.document ? operations.get(workspace.document) : undefined;
   const read = useDocument(op, state, workspace.context);
+  const firstOp = workspace.first ? operations.get(workspace.first) : undefined;
+  const startFirst = useFirst(firstOp);
   // Each panel's document — none for the page's own — the declaration's panels, fixed for a workspace.
   const reads = workspace.panels.map((p) => {
     const got = useDocument(p.document ? operations.get(p.document) : undefined, state, p.context);
@@ -182,7 +182,8 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   // which draws which (`families`): there it opens.
   const lead = (address: string) => {
     if (graph?.nodes.some((n) => n.address === address)) return select(address);
-    const other = page.workspaces.find((w) => w.key !== workspace.key && w.families.some((f) => !workspace.families.includes(f)));
+    const family = familyOf(page, address);
+    const other = page.workspaces.find((w) => w.key !== workspace.key && w.families.some((f) => f === family));
     if (other) go({ [WORKSPACE]: other.key, [SELECTED]: address });
   };
   // A node found from the list: selected, and its card brought into view.
@@ -197,7 +198,6 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   };
 
   if (read.kind === "incomplete") {
-    const firstOp = workspace.first ? operations.get(workspace.first) : undefined;
     const missing = parts.filter((p) => (workspace.context as string[]).includes(p.key) && !state[p.key]);
     const cards = workspace.landing ? page.context.find((c) => c.key === workspace.landing!.cards) : undefined;
     if (firstOp || cards) {
@@ -205,7 +205,7 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
         <div className="workspace workspace--landing">
           <Banner app={page.app} hero>
             {missing.map((p) => <Chooser key={p.key} part={p} hero />)}
-            {firstOp && <First op={firstOp}>{firstOp.words.join(" ")}</First>}
+            {firstOp && <Button title={firstOp.description} onClick={() => startFirst()}>{firstOp.words.join(" ")}</Button>}
           </Banner>
           <p className="workspace__empty">{workspace.empty}</p>
           {cards && <Landing workspace={workspace} op={firstOp} part={cards} />}

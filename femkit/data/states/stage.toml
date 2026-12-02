@@ -10,9 +10,12 @@
 # from, `in_launch`, its next step the launch of that job.
 past = "calculation"
 
+# The heading the next steps a study's or a case's stages allow stand under (workflow.md § 7).
+heading = "for its stages"
+
 [states]
-waiting = "a stage it takes from has no finished newest run, and is not placed before it in the job that holds it"
-to_prep = "it has no folder for this machine"
+waiting = "waits for a stage before it to finish"
+to_prep = "not made yet for this machine"
 
 [[rules]]
 state = "waiting"
@@ -45,27 +48,27 @@ describe = "prepares it"
 when = "unready and not in_launch"
 
 [tasks.restate]
-describe = "states its job's resources again in its request"
+describe = "writes its job's resources into its job.toml again"
 when = "restated"
 
 [tasks.place]
-describe = "puts it in its study's job, whose prepare writes into it as a member"
+describe = "puts it in its study's job"
 when = "not in_launch"
 
 [tasks.use]
-describe = "uses it as it is: made once, never again"
+describe = "uses it as it is, never made again"
 
 [tasks.leave]
-describe = "leaves it to the job that has it, never writes it a second"
+describe = "leaves it to the job that has it"
 when = "in_launch or not waits"
 
 # What each state allows, each its next step: `study prep` of its study, for its project, target and
-# engine, which a stage keyed by its engine carries and never asks again (workflow.md § 7); past
-# these states, its folder's.
+# engine, which a stage keyed by its engine carries and never asks again (workflow.md § 7), worded
+# "Prepare", the Runs header's press as its mockup words it (web.md § 2.2); past these states, its folder's.
 [actions.waiting]
 
 [actions.to_prep]
-prep = { describe = "make it", operation = "study.prep", request = { project = "{project}", study = "{study}", target = "{target}", engine = "{engine}" } }
+prep = { describe = "Prepare", operation = "study.prep", request = { project = "{project}", study = "{study}", target = "{target}", engine = "{engine}" } }
 
 # A waiting stage's next steps are those of the stage it waits on (§ 6), the subject its binding
 # hands as `source`.

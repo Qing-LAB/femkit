@@ -1,0 +1,27 @@
+/* Tile: a raised card to press — its icon in the accent, its name, its detail — lifted on hover; one that
+   starts something new dashed on a sunken ground; one with actions, its head the press, its actions at its foot. */
+.tile {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--space-3); align-items: center;
+  padding: var(--space-4); text-align: left; font: inherit; color: var(--color-text); cursor: pointer;
+  background: var(--color-surface); border: var(--size-hairline) solid var(--color-line); border-radius: var(--size-radius);
+  box-shadow: var(--layer-raised-shadow);
+  transition: box-shadow var(--motion-quick) var(--motion-ease-standard), border-color var(--motion-quick) var(--motion-ease-standard),
+              transform var(--motion-quick) var(--motion-ease-standard);
+}
+.tile:hover { border-color: var(--color-accent); box-shadow: var(--layer-lifted-shadow); transform: translateY(calc(var(--size-hairline) * -1)); }
+.tile--dashed { border-style: dashed; background: var(--color-surface-sunken); box-shadow: none; }
+.tile--held { display: flex; flex-direction: column; gap: var(--space-3); cursor: default; }
+.tile--held:hover { transform: none; }
+.tile__head {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--space-3); align-items: center;
+  padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: none; border-radius: var(--size-radius-sm);
+}
+.tile__head--press { cursor: pointer; }
+.tile__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.tile__foot { padding-top: var(--space-3); border-top: var(--size-hairline) solid var(--color-line); }
+.tile__icon {
+  grid-row: 1 / -1; display: grid; place-items: center; width: var(--space-10); height: var(--space-10);
+  color: var(--color-accent-text); background: var(--color-accent-soft); border-radius: var(--size-radius);
+}
+.tile__name { font-weight: var(--type-weight-strong); overflow-wrap: anywhere; }
+.tile__detail { font-size: var(--type-size-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }

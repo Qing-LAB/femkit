@@ -41,7 +41,7 @@ name = "maker.json"
 lies = ["launch"]
 writer = "jobs.folders.write"
 readers = ["job status", "job launch"]
-says = "the action that writes the launch folder again, offered once it has been launched (jobs.md § 1.2)"
+says = "the action that writes the launch folder again, offered for one whose members changed since it was prepared (jobs.md § 1.2)"
 
 [files.machine]
 name = "machine.toml"
@@ -248,3 +248,42 @@ writer = "job launch"
 readers = ["case show", "study flow", "case list", "a share read through this run", "the observe program"]
 document = "shared"
 says = "each share's folder, the run it was read in, whether --from named it or the run whose record led to it, its file and SHA-256 (jobs.md § 2)"
+
+# ------------------------------------------------------------------ what the run script says
+
+# What the run script says when it stops (jobs.md § 4), each reason by its name: written into its
+# log and its ended.json, which `job status` shows — but where it stops before it writes either,
+# said on its standard error: its folder or argument wrong, a second start, the launch-door gate, and
+# a walk's refused part. Each `{name}` is a value the script fills — the script's own name; the
+# folder it runs in and the one it was started in; the run's start record; what started it; a GPU
+# count; a file a preamble sources and what sources it; the manager, its activate script or the
+# line that needs it; the environment's name with the manager; the environment entered, its own
+# python, a program, where it resolves and the prefix; the femkit command; an exit status; a part
+# of a sequence. A sentence names only values the script gives where it stops for that reason.
+[stops]
+dry-run-elsewhere = "--dry-run is typed inside the folder that holds {script}"
+elsewhere = "it runs in {dir}, and was started in {here}"
+started-already = "this run has started already ({started}): a run is one start, and `femkit job launch` opens the next"
+not-launched = "this script was not started by its launch, so the launch-door gate refuses it (launched-by: {claim}): a run is started by `femkit job launch`, which writes its records; no other start is taken"
+part-refused = "the launch of {part} was refused: the sequence stops"
+no-gpu = "{gpus} asked for, and none is visible: the scheduler granted none, CUDA_VISIBLE_DEVICES is unset, and the driver lists none"
+unreadable-source = "{by} sources {file}, which is not readable here"
+no-manager = "the activation evaluates the hook of the manager {manager}, which is not here"
+no-script = "`{line}` needs {script} on PATH, and nothing put it there: load the manager in activation.preamble (a `module load`), or enter by its shell function"
+no-environment = "the manager knows no environment {managed} here"
+wrong-environment = "the environment entered is {active}, not {managed}"
+no-python = "the environment's own python, {python}, is not there"
+not-found = "{program} is not found in {prefix}"
+outside = "{program} resolves to {found}, outside {prefix}"
+no-femkit = "the femkit command is not at {femkit}"
+before-end = "stopped before its end"
+before-command = "stopped before the command: what ran before it exited {status}"
+
+# ------------------------------------------------------------------ what a held folder says
+
+# What a folder a job still going holds says of that job (jobs.md § 5.5, `held`), by how the job holds
+# it: a run of it the job opened and has not started; a part of a sequence the job has not reached,
+# or a member of one. `{job}` is the job, as `job cancel` names it.
+[holds]
+run = "runs in job {job}"
+part = "runs in job {job}, when the job reaches it"

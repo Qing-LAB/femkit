@@ -11,8 +11,8 @@ programs a request names (jobs.md § 1.1); femkit's control process imports it a
 discovery of engine adapters (`femkit/engines/__init__.py`), which takes every package here for
 one, passes it by; Python imports it all the same, as a namespace package.
 
-The documents, each `{"schema": <its number>, …}` — 1, but where `CHANGES` raises it — and the
-fields below:
+The documents, each `{"schema": <its number>, …}` — 1, but where `SCHEMAS` names another — and
+the fields below:
 
 - `inputs` — `inputs.json`, what the person's script is handed (geometry.md § 2), schema 2:
   `definitions`, each declared definition's value as a number, a length in the frame's unit, an
@@ -45,7 +45,7 @@ fields below:
 - `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 2: the mesh's
   `dimension`, and each handed group's `dimension`, its `regions` as the engine names them —
   Elmer's whole numbers, NGSolve's region names — its `elements` and its `measure` there (null
-  for a point);
+  for a point, and where the report could not measure an element of it: not measured);
 - `names` — `names.json`, each group name a solve's input uses, which the names check reads
   (models.md § 9.1);
 - `parameters` — `parameters.json`, each parameter of a solve's form as asked: its `handle`, the
@@ -71,8 +71,8 @@ fields below:
 
 A program checks only a document's shape — its keys and the kind of each value; what a value
 may be is checked where the person wrote it (`project check`), before anything runs. A document of
-another schema than its kind's is refused before its shape is read, saying what it is: the schema
-it states, the one read, and what changed between them (models.md § 2).
+another schema than its kind's is refused before its shape is read, naming the schema it states
+and the one read (models.md § 2).
 """
 
 from __future__ import annotations
@@ -81,22 +81,15 @@ import hashlib
 import json
 import math
 import os
+import sys
 
-#: What changed in a kind's shape, by the schema that changed it: a kind's documents are written
-#: under its last, 1 where none is listed, and a document of another is told what changed between
-#: them (models.md § 2).
-CHANGES: dict[str, dict[int, str]] = {
-    "inputs": {2: "`definitions` in place of `parameters`, each definition the contract declares by its name"},
-    "contract": {2: "no `brep`: the geometry's shapes are written as BREP always"},
-    "groups": {2: "each group's `place`, by the one place rule"},
-    "report": {2: "`regions`, the engine's names for the group, in place of one `region`"},
-    "checked": {2: "`warnings`, each a passed run's warning with its code and message"},
-}
+#: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
+SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 2, "groups": 2, "report": 2, "checked": 2}
 
 
 def schema(kind: str) -> int:
     """The schema ``kind``'s documents are written and read under."""
-    return max(CHANGES.get(kind, {}), default=1)
+    return SCHEMAS.get(kind, 1)
 
 
 class Malformed(ValueError):
@@ -169,15 +162,12 @@ def make(kind: str, **fields) -> dict:
 
 def check(kind: str, document) -> dict:
     """``document`` itself when it is of ``kind``'s shape under its kind's schema; Malformed
-    otherwise: one of another schema saying what it is — the schema it states, the one read and
-    what changed between them — any other naming the first place that is not of the shape."""
+    otherwise: one of another schema naming the schema it states and the one read, any other naming
+    the first place that is not of the shape."""
     current = schema(kind)
     stated = document.get("schema") if isinstance(document, dict) else None
     if isinstance(stated, int) and not isinstance(stated, bool) and stated != current:
-        changed = [f"since schema {n}, {what}" for n, what in sorted(CHANGES.get(kind, {}).items())
-                   if min(stated, current) < n <= max(stated, current)]
-        raise Malformed(f"the {kind} document is of schema {stated}, and this program reads schema {current}"
-                        + (f": {'; '.join(changed)}" if changed else ""))
+        raise Malformed(f"the {kind} document is schema {stated}; this program reads schema {current}")
     wrong = _wrong(document, {"schema": int, **SHAPES[kind]}, kind)
     if wrong is not None:
         raise Malformed(f"not a {kind} document of schema {current}: {wrong}")
@@ -196,14 +186,20 @@ def read(path: str, kind: str) -> dict:
 
 
 def write(path: str, kind: str, document: dict) -> None:
-    """The one writer of a program's documents: checked, then written whole or not at all — to a
-    name beside it, renamed into place — with sorted keys, two-space indent and a final newline,
-    as femkit writes JSON everywhere."""
+    """The one writer of a program's documents: checked, then written whole or not at all
+    (`write_bytes`), with sorted keys, two-space indent and a final newline, as femkit writes JSON
+    everywhere."""
     check(kind, document)
+    write_bytes(path, (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+
+
+def write_bytes(path: str, data: bytes) -> None:
+    """The one writer of every file a program run inside an environment makes — a document, a
+    program's source, a copy of a program beside it (framework.md § 1, rule 1): written whole or not
+    at all, to a name beside it, renamed into place."""
     part = f"{path}.part"
-    with open(part, "w", encoding="utf-8") as f:
-        json.dump(document, f, indent=2, sort_keys=True)
-        f.write("\n")
+    with open(part, "wb") as f:
+        f.write(data)
     os.replace(part, path)
 
 
@@ -223,6 +219,14 @@ def judged(checked: str, outputs: str, reason: str | None, files: list[str], war
             os.chmod(f, os.stat(f).st_mode & ~0o222)
     write(checked, CHECKED, make(CHECKED, passed=reason is None, reason=reason,
                                  warnings=list(warnings) if reason is None else []))
+
+
+def stop(reason: str, status: int = 1) -> int:
+    """A program's stop: ``reason`` as the last line of its output — what its run's log ends with
+    (jobs.md § 2) — after all it printed before, and the status it exits with, 1 unless given."""
+    sys.stdout.flush()
+    print(reason, file=sys.stderr, flush=True)
+    return status
 
 
 def files_of(path: str) -> list[str]:

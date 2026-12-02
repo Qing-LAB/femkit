@@ -28,10 +28,8 @@ ONE = "1"   # the unit of a plain number, an `int`'s alone
 class Typed(Model):
     """A typed value's declaration (models.md § 3): the type of its numbers and its unit."""
 
-    type: Type = Field(description="the number's type: an `int` a whole number, a `float` a 64-bit double, a "
-                                   "`complex` a pair of them")
-    unit: str = as_quantity("its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and "
-                            "`1` for a plain number, an `int`'s alone", "unit")
+    type: Type = Field(description="the number's type")
+    unit: str = as_quantity("its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`", "unit")
 
 
 class UnitSaid(NamedTuple):
@@ -51,5 +49,5 @@ def unit_said(units: Units, typed: Typed, name: str) -> UnitSaid:
     except UnitError as exc:
         return UnitSaid(None, f"`{name}`'s unit does not read: {exc}")
     if typed.type == "int" and typed.unit != ONE:
-        return UnitSaid(one.dimension, f"`{name}` is an `int`, a count, and its unit is `{ONE}`", ONE)
+        return UnitSaid(one.dimension, f"`{name}` is an `int`, a count, so its unit is `{ONE}`", ONE)
     return UnitSaid(one.dimension)

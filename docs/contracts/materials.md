@@ -1,14 +1,7 @@
 # Materials contract — the property list, the material format, libraries and importers
 
 **Role:** contract
-**Status:** current, approved by the person
-([ADR 0014](../decisions/0014-materials.md)). Built in `femkit/materials/`:
-the property list and its equivalent forms (§ 1), the variables and dispersion
-models (§ 2), materials with their values, tables and models and their checks
-(§ 3), the global library (§ 4), the assignment and its check (§ 5), a case's
-data under a step that supplies no variable, and the conversions of § 6 as
-functions, the first importer (§ 7), and a property in Elmer's input (§ 8).
-Not built: a case taking a dataset at a variable's value (§ 6; plan § 4, M9)
+**Status:** current; what is not built yet is marked so
 **Authority:** the property list and its names in each source;
 the variables a dataset may vary with; dispersion models; the material format;
 the global library and a project's own, and how a material is found; the
@@ -59,7 +52,10 @@ names = { refractiveindex_info = "nk" }  # its name in each source that has one
 - **A name** is the property's plain name with underscores; a symbol is never
   a name.
 - **`names`** gives each source's name for the property, which an importer
-  reads to find it (§ 7). A new source is a key here, not code. An engine's
+  reads to find it (§ 7). A new source is a key here, not code. Each key is
+  a declared source — an importer's, the stem of its file in `importers/`
+  (§ 7); a key naming none is refused when the list loads, naming the
+  sources there are. An engine's
   keyword for a property is no name of the list's: it is a row of that
   engine's translation table, beside its conditions (§ 8).
 - **A formulation** lists the property names it reads, and whether it needs
@@ -120,7 +116,7 @@ their shape.
 schema = 1
 display = "Gold"
 formula = "Au"
-aliases = ["Au"]                                   # other names it goes by, for a person
+aliases = ["Au"]                                   # other names it goes by, for you to read
 
 [properties.refractive_index.johnson]
 table = "johnson.csv"                              # beside this file
@@ -196,7 +192,7 @@ johnson = "Room temperature"
   schema = 1
   display = "Dielectric 2"
 
-  [properties.relative_permittivity.constant]
+  [properties.relative_permittivity.demo_value]
   value = 4
   convention = "real"
   source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
@@ -216,8 +212,7 @@ johnson = "Room temperature"
   `materials/.femkit/shipped.json`, each copied material's name, the digest
   of femkit's files it was copied from and each copied file's SHA-256 — the
   one record shape, and one reader, of a copy femkit placed from its shipped
-  data, which a demo's record shares ([`projects.md`](projects.md) § 7;
-  `project demos` and the shared record not built yet, plan § 4, F). They
+  data, which a demo's record shares ([`projects.md`](projects.md) § 7). They
   are the person's from then on.
 - **A changed shipped material is offered, never applied.** When femkit's
   shipped material no longer has the digest its copy recorded, and the
@@ -226,7 +221,9 @@ johnson = "Room temperature"
   `shipped-changed` on that material: the keys at which the person's copy and
   femkit's file differ — some may be the person's own edits — and where
   femkit's file is. Once the copy matches femkit's file, nothing is said. femkit
-  never overwrites the person's copy; they copy what they want.
+  never overwrites the person's copy; they copy what they want. A record
+  that does not read ([`projects.md`](projects.md) § 7) is a warning on it,
+  `unloadable`, and no change is offered.
 - **A project's own**: `<project>/materials/`.
 - **Finding a material by name**:
   - `GLOBAL/metals/gold` names the global library's, explicitly — the prefix is

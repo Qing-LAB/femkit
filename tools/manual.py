@@ -5,8 +5,9 @@
     python tools/manual.py docs/manual/4-check-it.md  # one chapter
 
 Run from the checkout on the control environment's own `python`. Each chapter runs as one
-session, in a home folder of its own that is removed after; nothing of the person's is read or
-written. An example whose output changed is written back into its chapter, for the person to read
+session, in a home folder of its own that is removed after, `HOME`, with `FEMKIT_HOME` unset, so
+femkit's home is that folder's default place and femkit prints what it prints for the person
+(config.md § 2); nothing of the person's is read or written. An example whose output changed is written back into its chapter, for the person to read
 as `git diff docs/manual/`; the basic tests (tests/basic/test_manual.py) hold every example to
 what femkit prints.
 
@@ -33,9 +34,16 @@ that differs between two runs of the same example:
   columns (femkit itself writes a path under the home from `~`);
 - a step's `done in N s` line, which femkit prints only for a step that took a second or more,
   is left out;
-- the time in an operation's log folder (`…/operations/config/20261125T163159.050770Z`) is the
-  time the command ran: compared as any time, and kept as the chapter shows it when nothing else
-  in the example changed.
+- a moment femkit prints — in a name, as the time in an operation's log folder
+  (`…/operations/config/20261125T163159.050770Z`), a trash entry's and a demo's `replaced/`
+  folder's; or as a time to read, as the time `project list --trash` says each was removed
+  (`2026-11-25T16:31:59+00:00`) — is the time it happened, so it is compared as a name: numbered
+  where it first appears in the chapter, each form apart and the chapter's moments and the run's
+  apart, so the moment shown twice is one moment printed twice, two moments shown are two
+  printed, and a moment shown in another form than femkit printed it differs. A typed line may
+  hold a moment the chapter shows before it, as the person types back what femkit printed: it runs
+  with the moment printed in that form at that number. An example written back keeps the chapter's
+  moment at each number of each form.
 
 Lines are compared without trailing spaces, which a Markdown file does not keep.
 """
@@ -50,6 +58,7 @@ import shutil
 import string
 import subprocess
 import sys
+import tomllib
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -60,6 +69,9 @@ MANUAL = REPO / "docs" / "manual"
 
 COMMAND = "femkit"                 # what the person types, the command the install script writes
 PROG = ("python", "-m", "femkit")  # the form the install script forwards by: checked in a bash block, never run
+#: The install script's own option it never forwards to `femkit env`, each with the value it takes
+#: (envs.md § 7): left out of the command a line of the script names, as the script leaves it out.
+SCRIPT_OWN = frozenset({"--bin"})
 #: The shell commands a console block may run besides femkit, each a file operation a person does
 #: by hand in the story: show a file, copy, move or remove one, make a folder, list one.
 SHELL = frozenset({"cat", "cp", "ls", "mkdir", "mv", "rm"})
@@ -67,6 +79,9 @@ SHOWN_HOME = "/home/you"
 #: The `femkit` command's one source, which the install script fills (envs.md § 7): read here as a
 #: file — this tool imports nothing from femkit — and filled as the script fills it.
 LAUNCHER = REPO / "femkit" / "data" / "launcher.sh"
+#: femkit's home rule (config.md § 2), read here as a file: its variable, which a session's commands
+#: never inherit.
+HOME_RULE = REPO / "femkit" / "data" / "home.toml"
 #: The folder of the session's home that stands for `~/.local/bin`, where the install script links the
 #: `femkit` command: it holds the session's `femkit` command.
 ON_PATH = ".control-bin"
@@ -75,7 +90,13 @@ ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")       # `NAME=value` before a command
 
 FENCE = re.compile(r"^(`{3,})\s*([\w+-]*)\s*$")
 DIRECTIVE = re.compile(r"^<!--\s*(write|edit)\s+(\S+)\s*-->\s*$")
-STAMP = re.compile(r"\d{8}T\d{6}\.\d{6}Z")
+#: Each form of a moment femkit prints — when a command ran, or moved something aside or to the
+#: trash: in a name (`clock.moment_name`'s), or as a time to read (`clock.stamp`'s, `project list
+#: --trash`'s `removed`). Each form is numbered on its own (`Moments`).
+FORMS = {"name": r"\d{8}T\d{6}\.\d{6}Z",
+         "time": r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})"}
+#: A moment femkit prints, in any form: its match's `lastgroup` names the form.
+STAMP = re.compile("|".join(f"(?P<{form}>{pattern})" for form, pattern in FORMS.items()))
 TOOK = re.compile(r"^\s*\[\s*\d+/\d+\] done in .+$")
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 INLINE_CODE = re.compile(r"`+[^`]*`+")
@@ -110,6 +131,12 @@ class Example:
     first: int
     last: int
     printed: list[str] = field(default_factory=list)
+    #: What the chapter shows and what femkit printed, each moment as its number (`Moments`).
+    shown_named: list[str] = field(default_factory=list)
+    printed_named: list[str] = field(default_factory=list)
+    #: What femkit printed, each moment the chapter's at its number where the chapter has one: what
+    #: an example whose printed lines differ is written back as.
+    written: list[str] = field(default_factory=list)
 
 
 def chapters() -> list[Path]:
@@ -220,7 +247,10 @@ def commands(line: str) -> list[list[str]]:
         end = start
         while end < len(tokens) and tokens[end] not in SEPARATORS:
             end += 1
-        out.append(prefix + tokens[start:end])
+        words = tokens[start:end]
+        if prefix:   # the install script's: what it forwards, its own options and their values left out
+            words = [w for j, w in enumerate(words) if w not in SCRIPT_OWN and (j == 0 or words[j - 1] not in SCRIPT_OWN)]
+        out.append(prefix + words)
         i = end
     return out
 
@@ -264,12 +294,12 @@ def shell_word(value: str) -> str:
 def launcher(path: Path, python: str, checkout: Path) -> Path:
     """The `femkit` command the install script writes, made at ``path`` from its one source as the
     script fills it — `{checkout}`, then `{python}`, each a shell word — running femkit from
-    ``checkout`` on ``python``; its clean start, `{start}`, left out: a session's variables are the
-    ones `environment` sets for it, a terminal's, its output unbuffered and in order as a terminal
-    shows it."""
+    ``checkout`` on ``python``; what femkit's own process sheds of the shell, `{sheds}`, left out: a
+    session's variables are the ones `environment` sets for it, a terminal's, its output unbuffered and
+    in order as a terminal shows it."""
     text = LAUNCHER.read_bytes().decode("utf-8")
     text = text.replace("{checkout}", shell_word(str(checkout))).replace("{python}", shell_word(python))
-    text = text.replace("{start}\n", "")
+    text = text.replace("{sheds}\n", "")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
     path.chmod(0o755)
@@ -298,18 +328,26 @@ def home() -> Iterator[Path]:
         shutil.rmtree(path)
 
 
-#: Variables a session's commands never inherit: femkit's own directories and the XDG ones, so
-#: femkit finds each in the session's home by its default rule (config.md § 2); a Python path or
-#: home of the shell the runner was started from, which no command of a session may read.
-UNSET = re.compile(r"^(FEMKIT_\w+_DIR|XDG_\w+|PYTHONPATH|PYTHONHOME)$")
+#: Variables a session's commands never inherit, besides femkit's home, which `unset` names: a Python
+#: path or home of the shell the runner was started from, which no command of a session may read.
+UNSET = frozenset({"PYTHONPATH", "PYTHONHOME"})
+
+
+def unset() -> frozenset[str]:
+    """What a session's commands never inherit: femkit's home, so femkit's is the session's home
+    folder's default place; and `UNSET`'s (config.md § 2)."""
+    with open(HOME_RULE, "rb") as f:
+        rule = tomllib.load(f)
+    return frozenset({rule["variable"], *UNSET})
 
 
 def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
-    """The variables a session's commands run with: ``base`` without `UNSET`'s, the session's
+    """The variables a session's commands run with: ``base`` without `unset`'s, the session's
     home, a terminal 80 columns wide — what click wraps a help text to — and UTF-8. The Python
     settings reach a session's Python commands other than `femkit`, which runs isolated and reads
     none of them (envs.md § 7); click writes each line as it prints it."""
-    env = {k: v for k, v in base.items() if not UNSET.match(k)}
+    gone = unset()
+    env = {k: v for k, v in base.items() if k not in gone}
     env.update(HOME=str(home_folder), COLUMNS="80", LC_ALL="C.UTF-8", PYTHONNOUSERSITE="1",
                PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     return env
@@ -324,9 +362,55 @@ def shown_as(printed: str, home_folder: Path) -> list[str]:
     return lines
 
 
-def same(shown: list[str], printed: list[str]) -> bool:
-    """Whether the manual shows what was printed, any time in a log folder's name aside."""
-    return [STAMP.sub("<time>", s) for s in shown] == [STAMP.sub("<time>", p) for p in printed]
+@dataclass
+class Moments:
+    """The moments of one chapter's run, each numbered where it first appears among the moments of
+    its form (`FORMS`): the chapter's, under its typed lines, and the run's, as femkit printed them —
+    two moments one name when their forms and numbers are the same."""
+
+    #: Each form's moments, by the form's name: each moment's number.
+    shown: dict[str, dict[str, int]] = field(default_factory=dict)
+    printed: dict[str, dict[str, int]] = field(default_factory=dict)
+
+    @staticmethod
+    def named(lines: list[str], numbers: dict[str, dict[str, int]]) -> list[str]:
+        """``lines`` with each moment written as its form and number, a moment not seen yet numbered
+        next among its form's."""
+        def name(m: re.Match) -> str:
+            seen = numbers.setdefault(m.lastgroup, {})
+            return f"<{m.lastgroup} {seen.setdefault(m.group(0), len(seen))}>"
+        return [STAMP.sub(name, line) for line in lines]
+
+    @staticmethod
+    def at(numbers: dict[str, dict[str, int]], form: str) -> dict[int, str]:
+        """Each moment of ``form`` by its number."""
+        return {n: moment for moment, n in numbers.get(form, {}).items()}
+
+    def typed(self, line: str, at: str) -> str:
+        """A typed line with each moment it holds the one femkit printed in its form at its number: a
+        moment the chapter shows nowhere before it, in that form, is refused; one femkit printed
+        nothing for, kept."""
+        def back(m: re.Match) -> str:
+            form, moment = m.lastgroup, m.group(0)
+            if moment not in self.shown.get(form, {}):
+                raise ManualError(f"{at}: `{line}` types {moment}, a moment the chapter shows nowhere before it")
+            return self.at(self.printed, form).get(self.shown[form][moment], moment)
+        return STAMP.sub(back, line)
+
+    def ran(self, example: Example) -> None:
+        """``example``'s lines named, and what it would be written back as."""
+        example.shown_named = self.named(example.shown, self.shown)
+        example.printed_named = self.named(example.printed, self.printed)
+
+        def chapter(m: re.Match) -> str:
+            form, moment = m.lastgroup, m.group(0)
+            return self.at(self.shown, form).get(self.printed[form][moment], moment)
+        example.written = [STAMP.sub(chapter, line) for line in example.printed]
+
+
+def same(example: Example) -> bool:
+    """Whether the chapter shows under ``example`` what femkit printed, each moment as a name."""
+    return example.shown_named == example.printed_named
 
 
 def place(path: str, cwd: Path, home_folder: Path) -> Path:
@@ -392,6 +476,7 @@ def run_line(typed: str, cwd: Path, env: dict[str, str], home_folder: Path) -> t
 def run(path: Path, base: dict[str, str]) -> list[Example]:
     """Every example of a chapter, run in order in one session, each with what it printed."""
     out: list[Example] = []
+    moments = Moments()
     with home() as home_folder:
         env, cwd = environment(base, home_folder), home_folder
         for block in blocks(path):
@@ -400,8 +485,10 @@ def run(path: Path, base: dict[str, str]) -> list[Example]:
             if block.lang != "console":
                 continue
             for example in examples(path, block):
-                cwd, printed = run_line(example.typed, cwd, env, home_folder)
+                typed = moments.typed(example.typed, f"{path.name}:{example.line}")
+                cwd, printed = run_line(typed, cwd, env, home_folder)
                 example.printed = shown_as(printed, home_folder)
+                moments.ran(example)
                 out.append(example)
     return out
 
@@ -416,8 +503,8 @@ def rewrite(path: Path) -> int:
     lines = path.read_text(encoding="utf-8").splitlines()
     changed = 0
     for example in reversed(ran):
-        if not same(example.shown, example.printed):
-            lines[example.first:example.last] = example.printed
+        if not same(example):
+            lines[example.first:example.last] = example.written
             changed += 1
     if changed:
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")

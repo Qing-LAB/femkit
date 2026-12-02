@@ -3,8 +3,8 @@
 // has not saved, by the file's address, kept while the page is open so a workspace left and come back
 // to still holds it — never written anywhere but by the file's save.
 
-import { useSyncExternalStore } from "react";
 import type { File, Page } from "../generated/schemas";
+import { store } from "./store";
 
 export type Language = Page["editor"]["languages"][number]["language"];
 
@@ -25,24 +25,21 @@ export function languageOf(editor: Page["editor"], path: string): Language | nul
  *  since is refused, never written over. */
 export interface Edit { text: string; opened: File }
 
-let edits = new Map<string, Edit>();
-const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((l) => l());
+const edits = store(new Map<string, Edit>());
 
 /** Keep ``text`` typed into the file ``opened``, as it was when the person began. */
 export function keep(opened: File, text: string): void {
-  edits = new Map(edits).set(opened.address, { text, opened });
-  changed();
+  edits.set(new Map(edits.get()).set(opened.address, { text, opened }));
 }
 
 /** Leave what was typed into the file ``address``: saved, or left by the person. */
 export function forget(address: string): void {
-  if (!edits.has(address)) return;
-  edits = new Map(edits);
-  edits.delete(address);
-  changed();
+  if (!edits.get().has(address)) return;
+  const left = new Map(edits.get());
+  left.delete(address);
+  edits.set(left);
 }
 
 export function useEdit(address: string): Edit | undefined {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => edits.get(address));
+  return edits.use((held) => held.get(address));
 }

@@ -1,77 +1,76 @@
-# The potential at three points of the slab, each halfway up (manual: 3 · Write each part;
-# docs/science/electrostatics.md § 9.1): halfway through each layer and on the interface between
-# them, each computed by its function in observe.py beside this file, from the solve's output of
-# the study's case. Its functions read no solve's output yet, so no value is computed yet. The
-# formulation's reference values name them.
+# The potential at three points of the slab, halfway up (manual: 3 · Write each part): halfway
+# through each layer, and on the interface between them, each computed by its function in
+# observe.py from the case's solve. These functions do not read the solve yet, so no value is
+# computed yet; the benchmark's reference values name them (docs/science/electrostatics.md § 9.1).
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the studies it reads, by name: any whose components promise the groups it takes (manual: 3 · Write each part)
+# the studies it reads, by name; their components must have the groups it takes
 studies = ["potential_distribution"]
 
-# its observables, by name, unique across the parts reading one study: each computed by its function (manual: 3 · Write each part)
+# its observables, by name; each name is used once per study
 [observables]
 
 # the potential halfway through the first layer
 [observables.potential_low]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_low"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_low.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
 # the potential on the interface
 [observables.potential_middle]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_middle"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_middle.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]
 
 # the potential halfway through the second layer
 [observables.potential_high]
-# the name of its function in the part's `observe.py`: it takes one argument, `case`, and returns a number of its type, or an xarray DataArray of it over its `dims`, in SI units
+# its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_high"
-# the number's type: an `int` a whole number, a `float` a 64-bit double, a `complex` a pair of them: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float`, `complex`
 type = "float"
-# its unit: a unit femkit reads, or a product of them — `nm`, `F/m`, `C^2/(N m^2)` — and `1` for a plain number, an `int`'s alone
+# its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
-# for an array, each of its dimensions by name, with the unit of its coordinate — `{ x = "nm" }`, a profile along a line; none: one number
+# for an array, each dimension with its coordinate's unit: `{ x = "nm" }`; none for one number
 # dims = { x = "m" }
 
-# what its function reads of the case beside its solve's run: definitions, groups, standard forms
+# what its function reads of the case: definitions, groups, the solve's results
 [observables.potential_high.takes]
-# the project's definitions it reads, by name, each at the case's point, in SI units, as `case.defs.<name>`
+# the definitions it reads, by name, as `case.defs.<name>`, in SI units
 definitions = ["interface", "length", "height"]
-# groups of the components of the studies it reads, by name, each as the built geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`
+# the groups it reads, by name, as `case.groups.<name>`, with their regions in the mesh
 # groups = ["low"]
-# the standard forms of its solve's output it reads, each by its artifact type — `form/nodes`, the solve's values at its nodes, which every engine's parser gives — as `case.forms["form/nodes"]` (manual: 3 · Write each part)
+# the solve's results it reads, by type: `form/nodes`, the values at the mesh's nodes, as `case.forms["form/nodes"]`
 # forms = ["form/nodes"]

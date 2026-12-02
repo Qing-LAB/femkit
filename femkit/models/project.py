@@ -49,11 +49,16 @@ PACKAGE = CONSTRAINT
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+PROJECT_SECTION = "3-write-each-part.md#the-project-file--projecttoml"
+POSTPROCESS_SECTION = "1-install.md#your-observables-scripts--postprocess"
+
+
 class Package(Model):
     """A package whose module a script imports by a name other than the package's own."""
 
-    conda: str = matching(PACKAGE, description="the conda package, by its name, with the version it is held to if "
-                                               "any, as conda reads a constraint: `scikit-image>=0.24`")
+    conda: str = matching(PACKAGE, description="the conda package, with a version where one is needed: "
+                                               "`scikit-image>=0.24`")
     module: str = matching(MODULE, description="the name a script imports it by: `skimage`")
 
 
@@ -62,9 +67,8 @@ class Postprocess(Model):
     (models.md § 2)."""
 
     packages: list[Annotated[str, Field(pattern=whole(PACKAGE.pattern))] | Package] = Field(
-        default_factory=list, description="the conda packages its scripts import beyond what femkit's `postprocess` "
-        "environment holds, each installed into it on every machine: a package by its name, which a script imports "
-        "by that name, or `{ conda = \"scikit-image\", module = \"skimage\" }` for one it imports by another")
+        default_factory=list, description="conda packages your scripts import, added to the `postprocess` environment; "
+        "a table where the import's name differs", json_schema_extra={"manual": POSTPROCESS_SECTION})
 
 
 class ProjectFile(PartFile):
@@ -72,18 +76,17 @@ class ProjectFile(PartFile):
     definitions (projects.md § 3, models.md § 3)."""
 
     description: str = Field(description="what the project is, in a sentence or two")
-    components: list[str] = as_reference("the project's components, by name: each the folder `components/<name>/`, "
-                                         "holding `component.toml` and `geometry.py`", "component",
+    components: list[str] = as_reference("the project's components, by name: each in `components/<name>/`", "component",
                                          default_factory=list)
-    studies: list[str] = as_reference("the project's studies, by name: each the file `studies/<name>.toml`", "study",
+    studies: list[str] = as_reference("the project's studies, by name: each in `studies/<name>.toml`", "study",
                                       default_factory=list)
     definitions: dict[str, Definition] = Field(default_factory=dict, description="the project's definitions, by "
-                                               "name: each a number of its type with its unit, written as its value "
-                                               "or computed by a function in `definitions.py`; every other part uses "
-                                               "one by its name", json_schema_extra={"doc": "models.md § 3"})
-    postprocess: Postprocess | None = Field(default=None, description="what the project's observables scripts need "
-                                            "beyond femkit's `postprocess` environment, so a copy of the project "
-                                            "carries it", json_schema_extra={"doc": "models.md § 2"})
+                                               "name: each a number with its unit, given as a value or computed in "
+                                               "`definitions.py`",
+                                               json_schema_extra={"doc": "models.md § 3", "manual": PROJECT_SECTION})
+    postprocess: Postprocess | None = Field(default=None, description="what your observables scripts need beyond the "
+                                            "`postprocess` environment",
+                                            json_schema_extra={"doc": "models.md § 2", "manual": POSTPROCESS_SECTION})
 
 
 def check(c: Checking, part: Part) -> Iterator[Issue]:
@@ -102,26 +105,24 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         for other in sorted(p.address.name for p in c.opened.parts.values() if p.address.kind == kind):
             if other not in named and other not in meant_by:
                 yield c.issue(part, key, code="not-named", severity="warning", label=other, right=[*named, other],
-                              message=f"the {kind} `{other}` is not named in the project file: it is inert, "
-                                      "`study prep` makes no case of it")
+                              message=f"the {kind} `{other}` is not listed in the project file, so it is not "
+                                      "used")
     for entry in (data.postprocess.packages if data.postprocess is not None else ()):
         constraint = PACKAGE.fullmatch(_name(entry))
         if constraint is not None and constraint.group("name") in c.held:
             name, version = constraint.group("name"), constraint.group("version")
             yield c.issue(part, POSTPROCESS, "packages", code="package-held", label=_name(entry),
                           severity="error" if version else "warning",
-                          message=f"femkit's recipe declares {name} for the environment where the observables run, "
-                                  + ("and decides its version: a project cannot hold it to another, and the entry is "
-                                     "never delivered" if version else
-                                     "so it is there already, and the entry is never delivered"))
+                          message=f"{name} is in the `postprocess` environment already, "
+                                  + ("at the version femkit sets: this entry is ignored" if version else
+                                     "so this entry is ignored"))
     taken = door.made_steps(c.opened.layout, c.stages)
     for name in data.studies:
         steps = sorted(set(names.steps(name)) & taken) if names.valid(name) else []
         if steps:
             yield c.issue(part, "studies", code="made-step", label=name,
-                          message=f"the study `{name}` has the step `{steps[0]}`, which a stage's or a launch folder's "
-                                  f"path under {door.holder(c.opened.layout)}/ takes after a study's name, so its "
-                                  "folder would lie inside another study's: name the study otherwise")
+                          message=f"the study's name `{name}` holds `{steps[0]}`, a name femkit gives folders under "
+                                  f"{door.holder(c.opened.layout)}/: rename the study")
 
 
 def _name(entry: str | Package) -> str:
@@ -148,9 +149,9 @@ def adding(module: str) -> str:
     nor the project gives (models.md §§ 2, 5.2): its conda package added to the project file's
     `[postprocess] packages`, the line said whole — the package by the module's own name, or a table
     naming both where the package is named otherwise."""
-    return (f"to import it, add its conda package to the project file's `[{POSTPROCESS}] {PACKAGES}`: "
-            f'`{PACKAGES} = ["{module}"]`, or `{{ conda = "NAME", module = "{module}" }}` in that list where '
-            "its conda name differs")
+    return (f"to import it, add its conda package to `[{POSTPROCESS}] {PACKAGES}` in the project file: "
+            f'`{PACKAGES} = ["{module}"]`, or `{{ conda = "NAME", module = "{module}" }}` where its conda name '
+            "differs")
 
 
 def declared(ctx: Context) -> env_state.Declared:
@@ -179,8 +180,8 @@ def declared(ctx: Context) -> env_state.Declared:
             why = "; ".join(f"{POSTPROCESS}.{p.path}: {p.reason}" if p.path else p.reason for p in exc.problems) \
                 if isinstance(exc, DefinitionError) else exc.strerror
             notes.append(Issue(severity="info", code="packages-unread", subject=project.name, file=str(file),
-                               message=f"the project {project.name} adds no package: its project file's "
-                                       f"`[{POSTPROCESS}]` does not read — {why}"))
+                               message=f"the project {project.name} adds no package: its "
+                                       f"`[{POSTPROCESS}]` table does not load: {why}"))
             continue
         packages += [_name(e) for e in held.packages]
     return env_state.Declared(packages=packages, notes=notes)

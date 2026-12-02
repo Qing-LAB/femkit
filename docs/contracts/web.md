@@ -33,8 +33,8 @@ Python, and the page is built with its Node.js; the control environment holds
 neither. The routes and `serve` are built in token mode, and the page: its
 framework (§ 6), the Project workspace, Runs, the Operations forms and the
 documents; what is left of it is marked where it stands (plan § 4, G); TLS,
-sign-in and `--no-auth` are not built yet (M7's remainder), nor uploads (F), and
-these rules hold when they are. A basic test checks that every registered operation
+sign-in and `--no-auth` are not built yet (M7's remainder), and these rules
+hold when they are. A basic test checks that every registered operation
 can be expressed this way (its request and result models produce a JSON
 schema). The reasons for the page's form are
 [ADR 0009](../decisions/0009-web-front-end.md).
@@ -44,12 +44,12 @@ schema). The reasons for the page's form are
 | route | does |
 |---|---|
 | `GET /api/operations` | every operation the page offers ([`api.md`](api.md) § 2, `surfaces`): name, description, its `effect`, its group and its command words (`core/commandline.py`), its `fills` (`Fill.of`, the one builder), request and result JSON schemas, and `choices` — for each request field whose values are declared data, the names declared now (`schema.choices`) |
-| `GET /api/page` | the page declaration (§ 8.1), loaded against the operations the server serves |
+| `GET /api/page` | the page declaration (§ 8.1), loaded against the operations the server serves; its `ETag` the digest of the declaration and the page's schemas as this server's own code gives them, and its `Femkit-Restart` the line that restarts this server (§ 9.1) |
 | `POST /api/<name>` | a read-only operation: request JSON in, result JSON out |
 | `POST /api/<name>/plan` | a changing operation: request JSON in, plan JSON out |
-| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw, then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>"}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take; an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file, each the operation's own ([`api.md`](api.md) § 2.3): for an operation whose request declares an `upload`, the apply's body is the file itself, streamed, its request and digest in the query, handed to the apply as the stream beside its request — `project upload`; for one whose outcome is a file, the outcome, as its last line, carries a one-time download address beside the file's name and size — `project archive` (not built yet, plan § 4, F) |
-| `GET /api/download/<one-time token>` | the file a `FileOutcome` names, streamed from femkit's operation folder through `persist.read_stream`, its exact length as `Content-Length`, under its name: the token, made for that outcome alone, is good once and for a short while, so the session's token never stands in an address a browser may keep or log; a cut connection reads as a failed download, never a short zip taken for whole (not built yet, plan § 4, F) |
-| `GET /api/events/<subject>/<time>` | the event log of the operation in `<state>/operations/<subject>/<time>/`, as a stream of its fold (`LogState`, [`core.md`](core.md) § 6) each time it changes, ending when the operation ends or is found interrupted: how a long apply's progress reaches the page; the address must keep its grammar (core.md §§ 5–6) and lie inside `<state>/operations/` |
+| `POST /api/<name>/apply` | `{"request": …, "digest": …}`: re-plans, refuses with `PlanStale` unless the new plan's digest equals the one the person saw — the same while nothing it rests on changed, since a plan holds no moment ([`api.md`](api.md) § 3) — then applies. A refusal before the run starts is answered as any other; otherwise the answer is JSON lines: `{"operation": "<subject>/<time>", "steps": […]}` as each run starts — its operation directory, the address `GET /api/events/…` and `GET /api/tail/…` take, and the steps that run runs as its own plan states them, by the IDs its event log names, each with the heading it stands under ([`api.md`](api.md) § 3); an operation over several subjects runs once per subject (core.md § 6) — and last the outcome, or the defect. The apply runs to its end whether or not the page still reads. Two shapes of file, each the operation's own ([`api.md`](api.md) § 2.3): for an operation whose request declares an `upload`, the apply's body is the file itself, streamed, its request and digest in the query, handed to the apply as the stream beside its request — `project upload`; for one whose outcome is a file, the outcome, as its last line, carries a one-time download address beside the file's name and size — `project archive`. An upload's apply is read whole in the request's own thread, before its answer begins, and answered with the same lines |
+| `GET /api/download/<one-time token>` | the file a `FileOutcome` is, made as it is sent — its operation's `stream(outcome)` ([`api.md`](api.md) § 2.3), a zip by `persist.zip_stream` as it reads the files — and written nowhere on the server, its exact length as `Content-Length`, under its name: the token, made for that outcome alone, is good once and for a short while, so the session's token never stands in an address a browser may keep or log; a cut connection, or a file shorter when it is read than when it was measured, ends the response short of its length, so the download reads as failed, never a short zip taken for whole; a file longer is sent cut at its measured size, named in the operation's log; the one `/api` route besides the health route that takes no session token, its own token its credential, since a browser's download sends no header (§ 5) |
+| `GET /api/events/<subject>/<time>` | the event log of the operation in `<state>/operations/<subject>/<time>/` — its first part its subject's name, or the operation's where it has none or several (core.md § 6) — as a stream of its fold (`LogState`, [`core.md`](core.md) § 6) each time it changes, ending when the operation ends or is found interrupted: how a long apply's progress reaches the page; the address must keep its grammar (core.md §§ 5–6) and lie inside `<state>/operations/` |
 | `GET /api/health?nonce=<n>` | that the server is up, and an HMAC of the client's nonce keyed with the server's token, which proves the answer comes from this server without the client sending the token; the one `/api` route that needs no token (§ 5) |
 | `GET /auth/start/<provider>`, `GET /auth/callback/<provider>`, `POST /auth/sign-out` | sign-in, with sign-in configured (§ 5) |
 | `GET /api/tail/<subject>/<time>/<step>` | the last lines of that step's log, for the running step's live line: a step the operation's event log names, its log inside the operation directory; the address checked as the event stream's (core.md § 6) |
@@ -116,7 +116,7 @@ pipeline, in a run folder, its contract checked before and after
 | node | the selected part's text as its file holds it — a component's geometry script included — in a plain text editor, beside the help of every key it may hold, and its findings ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
 | review | `study prep`'s preview — every value, case, stage and job's fit, and, for a solve stage, the match report, each decision, each customization with its hash, the input writer's command ([`models.md`](models.md) § 9.6) | apply with the digest |
 | progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
-| workflow | a study's workflow graph for the engine chosen — each case's stages as that engine's plan composes them, their typed wires, each stage's state, each solve's worst match line in the engine (T); each job a box around the stages it runs ([`workflow.md`](workflow.md) §§ 3, 9) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
+| workflow | a study's workflow graph for the engine chosen — each case's stages as that engine's plan composes them, their typed wires, each stage's state, each solve's worst match line in the engine (T); each case, and each job, a tag on the stages it holds, never a frame ([`workflow.md`](workflow.md) §§ 3, 9; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
 | stage | the selected stage's kind, its contract — inputs, outputs and their types, its program and check — its folder, its files with the lines that open them, its run's log and the monitor's readings; for a solve held back by an open match line, the line and the decisions and customizations that resolve it (T); opening it opens the parts it is made from as text | `study flow`, `job status` |
 | results | the result tables; where each field file is, for ParaView | the result operations |
 | documents | the repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
@@ -128,29 +128,33 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────────────┐
-│ femkit  project ▾  study ▾  machine ▾  [Project] [Runs] [Operations]  docs ↗        │
-├──────────────┬──────────────────────────────────────────────────────┬───────────────┤
-│ palette      │ canvas — the overview, or the detail inside a part   │ inspector     │
-│              │                                                      │               │
-│ components   │ definitions ─▶ component ─┬─▶ physics ─┐             │ the selected  │
-│ physics      │   (script + contract,     └─▶ mesh ────┴─▶ study ─┐  │ part's text,  │
-│ conditions   │    materials assigned)   analysis ◀─ observables ◀┘  │ or its script,│
-│ mesh recipes │                                                      │ beside the    │
-│ studies      │  nodes: geometry made?, findings ● and, with a       │ help of each  │
-│ library:     │  study, each group wired through its pairing         │ key it may    │
-│ materials    │                                                      │ hold; findings│
-├──────────────┴──────────────────────────────────────────────────────┴───────────────┤
-│ findings · cases · progress of the running operation                                │
-└─────────────────────────────────────────────────────────────────────────────────────┘
+│ femkit  Projects › square › Parts   [Project] [Runs] [Operations]   ◐  Documents ↗  │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│ Project   project ▾  study ▾   (the next step)                        (its summary) │
+├───────────────────────────────────────────────────────────────┬─────────────────────┤
+│ canvas — the overview, or the detail inside a part  (toolbar) │ Details · Parts ·   │
+│ square — its note, its description, its cards per section     │ Findings · Cases ·  │
+│                                                               │ Progress            │
+│ definitions ─▶ component ─┬─▶ physics ─┐                      │ the selected part's │
+│   (script + contract,     └─▶ mesh ────┴─▶ study ─┐           │ text, or its script │
+│    materials assigned)               observables ◀┘           │ beside the help of  │
+│                                                               │ each key it may     │
+│  cards: their state, findings ● and, with a study, each group │ hold; its findings  │
+│  wired through its pairing; no frame round any card           │                     │
+└───────────────────────────────────────────────────────────────┴─────────────────────┘
 ```
 
 - **The top bar** opens with a breadcrumb — `Projects > <project> >
   <workspace>`, the person's design
   ([ADR 0031](../decisions/0031-managing-projects.md)) — its project shown
-  only in a project's workspaces, its third step the workspace's title as
-  the declaration gives it; its first step returns to the projects list
-  from anywhere, its second to the project's first workspace; its words are
-  the declaration's (§ 8.1). It chooses the
+  only in a project's workspaces, its third step the word the declaration
+  gives it for the workspace in view — the mockup's `Parts` for the Project
+  workspace — else that workspace's title; its first step returns to the
+  projects list from anywhere — the workspace the declaration names, its
+  project's choice cleared — its second to the project in that workspace;
+  its words are the declaration's (§ 8.1), and every step moves the page
+  through its one state (`kernel/state.ts`, § 9.1), the mark beside it as
+  the first step does. Under it, each workspace's header row chooses the
   project, the study, the machine its stages are for and, in Runs alone, the
   engine that solves it. A study chosen wires each group through its pairing
   ([`models.md`](models.md) § 11.2); the Project workspace's canvas is the
@@ -161,18 +165,19 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 - **Project** is the palette, the canvas and the inspector:
   - **the palette** lists femkit's project templates and their parts
     (§ 8.3), each shown to copy into a file of the person's. Each entry's
-    tooltip is its sentence, linked to its section in the document viewer;
+    tooltip is its sentence, linked to the manual's chapter that explains it
+    in the document viewer;
   - **the canvas** shows the overview — one node per part, in the chain's
-    order, wires the references between parts; the person's grouping folders
-    as boxes that open and close ([`projects.md`](projects.md) § 3) — and,
-    opened on a part, its
+    order, wires the references between parts; each of the person's grouping
+    folders a tag on the cards of the parts inside it, never a frame
+    ([`projects.md`](projects.md) § 3; § 7.6) — and, opened on a part, its
     detail: the groups a component's contract promises and the materials
     assigned to them; a physics' groups and the conditions and sources on them;
     a study's pairing and its axes ([`models.md`](models.md) § 11.2). A component's named
     groups are its ports, each of its own type. **The project is the master
     list, not a node**: its part is listed, never drawn — a list in the side
-    column, by section, each entry with its category's shape, colour and icon,
-    its state and its findings, a definition and a material under
+    column, by section, each entry in its category's shape and colour with
+    its kind's icon (§ 8.1), its state and its findings, a definition and a material under
     Definitions; an entry clicked selects its node and brings its card into
     view — and **each definition is a small card of its own**, its value
     and its one output slot, placed beside what uses it (the person,
@@ -181,8 +186,8 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     graph next to the card that use them"); which kind is listed and which
     object is a card are the declaration's. **The canvas is a node
     editor**: each node a card — a title bar tinted by its group's colour (a
-    part's section; a stage's kind, with a tag naming its case, or "shared by N
-    cases"), its name, then its kind, state badge, engine — a stage's, in
+    part's section; a stage's, the section it is made from — with a tag naming
+    its case, or "shared by N cases"), its kind's icon, its name, then its kind, state badge, engine — a stage's, in
     Runs alone — and tags on one line,
     the card widening to hold that line up to its widest (`size.card-wide`)
     and wrapping it only past that — and its slots and nothing else, always
@@ -205,8 +210,8 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     project kind) is listed in the side column and never drawn, nor any wire
     to or from it — its listing of the components and studies — and **an
     object kind the declaration names (`canvas.cards`, the definitions) is a
-    card of its own**, smaller (`size.card-small`), in its section's shape,
-    colour and icon: its name, its value with its unit where the graph gives
+    card of its own**, smaller (`size.card-small`), in its section's shape
+    and colour with its kind's icon: its name, its value with its unit where the graph gives
     one (its facts), and one output slot, a wire running from it to each slot
     that uses it — dragged and copied as any card, so a copy stands beside
     each user. An observables part names the studies it reads, so each such
@@ -216,10 +221,11 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     every
     wire a smooth curve plugged from slot to slot, coloured by what it carries
     (its `type`, one colour token each, the slots' dots the same), dashed while
-    not checked yet; no box, band or frame around any node — a category (a
-    part's section; a stage's kind) is its card's shape, colour and icon, each
-    declared per category (the shape a word of a closed list), with a legend
-    of them; a card may be folded. **A card may stand in several places**: the
+    not checked yet; no box, band or frame around any node — a category, a
+    part's section, is its card's shape and colour, declared per section (the
+    shape a word of a closed list), a stage wearing the shape and colour of
+    the section it is made from, and a kind is its card's icon (§ 8.1), with
+    a legend of them; a card may be folded. **A card may stand in several places**: the
     person puts a copy of any card where it serves, so links stay short and
     untangled, and the wires are shared out among the copies by one rule (the
     person, 2026-11-29: "multiple connection is only needed when we have a
@@ -247,7 +253,7 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     lists (`canvas.listed`), no card and no wire's end, heads the canvas too,
     as a quiet panel fixed at the canvas's top-left, over the canvas and
     still while it pans and zooms —
-    its icon and the project's own name, its note, its facts — its
+    its kind's icon and the project's own name, its note, its facts — its
     description, as its file writes it — and how many cards each section
     holds, each by its section's swatch; the first draw, a fit and **reset
     layout** stand the whole below it, so it covers no card, and the person
@@ -263,13 +269,14 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
     following,
     a refresh of the same graph keeping where they put it and ELK placing only
     the cards it adds, and **reset layout** returning to ELK's proposal; pan,
-    zoom, a minimap, and the legend — each category's shape, colour and icon,
-    each wire's colour — opened from the canvas's toolbar. React Flow draws the cards and wires and places none
+    zoom, a minimap, and the legend — each section's shape, colour and icon,
+    each stage kind's in its section's look, each wire's colour — opened from the canvas's toolbar. React Flow draws the cards and wires and places none
     itself ([ADR 0023](../decisions/0023-react-flow-draws-elk-places.md));
   - **the inspector** is the selected part's text, as its file holds it with
     its comments — a component's geometry script included; beside it the help
     of every key the part may hold — its sentence, its unit or choices, whether
-    it is required, its defining section — and each port with the names it may
+    it is required, and the manual's section that explains it beyond its sentence, where it
+    names one ([`core.md`](core.md) § 2) — and each port with the names it may
     hold. A component's contract is shown beside its script, and the groups it
     promises are its ports.
     Below are the part's findings, each saying what is wrong and what would be
@@ -294,8 +301,8 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   first, the parts: the project's master list, from the canvas's own graph,
   the project at its head and under it every part by its section in the
   layout's order — under Definitions each definition and each material — each
-  entry in its category's shape, colour and icon, with its state and its
-  findings counted, a press selecting it and bringing its card, the first of
+  entry in its category's shape and colour with its kind's icon, with its
+  state and its findings counted, a press selecting it and bringing its card, the first of
   its copies, into view; the findings of `project check`, alone, each leading
   to its node — the project's own among them; the cases,
   with their axis values and their match and preparation
@@ -317,10 +324,12 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   when the study changes; where none can, its chooser says why, in the
   declaration's words (`empty`, § 8.1); until one is chosen, no stage is
   drawn — and for the machine chosen beside them; its next step stands after
-  the choosers it acts on — `study prep`, while the stages are to make:
+  the choosers it acts on — `study prep`, while the stages are to make,
+  its press worded **Prepare**, as the person's mockup words it (the stage
+  table's `to_prep` row, [`workflow.md`](workflow.md) § 6):
 
   ```text
-  Runs   study [check ▾]   engine [elmer ▾]   machine [this machine ▾]   (study prep)
+  Runs   study [check ▾]   engine [elmer ▾]   machine [this machine ▾]   (Prepare)
   ┌──────────────────────────────────────────────────────────┐
   │ [geometry]──▶[mesh ×3]──▶[convert ×3]                    │
   │      └─────▶[solve ×3]──▶[read ×3]──▶[observe]           │
@@ -333,8 +342,8 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
   (`context`, § 8.1); another engine chosen draws that engine's own stages
   ([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)). It is
   drawn by the same graph element as the canvas: each case's stages and
-  their typed wires, each colored by its block word (§ 7.6), each job a box around the
-  stages it runs; selecting a stage shows its contract, its folder, its files
+  their typed wires, each colored by its block word (§ 7.6), each case and
+  each job a tag on the stages it holds, never a frame; selecting a stage shows its contract, its folder, its files
   and the lines that open them, its log and the monitor's readings, and its
   state's next steps — `study prep`, `job launch`, `job cancel`; opening it
   opens the parts it is made from in the text editor. Then the review of
@@ -345,24 +354,30 @@ under one top bar, and the documents in a tab of their own (§ 2.3):
 - **On a narrow screen** the palette and the inspector become drawers over the
   canvas.
 
-A person's way through it, from a new project:
+A person's way through it, from a new project — the structure first, in
+Project, engine-neutral; then its translation, in Runs, for the engine
+chosen (§ 2.4; [`workflow.md`](workflow.md) § 1):
 
 ```mermaid
 flowchart LR
-    E["new project"] --> C["a component: its script,<br/>its contract's groups,<br/>its materials"]
-    C --> P["a physics: conditions<br/>and sources on groups"]
-    P --> F{"findings?"}
-    F -->|"each fix written in the person's editor"| C
-    F -->|"none"| S["a mesh recipe, a study:<br/>study prep → cases, stages, jobs"]
-    S --> X["an engine chosen to solve:<br/>Runs draws its plan's stages,<br/>match lines on its solves"]
-    X -->|"a decision, a customization"| X
-    X --> R["Runs: review"]
-    R --> J["review, launch the job;<br/>progress"]
-    J --> O["an observables part:<br/>each case's observables"]
+    subgraph P["Project: the structure"]
+        E["new project"] --> C["a component: its script,<br/>its contract's groups,<br/>its materials"]
+        C --> H["a physics: conditions<br/>and sources on groups"]
+        H --> M["a mesh recipe, a study,<br/>an observables part"]
+        M --> F{"findings?"}
+        F -->|"each fix written in the person's editor"| C
+    end
+    subgraph R["Runs: its translation, for the engine chosen"]
+        X["an engine chosen to solve:<br/>study prep → cases, stages, jobs"]
+        X -->|"a decision, a customization,<br/>on a solve's match line (T)"| X
+        X --> J["review, launch each job;<br/>progress"]
+        J --> O["each case's observables"]
+    end
+    F -->|"none"| X
     O --> A["results and analyses;<br/>fields in ParaView"]
 ```
 
-The Project workspace, Runs with prep's Preview and Prep, Operations,
+The Project workspace, Runs with its Prepare, Operations,
 progress and the documents are built — Runs drawing, for the engine
 chosen, the stages its plan composes, Elmer's geometry, meshing,
 conversion, solve, read and observe stages, none before an engine is
@@ -378,7 +393,9 @@ NGSolve's plan are not built yet (T).
   Markdown file under `docs/`, and the root documents
   `PROJECT_CONTRACT.md` § 2 names — by name, so a local file beside them is
   never shown — as a tree of folders that expand, and renders each as GitHub does: tables, code,
-  math (KaTeX), Mermaid diagrams. Links work as in the repository: a link to
+  math (KaTeX), Mermaid diagrams — one that cannot be drawn saying so in the
+  declaration's words (`says.no-drawing`), the drawing library's own message
+  after them. Links work as in the repository: a link to
   another of these documents opens it in the viewer, at its section, and the
   browser's back and forward move through them; a link to any other file of the
   repository shows its path, not followed; a link outside opens in a new tab.
@@ -401,14 +418,15 @@ NGSolve's plan are not built yet (T).
 
 Three diagrams, one `Graph` each (§ 7.6), drawn by the one graph element;
 their one relation is declared, a stage's `made_from`, never inferred from a
-name or a position. The description and the workflow are built; the
-execution's job boxes come with the jobs that run the stages (plan § 4, G, J):
+name or a position. Each diagram's boxes are tags on the cards they hold,
+never frames (§ 7.6). The description and the workflow are built; the
+execution's job tags come with the jobs that run the stages (plan § 4, G, J):
 
-| diagram | where | nodes | ports and wires | boxes | derived by |
+| diagram | where | nodes | ports and wires | boxes, each a tag | derived by |
 |---|---|---|---|---|---|
-| **description** | Project | each part and object, laid out by section, in the sections' order (§ 7.6) | the fields that name another part or a group, typed by `ref`; each reference | the person's grouping folders | `project graph` ([`models.md`](models.md) § 11.2) |
+| **description** | Project | each part and object, laid out by section, in the sections' order (§ 7.6) | the fields that name another part or a group, typed by `ref`; each reference | each of the person's grouping folders, a tag on its parts | `project graph` ([`models.md`](models.md) § 11.2) |
 | **workflow** | Runs | each stage of each case | each artifact a stage takes or gives, typed; each flowing | each case, a tag on its stages | `study flow` ([`workflow.md`](workflow.md) § 3) |
-| **execution** | Runs, over the workflow | the same stages, with their folders and runs' states | — | each job, from its runs' `launched.json` and, for a batch or a sequence, its launch record | `study flow` with the jobs domain's facts |
+| **execution** | Runs, over the workflow | the same stages, with their folders and runs' states | — | each job, a tag on its stages, from its runs' `launched.json` and, for a batch or a sequence, its launch record | `study flow` with the jobs domain's facts |
 
 ```mermaid
 flowchart LR
@@ -417,7 +435,7 @@ flowchart LR
         PI -->|"save"| IM["impact of the change<br/>(workflow.md § 10)"]
     end
     subgraph R["Runs"]
-        RW["workflow diagram<br/>+ execution boxes"] --> SV["stage view: contract,<br/>folder, files, log, monitor"]
+        RW["workflow diagram<br/>+ execution tags"] --> SV["stage view: contract,<br/>folder, files, log, monitor"]
     end
     PD <-->|"a stage's made_from"| RW
     SV -->|"open the parts it is made from"| PI
@@ -433,13 +451,13 @@ flowchart LR
 - **Selecting relates the views**: selecting a part marks the stages made
   from it in the workflow — a component, its geometry stages; a recipe, the
   engine's meshing and conversion stages in view; a study, all of its own —
-  and selecting a stage marks its parts in the description and its job's
-  box.
+  and selecting a stage marks its parts in the description and the stages
+  its job's tag names.
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text; a stage has no text of its own.
-- **Preview and Prep** run `study prep` for the study and machine in view —
-  Preview its `--dry-run`, Prep the act — in Runs for the engine its
-  selector holds, which every stage's action carries too; from the Project
+- **Prepare** runs `study prep` for the study and machine in view — its
+  plan shown first, as every changing action's is, and written on the
+  person's yes — in Runs for the engine its selector holds, which every stage's action carries too; from the Project
   workspace's study, the engine that solves is asked first, the action's
   one fill, its choices the engines that can solve the study (`solvers`,
   [`models.md`](models.md) § 5.1), one of which is required, as `study
@@ -488,7 +506,7 @@ flowchart LR
 | `serve start` | plans the address, the files and the child's command; applying takes the server's lock, opens the listening socket, writes the access token (§ 5) and starts the supervisor detached, which inherits the lock and holds it for as long as it runs; returns once the child answers with that token, printing the address to open, with the token |
 | `serve status` | every server this account runs under this home — a server is its home's, its pidfile in that home's `<runtime>` ([`config.md`](config.md) § 2) — each with two answers kept apart: is the process up (the pidfile's checks), and does it answer with this server's token (§ 5); the address with its token only for one named server (`--port`, `--socket`) |
 | `serve restart` | reads the configuration and the page's declaration (§ 8.1) first, as a fresh child would, and refuses with its reason if either does not load — leaving the running server alone; refuses while the child holds an operation's lock (an install started from the page) unless `--force`, naming each; otherwise signals the supervisor (`SIGHUP`), which replaces its child with the same token |
-| `serve stop` | refuses while the child holds an operation's lock unless `--force`, naming each; otherwise stops the supervisor (`SIGTERM`), which sends its child `SIGTERM`, ends its event streams, waits, then sends `SIGKILL`, and removes the pidfile, the socket and the token |
+| `serve stop` | refuses while the child holds an operation's lock unless `--force`, naming each; otherwise stops the supervisor (`SIGTERM`), which sends its child `SIGTERM`, ends its event streams, waits, then sends `SIGKILL`, and removes the pidfile, the socket and the token; forced or not, returns once the supervisor has ended and its lock is free — each seen, since the kernel frees the lock a moment before the process has ended — killing it and its child where it has not ended in time |
 | `serve foreground` | `start` without detaching: the same lock, checks and files, so `status`, `restart` and `stop` from another terminal act on it; the child's output goes to the terminal as well as the log; Ctrl-C stops them, and is a normal stop, exit 0 |
 
 The supervisor runs the `server` program `programs.toml` declares — femkit's
@@ -555,7 +573,7 @@ deleted at its last logout, on a workstation as on a login node, while a
 detached server lives on. A socket path longer than a Unix socket's is
 refused by `start`, naming it, with the step that shortens it: femkit's home
 at a shorter absolute path, `FEMKIT_HOME`, since every folder of femkit's
-derives from it (not built yet, plan § 4, F). It is made
+derives from it (`dirs.home_step`). It is made
 `0700`, and refused — naming the folder — if anyone else can enter it or any
 folder above it is writable by others.
 
@@ -618,6 +636,16 @@ file's text. The rules, in order:
 Whether a `running` server answers is a fact `status` shows, not a state:
 answering can change between two looks.
 
+Each step of a plan of `start`, `foreground`, `stop` and `restart` is one of
+the table's own tasks — listen, write the token, start in the background and
+wait until it answers, or run in this terminal; stop and wait until it has
+ended; restart and wait until it answers again; and the stale files removed —
+its sentence the table's, where it listens, the token's file and the
+supervisor's process filled from the server's facts ([`core.md`](core.md)
+§ 7): no step is written in code. `elsewhere`'s and `starting`'s refusals are
+the table's own words (`[refuses]`), `starting`'s a `Busy` offering `status`,
+the one thing it allows.
+
 ## 5. Access
 
 The state reached by configuring nothing is the safe one: a mistake leaves a
@@ -654,7 +682,9 @@ out.
   token sent only as a header cannot be ridden by another page or leak to
   another server on the same host.
 - Every route requires the token except the page itself and its bundle, which
-  hold nothing secret, the sign-in routes (below), and `GET /api/health`, which answers a client's nonce
+  hold nothing secret, the sign-in routes (below), a download's one-time
+  address (§ 1), whose own token, made for one outcome, is good once and for
+  a short while, and `GET /api/health`, which answers a client's nonce
   with an HMAC keyed by the token: `status` and `start` check the answer, so
   they tell their own server from another program on the address without ever
   sending the token. On a Unix socket the server also checks the connecting
@@ -667,7 +697,8 @@ out.
   `method`, `body` and `range` (a `Range` past the file's end), each about the
   request's path; too many event streams open is `Busy`, code `streams`,
   about the stream's path. An HTTP error the door has no code for is a
-  defect.
+  defect. What each refusal says is the page declaration's (`door`, § 8.1),
+  never written in the door's code.
 - The event stream is read with `fetch`, which sends the header; a browser's
   `EventSource` cannot.
 - Tokens are compared in constant time. A restart keeps the token; `serve
@@ -791,8 +822,8 @@ following links, the body capped by `web.upload_max_mb`, 413 past it; and a
 download's one-time address (§ 1). The page asks an upload's folder from the
 choices the server gives (`Fill` choices, § 7.2), shows its plan, and sends
 the body on the person's press. The page shows code as text inside JSON,
-never as a document of its own. Not built yet (plan § 4, F, in token mode;
-sign-in and TLS stay M7's remainder).
+never as a document of its own. Built in token mode; sign-in and TLS stay
+M7's remainder (plan § 4).
 
 ## 6. The page's framework
 
@@ -836,16 +867,32 @@ place, so a refusal's JSON, for one, exists once. The two: `GET /api/page`
 answers with the declaration's own model, `Page` in `femkit/page.py` (§ 8.1),
 and the event stream with the event log's lines as they are written
 ([`core.md`](core.md) § 6). The plan answer — a plan, its digest
-and its text — is built beside the plan it carries, in `core/operations.py`,
-which the vocabulary sits below.
+and its text — and a run's start line — its operation directory and the steps
+it runs (§ 1) — are built beside the plan and the steps they carry, in
+`core/operations.py`, which the vocabulary sits below.
 
 ### 7.1 Help
 
-`Help {sentence, doc}` — a sentence a person reads, and `doc`, where it is
-defined: a document and its section. A schema's description is a sentence and
-nothing else; a reference to a document is a `doc` annotation beside it
-([`core.md`](core.md) § 2), which the command line's help, the reference pages
-and the page each render their own way.
+`Help {sentence, manual}` — a sentence a person reads, and `manual`, the
+chapter of the user manual that explains it, where it has one — `Chapter
+{document, title, at, section}`, its file in `docs/manual/`, its title, `4 ·
+Check it`, and, where the help names one, the section's anchor and heading
+(`Help.of(sentence, manual)`, `manual` a chapter's file or
+`<file>#<anchor>`) — never a contract or the plan
+([`core.md`](core.md) § 2; [`../README.md`](../README.md) § 3.1 M5): the
+page says the chapter, and the section where there is one, in the
+declaration's sentences (`sentences.manual`, § 8.1), and `?` opens the
+chapter in the document viewer, at that section. A
+schema's description is a sentence and nothing else; a field's `doc`
+annotation beside it, a contract's section, is the developer's, never shown.
+The page shows one help at a time, so its link repeats nothing: a help of
+a field or a key links the manual only where its field states its own place
+there, `manual` — the chapter and the section that explain it beyond its
+sentence, chosen field by field ([`core.md`](core.md) § 2); its sentence
+never names it. A field with no such place says its sentence alone. The
+command line and a template's comments name the chapter once, for the
+whole command or file ([`core.md`](core.md) § 2). A table's column, which
+knows no command, says its sentence alone (§ 7.5).
 
 ### 7.2 Action
 
@@ -863,19 +910,24 @@ and the page each render their own way.
   it, `removes` as destructive, and asks before applying one that is not
   `reads`, as the command line asks consent; it decides neither.
 - `fills` — each request field the action still needs, whole: a `Fill`
-  {field, label, help, json_schema, example, toml}, to type or choose it;
-  where what the field may take is narrower for the action's subject than
-  its declaration — the engines that can solve a study — its `json_schema`
-  is a closed list of those names (`Fill.of(…, choices=…)`), so the page
-  offers those alone.
+  {field, label, help, json_schema, example}, to type or choose it, and sent
+  as the request takes it. Where what the field may take is narrower for the
+  action's subject than its declaration, its `json_schema` says so, and the
+  page offers that alone: the engines that can solve a study, a closed list
+  of those names (`Fill.of(…, choices=…)`); the words a key takes in `config
+  set`, one, or one for each item of a list ([`config.md`](config.md)
+  § 3.2). Its `example` is a value the field takes — a word, or a list of
+  words where the field takes several.
 - `on` — the machine it runs on, by its record's name, where that is not the
   one the page or command line runs on: a surface writes it as a line for that
   machine, its paths — the request's fields declared `path` — from the
   project's folder, and never runs it here: the page draws no button for it.
   The command line writes, after the command, its note, then where it is
   typed — "on the machine X describes", "in the project's folder there" —
-  then each value still to fill's example, said as one (`NAME e.g. gold_2`);
-  a value to fill is written as what it asks for, never as its example.
+  then each value still to fill's example, said as one and written as words
+  of a shell line, one for each of its words, so it runs as typed (`NAME
+  e.g. gold_2`, `VALUE e.g. mpirun -np {ranks}`); a value to fill is written
+  as what it asks for, never as its example.
 
 **Every next step is an `Action`**: a refusal's and an issue's `next`, a state
 machine's action ([`core.md`](core.md) § 7), a result field that holds a
@@ -891,9 +943,8 @@ it: a request's field in an operation's form, or a key an object may hold, in
 the help beside its text. The page shows a part's detail as text (§ 8.3); the
 person writes it.
 
-- `value` is the TOML text the file holds — the one convention of every value
-  a person writes, `config set` and the command line alike — so
-  a decimal stays the text it was typed as.
+- `value` is the TOML text the file holds, so a decimal stays the text it was
+  typed as.
 - `required`: whether what holds it must state it.
 - `json_schema` is a self-contained JSON schema fragment of what it may hold: a
   quantity's carries its dimension and the unit table's symbols for it
@@ -926,10 +977,15 @@ choices and leaves the value to the person.
 `Table {columns, rows}` built from its row model (`Table.of`; `Table.over` for
 columns of several models): each column's label the field's short name — the
 `title` its declaration gives, else its key, spaces for underscores — and its
-help the field's description and `doc`, shown on hover; never a heading written
+help the field's description, shown on hover, naming no chapter: the chapter
+that explains a table is its command's, which the command's help names
+(§ 7.1); never a heading written
 by hand in a `report`. A cell holds a value, or an `Action` — a row's own
 next step. On the command line a graph is written as its tables: its nodes, its
-wires, and each output holding a file with the line that opens it.
+wires, and each output holding a file with the line that opens it — headed, as
+the banner heads the canvas (§ 2.2), by the project's own facts, its
+description, each on a line of its own and never a column of the nodes'
+table.
 
 ### 7.6 Graph
 
@@ -940,7 +996,7 @@ the one graph element:
 
 - `GraphNode {address, family, kind, type, part, label, note, rank, section,
   state, shows, ports, issues, files, keys, facts, made_from, engine,
-  environment, folder, actions}` — one field list for every node: `address` in the one grammar
+  actions}` — one field list for every node: `address` in the one grammar
   ([`projects.md`](projects.md) § 5); `family` — `part`, `object` or
   `stage` — and `kind` within it, as its declaration names it, so the mesh
   recipe (`part`, `mesh`) and the mesh stage (`stage`, `mesh`) are told apart,
@@ -959,11 +1015,15 @@ the one graph element:
   `part` names, so a file's text is sent once; `facts` what a person reads of
   it, each a `Fact {label, value, shows}` its operation builds, drawn
   generically — in `project graph`, what the project's files give: the
-  project's description, as its file writes it; a study's cases written and the cases `study prep` makes now, and a definition's
-  value in the unit it declares — a computed one's as its function returned
+  project's description, as its file writes it; the cases a study's
+  `study prep` makes now — or why it cannot — never how many are written,
+  which is the translation's ([`models.md`](models.md) § 11.2); and a
+  definition's value in the unit it declares — a computed one's as its function returned
   it — where one is at hand; what is built for a
   machine — a geometry, a mesh — is a stage's, shown by `study flow`, which
-  knows the machine; `made_from`, for a stage, the addresses of the parts and the
+  knows the machine: a stage's environment and its calculation folder, their
+  one home; each fact under the label `stages.toml`'s `shown` gives it, a
+  part's as a stage's ([`workflow.md`](workflow.md) §§ 2.1, 3); `made_from`, for a stage, the addresses of the parts and the
   stages it is made from; `engine`, for a stage of a kind keyed by the
   engine — each block its plan composes, and what follows the solve — the
   engine whose stage it is ([`workflow.md`](workflow.md) § 2.1) — never read
@@ -971,9 +1031,8 @@ the one graph element:
   none for any part: the description is engine-neutral
   ([`workflow.md`](workflow.md) § 1); the page shows the engine's tag only
   where it is given, and the command line's table writes what a node's
-  ports name that is no node; `environment` and `folder`, for a stage, the
-  environment its program runs in and its calculation folder's path; `actions` its
-  state's next steps.
+  ports name that is no node, and each fact a column under its label;
+  `actions` its state's next steps.
 - `GraphPort {name, side, accepts, many, names, file, actions}` —
   a field or an artifact the node takes or gives, typed by its declaration —
   a `ref` annotation ([`core.md`](core.md) § 2) or an artifact type
@@ -1001,8 +1060,9 @@ the one graph element:
   or a job; "box", since "group" names a geometry's named group. Boxes of one
   kind never overlap: a stage several cases share lies in a box of kind
   `shared`, its `serves` the case boxes it serves, its address theirs joined
-  by `+`. The page draws a box as a tag on each card it holds — a case's ID,
-  or "shared by N cases" — never as a frame around them (§ 2.2).
+  by `+`. The page draws every box as a tag on each card it holds — a
+  case's ID, or "shared by N cases", a grouping folder's name, a job's — never
+  as a frame around them (§ 2.2).
 - **One plain word per block**, a closed list declared once in the
   vocabulary, `Shows`
   ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)):
@@ -1034,7 +1094,8 @@ result's schema, computed from its fields, so the page's type is generated,
 never written. A result builds its report from its own fields and decides
 nothing ([`api.md`](api.md) § 2.3); a plan carries the outcome it foresees,
 status `planned`, where its operation declares one — never saying a thing is
-done — its steps beside it, and an operation whose outcome is not known
+done — its steps beside it, each heading said once above the steps under it
+([`api.md`](api.md) § 3), and an operation whose outcome is not known
 before it runs shows its steps alone; prep's Preview the whole of what prep
 would write, as the earlier tool's Preview is "the one prep entry, stopped
 before the save". The command line writes a report as text — a graph as its
@@ -1045,7 +1106,10 @@ shows on both with no code of its own on either.
 
 ### 8.1 The page declaration
 
-`femkit/data/web/page.toml`, under schema, served at `GET /api/page`:
+`femkit/data/web/page.toml`, under schema, served at `GET /api/page` with
+what is derived when it loads beside it, never written in the file: the
+groups of operations and the family each address names (`page.Page` — the
+file's model `PageFile`, then `groups` and `addressed`):
 
 - **the app**: its name, its tagline — one sentence — and its mark;
 - **the workspaces**, in order: key, title, icon, tagline, help, the operation
@@ -1059,12 +1123,16 @@ shows on both with no code of its own on either.
   lists (`parts`, the master list, § 2.2) — shown beside the document (the
   Project workspace's parts, issues, cases and progress) — Runs showing `study flow`
   for the study and the machine in view;
-- **the groups of operations**: each of the registry's groups and no other,
-  with its title, icon and accent token, in the order the declaration lists
-  them — the person's order of work: project, materials, study, cases, jobs,
-  environments, settings, the server, the page, definitions, femkit's own —
-  the page separating them visually (§ 10.2), never a list of operations
-  written in page code;
+- **the groups of operations**: the one table of command groups,
+  `femkit/data/groups.toml` ([`api.md`](api.md) § 6), which the command line
+  reads too — each group's title, icon and accent token, in the order the
+  table lists them, the person's order of work: project, materials, study,
+  cases, jobs, environments, settings, the server, the page, definitions,
+  femkit's own — never written in page.toml; the page separating them
+  visually (§ 10.2), never a list of operations written in page code; each
+  group's icon among the icons the page imports from the icon set (§ 8.7),
+  and `page.load` holding its accent to a colour of the theme held to a
+  contrast, refused at the table's file;
 - **the context** — project, study, the engine a study's stages are for,
   `engine` — the Runs workspace's, since `study flow` names its engine,
   required (`models.requests.engine`, [`models.md`](models.md) § 11.1),
@@ -1083,7 +1151,10 @@ shows on both with no code of its own on either.
   rule `solvers`); what it
   depends on, a change of it clearing the choice; and, where the request field has
   a default, the word its empty choice shows (`unset`: `target`, "this
-  machine"); a request field that takes one carries the `context` annotation
+  machine"); where a row may open nothing, the row key holding whether it
+  does (`opens`: the project's `there`, false for a demo not placed yet),
+  checked at load to hold a yes or no — such a row offered by no chooser; a
+  request field that takes one carries the `context` annotation
   ([`core.md`](core.md) § 2), so a form opened in the Operations view starts
   from the context, and a document's actions, made for the context, carry it
   already. A workspace's `context` is what must be chosen before its document
@@ -1091,63 +1162,104 @@ shows on both with no code of its own on either.
   context with one choice is chosen without asking;
 - **a workspace's landing** (`landing`): before its context is chosen, what
   it offers as cards — the rows of the operation that lists a context's
-  choices (`cards`, `project`), each its `detail` (its studies), opening it on
-  a click — and a card for each declared value of the field that starts a new
-  one (`starts`, `project new`'s `source`), each checked at load; a card's
-  actions are no list of the declaration's but its row's own, built by the
-  server (§ 8.6);
+  choices (`cards`, `project`), each its `detail` (its studies) and the word
+  its row holds under the tag's key, said by the tag's template (`tag`: a
+  demo and its state, `demo · {value}`), opening it on a click where its row
+  opens (`opens`, above) — and a card for each declared value of the field
+  that starts a new one (`starts`, `project new`'s `source`), each checked at
+  load; a card's actions are no list of the declaration's but its row's own,
+  built by the server (§ 8.6), under the row key the landing names
+  (`actions`), checked at load to hold actions;
 - **the breadcrumb** (`breadcrumb`): its first step's word, `Projects`, and
-  the separator, each a word of the declaration (not built yet, plan § 4,
-  F);
+  what it does, the separator, each a word of the declaration, the
+  context whose choice its second step shows — the project — the
+  workspace its first two steps lead to, the one whose landing lists that
+  context's choices — the projects list — and the word its last step says
+  for a workspace where not that workspace's title (`titles`: the Project
+  workspace's `Parts`, the person's mockup; ADR 0031), each checked at
+  load;
 - **the kinds' icons**, one for each part kind, object type and stage kind,
   keyed by the node's `family` and `kind` (§ 7.6) — an icon tells a kind,
-  never a color;
+  never a color: the one home of a node's icon, which its card, its
+  inspector and its entry in the parts' list each show;
 - **the block words' colors**, a design token for each word of the
   vocabulary's closed list (§ 7.6), a word without one refused — the tokens
   themselves `theme.toml`'s (§ 10.1);
 - **the schemes** — light and dark: the system's, first and the default,
   and each scheme `theme.toml` declares (`schemes`), each its name and icon
   (§ 10.2); the attribute that carries the choice generated, never written
-  in code — "theme" names the design-value file alone (not built yet under
-  this name, plan § 4, F);
+  in code — "theme" names the design-value file alone;
 - **the person's theme** (`theme`): the read-only operation the page asks
   once it holds its token for what the person's theme changes, `config
-  theme` (§ 10.3), checked against the operations at load (not built yet,
-  plan § 4, F);
+  theme` (§ 10.3), and the field of its result holding the text it applies
+  (`sheet`), so the page names no field — each checked against the
+  operations at load;
+- **a file an outcome names** (`download`): the field of an outcome holding
+  the one-time address the file is taken from, and the one holding the name
+  it is saved under ([`api.md`](api.md) § 2.3; § 1), so the page names
+  neither — each checked at load to be a field of the file outcome's model
+  holding a text;
+- **a page newer than its server** (`restart`): the operation whose line the
+  page shows, to copy, where the server answers another digest than the
+  bundle carries (§ 9.1) — `serve restart`, a verb femkit declares, checked
+  at load — each server answering it as the line that restarts itself,
+  naming its own port or socket; `says.server-older` and the words of the
+  line's copy control (`controls.copy`) written into the bundle, since an
+  older server's declaration may not hold them;
 - **the families each workspace draws** (`families`), so following a stage's
-  `made_from` opens the workspace that draws the address's family;
+  `made_from` opens the workspace that draws the address's family — the
+  family read off the address by the first word of its form, as the
+  declaration is served with it (`addressed`): derived when it loads from
+  the layout's part kinds and the address grammar's made forms
+  ([`projects.md`](projects.md) § 5), never written;
 - **the outcomes**: each step outcome's word and colour token, a word without
   a colour or a contrast refused;
 - **the categories of the canvas** (`sections`, `stages`): each section of the
-  layout and each stage kind its colour, its shape — a word of a closed list
-  (`tab`, `square`, `round`, `notch`, `double`, `rounded`) — and its icon,
-  none missing, none for what does not exist, each colour held to its
-  contrast; a stage kind the colour and the shape of the section it is made
-  from, and an icon of its own — the solve the study's (the person,
+  layout its colour, its shape — a word of a closed list (`tab`, `square`,
+  `round`, `notch`, `double`, `rounded`) — and its own icon, which the
+  legend and the banner's count of its cards show, none missing, none for
+  what does not exist, each colour held to its contrast; each stage kind
+  the section it is made from, declared once, its cards wearing that
+  section's colour and shape — the solve the study's (the person,
   2026-11-29: "the stage cards' shape follows its section as its colour
-  does"); **what a wire carries** (`wires`): each part kind and artifact
-  type a wire may carry its colour token; **the tags** (`tags`): the colours a
+  does") — so a theme's colour of a section reaches the stages made from
+  it, and its icon its kind's (above); **what a wire carries** (`wires`):
+  each part kind and artifact type a wire may carry its colour token, a
+  wire taking the colour of the key its type is, or of the one it is a
+  place of — every place of a group, `group:<place>`, takes `group`'s — and
+  never of a key its type only begins with; **the tags** (`tags`): the colours a
   box's tag takes in turn — a case's, on its stages; **the canvas's reading
   of the layout** (`canvas`): the part kind that is the master list, listed
   and not drawn (`listed`, the project kind), the object kinds drawn as
   cards of their own (`cards`, the definition), each refused where the
   layout declares no such kind;
 - **the gate and the addresses**: the token gate's words, icon and mark, and
-  the page's own addresses (the bundle, the documents) — written by `schema
-  docs` into `frontend/src/generated/bundle.json`, so the bundle carries them
-  before any token;
+  the page's own addresses (the bundle, the documents) and its API's
+  routes (§ 1), each its path under the API's (`addresses.api`), a part a
+  request fills written `{name}` — `{name:path}` where it may hold a `/` —
+  the one home of the routes' grammar, which the page, the web adapter and
+  its door each read; the health route alone the server's own protocol's
+  (`server/protocol.py`), since `serve start` and `status` ask it, checked at
+  load to lie under the API's path — written by `schema docs` into
+  `frontend/src/generated/bundle.json`, so the bundle carries them before any
+  token;
+- **the door's words** (`door`): what the web adapter and its door (§ 5)
+  answer each request they refuse, by what it refuses, each sentence's
+  placeholders checked at load, and what the page's address says while the
+  page is not built — no sentence of theirs written in their code;
 - **the documents' first** (`documents.first`): the document the viewer
   opens on;
 - **the action machine** (`action`): its states, what each shows and offers,
   and each event's move (§ 9.1);
 - **the notices**: how many stay in the stack; and the templates the page
-  writes its own words with (`line`, `section`, `none`);
-- **the canvas's sentences** (`sentences`): how a wire clicked and a port of
-  an opened block are said — each a list of templates over the fields of
-  `Wire` or `GraphPort`, the first whose every placeholder a wire or port
-  fills; refused at load where a placeholder is no text field of its model,
-  or the last template of a list cannot be filled by every wire or port; the
-  legend's words and the reset-layout control;
+  writes its own words with (`line`, `copies`, `labelled`);
+- **the lists of sentences** (`sentences`): how a wire clicked, a port of an
+  opened block and a help's place in the manual (§ 7.1) are said — each a
+  list of templates over the fields of `Wire`, `GraphPort` or `Chapter`, the
+  first whose every placeholder the one said fills; refused at load where a
+  placeholder is no text field of its model, or the last template of a list
+  cannot be filled by every one it says; the legend's words and the
+  reset-layout control;
 - **the severities**: each finding's severity, its word, icon and colour
   token;
 - **the controls and the page's sentences** (`controls`, `says`): every word
@@ -1155,7 +1267,10 @@ shows on both with no code of its own on either.
   pencil, the banner's fold — so no sentence is written in its code (§ 11);
 - **a workspace's first step** (`first`): what the hero offers before there
   is anything to show (§ 10.2);
-- **the shortcuts**: each key and what it does;
+- **the shortcuts**: each key and the page's command it runs — `cancel`,
+  closing what is open: a menu, the legend — bound by the kernel
+  (`kernel/keys.ts`) to whatever element is open, never a key named in an
+  element's code;
 - **the empty states**: what a workspace says before there is anything to
   show.
 
@@ -1213,29 +1328,33 @@ typed ([`projects.md`](projects.md) § 7), its plan the change's impact — what
 it breaks, which promise it breaks, what it makes impossible, which stages
 are made anew — shown before it writes ([`workflow.md`](workflow.md) § 10);
 otherwise only what an operation produces — cases, runs, results — each shown
-as its plan first, and the view file (§ 2.2).
+as its plan first.
 
 ### 8.6 Projects
 
 `project list` lists the projects under the projects root, `paths.projects`
 ([`config.md`](config.md) § 3, [`projects.md`](projects.md) § 1), and `project new` creates one there, whole; `study
 list` lists a project's studies. They are the context's choices (§ 8.1).
-femkit's demos are among them, and the landing's project cards — `project
-list`'s rows — show which are demos, and a demo out of date — femkit's
-template changed — or changed by the person, each with its state's next step
-as its action, `project demos` or `project demos <template>`, its plan shown
-first
-([`projects.md`](projects.md) § 7): shown as demos, how they look the
-person's, mocked up before it is built. Each card carries its row's own
+femkit's demos are among them, a demo not placed yet too, and the landing's
+project cards — `project list`'s rows — show which are demos, and a demo out
+of date — femkit's template changed — or changed by the person, each with its
+state's next step as its action, `project demos` or `project demos
+<template>`, its plan shown first
+([`projects.md`](projects.md) § 7): the row's `demo`, its state in its
+table's words, a word on its card by the landing's `tag` (§ 8.1); a demo
+not placed yet has no folder to open, its row's `there` false, so its card
+offers its actions alone and no chooser offers it (`opens`, § 8.1). Each card carries its row's own
 actions, which the server builds from the project folder's table
-(`project.toml`, [`projects.md`](projects.md) § 7) as it builds a graph
+(`project_folder.toml`, [`projects.md`](projects.md) § 7) as it builds a graph
 node's (`GraphNode.actions`, § 7.6) — copy, rename, move to the trash,
 download as a zip, upload, or a demo's next step — and the page draws them
 with the one `Actions` element (§ 9.2), branching on no kind of project;
 each is shown as its plan first and applied on the person's press, as
 every changing action is (§ 9.1). The trash's entries are listed by
 `project list --trash`, each with its restore. A project's archive comes as
-the browser's download once its apply ends. Not built yet (plan § 4, F).
+the browser's download once its apply ends. Built, its browser test not yet
+(plan § 4, G); how a demo's card looks beyond its word, the person's mockup,
+not yet either (plan § 4, G).
 
 ### 8.7 Schemas for the page
 
@@ -1255,6 +1374,7 @@ holds it ([`testing.md`](testing.md) § 3).
 ### 9.1 Kernel
 
 - **The client** (`kernel/client.ts`) — the only code that talks to the server,
+  each route by the grammar the bundle carries (`addresses`, § 8.1),
   and the one reader of its answers: each comes back as ok, refused (with its
   next steps), defect (with its log), token missing, unreachable or unreadable
   — each said one way, never painted as data. One renderer draws the server's
@@ -1272,8 +1392,19 @@ holds it ([`testing.md`](testing.md) § 3).
   declaration (`GET /api/page`); where the two differ, the page draws
   nothing it cannot trust and says, in the declaration's words
   (`says.server-older`), that the server is older than the page, with its
-  next step `serve restart` as a line to copy — never failing to draw for a
-  reason it does not say. Not built yet (plan § 4, F).
+  next step as a line to copy: `serve restart` naming the server that served
+  the page — its port, or its socket — so it never restarts another; never
+  failing to draw for a reason it does not say. The server's digest is the
+  answer's `ETag`, computed when it starts from the declaration it loaded
+  and the schemas its own code writes (`page.digest`, the function `schema
+  docs` writes the bundle's with); the line is the answer's
+  `Femkit-Restart`, the server's own, written when it starts by the command
+  line's own mapping (`view.command`, `page.restart`) from the declared
+  `restart` and the address it listens on — a header, since the page reads
+  nothing of an older server's declaration; the sentence and the header's
+  name are the bundle's own, generated from the declaration with the digest
+  (`bundle.json`'s `older`), and where a server answers no line, the
+  sentence stands alone.
 - **The action machine** — one machine for every action, in every view,
   declared as a table in the declaration (`action`: each state with what it
   shows and offers, each event's move), run generically by `kernel/action.ts`
@@ -1310,6 +1441,15 @@ holds it ([`testing.md`](testing.md) § 3).
   the workspace and the selection: a change of context or workspace is a
   history entry, a selection replaces the current one. Nothing is applied from
   an address, and an action is never in one.
+- **One store** (`kernel/store.ts`) — what the page holds while it is open —
+  the page state, the documents read again after a change, the dialogs open,
+  the runs, the notices, the text typed and not saved, a plan's marks, the
+  scheme — each a store of the one kernel primitive, read by a view through
+  its hook and changed through its own functions, never a mechanism of its
+  own.
+- **The keys** (`kernel/keys.ts`) — each declared shortcut (§ 8.1) bound to
+  the page's command it runs, for whatever element is open: an element says
+  what it does on a command, never which key it answers.
 
 ### 9.2 Elements — the design system
 
@@ -1330,15 +1470,16 @@ as the event log's fold, a stage's facts built by `study flow`. `Keys`,
 | `Report`, `Text`, `Code`, `Table`, `Next` | a report and its blocks | a result as data; a table's columns' help on their heads |
 | `ActionButton`, `Actions` | an `Action` | any action: its fills asked, then the action machine — one `Flow`, in a dialog or inline in the Operations view, its outcome kept until the person closes it; in a list, actions of one label one press with their count, opening a menu of each one's `command` and machine; an operation the page does not offer drawn as its command line to copy |
 | `Issue`, `Issues` | an `Issue` | a finding with its next steps, at its file's line; in a list, findings of one severity, code and message one, with their count and their subjects on demand |
-| `Graph` | a `Graph` | the node editor, every diagram of § 2.2–2.4: a card from a graph node — title bar in its group's colour, name, then kind, state badge, engine and tags on one line, its named slots always shown, each dot on the edge facing its wires' other ends, its objects as rows, an object kind `canvas.cards` names a small card of its own, the kind `canvas.listed` names never drawn but listed (`Parts`); a `Box` a case tag on its stages, never a frame; a node's note one line under its name after the declaration's pencil, cut short, whole on hover; the listed part's banner fixed at the canvas's top-left while it pans and zooms — its name, note and facts, each section's count — a fit standing the whole below it, folded to its name; each wire on one card at each end, a card carrying more than one of its node's wires only when its node has fewer cards than wires, every card one before any takes a second, the shortest such assignment in all, chosen again as cards move; smooth curves slot to slot coloured by their `type`, dashed while not checked yet, each ending at its input's triangle — every marker inside its card's border, an output a round dot, an input a triangle pointing in; a legend of the colours; every card dragged freely, the curves following; pan, zoom, minimap; clicking a wire lights every wire under the click and their ends, dims the rest and says each by the first `sentences.wire` template it fills, a second click letting them go; selecting a card, or Tab to it, lights its wires and neighbours; the pointer passing over a card or a wire lights nothing (the person, 2026-11-27) |
+| `Graph` | a `Graph` | the node editor, every diagram of § 2.2–2.4: a card from a graph node — title bar in its group's colour, its kind's icon, name, then kind, state badge, engine and tags on one line, its named slots always shown, each dot on the edge facing its wires' other ends, its objects as rows, an object kind `canvas.cards` names a small card of its own, the kind `canvas.listed` names never drawn but listed (`Parts`); every `Box` a tag on the cards it holds, never a frame; a node's note one line under its name after the declaration's pencil, cut short, whole on hover; the listed part's banner fixed at the canvas's top-left while it pans and zooms — its name, note and facts, each section's count — a fit standing the whole below it, folded to its name; each wire on one card at each end, a card carrying more than one of its node's wires only when its node has fewer cards than wires, every card one before any takes a second, the shortest such assignment in all, chosen again as cards move; smooth curves slot to slot coloured by their `type`, dashed while not checked yet, each ending at its input's triangle — every marker inside its card's border, an output a round dot, an input a triangle pointing in; a legend of the colours, each in the declaration's words; every card dragged freely, the curves following; pan, zoom, minimap; clicking a wire lights every wire under the click and their ends, dims the rest and says each by the first `sentences.wire` template it fills, a second click letting them go; selecting a card, or Tab to it, lights its wires and neighbours; the pointer passing over a card or a wire lights nothing (the person, 2026-11-27) |
 | `Inspector`, `Fact` | a `GraphNode`, a `Fact` | the selected node: its note, whole; its text, its facts, its findings, its actions |
 | `Parts` | a `Graph` | the master list beside the canvas: the listed part at its head, then every drawn card's node by its section, each in its category's look with its state and its findings counted; a press selects it and brings its first card into view |
 | `TextEditor` | a `File` and its node's keys | a file's text, read-only where shown and plain text where edited, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)): each finding at its line and key, each key's help on hover, its allowed values and the keys the part may hold suggested as the person types — the file always exactly what was typed; its save shows its plan — the change's impact — before it writes ([`workflow.md`](workflow.md) § 10) |
 | `Field` | a `Fill` | one request field from its schema fragment: text, number, choice, boolean, list, record |
-| `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | a plan's steps, its Preview and its findings; a run's steps as they go, the running step said |
-| `Help`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `ContextPart`, a run's end, a document | a sentence on hover and `?` to its section; the context's choosers, one with no choice to offer saying its `empty`; the one stack of what applied and what failed; a document of the viewer |
+| `Steps` | a list of steps | steps under their headings, each heading once above the steps after it that share it, the steps numbered on across headings ([`api.md`](api.md) § 3); the one way a list of steps is shown |
+| `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | a plan's steps by `Steps`, each with its command, then its Preview and its findings; a run's steps as they go by `Steps`, each said as its start line states it (§ 1), the running step said |
+| `Help`, `ManualPlace`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `Chapter`, a `ContextPart`, a run's end, a document | a sentence on hover and on focus of its `?`, which opens its place in the manual, where it names one — the chapter, at its section — in the document viewer; that place said in the declaration's `sentences.manual`, in a help and beside a key in the text editor alike; the context's choosers, one with no choice to offer saying its `empty`; the one stack of what applied and what failed; a document of the viewer |
 | `Keys` | a node's keys | the help of every key an object may hold; not built yet |
-| `Button`, `Icon`, `Tabs`, `Dialog`, `Drawer`, `Card`, `Badge`, `Empty`, `Banner` | — (primitives) | a press — primary, quiet or danger; an icon the declaration names; one tab strip, one tab stop, the arrow keys; the one dialog, never the browser's; a side panel on a narrow screen; a surface; a word toned by its ancestor's binding; what to do first; the mark, name and tagline |
+| `Button`, `Press`, `Entry`, `Tile`, `Input`, `Search`, `Switch`, `Trail`, `CopyLine`, `Icon`, `Tabs`, `Dialog`, `Drawer`, `Card`, `Badge`, `Empty`, `Banner` | — (primitives) | a press — primary, quiet or danger; a press with no frame of its own — a link, a step, a place in a file, the way to the documents; one entry of a list, the one chosen marked, a tone's mark beside it; a card to press, its actions at its foot; the one text, number, choice or file input; the one search field; one of a few choices, each an icon; a trail of steps, the last where the page stands; a line to copy, with its Copy control; an icon the declaration names; one tab strip, one tab stop, the arrow keys; the one dialog, never the browser's; a side panel on a narrow screen; a surface; a word toned by its ancestor's binding; what to do first; the mark, name and tagline |
 | `Confirm`, `Busy` | — | the one confirmation; one cover for a long action; not built yet |
 
 ### 9.3 Views
@@ -1361,7 +1502,7 @@ screen. The context's choosers are elements (`Context`), imported downward.
 
 | layer | owns |
 |---|---|
-| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, in `femkit/definitions/` below every domain that reads it, with its one writer of the tokens as custom properties; `page.py` keeps only the bindings page.toml declares — with F; `schema check` loads it): under `color` a palette scale, `[color.named]` — each named colour, its light and its dark (with F) — each token with its help — one sentence saying what it colours (not built yet, plan § 4, F) — the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
+| `femkit/data/web/theme.toml` | every design value, declared once under schema (`Theme`, in `femkit/definitions/theme.py` below every domain that reads it, with its one writer of the tokens as custom properties; `page.py` keeps only the bindings page.toml declares; `schema check` loads it): under `color` a palette scale, `[color.named]` — each named colour, its light and its dark, each with its help, one sentence saying what it colours, the comment directly above it, a colour without one refused — the opacities, and the pairs held to a contrast — a text on its surface 4.5:1, a graphic 3:1 — refused at load below it; `space` on the 4px grid, refused off it; `size`; `type`; `motion` — durations, easings, and which timings reduced motion leaves; `layer` — each layer's z-order and its shadow; `layout` — the content's minimums; with the group, block-word and severity tokens the declaration names, a name it lacks refused; the one place a value changes |
 | `frontend/src/generated/tokens.css` | generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3) — each value a custom property, `--color-*`, `--space-*`, …, both schemes, and the bindings of `data-shows`, `data-group` and `data-severity` to `--shows`, `--group` and `--severity`, so no page code names a colour — never written by hand: the reference test refuses one that differs from what they give; nothing else. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |
@@ -1375,7 +1516,9 @@ code no literal size, colour or timing. The page's code is modules by layer
 (§ 9) — the kernel's data, state and client; the elements' one API; the
 views' composition — each function doing one thing, used by every caller
 that needs it, never copied. Spacing is a 4px grid; one font family; focus is
-one token; motion is short and honours reduced motion. A layout reflows by its content — grids with a
+one style, the page's (`styles/shell.css`) — a ring of one token's width and
+colour around whatever has the keyboard's focus, or around the frame of the
+one input inside it — never a focus style of an element's own; motion is short and honours reduced motion. A layout reflows by its content — grids with a
 `min()` floor, container queries — and a screen-width breakpoint is derived
 from the content's declared minimums, never chosen — computed by the page's
 code from the `layout` tokens (`kernel/tokens.ts`, `measure`), since a custom
@@ -1417,8 +1560,7 @@ review holds the layers.
 
 The page's look is the person's to choose — its colours, its sizes, its type,
 everything the theme holds — with no rebuild of the page
-([ADR 0029](../decisions/0029-the-persons-theme.md)). Not built yet (plan
-§ 4, F).
+([ADR 0029](../decisions/0029-the-persons-theme.md)).
 
 - **One format, one model, the person's file over femkit's.** The person's
   `<config>/theme.toml` ([`config.md`](config.md) § 3.3) is written in
@@ -1442,9 +1584,10 @@ everything the theme holds — with no rebuild of the page
   value the model refuses — no colour, off the space grid, no opacity — a
   finding at its key; each with its line. An entry with a finding is left
   out, femkit's value kept there, every other entry still taken; a file that
-  is not TOML lays nothing. A contrast pair (§ 10.1) the person's values put
-  below its minimum is a warning naming both and the ratio, and the theme is
-  used as written — the person's choice.
+  is not TOML lays nothing, a finding `not-toml`, and one that is not UTF-8
+  text nothing either, a finding `not-text`. A contrast pair (§ 10.1) the
+  person's values put below its minimum is a warning naming both and the
+  ratio, and the theme is used as written — the person's choice.
 - **One operation, both surfaces.** `config theme`, a read-only operation
   of the `config` domain ([`api.md`](api.md) § 2), reads the file when asked
   and answers what the person's file changes — each value it sets that
@@ -1475,8 +1618,9 @@ everything the theme holds — with no rebuild of the page
   the others of its set, for a person with protanopia or deuteranopia, in
   each scheme, as [`testing.md`](testing.md) § 3 measures it: the sets are
   read from the page declaration's own declarations, never listed again —
-  each section's colour (`sections`), each stage kind's (`stages`), each
-  wire's (`wires`) and each block word's (`[shows]`, the states, § 8.1) —
+  each section's colour (`sections`) — which the stages made from each
+  wear (`stages`) — each wire's (`wires`) and each block word's (`[shows]`,
+  the states, § 8.1) —
   and a case's tags join while their colour alone tells them apart; today
   each names its case in words (§ 2.2), so they do not. The preset holds
   every contrast pair of the declaration; it is a file of the theme's own
@@ -1488,7 +1632,8 @@ everything the theme holds — with no rebuild of the page
 - Every element shows its `Help`; every workspace its tagline; every empty
   state what to do first; the project's next step stays in view with its action.
 - The words are the server's — the schemas', the formulations', the
-  declaration's. The page names only its own controls, from the declaration.
+  declaration's — written by [`../README.md`](../README.md) § 3.2. The page
+  names only its own controls, from the declaration.
 - Every action has a key path; the shortcuts are the declaration's.
 - A refusal names the field or the line it is about, and the form shows it there.
 - A project is chosen from those under the projects root, or created there;
@@ -1513,7 +1658,7 @@ everything the theme holds — with no rebuild of the page
   a name is missing; the colour-blind preset's sets of colours held apart
   under protanopia and deuteranopia and its contrast pairs met, and every key
   of each theme `.default` file `config init` writes a key of the theme
-  under its help ([`testing.md`](testing.md) § 3; not built yet, plan § 4, F).
+  under its help ([`testing.md`](testing.md) § 3).
 - At each step of the page's work (plan § 4, G), every element is exercised
   in a browser, the Laplace project is shown in the page — every part, its
   help, its findings, its templates — and the step is reviewed independently

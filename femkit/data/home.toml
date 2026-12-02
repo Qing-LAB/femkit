@@ -1,0 +1,24 @@
+# femkit's home (config.md § 2): the one root under which femkit writes everything on its own
+# account, and every folder derived from it. Read by femkit/core/dirs.py once a process, when first
+# asked — never at import — by scripts/install-env.sh before Python runs, for the control
+# environment's lock, and by tools/manual.py, which unsets the home's variable in a session; each
+# reads this file in the checkout, holding no copy. Outside the home lie only the projects root
+# (`paths.projects`) and the `femkit` link, the install script's (envs.md § 7). Each value is on one
+# line, which its model holds it to: the install script reads them without a TOML parser.
+
+# The variable that names the home; an empty value is unset, `~` is expanded, a relative path is
+# refused, naming it.
+variable = "FEMKIT_HOME"
+
+# The home where the variable is unset: this folder under the home folder (`~`). No XDG variable is
+# consulted.
+default = ".local/share/femkit"
+
+# Each folder of the home, by its name, at its place under the home: what a person set and a probe
+# measured; subject and package locks; what femkit can make or fetch again; operation logs, server
+# logs and the addresses of launched jobs; a running server's files, keyed by the host under `run`.
+folders = { config = "config", locks = "locks", cache = "cache", state = "state", run = "run" }
+
+# The folders `config path` lists every file of: what a person set and a probe measured. Of the others
+# it lists the top level.
+every_file = ["config"]

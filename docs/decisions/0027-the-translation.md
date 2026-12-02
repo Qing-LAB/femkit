@@ -898,8 +898,7 @@ a hard line.
   declared, cited where a field accepts data; Elmer's data rendered by its
   input writer into the point file its reader takes. Enabling `GridDataReader` in
   Elmer's recipe is an environment change, the person's, not decided.
-- **Files and the flowchart**: a recipe's `mesher` withdrawn, a file
-  writing it told so at that key; the study card's engines and every match
+- **Files and the flowchart**: a recipe's `mesher` withdrawn; the study card's engines and every match
   line off the flowchart, onto the workflow view.
 - **Commands**: `study match`, `case match`, `formulation verify`,
   `formulation record`, `result show`, `result compare`, each with

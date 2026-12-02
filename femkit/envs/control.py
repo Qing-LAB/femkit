@@ -23,6 +23,7 @@ from femkit.envs import layout, start
 from femkit.envs.manager import made, resolve
 
 STAMP = "control.sha256"           # in the control prefix's records; written last by the install script
+LINK_RECORD = "control.link"       # beside it: where the install script linked the `femkit` command (envs.md § 7)
 LAUNCHER = Path("bin") / dirs.COMMAND  # in the control prefix: the `femkit` command the install script writes (§ 7)
 LAUNCHER_SOURCE = "launcher.sh"    # in femkit/data/: that command's one source, which the install script fills
 
@@ -36,11 +37,11 @@ def shell_word(value: str) -> str:
 def launcher_text(ctx: Context, checkout: Path, python: Path) -> str:
     """The `femkit` command that runs femkit from ``checkout`` on ``python`` (envs.md § 7):
     femkit/data/launcher.sh with `{checkout}` and then `{python}` each replaced by a shell word, and
-    `{start}` by what femkit's own process sheds of the shell, from process.toml's `femkit_sheds`
+    `{sheds}` by what femkit's own process sheds of the shell, from process.toml's `femkit_sheds`
     (envs.md § 7) — as the install script fills it."""
-    source = catalogue.shipped(catalogue.data_root() / LAUNCHER_SOURCE)
+    source = catalogue.shipped(ctx.definitions / LAUNCHER_SOURCE)
     own = "\n".join(start.own_lines(catalogue.process(ctx)))
-    return render(source, {"checkout": shell_word(str(checkout)), "python": shell_word(str(python)), "start": own})
+    return render(source, {"checkout": shell_word(str(checkout)), "python": shell_word(str(python)), "sheds": own})
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,8 @@ class ControlFacts:
     digest: str | None     # the SHA-256 of channels.txt then control.txt, read beside a stamp
     launcher: bytes | None   # its `femkit` command's bytes (envs.md § 7); None: there is none
     ours: bytes            # the command the install script writes from this checkout for this prefix
-    linked: bool           # `<bin>/femkit` is a link to its `femkit` command (§ 7)
+    linked: bool           # the link its record names is a link to its `femkit` command (§ 7)
+    link: Path | None = None   # where the install script recorded it linked the command; None: no record
 
 
 BINDING = states.Binding("control", {
@@ -73,9 +75,12 @@ def machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, BINDING)
 
 
-def link() -> Path:
-    """Where the link that puts `femkit` on a shell's path lies: `<bin>/femkit` (envs.md § 7)."""
-    return dirs.bin_dir() / dirs.COMMAND
+def link(where: Path) -> Path | None:
+    """Where the link that puts `femkit` on a shell's path lies, as the install script recorded it
+    beside the command in the control prefix ``where`` — the one home of that place (envs.md § 7);
+    None where it recorded none."""
+    held = persist.read_text(layout.records(where) / LINK_RECORD)
+    return Path(held.removesuffix("\n")) if held else None
 
 
 def prefix(ctx: Context) -> Path | None:
@@ -92,13 +97,14 @@ def facts(ctx: Context) -> ControlFacts:
         return ControlFacts(prefix=False, environment=False, python=False, stamp=None, digest=None, launcher=None,
                             ours=b"", linked=False)
     stamp = persist.read_text(layout.records(where) / STAMP)   # None: there is none
-    held = link()
+    held = link(where)
     return ControlFacts(prefix=where.exists(), environment=made(where, catalogue.managers(ctx)),
-                        python=os.access(where / "bin" / "python", os.X_OK), stamp=stamp,
-                        digest=catalogue.control_digest() if stamp is not None else None,
+                        python=os.access(layout.python(where), os.X_OK), stamp=stamp,
+                        digest=catalogue.control_digest(ctx.definitions) if stamp is not None else None,
                         launcher=persist.read_bytes(where / LAUNCHER),
-                        ours=launcher_text(ctx, dirs.checkout(), where / "bin" / "python").encode("utf-8", "surrogateescape"),
-                        linked=held.is_symlink() and os.readlink(held) == str(where / LAUNCHER))
+                        ours=launcher_text(ctx, dirs.checkout(), layout.python(where)).encode("utf-8", "surrogateescape"),
+                        linked=held is not None and held.is_symlink() and os.readlink(held) == str(where / LAUNCHER),
+                        link=held)
 
 
 def observe(ctx: Context) -> tuple[ControlFacts, Enum]:

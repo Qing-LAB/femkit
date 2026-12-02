@@ -9,12 +9,11 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
 
 from femkit.core import process
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
-from femkit.definitions.models import SchedulerKind
+from femkit.definitions.models import SchedulerKind, Where
 
 GPU_QUERY = ("nvidia-smi", "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits")
 
@@ -55,7 +54,7 @@ def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = Fa
     found = [name for name, kind in kinds.items()
              if kind.commands and (submit_declared or shutil.which(kind.commands["submit"]))]
     if len(found) > 1:
-        return None, f"more than one scheduler kind found: {', '.join(found)}"
+        return None, f"more than one scheduler found: {', '.join(found)}"
     if found:
         return found[0], ("its submit command is declared" if submit_declared
                           else f"{kinds[found[0]].commands['submit']} is on PATH")
@@ -63,9 +62,6 @@ def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = Fa
     if len(plain) != 1:
         return None, f"{len(plain)} kinds have no commands; cannot tell which applies"  # never one: 0 or 2+
     return plain[0], "no scheduler's commands are on PATH"
-
-
-Where = Literal["workstation", "login node", "scheduler job"]  # where this process runs (jobs.md § 9.1)
 
 
 def where(kind: SchedulerKind, env: Mapping[str, str]) -> Where:
@@ -103,7 +99,7 @@ def _gpu_architectures(ctx: Context) -> tuple[list[str] | None, str]:
 def _scheduler_launcher(ctx: Context) -> tuple[list[str] | None, str]:
     kinds = catalogue.schedulers(ctx)
     kind, why = detect_scheduler(kinds)
-    return (kinds[kind].mpi_launch, f"the {kind} scheduler kind's launcher ({why})") if kind else (None, why)
+    return (kinds[kind].mpi_launch, f"the launcher for the {kind} scheduler ({why})") if kind else (None, why)
 
 
 #: What `config init` proposes a key from, by the name the key's field gives it (`propose`,

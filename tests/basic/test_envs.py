@@ -95,12 +95,13 @@ def test_an_environment_is_looked_at_through_the_manager_named_and_as_the_manage
     as out of date because another is named now (envs.md §§ 2, 3.1, 7.1)."""
     installed(NAME, outcomes=[passed("cpu")])
     conda = Path(os.environ[manager_module.VARIABLE])
-    for variable in (*(k.activate.executable for k in load_managers().values()), manager_module.VARIABLE):
+    kinds = load_managers(ctx().definitions).values()
+    for variable in (*(k.activate.executable for k in kinds), manager_module.VARIABLE):
         monkeypatch.delenv(variable, raising=False)
     with refused(Unstated, "manager-unnamed") as caught:
         state()
     assert [n.command for n in caught.value.next] == [f"bash {dirs.install_script()} list"]
-    assert not any(dirs.cache_dir().iterdir())                    # nothing made by looking
+    assert not dirs.cache_dir().exists()                         # nothing made by looking
     mamba = tmp_path / "other" / "mamba"                           # another kind, listing the same environments
     mamba.parent.mkdir()
     mamba.write_text(conda.read_text())
@@ -152,7 +153,7 @@ def test_changing_the_cuda_targets_makes_a_cuda_build_outdated():
     installed(CUDA, outcomes=[passed("cpu"), passed("gpu")])
     installed(NAME, outcomes=[passed("cpu")])
     c = ctx()
-    apply("config.set", key="build.cuda_architectures", value='["90"]')
+    apply("config.set", key="build.cuda_architectures", value=["90"])
     assert state(CUDA) == "outdated" and state() == "ready"
 
 
@@ -191,7 +192,7 @@ def test_clean_removes_the_environment_by_its_name_through_the_manager_while_hol
     assert outcome.status == "done" and not f.prefix.exists()
     from femkit.definitions.catalogue import load_control
     assert manager.read_text().splitlines()[-1].split() == \
-        resolve(ctx()).remove("femkit-ngsolve", load_control().channels)[1:]
+        resolve(ctx()).remove("femkit-ngsolve", load_control(ctx().definitions).channels)[1:]
     assert state() == "absent"
 
 
@@ -227,7 +228,7 @@ def test_doctor_reads_the_control_environment_by_the_install_scripts_rules():
     from femkit.definitions.catalogue import control_digest
     records = made(CONTROL) / ".femkit"
     records.mkdir(parents=True)  # a current stamp, in an environment with no python
-    (records / "control.sha256").write_text(control_digest())
+    (records / "control.sha256").write_text(control_digest(ctx().definitions))
     row = next(r for r in run("doctor").rows if r.subject == "control environment")
     assert row.state == "broken" and [n.command for n in row.next] == [f"bash {dirs.install_script()} bootstrap"]
 
@@ -237,7 +238,7 @@ def test_what_install_does_in_a_state_is_the_tasks_the_table_gives_it(definition
     run as code, instead of the tasks the environment's table gives that state, each where its
     guard holds — in `unchecked`, validate; with `--clean`, discard the saved lock and build
     (core.md § 7: `[tasks]`, `[does]`; envs.md § 3.3)."""
-    apply("config.set", key="launch.mpi", value='["mpirun", "-np", "{ranks}"]')   # its toolchain runs MPI
+    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])   # its toolchain runs MPI
     installed(NAME)                                                               # unchecked
 
     def steps(**request) -> list[str]:
@@ -245,11 +246,58 @@ def test_what_install_does_in_a_state_is_the_tasks_the_table_gives_it(definition
 
     assert steps() == ["validate"]
     cleaned = steps(clean=True)
-    assert cleaned[:3] == ["remove", "discard-lock", "create"] and cleaned[-1] == "validate"
+    assert cleaned[:3] == ["discard-lock", "remove", "create"] and cleaned[-1] == "validate"
     table = definitions / "states" / "environment.toml"
-    rewrite(table, 'unchecked = ["deliver", "validate", "discard", "rebuild", "remove"]', 'unchecked = ["build", "remove"]')
+    rewrite(table, 'unchecked = ["deliver", "validate", "discard", "rebuild", "dev-tools", "remove"]',
+            'unchecked = ["build", "remove"]')
     built = steps()
     assert built[:2] == ["remove", "create"] and built[-1] == "validate" and "discard-lock" not in built
+
+
+def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(definitions, manager):
+    """Fails if what `env install` says it does to an environment — the head of that environment's
+    part of its plan's preview and of its outcome, and each step that is a task alone, its removal
+    among them, in `env clean`'s plan too — is written in code rather than the environment table's
+    `[tasks]` sentences, each `{name}` in one the environment's value, so a table that words them
+    otherwise changes nothing; or if each environment's steps do not stand under those sentences
+    after its name — the words of its row — said once, none of its steps naming it again (core.md
+    § 7: "a plan's step that is one of them reads its sentence there, never in code"; envs.md
+    §§ 3.3, 4.1; api.md § 3)."""
+    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])   # its toolchain runs MPI
+    installed(NAME)                                                               # unchecked
+    table = definitions / "states" / "environment.toml"
+    for said, new in (("validate it: run its {checks} and record the results", "checks {name} here"),
+                      ("discard its saved package list, so its packages are solved afresh", "forgets its package list"),
+                      ("remove it, build it again, then validate it", "makes it anew"),
+                      ("remove {managed}, at {folder}", "takes {managed} away")):
+        rewrite(table, f'describe = "{said}"', f'describe = "{new}"')
+    checks, removal = f"checks {NAME} here", f"takes femkit-{NAME} away"
+    plan = planned("env.install", names=[NAME])[1]
+    assert [(s.under, s.describe) for s in plan.steps] == [(f"{NAME}: {checks}", checks)] and checks in plan.text()
+    clean = planned("env.install", names=[NAME], clean=True)[1]
+    head = f"{NAME}: forgets its package list; makes it anew"
+    assert [s.describe for s in clean.steps[:2]] == ["forgets its package list", removal]
+    assert clean.steps[-1].describe == checks and {s.under for s in clean.steps} == {head}
+    assert clean.text().count(head) == 1
+    op, both, c = planned("env.install", names=[NAME, "gmsh"], clean=True)
+    rows = op.impl.outcome(both, c).environments
+    assert {(s.id.split("/", 1)[0], s.under) for s in both.steps} == \
+        {(r.name, f"{r.name}: {'; '.join(r.describe)}") for r in rows} and len(rows) == 2   # each its row's words
+    assert not [s for s in both.steps if s.describe.startswith(f"{s.id.split('/', 1)[0]}: ")]
+    assert [s.describe for s in planned("env.clean", name=NAME)[1].steps] == [removal]
+    (row,) = apply("env.install", names=[NAME]).environments
+    assert (row.does, row.describe) == (["validate"], [checks])
+
+
+def test_a_removal_env_clean_runs_that_the_system_killed_is_killed(manager_doing):
+    """Fails if `env clean` removes an environment outside the install's one door — its own command,
+    its own run — so a removal ended by SIGKILL reads as an ordinary failure, rather than planning the
+    install's `remove` step and running it through `run_step` (envs.md §§ 4.2, 6)."""
+    manager_doing('  "remove --all") kill -9 $$ ;;')
+    installed(NAME, outcomes=[passed("cpu")])                                     # ready
+    outcome = apply("env.clean", name=NAME)
+    assert not outcome.ok()
+    assert [(s.id, s.outcome) for s in run("env.log", name=NAME).steps] == [("remove", "killed")]
 
 
 def test_what_clean_does_in_a_state_is_the_tasks_the_table_gives_it(definitions, manager):
@@ -261,8 +309,9 @@ def test_what_clean_does_in_a_state_is_the_tasks_the_table_gives_it(definitions,
     action"; envs.md § 3.3)."""
     installed(NAME, outcomes=[passed("cpu")])                                     # ready
     assert [s.id for s in planned("env.clean", name=NAME)[1].steps] == ["remove"]
-    rewrite(definitions / "states" / "environment.toml", 'ready = ["use", "deliver", "discard", "rebuild", "remove"]',
-            'ready = ["use", "deliver", "discard", "rebuild"]')
+    rewrite(definitions / "states" / "environment.toml",
+            'ready = ["use", "deliver", "discard", "rebuild", "dev-tools", "remove"]',
+            'ready = ["use", "deliver", "discard", "rebuild", "dev-tools"]')
     assert planned("env.clean", name=NAME)[1].steps == ()
 
 
@@ -318,13 +367,14 @@ def test_a_manager_and_its_environments_are_known_by_what_its_kind_file_declares
     7.1)."""
     installed(NAME, outcomes=[passed("cpu")])                                     # it holds conda-meta/
     assert state() == "ready"
-    for kind in load_managers():
+    for kind in load_managers(ctx().definitions):
         rewrite(definitions / "managers" / f"{kind}.toml", 'environment = "conda-meta"', 'environment = "made-here"')
     assert state() == "broken"
     (facts(ctx(), NAME).prefix / "made-here").mkdir()
     assert state() == "ready"
     path = os.environ[manager_module.VARIABLE]
-    for variable in (manager_module.VARIABLE, *(k.activate.executable for k in load_managers().values())):
+    kinds = load_managers(ctx().definitions).values()
+    for variable in (manager_module.VARIABLE, *(k.activate.executable for k in kinds)):
         monkeypatch.delenv(variable, raising=False)
     conda = definitions / "managers" / "conda.toml"
     rewrite(conda, 'executable = "CONDA_EXE"', 'executable = "THE_CONDA"')
@@ -350,7 +400,7 @@ def test_an_install_names_its_environments_or_asks_for_the_defaults_never_both_n
     by the operation's code (api.md § 4.1)."""
     op = registry.operations()["env.install"]
     with refused(UsageError, "invalid-request", "env.install"):
-        op.request_from(request_)
+        op.request_from(request_, ctx())
 
 
 def test_an_environments_report_writes_a_path_under_home_from_tilde(manager, monkeypatch):
@@ -358,7 +408,7 @@ def test_an_environments_report_writes_a_path_under_home_from_tilde(manager, mon
     from `~` (api.md § 4.4)."""
     installed(NAME, outcomes=[passed("cpu")])
     apply("env.clean", name=NAME)                               # an operation, its logs under femkit's state
-    home = Path(os.environ["FEMKIT_STATE_DIR"]).parent
+    home = Path(os.environ["FEMKIT_HOME"]).parent
     monkeypatch.setenv("HOME", str(home))
     shown = run("env.log", name=NAME).text()
     assert "~/" in shown and f"{home}/" not in shown, shown
@@ -368,7 +418,7 @@ def test_the_check_fingerprint_covers_what_each_check_runs_and_reads_and_nothing
     """Fails if the code a check fingerprint covers misses a file of the package a check's program
     is in — the `gmsh` environment's, in no engine's package — or a reader a check names, or takes
     in a file no check runs or reads: an engine's conversion, a program of its stages (envs.md § 2)."""
-    envs, root = load_environments(), dirs.checkout()
+    envs, root = load_environments(ctx().definitions), dirs.checkout()
     (check,) = envs["gmsh"].checks
     package = root.joinpath(*check.run[check.run.index("-m") + 1].split(".")).parent
     runs = {str(p.relative_to(root)) for p in package.rglob("*.py") if "__pycache__" not in p.parts}

@@ -55,6 +55,7 @@ same change.
 | `CONTRIBUTING.md` | where a contributor starts, pointing to the rules | a second set of rules |
 | `SECURITY.md` | the trust boundary and how to report a problem | scientific validation |
 | `LICENSE` | the terms femkit is distributed under | anything else |
+| `.gitignore` | what git never tracks: caches, build output, credentials, femkit's folders where a home points into the checkout, and `projects/` and `work/` | where a tracked file belongs |
 | `pyproject.toml` | developer-tool configuration (pytest) | package metadata for installing femkit |
 | `scripts/` | the install script ([`envs.md`](docs/contracts/envs.md) § 7) | version or package knowledge kept outside `femkit/data/` |
 | `femkit/` | product code and shipped definitions, run from the checkout | user projects, generated cases or results |

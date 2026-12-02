@@ -1,28 +1,7 @@
 # Geometry contract — the script and its contract, the mesh recipes, the six places and each engine's mesh
 
 **Role:** contract
-**Status:** current, approved by the person
-([ADR 0012](../decisions/0012-one-mesh-path.md),
-[ADR 0013](../decisions/0013-geometry-scripts.md),
-[ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md),
-[ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md),
-[ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)).
-Built in `femkit/geometry/`: the contract's schema and its check (§ 3), the
-templates' scripts written to the script's hand-over (§ 2), the recipe's
-schema and its check, the recipe naming no mesher — a file writing `mesher`
-told so at that key (§ 6) — the places of § 7 as data, read before the
-geometry exists, and read from a built geometry's `groups.json`, and the
-groups a conversion hands; in `femkit/engines/`: the geometry stage's
-check — each group's place written into `groups.json` by the one place
-rule — Gmsh's meshing, the mesh's check and their documents (§§ 3–7), the
-script's mesh and its pass-through (§ 3), and Elmer's plan for the mesh:
-its meshes keyed by the engine, ElmerGrid's conversion, the report it
-writes and Elmer's mesh cut in place for the solve's ranks (§ 8). Not
-built (plan § 4, T): `project check` reading a built geometry, and the
-extent `groups.json` records (§ 7); NGSolve's plan — Netgen's meshing and
-its reading of a component's own mesh by Netgen's reader (§ 8) — as
-[ADR 0027](../decisions/0027-the-translation.md) decides them; and, after
-it, importing (§ 9)
+**Status:** current; what is not built yet is marked so
 **Authority:** what a component is; the geometry script and the contract that
 wraps it; the mesh's check; mesh recipes, the mesh's engine-neutral
 description; the kinds of geometry pieces and their coverage; how each
@@ -252,7 +231,9 @@ anything runs.
 mesh's check where its mesher makes the engine's mesh, and a converter's
 check: every handed group in the report, with at least one region and one
 element, and its measure there within the recipe's `tolerance`, relative,
-of the region map's `measure` — its refusal naming each group that is not.
+of the region map's `measure` — a point's, which has none, and one the
+report could not measure, null, aside — its refusal naming each group that
+is not.
 A converter names its check program by its path in `programs.toml`
 ([`workflow.md`](workflow.md) § 2.1) — `stages/check_report.py`, the
 converter's check every converter femkit ships names, which holds the
@@ -296,10 +277,8 @@ or `unsupported` ([`models.md`](models.md) § 6.2), shown before anything
 runs, never dropped. Each engine meshes its own way, so the two engines'
 meshes of one case differ, and their solves are compared as results at the
 same case ([`models.md`](models.md) § 10.1). A file that writes `mesher`
-does not load: its finding, at `mesher`, says that a recipe names no mesher
-and that each engine meshes it its own way when the study is solved — a key
-the schema no longer takes, said so in its own words
-([`core.md`](core.md) § 2), as a study's `engine` is.
+does not load: an unknown key, at it ([`core.md`](core.md) § 2), as a
+study's `engine` is.
 
 | key | holds |
 |---|---|
@@ -371,11 +350,11 @@ data must cover ([`models.md`](models.md) § 3) — and each group's place,
 the one place rule's result: the rule is one module,
 `femkit/engines/stages/places.py`, which the check runs with, handed the
 vocabulary below as its `places` document, so the rule that tells an outer
-boundary from an interface has one home, applied once, by the check. femkit
-reads the place from `groups.json` (`femkit/geometry/steps.py`,
-`places_of`) and never applies the rule again, and an observe stage, which
-shares `groups.json`, hands it as data ([`models.md`](models.md) § 5.2);
-the extent not built yet (plan § 4, T). Measured 2026-11-25 on Gmsh
+boundary from an interface has one home, applied once, by the check.
+femkit reads the place from `groups.json` and never applies the rule again:
+an observe stage, which shares `groups.json`, hands it as data
+([`models.md`](models.md) § 5.2); `project check` reading it, and the
+extent, not built yet (plan § 4, T). Measured 2026-11-25 on Gmsh
 4.15.2's adjacencies: the layered capacitor's `middle` touches both its bodies
 (an interface), the square's sides one (outer boundaries), and a segment cut
 into a square touches none and is listed as embedded in it.
@@ -524,7 +503,21 @@ several ranks reads a mesh ElmerGrid partitioned, cut in place (below).
   = 11`); with `-autoclean` the numbers become 1 to n for each kind, the
   names kept. **Its report** is a step of femkit's own after ElmerGrid, in
   the same program, reading each handed group's number from `mesh.names`:
-  ElmerGrid writes no report itself. **Its partitioned mesh** is that folder
+  ElmerGrid writes no report itself. It measures each element over its own
+  shape (§ 5): the map from a reference element through all its nodes,
+  integrated at Gauss points — a second-order element along its curve. It
+  measures Elmer's elements of every first-order shape — 202, 303, 404,
+  504, 605, 706 and 808, by Elmer's type code — and the second-order ones
+  ElmerGrid was measured to keep, 203, 306 and 510, their nodes in Elmer's
+  order, the corners then the middle of each edge — for 510, the edges
+  1–2, 2–3, 3–1, 1–4, 2–4, 3–4 (Elmer's element definitions, not
+  measured: a measure off by a wrong order fails the report's check
+  against the region map, naming the group). A handed group holding an
+  element of any other type — 408, 409, 613, 715, 820 or 827, whose keeping
+  by ElmerGrid and whose node order are not measured — has its measure not
+  measured: null in the report, said in the run's log with the group and
+  the type, and the conversion goes on, the report's check holding the
+  group's regions and elements alone. **Its partitioned mesh** is that folder
   cut in place, `ElmerGrid 2 2 <folder> -metis <ranks>`, which writes
   `partitioning.<ranks>/` inside it and leaves `mesh.names` beside it;
   `-metis` given to the import itself writes the partitions and no
@@ -546,19 +539,17 @@ several ranks reads a mesh ElmerGrid partitioned, cut in place (below).
   conversion, `readgmsh`, reads it the same way to write its report alone —
   each group's region names as NGSolve lists them, its elements and its
   measure, integrated by NGSolve — giving the solve, through its run, the
-  very mesh it read. femkit's own layer, which built NGSolve's mesh element
-  by element (measured 2026-11-25: every name kept, every measure the
-  mesh's to 1e-14), is withdrawn: Netgen's reader does that work. Its
-  declared limits, each shown:
+  very mesh it read. Its declared limits, each shown:
   - geometry order 1 alone: Gmsh's second-order elements reach NGSolve
     uncurved ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)),
     so a component's own mesh at order 2 has no route in NGSolve's plan, and
     its prep is refused (§ 6);
-  - two handed groups sharing a piece are refused, naming them, though groups
-    may overlap (§ 7): NGSolve gives each element one name, and what
-    `ReadGmsh` does with an element in two groups, and how NGSolve's input
-    would select such a group by names the engine resolves when it runs, are
-    not measured ([`models.md`](models.md) § 9.1; plan § 4, T).
+  - two handed groups sharing a piece, though groups may overlap (§ 7):
+    NGSolve gives each element one name, and what `ReadGmsh` does with an
+    element in two groups, and how NGSolve's input would select such a group
+    by names the engine resolves when it runs, are not measured; until they
+    are, a statement on such a group is an `unsupported` line in the engine's
+    input, as [`models.md`](models.md) § 9.1 states it (plan § 4, T).
 - **NGSolve, from the geometry: Netgen**
   ([ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md);
   [ADR 0027](../decisions/0027-the-translation.md) decision 1). Netgen
