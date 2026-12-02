@@ -54,13 +54,13 @@ from femkit.core import persist, text, view
 from femkit.core.errors import Refusal, Refused, Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.schema import Model, render
+from femkit.core.schema import Model
 from femkit.definitions import catalogue
-from femkit.jobs import folders, layout, makers, prepare, record, runs
+from femkit.jobs import folders, makers, prepare, record, runs
 from femkit.jobs.request import JobRequest, Resources
 from femkit.jobs.requests import JOB_PREPARE
 from femkit.models import axes, cases, definitions
-from femkit.models.operations import ALLOWED as PARTS_ALLOW, StudyRow, checked, kept, opened_of, seen, studies, study_of
+from femkit.models.operations import PREPS, StudyRow, checked, kept, opened_of, seen, studies, study_of
 from femkit.models import study
 from femkit.projects import door
 from femkit.projects import state as part_state
@@ -72,7 +72,6 @@ from femkit.projects.requests import ProjectRequest
 from femkit.models import inputs as solving
 from femkit.projects.requests import PROJECT_CHECK
 from femkit.workflow import folder_writing, graph, identity, impact, state
-from femkit.engines.stages.documents import SHARED
 from femkit.models import requests as engine_field
 from femkit.workflow.requests import CASE_LIST, CASE_SHOW, STUDY_FLOW, STUDY_PREP, CaseShowRequest, PrepRequest, StagesRequest
 from femkit.projects.requests import PROJECT_SAVE, SaveRequest
@@ -84,18 +83,16 @@ class CaseMaterial(Model):
     """One property of one body's material in a case, where its material is found now, and how
     its data differs from what the material holds now (materials.md §§ 4, 6)."""
 
-    group: str = Field(description="the body group it fills", title="body")
-    material: str = Field(description="the material, by its name in its library")
-    found: str | None = Field(default=None, description="where that name finds it now, by the name that names it "
-                                                        "exactly: the project's own as it is, the global library's as "
-                                                        "`GLOBAL/<name>`; none where neither holds it",
+    group: str = Field(description="the body it fills", title="body")
+    material: str = Field(description="the material, by name")
+    found: str | None = Field(default=None, description="where the material is now: its name, `GLOBAL/<name>` "
+                                                        "for your global library's; none if it is gone",
                               title="found now")
     property: str = Field(description="the property")
     dataset: str = Field(description="the dataset the case used, by its name")
     source: str | None = Field(default=None, description="the dataset's source, as the case holds it")
-    changed: list[cases.DataChange] = Field(default_factory=list, description="for a case its study no longer "
-                                            "makes, each way the dataset's data differs from what its material holds "
-                                            "now; none where it holds the same", title="changed since",
+    changed: list[cases.DataChange] = Field(default_factory=list, description="for a case no longer made, how its "
+                                            "data differs from the material's now", title="changed since",
                                             json_schema_extra={"doc": "materials.md § 6"})
 
 
@@ -103,49 +100,43 @@ class CaseStage(Model):
     """One stage of a case (workflow.md §§ 4, 6), found by its `stage.json`, whichever machine made
     it."""
 
-    stage: str = Field(description="the stage, by its address", json_schema_extra={"doc": "workflow.md § 4"})
-    target: str = Field(description="the machine it was made for, by its record's identity of the host",
+    stage: str = Field(description="the stage", json_schema_extra={"doc": "workflow.md § 4"})
+    target: str = Field(description="the machine it was made for",
                         json_schema_extra={"doc": "workflow.md § 4"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    shows: view.Shows = Field(description="its block's one plain word", json_schema_extra={"doc": "web.md § 7.6"})
-    read: str = Field(default="", description="the run its newest run read of each stage it takes from, in words",
+    shows: view.Shows = Field(description="the word its card shows", json_schema_extra={"doc": "web.md § 7.6"})
+    read: str = Field(default="", description="which run of each earlier stage its newest run read",
                       json_schema_extra={"doc": "jobs.md § 5.1"})
-    converged: str = Field(default="", description="for a solve, whether its newest run's solver converged, as its "
-                                                   "run-status record says", json_schema_extra={"doc": "models.md § 9.1"})
+    converged: str = Field(default="", description="for a solve, whether its newest run converged", json_schema_extra={"doc": "models.md § 9.1"})
 
 
 class CaseRow(Model):
     id: str = Field(description="the case's ID: the SHA-256 of its content", title="case",
                     json_schema_extra={"doc": "models.md § 5.3"})
-    point: dict[str, str] = Field(default_factory=dict, description="its axis values, as its study writes them — for "
-                                                                    "a case the study no longer makes, as its file "
-                                                                    "holds them, exactly, in its study's display "
-                                                                    "units, else in canonical units")
+    point: dict[str, str] = Field(default_factory=dict, description="its axis values, as the study writes them; for "
+                                                                    "a case no longer made, in display units or SI")
     made: bool = Field(default=False, description="whether its study makes it now; one it no longer makes is kept",
                        title="made now")
     why: str | None = Field(default=None, description="why its file does not load")
-    materials: list[CaseMaterial] = Field(default_factory=list, description="each body's material, with the dataset "
-                                          "and source of each property, as the case holds them, where its material "
-                                          "is found now, and, for a case its study no longer makes, how that data "
-                                          "differs from what the material holds now",
+    materials: list[CaseMaterial] = Field(default_factory=list, description="each body's material, with each "
+                                          "property's dataset and source, and where the material is now",
                                           json_schema_extra={"doc": "materials.md § 6"})
     stages: list[CaseStage] = Field(default_factory=list, description="each stage made of it, for any machine, "
                                     "with its state", json_schema_extra={"doc": "workflow.md § 4"})
 
 
 class StudyCases(StudyRow):
-    written: list[CaseRow] = Field(default_factory=list, description="every case of the study written, by its ID")
+    written: list[CaseRow] = Field(default_factory=list, description="every case written for the study, by its ID")
 
 
 class CaseList(Result):
-    project: str = Field(description="the project, by its path from the projects root")
+    project: str = Field(description="the project, by its path under the projects root")
     studies: list[StudyCases] = Field(default_factory=list, description="each study, whether `study prep` can make "
                                                                         "its cases now and, if not, why, with the "
                                                                         "cases written for it")
-    next: list[view.Action] = Field(default_factory=list, description="what the studies' states allow, each step "
-                                    "once: the prep of each study whose cases it can make — none while an error "
-                                    "stands, the first error being the next step",
+    next: list[view.Action] = Field(default_factory=list, description=PREPS,
                                     json_schema_extra={"doc": "projects.md § 8"})
+    heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
@@ -157,14 +148,14 @@ class CaseList(Result):
             if s.written:
                 blocks.append(view.Table.of(
                     CaseRow, [{"id": cases.short(w.id), "made": "yes" if w.made else "no",
-                               "point": w.why or ", ".join(f"{k} = {v}" for k, v in w.point.items()) or "the one point"}
+                               "point": w.why or cases.at_point(w.point)}
                               for w in s.written], "id", "point", "made"))
             changed = [w for w in s.written if any(m.changed for m in w.materials)]
             if changed:
                 verb = "holds" if len(changed) == 1 else "hold"
                 blocks.append(view.Text(text=f"{text.count(len(changed), 'case')} of {s.name} no longer made {verb} "
-                                             "material data that has changed since; `study prep` writes "
-                                             "new ones, and keeps these"))
+                                             "material data that changed since; `study prep` writes new "
+                                             "cases and keeps these"))
             made = [(cases.short(w.id), g) for w in s.written for g in w.stages]
             if made:     # each stage beside its case, by the case's ID
                 blocks.append(view.Table.over(
@@ -182,18 +173,15 @@ class CaseList(Result):
                       "changed": "; ".join(map(str, m.changed))}
                      for case, m in filled]))
         if self.next:
-            blocks.append(view.Next(label=PARTS_ALLOW, actions=self.next))
+            blocks.append(view.Next(label=self.heading, actions=self.next))
         return view.Report(blocks=blocks)
 
 
 @operation(CASE_LIST, result=CaseList)
 def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
-    """List each study's cases: those written for it, with their axis values and whether the study
-    still makes them; each body's material, where it is found now, and the dataset and source the
-    case used — and, for a case no longer made, how that data differs from what the material holds
-    now; each case's geometries and meshes, made for any machine, with their states; and whether
-    `study prep` can make the study's cases now and, if not, why. Changes nothing but what reading
-    a run writes once: that its job is over."""
+    """List each study's cases and their stages. Each case shows its axis values, whether the study
+    still makes it, its materials and datasets, and its stages on any machine. Changes nothing but
+    the record of an ended job."""
     opened, c, found = checked(req, ctx)
     on_disk = cases.written(opened)
     out: list[StudyCases] = []
@@ -221,7 +209,7 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
                              source=f.source, changed=list(f.differs))
                 for f in held_now[case_id][0]], stages=_of_case(ctx, name, held, staged)))
         out.append(StudyCases(**row.model_dump(), written=rows))
-    return CaseList(project=opened.project.name, studies=out, issues=unread,
+    return CaseList(project=opened.project.name, studies=out, issues=unread, heading=part_state.heading(ctx),
                     next=part_state.steps(seen(ctx, opened, c, found, said),
                                           [str(Address(kind, row.name)) for row, _, _ in said]))
 
@@ -238,8 +226,7 @@ def _made_from(ctx: Context, folder: Path, kind: str) -> tuple[identity.MadeFrom
     why = ("is not there" if not held.there else held.problem if not held.reads
            else f"names the stage kind {held.value.kind}, in a {kind} stage's folder")
     return None, Issue(severity="warning", code=state.UNREADABLE, subject=str(file),
-                       message=f"{text.path(file)} {why}: what the stage in {text.path(folder)} is made from cannot "
-                               "be read")
+                       message=f"{text.path(file)} {why}, so the stage in {text.path(folder)} cannot be read")
 
 
 def _unread(ctx: Context, derived: graph.Derived) -> list[Issue]:
@@ -363,6 +350,14 @@ def _again(req: StagesRequest, opened: Opened, verb: view.Verb, **more: Any) -> 
     return view.command(verb, **{**held, "project": opened.project.name, **more})
 
 
+def _maker(req: StagesRequest, opened: Opened) -> view.Action:
+    """The action that writes a launch folder again, as its `maker.json` holds it: this command typed
+    again, without its project, which the launch folder's own place gives it (jobs.md § 1.1) — so
+    a project renamed, removed and restored, or a demo replaced, keeps its jobs' next steps."""
+    held = _again(req, opened, STUDY_PREP).call.request
+    return view.command(STUDY_PREP, **{k: v for k, v in held.items() if k != "project"})
+
+
 def flowed(req: Any, ctx: Context, verb: view.Verb) -> tuple[Opened, Checking, Part, list[cases.MadeCase],
                                                             prepare.Target, Issue | None]:
     """For the command ``verb`` and its request ``req`` — a study, the engine and the machine named
@@ -381,15 +376,14 @@ def flowed(req: Any, ctx: Context, verb: view.Verb) -> tuple[Opened, Checking, P
 
 
 class FlowResult(Result):
-    project: str = Field(description="the project, by its path from the projects root")
+    project: str = Field(description="the project, by its path under the projects root")
     study: str = Field(description="the study, by its name")
-    target: str = Field(description="the machine record each stage's identity is formed with")
-    graph: view.Graph = Field(default_factory=view.Graph, description="each case's stages, the artifacts "
-                              "flowing between them — each output with the file its stage's newest finished run "
-                              "holds and the lines that open it — each case a box, the stages cases share one of "
-                              "their own", json_schema_extra={"doc": "workflow.md § 3"})
-    next: list[view.Action] = Field(default_factory=list, description="what its stages' states allow, each step once, "
-                                    "with the words its state's table gives it", json_schema_extra={"doc": "workflow.md § 6"})
+    target: str = Field(description="the machine the stages are for")
+    graph: view.Graph = Field(default_factory=view.Graph, description="each case's stages in a box, what flows "
+                              "between them, and the files their finished runs wrote", json_schema_extra={"doc": "workflow.md § 3"})
+    next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
+                                    json_schema_extra={"doc": "workflow.md § 6"})
+    heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
@@ -399,29 +393,27 @@ class FlowResult(Result):
             view.Text(text=f"{self.study} for {self.target}: {text.count(len(nodes), 'stage')}, "
                            f"{text.count(len(cases_), 'case')}"),
             self.graph,
-            *([view.Next(label="what its stages' states allow", actions=self.next)] if self.next else [])])
+            *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
 @operation(STUDY_FLOW, result=FlowResult)
 def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
-    """Show a study's workflow in the engine --engine names, for a machine — this one's unless
-    --target names another: each case's stages as the engine's plan composes them — its geometry,
-    its meshing, its solve, its read and its observables — each with its state, its folder and
-    what to do next, and the outputs a finished one holds with the line that opens each. Changes
-    nothing but what reading a run writes once: that its job is over."""
+    """Show a study's stages in one engine, for one machine. Each case's geometry, mesh, solve and
+    observables, with its state, folder and next step, and a finished stage's outputs. Changes
+    nothing but the record of an ended job."""
     opened, c, part, made, t, waits = flowed(req, ctx, STUDY_FLOW)
     derived = graph.derive(ctx, opened, c, part, made, t, req.engine)
     seen = graph.observed(ctx, derived, req.target)
     made_now, unopened = graph.outputs(ctx, derived, seen)
     drawn = graph.graph(ctx, derived, seen, made_now)
-    said = {s.address: _newest_said(ctx, seen[s.address]) for s in derived.stages.values()}
+    said, shown = {s.address: _newest_said(ctx, seen[s.address]) for s in derived.stages.values()}, \
+        catalogue.stages(ctx).shown
     drawn = drawn.model_copy(update={"nodes": [n.model_copy(update={"facts": [*n.facts, *(
-        view.Fact(label=label, value=value) for label, value in (("converged", said[n.address].get("converged")),
-                                                                 ("read", said[n.address].get("read"))) if value)]})
-        for n in drawn.nodes]})
+        view.Fact(label=getattr(shown, key), value=value) for key in ("converged", "read")
+        if (value := said[n.address].get(key)))]}) for n in drawn.nodes]})
     steps = {a.command: a for n in drawn.nodes for a in n.actions}       # each step once, with its table's words
     return FlowResult(project=opened.project.name, study=req.study, target=t.name, graph=drawn,
-                      next=list(steps.values()),
+                      next=list(steps.values()), heading=state.machine(ctx).heading or "",
                       issues=[*derived.issues, *_unread(ctx, derived), *unopened, *([waits] if waits else [])])
 
 
@@ -448,7 +440,7 @@ class PrepCase(Model):
     """One case `study prep` makes, as its report shows it (workflow.md § 7)."""
 
     id: str = Field(description="the case, by its ID", title="case", json_schema_extra={"doc": "models.md § 5.3"})
-    point: str = Field(description="every value of its point, as the study writes it")
+    point: str = Field(description="its axis values, as the study writes them")
     written: str = Field(description="whether it is written now, or was before")
 
 
@@ -456,18 +448,18 @@ class PrepValue(Model):
     """The project's computed definitions at one set of its constants, as `study prep` keeps them
     (models.md § 3)."""
 
-    at: str = Field(default="", description="the constants that differ from one set to another, as they are at this "
-                                            "one; none where one set is computed")
-    values: str = Field(description="every constant and computed definition, each in its declared unit")
+    at: str = Field(default="", description="the constants that differ between sets, at this set; none for a single "
+                                            "set")
+    values: str = Field(description="every definition's value, in its unit")
 
 
 class PrepRow(Model):
-    stage: str = Field(description="the stage, by its address", json_schema_extra={"doc": "workflow.md § 4"})
+    stage: str = Field(description="the stage", json_schema_extra={"doc": "workflow.md § 4"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    does: list[str] = Field(default_factory=list, description="what `study prep` does to it, each by the stage "
-                                                              "table's own task", json_schema_extra={"doc": "workflow.md § 6"})
-    describe: list[str] = Field(default_factory=list, description="the same, each in the stage table's sentence")
-    folder: str = Field(description="its calculation folder, for the machine prepped for",
+    does: list[str] = Field(default_factory=list, description="what `study prep` does to it",
+                            json_schema_extra={"doc": "workflow.md § 6"})
+    describe: list[str] = Field(default_factory=list, description="the same, in words")
+    folder: str = Field(description="its folder, for the machine prepped for",
                         json_schema_extra={"doc": "projects.md § 2"})
 
 
@@ -475,63 +467,55 @@ class PrepInput(Model):
     """One file of a solve's input as prep rendered it, shown before anything is written (models.md
     § 9.6; workflow.md § 7): the first solve's whole, and each other case's what differs from it."""
 
-    stage: str = Field(description="the solve, by its address", json_schema_extra={"doc": "workflow.md § 4"})
+    stage: str = Field(description="the solve", json_schema_extra={"doc": "workflow.md § 4"})
     file: str = Field(description="the file of its input, by its name")
-    text: str = Field(default="", description="for the first solve, the file whole: each value's origin as a "
-                      "comment directly above the line that gives it, and its parameters block",
+    text: str = Field(default="", description="for the first solve, the whole file, each value's origin in a "
+                      "comment above it",
                       json_schema_extra={"doc": "models.md § 9.1"})
-    against: str = Field(default="", description="for each other solve, the solve it is shown against: the first")
-    differs: list[str] = Field(default_factory=list, description="for each other solve, what differs from the first "
-                               "solve's file, line by line: `-` its line, `+` this one's; none where nothing does, "
-                               "which its report says, `no difference`")
+    against: str = Field(default="", description="for each other solve, the first solve, which it is compared with")
+    differs: list[str] = Field(default_factory=list, description="for each other solve, the lines that differ from the "
+                               "first's: `-` its line, `+` this one's")
 
 
 class PrepJob(Model):
     """One job `study prep` writes, or states again (workflow.md §§ 5, 7): the sequence of its
     batches."""
 
-    sequence: str = Field(description="the job, by its sequence's launch folder's full path",
+    sequence: str = Field(description="the job, by its folder",
                           json_schema_extra={"doc": "jobs.md § 1.2"})
-    batches: list[str] = Field(default_factory=list, description="its batches, by their launch folders' names")
-    restated: str | None = Field(default=None, description="for a job a prep before wrote, how its resources are "
-                                                           "stated again; none for one written now")
+    batches: list[str] = Field(default_factory=list, description="its batches, by their folders' names")
+    restated: str | None = Field(default=None, description="for a job an earlier prep wrote, how its resources "
+                                                           "changed; none for a new one")
 
 
 
 
 class PrepOutcome(Outcome):
-    project: str = Field(default="", description="the project, by its path from the projects root")
+    project: str = Field(default="", description="the project, by its path under the projects root")
     study: str = Field(default="", description="the study, by its name")
-    engine: str | None = Field(default=None, description="the engine the study is prepared for, as `--engine` names "
-                               "it; none where none is chosen", json_schema_extra={"doc": "workflow.md § 7"})
-    target: str | None = Field(default=None, description="the machine record the stages were prepared for; none "
-                                                         "where the machine step could not go on, and what the "
-                                                         "stages wait for is a finding, with the steps that settle it",
+    engine: str | None = Field(default=None, description="the engine the study is prepped for",
                                json_schema_extra={"doc": "workflow.md § 7"})
-    added: list[str] = Field(default_factory=list, description="each case written, by its ID — or, planned, to "
-                                                               "write")
+    target: str | None = Field(default=None, description="the machine the stages were prepared for; none where the "
+                                                         "stages wait for it, a finding says why",
+                               json_schema_extra={"doc": "workflow.md § 7"})
+    added: list[str] = Field(default_factory=list, description="each case written, or to write, by its ID")
     kept: list[str] = Field(default_factory=list, description="each case it makes that was written already")
-    points: dict[str, str] = Field(default_factory=dict, description="each case it makes, by its ID, with every value "
-                                                                     "of its point, as the study writes it")
-    values: list[PrepValue] = Field(default_factory=list, description="the project's computed definitions at each set "
-                                    "of its constants the study's sweep reaches, as the study keeps them; none where "
-                                    "it computes none", json_schema_extra={"doc": "models.md § 3"})
+    points: dict[str, str] = Field(default_factory=dict, description="each case it makes, by its ID, with its axis "
+                                                                     "values")
+    values: list[PrepValue] = Field(default_factory=list, description="the computed definitions at each set of "
+                                    "constants the study's sweep reaches", json_schema_extra={"doc": "models.md § 3"})
     stages: list[PrepRow] = Field(default_factory=list, description="each case's stages in the engine, each with "
                                                                     "its state, what was done to it and its folder")
-    jobs: list[PrepJob] = Field(default_factory=list, description="each job written, or stated again, with its "
-                                                                  "launch folders — or, planned, to write")
-    inputs: list[PrepInput] = Field(default_factory=list, description="each solve's input it writes, as rendered: "
-                                    "one case's whole, with each value's origin and its parameters block, and for "
-                                    "each other case what differs from it", json_schema_extra={"doc": "models.md § 9.6"})
-    next: list[view.Action] = Field(default_factory=list, description="what to do next, once the machine step went "
-                                    "on: the launch the state of each job not launched yet that holds the study's "
-                                    "stages allows — one written now, or by a prep before — by its full path, or, for "
-                                    "another machine's target, a line for that machine, by its path from the "
-                                    "project's folder; no launch the target cannot make; with no such job, `study flow`",
+    jobs: list[PrepJob] = Field(default_factory=list, description="each job written or updated, with its "
+                                                                  "folders")
+    inputs: list[PrepInput] = Field(default_factory=list, description="each solve's input: the first case's whole, "
+                                    "with each value's origin, and for the others what differs", json_schema_extra={"doc": "models.md § 9.6"})
+    next: list[view.Action] = Field(default_factory=list, description="the next steps: launch each job not launched "
+                                    "yet, here or on the target machine; else `study flow`",
                                     json_schema_extra={"doc": "workflow.md § 7"})
-    heading: str = Field(default="", description="the sentence its next steps are headed by")
-    standing: list[str] = Field(default_factory=list, description="what each kind of its stages stands at, from the "
-                                "stages' states alone: how many, in which state, in which job",
+    heading: str = Field(default="", description="the heading of its next steps")
+    standing: list[str] = Field(default_factory=list, description="for each kind of stage: how many, in which state, "
+                                "in which job",
                                 json_schema_extra={"doc": "workflow.md § 7"})
 
     @property
@@ -730,7 +714,9 @@ def _step_cases(p: Prep, ctx: Context) -> None:
     """Its second: each case the study makes now, every value final; those written already; and
     each it writes in place of one whose materials' data changed (models.md § 5.3)."""
     p.made, waits = cases.made(p.c, p.part, p.valued)
-    assert not waits, "every computed value is computed by prep's first step"
+    if waits:
+        raise solving.Defect(f"{text.count(len(waits), 'point')} of {p.req.study} wait for computed values its "
+                             "definitions step computed — femkit's defect")
     p.written = cases.written(p.opened).get(p.req.study, {})
     p.renewed = cases.renewed(p.c, p.part, p.written, {m.id for m in p.made})
 
@@ -742,16 +728,10 @@ def _step_machine(p: Prep, ctx: Context) -> None:
     prepare.record_checked(ctx, p.target)
 
 
-def job_resources(p: Prep, ctx: Context, job: str) -> Resources:
-    """The resources the study states for one of its jobs, read from the table `stages.toml`'s
-    `[jobs]` names by the field the study's schema declares (workflow.md § 5); refused,
-    `Unstated` · `resource-unstated`, where the study states none."""
-    return graph.job_resources(p.opened, p.part, catalogue.stages(ctx), job)
-
-
 def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.Input:
     """A solve's input, in prep's plan (models.md § 9.1): its engine's parser's write handed what the
-    framework built, its form rendered by femkit and checked against femkit's own list."""
+    framework built — run here once for each solve prep writes, and nowhere else (workflow.md § 4) —
+    its form rendered by femkit and checked against femkit's own list."""
     definition = catalogue.environments(ctx)[p.c.engines[p.req.engine]]
     f = solving.parser(definition).write(s.handed)
     solving.writable(f, s.address)
@@ -770,7 +750,7 @@ def _step_stages(p: Prep, ctx: Context) -> None:
     seen = graph.observed(ctx, derived, p.req.target)
     p.derived = derived
     for job in {s.declared.job for s in derived.stages.values()}:
-        p.resources[job] = job_resources(p, ctx, job)
+        p.resources[job] = graph.job_resources(p.opened, p.part, catalogue.stages(ctx), job)
     placed: set[str] = set()
     for s in derived.stages.values():                # a stage after every stage it takes from
         now = seen[s.address]
@@ -810,7 +790,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         job_name = next(s.declared.job for s, now, _ in p.rows if now.facts.calculation is not None
                         and now.facts.calculation.launch == sequence)
         job = p.resources[job_name]
-        stated = folders.restated_job(ctx, sequence, job, folder_writing.resources(job))
+        stated = folders.restated_job(ctx, sequence, job, identity.resources(job))
         tree = {f.resolve() for f in folders.tree(ctx, sequence)}
         theirs = {f: r for f, r in p.requests.items() if f.resolve() in tree}
         if not stated and not theirs:
@@ -859,8 +839,8 @@ def _job_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
     """One step for each job: one a prep before wrote, its launch folders' resources stated again —
     each stage in it whose request is stated again a step of the stages step — and the job prepared
     again; one it writes, its launch folders written and prepared, with each stage it places alone."""
-    return [(key, f"state the resources of {key} and of the batches it holds again ({j.differs}), and prepare it "
-                  f"again for {p.target.name}" if j.differs is not None else
+    return [(key, f"update the resources of {key} and its batches ({j.differs}), and prepare it again for "
+                  f"{p.target.name}" if j.differs is not None else
              f"write {', '.join(f.name for f in j.launches)} in {text.path(j.sequence.parent)}, and prepare them for "
              f"{p.target.name}") for key, j in p.jobs.items()]
 
@@ -902,7 +882,7 @@ def _write_job(p: Prep, ctx: Context, key: str) -> None:
             prepare.commit(ctx, w)
     for folder, request in j.launches.items():
         folders.write(ctx, folder, request, {}, prepared=prepare.files_of(ctx, p.writing(folder)),
-                      maker=_again(p.req, p.opened, STUDY_PREP))
+                      maker=_maker(p.req, p.opened))
 
 
 @dataclass(frozen=True)
@@ -1001,12 +981,6 @@ def _differs(held: Resources, now: Resources) -> str:
                      for k in Resources.model_fields if getattr(held, k) != getattr(now, k))
 
 
-#: The sentences `study prep`'s next steps are headed by (workflow.md § 7): the launch of each job
-#: that makes its stages; or, with no such job, where to see them.
-ALLOWED, SEE = "launch each job not launched yet that makes them", "to see them"
-#: Where and how the launch it offers runs (workflow.md § 7): on this machine — for another
-#: machine's target, the machine the step carries says where (`Action.on`) — in the background.
-HERE, BACKGROUND = "on this machine", "in the background"
 
 
 def _next(p: Prep, ctx: Context) -> tuple[str, list[view.Action]]:
@@ -1025,9 +999,9 @@ def after_job(ctx: Context, action: view.Action) -> list[view.Action]:
     return following(ctx, opened, graph.derive(ctx, opened, c, part, made, t, req.engine), t, req)[1]
 
 
-#: The makers of launch folders this module declares (framework.md § 5; api.md § 6): `study prep`,
-#: whose next steps at a job's end are `after_job`'s — handed to the jobs domain by femkit's start.
-MAKERS = (makers.MakerSteps(STUDY_PREP.name, after_job),)
+#: What this module hands the jobs domain at femkit's start, in the one shape (framework.md § 5; api.md
+#: § 6): its maker of launch folders, `study prep`, whose next steps at a job's end are `after_job`'s.
+HANDS = makers.HandDown(makers=(makers.MakerSteps(STUDY_PREP.name, after_job),))
 
 
 def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.Target, req: StagesRequest
@@ -1060,32 +1034,30 @@ def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.T
         f, now = folders.observe(ctx, whole)
         step = folders.launch_step(ctx, now, f)
         steps += [step] if step is not None and step not in steps else []
-    if steps:
-        how = ", ".join([HERE, BACKGROUND] if t.here else [BACKGROUND])
-        said = [a.model_copy(update={"note": "; ".join(filter(None, (a.note, how)))}) for a in steps]
-        return ALLOWED, [graph.there(opened, t, a) for a in said]
     declared = catalogue.stages(ctx)
+    words = declared.next                       # in the workflow's own words (stages.toml)
+    if steps:
+        how = ", ".join([words.here, words.background] if t.here else [words.background])
+        said = [a.model_copy(update={"note": "; ".join(filter(None, (a.note, how)))}) for a in steps]
+        return words.launch, [graph.there(opened, t, a) for a in said]
     last = list(declared.jobs)[-1]
     done = [s for s in derived.stages.values() if s.declared.job == last]
     if done and all(state.finished(now_ctx, seen[s.address]) for s in done):
         values = {"project": opened.project.name, "study": derived.study.address.name, "engine": derived.engine}
-        closing = view.Action(label="each case's observables", call=view.Call(
-            operation=declared.closing.operation,
-            request={k: render(v, values) for k, v in declared.closing.request.items()}))
-        return CLOSING, [closing]
-    return SEE, [_again(req, opened, STUDY_FLOW)]
-
-
-#: The sentence the closing step is headed by: every observe stage of the study finished.
-CLOSING = "every observable is computed: to see them"
+        closing = declared.closing                # its operation registered: `schema check` holds it so
+        return closing.heading, [view.command(view.verb(closing.operation), label=closing.describe,
+                                              **{k: text.said(v, **values) for k, v in closing.request.items()})]
+    return words.stages, [_again(req, opened, STUDY_FLOW)]
 
 
 def _texts(p: Prep, ctx: Context) -> str:
     """A digest of every text prep would write (workflow.md § 7: "Its basis covers every text it
-    would write"): each case's, each request and file of each folder it writes or states again, and
-    every file each prepare it plans writes."""
+    would write"): each case's, the kept values a definitions file would hold — as they are
+    compared, `kept_digest`, never the moment it would be written at — each request and file of
+    each folder it writes or states again, and every file each prepare it plans writes."""
     texts = {f"case {m.id}": cases.case_id(m.case) for m in p.made if m.id not in p.written}
-    texts |= {"definitions": persist.sha256(p.computing.ran.file)} if _definitions_steps(p, ctx) else {}
+    texts |= {"definitions": definitions.kept_digest(p.computing.ran.values, definitions.attributes(
+        ctx, p.computing.d, p.req.study))} if _definitions_steps(p, ctx) else {}
     requests = {**p.requests, **{f: r for j in p.jobs.values() for f, r in [*j.launches.items(), *j.members.items()]}}
     texts |= {f"{f} request": persist.digest(folders.request_text(ctx, r)) for f, r in requests.items()}
     texts |= {f"{f}/{name}": persist.digest(data) for f, held in p.files.items() for name, data in held.items()}
@@ -1096,15 +1068,9 @@ def _texts(p: Prep, ctx: Context) -> str:
 
 @operation(STUDY_PREP, result=PrepOutcome, subject="plan")
 class StudyPrep:
-    """Take a study from its files to what its jobs run, in the engine --engine names and for a
-    machine — this one's unless --target names another: its values resolved at every point, its
-    cases written, each stage the engine's plan composes written and prepared, and its three jobs —
-    its meshing, its solves, its observables — each to launch with `job launch`, each ending with
-    the step after it. The engine is chosen here, never in the study's file, and checked to make
-    the study's mesh. Everything is planned before anything is written; --dry-run shows it. A stage already made is used, one a job
-    holds or will make is left to it. Where there is no record of the machine, or it lacks an
-    environment's install, the cases are written and the stages wait, with the steps that settle
-    it."""
+    """Turn a study into its cases, stages and jobs. Its three jobs, meshing, solving and observing,
+    each start with `job launch`. Stages already made are reused. Without the machine's record or
+    an environment, the stages wait."""
 
     def observe(self, req: PrepRequest, ctx: Context) -> dict:
         """The cases the study makes and those written, what the stages wait for, each stage and its
@@ -1217,12 +1183,11 @@ def _standing(p: Prep, ctx: Context) -> list[str]:
 # ------------------------------------------------------------------ project save
 
 class SaveOutcome(Outcome):
-    project: str = Field(default="", description="the project, by its path from the projects root")
-    address: str = Field(default="", description="the file, by its address",
+    project: str = Field(default="", description="the project, by its path under the projects root")
+    address: str = Field(default="", description="the file saved, as the page names it",
                          json_schema_extra={"doc": "projects.md § 5"})
-    file: str = Field(default="", description="the file, as a finding names it: from the project's folder; a global "
-                                              "library's by its full path, shown from `~` where it lies under the home "
-                                              "folder")
+    file: str = Field(default="", description="the file: its path in the project, or its full path in your global "
+                                              "library")
 
     @property
     def report(self) -> view.Report:
@@ -1263,10 +1228,9 @@ def _saving(req: SaveRequest, ctx: Context) -> Saving:
 
 @operation(PROJECT_SAVE, result=SaveOutcome, subject="plan", surfaces=PAGE_ALONE)
 class ProjectSave:
-    """Save a file of the project exactly as you typed it in the page's text editor, after showing
-    what the change does: what it breaks, which promise it breaks, what it makes impossible, which
-    stages it makes anew, which cases it changes. A file changed since the page opened it is not
-    saved over. Writes that one file, nothing else."""
+    """Save a file exactly as you typed it in the page's editor. It first shows what the change
+    does: what breaks, which stages are made anew, which cases change. A file changed since you
+    opened it is not saved over."""
 
     def observe(self, req: SaveRequest, ctx: Context) -> dict:
         """The SHA-256 of every other file of the project, as opened: a change's impact rests on them,
@@ -1314,47 +1278,46 @@ class ShownRun(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
     run: str = Field(description="the run, by its folder's name")
     state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
-    words: str = Field(default="", description="what its records say of it — a finished run's warnings among them, "
-                                               "`not-converged`", json_schema_extra={"doc": "jobs.md § 5.2"})
-    read: str = Field(default="", description="what it read, in words: each share's file, the run it was read in, "
-                                              "whether `--from` named it or which run's record led to it",
+    words: str = Field(default="", description="what its records say, a warning such as `not-converged` "
+                                               "among them", json_schema_extra={"doc": "jobs.md § 5.2"})
+    read: str = Field(default="", description="what it read: each file it took from an earlier stage, and "
+                                              "from which run",
                       json_schema_extra={"doc": "jobs.md § 5.1"})
-    outcome: str = Field(default="", description="for a solve's run, its run-status record in words: its outcome, "
-                                                 "whether it converged, its result norm",
+    outcome: str = Field(default="", description="for a solve, how it ended: its outcome, whether it converged, "
+                                                 "its result norm",
                          json_schema_extra={"doc": "models.md § 9.1"})
 
 
 class ShownStage(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
-    engine: str = Field(default="", description="its engine, for a stage keyed by one")
+    engine: str = Field(default="", description="its engine, where it has one")
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    prepared: str = Field(description="what it was prepared with, in words: its environment and fingerprint, its "
-                                      "programs, a solve's writer digest, its input's files with their SHA-256 and "
-                                      "its fidelity", json_schema_extra={"doc": "workflow.md § 7"})
-    folder: str = Field(description="its calculation folder")
+    prepared: str = Field(description="what it was prepared with: its environment and programs, and for a solve, "
+                                      "its input's files and fidelity", json_schema_extra={"doc": "workflow.md § 7"})
+    folder: str = Field(description="its folder")
 
 
 class CaseShow(Result):
-    project: str = Field(description="the project, by its path from the projects root")
-    study: str = Field(description="the study the case is of")
+    project: str = Field(description="the project, by its path under the projects root")
+    study: str = Field(description="the case's study")
     case: str = Field(description="the case, by its ID")
     point: str = Field(default="", description="its axis values")
-    stages: list[ShownStage] = Field(default_factory=list, description="each stage of the case, every engine's apart")
+    stages: list[ShownStage] = Field(default_factory=list, description="each stage of the case, in each engine")
     runs: list[ShownRun] = Field(default_factory=list, description="each run of each stage, what it read and how it "
                                                                    "ended")
-    next: list[view.Action] = Field(default_factory=list, description="what its stages' states allow, each step once",
+    next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
                                     json_schema_extra={"doc": "workflow.md § 6"})
+    heading: str = Field(default="", description="the heading its next steps stand under")
 
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
-            view.Text(text=f"{self.case} of {self.study}: {self.point or 'the one point'}; "
-                           f"{text.count(len(self.stages), 'stage')}"),
-            view.Table.of(ShownStage, [s.model_dump(exclude={"folder"}) for s in self.stages], "stage", "engine",
-                          "state", "prepared"),
+            view.Text(text=f"{self.case} of {self.study}: {self.point}; {text.count(len(self.stages), 'stage')}"),
+            view.Table.of(ShownStage, [{**s.model_dump(), "folder": text.path(s.folder)} for s in self.stages],
+                          "stage", "engine", "state", "prepared", "folder"),
             *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "state", "words", "read",
                              "outcome")] if self.runs else []),
-            *([view.Next(label="what its stages' states allow", actions=self.next)] if self.next else [])])
+            *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
 def _short(kind: str, id_: str) -> str:
@@ -1365,7 +1328,7 @@ def read_in_words(ctx: Context, run: Path) -> str:
     """What a run read, from its record of what it shared, read by its one model through the run
     door, in words (jobs.md § 5.1): each share's file, the run it was read in, and whether `--from`
     named it or which run's record led to it; nothing for a run that shares nothing."""
-    held = persist.read_record(run / layout.read_once(ctx).record(SHARED), runs.model(SHARED))
+    held = runs.shared(ctx, run)
     said = []
     for s in held.value.shares if held.reads else []:
         source = (run / s.run).resolve()
@@ -1406,10 +1369,9 @@ def _run_outcome(ctx: Context, run: Path) -> str:
 
 @operation(CASE_SHOW, result=CaseShow)
 def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
-    """Show one case in full: each of its stages, every engine's apart, with its state and what it
-    was prepared with, and each run of each stage with what it read and how it ended — all in words.
-    The case is named by its ID or a unique prefix of it; --study only where that prefix names cases
-    of several studies. Changes nothing but what reading a run writes once: that its job is over."""
+    """Show one case in full, stage by stage and run by run. Each stage, in each engine, with its
+    state and what it was prepared with; each run with what it read and how it ended. Changes
+    nothing but the record of an ended job."""
     opened = opened_of(req, ctx)
     written = cases.written(opened)
     found = [(study_name, case_id) for study_name, held in written.items() if req.study in (None, study_name)
@@ -1419,8 +1381,8 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                          (view.command(CASE_LIST, project=opened.project.name),), code="no-such-case",
                          subject=req.case)
     if len(found) > 1:
-        raise UsageError(f"{req.case} names {text.count(len(found), 'case')}: name it by a longer prefix, or with "
-                         "its study", tuple(view.command(CASE_SHOW, project=opened.project.name, case=cid,
+        raise UsageError(f"{req.case} matches {text.count(len(found), 'case')}: give more of its ID, or its "
+                         "study", tuple(view.command(CASE_SHOW, project=opened.project.name, case=cid,
                                                          study=s) for s, cid in found),
                          code="case-ambiguous", subject=req.case)
     (study_name, case_id), = found
@@ -1449,7 +1411,7 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
     display = part.data.display if part is not None and part.data is not None else ()
-    point = "" if isinstance(held, str) else ", ".join(
-        f"{k} = {cases.shown(v, catalogue.units(ctx), display)}" for k, v in held.point.items())
+    point = held if isinstance(held, str) else cases.at_point(
+        {k: cases.shown(v, catalogue.units(ctx), display) for k, v in held.point.items()})
     return CaseShow(project=opened.project.name, study=study_name, case=case_id, point=point, stages=stages,
-                    runs=runs_, next=list(steps.values()), issues=unread)
+                    runs=runs_, next=list(steps.values()), heading=state.machine(ctx).heading or "", issues=unread)

@@ -39,14 +39,14 @@ CHUNK = 100_000
 
 def main(argv: list[str]) -> int:
     if len(argv) != 4:
-        return stop("usage: python pass_mesh.py GIVEN GROUPS MESH REGIONS", 2)
+        return documents.stop("usage: python pass_mesh.py GIVEN GROUPS MESH REGIONS", 2)
     given, groups_file, mesh_file, regions_file = argv
     try:
         observed = documents.read(groups_file, "groups")
     except documents.Malformed as exc:
-        return stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     if not os.path.isfile(given):
-        return stop(f"the script wrote no {os.path.basename(given)}")
+        return documents.stop(f"the script wrote no {os.path.basename(given)}")
 
     # No option file of the person's is read, so what is measured depends on the mesh alone;
     # Gmsh's messages go to the run's log.
@@ -56,7 +56,7 @@ def main(argv: list[str]) -> int:
         try:
             gmsh.open(given)
         except Exception as exc:
-            return stop(f"{os.path.basename(given)} does not open in Gmsh: {exc}")
+            return documents.stop(f"{os.path.basename(given)} does not open in Gmsh: {exc}")
         mapped, order = regions(observed)
     finally:
         gmsh.finalize()
@@ -121,13 +121,6 @@ def rule(d: int, order: int, dimension: int) -> str:
     if order == 1 or d == dimension:
         return f"Gauss{max(1, d * (order - 1))}"
     return "Gauss12"
-
-
-def stop(reason: str, status: int = 1) -> int:
-    """The reason, as the last line of the program's output (jobs.md § 2)."""
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
 
 
 if __name__ == "__main__":

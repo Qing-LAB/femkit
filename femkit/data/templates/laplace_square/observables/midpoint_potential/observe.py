@@ -1,10 +1,9 @@
-# The functions that compute this part's observables (manual: 3 · Write each part). Each takes one
-# argument, `case` — the folder of the case's finished solve run, `case.run`; the definitions its
-# `takes` names, `case.defs.<name>`, in SI units; the groups it names, `case.groups.<name>`; the
-# standard forms it names, `case.forms["<form>"]`, each a file; the study and the engine whose
-# solve it reads, `case.study` and `case.engine` — and returns a number of its type, in SI units.
-# This file holds functions alone. femkit runs it after each case's solve, in its postprocess
-# environment, as a stage of its own.
+# The functions that compute this part's observables (manual: 3 · Write each part). Each takes
+# one argument, `case`: its solve's finished run, `case.run`; the definitions its `takes` names,
+# `case.defs.<name>`, in SI units; its groups, `case.groups.<name>`; the solve's results it
+# names, `case.forms["<form>"]`, each a file; and `case.study` and `case.engine`. It returns a
+# number, in SI units. femkit runs this file after each case's solve, in the `postprocess`
+# environment.
 
 import numpy
 import xarray

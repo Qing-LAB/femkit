@@ -3,7 +3,8 @@
 **Role:** ADR
 
 **Status:** accepted (2026-11-29), the person's, its five decisions answered
-that day; built with plan § 4, F, decision 5 with T's slice 5. It amends
+that day; built, but decision 5, which comes with T's slice 5 (plan § 4,
+T). It amends
 [ADR 0027](0027-the-translation.md) decision 18: the benchmark projects are
 the demos; and it amends
 [ADR 0001](0001-project-name-femkit.md): femkit's user directories are one
@@ -61,18 +62,22 @@ loader" — and a demo replaced when femkit's template changes.
 1. **One root.** One variable, `FEMKIT_HOME`, names femkit's home; unset, it
    is `~/.local/share/femkit`, and no XDG variable is consulted. Every folder
    femkit writes on its own account derives from it: `config/`, `locks/`,
-   `cache/`, `state/`, `run/<host>/`. The five other directory variables are
-   withdrawn, with no alias; a shell that still sets one is refused, told what
-   to use instead, never silently ignored. Outside the home lie exactly two things: the
+   `cache/`, `state/`, `run/<host>/`. The other directory variables are
+   gone, with no alias, and nothing reads them. Outside the home lie exactly two things: the
    projects root, `paths.projects`, as before; and the `femkit` link on the
    person's path, which the install script writes in the folder its `--bin`
-   option names, else `~/.local/bin`, recording where in the home —
-   `FEMKIT_BIN_DIR` withdrawn from femkit's code. The home's rule is one
+   option names, else `~/.local/bin`, recording where beside the `femkit`
+   command it links, in the control environment's prefix
+   (`<prefix of femkit>/.femkit/control.link`, [`envs.md`](../contracts/envs.md)
+   § 7) — never in the home, since the link is the account's, one per
+   machine, as the control environment is, and every home reads the same
+   record — `FEMKIT_BIN_DIR` read by nothing. The home's rule is one
    shipped file both femkit and the install script read. `FEMKIT_HOME`
-   crosses every clean start, where the six variables did. A person's folders
-   from before are moved once, by hand, at the switch, as one section of the
-   manual says, which the refusal of a withdrawn variable names; femkit
-   carries no migration code.
+   crosses every clean start. femkit has no released version, so no files
+   or settings of an earlier one exist to protect: the old variables and
+   places are simply not read, and femkit carries no code for them (the
+   person, 2026-11-30: "no need to migrte. everything is new and we have no
+   official version of anything").
 2. **One logic for every run.** A test and a check by hand each give femkit
    a home of its own by `FEMKIT_HOME`, and the manual's tool a home folder of
    its own, `HOME`, with `FEMKIT_HOME` unset; nothing else differs. The canaries watch the person's real home and link.
@@ -135,6 +140,10 @@ loader" — and a demo replaced when femkit's template changes.
   each: a second way to choose a place, and the split again.
 - **The XDG layout, kept as the default** — the person chose one folder,
   `~/.local/share/femkit`.
+- **Refusing a shell that still sets an old variable, or the old default
+  folders left behind, with a section of the manual on moving them**: code
+  and text for an earlier layout no released version ever had; the person
+  declined it on 2026-11-30.
 - **A test's definitions by a variable** — what came before: a second logic
   inside femkit, read by tests alone, and a test of femkit pointed elsewhere
   than the person's femkit is.
@@ -153,8 +162,8 @@ loader" — and a demo replaced when femkit's template changes.
 
 ## Consequences
 
-- `femkit/data/home.toml` holds the variable, its default, each folder's
-  place under the home and the withdrawn variables, read by `core/dirs.py`
+- `femkit/data/home.toml` holds the variable, its default and each folder's
+  place under the home, read by `core/dirs.py`
   and the install script alike; `config path` shows the home, what chose it,
   its folders and the projects root, and `doctor` the link.
 - A socket path too long for a Unix socket is shortened by giving femkit's
@@ -167,25 +176,29 @@ loader" — and a demo replaced when femkit's template changes.
   it does for the person. The person accepted this on 2026-11-30, asked
   whether two homes on one machine need a lock they share: no machine-wide
   lock place — a second home only reads the person's environments.
-- The split layout's folders left where an earlier femkit kept them by
-  default are refused, naming the manual's switch section, never taken for
-  a fresh home; and `FEMKIT_BIN_DIR`, the sixth withdrawn variable, is
-  refused by name as the other five are.
-- A variable that once chose a place, still set in a shell, is refused by
-  name, naming what to use instead and the manual's section on switching —
-  `home.toml`'s list, as a withdrawn key of a file is; nothing is moved.
-  `FEMKIT_DEFINITIONS_DIR`, which only tests set, is not on it.
 - Each test that pointed femkit at an edited copy of its definitions keeps
   what it proves: it builds its context with the copy; a workstation is
   stated by a `PATH` with no scheduler's submit command on it, not by a
   definition deleted. A femkit process femkit itself starts — the page's
   server, a job's walk — fills its own context from the shipped folder.
+- No function of femkit's exists for a test alone. What a lower layer is
+  handed from above at femkit's start is registered by name — a part
+  module's `Registration`, and what a domain hands the jobs domain, its
+  makers, the project a launch folder lies in and the step a machine's
+  setup ends with, in one declared shape, `jobs.makers.HandDown` — and the
+  same name registered again replaces what it registered; a test registers
+  its own under a name of its own and, at its end, that name with nothing,
+  by the same calls, so what it added never reaches another test, and no
+  `unregister` is kept. The web server's application and its HTTP server
+  are handed every value by their caller — the operations, the repository
+  the viewer shows, the threads and the read limit — the server's child
+  passing femkit's own, a test its own: no default a test alone overrides.
 - `catalogue.data_root()` is withdrawn into the context: the catalogue's
   loaders, the layout's, the page's, the theme's and the jobs catalogue's
   each read under `ctx.definitions`.
 - `project demos` joins `project new` in the `projects` domain, the one
   command that places or replaces a demo, its states a declared table; `env
-  bootstrap`, below it, ends naming it by a declared row checked against the
-  registry. A demo's record and the global library's seed record are one
+  bootstrap`, below it, ends naming it, the step the `projects` domain hands
+  down at femkit's start in that one shape, checked against the registry. A demo's record and the global library's seed record are one
   shape with one reader and writer, `projects/placed.py`; the layout gains
   `[folders.replaced]`.

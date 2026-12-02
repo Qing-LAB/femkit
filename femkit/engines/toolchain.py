@@ -1,7 +1,8 @@
 """The toolchain's own program, run inside an environment (definitions.md § 4.6; envs.md § 4.1).
 
 It measures and reports, as one JSON object on stdout; femkit judges the report. Like every
-program under `femkit/engines/`, it imports only the standard library and `femkit.core.process`.
+program under `femkit/engines/`, it imports only what framework.md § 1 admits — its own package's
+`documents.write_bytes` the one writer of every file it makes.
 What it is asked (`spec`) and what it reports (`read`) are defined here alone, the control side
 building the one and reading the other through them.
 
@@ -24,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from femkit.core import process
+from femkit.engines.stages import documents
 
 
 @dataclass(frozen=True)
@@ -91,7 +93,7 @@ def check(spec: dict, work: Path) -> dict:
     report: dict = {"tools": {t: shutil.which(t) for t in spec["tools"]}, "compilers": {}, "mpi": {}}
     for language, variable in spec["compilers"].items():
         name, source = LANGUAGES[language].program
-        (work / name).write_text(source, encoding="utf-8")
+        documents.write_bytes(str(work / name), source.encode("utf-8"))
         value = os.environ.get(variable, "")
         command = shutil.which(value) if value else None
         entry: dict = {"variable": variable, "value": value, "command": command, "version": ""}
@@ -105,7 +107,7 @@ def check(spec: dict, work: Path) -> dict:
         report["compilers"][language] = entry
     for language, wrapper in spec["mpi"].items():
         name, source = LANGUAGES[language].mpi
-        (work / name).write_text(source, encoding="utf-8")
+        documents.write_bytes(str(work / name), source.encode("utf-8"))
         command = shutil.which(wrapper)
         entry = {"wrapper": wrapper, "command": command}
         if command:

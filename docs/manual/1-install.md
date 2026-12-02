@@ -16,10 +16,11 @@ flowchart LR
     B --> C["control environment femkit<br/>(femkit's own Python)"]
     B --> E["conda environments<br/>femkit-elmer, femkit-ngsolve, femkit-gmsh,<br/>femkit-model_prep, femkit-postprocess"]
     B --> L["~/.local/bin/femkit:<br/>femkit in every shell with ~/.local/bin on its path"]
+    B --> H["~/.local/share/femkit:<br/>femkit's home, its own files"]
     B --> R["this machine's record"]
     B --> D["doctor: ready?"]
     D --> P["config set paths.projects<br/>your projects root"]
-    P --> N["chapter 2:<br/>your first project"]
+    P --> N["project demos — chapter 2:<br/>femkit's demos, your first project"]
 ```
 
 ## What you need
@@ -76,7 +77,7 @@ bash scripts/install-env.sh bootstrap
 - how a shell enters an environment here: `source activate`,
   `conda activate` or `mamba activate`;
 - your **projects root**: the one folder that holds all your projects and
-  your material library (chapter 2).
+  your global library (chapter 2).
 
 Where the environments go is conda's to decide, as for every environment of
 yours: they take several gigabytes, so on a cluster with a small home folder,
@@ -122,6 +123,9 @@ the ones it has.
 
 `bootstrap` ends with a report of each part and the lines that enter
 femkit's control environment the way you enter any conda environment of yours.
+Then it names your next step, `femkit project demos`, which places femkit's
+examples in your projects root (chapter 2) — after `femkit config set
+paths.projects` while you have not chosen that folder yet.
 
 Your conda environments now include femkit's:
 
@@ -145,13 +149,24 @@ femkit-postprocess       /home/you/miniforge3/envs/femkit-postprocess
 
 Open a shell and type `femkit …`: nothing needs activating first. The install
 linked the command at `~/.local/bin/femkit`, a folder most shells put on
-their path once it exists. Where this shell's path lacks it, `bootstrap` says
-so and prints the one line to add to your `~/.bashrc`:
+their path once it exists. To put the link in another folder — one already on
+your path, say `~/bin` — give the install script `--bin` and that folder:
+
+```bash
+bash ~/femkit/scripts/install-env.sh bootstrap --bin ~/bin
+```
+
+The script notes where it put the link, beside the command it links, and
+every later run links there again until a `--bin` names another folder; it
+then moves the link, removing the old one only while it is still its own.
+`femkit doctor` says where the link is. Where this shell's path lacks the
+link's folder, `bootstrap` says so and prints the one line to add to your
+`~/.bashrc`:
 
 ```text
 [femkit] /home/you/.local/bin is not on this shell's PATH, so a new shell does not find femkit; add this line to your ~/.bashrc:
     export PATH=/home/you/.local/bin:"$PATH"
-[femkit] or enter the control environment the way you enter any of conda's: conda activate femkit
+[femkit] or enter the control environment by the lines bootstrap ends with
 ```
 
 femkit finds conda the way your shell does: where conda is set up in your
@@ -182,9 +197,12 @@ femkit doctor
 
 `doctor` reads, and changes nothing. It reports one line for each thing
 femkit needs — the control environment, your settings file, this machine's
-record, each engine environment — with its state and, for anything not
-ready, the command that fixes it. It exits with 0 only when every line is
-ready, so a script can ask it too.
+record, and every environment, one installed only when you ask counting as
+ready while it is not there — with its state and, for anything not ready,
+the command that fixes it; where no environment can be looked at, one line,
+`environments`, says why. An environment with developer tools has a line of
+its own beside it (below), which never counts. `doctor` exits with 0 only
+when every line that counts is ready, so a script can ask it too.
 
 ## Help on every command
 
@@ -201,18 +219,17 @@ Options:
 
 Commands:
   case      the cases of a study: list them, or show one in full
-  config    this machine's settings, femkit's own
-  doctor    Whether this machine is ready: control environment, configuration,
-            this machine's record, every engine environment.
-  env       the engine environments: install, validate, list, clean, log
-  job       this machine's record and the jobs femkit runs
-  material  materials: make a new one from another source's file
-  project   a project: start one from a template, check it, list them,...
+  config    your settings on this machine
+  doctor    Check whether this machine is ready
+  env       environments: bootstrap, install, validate, list, clean, log
+  job       jobs and machine records: prepare, launch, status, probe
+  material  materials: import one from another source's file
+  project   projects: start one, check it, list, rename or remove them
   result    a study's results: each case's observables in one engine
-  schema    femkit's own definitions and the reference pages written from...
+  schema    check femkit's definitions; write the reference pages
   serve     the web page's server: start, stop, status
-  study     a project's studies: list them, prep each for the engine that...
-  web       the web page's bundle, built from its sources
+  study     a project's studies: list them, prep one, show its workflow
+  web       build the web page from its sources
 
   (manual: 1 · Install and set up)
 ```
@@ -221,23 +238,22 @@ Commands:
 $ femkit project new --help
 Usage: femkit project new [OPTIONS] NAME
 
-  Make a new project under the projects root, a copy of one of femkit's
-  templates or of one of your projects: every part, the files each fixes and
-  declares, and your own folder — nothing femkit or a run wrote; the first
-  makes the root. A root without its global material library gets one, holding
-  a copy of femkit's shipped materials, yours from then on.
+  Make a project from a template or one of your projects. It copies the files
+  you write, never what femkit or a run wrote. A missing projects root is
+  made, and a missing global library, starting with a copy of femkit's
+  materials.
 
   Arguments:
-    NAME  its name: its path from the projects root
+    NAME  the new project's name: its path under the projects root
 
 Options:
-  --from TEXT  what it copies: a template by its bare name, or one of your
-               projects by its path from the projects root; the templates:
-               `laplace_square`, `layered_capacitor`
-  --json       print one JSON document on stdout
-  --dry-run    print the plan; change nothing
-  -y, --yes    consent in advance
-  --help       Show this message and exit.
+  --from SOURCE  what to copy: a template, by its name, or one of your
+                 projects, by its path: one of `laplace_square`,
+                 `layered_capacitor`
+  --json         print one JSON document on stdout
+  --dry-run      print the plan; change nothing
+  -y, --yes      proceed without asking
+  --help         Show this message and exit.
 
   (manual: 2 · Start a project)
 ```
@@ -248,8 +264,8 @@ needs, written in capitals in its usage line, such as `NAME` — and its
 working project femkit ships, which you copy to start your own (chapter 2).
 `stdout` is the screen, unless you send it elsewhere. The last line,
 `(manual: 2 · Start a project)`, names the chapter of this manual that
-explains the command; the comments in the files femkit starts you with end
-the same way.
+explains the command; each file femkit starts you with names its chapter
+the same way, once, in its first comment.
 
 Every command that changes something shows its **plan** first — the
 numbered steps it will take — and asks on your terminal whether to proceed
@@ -272,100 +288,238 @@ what it means while it is unset. On a machine with no settings yet:
 $ femkit config show
 [config show] no config.toml: every key is unset
   key                       value  when unset
-  paths.projects            unset  no project is listed, made or named; each says so, naming this key
-  build.cuda_architectures  unset  installing an environment with a build compiled for CUDA is refused, naming this key
-  build.jobs                unset  the CPUs this process may use (its CPU affinity: on a cluster, the allocation's share, never the whole login node)
-  launch.mpi                unset  a multi-rank check or job, and installing an environment with MPI, are refused, naming this key
-  activation.preamble       unset  `job probe --write` is refused, naming this key
-  activation.command        unset  `job probe --write` is refused, naming this key
+  paths.projects            unset  no project can be listed, made or opened
+  build.cuda_architectures  unset  a -cuda environment cannot be installed
+  build.jobs                unset  as many as the CPUs femkit may use here; on a cluster, your allocation's
+  launch.mpi                unset  checks and jobs on several processes, and installs with MPI, are refused
+  activation.preamble       unset  `job probe --write` is refused
+  activation.command        unset  `job probe --write` is refused
+  web.upload_max_mb         unset  uploads from the page are refused
 ```
 
 Every line femkit prints opens with the command in brackets, here
-`[config show]`. `<data>` is femkit's data folder, `~/.local/share/femkit`
-(below).
+`[config show]`. femkit keeps `config.toml`, as all its own files, in one
+folder, its home, `~/.local/share/femkit` (below).
 
 The one setting every project needs is `paths.projects`, your projects root.
-`config set` writes one setting; its value is written the way the file holds
-it, so a folder goes in double quotes, and the single quotes keep your shell
-from removing them:
+`config set` writes one setting, its value typed as you would type it in any
+command:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --dry-run
+$ femkit config set paths.projects ~/femkit-projects --dry-run
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T181904.913703Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261125T181904.913703Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 ```
 
 With `--dry-run`, femkit prints the plan and stops. With `--yes`, it prints
 the plan, then runs it: the line with `logs in` names the folder where it
 keeps a log of what it did, then each step is counted as it runs — `[1/1]`,
 the first of one — and the last line is the outcome. The folder need not
-exist yet: your first project makes it (chapter 2).
+exist yet: `project demos` or your first project makes it (chapter 2).
 
-A bare word is not a value, so femkit refuses it rather than guess what you
-meant — here your shell has already turned `~` into your home folder. A
-**refused** command changes nothing, and under `next -- instead:` femkit
-prints what you could type instead, ready to copy:
+A setting that holds a list takes one word for each item, as
+`build.cuda_architectures 80 90`; a word may begin with `-`, as in `launch.mpi
+mpirun -np {ranks}`. A setting that holds one value takes one word, so a
+value with spaces goes in quotes. femkit refuses anything else rather than
+guess what you meant. A **refused** command changes nothing, and where there
+is something to type instead, femkit prints it under `next -- instead:`, ready
+to copy:
 
 ```console
-$ femkit config set paths.projects ~/femkit-projects --yes
-[config set] refused: /home/you/femkit-projects is no value as config.toml writes one: a text is written in quotes
+$ femkit config set build.jobs 8 16 --yes
+[config set] refused: build.jobs takes one value, and 2 were given: 8 16; a value with spaces goes in quotes
 next -- instead:
-    femkit config set paths.projects '"/home/you/femkit-projects"'
+    femkit config set build.jobs VALUE   # VALUE e.g. 8
 ```
+
+Giving no words never empties a list: `femkit config set activation.preamble
+--no-preamble` states that a job here runs no shell lines first, by the option
+`config init` takes too (below). Words beside `--no-preamble` are refused,
+and femkit offers each of the two on its own.
 
 `config show` now reads the file:
 
 ```console
 $ femkit config show
-[config show] read ~/.config/femkit/config.toml
+[config show] read ~/.local/share/femkit/config/config.toml
   key                       value              when unset
   paths.projects            ~/femkit-projects
-  build.cuda_architectures  unset              installing an environment with a build compiled for CUDA is refused, naming this key
-  build.jobs                unset              the CPUs this process may use (its CPU affinity: on a cluster, the allocation's share, never the whole login node)
-  launch.mpi                unset              a multi-rank check or job, and installing an environment with MPI, are refused, naming this key
-  activation.preamble       unset              `job probe --write` is refused, naming this key
-  activation.command        unset              `job probe --write` is refused, naming this key
+  build.cuda_architectures  unset              a -cuda environment cannot be installed
+  build.jobs                unset              as many as the CPUs femkit may use here; on a cluster, your allocation's
+  launch.mpi                unset              checks and jobs on several processes, and installs with MPI, are refused
+  activation.preamble       unset              `job probe --write` is refused
+  activation.command        unset              `job probe --write` is refused
+  web.upload_max_mb         unset              uploads from the page are refused
 ```
+
+`web.upload_max_mb` is the largest file, in MB, you may send into a project
+from the web page (chapter 2). `build.jobs` is how many compile jobs an
+environment's build runs at once; while it is unset, as many as the CPUs
+femkit may use here — on a cluster, your allocation's. Set it lower to
+leave some for other work.
 
 Two more `config` commands:
 
 ```bash
 femkit config init    # write config.toml from its template, adding only the keys it lacks
-femkit config path    # where femkit keeps its files on this machine, and what chose each place
+femkit config path    # where femkit keeps its files on this machine, and what chose that folder
 ```
 
 `config init` is what `bootstrap` runs to write your settings, asking for
 each one nothing on the machine reveals; it never replaces a value you set,
 and `config set` changes one. Its options give the answers on the command
-line instead — `--projects`, `--cuda-architectures`,
-`--jobs`, `--mpi`, `--preamble`, `--no-preamble`, `--activation`, and the
-same on `bootstrap`. Every key, with
-its type, is listed in the [settings reference](../reference/config.md).
+line instead, one for each key, and `bootstrap` takes the same:
+
+```console
+$ femkit config init --help
+Usage: femkit config init [OPTIONS]
+
+  Add the settings config.toml lacks. Asks for each one nothing here can
+  measure, never replaces a value, and writes the .default files beside it to
+  copy.
+
+Options:
+  --projects PROJECTS             paths.projects: the folder that holds your
+                                  projects and your global library
+  --cuda-architectures CUDA_ARCHITECTURES...
+                                  build.cuda_architectures: the GPU
+                                  architectures the -cuda environments are
+                                  built for
+  --jobs JOBS                     build.jobs: how many compile jobs an install
+                                  runs at once
+  --mpi MPI...                    launch.mpi: how a program starts on several
+                                  processes; must hold {ranks}
+  --preamble PREAMBLE...          activation.preamble: the shell lines a job
+                                  runs here first, if any, such as a `module
+                                  load`
+  --activation 'source activate'|'conda activate'|'mamba activate'
+                                  activation.command: how a shell here enters
+                                  an environment, after the preamble's lines:
+                                  one of `source activate`, `conda activate`,
+                                  `mamba activate`
+  --upload-max-mb UPLOAD_MAX_MB   web.upload_max_mb: the largest file, in MB,
+                                  you may upload from the page
+  --no-preamble                   activation.preamble = []: this machine needs
+                                  none
+  --json                          print one JSON document on stdout
+  --dry-run                       print the plan; change nothing
+  -y, --yes                       proceed without asking
+  --help                          Show this message and exit.
+
+  (manual: 1 · Install and set up)
+```
+
+Every key, with its type, is listed in the [settings
+reference](../reference/config.md).
+
+## The page's look — your theme
+
+The web page's colours, sizes and type are femkit's theme. You can change any
+of them with a file of your own, `theme.toml`, beside your `config.toml` (the
+folder `femkit config path` names): what it sets is laid over femkit's theme,
+one value at a time, and everything it does not set stays femkit's. The page
+reads it each time it loads — reload the page to see a change; nothing is
+rebuilt or restarted.
+
+`config init` — and so every `bootstrap` — writes three files beside it for
+you to copy, each holding femkit's defaults; femkit itself never reads them,
+and writes them again whenever femkit's own change:
+
+```text
+config.toml.default             the settings file as femkit ships it: every key under its help, none set
+theme.toml.default              femkit's whole theme: every value commented out under one line saying what it colours
+theme-colorblind.toml.default   a colour-blind preset: the colours that tell things apart by colour alone
+```
+
+To start from femkit's theme, copy `theme.toml.default` to `theme.toml` and
+remove the `#` before each value you change. The colour-blind preset sets the
+colours of the sections — each stage wearing the colour of the section it is
+made from — the wires and the blocks' states so they stay apart for a person
+with protanopia or deuteranopia, in light and dark alike: copy `theme-colorblind.toml.default` to `theme.toml` to use it.
+Delete `theme.toml` to go back to femkit's theme.
+
+A theme of your own is written exactly as femkit's: here, the Mesh section's
+cards — your mesh recipes, and the meshing and conversion stages made from
+them — in another blue, in the light scheme alone, and a misspelt name:
+
+<!-- write ~/.local/share/femkit/config/theme.toml -->
+```toml
+[color.named]
+# the Mesh section, in a blue I tell apart
+section-mesh = { light = "#0072b2" }
+section-msh = { dark = "#56b4e9" }
+```
+
+`config theme` says what your file changes, and what it leaves out:
+
+```console
+$ femkit config theme
+[config theme] ~/.local/share/femkit/config/theme.toml: 1 value laid over femkit's theme
+  key                             value
+  color.named.section-mesh.light  "#0072b2"
+  x left out: `section-msh` is no colour here; did you mean `section-mesh`?
+      ~/.local/share/femkit/config/theme.toml, line 4: color.named.section-msh
+```
+
+A value with a mistake — a name femkit's theme does not hold, or a value that
+is no colour, or a space off the 4-pixel grid — is left out, femkit's own
+value kept in its place, and the rest of your file still taken; the page says
+the same in a notice when it loads. A colour that leaves a text or a mark
+too faint on its background is drawn as you wrote it, with a warning naming
+both colours and their contrast.
 
 ## Where femkit puts things
 
-femkit writes only into its own folders, each under your home folder by
-default, and into your projects root; its environments are conda's, kept
-where conda keeps all of yours:
+femkit keeps everything it writes on its own account in one folder, **femkit's
+home**, `~/.local/share/femkit`. Outside it lie only your projects root and the
+`femkit` link; its environments are conda's, kept where conda keeps all of
+yours (`envs_dirs` in your conda settings):
 
 ```text
-~/.config/femkit/            your settings: config.toml, and machines/ with this machine's record
-~/.local/share/femkit/       the exact package list of each environment, to rebuild it as it was
-~/.cache/femkit/             downloads and build files: safe to empty at any time
-~/.local/state/femkit/       the log of every command that changed something
-~/.local/bin/femkit          the link that puts `femkit` on your path
-~/femkit-projects/           your projects root: your projects and your material library
+~/.local/share/femkit/       femkit's home
+├── config/                  your settings: config.toml, and machines/ with this machine's record
+├── locks/                   what keeps two commands from changing one thing at once, and the saved
+│                            package list of each environment, to rebuild it as it was
+├── cache/                   downloads and build files: safe to empty at any time
+├── state/                   the log of every command that changed something, the web page's logs,
+│                            and where each job you launched runs
+└── run/                     a running web page's files, a folder for each machine
+~/.local/bin/femkit          the link that puts `femkit` on your path (`--bin`, above)
+~/femkit-projects/           your projects root: your projects and your global library
 ```
 
-`femkit config path` prints the folders on your machine. Each can be moved
-by a variable, for instance `FEMKIT_CONFIG_DIR`; where the environments go is
-your conda settings' (`envs_dirs`).
+`femkit config path` prints the home on your machine, what chose it, each
+folder of it with what is in it, and your projects root.
+
+### Another home: `FEMKIT_HOME`
+
+To keep femkit's files elsewhere — on a cluster whose home folder is small —
+name the folder in `FEMKIT_HOME`, in your `~/.bashrc`:
+
+```bash
+export FEMKIT_HOME=/scratch/you/femkit
+```
+
+Every folder above then lies under it: femkit never keeps one folder in one
+place and another elsewhere, and everything femkit starts — the web page's
+server, a job — writes into the home it was started with. A folder written
+from `~` is your home folder's; a path that is not absolute is refused,
+naming the variable, so femkit never takes its home from the folder you
+happen to be in. The web page's server listens on a socket file in `run/`;
+where the path to it is too long for a socket, `serve start` refuses and
+offers `FEMKIT_HOME` at a shorter path.
+
+**A home of its own for a trial.** `FEMKIT_HOME=/tmp/trial femkit …` runs
+femkit as if on a fresh machine — no settings, no record, no logs of yours.
+Such a home only reads your conda environments: never install, add
+packages to, clean or rebuild one from it, nor write into your projects root — give it a
+projects root of its own.
 
 ## The environments — `env`
 
@@ -393,8 +547,29 @@ femkit env bootstrap            # what the install script runs: set up this mach
 An environment is `ready` only when its checks pass on this machine. GPU
 builds are separate environments, `ngsolve-cuda` and `elmer-cuda`
 (`femkit-ngsolve-cuda` and `femkit-elmer-cuda` to conda), installed only when
-you ask for them by name; so is `web`, which the web page needs (below). `env
-install NAME --clean` rebuilds one from scratch.
+you ask for them by name; so is `web`, which the web page needs (below),
+unless you ask `bootstrap` for the developer tools it holds (below). `env
+install NAME --clean` rebuilds one from scratch, its saved package list
+discarded.
+
+### The GPU checks — `--gpu`
+
+`env validate NAME --gpu` runs the checks that need a GPU, with the CPU checks
+each is compared with, and adds their results to those of the CPU checks
+already run — so it is refused until its CPU checks have run: an install runs
+them, and so does `env validate NAME`. Run it
+where a GPU is: without one, its checks fail, each saying the device was not
+there. An environment with no GPU check refuses it; for `ngsolve` or `elmer`,
+the refusal names its GPU build, `ngsolve-cuda` or `elmer-cuda`. `env list`
+says whether each environment's GPU path is proven.
+
+An install's plan says, for each environment, what it does there, in a
+sentence — "build it from its definition, removing any old one first, then
+validate it" — with its steps below it. When femkit's recipe for an
+environment changes — a new version, another package — the environment
+reads `outdated`, and `env install` removes it and builds it again from
+scratch: it never adds only what changed to the old one. The packages your
+projects add are the one thing added to an environment as it stands.
 
 femkit knows each environment by the name conda gives it, `femkit-…`, in the
 folders where conda keeps environments. A folder of that name there which
@@ -459,9 +634,9 @@ femkit env install postprocess
 
 installs femkit's set and every package any project under your projects root
 names, in one solve. Adding a package to a project later leaves `postprocess`
-as it is: `femkit env list` and `femkit doctor` say a package is to be
-delivered, and the same `femkit env install postprocess` installs it into the
-environment as it stands. A package femkit's own set already holds — numpy,
+as it is: `femkit env list` says it lacks a package your projects add, and
+`femkit doctor` names it after `to add:`; the same `femkit env install
+postprocess` installs it into the environment as it stands. A package femkit's own set already holds — numpy,
 say — is never installed again, nor held to another version: `project check`
 says so at its line of your project file.
 
@@ -491,7 +666,8 @@ badge, its findings counted; and a small card for each definition, with its
 value — and Runs to see a study's stages in the engine chosen beside the
 study — picked for you when only one engine can solve it, and where none
 can, the chooser says why — each card tagged with its case on the same line
-as its state, with Preview and Prep after the choosers. The project
+as its state, with Prepare after the choosers, which shows prep's plan
+before it writes anything. The project
 file itself is no card: the Parts tab beside the flowchart lists it, then every
 part by section — your definitions and materials first — each with its state
 or value and its findings; press one to find its card. Each card lists its
@@ -523,14 +699,30 @@ Details; femkit never writes it, and changing it changes no case. Click a wire t
 it and its two cards and read what names what, and at which key — moving the
 mouse over the canvas lights nothing; a card's chevron folds it to its title.
 Settings, environments and
-every other command are forms under Operations; light and dark are switched
-from the top bar.
+every other command are forms under Operations, where a field's `?` opens
+this manual at the section that explains it further, where one does; light
+and dark are switched from the top bar. The top bar opens with the way
+back, `Projects › square › Parts`: Projects returns to the list of your
+projects from anywhere, and the project's name to its flowchart. Each
+project's card in that list carries what
+you may do to it now — copy it, rename it, download it as one zip, upload a
+file into one of its folders, or move it to the trash — each showing what it
+will do before it does it. If femkit was updated while its server ran, the
+page says the server is older than the page, with the line to type that
+restarts that very server — `femkit serve restart --port 8000` for the one
+on port 8000, `--socket` for the one on the socket — and draws nothing
+until it is restarted.
 
 To change a file on the page, open its card: the page's text editor shows
 the file, each finding at its line, a key's help when the mouse rests on it,
 and the values a key allows as you type. Save first shows what the change
 affects — the stages it would make anew — and writes the file only when you
-agree. Your `definitions.py` cannot be saved from the page yet.
+agree.
+
+Not built yet on the page ([plan](../plans/plan.md) § 4, G): saving your
+`definitions.py`, moving about by keyboard beyond Tab and Enter, a palette
+of each template's parts to copy into your project, and each job drawn as a
+box around its stages in Runs.
 
 ## Commands for changing femkit itself
 
@@ -542,6 +734,44 @@ femkit schema check    # load every definition femkit ships, and report each pro
 femkit schema docs     # write the reference pages from femkit's definitions again
 femkit web build       # build the web page from its sources, with the web environment
 ```
+
+`web build` installs the page's packages exactly as
+`frontend/package-lock.json` pins them; `web build --relock` first works the
+lock file out again from `frontend/package.json`, after you change a package
+there.
+
+## Developer tools — `--with-dev-tools`
+
+The web page's own tests drive it in a browser: Playwright, pytest-playwright
+and a headless Chromium, a download of about 115 MB. Nobody needs them to use
+femkit, so no install takes them unless you ask:
+
+```bash
+femkit env install web --with-dev-tools   # add them to the web environment, installing it first where it is not there
+bash ~/femkit/scripts/install-env.sh bootstrap --with-dev-tools   # set up this machine with them: bootstrap installs web too
+```
+
+They go inside the web environment's own folder — the browser too, never
+into `~/.cache` — and are removed with it; nothing needs administrator
+rights. Run again, the flag takes only what is missing — the browser too,
+when its download never finished. An install that makes `web` — a rebuild too — without the flag
+leaves them out, and its plan says so, naming the flag. The flag on an
+environment that has no developer tools is refused, naming those that have
+some; with `--all`, which installs none that has any, the plan says so and
+names them. Your own pip settings — a `pip.conf` of yours, an index mirror
+in it — are not used for them, as your conda settings are not used for any
+environment: the recipe decides what goes in.
+
+Once `web` is installed, `femkit doctor` has a row `web opt-in` beside its
+own: whether its developer tools are there and, where they are not, `femkit
+env install web --with-dev-tools` — never counted against the machine being
+ready. `femkit env list` names the ones missing, with the same command.
+
+With them, the web page's tests run from the checkout, as
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md) says. A browser test skips where the tools are absent, naming the command that
+adds them, and where its browser cannot start — a cluster's login node lacks
+the libraries a desktop browser needs — naming that. The developer tools are
+for a workstation.
 
 ## What is not built yet
 

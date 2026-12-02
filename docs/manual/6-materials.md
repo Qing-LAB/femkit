@@ -9,7 +9,7 @@ A material is a folder holding `material.toml` — and any tables it uses —
 named after the folder. Each of its properties holds one or more
 **datasets**, each one source's values: a single value, a table, or a
 dispersion formula. Every dataset says where it comes from. Materials live in
-two places: in a project, for that project alone, and in your **material
+two places: in a project, for that project alone, and in your **global
 library**, shared by all your projects.
 
 ```mermaid
@@ -24,20 +24,20 @@ flowchart TD
 To follow along:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261125T182015.772490Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170810.600329Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
-  2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+  2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/state/femkit/operations/project-layers/20261128T040331.705766Z
+[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220409.350013Z
 [1/3] make the projects root ~/femkit-projects
-[2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+[2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -54,14 +54,15 @@ $ femkit project new layers --from layered_capacitor --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project layers
 ```
 
 ## Your library
 
-Your first `project new` made the library, `materials/` in your projects
-root, and copied into it the materials femkit ships — today one, `vacuum`.
+`project demos`, or your first `project new`, made the library,
+`materials/` in your projects root, and copied into it the materials femkit
+ships — today one, `vacuum`.
 From then on they are yours, like any file you wrote:
 
 ```console
@@ -69,26 +70,26 @@ $ ls ~/femkit-projects/materials
 vacuum
 $ cat ~/femkit-projects/materials/vacuum/material.toml
 # Vacuum, one of femkit's shipped materials (manual: 6 · Materials): its relative permittivity
-# is exactly 1, by the definition of vacuum. `project new` copies it into a new projects root's
-# global library, where it is yours; a component names it `GLOBAL/vacuum`, or `vacuum` where the
-# project holds no material of that name.
+# is exactly 1, by the definition of vacuum. `project demos` or a first `project new` copies it
+# into a new projects root's global library, where it is yours; a component names it
+# `GLOBAL/vacuum`, or `vacuum` where the project holds no material of that name.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the name shown to a person; nothing refers to the material by it, since its folder's name is its name
+# the name shown for it; other files name it by its folder's name
 display = "Vacuum"
 
 # its chemical formula, as `Au` or `SiO2`
 # formula = "Au"
 
-# other names it goes by, for a person; nothing refers to the material by them
+# other names it goes by, for you to read
 aliases = ["free space"]
 
-# each property, by its name in femkit's list of material properties, holding its datasets, each named by its source (manual: 6 · Materials)
+# each property, by name, holding its datasets, each named after its source
 [properties]
 
 # the material's relative permittivity, in 1
@@ -100,19 +101,19 @@ aliases = ["free space"]
 value = 1
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "real"
-# where the data comes from: a citation a reader can check, with its DOI where there is one
+# where the data comes from: a citation, with its DOI where it has one
 source = "the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1"
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = "all"
 
-# anything kept beside the material; read by no step
+# anything you keep with the material; femkit ignores it
 # [notes]
 ```
 
 - `display`: the name shown to you. Nothing refers to a material by it: its
   name is its folder's, here `vacuum`. A material may sit in folders of your
   own: `materials/metals/gold/` is the material `metals/gold`.
-- `formula`, `aliases`: for you, and for a search of the library.
+- `formula`, `aliases`: for you to read.
 - `[properties]`: each property, by its name in femkit's list — today
   `relative_permittivity`, and its other form, `refractive_index` (below) —
   holding its datasets, each named after its source: here `definition`.
@@ -143,39 +144,39 @@ $ cat ~/femkit-projects/layers/materials/dielectric_2/material.toml
 # The layered capacitor's second material (manual: 6 · Materials), filling the layer beyond the
 # interface: relative permittivity 4, the benchmark's choice.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the name shown to a person; nothing refers to the material by it, since its folder's name is its name
+# the name shown for it; other files name it by its folder's name
 display = "Dielectric 2"
 
 # its chemical formula, as `Au` or `SiO2`
 # formula = "SiO2"
 
-# other names it goes by, for a person; nothing refers to the material by them
+# other names it goes by, for you to read
 # aliases = ["second layer"]
 
-# each property, by its name in femkit's list of material properties, holding its datasets, each named by its source (manual: 6 · Materials)
+# each property, by name, holding its datasets, each named after its source
 [properties]
 
 # the material's relative permittivity, in 1
 [properties.relative_permittivity]
 
-# the dataset named `constant`
-[properties.relative_permittivity.constant]
+# the dataset named `demo_value`
+[properties.relative_permittivity.demo_value]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "real"
-# where the data comes from: a citation a reader can check, with its DOI where there is one
+# where the data comes from: a citation, with its DOI where it has one
 source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = "all"
 
-# anything kept beside the material; read by no step
+# anything you keep with the material; femkit ignores it
 # [notes]
 ```
 
@@ -224,11 +225,11 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x the table ellipsometry.csv states no SHA-256; no case can rest on it until it does
+  x the table ellipsometry.csv has no `sha256`, so no case can use it yet
       materials/film/material.toml, line 4: properties.refractive_index.ellipsometry.sha256
       right: "9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 A table must state its file's **SHA-256** — the 64-character fingerprint
@@ -300,9 +301,9 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 Every parameter of `drude_lorentz` is positive — a source written in the
@@ -331,10 +332,10 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x `gamma0` is {value = -0.053, unit = "eV"}, below zero; its model needs it not negative, so that no term gives energy rather than absorb it (material-data.md § 6.2)
+  x `gamma0` is {value = -0.053, unit = "eV"}, below zero; its model needs it not negative, so no term gives energy instead of absorbing it
       materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gamma0
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/materials/gold_drude/material.toml -->
@@ -373,7 +374,7 @@ second layer with the film:
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
  [assign.high]
- # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+ # the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 -material = "dielectric_2"
 +material = "film"
 ```
@@ -393,12 +394,12 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x the dataset `ellipsometry` of `film` is held as the refractive index, a form of the relative permittivity the study `potential_distribution` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
-  x the study `potential_distribution` solves its step `potential` as a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: a `value` of the relative permittivity at zero frequency, its range `all`, would hold there; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
+  x the dataset `ellipsometry` of `film` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
+      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+  x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
+      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 Two errors, at the same key. The film's data is a refractive index, which no
@@ -447,14 +448,14 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x the dataset `handbook` of `glass` is held as the refractive index, a form of the relative permittivity the study `potential_distribution` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
+  x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
+      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
-  x the dataset `handbook` of `glass` is held as the refractive index, a form of the relative permittivity the study `potential_distribution` reads, and no case converts one yet: a dataset held as the relative permittivity itself would do
-      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
-[study prep] refused: the parts `study:potential_distribution` uses have findings to resolve
+  x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
+      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+[study prep] refused: the parts `study:potential_distribution` uses have errors to fix
 next -- instead:
     femkit project check --project layers
 ```
@@ -503,18 +504,18 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x the relative_permittivity of `dielectric_2` holds several datasets; name the one used, as there is no default
-      components/slab/component.toml, line 68: assign.high.datasets.relative_permittivity
-      one of: "constant", "measured"
+  x the relative_permittivity of `dielectric_2` has several datasets: name the one to use
+      components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
+      one of: "demo_value", "measured"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
  material = "dielectric_2"
- # for each property whose material holds several datasets, the one used, by its name
--# datasets = { relative_permittivity = "constant" }
+ # the dataset to use, by name, for each property that has several
+-# datasets = { relative_permittivity = "demo_value" }
 +datasets = { relative_permittivity = "measured" }
 ```
 
@@ -535,9 +536,9 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 ## Your library's materials — `GLOBAL/`
@@ -550,7 +551,7 @@ with the library's vacuum, the prefix mistyped:
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
  [assign.low]
- # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+ # the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 -material = "dielectric_1"
 +material = "Global/vacuum"
 ```
@@ -571,11 +572,11 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x `Global/vacuum` is no material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; it most likely means `GLOBAL/vacuum`
-      components/slab/component.toml, line 64: assign.low.material
+  x `Global/vacuum` is not a material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; did you mean `GLOBAL/vacuum`?
+      components/slab/component.toml, line 63: assign.low.material
       right: "GLOBAL/vacuum"
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -602,9 +603,9 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml     complete
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+      studies/potential_distribution.toml, line 15: component
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
 The library's material is listed with its file's whole path, since it lies
@@ -614,33 +615,33 @@ dataset and source it used:
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
-  1. write cases/potential_distribution/07c652967663…/case.json: the one case
-[study prep] 1 step; logs in ~/.local/state/femkit/operations/project-layers/20261130T004711.938705Z
-[1/1] write cases/potential_distribution/07c652967663…/case.json: the one case
+  1. write cases/potential_distribution/493b6f507804…/case.json: no axis
+[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170829.220995Z
+[1/1] write cases/potential_distribution/493b6f507804…/case.json: no axis
 [study prep] potential_distribution: 1 case written, 0 kept
-  case                                                              point         written
-  07c652967663b1842fdf4ccb0ca9439bfcbd3c6445ee06f2b1e182dd2d0aa6b7  the one case  now
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  case                                                              point    written
+  493b6f5078040f2ad87fcf174ddc320ca1920128ec486c719bf5df6eabf69167  no axis  now
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project layers
 [case list] layers: 1 case written
 potential_distribution: 1 case written; makes 1 case
-  case          point          made now
-  07c652967663  the one point  yes
+  case          point    made now
+  493b6f507804  no axis  yes
   case          body  material      found now      property               dataset     source                                                                                                                               changed since
-  07c652967663  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026
-  07c652967663  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+  493b6f507804  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026
+  493b6f507804  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
-This study has no axis, so it makes one case, at `the one point`. The
-`material` column is the material's own name; `found now` is where it is
-found today — the project's own, or your library's, `GLOBAL/…`. A case holds
-the material's data, never where it was found, so the library's vacuum
-written without its prefix — this project has no `vacuum` of its own — is
-the same case:
+This study has no axis, so it makes one case, its point shown as
+`no axis`. The `material` column is the material's own name; `found now`
+is where it is found today — the project's own, or your library's,
+`GLOBAL/…`. A case holds the material's data, never where it was found,
+so the library's vacuum written without its prefix — this project has no
+`vacuum` of its own — is the same case:
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
@@ -651,9 +652,9 @@ the same case:
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] potential_distribution: 0 cases written, 1 kept
-  case                                                              point         written
-  07c652967663b1842fdf4ccb0ca9439bfcbd3c6445ee06f2b1e182dd2d0aa6b7  the one case  before
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  case                                                              point    written
+  493b6f5078040f2ad87fcf174ddc320ca1920128ec486c719bf5df6eabf69167  no axis  before
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -686,23 +687,23 @@ the study makes a new case; the old one is kept and marked:
 $ femkit case list --project layers
 [case list] layers: 1 case written
 potential_distribution: 1 case written; makes 1 case
-  case          point          made now
-  07c652967663  the one point  no
-1 case of potential_distribution no longer made holds material data that has changed since; `study prep` writes new ones, and keeps these
+  case          point    made now
+  493b6f507804  no axis  no
+1 case of potential_distribution no longer made holds material data that changed since; `study prep` writes new cases and keeps these
   case          body  material      found now      property               dataset     source                                                                                                                               changed since
-  07c652967663  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026                                                                                      value 4.12 → 4.15
-  07c652967663  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
-next -- what the parts' states allow:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, each stage the engine composes, and the jobs that run them
+  493b6f507804  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026                                                                                      value 4.12 → 4.15
+  493b6f507804  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+next -- prep a study:
+    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
-  1. write cases/potential_distribution/6bf7276597dd…/case.json: the one case — in place of 07c652967663…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
-[study prep] 1 step; logs in ~/.local/state/femkit/operations/project-layers/20261130T004718.621826Z
-[1/1] write cases/potential_distribution/6bf7276597dd…/case.json: the one case — in place of 07c652967663…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
+  1. write cases/potential_distribution/0de14989876f…/case.json: no axis — in place of 493b6f507804…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
+[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170836.434740Z
+[1/1] write cases/potential_distribution/0de14989876f…/case.json: no axis — in place of 493b6f507804…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
 [study prep] potential_distribution: 1 case written, 0 kept
-  case                                                              point         written
-  6bf7276597dd2a58df28fb054a4219468dbc25b0cf51259017150a0f07a42ccc  the one case  now
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  case                                                              point    written
+  0de14989876fdeab225f014aa2be26344780aec80a6c78a5a4ec03e8b978a5ca  no axis  now
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -726,7 +727,8 @@ femkit material import refractiveindex_info FILE --as NAME --into project --proj
 
 `refractiveindex_info` names where the file comes from: it is the one
 source femkit reads today. `--into library` puts the new material in your
-library, which your first project made (chapter 2); `--into project` in one
+library, which `project demos` or your first project made (chapter 2);
+`--into project` in one
 project's `materials/`. The new material holds the file's one dataset, named
 after the file, with its source, its convention, its range and its
 conditions, and each key under its help, as a template's. From then on it is
@@ -772,7 +774,7 @@ Every option is needed; one left out is named as you would type it:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --into library --yes
-[material import] refused: --as NAME is missing: the new material's name: its path in the library or the project's materials
+[material import] refused: --as NAME is missing: the new material's name: its path in the library or the project's `materials/`
 next -- instead:
     femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as NAME --into library
 ```
@@ -783,30 +785,30 @@ Into your library, for every project:
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --into library --yes
 [material import] plan: 1 step
   1. write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
-[material import] 1 step; logs in ~/.local/state/femkit/operations/library-materials/20261127T000334.018317Z
+[material import] 1 step; logs in ~/.local/share/femkit/state/operations/library-materials/20261130T170838.712844Z
 [1/1] write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
 [material import] made the material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: its relative_permittivity, the dataset malitson
   files
   material.toml
 $ cat ~/femkit-projects/materials/fused_silica/material.toml
-# Written by `material import` from refractiveindex_info's file Malitson.yml; yours from now on, as a file you wrote is (manual: 6 · Materials).
+# Written by `material import` from refractiveindex_info's file Malitson.yml; yours to edit from now on (manual: 6 · Materials).
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the name shown to a person; nothing refers to the material by it, since its folder's name is its name
+# the name shown for it; other files name it by its folder's name
 display = "fused_silica"
 
 # its chemical formula, as `Au` or `SiO2`
 # formula = ""
 
-# other names it goes by, for a person; nothing refers to the material by them
+# other names it goes by, for you to read
 # aliases = []
 
-# each property, by its name in femkit's list of material properties, holding its datasets, each named by its source (manual: 6 · Materials)
+# each property, by name, holding its datasets, each named after its source
 [properties]
 
 # the material's relative permittivity, in 1
@@ -814,20 +816,20 @@ display = "fused_silica"
 
 # the dataset named `malitson`
 [properties.relative_permittivity.malitson]
-# the dispersion model, by its name in femkit's list of models (manual: 6 · Materials)
+# the dispersion model, by name
 model = "sellmeier"
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "real"
-# where the data comes from: a citation a reader can check, with its DOI where there is one
+# where the data comes from: a citation, with its DOI where it has one
 source = "1) I. H. Malitson. Interspecimen comparison of the refractive index of fused silica. J. Opt. Soc. Am. 55, 1205-1208 (1965), doi:10.1364/JOSA.55.001205 2) C. Z. Tan. Determination of refractive index of silica glass for infrared wavelengths by IR spectroscopy. J. Non-Cryst. Solids 223, 158-163 (1998), doi:10.1016/S0022-3093(97)00438-9 Sellmeier formula is reported in Ref. 1 for the 0.21–3.71 μm wavelength range. Ref. 2 verifies the validity of the formula up to 6.7 μm."
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = {value = [0.21, 6.7], unit = "um"}
 # the temperature its data holds at, where it matters
 temperature = {value = 293, unit = "K"}
-# the uncertainty its source gives, as the source gives it
+# the uncertainty, as its source gives it
 # uncertainty = "…"
 
-# its parameters, each by its name in its model's declaration: a quantity in a dimension it declares, or, for a list of terms the model sums, a list of tables of them
+# its parameters, by name: each a quantity, or, for a sum of terms, a list of tables
 [properties.relative_permittivity.malitson.parameters]
 # A, the permittivity beyond 1 that the terms leave, in 1
 A = 0
@@ -853,7 +855,7 @@ B = 0.8974794
 # C, the pole: a length squared, or the resonance wavelength whose square it is, in um^2 or um
 C = {value = 9.896161, unit = "um"}
 
-# anything kept beside the material; read by no step
+# anything you keep with the material; femkit ignores it
 [notes]
 malitson = "Fused silica, 20 °C"
 ```
@@ -947,7 +949,7 @@ Into the project's own materials this time:
 $ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --into project --project layers --yes
 [material import] plan: 1 step
   1. write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
-[material import] 1 step; logs in ~/.local/state/femkit/operations/project-layers/20261127T012416.096076Z
+[material import] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170839.927618Z
 [1/1] write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
 [material import] made the material gold in ~/femkit-projects/layers/materials/gold: its refractive_index, the dataset johnson
   files
@@ -964,24 +966,24 @@ The table became `johnson.csv` beside the material, its SHA-256 written in:
 
 ```console
 $ cat ~/femkit-projects/layers/materials/gold/material.toml
-# Written by `material import` from refractiveindex_info's file Johnson.yml; yours from now on, as a file you wrote is (manual: 6 · Materials).
+# Written by `material import` from refractiveindex_info's file Johnson.yml; yours to edit from now on (manual: 6 · Materials).
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 6 · Materials)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the name shown to a person; nothing refers to the material by it, since its folder's name is its name
+# the name shown for it; other files name it by its folder's name
 display = "gold"
 
 # its chemical formula, as `Au` or `SiO2`
 # formula = ""
 
-# other names it goes by, for a person; nothing refers to the material by them
+# other names it goes by, for you to read
 # aliases = []
 
-# each property, by its name in femkit's list of material properties, holding its datasets, each named by its source (manual: 6 · Materials)
+# each property, by name, holding its datasets, each named after its source
 [properties]
 
 # the complex refractive index, in 1
@@ -989,32 +991,32 @@ display = "gold"
 
 # the dataset named `johnson`
 [properties.refractive_index.johnson]
-# the file holding it, by its path from the material's folder: comma-separated, a first row naming its columns, then one row per point, the variable increasing
+# its CSV file, by path in the material's folder: a header row, then a row per point, the variable increasing
 table = "johnson.csv"
-# its file's SHA-256, so a table changed under its material is seen
+# its file's SHA-256, so a changed table is noticed
 sha256 = "d4687f44d70e49930fb10cc3c864ee64d0a9b80f9ea71fb4b1eb13382c9eaf91"
-# how it is read between two rows: one of `linear` (manual: 6 · Materials)
+# how it is read between two rows: one of `linear`
 interpolation = "linear"
 # the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
 convention = "exp(-iwt)"
-# where the data comes from: a citation a reader can check, with its DOI where there is one
+# where the data comes from: a citation, with its DOI where it has one
 source = "P. B. Johnson and R. W. Christy. Optical constants of the noble metals. Phys. Rev. B 6, 4370-4379 (1972), doi:10.1103/PhysRevB.6.4370"
 # where the data holds: `all`, or `{value = [from, to], unit = "…"}` in its variable
 range = {value = [0.1879, 1.9370], unit = "um"}
 
 # the temperature its data holds at, where it matters
 # temperature = {value = "…", unit = "K"}
-# the uncertainty its source gives, as the source gives it
+# the uncertainty, as its source gives it
 # uncertainty = "…"
 
-# the variable its first column is written in, and that column's unit
+# the first column's variable and unit
 [properties.refractive_index.johnson.variable]
-# the variable, by its name in femkit's list of variables
+# the variable, by name, such as `wavelength`
 name = "wavelength"
-# the unit its column is written in, of the variable's dimension
+# the unit of its column
 unit = "um"
 
-# anything kept beside the material; read by no step
+# anything you keep with the material; femkit ignores it
 [notes]
 johnson = "Room temperature"
 ```
@@ -1025,7 +1027,7 @@ the material you have instead:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --into project --project layers --yes
-[material import] refused: ~/femkit-projects/layers/materials/gold is there already: a new material is never made over it. Import it under another name, as gold_2; to add its dataset to a material you have, copy the dataset's lines and its table from the new material into yours, and project check checks them
+[material import] refused: ~/femkit-projects/layers/materials/gold already exists; choose another name (`gold_2` is free); to add the dataset to the material there, copy its lines and table into it
 next -- instead:
     femkit material import refractiveindex_info /home/you/Downloads/Johnson.yml --as NAME --into project --project layers   # the import under another name; NAME e.g. gold_2
 ```
@@ -1041,7 +1043,7 @@ refuses them, as above:
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
 ```diff
  [assign.low]
- # the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+ # the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 -material = "vacuum"
 +material = "GLOBAL/fused_silica"
 ```
@@ -1064,10 +1066,10 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml                     unchecked  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml             complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml           complete
-  x the study `potential_distribution` solves its step `potential` as a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: a `value` of the relative permittivity at zero frequency, its range `all`, would hold there; no step femkit has yet supplies the wavelength
-      components/slab/component.toml, line 62: assign.low.datasets.relative_permittivity
+  x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
+      components/slab/component.toml, line 61: assign.low.datasets.relative_permittivity
   - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 16: component
+      studies/potential_distribution.toml, line 15: component
 ```
 
 Taking optical data at a wavelength — a frequency-domain study — is not

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from femkit.core import view
+from femkit.core.operations import Context
 from femkit.core.view import Action
 from femkit.definitions.requests import SCHEMA_CHECK
 from femkit.projects import layout as layouts
@@ -23,7 +24,8 @@ class Load:
 
     what: str                     # what a person calls it: "the page's declaration"
     code: str                     # the refusal's code when it does not load
-    load: Callable[[], Any]       # loads it; a `DefinitionError`, naming the file, when it does not
+    load: Callable[[Context], Any]   # loads it under the context's definitions (definitions.md § 2.2); a
+                                     # `DefinitionError`, naming the file, when it does not
     next: tuple[Action, ...]      # what a person may do instead
 
 
@@ -39,6 +41,6 @@ def register(load: Load) -> None:
 def registered() -> tuple[Load, ...]:
     """Every file loaded before the server starts, in order: the project layout first, as the
     page's declaration names its kinds."""
-    layout = Load(what="the project layout", code="layout-does-not-load", load=layouts.load,
-                  next=(view.command(SCHEMA_CHECK),))
+    layout = Load(what="the project layout", code="layout-does-not-load",
+                  load=lambda ctx: layouts.load(ctx.definitions), next=(view.command(SCHEMA_CHECK),))
     return (layout, *_LOADS.values())

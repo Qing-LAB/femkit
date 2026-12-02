@@ -2,7 +2,7 @@
   "$defs": {
     "Action": {
       "additionalProperties": false,
-      "description": "Something a person may do: an operation with its request, or a shell line that is no\noperation \u2014 a shell's activation, a scheduler's interactive command \u2014 on this machine, or on\nanother, `on`, where a surface writes it as a line for that machine and never runs it. Its\nline and its effect are its operation's, computed from its call and serialized with it (web.md\n\u00a7 7.2), never stored beside it: an action read back from a file femkit keeps computes them\nagain, from the verbs femkit has then.",
+      "description": "Something a person may do: an operation with its request, or a shell line that is no\noperation \u2014 a shell's activation, a scheduler's interactive command \u2014 on this machine, or on\nanother, `on`, where a surface writes it as a line for that machine and never runs it. Its\nline and its effect are its operation's, computed from its call and serialized with it (web.md\n\u00a7 7.2), never stored beside it: each is computed from the verb femkit's start handed under its\noperation's name (`verb`), an action read back from a file femkit keeps as one just made.",
       "properties": {
         "call": {
           "anyOf": [
@@ -14,10 +14,10 @@
             }
           ],
           "default": null,
-          "description": "the operation it runs; none for a shell line"
+          "description": "the command it runs; none for a shell line"
         },
         "command": {
-          "description": "the line the command line writes for it: a value still to fill as what it asks for, never its example",
+          "description": "the line to type, a value still to fill written as what it asks for",
           "doc": "web.md \u00a7 7.2",
           "readOnly": true,
           "type": "string"
@@ -36,7 +36,7 @@
               "type": "null"
             }
           ],
-          "description": "what its operation does, as its verb declares it: it reads, changes or removes; none for a shell line",
+          "description": "whether its command reads, changes or removes; none for a shell line",
           "doc": "api.md \u00a7 2",
           "readOnly": true
         },
@@ -60,7 +60,7 @@
           "description": "what it does"
         },
         "label": {
-          "description": "what a person reads on it",
+          "description": "what it says",
           "type": "string"
         },
         "note": {
@@ -73,7 +73,7 @@
             }
           ],
           "default": null,
-          "description": "a remark a command line writes after it"
+          "description": "a remark the command line writes after it"
         },
         "on": {
           "anyOf": [
@@ -85,7 +85,7 @@
             }
           ],
           "default": null,
-          "description": "the machine it runs on, by its record's name, where that is not the one the page or the command line runs on: a line for that machine, its request's path fields from the project's folder, never run here; none: this machine",
+          "description": "the machine to type it on, by its record's name, its paths from the project's folder; none: this machine",
           "doc": "web.md \u00a7 7.2"
         },
         "shell": {
@@ -98,7 +98,7 @@
             }
           ],
           "default": null,
-          "description": "the line a person types, for what is no operation"
+          "description": "the shell line to type, for what is no femkit command"
         }
       },
       "required": [
@@ -159,7 +159,7 @@
           "items": {
             "enum": [
               "documents",
-              "theme",
+              "scheme",
               "close",
               "cancel",
               "continue",
@@ -220,8 +220,12 @@
     },
     "Addresses": {
       "additionalProperties": false,
-      "description": "Where the server serves the page (web.md \u00a7 1): its bundle's files, and the document viewer.",
+      "description": "Where the server serves the page and its API (web.md \u00a7\u00a7 1, 8.1): its bundle's files, the document\nviewer, and each route of the API under its path \u2014 the one home of the routes' grammar, which the\npage, the web adapter and its door read.",
       "properties": {
+        "api": {
+          "description": "the path every route of the API lies under, ending in `/`; each but the health route needs the token",
+          "type": "string"
+        },
         "bundle": {
           "description": "the path the bundle's files are served under, ending in `/`: the mark among them",
           "type": "string"
@@ -229,11 +233,20 @@
         "documents": {
           "description": "the path the document viewer opens at",
           "type": "string"
+        },
+        "routes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "each route of the API by its name, its path under `api`: `{name}` a part a request fills, `{name:path}` one that may hold a `/`",
+          "type": "object"
         }
       },
       "required": [
         "bundle",
-        "documents"
+        "documents",
+        "api",
+        "routes"
       ],
       "title": "Addresses",
       "type": "object"
@@ -262,13 +275,138 @@
       "title": "App",
       "type": "object"
     },
+    "ArchiveOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its one-time download address on the page; none on the command line",
+          "doc": "web.md \u00a7 1"
+        },
+        "files": {
+          "default": 0,
+          "description": "how many files go in",
+          "type": "integer"
+        },
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "left": {
+          "description": "what is left out, and why",
+          "items": {
+            "$ref": "#/$defs/LeftRow"
+          },
+          "type": "array"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the folder of this command's log"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its name, as a download names it"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan",
+          "description": "the plan that was applied"
+        },
+        "project": {
+          "description": "the project, by its name",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "rsync": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Action"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the rsync line that copies the same files without a zip, run on the machine they go to; better for a large project"
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its exact size, in bytes"
+        },
+        "status": {
+          "description": "whether every step finished; `planned` before anything runs",
+          "doc": "api.md \u00a7 2.3",
+          "enum": [
+            "done",
+            "failed",
+            "planned"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "plan",
+        "status",
+        "log",
+        "name",
+        "size",
+        "address",
+        "project",
+        "files",
+        "left",
+        "rsync",
+        "report"
+      ],
+      "title": "ArchiveOutcome",
+      "type": "object"
+    },
     "Ask": {
       "additionalProperties": false,
       "description": "A question a surface asks the person on a terminal before consent (api.md \u00a7 3.1).",
       "properties": {
         "context": {
           "default": [],
-          "description": "what the person should see beside it",
+          "description": "what is shown beside it",
           "items": {
             "type": "string"
           },
@@ -307,14 +445,14 @@
           "description": "doctor, run last"
         },
         "entry": {
-          "description": "the lines that enter femkit day to day here",
+          "description": "the lines that enter femkit's environment in a shell here",
           "items": {
             "$ref": "#/$defs/Action"
           },
           "type": "array"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -330,7 +468,15 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
+        },
+        "next": {
+          "description": "what to do next: set your projects root if unset, then place femkit's demos in it",
+          "doc": "envs.md \u00a7 6.2",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -338,19 +484,19 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "rows": {
-          "description": "each part, in order",
+          "description": "each item, in order",
           "items": {
             "$ref": "#/$defs/BootstrapRow"
           },
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -368,6 +514,7 @@
         "rows",
         "doctor",
         "entry",
+        "next",
         "report"
       ],
       "title": "BootstrapOutcome",
@@ -391,14 +538,14 @@
             }
           ],
           "default": null,
-          "description": "its operation directory"
+          "description": "the folder of its log"
         },
         "part": {
           "description": "config.toml, an environment, or this machine's record",
           "type": "string"
         },
         "status": {
-          "description": "how the part ended",
+          "description": "how it ended",
           "enum": [
             "done",
             "failed",
@@ -423,7 +570,7 @@
       "description": "A box drawn around nodes: a grouping folder, a case, the stages several cases share, or a\njob \u2014 a box, since \"group\" names a geometry's named group. Boxes of one kind never overlap.",
       "properties": {
         "address": {
-          "description": "what it is: a grouping folder by its path in the project, a case by its file's, the stages several cases share by the addresses of those cases' boxes, joined by `+`",
+          "description": "what it is: a folder by its path, a case by its file's, shared stages by their cases' boxes joined by `+`",
           "type": "string"
         },
         "kind": {
@@ -437,7 +584,7 @@
           "type": "string"
         },
         "label": {
-          "description": "what a person calls it",
+          "description": "what it is called",
           "type": "string"
         },
         "members": {
@@ -465,11 +612,61 @@
       "title": "Box",
       "type": "object"
     },
+    "Breadcrumb": {
+      "additionalProperties": false,
+      "description": "The way back to the projects list (web.md \u00a7 2.2; ADR 0031): `Projects > <project> > <workspace>`\nat the head of the workspace bar \u2014 its first step the projects list, from anywhere; its second the\nchoice of the context it names, shown only in a workspace that takes it, leading to the workspace\nit names; its third the workspace's title.",
+      "properties": {
+        "context": {
+          "description": "the context whose choice its second step shows \u2014 the project \u2014 and which its first step clears, back to the list of its choices",
+          "enum": [
+            "project",
+            "study",
+            "engine",
+            "target"
+          ],
+          "type": "string"
+        },
+        "first": {
+          "description": "what its first step says: the projects list",
+          "type": "string"
+        },
+        "help": {
+          "description": "what its first step does, in one sentence",
+          "type": "string"
+        },
+        "separator": {
+          "description": "what stands between two steps",
+          "type": "string"
+        },
+        "titles": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "what its last step says for a workspace, by its key, where not the workspace's title \u2014 the Project workspace's `Parts`, the person's mockup; none: every workspace's title",
+          "doc": "web.md \u00a7 2.2",
+          "type": "object"
+        },
+        "workspace": {
+          "description": "the workspace its first two steps lead to: the one whose landing lists the context's choices \u2014 the projects list",
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "help",
+        "separator",
+        "context",
+        "workspace",
+        "titles"
+      ],
+      "title": "Breadcrumb",
+      "type": "object"
+    },
     "BuildOutcome": {
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -485,7 +682,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -493,7 +690,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -503,7 +700,7 @@
           "type": "string"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -557,7 +754,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -578,7 +775,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "next": {
           "description": "to see how it ended: `job list`",
@@ -594,7 +791,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -606,7 +803,7 @@
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -617,7 +814,7 @@
         },
         "stopped": {
           "default": false,
-          "description": "whether it was going when the signal came",
+          "description": "whether it was running when it was stopped",
           "type": "boolean"
         }
       },
@@ -658,18 +855,64 @@
       "title": "Canvas",
       "type": "object"
     },
+    "CardTag": {
+      "additionalProperties": false,
+      "description": "A word a landing's card shows beside its name, from its row (web.md \u00a7 8.6): a demo, and its state.",
+      "properties": {
+        "key": {
+          "description": "each choice's row key holding the word; a row holding none shows no tag",
+          "type": "string"
+        },
+        "says": {
+          "description": "how the card says it, the row's word its one placeholder, `{value}`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "says"
+      ],
+      "title": "CardTag",
+      "type": "object"
+    },
+    "Carried": {
+      "additionalProperties": false,
+      "description": "What a wire may carry (web.md \u00a7 7.6): the colour it and the slots it plugs into are drawn in, and what\nthe legend calls it.",
+      "properties": {
+        "colour": {
+          "description": "the colour of the wire and of its slots: a colour of the theme",
+          "doc": "web.md \u00a7 10.1",
+          "type": "string"
+        },
+        "says": {
+          "description": "what the legend calls what it carries",
+          "type": "string"
+        }
+      },
+      "required": [
+        "colour",
+        "says"
+      ],
+      "title": "Carried",
+      "type": "object"
+    },
     "CaseList": {
       "additionalProperties": false,
       "properties": {
+        "heading": {
+          "default": "",
+          "description": "the heading its next steps stand under",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what the studies' states allow, each step once: the prep of each study whose cases it can make \u2014 none while an error stands, the first error being the next step",
+          "description": "the next steps: prep each study that can be prepped; none while an error stands",
           "doc": "projects.md \u00a7 8",
           "items": {
             "$ref": "#/$defs/Action"
@@ -677,12 +920,12 @@
           "type": "array"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -699,6 +942,7 @@
         "project",
         "studies",
         "next",
+        "heading",
         "report"
       ],
       "title": "CaseList",
@@ -709,7 +953,7 @@
       "description": "One property of one body's material in a case, where its material is found now, and how\nits data differs from what the material holds now (materials.md \u00a7\u00a7 4, 6).",
       "properties": {
         "changed": {
-          "description": "for a case its study no longer makes, each way the dataset's data differs from what its material holds now; none where it holds the same",
+          "description": "for a case no longer made, how its data differs from the material's now",
           "doc": "materials.md \u00a7 6",
           "items": {
             "$ref": "#/$defs/DataChange"
@@ -730,14 +974,14 @@
             }
           ],
           "default": null,
-          "description": "where that name finds it now, by the name that names it exactly: the project's own as it is, the global library's as `GLOBAL/<name>`; none where neither holds it"
+          "description": "where the material is now: its name, `GLOBAL/<name>` for your global library's; none if it is gone"
         },
         "group": {
-          "description": "the body group it fills",
+          "description": "the body it fills",
           "type": "string"
         },
         "material": {
-          "description": "the material, by its name in its library",
+          "description": "the material, by name",
           "type": "string"
         },
         "property": {
@@ -783,7 +1027,7 @@
           "type": "boolean"
         },
         "materials": {
-          "description": "each body's material, with the dataset and source of each property, as the case holds them, where its material is found now, and, for a case its study no longer makes, how that data differs from what the material holds now",
+          "description": "each body's material, with each property's dataset and source, and where the material is now",
           "doc": "materials.md \u00a7 6",
           "items": {
             "$ref": "#/$defs/CaseMaterial"
@@ -794,7 +1038,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "its axis values, as its study writes them \u2014 for a case the study no longer makes, as its file holds them, exactly, in its study's display units, else in canonical units",
+          "description": "its axis values, as the study writes them; for a case no longer made, in display units or SI",
           "type": "object"
         },
         "stages": {
@@ -836,15 +1080,20 @@
           "description": "the case, by its ID",
           "type": "string"
         },
+        "heading": {
+          "default": "",
+          "description": "the heading its next steps stand under",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what its stages' states allow, each step once",
+          "description": "the next steps its stages allow",
           "doc": "workflow.md \u00a7 6",
           "items": {
             "$ref": "#/$defs/Action"
@@ -857,12 +1106,12 @@
           "type": "string"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -874,14 +1123,14 @@
           "type": "array"
         },
         "stages": {
-          "description": "each stage of the case, every engine's apart",
+          "description": "each stage of the case, in each engine",
           "items": {
             "$ref": "#/$defs/ShownStage"
           },
           "type": "array"
         },
         "study": {
-          "description": "the study the case is of",
+          "description": "the case's study",
           "type": "string"
         }
       },
@@ -894,6 +1143,7 @@
         "stages",
         "runs",
         "next",
+        "heading",
         "report"
       ],
       "title": "CaseShow",
@@ -905,18 +1155,18 @@
       "properties": {
         "converged": {
           "default": "",
-          "description": "for a solve, whether its newest run's solver converged, as its run-status record says",
+          "description": "for a solve, whether its newest run converged",
           "doc": "models.md \u00a7 9.1",
           "type": "string"
         },
         "read": {
           "default": "",
-          "description": "the run its newest run read of each stage it takes from, in words",
+          "description": "which run of each earlier stage its newest run read",
           "doc": "jobs.md \u00a7 5.1",
           "type": "string"
         },
         "shows": {
-          "description": "its block's one plain word",
+          "description": "the word its card shows",
           "doc": "web.md \u00a7 7.6",
           "enum": [
             "up to date",
@@ -929,7 +1179,7 @@
           "type": "string"
         },
         "stage": {
-          "description": "the stage, by its address",
+          "description": "the stage",
           "doc": "workflow.md \u00a7 4",
           "type": "string"
         },
@@ -939,7 +1189,7 @@
           "type": "string"
         },
         "target": {
-          "description": "the machine it was made for, by its record's identity of the host",
+          "description": "the machine it was made for",
           "doc": "workflow.md \u00a7 4",
           "type": "string"
         }
@@ -957,7 +1207,7 @@
     },
     "Category": {
       "additionalProperties": false,
-      "description": "How the cards of one group are told apart at a glance (web.md \u00a7 7.6): a part's section, a stage's\nkind \u2014 its colour, its shape and its icon, the legend showing each.",
+      "description": "How the cards of one section are told apart at a glance (web.md \u00a7 7.6): its colour and its shape,\nwhich the stages made from it wear too, and its own icon, beside it in the legend and the banner's\ncounts \u2014 a card shows its kind's icon (`kinds`).",
       "properties": {
         "colour": {
           "description": "the colour its cards wear on their titles and edges: a colour of the theme",
@@ -965,7 +1215,7 @@
           "type": "string"
         },
         "icon": {
-          "description": "the icon its cards show, by the icon set's name",
+          "description": "its own icon, beside it in the legend and the banner's counts, by the icon set's name",
           "type": "string"
         },
         "shape": {
@@ -987,6 +1237,52 @@
         "icon"
       ],
       "title": "Category",
+      "type": "object"
+    },
+    "Chapter": {
+      "additionalProperties": false,
+      "description": "A chapter of the user manual, as a help names it, and the section in it where the help names\none (core.md \u00a7 2; docs/README.md \u00a7 3.1, M5).",
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the anchor of the section the viewer opens at; none for the chapter's top"
+        },
+        "document": {
+          "description": "its file, by its path from the repository's root, `docs/manual/4-check-it.md`: what the document viewer opens",
+          "type": "string"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "that section's heading, as written: its code spans said as code"
+        },
+        "title": {
+          "description": "its title, its first heading, `4 \u00b7 Check it`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "title",
+        "at",
+        "section"
+      ],
+      "title": "Chapter",
       "type": "object"
     },
     "CheckOutcome": {
@@ -1040,15 +1336,20 @@
     "CheckResult": {
       "additionalProperties": false,
       "properties": {
+        "heading": {
+          "default": "",
+          "description": "the heading its next steps stand under",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what its parts' states allow, each step once, in the reading order: the prep of each study whose cases it can make \u2014 none while an error stands, the first error being the next step",
+          "description": "the next steps: prep each study that can be prepped; none while an error stands",
           "doc": "models.md \u00a7 11.2",
           "items": {
             "$ref": "#/$defs/Action"
@@ -1056,7 +1357,7 @@
           "type": "array"
         },
         "parts": {
-          "description": "each part, with its state, in the reading order: by section, then what a part rests on before it",
+          "description": "each part with its state, by section",
           "doc": "projects.md \u00a7 4",
           "items": {
             "$ref": "#/$defs/PartRow"
@@ -1064,12 +1365,12 @@
           "type": "array"
         },
         "project": {
-          "description": "the project checked, by its path from the projects root",
+          "description": "the project checked, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         }
@@ -1079,6 +1380,7 @@
         "project",
         "parts",
         "next",
+        "heading",
         "report"
       ],
       "title": "CheckResult",
@@ -1088,7 +1390,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -1104,7 +1406,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "name": {
           "default": "",
@@ -1117,12 +1419,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -1177,7 +1479,7 @@
             }
           ],
           "default": null,
-          "description": "what it holds: its field's description, and where it is defined"
+          "description": "what it holds: its field's description"
         },
         "key": {
           "description": "the rows' key it shows: its field's name",
@@ -1267,6 +1569,19 @@
           "default": null,
           "description": "each row's key a person reads; none: the value"
         },
+        "opens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "each row's key holding whether choosing it opens anything \u2014 a project whose folder is there; a row that does not is offered by no chooser, and its card offers its actions alone \u2014 a demo not placed yet; none: every row opens",
+          "doc": "web.md \u00a7 8.6"
+        },
         "rows": {
           "description": "the field holding the choices: of its operation's result, or, `within` another context, of the row chosen there",
           "type": "string"
@@ -1326,6 +1641,7 @@
         "value_key",
         "label_key",
         "depends",
+        "opens",
         "empty"
       ],
       "title": "ContextPart",
@@ -1351,12 +1667,13 @@
           "ask": "How does a shell here enter an environment, after those lines?",
           "cli": "--activation",
           "default": null,
-          "description": "how a shell on this machine enters an environment after the preamble \u2014 by the activate script on PATH, which a cluster's module puts there, or by the manager's shell function, its own hook evaluated first",
+          "description": "how a shell here enters an environment, after the preamble's lines",
           "doc": "config.md \u00a7 3.1",
           "examples": [
             "source activate"
           ],
-          "unset": "`job probe --write` is refused, naming this key"
+          "manual": "1-install.md#your-settings--config",
+          "unset": "`job probe --write` is refused"
         },
         "preamble": {
           "anyOf": [
@@ -1373,7 +1690,7 @@
           "ask": "Which shell lines must a job here run before it enters an environment? If none, give --no-preamble instead",
           "beside": "loaded-modules",
           "default": null,
-          "description": "the shell lines a run script runs on this machine before it enters an environment \u2014 a batch job starts a fresh shell, so a `module load` that puts the manager on PATH belongs here; [] states that none are needed",
+          "description": "the shell lines a job runs here first, if any, such as a `module load`",
           "doc": "config.md \u00a7 3.1",
           "empty": {
             "field": "no_preamble",
@@ -1384,7 +1701,8 @@
               "module load mamba"
             ]
           ],
-          "unset": "`job probe --write` is refused, naming this key"
+          "manual": "1-install.md#your-settings--config",
+          "unset": "`job probe --write` is refused"
         }
       },
       "required": [
@@ -1413,7 +1731,7 @@
             }
           ],
           "default": null,
-          "description": "how a multi-rank process starts, e.g. [\"mpirun\", \"-np\", \"{ranks}\"]; must pass {ranks}",
+          "description": "how a program starts on several processes; must hold {ranks}",
           "examples": [
             [
               "mpirun",
@@ -1421,8 +1739,9 @@
               "{ranks}"
             ]
           ],
+          "manual": "1-install.md#your-settings--config",
           "propose": "scheduler-launcher",
-          "unset": "a multi-rank check or job, and installing an environment with MPI, are refused, naming this key"
+          "unset": "checks and jobs on several processes, and installs with MPI, are refused"
         }
       },
       "required": [
@@ -1456,6 +1775,30 @@
       "title": "DataChange",
       "type": "object"
     },
+    "DefaultRow": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "a file femkit writes for you to copy; femkit never reads it",
+          "type": "string"
+        },
+        "status": {
+          "description": "what config init did with it: created if absent, kept if current, rewritten if it differed",
+          "enum": [
+            "created",
+            "kept",
+            "rewritten"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "status"
+      ],
+      "title": "DefaultRow",
+      "type": "object"
+    },
     "DefectAnswer": {
       "additionalProperties": false,
       "description": "An error femkit did not expect: its kind and the operation's log, never a stack trace.",
@@ -1474,11 +1817,11 @@
             }
           ],
           "default": null,
-          "description": "the operation's log, where one was written"
+          "description": "the command's log, where one was written"
         },
         "message": {
           "default": "an error femkit did not expect: a defect, or a system it needs that is unavailable",
-          "description": "what a person reads",
+          "description": "what is said",
           "type": "string"
         }
       },
@@ -1490,92 +1833,74 @@
       "title": "DefectAnswer",
       "type": "object"
     },
-    "DirectoryRow": {
+    "DemoRow": {
       "additionalProperties": false,
       "properties": {
-        "entries": {
-          "description": "every file under the config directory; the top-level entries of the others",
+        "aside": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "for a demo replaced, where its old files go: its replaced/ folder; once moved, the moment's folder in it"
+        },
+        "does": {
+          "description": "what this does to it, in words: placed, replaced, or left as it is",
+          "type": "string"
+        },
+        "moved": {
+          "description": "for a replaced demo, each file and folder moved aside",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "name": {
-          "description": "which of femkit's directories",
-          "enum": [
-            "config",
-            "data",
-            "cache",
-            "state",
-            "runtime",
-            "bin"
-          ],
+          "description": "the demo, by name",
           "type": "string"
         },
-        "path": {
-          "description": "the directory",
+        "project": {
+          "description": "its path under the projects root, `demos/<name>`",
           "type": "string"
         },
-        "rule": {
-          "description": "what chose it: its own variable, an XDG variable, or the default",
+        "state": {
+          "description": "its state before this command",
+          "type": "string"
+        },
+        "task": {
+          "description": "what this does to it: `place`, `replace` or `leave`",
+          "doc": "projects.md \u00a7 7",
           "type": "string"
         }
       },
       "required": [
         "name",
-        "path",
-        "rule",
-        "entries"
+        "project",
+        "state",
+        "task",
+        "does",
+        "aside",
+        "moved"
       ],
-      "title": "DirectoryRow",
+      "title": "DemoRow",
       "type": "object"
     },
-    "DocRef": {
-      "additionalProperties": false,
-      "description": "Where something is defined: a document of the repository, a section of it, and that\nsection's link anchor.",
-      "properties": {
-        "anchor": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "the section's heading's link anchor, read from the document; none when it has no such heading"
-        },
-        "document": {
-          "description": "the document's path from the repository's root, `docs/contracts/models.md`",
-          "type": "string"
-        },
-        "section": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "its section as the reference writes it, `11.1`; none for the whole document"
-        }
-      },
-      "required": [
-        "document",
-        "section",
-        "anchor"
-      ],
-      "title": "DocRef",
-      "type": "object"
-    },
-    "DocsOutcome": {
+    "DemosOutcome": {
       "additionalProperties": false,
       "properties": {
+        "demos": {
+          "description": "each demo, and what is done to it",
+          "items": {
+            "$ref": "#/$defs/DemoRow"
+          },
+          "type": "array"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -1591,7 +1916,15 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
+        },
+        "next": {
+          "description": "the next steps: check each demo placed or replaced",
+          "doc": "projects.md \u00a7 8",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -1599,12 +1932,72 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "root": {
+          "description": "the projects root",
+          "type": "string"
+        },
+        "status": {
+          "description": "whether every step finished; `planned` before anything runs",
+          "doc": "api.md \u00a7 2.3",
+          "enum": [
+            "done",
+            "failed",
+            "planned"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "plan",
+        "status",
+        "log",
+        "root",
+        "demos",
+        "next",
+        "report"
+      ],
+      "title": "DemosOutcome",
+      "type": "object"
+    },
+    "DocsOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the folder of this command's log"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan",
+          "description": "the plan that was applied"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -1636,7 +2029,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -1644,12 +2037,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "rows": {
-          "description": "every subject doctor checks, each with its state and what makes it ready",
+          "description": "each item doctor checks, with its state and what makes it ready",
           "doc": "envs.md \u00a7 6.1",
           "items": {
             "$ref": "#/$defs/DoctorRow"
@@ -1668,9 +2061,15 @@
     "DoctorRow": {
       "additionalProperties": false,
       "properties": {
+        "counted": {
+          "default": true,
+          "description": "whether this machine needs it to be ready; developer tools never count",
+          "doc": "envs.md \u00a7 6.1",
+          "type": "boolean"
+        },
         "detail": {
           "default": "",
-          "description": "what the state rests on, or why it could not be observed",
+          "description": "what the state is based on, or why it is unknown",
           "type": "string"
         },
         "next": {
@@ -1685,7 +2084,7 @@
           "type": "boolean"
         },
         "state": {
-          "description": "its state, as its machine observes it; for config.toml, whether it is found",
+          "description": "its state; for config.toml, whether it is found",
           "type": "string"
         },
         "subject": {
@@ -1698,7 +2097,8 @@
         "state",
         "detail",
         "ready",
-        "next"
+        "next",
+        "counted"
       ],
       "title": "DoctorRow",
       "type": "object"
@@ -1742,6 +2142,26 @@
         "files"
       ],
       "title": "Documents",
+      "type": "object"
+    },
+    "Download": {
+      "additionalProperties": false,
+      "description": "A file an outcome names for the person to take away (web.md \u00a7\u00a7 1, 8.1; api.md \u00a7 2.3): the fields of\nthe file outcome the page reads, so it names neither.",
+      "properties": {
+        "address": {
+          "description": "the field holding the one-time address the file is downloaded from",
+          "type": "string"
+        },
+        "name": {
+          "description": "the field holding the name the file is saved under",
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "name"
+      ],
+      "title": "Download",
       "type": "object"
     },
     "Editor": {
@@ -1810,6 +2230,21 @@
     "EnvResult": {
       "additionalProperties": false,
       "properties": {
+        "describe": {
+          "description": "each of those in words",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "does": {
+          "description": "what the install does to it, by its table's tasks",
+          "doc": "envs.md \u00a7 3.3",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "log": {
           "anyOf": [
             {
@@ -1820,7 +2255,7 @@
             }
           ],
           "default": null,
-          "description": "its install's operation directory"
+          "description": "the folder of its install's log"
         },
         "name": {
           "description": "the environment",
@@ -1836,16 +2271,17 @@
             }
           ],
           "default": null,
-          "description": "its state afterwards; none when not reached",
+          "description": "its state afterwards \u2014 before, while planned; none when not reached",
           "doc": "envs.md \u00a7 3.2"
         },
         "status": {
-          "description": "how its install ended; `not reached` when an earlier one failed",
+          "description": "how its install ended; `not reached` when an earlier one failed; `planned` before it runs",
           "enum": [
             "done",
             "failed",
             "nothing to do",
-            "not reached"
+            "not reached",
+            "planned"
           ],
           "type": "string"
         },
@@ -1859,13 +2295,15 @@
             }
           ],
           "default": null,
-          "description": "its validate's operation directory, when one ran"
+          "description": "the folder of its checks' log, when they ran"
         }
       },
       "required": [
         "name",
         "status",
         "state",
+        "does",
+        "describe",
         "log",
         "validation"
       ],
@@ -1876,11 +2314,11 @@
       "additionalProperties": false,
       "properties": {
         "default": {
-          "description": "one of the default environments, which `env install` with `all`, and `env bootstrap`, install",
+          "description": "whether `env bootstrap` and `env install --all` install it",
           "type": "boolean"
         },
         "deliver": {
-          "description": "the packages the projects declare for it that it does not hold yet, which `env install` delivers into it as it stands",
+          "description": "packages your projects add that it lacks; `env install` adds them",
           "doc": "envs.md \u00a7 4.1",
           "items": {
             "type": "string"
@@ -1906,17 +2344,25 @@
               "type": "null"
             }
           ],
-          "description": "GPU qualification; absent unless ready or failing",
+          "description": "whether its GPU checks passed; none unless it is ready or failing",
           "doc": "envs.md \u00a7 5"
         },
         "managed": {
-          "description": "its name with the package manager",
+          "description": "its name in the package manager's list",
           "doc": "envs.md \u00a7 1",
           "type": "string"
         },
         "name": {
           "description": "the environment",
           "type": "string"
+        },
+        "opt_in": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "description": "each of its developer tools, and whether it is installed; never needed for ready",
+          "doc": "envs.md \u00a7 3.1",
+          "type": "object"
         },
         "prefix": {
           "anyOf": [
@@ -1928,10 +2374,10 @@
             }
           ],
           "default": null,
-          "description": "where it lives, as the manager lists it; none where it lists none"
+          "description": "the folder it is installed in; none when it is not"
         },
         "state": {
-          "description": "its observed state",
+          "description": "its state",
           "doc": "envs.md \u00a7 3.2",
           "type": "string"
         }
@@ -1944,7 +2390,8 @@
         "default",
         "managed",
         "prefix",
-        "deliver"
+        "deliver",
+        "opt_in"
       ],
       "title": "EnvRow",
       "type": "object"
@@ -1962,7 +2409,7 @@
             }
           ],
           "default": null,
-          "description": "its GPU qualification, when ready or failing"
+          "description": "whether its GPU checks passed, when ready or failing"
         },
         "install_fingerprint": {
           "anyOf": [
@@ -2005,7 +2452,7 @@
     },
     "Fact": {
       "additionalProperties": false,
-      "description": "What a person reads of a node, built by the operation that draws it and drawn generically\n(web.md \u00a7 7.6): a study's cases written and made.",
+      "description": "What a person reads of a node, built by the operation that draws it and drawn generically\n(web.md \u00a7 7.6): the cases a study makes now, a definition's value.",
       "properties": {
         "label": {
           "description": "what it is",
@@ -2032,7 +2479,7 @@
           "description": "the block word it shows, where it is a state's"
         },
         "value": {
-          "description": "what it is now, as a person reads it",
+          "description": "what it is now",
           "type": "string"
         }
       },
@@ -2062,7 +2509,7 @@
         },
         "json_schema": {
           "additionalProperties": true,
-          "description": "the JSON schema fragment of what it may hold: a closed list's values as `enum`; a quantity's dimension, the unit table's symbols for it as `units`, and a declared unit as `unit`",
+          "description": "the JSON schema of what it may hold, with a quantity's units as `units` and `unit`",
           "type": "object"
         },
         "key": {
@@ -2134,7 +2581,7 @@
           "type": "string"
         },
         "path": {
-          "description": "the file as a finding names it (`Issue.file`): a project's by its path from the project's folder, a global library's by its full path \u2014 so a finding is marked at its line of the file it names",
+          "description": "the file as a finding names it: a project's by its path from the project's folder, a global library's in full",
           "doc": "core.md \u00a7 10",
           "type": "string"
         },
@@ -2148,7 +2595,7 @@
             }
           ],
           "default": null,
-          "description": "the action that writes it exactly as the person typed it \u2014 `project save` \u2014 its one value to fill the text; none where it is not saved from here",
+          "description": "the action that saves it exactly as you typed it, `project save`; none where it cannot be saved here",
           "doc": "projects.md \u00a7 7"
         },
         "sha256": {
@@ -2184,6 +2631,100 @@
         "save"
       ],
       "title": "File",
+      "type": "object"
+    },
+    "FileOutcome": {
+      "additionalProperties": false,
+      "description": "An outcome that is a file for the person to take away, made as it is read and never written\ninto femkit's home (api.md \u00a7 2.3): its name, its exact size \u2014 and, served by the web adapter, a\none-time download address. Its bytes are its operation's `stream(outcome)` (`Operation.stream`);\nwhere they go is the surface's alone: the command line writes them into the file its own `--to`\nnames, the page downloads them through the address.",
+      "properties": {
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its one-time download address on the page; none on the command line",
+          "doc": "web.md \u00a7 1"
+        },
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the folder of this command's log"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its name, as a download names it"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan",
+          "description": "the plan that was applied"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "size": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its exact size, in bytes"
+        },
+        "status": {
+          "description": "whether every step finished; `planned` before anything runs",
+          "doc": "api.md \u00a7 2.3",
+          "enum": [
+            "done",
+            "failed",
+            "planned"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "plan",
+        "status",
+        "log",
+        "name",
+        "size",
+        "address",
+        "report"
+      ],
+      "title": "FileOutcome",
       "type": "object"
     },
     "FileRun": {
@@ -2230,11 +2771,17 @@
               "type": "string"
             },
             {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "a value that would do, as a command line writes it"
+          "description": "a value that would do: a word, or a list of words where the field takes several"
         },
         "field": {
           "description": "the request field it fills",
@@ -2263,26 +2810,12 @@
         },
         "required": {
           "default": true,
-          "description": "whether it must be given: a value an action still needs always; a form's field where its request has no default",
+          "description": "whether it must be given: always for an action's value; for a form's field, where it has no default",
           "type": "boolean"
-        },
-        "toml": {
-          "anyOf": [
-            {
-              "const": "whole",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "the request takes the value as its TOML text, which the surface writes from what the person gives"
         }
       },
       "required": [
         "field",
-        "toml",
         "label",
         "help",
         "json_schema",
@@ -2297,18 +2830,23 @@
       "properties": {
         "graph": {
           "$ref": "#/$defs/Graph",
-          "description": "each case's stages, the artifacts flowing between them \u2014 each output with the file its stage's newest finished run holds and the lines that open it \u2014 each case a box, the stages cases share one of their own",
+          "description": "each case's stages in a box, what flows between them, and the files their finished runs wrote",
           "doc": "workflow.md \u00a7 3"
         },
+        "heading": {
+          "default": "",
+          "description": "the heading its next steps stand under",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what its stages' states allow, each step once, with the words its state's table gives it",
+          "description": "the next steps its stages allow",
           "doc": "workflow.md \u00a7 6",
           "items": {
             "$ref": "#/$defs/Action"
@@ -2316,12 +2854,12 @@
           "type": "array"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -2330,7 +2868,7 @@
           "type": "string"
         },
         "target": {
-          "description": "the machine record each stage's identity is formed with",
+          "description": "the machine the stages are for",
           "type": "string"
         }
       },
@@ -2341,9 +2879,37 @@
         "target",
         "graph",
         "next",
+        "heading",
         "report"
       ],
       "title": "FlowResult",
+      "type": "object"
+    },
+    "FolderRow": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "description": "what it holds: every file in it, or what its top level holds",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "which folder of femkit's home",
+          "type": "string"
+        },
+        "path": {
+          "description": "where it is",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "entries"
+      ],
+      "title": "FolderRow",
       "type": "object"
     },
     "Gate": {
@@ -2403,7 +2969,7 @@
           "type": "string"
         },
         "nodes": {
-          "description": "its nodes, in the reading order: a description's by section, then rank, then its kind's place; a workflow's in its cases' order",
+          "description": "its nodes, in reading order: by section and rank, or a workflow's by case",
           "items": {
             "$ref": "#/$defs/GraphNode"
           },
@@ -2452,23 +3018,11 @@
             }
           ],
           "default": null,
-          "description": "for a solve stage alone, the engine whose solve it is; none for a geometry or a mesh stage, its study's, made for no engine, nor for a study, which names none",
+          "description": "for a stage of a kind keyed by the engine, its engine; none for every other node",
           "doc": "web.md \u00a7 7.6"
         },
-        "environment": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "for a stage, the environment it runs in"
-        },
         "facts": {
-          "description": "what a person reads of it, as its operation builds it",
+          "description": "what is shown of it",
           "items": {
             "$ref": "#/$defs/Fact"
           },
@@ -2484,25 +3038,12 @@
           "type": "string"
         },
         "files": {
-          "description": "each file it opens as \u2014 a part's, a component's contract and its script \u2014 with its text; none for an object, whose part's the page shows, nor for a stage",
+          "description": "for a part, its files with their text; none for an object or a stage",
           "doc": "web.md \u00a7 8.3",
           "items": {
             "$ref": "#/$defs/File"
           },
           "type": "array"
-        },
-        "folder": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "for a stage, its calculation folder's path",
-          "doc": "projects.md \u00a7 2"
         },
         "issues": {
           "description": "the findings that name it",
@@ -2512,7 +3053,7 @@
           "type": "array"
         },
         "keys": {
-          "description": "for a part, every key its file may hold, each with its help and the fragment of what it may hold: what the page's text editor explains on hover and offers as the person types; none for an object, whose part's the page shows, nor for a stage",
+          "description": "for a part, every key its file may hold, with its help: what the page's editor explains and offers",
           "doc": "web.md \u00a7 8.3",
           "items": {
             "$ref": "#/$defs/Field"
@@ -2520,15 +3061,15 @@
           "type": "array"
         },
         "kind": {
-          "description": "its kind within its family \u2014 its part kind, object type or stage kind \u2014 as its declaration names it",
+          "description": "its kind: a part's, an object's type, or a stage's",
           "type": "string"
         },
         "label": {
-          "description": "what a person calls it",
+          "description": "what it is called",
           "type": "string"
         },
         "made_from": {
-          "description": "for a stage, the addresses of the parts and stages it is made from: the one relation between the diagrams",
+          "description": "for a stage, the parts and stages it is made from, by their addresses",
           "doc": "workflow.md \u00a7 3",
           "items": {
             "type": "string"
@@ -2545,7 +3086,7 @@
             }
           ],
           "default": null,
-          "description": "the person's note on it, as its file writes it \u2014 a part's in its own file, a definition's in its table \u2014 which femkit never writes; none where none is written, nor for a stage",
+          "description": "your note on it, from its file; none for a stage",
           "doc": "web.md \u00a7 2.2"
         },
         "part": {
@@ -2577,7 +3118,7 @@
             }
           ],
           "default": null,
-          "description": "its place in the chain's order, its kind's \u2014 an object's its part's: what it is made from comes first; none for a stage",
+          "description": "its place in order: what it is made from comes first; none for a stage",
           "doc": "projects.md \u00a7 4"
         },
         "section": {
@@ -2590,7 +3131,7 @@
             }
           ],
           "default": null,
-          "description": "where a person finds it, its kind's \u2014 an object's its part's; none for a stage",
+          "description": "the section it is shown in; none for a stage",
           "doc": "projects.md \u00a7 4"
         },
         "shows": {
@@ -2635,7 +3176,7 @@
             }
           ],
           "default": null,
-          "description": "its type within its kind, where its declaration has one: a condition's kind, a mesh stage's mesher"
+          "description": "its type within its kind, where it has one: a condition's kind, a mesh stage's mesher"
         }
       },
       "required": [
@@ -2657,8 +3198,6 @@
         "facts",
         "made_from",
         "engine",
-        "environment",
-        "folder",
         "actions"
       ],
       "title": "GraphNode",
@@ -2669,7 +3208,7 @@
       "description": "A field or an artifact a node takes or gives, typed by its declaration: a `ref` annotation\n(core.md \u00a7 2), or an artifact type (workflow.md \u00a7 2.2).",
       "properties": {
         "accepts": {
-          "description": "the types it names, as its `ref` annotation states them \u2014 `physics`, `group:outer_boundary` \u2014 a group's, the places it may be; or its artifact's type, `geometry/xao`",
+          "description": "the types it takes or gives: `physics`, `group:outer_boundary`, `geometry/xao`",
           "items": {
             "type": "string"
           },
@@ -2701,7 +3240,7 @@
           "type": "boolean"
         },
         "name": {
-          "description": "the field, by its dotted path from the node; a group a component promises, by its name; or the artifact, by the name its stage's program calls it",
+          "description": "its name: a key's dotted path, a group's name, or a stage output's name",
           "type": "string"
         },
         "names": {
@@ -2712,7 +3251,7 @@
           "type": "array"
         },
         "side": {
-          "description": "`in`, what the node reads or takes \u2014 a field naming another node; `out`, what it gives \u2014 a component's groups, a stage's outputs",
+          "description": "`in` for what the node reads or takes; `out` for what it gives",
           "enum": [
             "in",
             "out"
@@ -2737,11 +3276,23 @@
       "properties": {
         "graph": {
           "$ref": "#/$defs/Graph",
-          "description": "each part, then the objects inside it \u2014 what a part rests on before it \u2014 each reference between them, and the grouping folders",
+          "description": "each part and the objects inside it, the wires between them, and the folders that group them",
           "doc": "web.md \u00a7 7.6"
         },
+        "heads": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the node whose facts head the graph: the project's"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -2749,16 +3300,16 @@
         },
         "mermaid": {
           "default": false,
-          "description": "whether its graph is written as Mermaid text, to paste into a document that draws Mermaid diagrams",
+          "description": "whether the graph is printed as Mermaid text",
           "type": "boolean"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -2772,7 +3323,7 @@
             }
           ],
           "default": null,
-          "description": "the study in view, through whose pairing each group is wired; none: no group is wired"
+          "description": "the study whose groups are wired; none: no group is wired"
         }
       },
       "required": [
@@ -2781,9 +3332,47 @@
         "study",
         "graph",
         "mermaid",
+        "heads",
         "report"
       ],
       "title": "GraphResult",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "description": "One command group: what the command line says of it, and what the page draws it by.",
+      "properties": {
+        "accent": {
+          "description": "the design token of its accent on the page, which sets it apart wherever it is listed: a colour of the theme",
+          "doc": "web.md \u00a7 10.1",
+          "type": "string"
+        },
+        "icon": {
+          "description": "its icon on the page, by the icon set's name",
+          "type": "string"
+        },
+        "manual": {
+          "description": "the chapter of the user manual that explains the group, by its file's name in docs/manual/: what the group's help ends with",
+          "doc": "api.md \u00a7 4",
+          "type": "string"
+        },
+        "sentence": {
+          "description": "its one sentence, as `femkit --help` lists it",
+          "type": "string"
+        },
+        "title": {
+          "description": "what the page bands it under",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "sentence",
+        "manual",
+        "icon",
+        "accent"
+      ],
+      "title": "Group",
       "type": "object"
     },
     "Heading": {
@@ -2810,19 +3399,19 @@
     },
     "Help": {
       "additionalProperties": false,
-      "description": "What a person reads beside something they may not understand.",
+      "description": "What a person reads beside something they may not understand (web.md \u00a7 7.1): its sentence,\nand the chapter of the user manual that explains it \u2014 never a contract (core.md \u00a7 2).",
       "properties": {
-        "doc": {
+        "manual": {
           "anyOf": [
             {
-              "$ref": "#/$defs/DocRef"
+              "$ref": "#/$defs/Chapter"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "where it is defined"
+          "description": "the chapter of the user manual that explains it, and its section; none where it names none"
         },
         "sentence": {
           "description": "one plain sentence",
@@ -2831,7 +3420,7 @@
       },
       "required": [
         "sentence",
-        "doc"
+        "manual"
       ],
       "title": "Help",
       "type": "object"
@@ -2918,6 +3507,16 @@
       "title": "HostGPU",
       "type": "object"
     },
+    "How": {
+      "description": "How a job goes (jobs.md \u00a7 5): in the background; waited on, in the foreground of a terminal; or\n\u2014 a part's launch \u2014 inside a sequence's job, which writes no address of its own. The one\nenumeration of these words: every reader compares a member, never a text.",
+      "enum": [
+        "background",
+        "waited on",
+        "in a sequence"
+      ],
+      "title": "How",
+      "type": "string"
+    },
     "Image": {
       "additionalProperties": false,
       "properties": {
@@ -2949,14 +3548,14 @@
           "type": "string"
         },
         "files": {
-          "description": "each file written, by its path from the material's folder",
+          "description": "each file written, by its path in the material's folder",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -2972,14 +3571,14 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "name": {
-          "description": "the new material, by the name an assignment gives it: `GLOBAL/<name>` in the global library",
+          "description": "the new material's name in an assignment: `GLOBAL/<name>` for your global library's",
           "type": "string"
         },
         "next": {
-          "description": "its next step: imported into a project, the project checked; into the library, none \u2014 a project naming it is checked as any other",
+          "description": "the next step: for an import into a project, check it",
           "doc": "projects.md \u00a7 8",
           "items": {
             "$ref": "#/$defs/Action"
@@ -3000,12 +3599,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -3034,13 +3633,21 @@
     "InitOutcome": {
       "additionalProperties": false,
       "properties": {
+        "defaults": {
+          "description": "each file written for you to copy; femkit never reads them",
+          "doc": "config.md \u00a7 3.2",
+          "items": {
+            "$ref": "#/$defs/DefaultRow"
+          },
+          "type": "array"
+        },
         "file": {
           "default": "",
           "description": "the file written",
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3056,7 +3663,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -3064,7 +3671,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -3076,7 +3683,7 @@
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -3093,6 +3700,7 @@
         "log",
         "file",
         "rows",
+        "defaults",
         "report"
       ],
       "title": "InitOutcome",
@@ -3107,7 +3715,7 @@
         },
         "note": {
           "default": "",
-          "description": "for an unset key, what its absence means",
+          "description": "for an unset key, what happens while it is unset",
           "type": "string"
         },
         "status": {
@@ -3144,7 +3752,7 @@
           "type": "array"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3160,7 +3768,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "next": {
           "description": "for each environment whose install failed, the command that shows its log",
@@ -3175,12 +3783,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -3208,7 +3816,7 @@
       "properties": {
         "choices": {
           "default": [],
-          "description": "the values that would be right, when more than one would do, each as the file would write it (TOML text)",
+          "description": "the values that would be right, when more than one would, each as the file writes it",
           "items": {
             "type": "string"
           },
@@ -3229,7 +3837,7 @@
             }
           ],
           "default": null,
-          "description": "the file it is about, as the person opens it in their editor: a project's, by its path from the project's folder"
+          "description": "the file it is about; a project's by its path from the project's folder"
         },
         "key": {
           "anyOf": [
@@ -3253,7 +3861,7 @@
             }
           ],
           "default": null,
-          "description": "what a person calls the subject, where its address is not that"
+          "description": "what it is called, where that is not its address"
         },
         "line": {
           "anyOf": [
@@ -3266,15 +3874,15 @@
             }
           ],
           "default": null,
-          "description": "the line of that file, from 1, where its key stands: every finding at a key, a TOML file's as a Python file's, read from the file's own text"
+          "description": "the line of that file where its key stands, from 1"
         },
         "message": {
-          "description": "one whole sentence for a person",
+          "description": "what is wrong, in one sentence",
           "type": "string"
         },
         "next": {
           "default": [],
-          "description": "what would resolve it: operations that exist, never an edit of a file the person wrote",
+          "description": "the commands that would resolve it",
           "items": {
             "$ref": "#/$defs/Action"
           },
@@ -3290,7 +3898,7 @@
             }
           ],
           "default": null,
-          "description": "the one value that would be right, as the file would write it (TOML text)"
+          "description": "the value that would be right, as the file writes it"
         },
         "severity": {
           "description": "how much it matters",
@@ -3326,7 +3934,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3341,12 +3949,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "unreadable": {
-          "description": "each address that does not read, by its path",
+          "description": "each job's file that does not read, by its path",
           "items": {
             "type": "string"
           },
@@ -3366,11 +3974,11 @@
       "additionalProperties": false,
       "properties": {
         "folder": {
-          "description": "the calculation or launch folder",
+          "description": "the folder it was launched from",
           "type": "string"
         },
         "going": {
-          "description": "whether it still goes: going, ended, or asked on another host",
+          "description": "whether it is still running, has ended, or runs on another host",
           "type": "string"
         },
         "how": {
@@ -3382,7 +3990,7 @@
           "type": "string"
         },
         "next": {
-          "description": "for a job that has ended, its maker's next steps; its `job status`; and while it goes its cancel",
+          "description": "its next steps: when it has ended, what follows; its `job status`; while it runs, `job cancel`",
           "doc": "jobs.md \u00a7 5.4",
           "items": {
             "$ref": "#/$defs/Action"
@@ -3397,7 +4005,7 @@
           "type": "array"
         },
         "waiting": {
-          "description": "a sequence's parts not launched yet",
+          "description": "its stages not launched yet",
           "items": {
             "type": "string"
           },
@@ -3429,14 +4037,14 @@
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "members": {
-          "description": "a launch folder's members or parts",
+          "description": "for a job's folder, its stages",
           "items": {
             "$ref": "#/$defs/MemberRow"
           },
@@ -3451,7 +4059,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -3483,8 +4091,21 @@
     },
     "Landing": {
       "additionalProperties": false,
-      "description": "What a workspace shows before its context is chosen, under the hero (web.md \u00a7 10.2): a context's\nchoices as cards, each opening it; and its first step started from each choice one of its request's\nfields names.",
+      "description": "What a workspace shows before its context is chosen, under the hero (web.md \u00a7 10.2): a context's\nchoices as cards, each opening it and offering its row's own actions; and its first step started\nfrom each choice one of its request's fields names.",
       "properties": {
+        "actions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "each choice's row key holding its actions, the server's, drawn on its card by the one `Actions` element \u2014 a project's copy, rename, download, upload and removal; none: a card offers none",
+          "doc": "web.md \u00a7 8.6"
+        },
         "cards": {
           "description": "the context whose choices are drawn as cards, each choosing it",
           "enum": [
@@ -3518,12 +4139,27 @@
           ],
           "default": null,
           "description": "the field of the first step's request whose declared choices each start it \u2014 a template to copy; none: it starts bare"
+        },
+        "tag": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CardTag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "a word each card shows beside its name, from its row \u2014 a demo, and its state; none: no card shows one",
+          "doc": "web.md \u00a7 8.6"
         }
       },
       "required": [
         "cards",
         "detail",
-        "starts"
+        "starts",
+        "tag",
+        "actions"
       ],
       "title": "Landing",
       "type": "object"
@@ -3533,7 +4169,7 @@
       "properties": {
         "closed": {
           "default": true,
-          "description": "waited on: whether its runs closed before the launch read them",
+          "description": "waited on: whether its runs had ended when the launch read them",
           "type": "boolean"
         },
         "finished": {
@@ -3548,17 +4184,12 @@
           "type": "string"
         },
         "how": {
+          "$ref": "#/$defs/How",
           "default": "background",
-          "description": "how the job went",
-          "enum": [
-            "background",
-            "waited on",
-            "in a sequence"
-          ],
-          "type": "string"
+          "description": "how the job went"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3579,10 +4210,10 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "next": {
-          "description": "to follow it: for a launch folder, its maker's next steps; `job status` of its folder, by its full path; and, for a job in the background, the line that stops it \u2014 for one not closed at its terminal, `job list`",
+          "description": "what follows: its next steps, `job status`, and the line that stops a job in the background",
           "doc": "jobs.md \u00a7 5",
           "items": {
             "$ref": "#/$defs/Action"
@@ -3595,7 +4226,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -3607,7 +4238,7 @@
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -3634,6 +4265,37 @@
       "title": "LaunchOutcome",
       "type": "object"
     },
+    "LeftRow": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "default": 0,
+          "description": "how many files it holds",
+          "type": "integer"
+        },
+        "left": {
+          "description": "what is left out: a folder or a link, by its path in the project",
+          "type": "string"
+        },
+        "size": {
+          "default": 0,
+          "description": "their size, in bytes",
+          "type": "integer"
+        },
+        "why": {
+          "description": "why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "left",
+        "why",
+        "files",
+        "size"
+      ],
+      "title": "LeftRow",
+      "type": "object"
+    },
     "Lines": {
       "additionalProperties": false,
       "properties": {
@@ -3655,7 +4317,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3663,12 +4325,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "rows": {
-          "description": "every environment, an engine's or a tool's",
+          "description": "every environment",
           "items": {
             "$ref": "#/$defs/EnvRow"
           },
@@ -3714,7 +4376,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3730,7 +4392,7 @@
             }
           ],
           "default": null,
-          "description": "the last operation's directory; none if never run"
+          "description": "the folder of the last command's log; none if none ran"
         },
         "outcome": {
           "anyOf": [
@@ -3750,7 +4412,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -3879,13 +4541,9 @@
           "description": "its file",
           "type": "string"
         },
-        "status": {
-          "description": "`ok` for a record that loads and is current, or cannot be compared from here",
-          "enum": [
-            "ok",
-            "stale",
-            "does not load"
-          ],
+        "state": {
+          "description": "its state; another machine's that loads, never compared, is current",
+          "doc": "jobs.md \u00a7 9.3",
           "type": "string"
         },
         "summary": {
@@ -3897,7 +4555,7 @@
       "required": [
         "name",
         "path",
-        "status",
+        "state",
         "detail",
         "summary"
       ],
@@ -3913,7 +4571,7 @@
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -3940,7 +4598,7 @@
             ],
             "type": "array"
           },
-          "description": "for the one record asked for, of this machine: each environment whose state here differs from the record's \u2014 its state there, and now",
+          "description": "for this machine's record: each environment whose state now differs, with its state in the record and now",
           "type": "object"
         },
         "record": {
@@ -3953,11 +4611,11 @@
             }
           ],
           "default": null,
-          "description": "the one record asked for"
+          "description": "the record asked for"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -3992,7 +4650,7 @@
               "$ref": "#/$defs/Unknown"
             }
           ],
-          "description": "the manager kind (femkit/data/managers/)"
+          "description": "the package manager: `conda` or `mamba`"
         },
         "path": {
           "anyOf": [
@@ -4025,7 +4683,7 @@
               "$ref": "#/$defs/Unknown"
             }
           ],
-          "description": "its root (base) prefix"
+          "description": "its base environment's folder"
         },
         "run_enters": {
           "anyOf": [
@@ -4036,7 +4694,7 @@
               "$ref": "#/$defs/Unknown"
             }
           ],
-          "description": "whether `<manager> run -n femkit` runs inside the prefix the manager lists for the control environment here"
+          "description": "whether `<manager> run -n femkit` runs inside the control environment"
         },
         "version": {
           "anyOf": [
@@ -4089,7 +4747,7 @@
       "additionalProperties": false,
       "properties": {
         "folder": {
-          "description": "a member or part of a launch folder, by its path",
+          "description": "one of the job's stages, by its folder's path",
           "type": "string"
         },
         "run": {
@@ -4117,18 +4775,115 @@
       "title": "MemberRow",
       "type": "object"
     },
+    "MoveOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "how": {
+          "description": "what was done: renamed, moved to the trash, or restored",
+          "type": "string"
+        },
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "jobs": {
+          "description": "each job launched from it, now found in the new folder, or forgotten on removal",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the folder of this command's log"
+        },
+        "next": {
+          "description": "the next steps",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "its folder now",
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan",
+          "description": "the plan that was applied"
+        },
+        "project": {
+          "description": "what moved: the project, or the trash entry restored",
+          "type": "string"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "status": {
+          "description": "whether every step finished; `planned` before anything runs",
+          "doc": "api.md \u00a7 2.3",
+          "enum": [
+            "done",
+            "failed",
+            "planned"
+          ],
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "its new name, or its trash entry once it is moved there"
+        }
+      },
+      "required": [
+        "issues",
+        "plan",
+        "status",
+        "log",
+        "project",
+        "to",
+        "path",
+        "jobs",
+        "how",
+        "next",
+        "report"
+      ],
+      "title": "MoveOutcome",
+      "type": "object"
+    },
     "NewOutcome": {
       "additionalProperties": false,
       "properties": {
         "copied": {
-          "description": "each file copied, by its path from the project's folder",
+          "description": "each file copied, by its path in the project",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -4144,14 +4899,14 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "name": {
-          "description": "the new project's name: its path from the projects root",
+          "description": "the new project's name: its path under the projects root",
           "type": "string"
         },
         "next": {
-          "description": "its next step: the new project checked, as any other",
+          "description": "the next step: check the new project",
           "doc": "projects.md \u00a7 8",
           "items": {
             "$ref": "#/$defs/Action"
@@ -4168,16 +4923,16 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "source": {
-          "description": "what it copies: a template by its bare name, or a project by its path from the projects root",
+          "description": "what it copies: a template, by its name, or a project, by its path",
           "type": "string"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -4294,32 +5049,6 @@
       "title": "NodeGroup",
       "type": "object"
     },
-    "OperationGroup": {
-      "additionalProperties": false,
-      "description": "One of the registry's groups of operations, as the page bands it apart (web.md \u00a7\u00a7 8.1, 10.2).",
-      "properties": {
-        "accent": {
-          "description": "the design token of its accent, which sets it apart wherever it is listed: a colour of the theme",
-          "doc": "web.md \u00a7 10.1",
-          "type": "string"
-        },
-        "icon": {
-          "description": "its icon, by the icon set's name",
-          "type": "string"
-        },
-        "title": {
-          "description": "what a person reads on it",
-          "type": "string"
-        }
-      },
-      "required": [
-        "title",
-        "icon",
-        "accent"
-      ],
-      "title": "OperationGroup",
-      "type": "object"
-    },
     "OperationInfo": {
       "additionalProperties": false,
       "description": "One operation as `GET /api/operations` lists it.",
@@ -4331,7 +5060,7 @@
             },
             "type": "array"
           },
-          "description": "each request field whose values are declared data \u2014 the templates, the importers, the environments \u2014 with the names declared now",
+          "description": "for each field naming a template, an importer or an environment, the names it takes now",
           "doc": "api.md \u00a7 4.1",
           "type": "object"
         },
@@ -4340,7 +5069,7 @@
           "type": "string"
         },
         "effect": {
-          "description": "what it does, as its verb declares it: it only reads, run at once; or it changes or removes, planned, shown and applied once the person agrees",
+          "description": "whether it only reads, run at once, or changes or removes, planned and run once you agree",
           "doc": "api.md \u00a7 2",
           "enum": [
             "reads",
@@ -4350,14 +5079,14 @@
           "type": "string"
         },
         "fills": {
-          "description": "each field of its request as a value to fill, built by the one builder of a fill: what its form asks",
+          "description": "each value its form asks for",
           "items": {
             "$ref": "#/$defs/Fill"
           },
           "type": "array"
         },
         "group": {
-          "description": "its command group, by the registry's name \u2014 `\"\"` femkit's own \u2014 the group the page bands it with",
+          "description": "its command group, `\"\"` for none",
           "doc": "api.md \u00a7 6",
           "type": "string"
         },
@@ -4403,7 +5132,7 @@
       "description": "The result of ``apply`` \u2014 or, `planned`, the outcome a plan foresees, before anything is\nwritten, whose report says what is to be done and never that it was (api.md \u00a7 3, `report`).",
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -4419,7 +5148,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -4427,12 +5156,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -4454,10 +5183,22 @@
     },
     "Page": {
       "additionalProperties": false,
-      "description": "`femkit/data/web/page.toml`.",
+      "description": "The page's declaration as `GET /api/page` serves it (web.md \u00a7 8.1): `page.toml`, and beside it\nwhat is derived when it loads, never written there \u2014 the groups of operations from their one\ntable, `groups.toml` (api.md \u00a7 6), and the family each address names.",
       "properties": {
         "action": {
           "$ref": "#/$defs/ActionMachine"
+        },
+        "addressed": {
+          "additionalProperties": {
+            "enum": [
+              "part",
+              "object",
+              "stage"
+            ],
+            "type": "string"
+          },
+          "description": "the family of the node each address's form names, by the form's first word \u2014 each part kind's a part's, a made form's its own \u2014 derived when the declaration loads, never written (web.md \u00a7 8.1, `families`; projects.md \u00a7 5)",
+          "type": "object"
         },
         "addresses": {
           "$ref": "#/$defs/Addresses"
@@ -4465,9 +5206,15 @@
         "app": {
           "$ref": "#/$defs/App"
         },
+        "breadcrumb": {
+          "$ref": "#/$defs/Breadcrumb",
+          "description": "the way back to the projects list, at the head of the workspace bar",
+          "doc": "web.md \u00a7 2.2"
+        },
         "canvas": {
           "$ref": "#/$defs/Canvas",
-          "description": "the part kind the canvas lists and does not draw, and the object types it draws as cards of their own (web.md \u00a7\u00a7 2.2, 8.1)"
+          "description": "the part kind the canvas lists and does not draw, and the object types it draws as cards of their own",
+          "doc": "web.md \u00a7 2.2"
         },
         "context": {
           "items": {
@@ -4479,11 +5226,12 @@
           "additionalProperties": {
             "$ref": "#/$defs/Words"
           },
-          "description": "each of the page's own controls, with its words, icon and help (web.md \u00a7 11)",
+          "description": "each of the page's own controls, with its words, icon and help",
+          "doc": "web.md \u00a7 11",
           "propertyNames": {
             "enum": [
               "documents",
-              "theme",
+              "scheme",
               "close",
               "cancel",
               "continue",
@@ -4520,17 +5268,67 @@
         "documents": {
           "$ref": "#/$defs/Viewer"
         },
+        "door": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "what the server's door answers each request it refuses, by what it refuses, and what the page's address says while the page is not built",
+          "doc": "web.md \u00a7 5",
+          "propertyNames": {
+            "enum": [
+              "not-built",
+              "token",
+              "host",
+              "origin",
+              "content-type",
+              "size",
+              "upload-size",
+              "unread",
+              "body",
+              "body-apply",
+              "body-upload",
+              "route",
+              "method",
+              "changes",
+              "range",
+              "nonce",
+              "plan-differs",
+              "streams"
+            ]
+          },
+          "type": "object"
+        },
+        "download": {
+          "$ref": "#/$defs/Download",
+          "description": "the fields of an outcome naming a file the page downloads",
+          "doc": "web.md \u00a7 8.1"
+        },
         "editor": {
           "$ref": "#/$defs/Editor"
+        },
+        "effects": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "what a command's mark says beside it, by what it does: only reads, changes or removes",
+          "doc": "web.md \u00a7 7.2",
+          "propertyNames": {
+            "enum": [
+              "reads",
+              "changes",
+              "removes"
+            ]
+          },
+          "type": "object"
         },
         "gate": {
           "$ref": "#/$defs/Gate"
         },
         "groups": {
           "additionalProperties": {
-            "$ref": "#/$defs/OperationGroup"
+            "$ref": "#/$defs/Group"
           },
-          "description": "each of the registry's groups of operations by its name \u2014 `\"\"` femkit's own \u2014 with its title, icon and accent, in the order listed, the person's order of work (web.md \u00a7 8.1)",
+          "description": "each group of operations by its name \u2014 `\"\"` femkit's own \u2014 with its title, icon and accent, in the order of work: the table of command groups' (web.md \u00a7 8.1)",
           "type": "object"
         },
         "kinds": {
@@ -4540,7 +5338,8 @@
             },
             "type": "object"
           },
-          "description": "each kind's icon, keyed by a node's family and its kind: each part kind and object type as the project layout names them, each stage kind as `stages.toml` names it (web.md \u00a7\u00a7 7.6, 8.2)",
+          "description": "each kind's icon, keyed by a node's family and its kind: each part kind and object type as the project layout names them, each stage kind as `stages.toml` names it",
+          "doc": "web.md \u00a7 7.6",
           "propertyNames": {
             "enum": [
               "part",
@@ -4551,7 +5350,8 @@
           "type": "object"
         },
         "notices": {
-          "description": "how many notices the stack shows at once: the newest (web.md \u00a7 9.2)",
+          "description": "how many notices the stack shows at once: the newest",
+          "doc": "web.md \u00a7 9.2",
           "exclusiveMinimum": 0,
           "type": "integer"
         },
@@ -4559,14 +5359,21 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "each word a step of a run may show \u2014 how it ended, or running \u2014 with the design token it is marked with: a colour of the theme (web.md \u00a7 9.2, `Progress`)",
+          "description": "each word a step of a run may show \u2014 how it ended, or running \u2014 with the design token it is marked with: a colour of the theme",
+          "doc": "web.md \u00a7 9.2",
           "type": "object"
+        },
+        "restart": {
+          "description": "the operation whose line a page newer than its server shows, to copy: the server restarted on the femkit it now runs from, each server answering it naming its own port or socket",
+          "doc": "web.md \u00a7 9.1",
+          "type": "string"
         },
         "says": {
           "additionalProperties": {
             "type": "string"
           },
-          "description": "each of the page's own sentences: what it says of what is no document's, a template's placeholders in the core's grammar (web.md \u00a7\u00a7 9.1, 11)",
+          "description": "each of the page's own sentences: what it says of what is no document's, a template's placeholders in the core's grammar",
+          "doc": "web.md \u00a7 9.1",
           "propertyNames": {
             "enum": [
               "loading",
@@ -4589,38 +5396,53 @@
               "outcome",
               "each",
               "line",
-              "section",
               "none",
               "edited",
-              "wire-checked",
               "wire-unchecked",
               "copies",
-              "cannot-draw"
+              "between",
+              "either",
+              "and",
+              "labelled",
+              "cannot-draw",
+              "server-older",
+              "no-drawing"
             ]
           },
           "type": "object"
         },
         "schema": {
-          "const": 6,
+          "const": 9,
           "description": "this file's shape; raised when it changes",
           "type": "integer"
+        },
+        "schemes": {
+          "description": "the scheme switch's choices, in the order offered: the system's first, the default, then each scheme of theme.toml",
+          "doc": "web.md \u00a7 10.2",
+          "items": {
+            "$ref": "#/$defs/SchemeChoice"
+          },
+          "type": "array"
         },
         "sections": {
           "additionalProperties": {
             "$ref": "#/$defs/Category"
           },
-          "description": "each section of the project layout, by its name, with the colour, shape and icon a card of a part in it takes (web.md \u00a7\u00a7 7.6, 10.2)",
+          "description": "each section of the project layout, by its name, with the colour and shape a card of a part in it takes, and its own icon",
+          "doc": "web.md \u00a7 7.6",
           "type": "object"
         },
         "sentences": {
           "$ref": "#/$defs/Sentences",
-          "description": "what the canvas says of a wire and of a port: each a list of templates, the first a wire or port fills used (web.md \u00a7\u00a7 7.6, 9.2)"
+          "description": "what the page says of a wire, a port and a help's place in the manual: each a list of templates, the first one fills used",
+          "doc": "web.md \u00a7 7.6"
         },
         "severities": {
           "additionalProperties": {
             "$ref": "#/$defs/SeverityLook"
           },
-          "description": "each severity a finding may have, with its word, its icon and its colour (web.md \u00a7 7.4)",
+          "description": "each severity a finding may have, with its word, its icon and its colour",
+          "doc": "web.md \u00a7 7.4",
           "propertyNames": {
             "enum": [
               "error",
@@ -4631,6 +5453,8 @@
           "type": "object"
         },
         "shortcuts": {
+          "description": "each key the page answers and the page's command it runs",
+          "doc": "web.md \u00a7 8.1",
           "items": {
             "$ref": "#/$defs/Shortcut"
           },
@@ -4640,7 +5464,8 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "each block word of the vocabulary's closed list, with the design token a block showing it is colored by: a colour of the theme (web.md \u00a7\u00a7 7.6, 10.2)",
+          "description": "each block word of the vocabulary's closed list, with the design token a block showing it is colored by: a colour of the theme",
+          "doc": "web.md \u00a7 7.6",
           "propertyNames": {
             "enum": [
               "up to date",
@@ -4655,31 +5480,32 @@
         },
         "stages": {
           "additionalProperties": {
-            "$ref": "#/$defs/Category"
+            "$ref": "#/$defs/StageLook"
           },
-          "description": "each stage kind, as `stages.toml` names it, with the colour, shape and icon a card of a stage of it takes (web.md \u00a7\u00a7 7.6, 10.2)",
+          "description": "each stage kind, as `stages.toml` names it, with the section it is made from, whose colour and shape its cards wear, and what the legend calls it",
+          "doc": "web.md \u00a7 7.6",
           "type": "object"
         },
         "tags": {
-          "description": "the colours a box's tag takes on the blocks it holds \u2014 a case, the stages several cases share, a grouping folder \u2014 one for each box in the graph's order, in turn: colours of the theme (web.md \u00a7 7.6)",
+          "description": "the colours a box's tag takes on the blocks it holds \u2014 a case, the stages several cases share, a grouping folder \u2014 one for each box in the graph's order, in turn: colours of the theme",
+          "doc": "web.md \u00a7 7.6",
           "items": {
             "type": "string"
           },
           "minItems": 1,
           "type": "array"
         },
-        "themes": {
-          "description": "the theme switch's choices, in the order offered: the system's first, the default, then each theme of theme.toml (web.md \u00a7 10.2)",
-          "items": {
-            "$ref": "#/$defs/ThemeChoice"
-          },
-          "type": "array"
+        "theme": {
+          "$ref": "#/$defs/PersonsTheme",
+          "description": "what the page asks, once it holds its token, for what the person's theme changes",
+          "doc": "web.md \u00a7 10.3"
         },
         "wires": {
           "additionalProperties": {
-            "type": "string"
+            "$ref": "#/$defs/Carried"
           },
-          "description": "what a wire carries \u2014 a part kind or an object type as the project layout names it, or an artifact type \u2014 with the colour the wire and the slots it plugs into are drawn in: a wire takes the longest of these its type begins with, so every place of a group takes `group`'s (web.md \u00a7 7.6)",
+          "description": "what a wire carries \u2014 a part kind or an object type as the project layout names it, or an artifact type \u2014 with the colour the wire and the slots it plugs into are drawn in, and what the legend calls it: a wire takes the colour of the key its type is, or of the one it is a place of \u2014 every place of a group, `group:<place>`, takes `group`'s",
+          "doc": "web.md \u00a7 7.6",
           "type": "object"
         },
         "workspaces": {
@@ -4695,7 +5521,6 @@
         "app",
         "workspaces",
         "context",
-        "groups",
         "kinds",
         "shows",
         "severities",
@@ -4705,7 +5530,11 @@
         "canvas",
         "wires",
         "tags",
-        "themes",
+        "schemes",
+        "breadcrumb",
+        "theme",
+        "download",
+        "restart",
         "gate",
         "addresses",
         "documents",
@@ -4715,7 +5544,11 @@
         "controls",
         "says",
         "sentences",
-        "shortcuts"
+        "door",
+        "effects",
+        "shortcuts",
+        "groups",
+        "addressed"
       ],
       "title": "Page",
       "type": "object"
@@ -4759,7 +5592,8 @@
         },
         "shows": {
           "default": "report",
-          "description": "what of its document it shows: its report, or its findings alone \u2014 where what else it holds the workspace's document already shows, as the graph each part's state; or, with no document, the parts its workspace's own graph holds, listed: the master list (web.md \u00a7 2.2)",
+          "description": "what of its document it shows: its report, or its findings alone \u2014 where what else it holds the workspace's document already shows, as the graph each part's state; or, with no document, the parts its workspace's own graph holds, listed: the master list",
+          "doc": "web.md \u00a7 2.2",
           "enum": [
             "report",
             "issues",
@@ -4799,24 +5633,24 @@
             }
           ],
           "default": null,
-          "description": "for a study, the engines that can solve it: those that take its recipe's mesh at each geometry order of its cases; none where that cannot be told, or for another part",
+          "description": "for a study, the engines that can solve it: those able to make its mesh at each order its cases need",
           "doc": "models.md \u00a7 5.1"
         },
         "file": {
-          "description": "its file, from the project's folder; a global library's by its full path, shown from `~` where it lies under the home folder",
+          "description": "its file: its path in the project, or its full path in your global library",
           "type": "string"
         },
         "part": {
-          "description": "the part, by its address",
+          "description": "the part, as `kind:name`",
           "type": "string"
         },
         "section": {
-          "description": "where a person finds it",
+          "description": "its section: Definitions, Component, Physics, Mesh, Study or Results",
           "doc": "projects.md \u00a7 4",
           "type": "string"
         },
         "shows": {
-          "description": "its block's one plain word",
+          "description": "the word its card shows",
           "doc": "web.md \u00a7 7.6",
           "enum": [
             "up to date",
@@ -4961,33 +5795,89 @@
     "PathResult": {
       "additionalProperties": false,
       "properties": {
-        "directories": {
-          "description": "femkit's directories: config, data, cache, state, runtime, bin",
+        "chosen": {
+          "description": "what chose the home: `FEMKIT_HOME`, or `default`",
+          "type": "string"
+        },
+        "folders": {
+          "description": "each folder of femkit's home",
           "items": {
-            "$ref": "#/$defs/DirectoryRow"
+            "$ref": "#/$defs/FolderRow"
           },
           "type": "array"
         },
+        "home": {
+          "description": "femkit's home: the folder all of femkit's folders are in",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
+        "projects": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "your projects root, from config.toml; none while unset"
+        },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
+        },
+        "unloaded": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "why config.toml does not load; the projects root is then unknown"
         }
       },
       "required": [
         "issues",
-        "directories",
+        "home",
+        "chosen",
+        "folders",
+        "projects",
+        "unloaded",
         "report"
       ],
       "title": "PathResult",
+      "type": "object"
+    },
+    "PersonsTheme": {
+      "additionalProperties": false,
+      "description": "What the page asks for the person's theme once it holds its token (web.md \u00a7\u00a7 8.1, 10.3): a\nread-only operation, and the field of its result holding the custom properties' text it applies,\nafter `tokens.css`; its findings shown as a notice.",
+      "properties": {
+        "operation": {
+          "description": "the read-only operation that answers what the person's theme changes",
+          "type": "string"
+        },
+        "sheet": {
+          "description": "the field of its result holding the custom properties' text the page applies",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation",
+        "sheet"
+      ],
+      "title": "PersonsTheme",
       "type": "object"
     },
     "Plan": {
@@ -4995,7 +5885,7 @@
       "properties": {
         "asks": {
           "default": [],
-          "description": "request fields to ask for on a terminal; unanswered, the plan stands as it is",
+          "description": "questions asked on a terminal; unanswered, the plan stands as it is",
           "items": {
             "$ref": "#/$defs/Ask"
           },
@@ -5013,7 +5903,7 @@
           "type": "object"
         },
         "issues": {
-          "description": "findings a person should know before consenting",
+          "description": "findings to know before you agree",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -5026,7 +5916,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what its outcome would show, before anything is written \u2014 the page's Preview; the runner gives it from the outcome the operation's plan foresees, where it foresees one",
+          "description": "what the outcome would show, before anything is written: the page's Preview",
           "doc": "api.md \u00a7 3"
         },
         "request": {
@@ -5036,7 +5926,7 @@
         },
         "shared": {
           "default": [],
-          "description": "those it holds shared: what it uses and does not change",
+          "description": "what it uses without changing, locked shared while it runs",
           "doc": "core.md \u00a7 5",
           "items": {
             "type": "string"
@@ -5053,7 +5943,7 @@
         },
         "subjects": {
           "default": [],
-          "description": "the lock subjects apply holds alone: what it changes",
+          "description": "what it changes, locked while it runs",
           "items": {
             "type": "string"
           },
@@ -5086,7 +5976,7 @@
           "$ref": "#/$defs/Plan"
         },
         "text": {
-          "description": "the plan as a person reads it",
+          "description": "the plan, as text",
           "type": "string"
         }
       },
@@ -5104,11 +5994,11 @@
       "properties": {
         "against": {
           "default": "",
-          "description": "for each other solve, the solve it is shown against: the first",
+          "description": "for each other solve, the first solve, which it is compared with",
           "type": "string"
         },
         "differs": {
-          "description": "for each other solve, what differs from the first solve's file, line by line: `-` its line, `+` this one's; none where nothing does, which its report says, `no difference`",
+          "description": "for each other solve, the lines that differ from the first's: `-` its line, `+` this one's",
           "items": {
             "type": "string"
           },
@@ -5119,13 +6009,13 @@
           "type": "string"
         },
         "stage": {
-          "description": "the solve, by its address",
+          "description": "the solve",
           "doc": "workflow.md \u00a7 4",
           "type": "string"
         },
         "text": {
           "default": "",
-          "description": "for the first solve, the file whole: each value's origin as a comment directly above the line that gives it, and its parameters block",
+          "description": "for the first solve, the whole file, each value's origin in a comment above it",
           "doc": "models.md \u00a7 9.1",
           "type": "string"
         }
@@ -5145,7 +6035,7 @@
       "description": "One job `study prep` writes, or states again (workflow.md \u00a7\u00a7 5, 7): the sequence of its\nbatches.",
       "properties": {
         "batches": {
-          "description": "its batches, by their launch folders' names",
+          "description": "its batches, by their folders' names",
           "items": {
             "type": "string"
           },
@@ -5161,10 +6051,10 @@
             }
           ],
           "default": null,
-          "description": "for a job a prep before wrote, how its resources are stated again; none for one written now"
+          "description": "for a job an earlier prep wrote, how its resources changed; none for a new one"
         },
         "sequence": {
-          "description": "the job, by its sequence's launch folder's full path",
+          "description": "the job, by its folder",
           "doc": "jobs.md \u00a7 1.2",
           "type": "string"
         }
@@ -5181,7 +6071,7 @@
       "additionalProperties": false,
       "properties": {
         "added": {
-          "description": "each case written, by its ID \u2014 or, planned, to write",
+          "description": "each case written, or to write, by its ID",
           "items": {
             "type": "string"
           },
@@ -5197,16 +6087,16 @@
             }
           ],
           "default": null,
-          "description": "the engine the study is prepared for, as `--engine` names it; none where none is chosen",
+          "description": "the engine the study is prepped for",
           "doc": "workflow.md \u00a7 7"
         },
         "heading": {
           "default": "",
-          "description": "the sentence its next steps are headed by",
+          "description": "the heading of its next steps",
           "type": "string"
         },
         "inputs": {
-          "description": "each solve's input it writes, as rendered: one case's whole, with each value's origin and its parameters block, and for each other case what differs from it",
+          "description": "each solve's input: the first case's whole, with each value's origin, and for the others what differs",
           "doc": "models.md \u00a7 9.6",
           "items": {
             "$ref": "#/$defs/PrepInput"
@@ -5214,14 +6104,14 @@
           "type": "array"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "jobs": {
-          "description": "each job written, or stated again, with its launch folders \u2014 or, planned, to write",
+          "description": "each job written or updated, with its folders",
           "items": {
             "$ref": "#/$defs/PrepJob"
           },
@@ -5244,10 +6134,10 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "next": {
-          "description": "what to do next, once the machine step went on: the launch the state of each job not launched yet that holds the study's stages allows \u2014 one written now, or by a prep before \u2014 by its full path, or, for another machine's target, a line for that machine, by its path from the project's folder; no launch the target cannot make; with no such job, `study flow`",
+          "description": "the next steps: launch each job not launched yet, here or on the target machine; else `study flow`",
           "doc": "workflow.md \u00a7 7",
           "items": {
             "$ref": "#/$defs/Action"
@@ -5262,17 +6152,17 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "each case it makes, by its ID, with every value of its point, as the study writes it",
+          "description": "each case it makes, by its ID, with its axis values",
           "type": "object"
         },
         "project": {
           "default": "",
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -5284,7 +6174,7 @@
           "type": "array"
         },
         "standing": {
-          "description": "what each kind of its stages stands at, from the stages' states alone: how many, in which state, in which job",
+          "description": "for each kind of stage: how many, in which state, in which job",
           "doc": "workflow.md \u00a7 7",
           "items": {
             "type": "string"
@@ -5292,7 +6182,7 @@
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -5316,11 +6206,11 @@
             }
           ],
           "default": null,
-          "description": "the machine record the stages were prepared for; none where the machine step could not go on, and what the stages wait for is a finding, with the steps that settle it",
+          "description": "the machine the stages were prepared for; none where the stages wait for it, a finding says why",
           "doc": "workflow.md \u00a7 7"
         },
         "values": {
-          "description": "the project's computed definitions at each set of its constants the study's sweep reaches, as the study keeps them; none where it computes none",
+          "description": "the computed definitions at each set of constants the study's sweep reaches",
           "doc": "models.md \u00a7 3",
           "items": {
             "$ref": "#/$defs/PrepValue"
@@ -5356,14 +6246,14 @@
       "additionalProperties": false,
       "properties": {
         "describe": {
-          "description": "the same, each in the stage table's sentence",
+          "description": "the same, in words",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "does": {
-          "description": "what `study prep` does to it, each by the stage table's own task",
+          "description": "what `study prep` does to it",
           "doc": "workflow.md \u00a7 6",
           "items": {
             "type": "string"
@@ -5371,12 +6261,12 @@
           "type": "array"
         },
         "folder": {
-          "description": "its calculation folder, for the machine prepped for",
+          "description": "its folder, for the machine prepped for",
           "doc": "projects.md \u00a7 2",
           "type": "string"
         },
         "stage": {
-          "description": "the stage, by its address",
+          "description": "the stage",
           "doc": "workflow.md \u00a7 4",
           "type": "string"
         },
@@ -5402,11 +6292,11 @@
       "properties": {
         "at": {
           "default": "",
-          "description": "the constants that differ from one set to another, as they are at this one; none where one set is computed",
+          "description": "the constants that differ between sets, at this set; none for a single set",
           "type": "string"
         },
         "values": {
-          "description": "every constant and computed definition, each in its declared unit",
+          "description": "every definition's value, in its unit",
           "type": "string"
         }
       },
@@ -5426,7 +6316,7 @@
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -5442,10 +6332,10 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "next": {
-          "description": "the launch its folder's state allows, by its full path; none for another machine's target, or one a launch here cannot send a job to",
+          "description": "the launch its state allows; none when it is prepared for another machine",
           "doc": "jobs.md \u00a7 5.5",
           "items": {
             "$ref": "#/$defs/Action"
@@ -5458,19 +6348,19 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "rows": {
-          "description": "each folder prepared: a launch folder's members and parts first",
+          "description": "each folder prepared: a job's stages first",
           "items": {
             "$ref": "#/$defs/PreparedRow"
           },
           "type": "array"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -5503,7 +6393,7 @@
       "additionalProperties": false,
       "properties": {
         "environment": {
-          "description": "the environment its run enters; none for a launch folder",
+          "description": "the environment its run enters; none for a job's folder",
           "type": "string"
         },
         "folder": {
@@ -5511,7 +6401,7 @@
           "type": "string"
         },
         "script": {
-          "description": "its run script; none for a launch folder, whose walk its launch writes",
+          "description": "its run script; none for a job's folder",
           "type": "string"
         }
       },
@@ -5539,7 +6429,7 @@
           "description": "the file written; none when not written"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -5555,7 +6445,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -5567,12 +6457,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -5591,7 +6481,7 @@
             }
           ],
           "default": null,
-          "description": "what writes the record shown"
+          "description": "the command that saves the record shown"
         }
       },
       "required": [
@@ -5611,14 +6501,22 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
+        "next": {
+          "description": "the steps that place or update the demos that are not current",
+          "doc": "projects.md \u00a7 7",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
         "projects": {
-          "description": "each project under the root, by name",
+          "description": "each project under the root, the demos among them, placed or not",
           "items": {
             "$ref": "#/$defs/ProjectRow"
           },
@@ -5626,19 +6524,34 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "root": {
           "description": "the projects root, `paths.projects`",
           "type": "string"
+        },
+        "trash": {
+          "description": "with `--trash`, each trash entry",
+          "items": {
+            "$ref": "#/$defs/TrashRow"
+          },
+          "type": "array"
+        },
+        "trashed": {
+          "default": false,
+          "description": "whether it lists the trash instead of the projects",
+          "type": "boolean"
         }
       },
       "required": [
         "issues",
         "root",
         "projects",
+        "next",
+        "trashed",
+        "trash",
         "report"
       ],
       "title": "ProjectList",
@@ -5647,26 +6560,61 @@
     "ProjectRow": {
       "additionalProperties": false,
       "properties": {
+        "actions": {
+          "description": "what you can do to it now: copy, rename, download, upload, remove",
+          "doc": "projects.md \u00a7 7",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "demo": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "for a demo, its state: missing, current, out of date, changed, or not a demo",
+          "doc": "projects.md \u00a7 7"
+        },
         "name": {
-          "description": "its name: its path from the projects root",
+          "description": "its name: its path under the projects root",
           "type": "string"
         },
         "path": {
           "description": "its folder",
           "type": "string"
         },
+        "state": {
+          "description": "`held` while a job runs in it, `free` otherwise, or a demo's state",
+          "doc": "projects.md \u00a7 7",
+          "type": "string"
+        },
         "studies": {
-          "description": "its studies, by name, as its folders hold them",
+          "description": "its studies, by name",
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "there": {
+          "description": "whether its folder exists: not yet for a demo not placed",
+          "doc": "web.md \u00a7 8.6",
+          "type": "boolean"
         }
       },
       "required": [
         "name",
         "path",
-        "studies"
+        "studies",
+        "there",
+        "demo",
+        "state",
+        "actions"
       ],
       "title": "ProjectRow",
       "type": "object"
@@ -5812,7 +6760,7 @@
         },
         "host": {
           "$ref": "#/$defs/Host",
-          "description": "the machine the probe ran on; on a cluster, never what a job is fit against"
+          "description": "the machine the probe ran on; on a cluster, not the nodes a job runs on"
         },
         "identity": {
           "anyOf": [
@@ -5870,7 +6818,7 @@
         },
         "scheduler": {
           "$ref": "#/$defs/SchedulerFacts",
-          "description": "the scheduler kind, and where its commands are"
+          "description": "the scheduler, and where its commands are"
         },
         "settings": {
           "$ref": "#/$defs/Settings",
@@ -5880,7 +6828,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "dotted part -> what measured it",
+          "description": "each fact, by its dotted key, and what measured it",
           "type": "object"
         }
       },
@@ -5921,7 +6869,7 @@
           "type": "string"
         },
         "next": {
-          "description": "what a person may do instead",
+          "description": "what you may do instead",
           "items": {
             "$ref": "#/$defs/Action"
           },
@@ -6003,7 +6951,7 @@
       "description": "Every operation's result (api.md \u00a7 2.3). Its report is a field of its schema, computed from its\nfields: each result declares it as a property, which this one field serializes, so the JSON a\nprogram or the page reads carries it and the page's type of it is generated (web.md \u00a7 7.7).",
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6011,7 +6959,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         }
@@ -6036,7 +6984,7 @@
           "type": "string"
         },
         "points": {
-          "description": "each point: each dimension's coordinate in its unit, and its value, `value` \u2014 every point, never a sample",
+          "description": "every point: its coordinates and its `value`",
           "items": {
             "additionalProperties": {
               "type": "string"
@@ -6049,7 +6997,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "each dimension it lies over, in order, with its coordinate's unit",
+          "description": "each dimension it lies over, with its coordinate's unit",
           "type": "object"
         }
       },
@@ -6072,13 +7020,13 @@
         },
         "converged": {
           "default": "",
-          "description": "whether its solve's solver converged, as the engine says",
+          "description": "whether its solve converged, as the engine says",
           "doc": "models.md \u00a7 9.1",
           "type": "string"
         },
         "fidelity": {
           "default": "",
-          "description": "how faithful its solve is: `not matched` until the match is built",
+          "description": "how faithful its solve is: `not matched` for now",
           "doc": "models.md \u00a7 10.1",
           "type": "string"
         },
@@ -6099,7 +7047,7 @@
         },
         "value": {
           "default": "",
-          "description": "its value, in the study's display units: a complex one its real and imaginary parts in the one unit; an array, the dimensions it lies over",
+          "description": "its value, in the study's display units; for an array, the dimensions it lies over",
           "doc": "models.md \u00a7 11.1",
           "type": "string"
         }
@@ -6120,7 +7068,7 @@
       "additionalProperties": false,
       "properties": {
         "arrays": {
-          "description": "for one case, each array-valued observable whole, a table of its own",
+          "description": "for one case, each array observable whole, in a table of its own",
           "doc": "models.md \u00a7 11.1",
           "items": {
             "$ref": "#/$defs/ResultArray"
@@ -6137,34 +7085,34 @@
             }
           ],
           "default": null,
-          "description": "the case shown alone, as it was named: its ID or a prefix of it; none: every case",
+          "description": "the case shown alone, as you named it; none: every case",
           "doc": "models.md \u00a7 11.1"
         },
         "engine": {
-          "description": "the engine whose solves' results are shown",
+          "description": "the engine whose results are shown",
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what to do next: each case holding an array, shown alone; the study's stages",
+          "description": "the next steps: each case with an array, shown alone; the study's stages",
           "items": {
             "$ref": "#/$defs/Action"
           },
           "type": "array"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -6243,17 +7191,17 @@
       "properties": {
         "address": {
           "default": "",
-          "description": "the file, by its address",
+          "description": "the file saved, as the page names it",
           "doc": "projects.md \u00a7 5",
           "type": "string"
         },
         "file": {
           "default": "",
-          "description": "the file, as a finding names it: from the project's folder; a global library's by its full path, shown from `~` where it lies under the home folder",
+          "description": "the file: its path in the project, or its full path in your global library",
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6269,7 +7217,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -6277,17 +7225,17 @@
         },
         "project": {
           "default": "",
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -6328,7 +7276,7 @@
           "type": "object"
         },
         "kind": {
-          "description": "the scheduler kind (femkit/data/schedulers/)",
+          "description": "the scheduler: `slurm`, or `local` for none",
           "type": "string"
         },
         "probe": {
@@ -6358,7 +7306,7 @@
       "additionalProperties": false,
       "properties": {
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6373,7 +7321,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         }
@@ -6386,10 +7334,52 @@
       "title": "SchemaCheckResult",
       "type": "object"
     },
+    "SchemeChoice": {
+      "additionalProperties": false,
+      "description": "One choice of the scheme switch (web.md \u00a7 10.2): a scheme of `theme.toml`, or the system's.",
+      "properties": {
+        "icon": {
+          "description": "its icon, by the icon set's name",
+          "type": "string"
+        },
+        "scheme": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the scheme it chooses, by its name in theme.toml; none: the system's, the default"
+        },
+        "title": {
+          "description": "what a person reads on it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scheme",
+        "title",
+        "icon"
+      ],
+      "title": "SchemeChoice",
+      "type": "object"
+    },
     "Sentences": {
       "additionalProperties": false,
-      "description": "What the canvas says of what it draws (web.md \u00a7 9.2): for each wire and each port of an opened\nblock, the first template of its list whose every placeholder the wire or the port holds a value\nfor, filled \u2014 so a sentence is always the declaration's, and the last template of each list names\nonly what every one holds.",
+      "description": "What the page says of a wire, a port of an opened block and a help's place in the manual\n(web.md \u00a7\u00a7 7.1, 9.2): for each, the first template of its list whose every placeholder it holds a\nvalue for, filled \u2014 so a sentence is always the declaration's, and the last template of each list\nnames only what every one holds.",
       "properties": {
+        "manual": {
+          "description": "the words a help's place in the manual is said in, the first it fills used: each placeholder a field of its chapter (`Chapter`)",
+          "doc": "web.md \u00a7 7.1",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
         "port": {
           "description": "the words a port of an opened block is said in, the first it fills used: each placeholder a field of the port (`GraphPort`), the nodes it names said by what a person calls them",
           "doc": "web.md \u00a7 7.6",
@@ -6411,7 +7401,8 @@
       },
       "required": [
         "wire",
-        "port"
+        "port",
+        "manual"
       ],
       "title": "Sentences",
       "type": "object"
@@ -6444,7 +7435,7 @@
           "description": "for a socket: the line to run on your own machine"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6472,7 +7463,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -6480,7 +7471,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -6497,7 +7488,7 @@
           "description": "the server's log"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -6534,7 +7525,7 @@
             }
           ],
           "default": null,
-          "description": "whether it answers as itself; unknown unless running"
+          "description": "whether it answers; unknown unless it runs"
         },
         "child": {
           "anyOf": [
@@ -6546,7 +7537,7 @@
             }
           ],
           "default": null,
-          "description": "the child's process ID"
+          "description": "its web process's ID"
         },
         "foreground": {
           "default": false,
@@ -6554,7 +7545,7 @@
           "type": "boolean"
         },
         "host": {
-          "description": "the host its pidfile was written on",
+          "description": "the host it was started on",
           "type": "string"
         },
         "listen": {
@@ -6579,11 +7570,11 @@
         },
         "said": {
           "default": "",
-          "description": "what the health route said",
+          "description": "what it answered when asked",
           "type": "string"
         },
         "state": {
-          "description": "its state, observed",
+          "description": "its state",
           "doc": "web.md \u00a7 4",
           "type": "string"
         },
@@ -6597,7 +7588,7 @@
             }
           ],
           "default": null,
-          "description": "the supervisor's process ID"
+          "description": "the server's process ID"
         }
       },
       "required": [
@@ -6624,7 +7615,7 @@
           "type": "string"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6640,7 +7631,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "plan": {
           "$ref": "#/$defs/Plan",
@@ -6648,12 +7639,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -6680,11 +7671,11 @@
       "properties": {
         "activation": {
           "$ref": "#/$defs/CopiedActivation",
-          "description": "how a job's shell gets ready"
+          "description": "how a job enters an environment"
         },
         "launch": {
           "$ref": "#/$defs/CopiedLaunch",
-          "description": "how processes start"
+          "description": "how programs start on several processes"
         }
       },
       "required": [
@@ -6757,10 +7748,10 @@
               "type": "null"
             }
           ],
-          "description": "the file that answered; none when absent"
+          "description": "the settings file read; none when there is none"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -6768,12 +7759,12 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
         "rows": {
-          "description": "every key, in the model's order",
+          "description": "every key, in the file's order",
           "items": {
             "$ref": "#/$defs/ShowRow"
           },
@@ -6805,7 +7796,7 @@
           "type": "string"
         },
         "unset": {
-          "description": "what the key's absence means",
+          "description": "what happens while it is unset",
           "type": "string"
         },
         "value": {
@@ -6843,11 +7834,11 @@
             }
           ],
           "default": null,
-          "description": "for an outcome, its operation directory"
+          "description": "for an outcome, the folder of its log"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data",
+          "description": "what the command shows",
           "doc": "web.md \u00a7 7.7"
         },
         "status": {
@@ -6865,7 +7856,7 @@
             }
           ],
           "default": null,
-          "description": "for an outcome, how it ended; `planned` the outcome a plan foresees"
+          "description": "for an outcome, how it ended; `planned` before it runs"
         }
       },
       "required": [
@@ -6882,13 +7873,13 @@
       "properties": {
         "outcome": {
           "default": "",
-          "description": "for a solve's run, its run-status record in words: its outcome, whether it converged, its result norm",
+          "description": "for a solve, how it ended: its outcome, whether it converged, its result norm",
           "doc": "models.md \u00a7 9.1",
           "type": "string"
         },
         "read": {
           "default": "",
-          "description": "what it read, in words: each share's file, the run it was read in, whether `--from` named it or which run's record led to it",
+          "description": "what it read: each file it took from an earlier stage, and from which run",
           "doc": "jobs.md \u00a7 5.1",
           "type": "string"
         },
@@ -6907,7 +7898,7 @@
         },
         "words": {
           "default": "",
-          "description": "what its records say of it \u2014 a finished run's warnings among them, `not-converged`",
+          "description": "what its records say, a warning such as `not-converged` among them",
           "doc": "jobs.md \u00a7 5.2",
           "type": "string"
         }
@@ -6928,15 +7919,15 @@
       "properties": {
         "engine": {
           "default": "",
-          "description": "its engine, for a stage keyed by one",
+          "description": "its engine, where it has one",
           "type": "string"
         },
         "folder": {
-          "description": "its calculation folder",
+          "description": "its folder",
           "type": "string"
         },
         "prepared": {
-          "description": "what it was prepared with, in words: its environment and fingerprint, its programs, a solve's writer digest, its input's files with their SHA-256 and its fidelity",
+          "description": "what it was prepared with: its environment and programs, and for a solve, its input's files and fidelity",
           "doc": "workflow.md \u00a7 7",
           "type": "string"
         },
@@ -6960,17 +7951,46 @@
       "title": "ShownStage",
       "type": "object"
     },
-    "Started": {
+    "StageLook": {
       "additionalProperties": false,
-      "description": "A line of an apply's answer: a run started, at this operation directory.",
+      "description": "A stage kind on the canvas (web.md \u00a7\u00a7 7.6, 8.1): the section it is made from, whose colour and shape\nits cards wear, and what the legend calls it.",
       "properties": {
-        "operation": {
-          "description": "`<subject>/<time>`: what the events and tail routes take",
+        "says": {
+          "description": "what the legend calls it",
+          "type": "string"
+        },
+        "section": {
+          "description": "the section of the project layout it is made from: its cards wear that section's colour and shape",
           "type": "string"
         }
       },
       "required": [
-        "operation"
+        "section",
+        "says"
+      ],
+      "title": "StageLook",
+      "type": "object"
+    },
+    "Started": {
+      "additionalProperties": false,
+      "description": "A line of an apply's answer: a run started, at this operation directory, with the steps it runs\nas its own plan states them \u2014 what its event log names them by, which an operation running each\nsubject apart names otherwise than its whole plan does (web.md \u00a7 1).",
+      "properties": {
+        "operation": {
+          "description": "`<what>/<time>`: what the events and tail routes take",
+          "type": "string"
+        },
+        "steps": {
+          "default": [],
+          "description": "the steps it runs, each by the ID its events name",
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "operation",
+        "steps"
       ],
       "title": "Started",
       "type": "object"
@@ -6988,17 +8008,17 @@
             }
           ],
           "default": null,
-          "description": "for one named, running server: the address with its token"
+          "description": "for one server named, running: the address to open, with its token"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "for each server up and not answering: the line that dumps its child's stacks into the stacks log, and its restart",
+          "description": "for each server up but not answering: the line that writes its stacks to its stacks log, and its restart",
           "items": {
             "$ref": "#/$defs/Action"
           },
@@ -7006,7 +8026,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -7046,18 +8066,32 @@
           "description": "the command it will run, when it runs one"
         },
         "describe": {
-          "description": "one line for a person",
+          "description": "what it does, in one line",
           "type": "string"
         },
         "id": {
           "description": "stable within the plan; what the event log records",
           "type": "string"
+        },
+        "under": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the heading it stands under, said once above the steps that share it; none where it stands alone",
+          "doc": "api.md \u00a7 3"
         }
       },
       "required": [
         "id",
         "describe",
-        "argv"
+        "argv",
+        "under"
       ],
       "title": "Step",
       "type": "object"
@@ -7097,7 +8131,7 @@
               "type": "string"
             }
           ],
-          "description": "how it ended; running: started, never ended"
+          "description": "how it ended; `running` if it never did"
         }
       },
       "required": [
@@ -7129,7 +8163,7 @@
             }
           ],
           "default": null,
-          "description": "the engines that can solve it: those that take its recipe's mesh at each geometry order of its cases; none where that cannot be told",
+          "description": "the engines that can solve it: those able to make its mesh at each order its cases need",
           "doc": "models.md \u00a7 5.1"
         },
         "makes": {
@@ -7153,7 +8187,7 @@
           "description": "why `study prep` cannot make them now"
         },
         "written": {
-          "description": "every case of the study written, by its ID",
+          "description": "every case written for the study, by its ID",
           "items": {
             "$ref": "#/$defs/CaseRow"
           },
@@ -7174,15 +8208,20 @@
     "StudyList": {
       "additionalProperties": false,
       "properties": {
+        "heading": {
+          "default": "",
+          "description": "the heading its next steps stand under",
+          "type": "string"
+        },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
           "type": "array"
         },
         "next": {
-          "description": "what the studies' states allow, each step once: the prep of each study whose cases it can make \u2014 none while an error stands, the first error being the next step",
+          "description": "the next steps: prep each study that can be prepped; none while an error stands",
           "doc": "projects.md \u00a7 8",
           "items": {
             "$ref": "#/$defs/Action"
@@ -7190,12 +8229,12 @@
           "type": "array"
         },
         "project": {
-          "description": "the project, by its path from the projects root",
+          "description": "the project, by its path under the projects root",
           "type": "string"
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -7212,6 +8251,7 @@
         "project",
         "studies",
         "next",
+        "heading",
         "report"
       ],
       "title": "StudyList",
@@ -7238,7 +8278,7 @@
             }
           ],
           "default": null,
-          "description": "the engines that can solve it: those that take its recipe's mesh at each geometry order of its cases; none where that cannot be told",
+          "description": "the engines that can solve it: those able to make its mesh at each order its cases need",
           "doc": "models.md \u00a7 5.1"
         },
         "makes": {
@@ -7323,37 +8363,72 @@
       "title": "Text",
       "type": "object"
     },
-    "ThemeChoice": {
+    "ThemeResult": {
       "additionalProperties": false,
-      "description": "One choice of the theme switch (web.md \u00a7 10.2): a theme of `theme.toml`, or the system's.",
       "properties": {
-        "icon": {
-          "description": "its icon, by the icon set's name",
+        "css": {
+          "default": "",
+          "description": "your changes, as the CSS the page applies over its own",
+          "doc": "web.md \u00a7 10.3",
           "type": "string"
         },
-        "theme": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "the theme it chooses, by its name in theme.toml; none: the system's, the default"
+        "file": {
+          "description": "your theme, theme.toml in femkit's config folder",
+          "type": "string"
         },
-        "title": {
-          "description": "what a person reads on it",
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "present": {
+          "description": "whether the file exists; without it the page uses femkit's theme",
+          "type": "boolean"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "values": {
+          "description": "each value taken from the file; one with a mistake is left out, femkit's kept",
+          "items": {
+            "$ref": "#/$defs/ThemeValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "issues",
+        "file",
+        "present",
+        "values",
+        "css",
+        "report"
+      ],
+      "title": "ThemeResult",
+      "type": "object"
+    },
+    "ThemeValue": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "a key your theme sets",
+          "type": "string"
+        },
+        "value": {
+          "description": "its value, as the file writes it",
           "type": "string"
         }
       },
       "required": [
-        "theme",
-        "title",
-        "icon"
+        "key",
+        "value"
       ],
-      "title": "ThemeChoice",
+      "title": "ThemeValue",
       "type": "object"
     },
     "Transition": {
@@ -7397,6 +8472,40 @@
       "title": "Transition",
       "type": "object"
     },
+    "TrashRow": {
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "description": "the trash entry, as `project restore --trashed` takes it",
+          "type": "string"
+        },
+        "name": {
+          "description": "the name it had",
+          "type": "string"
+        },
+        "path": {
+          "description": "its folder in the trash",
+          "type": "string"
+        },
+        "removed": {
+          "description": "when it was removed",
+          "type": "string"
+        },
+        "restore": {
+          "$ref": "#/$defs/Action",
+          "description": "the command that brings it back under the name it had, or, for a folder from the demos' place, under a name you give"
+        }
+      },
+      "required": [
+        "entry",
+        "name",
+        "removed",
+        "path",
+        "restore"
+      ],
+      "title": "TrashRow",
+      "type": "object"
+    },
     "Unknown": {
       "additionalProperties": false,
       "description": "A fact that could not be measured, and why. Never read as zero or none.",
@@ -7410,6 +8519,120 @@
         "unknown"
       ],
       "title": "Unknown",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "description": "A file a request receives as a streamed body (api.md \u00a7 2.3): its request field is declared\n`upload` (`json_schema_extra={\"upload\": True}`, core.md \u00a7 2). At plan it holds the file's\ndescription alone, so the plan is made, and shown, before a byte is sent; at apply the same,\nthe surface handing the apply the body as a stream beside the request, never in its JSON.",
+      "properties": {
+        "name": {
+          "description": "the file's name, as it is written",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "the SHA-256 of its bytes",
+          "pattern": "^(?:[0-9a-f]{64})$",
+          "type": "string"
+        },
+        "size": {
+          "description": "its exact size, in bytes",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "sha256"
+      ],
+      "title": "Upload",
+      "type": "object"
+    },
+    "UploadOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "description": "the file written, by its path in the project",
+          "type": "string"
+        },
+        "issues": {
+          "description": "findings to act on",
+          "items": {
+            "$ref": "#/$defs/Issue"
+          },
+          "type": "array"
+        },
+        "log": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "the folder of this command's log"
+        },
+        "next": {
+          "description": "the next step: check the project",
+          "items": {
+            "$ref": "#/$defs/Action"
+          },
+          "type": "array"
+        },
+        "plan": {
+          "$ref": "#/$defs/Plan",
+          "description": "the plan that was applied"
+        },
+        "project": {
+          "description": "the project, by its name",
+          "type": "string"
+        },
+        "replaces": {
+          "default": false,
+          "description": "whether it replaced a file",
+          "type": "boolean"
+        },
+        "report": {
+          "$ref": "#/$defs/Report",
+          "description": "what the command shows: its lines and tables, then its findings",
+          "doc": "web.md \u00a7 7.7",
+          "readOnly": true
+        },
+        "sha256": {
+          "description": "its SHA-256",
+          "type": "string"
+        },
+        "size": {
+          "description": "its size, in bytes",
+          "type": "integer"
+        },
+        "status": {
+          "description": "whether every step finished; `planned` before anything runs",
+          "doc": "api.md \u00a7 2.3",
+          "enum": [
+            "done",
+            "failed",
+            "planned"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "issues",
+        "plan",
+        "status",
+        "log",
+        "project",
+        "file",
+        "size",
+        "sha256",
+        "replaces",
+        "next",
+        "report"
+      ],
+      "title": "UploadOutcome",
       "type": "object"
     },
     "ValidateOutcome": {
@@ -7431,11 +8654,11 @@
             }
           ],
           "default": null,
-          "description": "its GPU qualification afterwards",
+          "description": "whether its GPU checks passed, afterwards",
           "doc": "envs.md \u00a7 5"
         },
         "issues": {
-          "description": "findings a person should act on",
+          "description": "findings to act on",
           "items": {
             "$ref": "#/$defs/Issue"
           },
@@ -7451,7 +8674,7 @@
             }
           ],
           "default": null,
-          "description": "the operation directory holding its event log"
+          "description": "the folder of this command's log"
         },
         "name": {
           "default": "",
@@ -7459,7 +8682,7 @@
           "type": "string"
         },
         "outcomes": {
-          "description": "every recorded check outcome",
+          "description": "each check's result",
           "items": {
             "$ref": "#/$defs/CheckOutcome"
           },
@@ -7471,7 +8694,7 @@
         },
         "report": {
           "$ref": "#/$defs/Report",
-          "description": "what a person reads, as data: built from the result's fields alone, deciding nothing; its findings follow its blocks",
+          "description": "what the command shows: its lines and tables, then its findings",
           "doc": "web.md \u00a7 7.7",
           "readOnly": true
         },
@@ -7489,7 +8712,7 @@
           "doc": "envs.md \u00a7 3.2"
         },
         "status": {
-          "description": "whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+          "description": "whether every step finished; `planned` before anything runs",
           "doc": "api.md \u00a7 2.3",
           "enum": [
             "done",
@@ -7542,11 +8765,11 @@
             }
           ],
           "default": null,
-          "description": "for a reference, the address of the value that names; none for an artifact flowing"
+          "description": "for a reference, the address of the value that names; none for a file flowing"
         },
         "checked": {
           "default": true,
-          "description": "false for a wire through a group whose kind waits on the built geometry, not checked yet",
+          "description": "false for a wire through a group not checked until the geometry is built",
           "doc": "models.md \u00a7 11.2",
           "type": "boolean"
         },
@@ -7560,7 +8783,7 @@
             }
           ],
           "default": null,
-          "description": "for a reference, the key that names it, within the naming part's file, as a finding names its key (`Issue.key`)",
+          "description": "for a reference, the key that names it in the naming part's file",
           "doc": "web.md \u00a7 7.6"
         },
         "source": {
@@ -7577,7 +8800,7 @@
             }
           ],
           "default": null,
-          "description": "the port it leaves by: an output, a group a component promises; none for a node named whole"
+          "description": "the port it leaves by: an output, or a group a component promises; none for a whole node"
         },
         "target": {
           "description": "the node that takes, or names",
@@ -7593,10 +8816,10 @@
             }
           ],
           "default": null,
-          "description": "the port it reaches: the input it feeds, the field that names; none for a definition a value's text uses, or what an axis varies"
+          "description": "the port it reaches: the input it feeds, or the key that names; none for a definition used in a value, or an axis"
         },
         "type": {
-          "description": "what it carries: the `ref` annotation's type, `definition`, a node's kind, or an artifact type",
+          "description": "what it carries: a reference's type, `definition`, a node's kind, or a file type",
           "type": "string"
         }
       },

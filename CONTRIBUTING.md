@@ -33,6 +33,11 @@ python tools/testrun.py run tests/basic -- -k words         # pytest's own optio
 python tools/testrun.py status --fails                      # what the run supports saying
 ```
 
+The web tier runs inside the web environment, through the manager's own
+`run`, once that environment has its developer tools — `femkit env install
+web --with-dev-tools` ([manual chapter 1](docs/manual/1-install.md)) — by
+the command [`testing.md`](docs/contracts/testing.md) § 4.1 gives.
+
 The suite runs only through the runner: `pytest` started any other way is
 refused, and says which runner command does what it was asked. Every run's
 log is kept under `.test-progress/`. The discipline of running tests — the

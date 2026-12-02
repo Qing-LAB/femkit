@@ -20,7 +20,7 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.config.probe import place
-from femkit.core import dirs, locks, persist, process, text, view
+from femkit.core import commandline, dirs, locks, persist, process, text, view
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.persist import open_private, private_dir
@@ -30,7 +30,8 @@ from femkit.definitions import catalogue
 from femkit.envs import start
 from femkit.server import health, protocol, startup, supervisor
 from femkit.server.protocol import LOOPBACK, Listen
-from femkit.server.state import CLEAN, NEW_CHILD, RESTART, START, STOP, does, facts, machine, require
+from femkit.server.state import (ANSWER, ANSWERED, ATTACH, CLEAN, DETACH, GONE, LISTEN, NEW_CHILD, RESTART, STOP,
+                                 TOKEN, does, facts, machine, require)
 from femkit.config.requests import CONFIG_SHOW
 from femkit.server.requests import (DEFAULT_PORT, SERVE_FOREGROUND, SERVE_RESTART, SERVE_START, SERVE_STATUS,
                                     SERVE_STOP, ServeRequest, StatusRequest, TargetRequest)
@@ -88,8 +89,9 @@ def web_python(ctx: Context) -> str:
     """The Python of the environment the server's child runs in, `web`; refused where that
     environment's state does not allow its use, with that state's own next steps (web.md § 4;
     envs.md § 3.3)."""
+    from femkit.envs import layout
     from femkit.envs.state import usable
-    return str(usable(ctx, _child(ctx).environment, "the web server").prefix / "bin" / "python")
+    return str(layout.python(usable(ctx, _child(ctx).environment, "the web server").prefix))
 
 
 def _preflight(listen: Listen, ctx: Context) -> None:
@@ -104,7 +106,7 @@ def _preflight(listen: Listen, ctx: Context) -> None:
                       (view.command(CONFIG_SHOW),), code="config-does-not-load", subject="config.toml") from None
     for declared in startup.registered():
         try:
-            declared.load()
+            declared.load(ctx)
         except DefinitionError as exc:
             raise Refused(f"{declared.what} does not load, so the server could not start: {exc}", declared.next,
                           code=declared.code, subject=exc.file) from None
@@ -112,10 +114,8 @@ def _preflight(listen: Listen, ctx: Context) -> None:
     private_dir(dirs.runtime_dir(), make=False)   # made by the apply, never by a plan
     if listen.socket and len(listen.socket.encode()) > protocol.SOCKET_PATH_MAX:
         raise UsageError(f"the socket's path is longer than a Unix socket's {protocol.SOCKET_PATH_MAX} bytes: "
-                         f"{listen.socket}", (view.shell(
-                             f"export {dirs.VARIABLES['runtime']}={{path}}",
-                             fills=[view.Fill(field="path", label="a runtime directory with a shorter absolute path",
-                                              example="/a/shorter/path")]),),
+                         f"{listen.socket}; give femkit's home a shorter path",
+                         (dirs.home_step("femkit's home, at a shorter path"),),
                          code="socket-path-too-long", subject=listen.socket)
 
 
@@ -125,7 +125,7 @@ def _clear_left_socket(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
     if not stat.S_ISSOCK(path.lstat().st_mode):
-        raise Refused(f"{path} is in the way and is not a socket; remove it, or set {dirs.VARIABLES['runtime']}",
+        raise Refused(f"{path} is in the way and is not a socket; remove it, or give femkit another home",
                       code="not-a-socket", subject=str(path))
     probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -208,7 +208,7 @@ def _end_stale(f) -> list[str]:
     said = []
     if f.pidfile is not None and f.pidfile.child is not None and f.pidfile.child.alive():
         end(f.pidfile.child, group=True)   # a child leads its own group, as every child femkit starts
-        said.append(f"ended the child still running, pid {f.pidfile.child.pid}")
+        said.append(f"ended its web process, still running, pid {f.pidfile.child.pid}")
     listen = f.pidfile.listen if f.pidfile else Listen.named(f.name)
     supervisor.remove_files(listen)
     return said
@@ -257,7 +257,7 @@ class ServeOutcome(Outcome):
         if self.address and self.status == "done":
             blocks += _serving(self.listen or "", self.forwarding, self.address)
         if self.server_log:
-            blocks.append(view.Text(text=f"log: {self.server_log}"))
+            blocks.append(view.Text(text=text.said(commandline.declared().words.log, path=text.path(self.server_log))))
         return view.Report(blocks=blocks)
 
 
@@ -292,25 +292,26 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
     require(ctx, f, state, "start")
     _preflight(listen, ctx)
     done = does(ctx, f, state)     # what its table gives the state: a stale one's files removed first
-    steps = [Step(id="clean", describe="remove the stale server's files, ending a child it left")] \
-        if CLEAN in done else []
-    if START not in done:
+    steps = [_step(m, f, CLEAN)] if CLEAN in done else []
+    if LISTEN not in done:
         return Plan(subjects=(protocol.subject(listen.name),), steps=tuple(steps))
-    steps += [Step(id="listen", describe=f"listen on {listen.describe()}"),
-              Step(id="token", describe=f"write the access token to {text.path(protocol.token_file(listen.name))}")]
+    steps += [_step(m, f, LISTEN), _step(m, f, TOKEN)]
     uses, module = _uses(ctx), _child(ctx).module
     if detached:
         shown = supervisor.argv(sys.executable, web_python(ctx), module, listen,
                                 {"socket": "<socket>", "lock": "<lock>", "use": [f"<{s}>" for s in uses]},
                                 json.dumps(_holds(listen)), req.log_max_mb * 1024 * 1024, req.log_keep)
-        steps += [Step(id="supervise", describe="start the supervisor, detached, which runs the web application",
-                       argv=tuple(shown)),
-                  Step(id="answer", describe="wait until it answers with the token")]
+        steps += [_step(m, f, DETACH, shown), _step(m, f, ANSWER)]
     else:
-        steps += [Step(id="supervise", describe="run the supervisor here, until Ctrl-C or `serve stop`, which "
-                                                "runs the web application", argv=tuple(supervisor.child_argv(
-                                                    web_python(ctx), module, listen, "<socket>", "<this process>")))]
+        steps += [_step(m, f, ATTACH, supervisor.child_argv(web_python(ctx), module, listen, "<socket>",
+                                                             "<this process>"))]
     return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
+
+
+def _step(m, f, task: str, argv=None) -> Step:
+    """The plan's step that does the server's task ``task``, by its name, its sentence the table's
+    (web.md § 4; core.md § 7)."""
+    return Step(id=task, describe=m.said(task, f), argv=tuple(argv) if argv is not None else None)
 
 
 def _started(plan: Plan) -> tuple[Listen, object]:
@@ -321,7 +322,7 @@ def _started(plan: Plan) -> tuple[Listen, object]:
 
 @operation(SERVE_START, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)
 class ServeStart:
-    """Start the web server in the background, supervised; print the address to open."""
+    """Start the page's server in the background. Prints the address to open, with its token."""
 
     def plan(self, req: ServeRequest, ctx: Context) -> Plan:
         return _start_plan(req, ctx, detached=True)
@@ -335,15 +336,15 @@ class ServeStart:
         held: dict = {}
 
         def do(step: Step, where: Path):
-            if step.id == "clean":
+            if step.id == CLEAN:
                 for line in _end_stale(f):
                     observer.note(line)
-            elif step.id == "listen":
+            elif step.id == LISTEN:
                 private_dir(dirs.runtime_dir())
                 held["socket"] = _bind(listen)
-            elif step.id == "token":
+            elif step.id == TOKEN:
                 held["token"] = _write_token(listen)
-            elif step.id == "supervise":
+            elif step.id == DETACH:
                 sock, lock_fd = held["socket"], locks.held_fd(protocol.subject(listen.name))
                 use_fds = {f"<{s}>": locks.held_fd(s) for s in plan.shared}
                 fds = {"<socket>": str(sock.fileno()), "<lock>": str(lock_fd), **{k: str(v) for k, v in use_fds.items()}}
@@ -352,7 +353,7 @@ class ServeStart:
                                                     env=dirs.femkit_env(start.clean(ctx)), cwd=dirs.checkout(),
                                                     log=protocol.supervisor_log(listen.name))
                 sock.close()  # the supervisor holds it now
-            elif step.id == "answer":
+            elif step.id == ANSWER:
                 ok, said = _wait_answer(listen, held["token"], held["supervisor"].alive)
                 observer.note(said)
                 if not ok:
@@ -374,8 +375,8 @@ class ServeStart:
 
 @operation(SERVE_FOREGROUND, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)
 class ServeForeground:
-    """Run the web server in this terminal, supervised; Ctrl-C stops it. `serve status`,
-    `restart` and `stop` act on it from another terminal."""
+    """Run the page's server in this terminal. Ctrl-C stops it; `serve status`, `restart` and
+    `stop` work on it from another terminal."""
 
     def plan(self, req: ServeRequest, ctx: Context) -> Plan:
         return _start_plan(req, ctx, detached=False)
@@ -400,15 +401,15 @@ class ServeForeground:
             threading.Thread(target=wait, daemon=True).start()
 
         def do(step: Step, where: Path):
-            if step.id == "clean":
+            if step.id == CLEAN:
                 for line in _end_stale(f):
                     observer.note(line)
-            elif step.id == "listen":
+            elif step.id == LISTEN:
                 private_dir(dirs.runtime_dir())
                 held["socket"] = _bind(listen)
-            elif step.id == "token":
+            elif step.id == TOKEN:
                 held["token"] = _write_token(listen)
-            elif step.id == "supervise":
+            elif step.id == ATTACH:
                 for subject in (protocol.subject(listen.name), *plan.shared):  # the runner's holds, named as the server
                     locks.adopt(locks.held_fd(subject), *_holds(listen))
                 code = supervisor.supervise(listen, held["socket"].fileno(), step.argv[0],  # the plan's Python
@@ -438,8 +439,7 @@ def _child_locks(f, force: bool, verb: view.Verb) -> None:
     own = protocol.subject(f.name)  # the kernel names the process that took a lock; the server's was taken by `start`
     held = sorted(s for s, pid in locks.holders().items() if pid == child.pid and s != own)
     if held:
-        raise Refused(f"the server's child holds {', '.join(held)}: an operation started from the page runs, "
-                      f"and would stop with it",
+        raise Refused(f"a command started from the page is running ({', '.join(held)}) and would stop with it",
                       (view.command(verb, force=True, **protocol.target(f.name)),), code="operation-running",
                       subject=f.name)
 
@@ -448,28 +448,27 @@ def _signal(f, sig: int) -> Identity:
     """Signal the supervisor the pidfile names, only when it is that process (core.md § 8)."""
     who = f.pidfile.supervisor
     if not process.signal(who, sig):
-        raise PlanStale("the supervisor ended since the plan; plan again", (view.command(SERVE_STATUS),),
+        raise PlanStale("the server ended since the plan was made; plan again", (view.command(SERVE_STATUS),),
                         code="supervisor-ended", subject=f.name)
     return who
 
 
 @operation(SERVE_RESTART, result=ServeOutcome, surfaces=CLI_ALONE)
 class ServeRestart:
-    """Replace the server's child with a fresh one, keeping its address and token: how a
-    change to the application's code takes effect."""
+    """Restart the server, keeping its address and token. A change to femkit's code takes
+    effect then."""
 
     def plan(self, req: TargetRequest, ctx: Context) -> Plan:
         name = _target(req).name
         f = facts(name)
-        state = machine(ctx).observe(f)
+        m = machine(ctx)
+        state = m.observe(f)
         require(ctx, f, state, "restart")
         if NEW_CHILD not in does(ctx, f, state):   # what its table gives the state
             return Plan()
         _preflight(f.pidfile.listen, ctx)
         _child_locks(f, req.force, SERVE_RESTART)
-        return Plan(steps=(Step(id="signal", describe=f"ask the supervisor, pid {f.pidfile.supervisor.pid}, "
-                                                      "for a new child (SIGHUP)"),
-                           Step(id="answer", describe="wait until the new child answers with the token")))
+        return Plan(steps=(_step(m, f, NEW_CHILD), _step(m, f, ANSWERED)))
 
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
         """The supervisor the pidfile names: the one a restart signals."""
@@ -483,9 +482,9 @@ class ServeRestart:
         listen, token, held = f.pidfile.listen, _read_token(f.name), {}
 
         def do(step: Step, where: Path):
-            if step.id == "signal":
+            if step.id == NEW_CHILD:
                 held["supervisor"] = _signal(f, signal.SIGHUP)
-            elif step.id == "answer":
+            elif step.id == ANSWERED:
                 ok, said = _wait_answer(listen, token or "", held["supervisor"].alive, previous=f.pidfile.child)
                 observer.note(said)
                 return ("done" if ok else "failed"), protocol.log_file(listen.name)
@@ -497,23 +496,22 @@ class ServeRestart:
 
 @operation(SERVE_STOP, result=ServeOutcome, subject="plan", surfaces=CLI_ALONE)
 class ServeStop:
-    """Stop the server: its child, then its supervisor; the pidfile, the token and the
-    socket go with them."""
+    """Stop the server. Its token, and its socket if it has one, are removed."""
 
     def plan(self, req: TargetRequest, ctx: Context) -> Plan:
         name = _target(req).name
         f = facts(name)
-        state = machine(ctx).observe(f)
+        m = machine(ctx)
+        state = m.observe(f)
         require(ctx, f, state, "stop")
         done = does(ctx, f, state)    # what its table gives the state: nothing, a stale one's files, a stop
         if CLEAN in done:
             return Plan(subjects=(protocol.subject(name),),   # free since its supervisor ended: held while cleaning
-                        steps=(Step(id="clean", describe="remove the stale server's files, ending a child it left"),))
+                        steps=(_step(m, f, CLEAN),))
         steps: tuple[Step, ...] = ()
         if STOP in done:
             _child_locks(f, req.force, SERVE_STOP)
-            steps = (Step(id="signal", describe=f"stop the supervisor, pid {f.pidfile.supervisor.pid} (SIGTERM)"),
-                     Step(id="gone", describe="wait until it has ended and released its lock"))
+            steps = (_step(m, f, STOP), _step(m, f, GONE))
         return Plan(steps=steps)   # the running supervisor holds the server's lock
 
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
@@ -526,20 +524,24 @@ class ServeStop:
         name = _target(req).name
         f = facts(name)
         listen = f.pidfile.listen if f.pidfile else Listen.named(name)
-        if any(s.id == "signal" for s in plan.steps):
+        if any(s.id == STOP for s in plan.steps):
             _child_locks(f, req.force, SERVE_STOP)  # again: the page may have started one since the plan
 
         def do(step: Step, where: Path):
-            if step.id == "clean":
+            if step.id == CLEAN:
                 for line in _end_stale(f):
                     observer.note(line)
-            elif step.id == "signal":
+            elif step.id == STOP:
                 _signal(f, signal.SIGTERM)
-            elif step.id == "gone":
+            elif step.id == GONE:
+                # Ended, and its lock free: each seen, since the kernel frees the lock as the process
+                # exits, a moment before it has ended (web.md § 4).
+                def going() -> bool:
+                    return locks.is_held(protocol.subject(name)) or f.pidfile.supervisor.alive()
                 deadline = time.monotonic() + STOP_WAIT
-                while locks.is_held(protocol.subject(name)) and time.monotonic() < deadline:
+                while going() and time.monotonic() < deadline:
                     time.sleep(0.1)
-                if locks.is_held(protocol.subject(name)):
+                if going():
                     end(f.pidfile.supervisor, grace=0)   # alone: in a terminal it may share a group with others
                     if f.pidfile.child:
                         end(f.pidfile.child, grace=0, group=True)
@@ -555,22 +557,23 @@ class ServeStop:
 
 class ServerRow(Model):
     name: str = Field(description="the port, or `sock`")
-    host: str = Field(description="the host its pidfile was written on")
-    state: str = Field(description="its state, observed", json_schema_extra={"doc": "web.md § 4"})
+    host: str = Field(description="the host it was started on")
+    state: str = Field(description="its state", json_schema_extra={"doc": "web.md § 4"})
     listen: str | None = Field(default=None, description="where it listens")
-    supervisor: int | None = Field(default=None, description="the supervisor's process ID")
-    child: int | None = Field(default=None, description="the child's process ID")
+    supervisor: int | None = Field(default=None, description="the server's process ID")
+    child: int | None = Field(default=None, description="its web process's ID")
     foreground: bool = Field(default=False, description="run by `serve foreground` in a terminal")
-    answers: bool | None = Field(default=None, description="whether it answers as itself; unknown unless running")
-    said: str = Field(default="", description="what the health route said")
+    answers: bool | None = Field(default=None, description="whether it answers; unknown unless it runs")
+    said: str = Field(default="", description="what it answered when asked")
     log: str = Field(description="the server's log")
 
 
 class StatusResult(Result):
     servers: list[ServerRow] = Field(default_factory=list)
-    address: str | None = Field(default=None, description="for one named, running server: the address with its token")
-    next: list[view.Action] = Field(default_factory=list, description="for each server up and not answering: the "
-                                    "line that dumps its child's stacks into the stacks log, and its restart")
+    address: str | None = Field(default=None, description="for one server named, running: the address to open, "
+                                                           "with its token")
+    next: list[view.Action] = Field(default_factory=list, description="for each server up but not answering: the "
+                                    "line that writes its stacks to its stacks log, and its restart")
 
     @property
     def report(self) -> view.Report:
@@ -578,7 +581,7 @@ class StatusResult(Result):
             return view.Report(blocks=[view.Text(text="no server is running")])
         rows = [{"listen": s.listen or s.name,
                  "state": s.state + (" (foreground)" if s.foreground else ""),
-                 "supervisor": (f"pid {s.supervisor}" + (f", child {s.child}" if s.child else ""))
+                 "supervisor": (f"pid {s.supervisor}" + (f", web process {s.child}" if s.child else ""))
                  if s.supervisor else "",
                  "answers": "" if s.answers is None else "answers" if s.answers else f"NOT ANSWERING: {s.said}"}
                 for s in self.servers]
@@ -586,8 +589,8 @@ class StatusResult(Result):
         if self.address:
             blocks.append(view.Text(text=f"open:  {self.address}"))
         if self.next:
-            blocks.append(view.Next(label="up and not answering: dump its child's stacks into the stacks log, "
-                                          "then decide on a restart", actions=self.next))
+            blocks.append(view.Next(label="up but not answering: write its stacks to its stacks log, then decide "
+                                          "whether to restart it", actions=self.next))
         return view.Report(blocks=blocks)
 
 
@@ -623,8 +626,8 @@ def _row(ctx: Context, name: str) -> ServerRow:
 
 @operation(SERVE_STATUS, result=StatusResult)
 def serve_status(req: StatusRequest, ctx: Context) -> StatusResult:
-    """Every server this account runs here, each with two answers kept apart: is it up, and
-    does it answer as itself. The address with its token only for one named server."""
+    """Show your servers here: is each up, and does it answer. Name one with --port or --socket
+    to print its address, with its token, too."""
     if req.port is not None or req.socket:
         name = _target(req).name
         row = _row(ctx, name)

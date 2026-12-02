@@ -160,7 +160,7 @@ def test_the_contracts_tree_and_records_are_a_summary_of_the_catalogue():
     contract = (CHECKOUT / "docs" / "contracts" / "jobs.md").read_text(encoding="utf-8")
     tree = re.search(r"```text\n(<calculation>/.*?)```", contract, re.S).group(1)
     named = [m.group(1) for m in re.finditer(r"[├└]── (<[^>]+>|\S+)", tree)]
-    catalogue = layout.read().files.values()
+    catalogue = layout.read(ctx().definitions).files.values()
     calculation = {r.name for r in catalogue if "calculation" in r.lies}
     for name in named:
         if name.startswith("run-"):
@@ -360,16 +360,18 @@ def test_prepare_refuses_an_unstated_setting_and_one_process_with_ranks(here, tm
     of a record with no `launch.mpi`, or one process asked with more than one rank; or a setting's
     refusal names another next step than its one builder's — `config init`, which asks, for the
     activation; `config set launch.mpi`, which no workstation's `config init` proposes — then the
-    probe, each on the machine the record describes (jobs.md § 3's table: "next: `config init`,
-    which asks for the activation; `config set launch.mpi`"; config.md § 3.2)."""
+    probe, each on the machine the record describes — or under another code than every unset
+    setting's, about its first key (jobs.md § 3's table: "next: `config init`, which asks for the
+    activation; `config set launch.mpi`"; config.md § 3.2: "`Unstated` · `setting-unset`, about the
+    first key unset")."""
     machine("bare", here, identity="bare", settings={})
     calc = calculation(tmp_path / "calc", "")
-    with refused(Unstated, "setting-unstated", "activation.preamble") as caught:
+    with refused(Unstated, "setting-unset", "activation.preamble") as caught:
         apply("job.prepare", dir=str(calc), target="bare")
     assert [(a.call.operation, a.on) for a in caught.value.next] == [("config.init", "bare"), ("job.probe", "bare")]
     machine("no-mpi", here, identity="no-mpi", settings={"activation": {"preamble": [], "command": "conda activate"}})
     many = calculation(tmp_path / "many", "", resources={"ranks": 2, "threads": 1, "gpus": 0})
-    with refused(Unstated, "setting-unstated", "launch.mpi") as caught:
+    with refused(Unstated, "setting-unset", "launch.mpi") as caught:
         apply("job.prepare", dir=str(many), target="no-mpi")
     assert [(a.call.operation, a.on) for a in caught.value.next] == [("config.set", "no-mpi"),
                                                                      ("job.probe", "no-mpi")]
@@ -551,7 +553,7 @@ def test_a_run_starts_clean_enters_its_environment_by_name_and_runs_on_its_pytho
     first; if the environment's thread variable is not the request's threads; or if the run is not
     told its wall and its job's start (jobs.md § 4, blocks 4, 9, 10)."""
     ahead(tmp_path / "site", monkeypatch, {"python": "#!/bin/sh\necho 'a site python' > python.txt\n"})
-    apply("config.set", key="activation.preamble", value=f'["export SITE_FIRST={tmp_path / "site"}"]')
+    apply("config.set", key="activation.preamble", value=[f"export SITE_FIRST={tmp_path / 'site'}"])
     machine("local", here)                                        # the preamble, as the record copies it
     kit.polluted(monkeypatch)
     calc = calculation(tmp_path / "calc", "env > seen.env\n", resources={**RESOURCES, "wall": "00:02:00"},
@@ -596,7 +598,7 @@ def test_source_activate_after_the_clean_start_stops_saying_nothing_put_activate
     after its clean start — `PATH` the system's — without saying that nothing put `activate` on PATH,
     which a site's preamble does by loading the manager, so the person reads a bare shell error
     (jobs.md § 4, block 8; envs.md § 4.4)."""
-    apply("config.set", key="activation.command", value='"source activate"')
+    apply("config.set", key="activation.command", value=["source activate"])
     machine("local", here)
     calc = calculation(tmp_path / "calc", "true\n")
     prepared(calc)
@@ -642,7 +644,8 @@ def test_help_and_a_dry_run_write_nothing_and_any_other_argument_is_refused(here
     dry = subprocess.run(["bash", script, "--dry-run"], cwd=calc, capture_output=True, text=True)
     assert dry.returncode == 0, dry.stderr
     assert "the command: ElmerSolver case.sif" in dry.stdout and "threads per rank: 2, from job.toml" in dry.stdout
-    assert "the environment: elmer, femkit-elmer with the manager" in dry.stdout
+    (said,) = [line for line in dry.stdout.splitlines() if line.startswith("the environment:")]
+    assert {"elmer", "femkit-elmer"} <= set(said.replace("(", " ").replace(")", " ").replace(",", " ").split())
     assert subprocess.run(["bash", script, "-h"], cwd=calc, capture_output=True).returncode == 0
     for wrong in (["--np", "4"], ["--bogus"], [str(tmp_path)]):
         assert subprocess.run(["bash", script, *wrong], cwd=calc, capture_output=True).returncode == 1, wrong
@@ -683,7 +686,7 @@ def test_a_dry_run_says_what_it_would_run_once_the_environment_is_entered_with_e
                                      f"! {first}", "!   Solver 1: Tolerance — default none, asked 1e-8", f"! {last}"]
     assert subprocess.run(["bash", script, "--dry-run"], cwd=tmp_path, capture_output=True).returncode == 1
     assert sorted(p.name for p in calc.iterdir()) == listing
-    apply("config.set", key="activation.preamble", value=f'["source {tmp_path}/site/env.sh"]')
+    apply("config.set", key="activation.preamble", value=[f"source {tmp_path}/site/env.sh"])
     machine("local", here)
     other = calculation(tmp_path / "other", "")
     prepared(other)
@@ -775,7 +778,7 @@ def test_the_checks_records_are_found_by_the_document_each_holds_never_by_a_name
     held = table.read_text()
     table.write_text(held.replace('document = "outputs"\n', ""))
     with refused(DefinitionError, "definition-invalid"):
-        layout.read()
+        layout.read(ctx().definitions)
     table.write_text(held)
 
 
@@ -783,7 +786,7 @@ def test_a_preamble_that_sources_a_missing_file_stops_the_run_before_its_end(her
     """Fails if a preamble written for another machine runs halfway: every absolute file a bare
     `source` line of it names is checked readable first, and a missing one stops the run with
     ended.json saying so (jobs.md § 4, blocks 6 and 8)."""
-    apply("config.set", key="activation.preamble", value=f'["source {tmp_path}/site/env.sh"]')
+    apply("config.set", key="activation.preamble", value=[f"source {tmp_path}/site/env.sh"])
     machine("local", here)
     calc = calculation(tmp_path / "calc", "echo ran > ran.txt\n")
     prepared(calc)
@@ -792,6 +795,85 @@ def test_a_preamble_that_sources_a_missing_file_stops_the_run_before_its_end(her
     assert record_of(made, "ended").reason == f"stopped before its end: the preamble sources {tmp_path}/site/env.sh, " \
                                               "which is not readable here"
     assert not (made / "ran.txt").exists()
+
+
+def test_a_folders_refusals_and_its_scripts_stops_are_said_in_their_declarations_words(definitions, here, tmp_path):
+    """Fails if what a run script says when it stops — in its records, or on its standard error
+    before it writes any: started a second time, or not by its launch — or what a folder's state
+    says to a launch it does not allow, is written in code rather than in the catalogue's `[stops]`
+    and the folder's table's `[refuses]` — so declarations that word them otherwise change nothing
+    (jobs.md §§ 4, 5.5; core.md § 7)."""
+    stops, table = definitions / "jobs" / "files.toml", definitions / "states" / "calculation.toml"
+    kit.rewrite(stops, 'unreadable-source = "{by} sources {file}, which is not readable here"',
+                'unreadable-source = "{file} cannot be read, and {by} sources it"')
+    kit.rewrite(stops, 'before-end = "stopped before its end"', 'before-end = "ended early"')
+    kit.rewrite(stops, 'started-already = "this run has started already ({started}): a run is one start, and '
+                       '`femkit job launch` opens the next"', 'started-already = "{started} says it ran once"')
+    kit.rewrite(stops, 'not-launched = "this script was not started by its launch, so the launch-door gate refuses it '
+                       '(launched-by: {claim}): a run is started by `femkit job launch`, which writes its records; no '
+                       'other start is taken"', 'not-launched = "no launch started it, but {claim}"')
+    kit.rewrite(table, "describe = \"{dir}'s {changed} changed since it was prepared\"",
+                'describe = "{changed} of {dir} is not what was prepared"')
+    apply("config.set", key="activation.preamble", value=[f"source {tmp_path}/site/env.sh"])
+    machine("local", here)
+    calc = calculation(tmp_path / "calc", "echo ran > ran.txt\n")
+    prepared(calc)
+    made = Path(launched(calc, foreground=True).runs[0].run)
+    assert record_of(made, "ended").reason == f"ended early: {tmp_path}/site/env.sh cannot be read, and the preamble " \
+                                              "sources it"
+    again = subprocess.run(["bash", files().name("script"), str(made)], cwd=made, capture_output=True, text=True,
+                           env={**os.environ, "FEMKIT_LAUNCHED_BY": "femkit job launch"})
+    assert again.returncode == 2 and again.stderr == f"femkit: {made}/{files().name('started')} says it ran once\n"
+    fresh = tmp_path / "by-hand"
+    fresh.mkdir()
+    shutil.copy(made / files().name("script"), fresh / files().name("script"))
+    gate = subprocess.run(["bash", files().name("script"), str(fresh)], cwd=fresh, capture_output=True, text=True,
+                          env={k: v for k, v in os.environ.items() if k != "FEMKIT_LAUNCHED_BY"})
+    assert gate.returncode == 2 and gate.stderr == "femkit: no launch started it, but none\n"
+    script = files().name("script")
+    (calc / script).write_text((calc / script).read_text() + "# changed\n")
+    with refused(Refused, "prepared-stale", str(calc / script)) as caught:
+        launched(calc)
+    assert str(caught.value) == f"{script} of {calc} is not what was prepared"
+
+
+def test_a_reason_the_script_stops_with_is_the_catalogues_or_refused_at_its_key(definitions, here, tmp_path):
+    """Fails if the reasons the run script stops with, and the values each sentence may name, are a
+    list kept in code beside the catalogue's — so a catalogue lacking a reason only a sequence's walk
+    stops with serves no calculation folder either — or if a script that would stop for a reason the
+    catalogue lacks, or with a sentence naming a value it does not give, is written, or fails as
+    femkit's defect, rather than refused at that reason's key (jobs.md § 4: "the values a sentence
+    may name are those it names … `DefinitionError` at the catalogue's key")."""
+    stops = definitions / "jobs" / "files.toml"
+    kit.rewrite(stops, 'no-femkit = "the femkit command is not at {femkit}"\n', "")
+    kit.rewrite(stops, 'part-refused = "the launch of {part} was refused: the sequence stops"',
+                'part-refused = "the launch of {part} was refused after {seconds}"')
+    calc = calculation(tmp_path / "runs" / "calc", "echo ran\n")
+    prepared(calc)                                           # its script never stops for either reason
+    seq = launch_folder(tmp_path / "runs" / "launch" / "seq-001", "sequence", ["../../calc"])
+    prepared(seq)
+    with refused(DefinitionError, "definition-invalid", str(stops)) as caught:   # its walk, written at its launch
+        kit.planned("job.launch", dir=str(seq))
+    assert [p[0] for p in caught.value.problems] == ["stops.no-femkit"]
+    kit.rewrite(stops, 'not-found = "{program}', 'no-femkit = "the femkit command is not at {femkit}"\nnot-found = "{program}')
+    with refused(DefinitionError, "definition-invalid", str(stops)) as caught:
+        kit.planned("job.launch", dir=str(seq))
+    assert [p[0] for p in caught.value.problems] == ["stops.part-refused"]
+    assert "{seconds}" in caught.value.problems[0][1]
+
+
+def test_a_run_set_up_and_never_launched_says_its_states_own_sentence(definitions, here, tmp_path):
+    """Fails if what a person reads beside a pending run is written in code rather than its state's
+    sentence in `run.toml` — so a table that words it otherwise changes nothing (jobs.md § 5.2;
+    core.md § 7)."""
+    kit.rewrite(definitions / "states" / "run.toml", 'pending = "set up, never launched"',
+                'pending = "made, and no job started it"')
+    calc = calculation(tmp_path / "calc", "echo ran\n")
+    prepared(calc)
+    made = calc / files().run_name(1)
+    made.mkdir()                                       # a launch cut short: its run opened, nothing written in it
+    found = runs.observe(ctx(), made)
+    assert found.state.value == "pending" and found.words == "made, and no job started it"
 
 
 def test_a_gpu_asked_for_and_none_visible_stops_the_run_after_its_traps(here, tmp_path, monkeypatch):
@@ -1023,12 +1105,15 @@ def test_a_folder_a_job_still_going_holds_is_prepared_or_launched_by_nothing_els
         launched(b)
 
 
-def test_a_maker_states_a_requests_resources_again_alone_and_never_while_a_job_holds_it(here, tmp_path):
+def test_a_maker_states_a_requests_resources_again_alone_and_never_while_a_job_holds_it(definitions, here, tmp_path):
     """Fails if `folders.restate` changes anything of a request but its resources, or leaves the
     folder reading otherwise than `stale`, to be prepared again; or states them again in a folder a
-    job still going holds, or one whose run goes, rather than refusing, `not-allowed`, with what its
-    state allows (jobs.md § 1.1: "its resources alone, while no job holds the folder and no run of it
-    goes"; §§ 3, 5.5)."""
+    job still going holds, or one whose run goes, rather than refusing in that state's own words, as
+    a prepare there is — `held`, about the folder; `not-allowed`, about the run that goes — with what
+    its state allows (jobs.md § 1.1: "its resources alone, while no job holds the folder and no run
+    of it goes"; §§ 3, 5.5; core.md § 7: "No code writes a state's refusal by hand"). What the held
+    folder says of its job is the catalogue's `[holds]` (jobs.md § 1.1)."""
+    kit.rewrite(definitions / "jobs" / "files.toml", 'run = "runs in job {job}"', 'run = "waits for job {job}"')
     c = calculation(tmp_path / "runs" / "c", "echo c\n")
     prepared(c)
     before = runs.request_of(ctx(), c)
@@ -1046,12 +1131,15 @@ def test_a_maker_states_a_requests_resources_again_alone_and_never_while_a_job_h
     (a / "hold").touch()
     out = launched(batch)
     started(a / files().run_name(1))
-    for folder, state, offered in ((b, "held", f"femkit job cancel {out.job}"), (a, "running", "femkit job status")):
+    for folder, state, code, about, offered in (
+            (b, "held", "held", b, f"femkit job cancel {out.job}"),
+            (a, "running", "not-allowed", a / files().run_name(1), "femkit job status")):
         written = (folder / files().name("request")).read_bytes()
         assert run("job.status", dir=str(folder)).state == state
-        with refused(Refused, "not-allowed", str(folder)) as caught:
+        with refused(Refused, code, str(about)) as caught:
             folders.restate(ctx(), folder, wider)
         assert any(s.command.startswith(offered) for s in caught.value.next), caught.value.next
+        assert folder is not b or str(caught.value) == f"{b} waits for job {out.job}: only that job may run it"
         assert (folder / files().name("request")).read_bytes() == written
 
 
@@ -1309,8 +1397,8 @@ def test_a_launch_folder_offers_its_makers_action_where_its_row_says_so_whatever
     offered as a next step … save where the row says its operation is its subject's (`subject =
     true`: a launch folder's maker's, read from `maker.json`)"; jobs.md § 5.5, row 5)."""
     table = definitions / "states" / "calculation.toml"
-    kit.rewrite(table, 'again = { describe = "form the job again, by what wrote it"',
-                'anew = { describe = "form the job again, by what wrote it"')
+    kit.rewrite(table, 'again = { describe = "make the job again"',
+                'anew = { describe = "make the job again"')
     a = calculation(tmp_path / "runs" / "a", "echo a\n")
     calculation(tmp_path / "runs" / "b", "echo b\n")
     again = folders.MakerAction(action=run("job.status", dir=str(a)).next[0]).action   # what writes it again
@@ -1325,8 +1413,8 @@ def test_a_launch_folder_offers_its_makers_action_where_its_row_says_so_whatever
         return [x.command for x in folders.next_steps(c, state, f)]
 
     assert offered() == [again.command]
-    kit.rewrite(table, 'anew = { describe = "form the job again, by what wrote it", subject = true }',
-                'anew = { describe = "form the job again, by what wrote it" }')
+    kit.rewrite(table, 'anew = { describe = "make the job again", subject = true }',
+                'anew = { describe = "make the job again" }')
     assert offered() == []
 
 
@@ -1447,7 +1535,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(here, tmp_path)
     failed = Path(launched(maker, foreground=True).runs[0].run)
     with refused(Refused, "shares-unfinished", str(maker)):
         launched(user)
-    out = launched(user, foreground=True, from_run=str(failed))
+    out = launched(user, foreground=True, run=str(failed))
     assert [(i.severity, i.code, i.subject) for i in out.plan.issues] == [("warning", "from-unfinished", "--from")]
     assert "failed" in out.plan.issues[0].message
     run_ = Path(out.runs[0].run)
@@ -1455,29 +1543,28 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(here, tmp_path)
     shared = persist.read_record(run_ / files().record("shared"), runs.model("shared")).value
     assert [(s.run, s.named) for s in shared.shares] == [(os.path.relpath(failed, run_), True)]
     with refused(UsageError, "from-not-shared", "--from") as caught:      # its next steps: what it shares from
-        launched(user, from_run=str(tmp_path / "elsewhere" / files().run_name(1)))
+        launched(user, run=str(tmp_path / "elsewhere" / files().run_name(1)))
     assert [(a.call.operation, a.call.request["dir"]) for a in caught.value.next] == [("job.status", str(maker))]
     batch = launch_folder(tmp_path / "launch" / "meshes-001", "members", ["../../mesh"])
     prepared(batch)
     with refused(UsageError, "from-in-job", "--from") as caught:          # the member alone, once it ran
-        launched(batch, from_run=str(failed))
-    assert [(a.call.operation, a.call.request["dir"], a.call.request["from_run"]) for a in caught.value.next] == [
+        launched(batch, run=str(failed))
+    assert [(a.call.operation, a.call.request["dir"], a.call.request["run"]) for a in caught.value.next] == [
         ("job.launch", str(user), str(failed))]
 
 
-def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refusal_is_said(here, tmp_path,
-                                                                                           monkeypatch):
+def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refusal_is_said(here, tmp_path):
     """Fails if a launch folder's next steps at its job's end — a launch waited on, `job status` of
     it done, `job list` of its job ended — are not those its maker, declared in its module's
-    `MAKERS` and handed to the jobs domain at femkit's start, gives now for the operation its
+    `HANDS` and handed to the jobs domain at femkit's start, gives now for the operation its
     `maker.json` names; or a maker's refusal is swallowed into no steps rather than said, a warning
-    with its code and steps (framework.md § 5: "each module the registry names lists its makers in
-    `MAKERS`, each a `jobs.makers.MakerSteps` … handed to the jobs domain by `jobs.makers.provide`";
-    jobs.md §§ 1.1, 5.4)."""
+    with its code and steps (framework.md § 5: "its `makers`, each a `jobs.makers.MakerSteps` …
+    through the one `jobs.makers.provide`"; jobs.md §§ 1.1, 5.4) — the test's own maker registered
+    by the registry's public registration, the call femkit's start makes for each (api.md § 6;
+    testing.md § 2.1)."""
     from femkit.core import view
     from femkit.jobs import makers
     from femkit.jobs.requests import JOB_LIST, JOB_STATUS
-    from femkit.workflow import operations as workflow
     told = {"refuse": False}
 
     def steps(c, action):
@@ -1486,27 +1573,57 @@ def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refus
                           subject=action.call.request["dir"])
         return [view.command(JOB_LIST)]
 
-    monkeypatch.setattr(workflow, "MAKERS", (*workflow.MAKERS, makers.MakerSteps(JOB_STATUS.name, steps)))
-    calculation(tmp_path / "runs" / "a", "echo a\n")
-    calculation(tmp_path / "runs" / "b", "echo b\n")
-    first, second = (tmp_path / "runs" / "launch" / name for name in ("batch-001", "batch-002"))
-    for folder, member in ((first, "../../a"), (second, "../../b")):
-        launch_folder(folder, "members", [member], maker=view.command(JOB_STATUS, dir=str(folder)))
-        prepared(folder)
-    out = launched(first, foreground=True)
-    assert [a.call.operation for a in out.next] == ["job.list", "job.status"]
-    assert [a.call.operation for a in run("job.status", dir=str(first)).next] == ["job.list", "job.status"]
-    went = launched(second)
-    assert [a.call.operation for a in went.next] == ["job.list", "job.status", "job.cancel"]
-    settled(tmp_path / "runs" / "b")
-    assert wait_until(lambda: not addresses.going(addresses.find(went.job).value, record.host_identity()), 30)
-    row = next(j for j in run("job.list").jobs if j.id == went.job)
-    assert [a.call.operation for a in row.next] == ["job.list", "job.status"]
-    told["refuse"] = True
-    status = run("job.status", dir=str(first))
-    assert [a.call.operation for a in status.next] == ["job.status"]
-    assert [(i.severity, i.code, [a.call.operation for a in i.next]) for i in status.issues] == [
-        ("warning", "gone", ["job.list"])]
+    with kit.own_maker(makers.MakerSteps(JOB_STATUS.name, steps)):
+        calculation(tmp_path / "runs" / "a", "echo a\n")
+        calculation(tmp_path / "runs" / "b", "echo b\n")
+        first, second = (tmp_path / "runs" / "launch" / name for name in ("batch-001", "batch-002"))
+        for folder, member in ((first, "../../a"), (second, "../../b")):
+            launch_folder(folder, "members", [member], maker=view.command(JOB_STATUS, dir=str(folder)))
+            prepared(folder)
+        out = launched(first, foreground=True)
+        assert [a.call.operation for a in out.next] == ["job.list", "job.status"]
+        assert [a.call.operation for a in run("job.status", dir=str(first)).next] == ["job.list", "job.status"]
+        went = launched(second)
+        assert [a.call.operation for a in went.next] == ["job.list", "job.status", "job.cancel"]
+        settled(tmp_path / "runs" / "b")
+        assert wait_until(lambda: not addresses.going(addresses.find(went.job).value, record.host_identity()), 30)
+        row = next(j for j in run("job.list").jobs if j.id == went.job)
+        assert [a.call.operation for a in row.next] == ["job.list", "job.status"]
+        told["refuse"] = True
+        status = run("job.status", dir=str(first))
+        assert [a.call.operation for a in status.next] == ["job.status"]
+        assert [(i.severity, i.code, [a.call.operation for a in i.next]) for i in status.issues] == [
+            ("warning", "gone", ["job.list"])]
+
+
+def test_what_a_module_hands_the_jobs_domain_is_one_shape_by_name_replaced_when_registered_again():
+    """Fails if what a module hands the jobs domain — its makers' next steps, what a launch folder's
+    place gives its maker's action, the step a machine's setup ends with — is not handed in one
+    declared shape, by the module's name, the same name registered again replacing what it handed
+    and touching no other name's; or a second place is taken rather than refused (api.md § 6: each
+    module of `HANDING` declares `HANDS`, "the same name registered again replaces what it
+    registered"; framework.md § 5; envs.md § 6.2; testing.md § 2.1)."""
+    from femkit import registry
+    from femkit.core import view
+    from femkit.jobs import makers
+    from femkit.jobs.requests import JOB_LIST, JOB_STATUS
+    registry.operations()
+    setup, place = makers.setup(), makers.place()
+    assert [a.call.operation for a in setup] == ["project.demos"] and place is not None   # femkit's own
+
+    def steps(c, action):
+        return [view.command(JOB_LIST)]
+
+    try:
+        registry.register_hands("tests.again", makers.HandDown(makers=(makers.MakerSteps(JOB_STATUS.name, steps),),
+                                                               setup=(view.command(JOB_LIST),)))
+        assert makers.steps_of(JOB_STATUS.name).steps is steps and makers.setup() == [*setup, view.command(JOB_LIST)]
+        with pytest.raises(RuntimeError):
+            registry.register_hands("tests.again", makers.HandDown(places=(makers.Place(lambda c, f: {}),)))
+        assert makers.steps_of(JOB_STATUS.name).steps is steps                   # nothing handed: as it was
+    finally:
+        registry.register_hands("tests.again", makers.HandDown())
+    assert makers.steps_of(JOB_STATUS.name) is None and makers.setup() == setup and makers.place() is place
 
 
 # ------------------------------------------------------------------ batches and sequences (jobs.md §§ 4.1, 4.2)

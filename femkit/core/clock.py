@@ -1,9 +1,18 @@
 """How femkit writes a moment (core.md § 1): UTC, ISO 8601, to the second — in every record,
-event log and server log line. Standard library only: the supervisor writes moments too."""
+event log and server log line; and the one moment for a name, `moment_name`: UTC to the
+microsecond, safe in any file system — an operation's folder, a trash entry, a demo's
+`replaced/<moment>/` — each taken when its step runs, never held by a plan (api.md § 3). Standard
+library only, as core.md § 1 says why."""
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
+
+#: The one moment for a name (core.md § 1): UTC to the microsecond, no `:` in it.
+NAME_FORMAT = "%Y%m%dT%H%M%S.%fZ"
+#: What a moment for a name reads as, whole.
+NAME = re.compile(r"\d{8}T\d{6}\.\d{6}Z")
 
 
 def now() -> datetime:
@@ -14,3 +23,16 @@ def now() -> datetime:
 def stamp(moment: datetime | None = None) -> str:
     """``moment`` — now, when none is given — as femkit writes it: `2026-11-24T09:30:00+00:00`."""
     return (moment or now()).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def moment_name(moment: datetime | None = None) -> str:
+    """``moment`` — now, when none is given — as a name holds it: `20261124T093000.123456Z`, UTC to
+    the microsecond, safe in any file system (core.md § 1)."""
+    return (moment or now()).astimezone(timezone.utc).strftime(NAME_FORMAT)
+
+
+def from_name(text: str) -> datetime | None:
+    """The moment a name holds, `moment_name`'s; None for a text that is no such moment."""
+    if not NAME.fullmatch(text):
+        return None
+    return datetime.strptime(text, NAME_FORMAT).replace(tzinfo=timezone.utc)

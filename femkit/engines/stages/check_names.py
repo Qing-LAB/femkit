@@ -20,24 +20,18 @@ import documents
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        return stop("usage: python check_names.py NAMES REPORT", 2)
+        return documents.stop("usage: python check_names.py NAMES REPORT", 2)
     try:
         names = documents.read(argv[0], "names")["names"]
         report = documents.read(argv[1], "report")
     except documents.Malformed as exc:
-        return stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     missing = sorted(set(names) - set(report["groups"]))
     if missing:
-        return stop(f"the input names {', '.join(f'`{n}`' for n in missing)}, which the mesh it reads lacks: the engine "
-                    "would drop each without a word")
+        return documents.stop(f"the input names {', '.join(f'`{n}`' for n in missing)}, which the mesh lacks: the "
+                              "engine would silently ignore each")
     print(f"every group name the input uses is the mesh's: {', '.join(sorted(names))}", flush=True)
     return 0
-
-
-def stop(reason: str, status: int = 1) -> int:
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
 
 
 if __name__ == "__main__":

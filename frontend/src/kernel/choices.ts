@@ -1,21 +1,24 @@
 // A context's choices (web.md § 8.1): the read-only operation the declaration names, run for the
 // context chosen so far, its rows read by the keys the declaration gives — the value each row holds
 // and what a person reads; or, for a context `within` another, the list the row chosen there holds
-// under `rows`, so its choices follow that choice — the engines that can solve the study chosen.
+// under `rows`, so its choices follow that choice — the engines that can solve the study chosen. A row
+// whose key the declaration names (`opens`) holds false opens nothing — a demo not placed yet: it is
+// offered by no chooser, and its card offers its row's actions alone.
 
 import type { ContextPart } from "../generated/schemas";
 import { useDeclared } from "./declared";
 import { useDocument } from "./document";
 import type { PageState } from "./state";
 
-export interface Choice { value: string; label: string; row: Record<string, unknown> }
+export interface Choice { value: string; label: string; row: Record<string, unknown>; opens: boolean }
 
 /** Each item of ``listed`` as a choice of ``part``: its value and its words by the keys it declares. */
 function choicesOf(listed: unknown, part: ContextPart): Choice[] {
   return (Array.isArray(listed) ? listed : []).map((held) => {
     const row = (typeof held === "object" && held !== null ? held : {}) as Record<string, unknown>;
     const value = String(part.value_key ? row[part.value_key] : held);
-    return { value, label: part.label_key ? String(row[part.label_key]) : value, row };
+    return { value, label: part.label_key ? String(row[part.label_key]) : value, row,
+             opens: part.opens ? row[part.opens] === true : true };
   });
 }
 

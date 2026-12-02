@@ -136,6 +136,6 @@ def test_model_prep_and_postprocess_are_installed_by_default(manager):
     """Fails if `env install --all` does not install `model_prep` and `postprocess`, where every
     project's definitions and observables scripts run (envs.md § 1: "a default"; definitions.md
     § 4.7: "It is `default` when every project needs it")."""
-    kit.apply("config.set", key="launch.mpi", value='["mpirun", "-np", "{ranks}"]')   # the engines' toolchain runs MPI
+    kit.apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])   # the engines' toolchain runs MPI
     steps = kit.planned("env.install", all=True)[1].steps
     assert {s.id.split("/", 1)[0] for s in steps} >= {"model_prep", "postprocess"}

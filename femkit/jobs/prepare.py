@@ -150,8 +150,8 @@ def target(ctx: Context, folder: Path, named: str, asked: str | None) -> Target:
         if asked is not None and asked != name:
             other = record.read(_named_record(ctx, asked))
             if other.identity != copy.identity:
-                raise Refused(f"{named} is prepared for {name}; {asked} is another machine, and a second target is a "
-                              "second calculation", (view.command(JOB_PREPARE, dir=named),),
+                raise Refused(f"{named} is prepared for {name}, and {asked} is another machine: a folder is prepared "
+                              "for one machine only", (view.command(JOB_PREPARE, dir=named),),
                               code="target-other", subject=TARGET)
         return Target(name=name, record=copy, copy=None, here=record.of_this_machine(copy))
     return choose(ctx, asked, lambda n: view.command(JOB_PREPARE, dir=named, target=n))
@@ -169,7 +169,7 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action])
         found = record.listing()
         others = sorted(n for n, *_ in found if not record.of_this_machine(n))
         if others:
-            raise Unstated(f"records of other machines are here ({', '.join(others)}): name the machine to prepare "
+            raise Unstated(f"you keep records of other machines ({', '.join(others)}): name the machine to prepare "
                            "for", tuple(again(n) for n, *_ in found), code=TARGET_UNCHOSEN, subject=TARGET)
         file = record.path(LOCAL)
         if not file.is_file():
@@ -201,8 +201,8 @@ def _member_target(ctx: Context, t: Target, folder: Path, named: str) -> Target:
         return Target(name=t.name, record=t.record, copy=t.copy or record.path(t.name), here=t.here)
     copy = record.read(folder / layout.read_once(ctx).name("machine"))
     if copy.identity != t.record.identity:
-        raise Refused(f"{named} is prepared for {p.value.target}, another machine than {t.name}: a second target is a "
-                      "second calculation", (view.command(JOB_PREPARE, dir=named),), code="target-other",
+        raise Refused(f"{named} is prepared for {p.value.target}, another machine than {t.name}: a folder is prepared "
+                      "for one machine only", (view.command(JOB_PREPARE, dir=named),), code="target-other",
                       subject=named)
     return Target(name=p.value.target, record=copy, copy=None, here=t.here)
 
@@ -212,8 +212,8 @@ def _member_target(ctx: Context, t: Target, folder: Path, named: str) -> Target:
 def _kind(ctx: Context, t: Target) -> SchedulerKind:
     kinds = catalogue.schedulers(ctx)
     if t.record.scheduler.kind not in kinds:
-        raise UsageError(f"the record {t.name} names the scheduler kind {t.record.scheduler.kind!r}, which femkit has "
-                         f"no kind file for (it has: {', '.join(sorted(kinds))})", code="no-such-kind",
+        raise UsageError(f"the record {t.name} names the scheduler {t.record.scheduler.kind!r}, which femkit does not "
+                         f"know; it knows {', '.join(sorted(kinds))}", code="no-such-kind",
                          subject=t.record.scheduler.kind)
     return kinds[t.record.scheduler.kind]
 
@@ -231,12 +231,12 @@ def launches(ctx: Context, t: Target) -> bool:
 
 
 def _activation(ctx: Context, t: Target) -> None:
-    """Refused, `setting-unstated`: a record whose activation is unset (jobs.md § 3, step 3)."""
+    """Refused as an unset setting (`settings.unset_refusal`): a record whose activation is unset
+    (jobs.md § 3, step 3)."""
     unset = settings.unstated(t.record.settings, record.COPIED)
     if unset:
-        raise Unstated(f"the record {t.name} holds no {' and no '.join(unset)}: every run script runs the preamble "
-                       "and enters its environment by them", (*settings.steps(unset, machine=t.machine), probe(ctx, t.name)),
-                       code="setting-unstated", subject=unset[0])
+        raise settings.unset_refusal(unset, f"the record {t.name} holds no {' and no '.join(unset)}, which every run "
+                                            "script needs to enter its environment", t.machine, (probe(ctx, t.name),))
 
 
 def record_checked(ctx: Context, t: Target) -> None:
@@ -254,12 +254,11 @@ def statements(ctx: Context, t: Target, kind: SchedulerKind, req: JobRequest, wh
     r, res = t.record, req.resources
     _activation(ctx, t)
     if res.ranks > 1 and req.walk is None and not r.settings.launch.mpi:   # a walk's members are what run ranks
-        raise Unstated(f"{res.ranks} ranks are asked for, and the record {t.name} holds no launch.mpi",
-                       (*settings.steps(["launch.mpi"], machine=t.machine), probe(ctx, t.name)),
-                       code="setting-unstated", subject="launch.mpi")
+        raise settings.unset_refusal(["launch.mpi"], f"{res.ranks} ranks are asked for, and the record {t.name} "
+                                                     "holds no launch.mpi", t.machine, (probe(ctx, t.name),))
     if req.one_process and res.ranks != 1:
-        raise Refused(f"{where} runs one process, and states {res.ranks} ranks: a request that runs one process "
-                      "states `ranks = 1`", code="one-process", subject="resources.ranks")
+        raise Refused(f"{where} runs one process but asks for {res.ranks} ranks: set `ranks = 1`", code="one-process",
+                      subject="resources.ranks")
     if not kind.commands:
         stated = [k for k in Resources.holding(SCHEDULER) if getattr(res, k) is not None]
         return [Issue(severity="info", code="not-read", subject=where,
@@ -267,7 +266,7 @@ def statements(ctx: Context, t: Target, kind: SchedulerKind, req: JobRequest, wh
                               "not read")] if stated else []
     missing = [k for k in Resources.holding(SHARED) if k not in Resources.holding(QUEUE) and getattr(res, k) is None]
     if missing:
-        raise Unstated(f"{t.name} has a scheduler, and {where} states no {', '.join(missing)}: nothing is defaulted",
+        raise Unstated(f"{t.name} has a scheduler, and {where} states no {', '.join(missing)}: femkit sets no default",
                        code="resource-unstated", subject=f"resources.{missing[0]}")
     if res.partition is None:
         raise Unstated(f"{t.name} has a scheduler, and {where} names no queue: `partition`, and `qos` where the "
@@ -442,7 +441,7 @@ def _manager(ctx: Context, name: str, r: Record):
     managers = catalogue.load(ctx).managers
     kind_name = r.manager.kind
     if isinstance(kind_name, Unknown) or kind_name not in managers:
-        why = kind_name.unknown if isinstance(kind_name, Unknown) else f"femkit has no kind file for {kind_name}"
+        why = kind_name.unknown if isinstance(kind_name, Unknown) else f"femkit does not know {kind_name}"
         raise Unstated(f"the record {name} names no manager femkit can enter an environment with: {why}",
                        (probe(ctx, name),), code="manager-unknown", subject=name)
     return kind_name, managers[kind_name]
@@ -566,10 +565,10 @@ def _tree(ctx: Context, p: Plan, t: Target, folder: Path, named: str) -> None:
         if v.above is not None:
             above = requests[v.above]
             if above.members is not None and req.walk is not None:
-                raise UsageError(f"{v.listed} is a launch folder: a batch's members are calculation folders",
+                raise UsageError(f"{v.listed} is a job's folder: a batch lists stages' folders only",
                                  code="member-is-launch", subject=here)
             if req.sequence is not None:
-                raise UsageError(f"{v.listed} is a sequence: a sequence's parts are batches or calculation folders",
+                raise UsageError(f"{v.listed} is a sequence: a sequence lists batches or stages' folders",
                                  code="part-is-sequence", subject=here)
             within(req.resources, above.resources, here)
             mine = _member_target(ctx, targets[v.above], v.folder, here)
@@ -589,10 +588,8 @@ def allowed(ctx: Context, folder: Path, named: str) -> None:
     a run that goes, a launch folder launched (jobs.md §§ 3, 5.5)."""
     m = folders.machine(ctx)
     f, state = folders.observe(ctx, folder)
-    if f.holding is not None:
-        raise Refused(f"{named} {f.holding.why}: nothing but that job runs it", m.next(m.states.held, f),
-                      code="held", subject=named)
-    m.require(state, folders.PREPARE, f, named)
+    held = m.states.held if f.holding is not None else state    # held, whatever else it is: in `held`'s words
+    m.require(held, folders.PREPARE, f, named)                   # (core.md § 7)
 
 
 def prepare(ctx: Context, named: str, asked: str | None) -> Preparation:
@@ -615,9 +612,8 @@ def planned(ctx: Context, named: str, asked: str | None, given: Mapping[Path, Jo
     p = Plan(target=t, kind=kind, out=Preparation(target=t.name, launches=t.here and sends(kind)), given=held)
     if kind.commands:
         p.out.issues.append(Issue(severity="info", code="no-header", subject=named,
-                                  message=f"the {t.record.scheduler.kind} kind declares no scheduler header yet: "
-                                          f"{layout.read_once(ctx).name('submit')} is not written, and a launch "
-                                          "cannot submit"))
+                                  message=f"submitting to {t.record.scheduler.kind} is not built yet: "
+                                          f"{layout.read_once(ctx).name('submit')} is not written"))
     _tree(ctx, p, t, folder, named)
     p.out.issues = once(p.out.issues, named)
     return p.out

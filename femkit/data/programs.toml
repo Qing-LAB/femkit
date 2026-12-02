@@ -31,6 +31,16 @@ module = "femkit.engines.audit"
 # One import per provided module: the limit femkit has kept for it, not measured.
 timeout = 300
 
+[pip]
+describe = "installs an environment's opt-in pip packages by its own pip, inside its prefix: `env install --with-dev-tools` (envs.md § 4.1)"
+# `python -m pip`, the environment's own: never a `pip` found first on PATH. A download, as a build
+# takes as long as the machine needs: no time limit. Your own pip settings are set aside, as your conda
+# ones are (envs.md § 4.4; the person, 2026-12-01: "Ignore both"): `--isolated` reads no pip
+# configuration file of yours and no `PIP_*` variable — the prefix's cache variable among them, so
+# `--no-cache-dir`: pip keeps no cache, never one in your home (pip 26.2.2's `configuration.py` and
+# `cli/main.py`, read, not run).
+command = ["python", "-m", "pip", "install", "--isolated", "--no-cache-dir"]
+
 [enters]
 describe = "says which prefix the manager's `run` enters: the probe's `manager.run_enters` (jobs.md § 9.1)"
 command = ["python", "-c", "import sys; print(sys.prefix)"]

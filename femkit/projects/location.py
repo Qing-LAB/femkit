@@ -3,7 +3,8 @@ holding the global library of each kind the layout declares with one (`materials
 projects. A command names a project as a whole: by its path from the root, or, with none named,
 by the folder it runs in, when that folder is the project or lies inside it. A project is the
 folder holding `project.toml`; every path inside it is relative, so it moves whole. The first
-`project new` makes the root; every other command refuses a root that is no folder, naming it.
+`project demos` or `project new` makes the root; every other command refuses a root that is no
+folder, naming it.
 
 Paths in a project are formed by `Project.path` alone.
 """
@@ -14,20 +15,14 @@ from pathlib import Path
 
 from femkit.config import settings
 from femkit.core import text, view
-from femkit.core.errors import Refused, Unstated, UsageError
+from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
 from femkit.projects import layout as layouts
 from femkit.projects import names
 from femkit.projects.project import PROJECT_FILE, Project
-from femkit.projects.requests import PROJECT_LIST, PROJECT_NEW
+from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW
 
-KEY = "paths.projects"         # the setting that names the root (config.md § 3)
-
-
-def _state_root() -> view.Action:
-    """The step that states the root while it is unset, as its field declares it (config.md § 3.2):
-    `config init`, which asks for it."""
-    return settings.steps([KEY])[0]
+KEY = settings.PROJECTS        # the setting that names the root (config.md § 3)
 
 
 def _change_root() -> view.Action:
@@ -36,36 +31,39 @@ def _change_root() -> view.Action:
     return settings.setting([KEY], note="the folder that holds your projects")[0]
 
 
-def _make_root() -> view.Action:
-    return view.command(PROJECT_NEW, note="the first project makes the root",
-                        fills=[view.Fill(field="name", label="the new project's name"),
-                               view.Fill(field="source", label="a template, or a project to copy")])
+def _make_root() -> tuple[view.Action, ...]:
+    """What makes the root: femkit's demos placed — the first offered — or the first project."""
+    return (view.command(PROJECT_DEMOS, note="placing the demos makes it"),
+            view.command(PROJECT_NEW, note="or your first project makes it",
+                         fills=[view.Fill(field="name", label="the new project's name"),
+                                view.Fill(field="source", label="a template, or a project to copy")]))
 
 
 def stated(ctx: Context) -> Path:
-    """`paths.projects`, whether a folder is there or not yet; `Unstated` (code `setting-unset`,
-    subject `paths.projects`, with the `config set` that states it) while unset."""
+    """`paths.projects`, whether a folder is there or not yet; refused while unset, as every unset
+    setting is (`settings.unset_refusal`): `config init`, which asks for it, its next step."""
     folder = settings.load(ctx).config.paths.projects
     if folder is None:
-        raise Unstated(f"{KEY} is unset: no projects root is stated", (_state_root(),),
-                       code="setting-unset", subject=KEY)
+        raise settings.unset_refusal([KEY], f"no projects root: {KEY} is unset")
     return folder
 
 
 def root(ctx: Context) -> Path:
     """The projects root, `paths.projects` (`stated`); `Refused` (code `no-root`, naming the
-    `project new` that makes it and the `config set` that states another) when it is no folder."""
+    `project demos` and the `project new` that make it, and the `config set` that states another)
+    when it is no folder."""
     folder = stated(ctx)
     if not folder.is_dir():
-        raise Refused(f"the projects root {text.path(folder)} ({KEY}) is no folder: the first project new makes it",
-                      (_make_root(), _change_root()), code="no-root", subject=str(folder))
+        raise Refused(f"the projects root {text.path(folder)} ({KEY}) is not a folder: `project demos` or a first "
+                      "`project new` makes it", (*_make_root(), _change_root()), code="no-root", subject=str(folder))
     return folder
 
 
 def libraries(ctx: Context) -> frozenset[str]:
-    """The folders at the root that hold a global library, never a project: one for each kind the
-    layout declares with one (projects.md §§ 1, 4)."""
-    return frozenset(layouts.read_once(ctx).libraries().values())
+    """The folders at the root that hold no project: a global library, one for each kind the layout
+    declares with one, and the trash (projects.md §§ 1, 4)."""
+    layout = layouts.read_once(ctx)
+    return frozenset({*layout.libraries().values(), layout.trash})
 
 
 def _holds_none(steps: tuple[str, ...], held: frozenset[str]) -> bool:
@@ -140,8 +138,8 @@ def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
     here, real = cwd.resolve(), top.resolve()
     found = along(ctx, top, here.relative_to(real).parts) if here.is_relative_to(real) else None
     if found is None:
-        raise UsageError(f"{text.path(cwd)} is in no project under the projects root {text.path(top)}: name the "
-                         "project, or run the command in its folder",
+        raise UsageError(f"{text.path(cwd)} is not in a project under {text.path(top)}: name one with --project, or "
+                         "run the command in its folder",
                          (view.command(PROJECT_LIST, note="the projects there, to name one"),),
                          code="not-in-a-project", subject=str(cwd))
     return found

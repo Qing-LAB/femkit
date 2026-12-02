@@ -2,7 +2,7 @@
 check observed of it, by the vocabulary of places it is handed as its `places` document — each
 place's dimension in each geometry, and, for a face, how many bodies it touches and on which side.
 The geometry stage's check runs with it and writes each group's place into `groups.json`; femkit
-reads the place from there (`geometry/steps.py`, `places_of`) and never applies the rule again.
+reads the place from there and never applies the rule again.
 
 Standard library only: it lies beside the geometry's check in a job (framework.md § 1).
 """

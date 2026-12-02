@@ -3,6 +3,7 @@ import type { Issue as IssuePart } from "../generated/schemas";
 import { said, useDeclared } from "../kernel/declared";
 import { Actions } from "./ActionButton";
 import { Icon } from "./Icon";
+import { Press } from "./Press";
 import { Sentence } from "./Sentence";
 import "./Issue.css";
 
@@ -19,14 +20,13 @@ export function Issue({ issue, also = [], compact }: { issue: IssuePart; also?: 
   const open = useContext(OpenIssue);
   const where = (i: IssuePart) => [i.file && (i.line ? said(page.says.line, { file: i.file, line: i.line }) : i.file), i.key]
     .filter(Boolean).join(": ") || i.label || i.subject;
-  const lead = (i: IssuePart) => (open ? <button type="button" className="issue__open" onClick={() => open(i)}>{where(i)}</button>
-                                      : <span>{where(i)}</span>);
+  const lead = (i: IssuePart) => (open ? <Press look="link" onClick={() => open(i)}>{where(i)}</Press> : <span>{where(i)}</span>);
   return (
     <article className={`issue ${compact ? "issue--compact" : ""}`} data-severity={issue.severity}>
       <span className="issue__mark" title={look.label}><Icon name={look.icon} size="sm" label={look.label} /></span>
       <div className="issue__body">
         <p className="issue__message" title={compact ? issue.message : undefined}>
-          {compact && open ? <button type="button" className="issue__open" onClick={() => open(issue)}><Sentence text={issue.message} /></button>
+          {compact && open ? <Press look="plain" onClick={() => open(issue)}><Sentence text={issue.message} /></Press>
                            : <Sentence text={issue.message} />}
           {also.length > 0 && <span className="issue__count">{also.length + 1}</span>}
         </p>

@@ -15,7 +15,8 @@ machine's actions and words; what its own code does in each state — its own, a
 tables down its `past` chain, every one named, none named by two of them — is the list of its own
 tasks its table gives that very state, each done where its guard holds, an empty list where it does
 none (`[does]`); a state whose next steps are another subject's, by the name the binding hands that
-subject, in place of its own actions (`[next_from.<state>]`).
+subject, in place of its own actions (`[next_from.<state>]`); and a state's own words for what it does
+not allow — its refusal's code and sentence (`[refuses.<state>]`).
 Code gives it only what code must: each named predicate over the facts its domain's one function
 gathers, the values a request takes from the subject, read from those facts — and, for a field a
 row asks of the person, the names it may take for the subject where they are narrower than its
@@ -32,13 +33,13 @@ import re
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Callable, Generic, Mapping, Sequence, TypeVar
+from typing import Any, Callable, Generic, Iterable, Literal, Mapping, Sequence, TypeVar
 
 from pydantic import Field, ValidationInfo, model_validator
 
-from femkit.core import view
-from femkit.core.errors import Refused
-from femkit.core.schema import DefinitionError, Model, key_path, load_toml, parsed, refuse, render
+from femkit.core import issues, view
+from femkit.core.errors import Busy, Refused
+from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, parsed, refuse, render
 
 F = TypeVar("F")
 S = TypeVar("S", bound=Enum)
@@ -59,13 +60,15 @@ def _nothing(facts: Any) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Allowed:
-    """What a state allows: the verb that does it and its request's values, read from the facts
-    of the subject the machine describes; or a shell line that is no operation; or neither — the
-    request allowed, nothing asked of a person, never a next step — save where its operation is its
-    subject's own (`subject`), which that subject's code offers in its place (core.md § 7)."""
+    """What a state allows: the operation that does it, by its name — its verb looked up only as its
+    next step is built, among those femkit's start handed (`view.verb`) — and its request's values,
+    read from the facts of the subject the machine describes; or a shell line that is no operation;
+    or neither — the request allowed, nothing asked of a person, never a next step — save where its
+    operation is its subject's own (`subject`), which that subject's code offers in its place
+    (core.md § 7)."""
 
     describe: str
-    verb: view.Verb | None = None
+    operation: str | None = None
     values: Callable[[Any], dict[str, Any]] = _nothing
     shell: str | None = None
     subject: bool = False      # naming neither: its operation is its subject's own — a launch folder's maker's
@@ -84,15 +87,29 @@ class Allowed:
         them (`Binding.choices`)."""
         if self.shell is not None:
             return view.shell(render(self.shell, {k: str(v) for k, v in self.given(facts).items()}))
-        if self.verb is None:
+        if self.operation is None:
             return None
+        verb = view.verb(self.operation)
+        if verb is None:
+            raise KeyError(f"no operation is named {self.operation!r}: `schema check` refuses its table")
         values = self.values(facts)
         if any(f.is_required() and n not in values and n not in self.fills
-               for n, f in self.verb.request.model_fields.items()):
+               for n, f in verb.request.model_fields.items()):
             return None
-        fills = [view.Fill.of(self.verb.request, f, choices=self.choices[f](facts) if f in self.choices else None)
+        fills = [view.Fill.of(verb.request, f, choices=self.choices[f](facts) if f in self.choices else None)
                  for f in self.fills]
-        return view.command(self.verb, label=self.describe, fills=fills, **values)
+        return view.command(verb, label=self.describe, fills=fills, **values)
+
+
+@dataclass(frozen=True)
+class Refusing:
+    """A state's own words for what it does not allow, as its table gives them (`[refuses.<state>]`):
+    its code, its sentence, its kind, and what it is about, where not the subject's name."""
+
+    code: str
+    describe: str
+    kind: str = "refused"
+    subject: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,6 +132,11 @@ class Machine(Generic[F, S]):
     guards: Mapping[str, Callable[[F], bool]] = field(default_factory=dict)   # a task's guard, where it has one
     next_from: Mapping[S, str] = field(default_factory=dict)  # a state whose next steps are another subject's: its name
     subjects: Mapping[str, Callable[[F], Any]] = field(default_factory=dict)   # each other subject, by its name
+    refuses: Mapping[S, "Refusing"] = field(default_factory=dict)   # a state's own refusal, said from the facts
+    label: str | None = None          # what a person calls its subject, beside other kinds' (`label`)
+    heading: str | None = None        # the heading its subjects' next steps stand under (`heading`)
+    says: Callable[[str, Any], str] = lambda text, facts: text   # a sentence of its table, each placeholder the
+                                                                  # value the subject gives
 
     def __post_init__(self) -> None:
         if self.past is None and (not self.rules or self.rules[-1].when is not None):
@@ -148,6 +170,11 @@ class Machine(Generic[F, S]):
     def allowed(self, state: Enum) -> Mapping[str, Allowed]:
         return self.actions[state] if self.own(state) else self.past.allowed(state)
 
+    def said(self, task: str, facts: F) -> str:
+        """The sentence of its own task ``task`` for the subject of ``facts`` (`[tasks]`): each
+        placeholder in it the value the subject gives (core.md § 7)."""
+        return self.says(self.tasks[task], facts)
+
     def does(self, state: Enum, facts: F) -> tuple[str, ...]:
         """What this machine's code does to the subject of ``facts`` in ``state`` — its own, or one
         down its `past` chain (`[does]`, core.md § 7): the list of its own tasks its table gives that
@@ -176,13 +203,28 @@ class Machine(Generic[F, S]):
         steps = (a.next(facts) for a in self.actions[state].values())
         return tuple({s.command: s for s in steps if s is not None}.values())
 
+    def refusal(self, state: Enum, facts: F, name: str, action: str | None = None,
+                label: str | None = None) -> Refused:
+        """What ``state`` says to what it does not allow the subject of ``facts``, named ``name``: its
+        table's own words, `[refuses.<state>]` — the table's whose state it is, down the `past` chain —
+        or `not-allowed`, naming the state and ``action``, ``label`` how it names the subject where
+        its name is not that; its next steps the state's (core.md § 7)."""
+        if not self.own(state):
+            return self.past.refusal(state, self.hands(facts), name, action, label)
+        steps = self.next(state, facts)
+        if state in self.refuses:
+            row = self.refuses[state]
+            about = self.says(row.subject, facts) if row.subject is not None else name
+            return (Busy if row.kind == "busy" else Refused)(self.says(row.describe, facts), steps, code=row.code,
+                                                             subject=about)
+        doing = f"`{action}` is not allowed" if action is not None else "nothing is done to it"
+        return Refused(f"{label or name} is {state.value}: {doing}", steps, code="not-allowed", subject=name)
+
     def require(self, state: Enum, action: str, facts: F, name: str, label: str | None = None) -> Allowed:
-        """The action, or refused with what the state allows the subject of ``facts``, named
-        ``name`` — ``label`` how the refusal names it, where its name is not that."""
+        """The action, or refused with the state's refusal (`refusal`)."""
         allowed = self.allowed(state)
         if action not in allowed:
-            raise Refused(f"{label or name} is {state.value}: `{action}` is not allowed", self.next(state, facts),
-                          code="not-allowed", subject=name)
+            raise self.refusal(state, facts, name, action, label)
         return allowed[action]
 
 
@@ -293,7 +335,8 @@ class ActionRow(Model):
 class TaskRow(Model):
     """One of a machine's own tasks: what its code does to the subject, and where."""
 
-    describe: str = Field(description="its sentence, said in a plan and an outcome")
+    describe: str = Field(description="its sentence, said in a plan and an outcome; each placeholder in it, "
+                                      "`{name}`, is the value the subject gives")
     when: str | None = Field(default=None, description=f"its guard, the condition on the machine's named facts where "
                                                        f"it is done — {GRAMMAR}; none: wherever its state lists it")
 
@@ -305,6 +348,18 @@ class NextFrom(Model):
                                      "it — a waiting stage's: the stage it waits on")
 
 
+class RefusalRow(Model):
+    """A state's own words for what it does not allow (core.md § 7, `[refuses.<state>]`)."""
+
+    code: str = matching(issues.CODE, description="the refusal's code, kebab-case: what tests and programs match on")
+    describe: str = Field(description="its sentence; each placeholder in it, `{name}`, is the value the subject gives")
+    kind: Literal["refused", "busy"] = Field(default="refused", description="the refusal's kind: `refused`, the "
+                                             "state does not allow it; `busy`, another process holds the "
+                                             "subject's lock", json_schema_extra={"doc": "core.md § 9"})
+    subject: str | None = Field(default=None, description="what it is about, as one placeholder alone, `{name}`, a "
+                                                         "value the subject gives; none: the subject's own name")
+
+
 class StateTable(Model):
     """`femkit/data/states/<machine>.toml`: one state machine, a closed table (core.md § 7). Its
     validation context may hold `predicates`, the fact names its domain gives, `values`, the
@@ -312,8 +367,14 @@ class StateTable(Model):
     name — of its own, or of the machine it is past — `acts`, the actions its code reads by name,
     `tasks`, the tasks its code does by name, `drawn`, whether the page draws its subject as a
     block, `subjects`, the other subjects its binding hands by name, and `operations`, each
-    registered operation's request model by its name: each, when given, is checked."""
+    registered operation's request model by its name — `schema check`'s alone: each, when given,
+    is checked."""
 
+    label: str | None = Field(default=None, description="what a person calls its subject where a report lists it "
+                                                       "beside subjects of other kinds — doctor's row, a finding's "
+                                                       "label")
+    heading: str | None = Field(default=None, description="the heading the next steps its subjects' states allow "
+                                                         "stand under, where a report lists them together")
     past: str | None = Field(default=None, description="another machine, by its file's stem: where none of the rules "
                                                        "holds, the subject is in that machine's state, observed over "
                                                        "the facts its domain's code hands it, with that machine's "
@@ -338,6 +399,9 @@ class StateTable(Model):
     next_from: dict[str, NextFrom] | None = Field(
         default=None, description="each state whose next steps are another subject's, by the name the binding hands "
                                   "it, in place of its own actions")
+    refuses: dict[str, RefusalRow] | None = Field(
+        default=None, description="a state's own words for what it does not allow: its refusal's code and sentence, "
+                                  "its next steps the state's; a state with none refuses with `not-allowed`")
 
     @model_validator(mode="after")
     def _closed_and_total(self, info: ValidationInfo) -> "StateTable":
@@ -420,6 +484,26 @@ class StateTable(Model):
             if subjects is not None and held.subject not in subjects:
                 problems.append((("next_from", state, "subject"), f"{held.subject!r} is no subject this machine's "
                                  f"code hands (it hands {', '.join(sorted(subjects)) or 'none'})"))
+        values = context.get("values")
+
+        def unknown(at: tuple, text: str) -> list[tuple[tuple, str]]:
+            return [(at, f"{{{held.name}}} is no value the subject gives (it gives "
+                         f"{', '.join('{%s}' % v for v in sorted(values)) or 'none'})")
+                    for held in parsed(text) if values is not None and held.name not in values]
+
+        for state, row in (self.refuses or {}).items():
+            if state not in self.states:
+                problems.append((("refuses", state), f"{state!r} is none of the states"))
+            problems += unknown(("refuses", state, "describe"), row.describe)
+            if row.subject is not None:
+                held = parsed(row.subject)
+                if len(held) != 1 or held[0].span != (0, len(row.subject)):
+                    problems.append((("refuses", state, "subject"), f"{row.subject!r}: one placeholder alone, "
+                                                                    "`{name}`, a value the subject gives"))
+                else:
+                    problems += unknown(("refuses", state, "subject"), row.subject)
+        for task, row in (self.tasks or {}).items():
+            problems += unknown(("tasks", task, "describe"), row.describe)
         problems += [(("actions",), f"femkit's code reads the action {a!r}, which no state of this table declares")
                      for a in sorted(context.get("acts", ())) if a not in declared]
         problems += [(("tasks",), f"femkit's code does the task {t!r}, which this table's `[tasks]` does not declare")
@@ -478,11 +562,12 @@ class Binding(Generic[F]):
     the states and the actions code reads by name,
     `m.states.ready`, wherever it reads them, and the tasks it does by name — a table lacking one
     is refused when it loads, never met first by the code; whether the page draws its subject as a
-    block, so its table gives each state a word; for a machine past another, the facts it hands that
-    machine; and each other subject it hands by name, whose facts a state's next steps may be
-    read from (`[next_from.<state>]`), as this machine observes them.
-    Each is known here as it is made, so `schema check` loads every machine bound (`bindings`),
-    and a machine past another finds that machine's binding."""
+    block, so its table gives each state a word; for a machine past another, that machine's binding
+    (`past`) and the facts it hands it (`hands`), both or neither; and each other subject it hands by
+    name, whose facts a state's next steps may be read from (`[next_from.<state>]`), as this machine
+    observes them. femkit's start hands every binding of femkit's down (`provide`), so `schema check`
+    loads every table bound to its binding (`bindings`); a machine past another is found through its
+    binding, never by its name."""
 
     machine: str
     predicates: Mapping[str, Callable[[F], bool]]
@@ -492,20 +577,35 @@ class Binding(Generic[F]):
     acts: frozenset[str] = frozenset()
     tasks: frozenset[str] = frozenset()
     drawn: bool = False
+    past: "Binding | None" = None
     hands: Callable[[F], Any] | None = None
     subjects: Mapping[str, Callable[[F], Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        _BINDINGS[self.machine] = self
+        if (self.past is None) != (self.hands is None):
+            raise ValueError(f"{self.machine}: a binding past another names that machine's binding and the facts it "
+                             "hands it, both or neither")
 
 
-_BINDINGS: dict[str, Binding] = {}
+#: The bindings femkit's start handed down; None before the start.
+_HANDED: list[Binding] | None = None
+
+
+def provide(handed: Iterable[Binding]) -> None:
+    """Every binding of femkit's, handed down at femkit's start by the registry, each module of its
+    ``MACHINES``' (api.md § 6): what `bindings` answers from then on."""
+    global _HANDED
+    _HANDED = list(handed)
 
 
 def bindings() -> list[Binding]:
-    """Every machine's binding made so far, the last of each name: what `schema check` loads each
-    table bound to (core.md § 7)."""
-    return list(_BINDINGS.values())
+    """Every binding femkit's start handed down: what `schema check` loads every table bound to, one
+    to one (core.md § 7). Asked before the start, a defect: never an answer from what happens to be
+    imported."""
+    if _HANDED is None:
+        raise RuntimeError("the state machines' bindings are asked before femkit's start handed them down "
+                           "(registry.operations, api.md § 6)")
+    return list(_HANDED)
 
 
 def _filled(template: Any, values: Mapping[str, Any]) -> Any:
@@ -522,26 +622,29 @@ def _filled(template: Any, values: Mapping[str, Any]) -> Any:
     return template
 
 
-def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = ()) -> Machine[F, Enum]:
+def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
+         operations: Mapping[str, type] | None = None) -> Machine[F, Enum]:
     """The machine `path` declares, bound to the predicates, values and facts ``binding`` gives:
     the one loader (core.md § 7). Refused, a `DefinitionError` at each key path, when a state is
     unreachable, the otherwise is not the last rule alone — or is there beside `past` — a state
     has no action row, a condition leaves the grammar or names a fact the binding does not, a
-    request names a value the subject does not give, an action names an operation no verb
-    declares or a field its request lacks, a state, an action or a task the binding's code reads is
-    not declared, a subject drawn as a block lacks a state's word or one not drawn has words, a
+    request names a value the subject does not give, an action — given ``operations``, each
+    registered operation's request by its name, as `schema check` gives them — names an operation
+    none of them is or a field its request lacks, a state, an action or a task the binding's code
+    reads is not declared, a subject drawn as a block lacks a state's word or one not drawn has words, a
     task's guard leaves the grammar or names a fact the binding does not, `[does]` names other than
     every state of its own and of the tables down its `past` chain — or the chain holds a state's
     name twice — or a task its `[tasks]` lacks, `[next_from]` names a state it lacks, one with
-    actions of its own or a subject the binding hands none by, or the machine it is past — its file
-    beside this one — does not load bound to its own binding, is past this one, or is handed no
-    facts."""
-    verbs = {v.name: v for v in view.verbs()}
+    actions of its own or a subject the binding hands none by, `[refuses]` names a state it lacks, a
+    code that is no kebab-case or a value the subject does not give, or the machine it is past — its
+    file beside this one — is none the binding's `past` names, does not load bound to that binding,
+    is past this one, or is handed no facts. No verb is looked up here: an action's, only as its
+    next step is built (`Allowed.next`)."""
     table = load_toml(path, StateTable, {"predicates": frozenset(binding.predicates),
                                          "values": frozenset(binding.values), "reads": binding.reads,
                                          "acts": binding.acts, "tasks": binding.tasks, "drawn": binding.drawn,
                                          "subjects": frozenset(binding.subjects),
-                                         "operations": {name: v.request for name, v in verbs.items()}})
+                                         **({"operations": operations} if operations is not None else {})})
     past = _past(path, table, binding, _within)
     unread = sorted(set(binding.reads) - set(table.states) - (set(past.states) if past else set()))
     if past is not None and unread:   # a state the code reads: its own, or the machine's it is past
@@ -574,7 +677,10 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = ()) -> Mach
     def given(facts: Any) -> dict[str, Any]:
         return {k: give(facts) for k, give in binding.values.items()}
 
-    actions = {states(state): {name: Allowed(a.describe, verbs[a.operation] if a.operation else None, values(a),
+    def says(text: str, facts: Any) -> str:
+        return render(text, {k: str(v) for k, v in given(facts).items()} if parsed(text) else {})
+
+    actions = {states(state): {name: Allowed(a.describe, a.operation, values(a),
                                              a.shell, a.subject, tuple(a.fills),
                                              {f: binding.choices[f] for f in a.fills if f in binding.choices}, given)
                                for name, a in row.items()}
@@ -584,7 +690,10 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = ()) -> Mach
                    {state: tuple(done) for state, done in (table.does or {}).items()},
                    {task: row.describe for task, row in (table.tasks or {}).items()},
                    {task: when(row.when) for task, row in (table.tasks or {}).items() if row.when is not None},
-                   {states(s): held.subject for s, held in (table.next_from or {}).items()}, dict(binding.subjects))
+                   {states(s): held.subject for s, held in (table.next_from or {}).items()}, dict(binding.subjects),
+                   {states(s): Refusing(row.code, row.describe, row.kind, row.subject)
+                    for s, row in (table.refuses or {}).items()},
+                   table.label, table.heading, says)
 
 
 def _chain_states(m: Machine | None) -> list[list[str]]:
@@ -598,24 +707,25 @@ def _chain_states(m: Machine | None) -> list[list[str]]:
 
 
 def _past(path: Path, table: StateTable, binding: Binding, within: tuple[str, ...]) -> Machine | None:
-    """The machine ``table`` is past, loaded from its file beside ``path`` bound to its own binding;
-    None for a table past none. Refused at `past` when the binding hands facts to none, or the
-    table names one its binding hands none; when it names no machine of femkit's, one that does
-    not load, or one past this one."""
+    """The machine ``table`` is past, loaded from its file beside ``path`` bound to the binding
+    ``binding`` names it is past (`Binding.past`); None for a table past none. Refused at `past` when
+    the binding hands facts to none, or the table names one its binding hands none; when it names
+    another machine than the binding's, one that does not load, or one past this one."""
     if table.past is None:
-        if binding.hands is not None:
+        if binding.past is not None:
             raise DefinitionError(path, [("past", f"femkit's code hands {binding.machine}'s facts to a machine it is "
                                                   "past, and this table names none")])
         return None
-    if binding.hands is None:
+    if binding.past is None:
         raise DefinitionError(path, [("past", f"femkit's code hands {table.past} no facts, so {binding.machine} is "
                                               "past no machine")])
     if table.past == binding.machine or table.past in within:
         raise DefinitionError(path, [("past", f"{table.past} is past {binding.machine} itself: one machine is past "
                                               "the other, never both")])
-    other = _BINDINGS.get(table.past)
-    if other is None or not path.with_name(f"{table.past}.toml").is_file():
-        raise DefinitionError(path, [("past", f"{table.past!r} is no machine of femkit's")])
+    other = binding.past
+    if other.machine != table.past or not path.with_name(f"{table.past}.toml").is_file():
+        raise DefinitionError(path, [("past", f"{table.past!r} is no machine femkit's code hands {binding.machine}'s "
+                                              f"facts to (it hands them to {other.machine})")])
     try:
         return load(path.with_name(f"{table.past}.toml"), other, (*within, binding.machine))
     except DefinitionError as exc:

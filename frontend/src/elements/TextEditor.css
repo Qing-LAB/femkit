@@ -1,14 +1,12 @@
 /* TextEditor: a file's text on the code surface — CodeMirror's parts drawn with the page's tokens; a
    line a finding points at marked in its severity, the finding beneath it. */
 .editor { border: var(--size-hairline) solid var(--color-line); border-radius: var(--size-radius-sm); background: var(--color-code); overflow: hidden; }
-.editor:focus-within { box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
 .editor__head {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   font-family: var(--type-mono); font-size: var(--type-size-2xs); color: var(--color-text-muted);
   background: var(--color-surface-sunken); border-bottom: var(--size-hairline) solid var(--color-line);
 }
 .editor__path { flex: 1 1 auto; overflow-wrap: break-word; }
-.editor__save { display: inline-flex; }
 
 .editor .cm-editor { background: var(--color-code); color: var(--color-text); font-size: var(--type-size-xs); }
 .editor .cm-editor.cm-focused { outline: none; }

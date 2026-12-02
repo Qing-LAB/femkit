@@ -1,9 +1,10 @@
 """A Markdown document's headings and their link anchors, by GitHub's rule (web.md § 2); and a
 Markdown text as one line of plain text.
 
-`headings` is read by the formulation's section check (models.md § 4) and the document viewer,
-so a section named in data and its address in the viewer always agree. `plain` is read by an
-importer, which writes another library's citation as a dataset's `source` (materials.md § 7).
+`headings` is read by the formulation's section check (models.md § 4), the document viewer and
+a help's section of the manual (core.md § 2), so a section named in data or on a field and its
+address in the viewer always agree. `plain` is read by an importer, which writes another
+library's citation as a dataset's `source` (materials.md § 7).
 """
 
 from __future__ import annotations

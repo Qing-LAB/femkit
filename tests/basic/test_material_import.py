@@ -140,10 +140,10 @@ def keys_of(value: dict, at: tuple = ()) -> set[tuple]:
 
 def test_the_written_material_carries_each_keys_help_as_a_template_does(laplace, tmp_path):
     """Fails if a material `material import` writes — a table's, a model's, and a model's whose
-    source states no range — holds a key whose comment is not its help as its schema, the property
-    list or the dispersion list states it — ending, where its schema states a `doc`, with the
-    material kind's chapter of the manual — or a comment citing a contract or the plan (docs/README.md
-    § 3.1, M5), a model's parameter or a term's the dispersion list
+    source states no range — opens with no comment naming the material kind's chapter of the
+    manual, holds a key whose comment is not its help as its schema, the property list or the
+    dispersion list states it — which never names that chapter — or a comment citing a contract or
+    the plan (docs/README.md § 3.1, M5), a model's parameter or a term's the dispersion list
     gives no help, a key its schema does not allow, a key written inside an inline table, where no
     help stands above it, or a key of a table it writes neither set nor shown commented out; or if
     the range the source does not state is not shown commented out under its help (materials.md
@@ -151,7 +151,7 @@ def test_the_written_material_carries_each_keys_help_as_a_template_does(laplace,
     dispersion list gives them, and a key it cannot fill, such as a range the source does not
     state, shown commented out under its help"; projects.md § 7; core.md § 2, `help_findings`)."""
     ctx = kit.ctx()
-    shipped = layout.read()
+    shipped = layout.read(kit.ctx().definitions)
     manual = shipped.kinds[shipped.kind_of(material.KEY)].manual
     rangeless = tmp_path / "Rangeless.yml"
     rangeless.write_text((DATA / SILICA[1]).read_text(encoding="utf-8").replace("    wavelength_range: 0.21 6.7\n", ""),
@@ -494,7 +494,7 @@ def test_an_importer_that_misstates_itself_does_not_load(definitions, old, new, 
     assert text.count(old) == 1, old
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(CatalogueError) as caught:
-        catalogue.load_importers()
+        catalogue.load_importers(kit.ctx().definitions)
     assert any(where.endswith(f":{at}") for where, _ in caught.value.problems), caught.value.problems
 
 

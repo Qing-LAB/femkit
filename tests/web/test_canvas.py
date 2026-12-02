@@ -2,8 +2,10 @@
 person's rule — every wire on exactly one card at each end; a card carrying more than one of its
 node's wires only when its node has fewer cards than wires, every card one before any takes a second;
 of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
-move. Checked on the page as `serve` serves it, in the web environment's own Firefox, driven through
-Selenium by the environment's own geckodriver — nothing downloaded, nothing of the person's touched."""
+move. Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
+pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
+prefix (testing.md § 1; envs.md § 4.1) — skipping, naming what to do, where the tooling cannot serve
+it."""
 
 from __future__ import annotations
 
@@ -16,15 +18,21 @@ from pathlib import Path
 
 import pytest
 
-from tests.kit import apply, copy_template
+from tests.kit import apply, copy_template, wait_until
 from femkit import page, registry
-from femkit.core.process import end
+from femkit.core import dirs, text
 from femkit.server import protocol
 
 #: The copied definition, and the cards whose inputs it feeds: the component's, and three rows of the
 #: observables part's.
 NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:layer_potentials"
 LOW, HIGH = f"{OBSERVABLES}:observables.potential_low", f"{OBSERVABLES}:observables.potential_high"
+
+#: What puts the developer tools into the web environment (envs.md § 4.1): what a browser test that
+#: finds them absent names.
+TOOLS = "femkit env install web --with-dev-tools"
+#: pytest-playwright's name among pytest's plugins: the one that gives the browser to the tests.
+PLUGIN = "playwright"
 
 
 def free_port() -> int:
@@ -36,69 +44,59 @@ def free_port() -> int:
 @pytest.fixture
 def served(tmp_path):
     """The layered capacitor template as the project `slab`, and a server started on a free port serving
-    it; its processes ended after the test."""
+    it; the web tier's finalizer stops it after the test (testing.md § 2.2)."""
     copy_template(tmp_path / "projects", "layered_capacitor", "slab")
     port = free_port()
     outcome = apply("serve.start", port=port, tcp=True)
     assert outcome.ok(), outcome.text()
-    yield port, protocol.token_file(str(port)).read_text().strip()
-    p = protocol.read_pidfile(protocol.pidfile(str(port)))
-    if p is not None:
-        for who in (p.child, p.supervisor):
-            if who is not None:
-                end(who, grace=2)
+    return port, protocol.token_file(str(port)).read_text().strip()
 
 
 @pytest.fixture
-def browser(tmp_path, monkeypatch):
-    """Firefox, headless, from the web environment's own `firefox`, driven by its own `geckodriver`
-    — both beside the Python this tier runs on, never found on PATH (where the tier's tripwires stand)
-    nor fetched: Selenium Manager is never asked, and kept offline were it asked. Its home, caches and
-    profile lie in the test's own folder."""
-    # Written against a draft the person withdrew (Firefox and Selenium); the developer tools are
-    # Playwright and its Chromium, opt-in in the web environment, and this test is rewritten on them
-    # with F (plan § 4, F; ADR 0030) — until then it says so, rather than failing on a missing module.
-    pytest.skip("the developer tools are not built yet: this test is rewritten on Playwright with F "
-                "(plan § 4, F), then run after `femkit env install web --with-dev-tools`")
-    from selenium import webdriver
-    from selenium.webdriver.firefox.service import Service
-    held = Path(sys.executable).parent
+def tab(request, tmp_path):
+    """A headless chromium's page, from pytest-playwright's browser type — chromium unless its own
+    options say otherwise — found where the web environment's activation hook points Playwright, its
+    prefix's `share/ms-playwright`, never downloaded here. Its home, caches and temporary files lie in
+    the test's own folder. Skipped, naming what to do, where the tooling cannot serve it: a package or
+    the browser absent — the command that adds them; a browser that cannot start — the launch's
+    error, a prerequisite of the host, as on a cluster's login node (testing.md § 1)."""
+    if not request.config.pluginmanager.hasplugin(PLUGIN):
+        pytest.skip(f"the developer tools are not in this environment ({sys.prefix}): {TOOLS}")
+    from playwright.sync_api import Error
+    browser_type = request.getfixturevalue("browser_type")
+    if not Path(browser_type.executable_path).exists():
+        pytest.skip(f"no browser in this environment's prefix ({sys.prefix}): {TOOLS}")
     home = tmp_path / "browser-home"
     home.mkdir()
-    monkeypatch.setenv("SE_OFFLINE", "true")
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
-           "XDG_CACHE_HOME": str(home / "cache"), "XDG_DATA_HOME": str(home / "data"), "TMPDIR": str(home),
-           "MOZ_HEADLESS": "1"}
-    options = webdriver.FirefoxOptions()
-    options.binary_location = str(held / "firefox")
-    options.add_argument("-headless")
-    driver = webdriver.Firefox(options=options, service=Service(executable_path=str(held / "geckodriver"), env=env))
-    driver.set_window_size(1600, 900)       # a workstation's window, the canvas and its side column both shown
-    yield driver
-    driver.quit()
+           "XDG_CACHE_HOME": str(home / "cache"), "XDG_DATA_HOME": str(home / "data"), "TMPDIR": str(home)}
+    try:
+        browser = browser_type.launch(**{**request.getfixturevalue("browser_type_launch_args"), "env": env})
+    except Error as exc:
+        pytest.skip("the browser cannot start on this host, for want of what the host provides — the system's "
+                    f"libraries a desktop browser needs: {str(exc).strip().splitlines()[0]}")
+    context = browser.new_context(viewport={"width": 1600, "height": 900})   # a workstation's window, the
+    yield context.new_page()                                                # canvas and its side column shown
+    context.close()
+    browser.close()
 
 
-def opened(driver, port: int, token: str) -> None:
+def opened(tab, port: int, token: str) -> None:
     """The page opened with its token, on the project `slab`, once every card stands where it was placed."""
-    from selenium.webdriver.support.ui import WebDriverWait
-    driver.get(f"http://127.0.0.1:{port}/#token={token}")
-    driver.get(f"http://127.0.0.1:{port}/#project=slab")
-    WebDriverWait(driver, 30).until(lambda d: d.execute_script(
-        "return !!document.querySelector('.graph--placed') && document.querySelectorAll('.react-flow__node').length > 0"))
+    tab.goto(f"http://127.0.0.1:{port}/#token={token}")
+    tab.goto(f"http://127.0.0.1:{port}/#project=slab")
+    tab.wait_for_function("() => !!document.querySelector('.graph--placed') && "
+                          "document.querySelectorAll('.react-flow__node').length > 0", timeout=30_000)
 
 
-#: Every card's box on the screen, by its id; the height of each card's slot by its handle; and each
-#: drawn wire of a node: its key, where it starts and where it ends.
-SCENE = r"""
-const node = arguments[0];
+#: Every card's box on the screen, by its id; the box of each card's slot, by the card and its handle;
+#: and each drawn wire of a node: its key, where it starts and where it ends.
+SCENE = r"""node => {
 const box = (e) => { const r = e.getBoundingClientRect(); return {left: r.left, top: r.top, right: r.right, bottom: r.bottom}; };
 const cards = {}, slots = {};
 for (const n of document.querySelectorAll('.react-flow__node')) {
   cards[n.dataset.id] = box(n);
-  for (const h of n.querySelectorAll('.react-flow__handle')) {
-    const r = h.getBoundingClientRect();
-    slots[n.dataset.id + '#' + h.dataset.handleid] = r.top + r.height / 2;
-  }
+  for (const h of n.querySelectorAll('.react-flow__handle')) slots[n.dataset.id + '#' + h.dataset.handleid] = box(h);
 }
 const wires = [...document.querySelectorAll('.react-flow__edge')].filter(g => g.dataset.id.startsWith(node + '>')).map(g => {
   const p = g.querySelector('path.react-flow__edge-path'), m = p.getScreenCTM(), length = p.getTotalLength();
@@ -106,27 +104,40 @@ const wires = [...document.querySelectorAll('.react-flow__edge')].filter(g => g.
   return {key: g.dataset.id, start: at(0), end: at(length)};
 });
 return {cards, slots, wires};
-"""
+}"""
+
+
+#: How far a point may lie outside a box and still be on it: the browser's rounding of a curve's end
+#: against a box's edge, under a pixel.
+ROUNDING = 0.5
 
 
 def within(point: list[float], box: dict) -> bool:
-    """Whether ``point`` lies inside ``box``, its border included."""
-    return box["left"] <= point[0] <= box["right"] and box["top"] <= point[1] <= box["bottom"]
+    """Whether ``point`` lies on ``box``, its border included, within the rounding."""
+    return (box["left"] - ROUNDING <= point[0] <= box["right"] + ROUNDING
+            and box["top"] - ROUNDING <= point[1] <= box["bottom"] + ROUNDING)
 
 
-def settled(driver) -> dict:
+def middle(box: dict) -> float:
+    """The height of ``box``'s middle."""
+    return (box["top"] + box["bottom"]) / 2
+
+
+def settled(tab) -> dict:
     """The scene once two reads of it agree: every card dropped and every wire drawn where it now runs."""
-    from selenium.webdriver.support.ui import WebDriverWait
     seen: list[dict] = []
-    WebDriverWait(driver, 10).until(lambda d: seen.append(d.execute_script(SCENE, NODE)) or
-                                    (len(seen) > 1 and seen[-1] == seen[-2]))
+    assert wait_until(lambda: seen.append(tab.evaluate(SCENE, NODE)) or (len(seen) > 1 and seen[-1] == seen[-2]),
+                      timeout=10)
     return seen[-1]
 
 
-def card_at(cards: dict, point: list[float]) -> str | None:
-    """The card a point of a wire lies on; none where it lies on no card or on several."""
-    on = [c for c, box in cards.items() if within(point, box)]
-    return on[0] if len(on) == 1 else None
+def card_at(slots: dict, point: list[float]) -> str | None:
+    """The card a wire's end plugs into: the one card whose slot the point lies on — none where it lies
+    on no card's slot, or on slots of several cards. Read by the slot, not by the card's box: cards stand
+    where they are dragged, over one another too, and a point inside two cards' boxes still plugs into
+    one card's slot."""
+    on = {key.split("#", 1)[0] for key, box in slots.items() if within(point, box)}
+    return on.pop() if len(on) == 1 else None
 
 
 def card_of(cards: dict, address: str) -> str:
@@ -140,7 +151,7 @@ def length(cards: dict, slots: dict, card: str, end: list[float], other: str) ->
     two slots (web.md § 2.2)."""
     p, q = cards[card], cards[other]
     l, r = (p, q) if p["left"] + p["right"] <= q["left"] + q["right"] else (q, p)
-    return math.hypot(max(r["left"] - l["right"], 0), slots[f"{card}#out"] - end[1])
+    return math.hypot(max(r["left"] - l["right"], 0), middle(slots[f"{card}#out"]) - end[1])
 
 
 def shared_out(scene: dict) -> tuple[dict[str, str], dict[str, int], float, float]:
@@ -149,9 +160,9 @@ def shared_out(scene: dict) -> tuple[dict[str, str], dict[str, int], float, floa
     node; a card more than one only where the wires outnumber the cards, then every card one at least."""
     cards, slots, wires = scene["cards"], scene["slots"], scene["wires"]
     own = sorted(c for c in cards if c.split("~")[0] == NODE)
-    starts = {w["key"]: card_at(cards, w["start"]) for w in wires}
+    starts = {w["key"]: card_at(slots, w["start"]) for w in wires}
     others = {w["key"]: card_of(cards, w["key"].split(">")[2]) for w in wires}
-    assert {w["key"]: card_at(cards, w["end"]) for w in wires} == others               # one card at its other end
+    assert {w["key"]: card_at(slots, w["end"]) for w in wires} == others               # one card at its other end
     assert set(starts.values()) <= set(own)                                           # one card of the node at this one
     count = {c: list(starts.values()).count(c) for c in own}
     cost = lambda w, c: length(cards, slots, c, w["end"], others[w["key"]])          # noqa: E731
@@ -163,56 +174,57 @@ def shared_out(scene: dict) -> tuple[dict[str, str], dict[str, int], float, floa
     return starts, count, drawn, least
 
 
-def test_copies_share_out_their_nodes_wires_by_the_persons_rule(served, browser):
+def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     """Fails if, with two copies of a definition put beside two inputs of one card and the original
-    beside another card — then a copy put far from every input — a wire ends on no card, or on several,
-    at either end; a card of the node stands idle while another carries two or more of its wires, or
-    carries two while the node has cards enough; or the wires land other than on the assignment the rule
-    names, the shortest in all — each copy taking the input beside it (web.md § 2.2: "every wire attaches
-    to exactly one card at each end; a card carries more than one of its node's wires only when its node
-    has fewer cards than wires — then every card carries at least one before any card takes a second —
-    and with enough cards, one wire per card; among the assignments that hold to that, the one whose
-    wires are shortest in all")."""
-    from selenium.webdriver.common.action_chains import ActionChains
-    from selenium.webdriver.common.by import By
+    beside another card — then a copy put far from every input — a wire plugs into no card's slot, or
+    into slots of several cards, at either end; a card of the node stands idle while another carries two
+    or more of its wires, or carries two while the node has cards enough; or the wires land other than
+    on the assignment the rule names, the shortest in all — each copy taking the input beside it
+    (web.md § 2.2: "every wire attaches to exactly one card at each end; a card carries more than one of
+    its node's wires only when its node has fewer cards than wires — then every card carries at least
+    one before any card takes a second — and with enough cards, one wire per card; among the
+    assignments that hold to that, the one whose wires are shortest in all")."""
     port, token = served
-    driver = browser
-    opened(driver, port, token)
-    duplicate = page.load(registry.offered(registry.operations(), "page")).controls["duplicate"].label
+    opened(tab, port, token)
+    declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
     label = NODE.rsplit(".", 1)[-1]
+    named = text.said(declared.says["labelled"], label=declared.controls["duplicate"].label, value=label)
 
     def card(id_: str):
-        return driver.find_element(By.CSS_SELECTOR, f'.react-flow__node[data-id="{id_}"]')
+        return tab.locator(f'.react-flow__node[data-id="{id_}"]')
+
+    def cards() -> list[str]:
+        return tab.eval_on_selector_all(".react-flow__node", "nodes => nodes.map(n => n.dataset.id)")
 
     def made() -> str:
         """A copy of the node, put down by its first card's own button: the new card's id."""
-        before = {e.get_attribute("data-id") for e in driver.find_elements(By.CSS_SELECTOR, ".react-flow__node")}
-        card(NODE).find_element(By.CSS_SELECTOR, f'button[aria-label="{duplicate}: {label}"]').click()
-        return next(i for e in driver.find_elements(By.CSS_SELECTOR, ".react-flow__node")
-                    if (i := e.get_attribute("data-id")) not in before)
+        before = set(cards())
+        card(NODE).locator(f'button[aria-label="{named}"]').click()
+        assert wait_until(lambda: set(cards()) - before, timeout=10)
+        (new,) = set(cards()) - before
+        return new
 
     def moved(id_: str, x: float, y: float) -> None:
         """Card ``id_`` dragged by its title until its title's left end stands at (``x``, ``y``)."""
-        title = card(id_).find_element(By.CSS_SELECTOR, ".graph__name")
-        at = title.rect
-        steps = 8                           # a drag the page follows move by move, as a hand's is
-        chain = ActionChains(driver).move_to_element(title).click_and_hold()
-        dx, dy = x - at["x"], y - (at["y"] + at["height"] / 2)
-        for _ in range(steps):
-            chain.move_by_offset(dx / steps, dy / steps)
-        chain.release().perform()
+        at = card(id_).locator(".graph__name").bounding_box()
+        held = (at["x"] + at["width"] / 2, at["y"] + at["height"] / 2)   # taken by its middle, as a hand takes it
+        tab.mouse.move(*held)
+        tab.mouse.down()
+        tab.mouse.move(held[0] + x - at["x"], y, steps=8)                # a drag the page follows move by move
+        tab.mouse.up()
 
     def row(address: str) -> dict:
         """Where the row of the object ``address`` stands on its card."""
-        return driver.execute_script(
-            "const rows = document.querySelectorAll('.react-flow__node[data-id=\"' + arguments[0] + '\"] .graph__row');"
-            "const r = [...rows]"
-            ".find(e => e.title && e.innerText.startsWith(arguments[1])).getBoundingClientRect();"
-            "return {left: r.left, top: r.top, height: r.height};", OBSERVABLES, address.rsplit(".", 1)[-1])
+        return tab.evaluate(
+            "([id, name]) => { const rows = document.querySelectorAll("
+            "'.react-flow__node[data-id=\"' + id + '\"] .graph__row');"
+            "const r = [...rows].find(e => e.title && e.innerText.startsWith(name)).getBoundingClientRect();"
+            "return {left: r.left, top: r.top, height: r.height}; }", [OBSERVABLES, address.rsplit(".", 1)[-1]])
 
-    width = card(NODE).rect["width"]
-    gap = card(NODE).rect["height"]         # a card's own height apart: beside, never over, what it feeds
-    slab = card(COMPONENT).rect
+    box = lambda id_: card(id_).bounding_box()                      # noqa: E731
+    width = box(NODE)["width"]
+    gap = box(NODE)["height"]               # a card's own height apart: beside, never over, what it feeds
+    slab = box(COMPONENT)
     moved(NODE, slab["x"] - width - gap, slab["y"])
     low = made()
     at = row(LOW)
@@ -221,7 +233,7 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(served, browser)
     at = row(HIGH)
     moved(high, at["left"] - width - gap, at["top"] + at["height"] / 2)
 
-    starts, count, drawn, least = shared_out(settled(driver))
+    starts, count, drawn, least = shared_out(settled(tab))
     by_input = {key.split(">")[2]: c for key, c in starts.items()}
     assert (by_input[LOW], by_input[HIGH], by_input[COMPONENT]) == (low, high, NODE)
     assert sorted(count.values()) == [1, 1, 2]                    # four wires, three cards: each one, one two
@@ -229,8 +241,8 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(served, browser)
 
     # A third copy, put down far from every input: four cards, four wires — one each, the far one too.
     far = made()
-    area = driver.find_element(By.CSS_SELECTOR, ".graph__area").rect
+    area = tab.locator(".graph__area").bounding_box()
     moved(far, area["x"] + area["width"] / 2, area["y"] + area["height"] - gap)
-    starts, count, drawn, least = shared_out(settled(driver))
+    starts, count, drawn, least = shared_out(settled(tab))
     assert count == {c: 1 for c in (NODE, low, high, far)}
     assert drawn == pytest.approx(least, abs=1)

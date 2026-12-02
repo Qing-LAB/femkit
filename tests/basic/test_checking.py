@@ -5,9 +5,6 @@ package's are."""
 
 from __future__ import annotations
 
-import sys
-import types
-
 import pytest
 
 from tests import kit
@@ -179,22 +176,39 @@ def test_the_registry_registers_each_part_schema_and_check_its_packages_declare_
     assert {key: list(checking.registered()[key]) for key in declared} == declared
 
 
-def test_a_module_of_parts_declares_only_what_it_registers(monkeypatch):
+def test_a_module_of_parts_declares_only_what_it_registers():
     """Fails if a module of PARTS must declare what it does not have — an empty table of checks or
     of keys — for its schema to be registered with the door and its check with the check
-    frame at femkit's start: what a module registers is one shape it fills only with what it has
-    (api.md § 6)."""
-    module = types.ModuleType("own_parts")
+    frame: what a module registers is one shape it fills only with what it has, registered by the
+    one call femkit's start makes for each module of PARTS, which a test makes for its own
+    (api.md § 6; testing.md § 2.1)."""
 
     def check(c, part):
         return iter(())
 
-    module.REGISTERS = checking.Registration(schemas={"tests.own": kit.StandIn}, checks={"tests.own": check})
-    monkeypatch.setitem(sys.modules, module.__name__, module)
-    monkeypatch.setattr(registry, "PARTS", (*registry.PARTS, module.__name__))
     try:
-        registry.part_checks()
+        registry.register_parts("own_parts", checking.Registration(schemas={"tests.own": kit.StandIn},
+                                                                   checks={"tests.own": check}))
         assert schemas.registered()["tests.own"] is kit.StandIn and checking.registered()["tests.own"] == (check,)
     finally:
-        schemas.unregister("tests.own")
-        checking.unregister("tests.own")
+        registry.register_parts("own_parts", checking.Registration())
+
+def test_a_part_modules_name_registered_again_replaces_what_it_registered_and_no_other_names():
+    """Fails if registering a name again does not replace what that name registered with the door
+    and the check frame, or touches what another name registered: a test's own check, taken back by
+    its name registered with nothing, would stay for every test its process runs after it, or take
+    femkit's own with it (api.md § 6: "the same name registered again replaces what it registered";
+    testing.md § 2.1)."""
+    registry.operations()
+    femkits = checking.registered()
+
+    def check(c, part):
+        return iter(())
+
+    try:
+        registry.register_parts("tests.again", checking.Registration(schemas={"tests.again": kit.StandIn},
+                                                                     checks={"models.physics": check}))
+        assert checking.registered()["models.physics"] == (*femkits["models.physics"], check)
+    finally:
+        registry.register_parts("tests.again", checking.Registration())
+    assert checking.registered() == femkits and "tests.again" not in schemas.registered()

@@ -20,15 +20,16 @@ from femkit.core.errors import Refused, UsageError
 from femkit.definitions import catalogue
 from femkit.core import view
 from femkit.models import cases
-from femkit.models.operations import ALLOWED
+from femkit.core.schema import described
+from femkit.projects import state as part_state
+from femkit.models.study import Axis
 from femkit.projects import door
 from femkit.workflow.identity import MadeFrom
 
-AXIS = ('[axes."mesh:uniform:size"]\n# why it varies: one of `numerical convergence`, `geometry convergence`, '
-        '`physical sweep`\nclass = "numerical convergence"\n# its values, in order: plain numbers — in its `unit` '
-        "where what it varies has one — or, for a material's dataset, each dataset by its name\n"
-        'values = [0.1, 0.05, 0.025]\n# the unit its values are in, where what it varies has one: a unit of its '
-        'dimension\nunit = "m"\n')
+#: The Laplace study's one axis as its template writes it, each key under its help (`described`).
+AXIS = (f'[axes."mesh:uniform:size"]\n# {described(Axis.model_fields["class_"])}\nclass = "numerical convergence"\n'
+        f'# {described(Axis.model_fields["values"])}\nvalues = [0.1, 0.05, 0.025]\n'
+        f'# {described(Axis.model_fields["unit"])}\nunit = "m"\n')
 SIZE = 'size = {value = 0.1, unit = "m"}'           # the Laplace recipe's size
 LEFT = 'value = {value = 0, unit = "V"}'             # the Laplace physics' left side's potential
 
@@ -356,8 +357,7 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace):
     show each value with its axis's unit (models.md § 5.1: "its values plain numbers and its
     `unit` stated once on the axis"; core.md § 11)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml",
-                'values = [0.1, 0.05, 0.025]\n# the unit its values are in, '
-                'where what it varies has one: a unit of its dimension\nunit = "m"',
+                f'values = [0.1, 0.05, 0.025]\n# {described(Axis.model_fields["unit"])}\nunit = "m"',
                 'values = [100, 50]\nunit = "mm"\n\n[axes."project:definitions.bias"]\nclass = "physical sweep"\n'
                 'values = [1, 2.5]\nunit = "kV"\n\n[axes."study:potential_distribution:numerics.element.degree"]\n'
                 'class = "numerical convergence"\nvalues = [2]\n\n'
@@ -435,14 +435,16 @@ def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
 #: capacitor's template was named so, its materials' `source` naming it — the one change, its
 #: case's earlier ID that of its content with the earlier name put back; and taken again once its
 #: materials' dataset was named by what it is, `constant` — the one change, its case's earlier ID,
-#: 0e7ad8f7…, that of its content with the dataset's earlier name put back.
+#: 0e7ad8f7…, that of its content with the dataset's earlier name put back; and taken again once
+#: that dataset was named by its source, `demo_value` — the one change again, its earlier ID
+#: 230d3b1c….
 BEFORE = {
     ("laplace_square", "potential_distribution"): [
         "ba9827e0fb7c950cccb625a1b56adc74209ee02818167f73c0e3dbb166bdbf09",
         "bb71a2cda232e717df78037d710a341d21a98f205a2a1d5f4669e5d1cf79ad28",
         "cbd144ec33816ef9038251ce077b8a27ae940a3739241d96e07d07d10fdc9ccd"],
     ("layered_capacitor", "potential_distribution"): [
-        "230d3b1c41f7a040cbcdefac2ab3bcebf07468cdde8d70675702772b531cac4c"],
+        "098b51c9d950d7ad149d47225846819809855a65a9558fa16c594e9fba84ddc8"],
 }
 
 
@@ -464,15 +466,19 @@ def test_each_templates_cases_hold_the_values_they_held_before_the_one_quantity_
 #: Each template's cases as `study prep` wrote them before `case.json` was read through a typed model
 #: of its component, steps, mesh, numerics and point: the SHA-256 of each one's canonical JSON —
 #: taken again at `case.json`'s second shape, once the recipe named no mesher, once the layered
-#: capacitor's template was named so — its script naming it too — and once its materials' dataset
-#: was named `constant`, its earlier ID af26deb0…, as `BEFORE` was.
+#: capacitor's template was named so — its script naming it too — once its materials' dataset
+#: was named `constant`, its earlier ID af26deb0…, as `BEFORE` was, once each template's
+#: geometry.py said its words plainly, the script's SHA-256 a file of the case (earlier ea745c0f…),
+#: once that dataset was named by its source, `demo_value` (earlier 03296444…), and once each
+#: template's geometry.py named its chapter of the manual in its opening paragraph (earlier
+#: 035f75f7… and 2c06234c…).
 TYPED = {
     ("laplace_square", "potential_distribution"): [
-        "156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1",
-        "a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08",
-        "ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21"],
+        "42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9",
+        "5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a",
+        "95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782"],
     ("layered_capacitor", "potential_distribution"): [
-        "ea745c0fb992435429ed417f546f119df33db343d2bc5c775db577a974703cc6"],
+        "d2525aaeb7051d05e0b60aa2e41ffbe9e1fc3ad67a93cb7b2365254ed4126726"],
 }
 
 
@@ -528,7 +534,7 @@ def test_a_projects_next_steps_are_its_parts_states_prep_for_each_study_whose_ca
     def offered() -> dict[str, list]:
         results = {name: kit.run(name, project="laplace_square") for name in ("project.check", "study.list",
                                                                               "case.list")}
-        assert all(b.label == ALLOWED for r in results.values() for b in r.report.blocks if isinstance(b, view.Next))
+        assert all(b.label == part_state.heading(kit.ctx()) for r in results.values() for b in r.report.blocks if isinstance(b, view.Next))
         steps = {name: r.next for name, r in results.items()}
         steps["project.graph"] = [a for n in kit.run("project.graph", project="laplace_square").graph.nodes
                                   for a in n.actions]

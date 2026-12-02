@@ -20,7 +20,7 @@ import documents
 
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
-        return stop("usage: python check_outputs.py RETURNED CHECKED OUTPUTS [OUTPUT ...]", 2)
+        return documents.stop("usage: python check_outputs.py RETURNED CHECKED OUTPUTS [OUTPUT ...]", 2)
     returned, checked, outputs, *files = argv
     status = documents.command_status()
     try:
@@ -34,13 +34,7 @@ def main(argv: list[str]) -> int:
     problems += [f"it wrote no {f}" for f in files if not os.path.exists(f)] if not problems else []
     reason = "; ".join(problems) or None
     documents.judged(checked, outputs, reason, files)
-    return 0 if reason is None else stop(reason)
-
-
-def stop(reason: str, status: int = 1) -> int:
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status
+    return 0 if reason is None else documents.stop(reason)
 
 
 if __name__ == "__main__":

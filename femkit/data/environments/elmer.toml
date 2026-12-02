@@ -108,6 +108,29 @@ interface = {}
 [inputs.properties]
 relative_permittivity = { keyword = "Relative Permittivity", sign = 1, unit = "1" }
 
+# How each constant of a formulation (formulations/electrostatics.toml, `constants`) reaches Elmer's
+# input, as a property's row does. Held by the runs above, whose inputs femkit's writer of that day
+# wrote with it: the charge s = eps0 gives 1 V, s / (eps0 eps_r), with the eps0 femkit handed.
+[inputs.constants]
+vacuum_permittivity = { keyword = "Permittivity Of Vacuum", sign = 1, unit = "F/m" }
+
+# How each of femkit's words an input spells reaches Elmer's: the keyword and Elmer's own word, as
+# its input writes it (models.md § 6.1). Measured — held by the runs above, their inputs written with
+# each: the potential linear across the square, 0.5 V at x = 0.5 m, a stationary solve's — `per unit
+# depth`, `stationary` and the element; the element also on 2026-11-28: `Element = "n:1"` gives the
+# Result Norm no line gives, `"p:1"` stops StatElecSolver at once. Not measured, written as before:
+# `full`, a 3-D frame, and `axisymmetric` — which coordinate Elmer's Axi Symmetric takes as the radius.
+[inputs.meanings]
+"per unit depth" = { keyword = "Coordinate System", word = "Cartesian" }
+full = { keyword = "Coordinate System", word = "Cartesian" }                 # not measured
+axisymmetric = { keyword = "Coordinate System", word = "Axi Symmetric" }     # not measured
+
+[inputs.steps]
+stationary = { keyword = "Simulation Type", word = "Steady state" }
+
+[inputs.elements.lagrange]
+1 = { keyword = "Element", word = '"n:1"' }
+
 [inputs.defaults]
 output_level = { value = 6, why = "from level 6 up, Elmer's log names a linear solve that stopped at its iteration limit, the marker of a solve that did not converge" }
 names = { value = true, why = "Elmer maps each Body and Boundary Condition section to the mesh's group of its name through mesh.names, whatever their numbers" }

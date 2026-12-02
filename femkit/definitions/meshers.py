@@ -49,10 +49,10 @@ class Block(Model):
     provided_by: str = Field(description="the environment it runs in, which provides it")
     orders: list[Order] = Field(min_length=1, description="the geometry orders its mesh may have")
     program: str = Field(description="its program, by its path in `programs.toml`, run on its environment's own python")
-    arguments: list[str] = Field(description="its program's arguments: each placeholder a document its stage is "
-                                             "handed, or one of its files by its name in `reads` or `writes`")
-    check: list[str] = Field(description="its check: `{python}`, a femkit program by its path, and its arguments; it "
-                                         "writes the run's verdict, `{checked}`, and its outputs, `{outputs}`")
+    arguments: list[str] = Field(description="its program's arguments: each a document its stage is handed, or "
+                                             "one of its files named in `reads` or `writes`")
+    check: list[str] = Field(description="its check: `{python}`, a femkit program and its arguments; it writes "
+                                         "the verdict, `{checked}`, and `{outputs}`")
     reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the block before it, each by the "
                                                         "name its program calls it")
     writes: dict[Role, ArtifactType] = Field(min_length=1, description="the artifacts it writes, each by the name its "
@@ -112,16 +112,16 @@ class MesherDefinition(Block):
     tolerance: Tolerance | None = Field(default=None, description="its geometric tolerance; absent: not known, "
                                                                   "and no feature can be checked against it")
     order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
-                                                             "recipe's `order`, or, for a mesh the script wrote, the "
-                                                             "order the component's contract declares")
+                                                             "recipe's `order`, or for a script's own mesh, the "
+                                                             "component's")
 
 
 class ConverterDefinition(Block):
     """One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the
     engine's own, or reads it as it is, and writes its report."""
 
-    names: list[str] = Field(min_length=1, description="the places whose groups it hands the engine, each by its "
-                                                       "name (geometry.md § 7)")
+    names: list[str] = Field(min_length=1, description="the places whose groups it hands the engine, each by its name",
+                                                       json_schema_extra={"doc": "geometry.md § 7"})
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
     partitions: bool = Field(default=False, description="whether it cuts the engine's mesh for the solve's rank "
                                                         "count, handed it as its `ranks` document")
@@ -141,7 +141,7 @@ class PlannedBlock(Model):
     """One block of a route: a kind with its filler."""
 
     kind: str = Field(description="the stage kind, one `stages.toml` declares the plan composes")
-    filler: str = Field(description="its filler, by its declaration's name")
+    filler: str = Field(description="its filler, by name")
 
 
 class Route(Model):

@@ -12,8 +12,8 @@ decision of 2026-11-28 (plan § 6), whose record comes with its step, after
 T (plan § 4, V): the person's own figures, drawn by their `observe.py` with
 matplotlib as declared outputs, shown on the page with the case; and a
 quick look in the page — vtk.js, a new dependency approved when it is
-added, drawing a surface a standard translator makes from the engine's
-result file, coloured by a quantity, turned, cut by a plane. Until then
+added, drawing a surface the engine's parser's read makes from its result
+file, coloured by a quantity, turned, cut by a plane. Until then
 this decision stands as written
 
 **Authority:** boundary between femkit's result preparation and interactive

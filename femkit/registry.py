@@ -1,14 +1,15 @@
-"""The one list of where operations live, and of where part schemas and their checks live; what the
-server loads before it starts, handed to it (api.md § 6)."""
+"""The one list of where operations live, of where part schemas and their checks live, and of what
+hands the jobs domain something; what the server loads before it starts, handed to it; and the verbs
+and the state machines' bindings, handed down at femkit's start (api.md § 6)."""
 
 from __future__ import annotations
 
 import importlib
-from typing import Callable, Iterable, NamedTuple
+from typing import Callable, Iterable
 
 from femkit import page
-from femkit.core import schema, view
-from femkit.core.operations import Operation
+from femkit.core import schema, states, view
+from femkit.core.operations import Context, Operation
 from femkit.core.schema import Model
 from femkit.definitions.requests import SCHEMA_CHECK
 from femkit.envs import state as env_state
@@ -17,55 +18,14 @@ from femkit.projects import checking, schemas
 from femkit.server import startup
 
 
-class Group(NamedTuple):
-    """A command group (api.md §§ 4, 6): its one sentence, as `femkit --help` lists it, and the
-    chapter of the user manual that explains it, by its file's name in `docs/manual/` — the help of
-    each of its commands ends with it (core.md § 2)."""
-
-    sentence: str
-    manual: str
-
-
-#: Each command group by its name, the operations' names' prefix; `""` is femkit's own, the group
-#: of the commands that have none (`doctor`).
-GROUPS: dict[str, Group] = {
-    "": Group("femkit — a solver-neutral finite-element workbench.", "1-install.md"),
-    "case": Group("the cases of a study: list them, or show one in full", "7-run-a-study.md"),
-    "config": Group("this machine's settings, femkit's own", "1-install.md"),
-    "env": Group("the engine environments: install, validate, list, clean, log", "1-install.md"),
-    "job": Group("this machine's record and the jobs femkit runs", "7-run-a-study.md"),
-    "material": Group("materials: make a new one from another source's file", "6-materials.md"),
-    "project": Group("a project: start one from a template, check it, list them, see it as a graph",
-                     "2-start-a-project.md"),
-    "result": Group("a study's results: each case's observables in one engine", "7-run-a-study.md"),
-    "schema": Group("femkit's own definitions and the reference pages written from them", "1-install.md"),
-    "serve": Group("the web page's server: start, stop, status", "1-install.md"),
-    "study": Group("a project's studies: list them, prep each for the engine that solves it — its cases, every "
-                   "stage the engine's plan composes and the three jobs that run them — and show its workflow",
-                   "5-studies-and-cases.md"),
-    "web": Group("the web page's bundle, built from its sources", "1-install.md"),
-}
-
-
-def group_name(operation: str) -> str:
-    """The name of the command group an operation, by its name, belongs to: its name's prefix, `""`
-    for femkit's own — what the command line and the page group it by."""
-    return operation.rpartition(".")[0]
-
-
-def group(operation: str) -> Group | None:
-    """The command group an operation, by its name, belongs to; None for one of no declared group
-    — a test's own."""
-    return GROUPS.get(group_name(operation))
-
-
-def _choices() -> dict[str, Callable[[], Iterable[str]]]:
+def _choices() -> dict[str, Callable[[Context], Iterable[str]]]:
     """Each declaration a request field may name its values by (`choices`, core.md § 2), and what
-    gives the names it holds: a loader of the shipped definitions, called when a help is built —
-    the importers, the environments, the templates, the engines."""
+    gives the names it holds: the catalogue's loader, called when a help or a refusal is built,
+    with the context it is asked under, so its names are that context's definitions'
+    (definitions.md § 2.2) — the importers, the environments, the templates, the engines."""
     from femkit.definitions import catalogue
-    return {"importers": catalogue.load_importers, "environments": catalogue.load_environments,
-            "templates": catalogue.load_templates, "engines": catalogue.load_engines}
+    return {"importers": catalogue.importers, "environments": catalogue.environments,
+            "templates": catalogue.templates, "engines": catalogue.engines}
 
 
 DOMAINS = (
@@ -110,36 +70,144 @@ def registrations() -> list[tuple[str, checking.Registration]]:
     return [(name, importlib.import_module(name).REGISTERS) for name in PARTS]
 
 
-def part_schemas() -> dict[str, type[Model]]:
-    """Every part schema the modules of ``PARTS`` declare, by its key, each registered with the door
-    (projects.md § 6), which refuses one key with two models."""
-    declared: dict[str, type[Model]] = {}
-    for _, registers in registrations():
+#: What each name registered with the door and the check frame in this process (`register_parts`),
+#: by its name: each module of ``PARTS``, at each start, and a test's own.
+_REGISTERED: dict[str, checking.Registration] = {}
+
+
+def _hand_parts(registered: dict[str, checking.Registration]) -> None:
+    """Every name's registration handed to the door and the check frame together (projects.md § 6):
+    each part schema by its key, then each check and what states the keys a declaration gives beside
+    a schema (web.md § 8.3), in the order the names were first registered — then held as what was
+    registered. One key with two models, or a check, or keys, of a schema no name registered, is
+    refused, as a defect, and nothing is handed."""
+    models: dict[str, type[Model]] = {}
+    for name, registers in registered.items():
         for key, model in registers.schemas.items():
-            schemas.register(key, model)
-            declared[key] = model
-    return declared
+            held = models.setdefault(key, model)
+            if held is not model:
+                raise RuntimeError(f"the part schema {key!r} is registered twice: {held.__name__} and "
+                                   f"{model.__name__}")
+    checks: dict[str, tuple[checking.Check, ...]] = {}
+    keys: dict[str, tuple[checking.Stated, ...]] = {}
+    for name, registers in registered.items():
+        for key, check in registers.checks.items():
+            if key not in models:
+                raise RuntimeError(f"{name} checks the part schema {key!r}, which no module registered")
+            checks[key] = (*checks.get(key, ()), check)
+        for key, stated in registers.keys.items():
+            if key not in models:
+                raise RuntimeError(f"{name} states keys beside the part schema {key!r}, which no module registered")
+            keys[key] = (*keys.get(key, ()), stated)
+    schemas.provide(models)
+    checking.provide(checks, keys)
+    _REGISTERED.clear()
+    _REGISTERED.update(registered)
+
+
+def register_parts(name: str, registers: checking.Registration) -> None:
+    """What the module ``name`` registers — its `REGISTERS` — registered with the door and the
+    check frame beside every other name's, replacing what ``name`` registered before (api.md § 6):
+    the one call femkit's start makes for each module of ``PARTS``, by its name (`part_checks`), and
+    the call a test makes for a part kind or a check of its own, under a name of its own, within its
+    process — and, at its end, with nothing, by the same call, so what it added reaches no other test
+    (testing.md § 2.1)."""
+    _hand_parts({**_REGISTERED, name: registers})
 
 
 def part_checks() -> dict[str, tuple[checking.Check, ...]]:
     """Every check the modules of ``PARTS`` declare, by the key of the schema it checks, each
-    registered with the check frame (projects/checking.py), in the order of ``PARTS``, and what
-    states the keys a declaration gives beside a schema, registered there too (web.md § 8.3); a
-    check, or keys, of a schema no module of ``PARTS`` declares is refused, as a defect."""
-    known = part_schemas()
+    registered with the check frame (projects/checking.py), in the order of ``PARTS``, and every
+    part schema with the door, and what states the keys a declaration gives beside a schema (web.md
+    § 8.3) — every module's registration handed at once, as a module may check another's schema."""
     declared: dict[str, tuple[checking.Check, ...]] = {}
-    for module_name, registers in registrations():
+    registered = dict(_REGISTERED)
+    for name, registers in registrations():
+        registered[name] = registers
         for key, check in registers.checks.items():
-            if key not in known:
-                raise RuntimeError(f"{module_name} checks the part schema {key!r}, which no module of PARTS declares")
-            checking.register(key, check)
             declared[key] = (*declared.get(key, ()), check)
-        for key, stated in registers.keys.items():
-            if key not in known:
-                raise RuntimeError(f"{module_name} states keys beside the part schema {key!r}, which no module of "
-                                   "PARTS declares")
-            checking.register_keys(key, stated)
+    _hand_parts(registered)
     return declared
+
+
+def part_schemas() -> dict[str, type[Model]]:
+    """Every part schema the modules of ``PARTS`` declare, by its key, each registered with the door
+    (projects.md § 6), with every module's checks (`part_checks`)."""
+    part_checks()
+    return {key: model for _, registers in registrations() for key, model in registers.schemas.items()}
+
+
+#: The modules that bind a state machine of femkit's (core.md § 7), each declaring its bindings as
+#: `states.Binding`s among its names: what femkit's start hands the state machines down, every one, so
+#: `schema check` holds every table to its binding one to one.
+MACHINES: tuple[str, ...] = (
+    "femkit.envs.control",
+    "femkit.envs.state",
+    "femkit.jobs.record",
+    "femkit.jobs.runs",
+    "femkit.jobs.folders",
+    "femkit.workflow.state",
+    "femkit.projects.demos",
+    "femkit.projects.state",
+    "femkit.server.state",
+)
+
+
+def machines() -> list[states.Binding]:
+    """Every binding the modules of ``MACHINES`` declare, in their order, each once; imports them only
+    when called."""
+    found = {id(b): b for name in MACHINES for b in vars(importlib.import_module(name)).values()
+             if isinstance(b, states.Binding)}
+    return list(found.values())
+
+
+#: The modules that hand the jobs domain something at femkit's start (api.md § 6; jobs.md § 1.1), each
+#: declaring what it hands in one shape, `HANDS` (`jobs.makers.HandDown`), filled only with what it
+#: has: its makers' next steps, what a launch folder's place gives its maker's action, the step a
+#: machine's setup ends with.
+HANDING: tuple[str, ...] = (
+    "femkit.workflow.operations",
+    "femkit.projects.operations",
+)
+
+#: What each name handed the jobs domain in this process (`register_hands`), by its name: each module
+#: of ``HANDING``, at each start, and a test's own.
+_HANDS: dict[str, makers.HandDown] = {}
+
+
+def register_hands(name: str, hands: makers.HandDown) -> None:
+    """What the module ``name`` hands the jobs domain — its `HANDS` — handed beside every other
+    name's, replacing what ``name`` handed before (`jobs.makers.provide`; jobs.md § 1.1): the one
+    call femkit's start makes for each module of ``HANDING``, by its name, and the call a test makes
+    for a maker of its own, under a name of its own, within its process — and, at its end, with
+    nothing, by the same call (api.md § 6; testing.md § 2.1). Two makers of one operation, or two
+    places, are a defect, and nothing is handed."""
+    handed = {**_HANDS, name: hands}
+    makers.provide(handed.values())
+    _HANDS.clear()
+    _HANDS.update(handed)
+
+
+#: The verbs each name handed the vocabulary in this process (`register_verbs`): each module of
+#: ``DOMAINS``, at each start, its operations' verbs, and a test's own.
+_VERBS: dict[str, tuple[view.Verb, ...]] = {}
+
+
+def register_verbs(name: str, verbs: Iterable[view.Verb]) -> None:
+    """The verbs the module ``name`` declares, handed to the vocabulary beside every other name's,
+    replacing what ``name`` handed before (`view.provide`; api.md § 6): the one call femkit's start
+    makes for each module of ``DOMAINS``, its operations' verbs, and the call a test makes for verbs of
+    its own, under a name of its own — and, at its end, with nothing, by the same call (testing.md
+    § 2.1). Two verbs of one name handed by two names are a defect, and nothing is handed."""
+    handed = {**_VERBS, name: tuple(verbs)}
+    seen: dict[str, view.Verb] = {}
+    for held in handed.values():
+        for v in held:
+            if seen.setdefault(v.name, v) is not v:
+                raise RuntimeError(f"the verb {v.name!r} is handed twice")
+    view.provide(seen.values())
+    _VERBS.clear()
+    _VERBS.update(handed)
 
 
 def _packages() -> Callable:
@@ -160,35 +228,52 @@ def operations() -> dict[str, Operation]:
     refused; and the server is handed what it loads before it starts — the page's declaration,
     against these operations (web.md §§ 4, 8.1); and the envs domain is handed what gives the packages
     the projects under the projects root declare, as the module of PARTS that registers it declares
-    it (definitions.md § 4.7); and the jobs domain is handed each maker of launch folders the
-    modules of DOMAINS declare in their `MAKERS`, one naming no registered operation refused
-    (`jobs.makers.provide`; jobs.md § 1.1)."""
+    it (definitions.md § 4.7); and the jobs domain is handed what each module of HANDING declares in
+    its `HANDS`, by `register_hands` — its makers of launch folders, what a launch folder's place
+    gives its maker's action, the step a machine's setup ends with — a maker or a step naming no
+    registered operation refused (`jobs.makers.provide`; jobs.md § 1.1; envs.md § 6.2); and the
+    vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
+    every binding the modules of ``MACHINES`` declare (`states.provide`), so neither is ever looked
+    up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the
+    manual refused."""
     part_checks()
     env_state.provide(_packages())
     for declaration, names in _choices().items():
         schema.provide(declaration, names)
     found: dict[str, Operation] = {}
-    declared: list[makers.MakerSteps] = []
+    declared: dict[str, list[view.Verb]] = {}
     for module_name in DOMAINS:
         module = importlib.import_module(module_name)
-        declared += getattr(module, "MAKERS", ())
         for value in vars(module).values():
             if isinstance(value, Operation):
                 if value.name in found and found[value.name] is not value:
                     raise RuntimeError(f"operation {value.name!r} is declared twice")
                 found[value.name] = value
-    unknown = sorted(m.operation for m in declared if m.operation not in found)
+                declared.setdefault(module_name, []).append(value.verb)
+    for module_name in HANDING:
+        register_hands(module_name, importlib.import_module(module_name).HANDS)
+    unknown = sorted(m.operation for h in _HANDS.values() for m in h.makers if m.operation not in found)
     if unknown:
         raise RuntimeError(f"makers of launch folders naming no registered operation: {', '.join(unknown)}")
-    makers.provide(declared)
-    stray = sorted(f"{v.name} ({v.request.__name__})" for v in view.verbs()
-                   if v.request.__module__.startswith("femkit.")       # a test's own operations are its own
-                   and (v.name not in found or found[v.name].verb != v))
+    ending = sorted(a.call.operation for h in _HANDS.values() for a in h.setup
+                    if a.call is not None and a.call.operation not in found)
+    if ending:
+        raise RuntimeError(f"the step a machine's setup ends with names no registered operation: {', '.join(ending)}")
+    ours = [v for v in view.declared() if v.request.__module__.startswith("femkit.")]   # a test's own are its own
+    unexplained = sorted(v.name for v in ours if v.manual is None)
+    if unexplained:
+        raise RuntimeError(f"verbs naming no chapter of the manual: {', '.join(unexplained)}")
+    stray = sorted(f"{v.name} ({v.request.__name__})" for v in ours
+                   if v.name not in found or found[v.name].verb != v)
     if stray:
         raise RuntimeError(f"verbs naming no registered operation, or with another's request: {', '.join(stray)}")
+    for module_name, verbs in declared.items():
+        register_verbs(module_name, verbs)
+    states.provide(machines())
     found = dict(sorted(found.items()))
-    startup.register(startup.Load(what="the page's declaration", code="page-does-not-load",
-                                  load=lambda: page.load(offered(found, "page")), next=(view.command(SCHEMA_CHECK),)))
+    startup.register(startup.Load(what="the page's definition, page.toml", code="page-does-not-load",
+                                  load=lambda ctx: page.load(offered(found, "page"), ctx.definitions),
+                                  next=(view.command(SCHEMA_CHECK),)))
     return found
 
 

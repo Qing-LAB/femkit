@@ -16,8 +16,7 @@ calls; `order`, the computed ones in the order their reads give; `sets`, each se
 every constant by its name with its value in SI — a number of its type, a complex one `[real,
 imaginary]`; and `attributes`, the file's provenance — the study, the SHA-256 of `definitions.py`,
 the script that computes them, of the project file's `[definitions]` table, and the environment
-with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`. No
-time: the run's records hold it, so the same values are the same bytes.
+with its install fingerprint — which VALUES carries as its own attributes, beside its `schema`.
 
 For each set it builds `project.definitions` — a module holding every constant of the set, then
 each computed definition as its function returns it, in their order — imports the person's file
@@ -35,12 +34,14 @@ With no failure it writes VALUES whole, through the one store's writer (`values.
 
 VALUES (models.md § 3, "The kept values"): along one dimension, `point`, one entry per set; one
 variable per constant and per computed definition, of its declared type — a complex one by
-netCDF4's complex convention — each with its metadata; the file's `schema`, `SHAPE`, and the
-document's attributes, as its own.
+netCDF4's complex convention — each with its metadata; the file's `schema`, `SHAPE`, the
+document's attributes, as its own, and `date_created`, when it computed them, as femkit writes a
+moment (`clock.stamp`): provenance alone, never compared.
 
 It runs inside `model_prep`, through the environment's own `run`, from the clean start, femkit's checkout on its
-import path: it imports the standard library, its own package's modules, and numpy and xarray, which
-the environment provides, and nothing else of femkit's.
+import path: it imports the standard library, its own package's modules, numpy and xarray, which
+the environment provides, and femkit's clock, `core/clock.py`, standard library only by design, so
+its moment is written as femkit writes every moment — nothing else of femkit's.
 """
 
 from __future__ import annotations
@@ -52,12 +53,16 @@ import sys
 import traceback
 import types
 
+from femkit.core import clock
 from femkit.engines.person import values as typed
 from femkit.engines.person.values import Failed
 
 DOCUMENT = 2                   # the shape of the document femkit hands it
-SHAPE = 2                      # the shape of the file of values, its `schema` (models.md § 2)
+SHAPE = 3                      # the shape of the file of values, its `schema` (models.md § 2)
 DIMENSION = "point"
+#: The attribute saying when the values were computed, by the name the ACDD conventions give it:
+#: provenance alone, never compared (models.md § 3).
+CREATED = "date_created"
 #: The keys of what it says, one JSON object a line: before each call, the definition it computes and
 #: the point; at its end, every failure.
 COMPUTING, POINT, FAILURES = "computing", "point", "failures"
@@ -174,12 +179,12 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict]]:
 def write(path: str, document: dict, values: list[dict]) -> None:
     """The kept values, written whole by the one store's writer: along `point`, each definition a
     variable of its type with its metadata; the document's attributes the file's, beside its
-    `schema`."""
+    `schema` and `date_created`, this moment — when they were computed."""
     variables = {name: {"type": spec["type"], "dims": (DIMENSION,), "values": [v[name] for v in values],
                         "units": spec["units"], "declared_unit": spec["declared_unit"],
                         "long_name": spec["long_name"]}
                  for name, spec in document["definitions"].items()}
-    typed.write(path, variables, {typed.SCHEMA: SHAPE, **document["attributes"]})
+    typed.write(path, variables, {typed.SCHEMA: SHAPE, **document["attributes"], CREATED: clock.stamp()})
 
 
 def main(argv: list[str]) -> int:

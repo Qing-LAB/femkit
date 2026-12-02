@@ -14,21 +14,21 @@
 # its newest run's.
 
 [states]
-unprepared = "no prepared.json, or one that does not read"
-stale = "a file prepared.json records differs from it"
-held = "a job still going holds it, its run not started"
-done = "a launch folder, launched, every member and part it names finished"
-launched = "a launch folder, launched: its members' states say how it goes; launched again, it continues"
-regrouped = "a launch folder not launched yet, a member or part it names prepared apart from it since: its members changed"
-unready = "a launch folder not launched yet none of whose members has its inputs finished"
-in_launch = "prepared with a launch folder not launched yet: it goes whole with that one, whatever runs it made before"
-prepared = "prepared, and no run yet"
+unprepared = "not prepared yet, or its prepared.json does not read"
+stale = "a file it was prepared from changed since"
+held = "a running job holds it and has not started it"
+done = "launched, and every stage in it finished"
+launched = "launched; its stages' states say how it goes"
+regrouped = "not launched yet, and one of its stages was prepared on its own since"
+unready = "not launched yet, and none of its stages has its inputs finished"
+in_launch = "in a job not launched yet: it runs with that job"
+prepared = "prepared, never launched"
 unreadable = "its newest run's launch record does not read"
-queued = "its newest run is launched, not started"
-running = "its newest run has started, and nothing says it is over"
+queued = "its newest run is launched and waits to start"
+running = "its newest run is running"
 finished = "its newest run finished"
 failed = "its newest run failed"
-pending = "otherwise: its newest run was opened and never launched"
+pending = "its newest run was set up and never launched"
 
 [[rules]]
 state = "unprepared"
@@ -133,25 +133,25 @@ prepare = { describe = "prepare it", operation = "job.prepare", request = { dir 
 prepare = { describe = "prepare it again", operation = "job.prepare", request = { dir = "{dir}" } }
 
 [actions.held]
-list = { describe = "the jobs launched from this machine", operation = "job.list" }
+list = { describe = "list the jobs launched from this machine", operation = "job.list" }
 cancel = { describe = "cancel the job that holds it", operation = "job.cancel", request = { id = "{job}" } }
 
 [actions.done]
-status = { describe = "its members' states", operation = "job.status", request = { dir = "{dir}" } }
+status = { describe = "its stages' states", operation = "job.status", request = { dir = "{dir}" } }
 
 [actions.launched]
-status = { describe = "its members' states", operation = "job.status", request = { dir = "{dir}" } }
-launch = { describe = "launch it again, which continues it: what finished is used, the rest runs anew", operation = "job.launch", request = { dir = "{dir}" } }
+status = { describe = "its stages' states", operation = "job.status", request = { dir = "{dir}" } }
+launch = { describe = "launch it again: what finished is kept, the rest runs", operation = "job.launch", request = { dir = "{dir}" } }
 
 [actions.regrouped]
-again = { describe = "form the job again, by what wrote it", subject = true }
+again = { describe = "make the job again", subject = true }
 
 [actions.unready]
 prepare = { describe = "prepare it again", operation = "job.prepare", request = { dir = "{dir}" } }
 
 [actions.in_launch]
-holder = { describe = "launch the job that holds it, whole", operation = "job.launch", request = { dir = "{launch}" } }
-prepare = { describe = "prepare it again, apart from the job that holds it", operation = "job.prepare", request = { dir = "{dir}" } }
+holder = { describe = "launch the job it is in", operation = "job.launch", request = { dir = "{launch}" } }
+prepare = { describe = "prepare it again, on its own", operation = "job.prepare", request = { dir = "{dir}" } }
 
 [actions.prepared]
 launch = { describe = "launch it", operation = "job.launch", request = { dir = "{dir}" } }
@@ -177,5 +177,38 @@ prepare = { describe = "prepare it again", operation = "job.prepare", request = 
 status = { describe = "its runs' states", operation = "job.status", request = { dir = "{dir}" } }
 
 [actions.pending]
-launch = { describe = "fill its newest run again, and launch it", operation = "job.launch", request = { dir = "{dir}" } }
+launch = { describe = "fill its newest run again and launch it", operation = "job.launch", request = { dir = "{dir}" } }
 prepare = { describe = "prepare it again", operation = "job.prepare", request = { dir = "{dir}" } }
+
+# What a state says to what it does not allow (core.md § 7), its next steps the state's: a folder
+# not prepared, or changed since — about the file that changed; one a job still going holds, saying
+# which job and why; one whose newest run's launch record does not read — about that record — or
+# whose newest run goes — about that run. A launch of `regrouped` and `unready` is refused with next steps of another
+# subject (`folders.next_steps`, jobs.md § 5.5) — row 5, with J; every other state says `not-allowed`.
+[refuses.unprepared]
+code = "not-prepared"
+describe = "{dir} is not prepared: it has no prepared.json that reads"
+
+[refuses.stale]
+code = "prepared-stale"
+describe = "{dir}'s {changed} changed since it was prepared"
+subject = "{changed_file}"
+
+[refuses.held]
+code = "held"
+describe = "{dir} {holding}: only that job may run it"
+
+[refuses.unreadable]
+code = "unreadable"
+describe = "{dir}'s {run_name}: {run_words}"
+subject = "{run_record}"
+
+[refuses.queued]
+code = "not-allowed"
+describe = "{dir}'s {run_name} is launched and waits to start: nothing more is done to the folder until it ends"
+subject = "{run}"
+
+[refuses.running]
+code = "not-allowed"
+describe = "{dir}'s {run_name} is running: nothing more is done to the folder until it ends"
+subject = "{run}"

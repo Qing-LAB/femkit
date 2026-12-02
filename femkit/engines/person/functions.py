@@ -112,8 +112,8 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str]
             functions[node.name] = _function(node, alias, frozenset(handed))
         elif not isinstance(node, (ast.Import, ast.ImportFrom)):
             line = node.decorator_list[0].lineno if getattr(node, "decorator_list", None) else node.lineno
-            faults.append(Fault(line, "top-level", f"{name} holds imports and functions alone, and this runs "
-                                                   "something as the file is read"))
+            faults.append(Fault(line, "top-level", f"{name} may hold only imports and functions, and this runs "
+                                                   "something when the file is read"))
     said = _said(module, alias, modules, always)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

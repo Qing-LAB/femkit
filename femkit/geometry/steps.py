@@ -1,6 +1,5 @@
 """What femkit's control process reads of a built geometry and hands each engine (geometry.md §§ 7,
-8): the place each group of a built geometry is, from the geometry stage's `groups.json`; and the
-groups a converter hands its engine (`handed`), the converter the engine's plan names; where the
+8): the groups a converter hands its engine (`handed`), the converter the engine's plan names; where the
 stage programs are and what is copied beside them is the jobs domain's catalogue (jobs.md § 1.1).
 
 The programs themselves run inside an environment — `femkit/engines/stages/` and each engine's
@@ -45,30 +44,6 @@ def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
     held = {(name, group["dimension"]) for name, group in observed["groups"].items() if group["pieces"]}
     held |= {(group["name"], group["dimension"]) for group in observed["unpromised"] if group["pieces"]}
     return [name for name, dimension in promised.items() if (name, dimension) not in held]
-
-
-def places_of(places: Mapping[str, PlaceKind], observed: dict) -> dict[str, list[str]]:
-    """Each promised group of a `groups` document, with the places its pieces are, by the
-    vocabulary of places (geometry.md § 7): a piece of the frame's dimension, a body; a face, by
-    the bodies it touches — those it bounds, or the one it lies inside — and on which side; a
-    piece of a lower dimension, the one place of its dimension there."""
-    frame = observed["dimension"]
-    faces = {f["tag"]: f for f in observed["faces"]}
-    out = {}
-    for name, group in observed["groups"].items():
-        found = set()
-        for piece in group["pieces"]:
-            candidates = possible(places, frame, piece["dimension"])
-            face = faces.get(piece["tag"]) if piece["dimension"] == frame - 1 else None
-            if face is not None:
-                inside = bool(face["embedded_in"])
-                touches = len(face["embedded_in"]) if inside else len(face["bodies"])
-                side = "inside" if inside else "outside"
-                candidates = [p for p in candidates
-                              if places[p].bodies == touches and places[p].side in (None, side)]
-            found.update(candidates)
-        out[name] = sorted(found)
-    return out
 
 
 def handed(converter: ConverterDefinition, places: Mapping[str, PlaceKind], frame: int,

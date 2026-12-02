@@ -2,14 +2,18 @@
 # observed from the facts femkit/jobs/record.py gathers and names: `there`, its file is there;
 # `loads`, the file loads; `drifted`, its settings differ from this machine's config.toml; and, as
 # `env bootstrap` observes it, `installs`, it installs an environment. The
-# first rule that holds gives the state. A record of another machine is never compared, so
-# never observed by these rules.
+# first rule that holds gives the state. A record of another machine is never compared: its
+# settings never drift, so one that loads is `current` (jobs.md § 9.3).
+
+# What a person calls it where a report lists it beside other kinds of subject: doctor's row, and
+# the item `env bootstrap` writes last.
+label = "this machine's record"
 
 [states]
-absent = "no record is there"
+absent = "no record yet"
 unloadable = "its file does not load"
-stale = "its settings differ from this machine's config.toml"
-current = "otherwise: it loads, and its settings are this machine's"
+stale = "its settings differ from your config.toml"
+current = "its settings match your config.toml, or it is another machine's, never compared"
 
 [[rules]]
 state = "absent"
@@ -32,10 +36,10 @@ when = "otherwise"
 # before would list as it was. One that is missing, does not load or is stale is measured and
 # written; a current one only where environments are installed, and kept otherwise.
 [tasks.write]
-describe = "measures this machine, and writes its record"
+describe = "measures this machine and writes its record"
 
 [tasks.renew]
-describe = "measures this machine again, and writes its record: environments are installed"
+describe = "measures this machine again, with the environments installed, and writes its record"
 when = "installs"
 
 [does]

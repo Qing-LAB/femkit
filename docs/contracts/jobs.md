@@ -1,7 +1,7 @@
 # Jobs — requests, run scripts, runs and schedulers
 
 **Role:** contract
-**Status:** current; built: §§ 1–6 and § 8's `job prepare`, `launch`, `status`, `list` and `cancel` for a machine without a scheduler, machine records and the probe (§ 9), and the scheduler kinds' probe commands and readers, each kind checked against its reader when it loads (§ 7), with what the translation adds ([ADR 0027](../decisions/0027-the-translation.md)) — a program's entry in `programs.toml` with its modules, the monitor's and the two modules every program has among them, the `done` state and every job ending with its maker's next steps, a launch taking the members whose inputs finished and the launch folder's state reading their readiness, a launched launch folder launched again to continue, the run each share was read in recorded and `--from` naming another, a share read through the run another share's run read, a share placed by its fixed name, a request's `before`, a check's warnings, the dry run typed inside its folder after the environment is entered, and a check run after a failure — but the review's fixes written into §§ 1–5.5, parked, each to be read again against the stage folders the translation makes (plan § 4, J). Not built: a prepared case's request (§ 2) and the monitor reading a run's progress in an engine's own words (§ 4.3), plan § 4, T; § 7's header, submit, check, query and cancel (plan § 4, M4)
+**Status:** current; what is not built yet is marked so
 **Authority:** machine records and the probe, the job request, preparation,
 the run script, the run state machine, and how femkit uses a scheduler
 
@@ -27,6 +27,10 @@ Turning a scientific model into solver input is not this contract; it produces
 the inputs a job request names. The shape of every part below is the person's
 earlier tool's, proven on the cluster; femkit departs from it only where a
 line here says so and why.
+
+The fixes the jobs review wrote into §§ 1–5.5 are not built yet: each is
+read again against the stage folders the translation makes, and kept,
+changed or dropped (plan § 4, J).
 
 ## 1. The calculation folder
 
@@ -71,7 +75,11 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   Action that writes it again>}`, that action held without its project: the
   maker finds the project from the launch folder's own place, through the
   door, so a project renamed, removed and restored, or a demo replaced,
-  keeps its jobs' next steps (with F; [`projects.md`](projects.md) § 7) —
+  keeps its jobs' next steps ([`projects.md`](projects.md) § 7): the
+  projects domain says where a folder lies, handed down at femkit's start
+  beside the makers, in one shape (`jobs.makers.HandDown`, its `places`;
+  [`api.md`](api.md) § 6), so the
+  action offered and asked carries the project it lies in now —
   declared in the catalogue, so the jobs domain offers it without knowing
   what it does, and nothing that follows
   the job: what follows is read from the maker's own states
@@ -89,8 +97,10 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   writes into a calculation folder but `job prepare`, `job launch`, a run's
   script and the records of § 5.1. The maker writes its request again, its
   resources alone, where the folder's state allows `prepare` — no job holds
-  it and no run of it goes (`jobs.folders.restate`), refused `not-allowed`
-  with its state's next steps otherwise: how a folder runs may change, never what it runs
+  it and no run of it goes (`jobs.folders.restate`), refused otherwise as a
+  prepare is there, in its state's own words (§ 5.5) — `held`, naming the job;
+  `not-allowed`, about a run that goes — with its state's next steps: how a
+  folder runs may change, never what it runs
   — as the earlier tool prepares a stage again when only how it runs
   changes; the folder is then `stale` and prepared again (§ 3).
 - **One catalogue.** Every file of a calculation folder, a launch folder
@@ -98,9 +108,12 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   copy of it is made — is declared once, `femkit/data/jobs/files.toml`, which
   `jobs/layout.py` reads through the per-invocation cache, as the earlier tool
   keeps one catalogue of a run's files; every name the code reads is declared
-  there, or it does not load. `schema docs` renders each file's row — its
-  writer and its readers — into `docs/reference/` (parked with the jobs fixes);
-  this section's tree and § 5.1's records are a summary of that page.
+  there, or it does not load. It holds too what the jobs domain says beside
+  them: each reason the run script stops with (§ 4), and what a folder a job
+  still going holds says of that job (§ 5.5, `held`). `schema docs` renders
+  each file's row — its writer and its readers — into `docs/reference/`
+  (parked with the jobs fixes); this section's tree and § 5.1's records are a
+  summary of that page.
 - **Programs.** A request may name femkit's own programs, `programs`, by their
   path in `femkit/engines/` — a stage program, the person's runner, the
   generic check of declared outputs, an engine's conversion or its reader
@@ -475,13 +488,13 @@ Preparing again regenerates the scripts. Earlier runs keep the copies they ran.
 | `--target` names another record than the copy's | `Refused` · `target-other` | `--target`; next: `job prepare` without it |
 | a statement missing or mis-spelled | `Unstated` · `resource-unstated`, or `UsageError` | the key |
 | no queue, or a queue the record does not list | `Unstated` · `queue-unstated`, `Refused` · `queue-unknown` | `partition`, `qos` |
-| the record's activation, or `launch.mpi` with `ranks > 1`, unset | `Unstated` · `setting-unstated` | the setting; next: `config init`, which asks for the activation; `config set launch.mpi`, which no workstation's `config init` proposes |
+| the record's activation, or `launch.mpi` with `ranks > 1`, unset | `Unstated` · `setting-unset` ([`config.md`](config.md) § 3.2) | the first setting unset; next: `config init`, which asks for the activation; `config set launch.mpi`, which no workstation's `config init` proposes |
 | the record names a manager femkit has no kind file for, or an activation command that cannot enter an environment | `Unstated` · `manager-unknown`, `UsageError` · `activation-unusable` | the record |
 | `one_process` with `ranks` other than 1 | `Refused` · `one-process` | `resources.ranks` |
 | a member or part whose queue, wall or memory is not its launch folder's, or whose counts do not fit inside them | `Refused` · `member-differs` | the member, each value |
 | an input whose hash differs | `Refused` · `input-changed` | the input; next: `study prep` — with a prepared case (plan § 4, T) |
 | a share `placed` under a name the run would already hold — an input, a program or another placed share of that name (§ 2) | `UsageError` · `placed-twice` | the share |
-| a state that allows no prepare — held by a job still going, its newest run queued or running, a launch folder launched (§ 5.5) | `Refused` · `not-allowed` | the folder; next: what its state allows |
+| a state that allows no prepare, in its own words (§ 5.5) — held by a job still going; its newest run queued or running; its newest run's launch record unreadable; a launch folder launched | `Refused` · `held`; `not-allowed`, about the run; `unreadable`, about its launch record; `not-allowed` | the folder, or the run or record said; next: what its state allows |
 | no request, an environment, a program or a scheduler kind that does not exist, a member that is itself a launch folder, a part that is itself a sequence | `UsageError` · `no-request`, `no-such-environment`, `no-such-program`, `no-such-kind`, `member-is-launch`, `part-is-sequence` | the folder or the key |
 | a lock held | `Busy` | the folder's lock (§ 5) |
 
@@ -502,8 +515,16 @@ variables its scheduler kind declares, and none it removes; `PATH` is the
 system's; the shell's functions — a batch job's `module` among them — stay.
 Then the target's preamble runs as the record states it, and the activation
 enters the environment, as the target's record says; after the activation
-nothing is filtered. Its blocks, in order, form a closed list; adding one is a change
-to this contract:
+nothing is filtered. What it says when it stops — each reason by its name,
+the values it names filled as it is written or expanded as it runs — is the
+catalogue's `[stops]` (`femkit/data/jobs/files.toml`, § 1.1), every reason
+the script stops with — its argument or folder wrong, a second start, the
+gate, and a walk's refused part among them — said there and no sentence of
+one written in code; the values a sentence may name are those it names, and
+a script that would stop for a reason the catalogue lacks, or with a sentence
+naming a value it does not give, is not written: `DefinitionError` at the
+catalogue's key, `stops.<reason>`. Its
+blocks, in order, form a closed list; adding one is a change to this contract:
 
 | # | block |
 |---|---|
@@ -562,8 +583,9 @@ read it (§ 5).
 - **A part's launch inside it** runs here, on the job's node, whatever the
   target's scheduler — `--in-job` says it is inside its job already — and is
   planned, shown, sent and recorded as any launch, and asks nothing;
-  `--in-sequence` and `--in-job`, which the walk alone types, are refused with
-  any launch but a waited-on one. It runs its runs in the foreground, in its
+  `--in-sequence` and `--in-job`, which the walk alone types, are left out of
+  `job launch`'s help and the page's form, declared `hidden`
+  ([`api.md`](api.md) § 4.1), and refused with any launch but a waited-on one. It runs its runs in the foreground, in its
   own process group — the walk's — so a stop signal to the walk's process group
   reaches the part that runs. It exits 0 once its runs have ended and all
   finished, 1 when one did not — or femkit itself failed, its traceback in
@@ -660,7 +682,7 @@ waited on reads them once its runs have ended.
 
 | refusal | kind · code | subject |
 |---|---|---|
-| a state that does not allow `launch` (§ 5.5) — not prepared; a file `prepared.json` records changed since (`stale`); held by a job still going, but the sequence launching it; its newest run `queued`, `running` or `unreadable` — a launch folder launched before is launched again, which continues it (§ 1.2) | `Refused` · `not-allowed` | the folder; next: what its state allows (§ 5.5) |
+| a state that does not allow `launch`, in its own words (§ 5.5) — not prepared; a file `prepared.json` records changed since (`stale`); held by a job still going, but the sequence launching it; its newest run `unreadable`; its newest run `queued` or `running`; any other — a launch folder launched before is launched again, which continues it (§ 1.2) | `Refused` · `not-prepared`; `prepared-stale`, about the file; `held`; `unreadable`, about its launch record; `not-allowed`, about the run; `not-allowed` | the folder, or the file, record or run said; next: what its state allows (§ 5.5) |
 | a member or part prepared for another target, or apart from it | `Refused` · `prepared-apart` | the member |
 | the target has a scheduler, outside a job (plan § 4, M4) | `Refused` · `not-built` | the target |
 | this machine's identity is not the target's | `Refused` · `not-this-machine` | the target |
@@ -743,6 +765,13 @@ The earlier tool's order of evidence, declared as data,
 | 8 | launched, not started | `queued` |
 | 9 | otherwise — opened, never launched | `pending` |
 
+What a person reads beside a run's state is its words: for `pending` and
+`queued`, the state's own sentence in `run.toml`; *stopped before its end*,
+the catalogue's `[stops].before-end` (§ 4). The rest — which rule of
+`failed` held, and its evidence — is still said by the run door's code: a
+rule's own words in the table, and observing that returns the rule that held,
+are not built yet ([`core.md`](core.md) § 7; plan § 4, J).
+
 A run's start comes before its launch record: a launch cut short after the run
 started leaves no `launched.json`, and that run reads `running`, never
 `pending`, so no launch empties it. Silence is not death: a run whose log has
@@ -796,7 +825,11 @@ sequence's launch record (§ 5.1), where `job list` reads them.
   moves, `jobs.addresses.moved(folder, to)`, which rewrites the folder and
   runs of each ended job's address that lie under it to their new place —
   or forgets the address, for a folder moved to the trash — a step each
-  move's plan names. Not built yet (plan § 4, F).
+  move's plan names. A job launched on another host — a home on a file
+  system every login node shares ([`config.md`](config.md) § 2) — cannot
+  be asked from here whether it still runs: it holds the folder, *on HOST:
+  ask there*, and its address is never relocated or forgotten here, as
+  `job list` never removes it.
 - **`job list`** shows every address: its ID, how and when it went, its
   folder, and each run with its state, read through the run door (§ 5.1) —
   which writes the job's word for a job found over — each with its `job
@@ -807,7 +840,7 @@ sequence's launch record (§ 5.1), where `job list` reads them.
   maker's next steps, asked of its maker as `job status` asks them (§ 1.1),
   so the list ends with what follows each ended job — and its address is removed — the one
   other write a read makes ([`api.md`](api.md) § 2). A job launched on another
-  host is said so, *on HOST: ask there*, and never removed or signalled here;
+  host is said so, *on HOST: run job list there*, and never removed or signalled here;
   an address that does not read is said, with its path, and kept.
 - **`job cancel ID`** — the line a launch prints beside a job it left in the
   background — shows what it will stop and asks; `--yes` answers in advance.
@@ -841,7 +874,7 @@ status` and every reader above the jobs domain read it:
 
 | # | when | state | allows — each its next step |
 |---|---|---|---|
-| 1 | a job still going holds it and has not started its run — a run it opened, a sequence part it has not reached, or a member of one | `held` — *goes in job <id>* | `job list`, `job cancel <id>` |
+| 1 | a job still going holds it and has not started its run — a run it opened, a sequence part it has not reached, or a member of one | `held` — *runs in job <id>* | `job list`, `job cancel <id>` |
 | 2 | no `prepared.json`, or one that does not read | `unprepared` | `job prepare` |
 | 3 | a file `prepared.json` records differs from it | `stale` | `job prepare` |
 | 4 | a launch folder whose `launch.json` is there, every member and part it names its newest run `finished` | `done` | `job status`; and its maker's next steps, asked of its maker (§ 1.1) — the launch folder stores none |
@@ -855,7 +888,14 @@ status` and every reader above the jobs domain read it:
 
 
 A folder held comes first: while a job holds it, nothing but that job touches
-it, whatever else is true of it. Past the folder's own states it is its
+it, whatever else is true of it. What a state does not allow — a launch, a
+prepare — is refused in `calculation.toml`'s own words (`[refuses]`,
+[`core.md`](core.md) § 7): not prepared, `not-prepared`; changed since,
+`prepared-stale`, about the file that changed; held, `held`, naming the job;
+a newest run whose launch record does not read, `unreadable`, or one that
+goes, `not-allowed`, about that run — each with the state's next steps. Only
+`unready`'s and `regrouped`'s launch refusals are written by `job launch`,
+since their next steps are another folder's (row 5, plan § 4, J). Past the folder's own states it is its
 newest run's: `run.toml` is the one home of a run's states and actions, read
 here, never declared twice. `job status DIR` shows the folder's state in its
 words, each run's beside it — for a launch folder, each member's or part's —
@@ -900,6 +940,10 @@ its schema model holds:
 | `functions` | the shell functions a job of this kind needs passed, by name — the module system's `module`, which a preamble's `module load` calls: a clean start passes these and no other, a run script's block 8 keeping them exported ([`envs.md`](envs.md) § 4.4) |
 | `mpi_launch` | the launcher `config init` proposes for `launch.mpi`: the environment's own `mpirun -np {ranks}`. `srun` is not proposed: the environment's MPI and the cluster's process manager need not agree |
 
+What a kind declares for a job — its `header`, `submit`, `check`, `query`
+and `cancel` — is not used yet: a submission through a scheduler is not
+built (plan § 4, M4); its probe commands and readers are.
+
 `local` declares no commands, header, submission or probe. Adding a scheduler is
 one kind file and its readers: the readers of its answers live in
 `femkit/schedulers/<kind>.py`, registered by ID and checked when the kind loads,
@@ -912,7 +956,7 @@ because it names the site's nodes and partitions.
 | command | does |
 |---|---|
 | `job prepare DIR [--target NAME]` | § 3 |
-| `job launch DIR [--from RUN] [--foreground] [--check] [--in-sequence SEQ --in-job ID]` | § 5: in the background, or waited on; `--from` reads a calculation folder's shares from the run it names (§ 2); `--check` asks the scheduler without submitting; `--in-sequence` and `--in-job`, typed by a sequence's walk alone, launch a part inside its job (§ 4.2) |
+| `job launch DIR [--from RUN] [--foreground] [--check] [--in-sequence SEQ --in-job ID]` | § 5: in the background, or waited on; `--from` reads a calculation folder's shares from the run it names (§ 2); `--check` asks the scheduler without submitting (not built yet, plan § 4, M4); `--in-sequence` and `--in-job`, typed by a sequence's walk alone, launch a part inside its job (§ 4.2) |
 | `job status DIR` | the folder's state and each run's, in their words, and the files each run left (§ 5.5); for a queued job the scheduler's state and reason |
 | `job list` | every job launched from this machine, and its runs' states (§ 5.4) |
 | `job cancel ID [--yes]` | stop one job `job list` shows (§ 5.4) |
@@ -932,7 +976,7 @@ The record of one machine, as measured on it:
 | part | holds |
 |---|---|
 | `schema` | the record's schema version, read before anything else |
-| `measured` | when, and where the probe ran: a workstation, a cluster's login node, or inside a scheduler job |
+| `measured` | when the probe ran — the moment its apply makes the record, which its plan never holds ([`api.md`](api.md) § 3) — and where: a workstation, a cluster's login node, or inside a scheduler job |
 | `identity` | the scheduler's cluster name (`ClusterName`), or the host name of a machine without one — how a command knows it is running on that machine |
 | `host` | the machine the probe ran on: operating system, architecture, cores, memory, and GPUs (model, compute capability, memory) as the driver reports them |
 | `manager` | kind, path, version, root, its platform (`linux-64`, `linux-aarch64`: what an environment built here is for), and `run_enters`: whether `<manager> run -n femkit` actually runs inside the prefix the manager lists for the control environment here, measured by running it once — `unknown`, with why, when that run fails or names no prefix |
@@ -1002,7 +1046,7 @@ the exact command that would write what was shown. It writes nothing without
 | option | does |
 |---|---|
 | `--write` | write `machines/local.toml`, this machine's own record |
-| `--write --name NAME` | write `machines/NAME.toml`, the record another machine prepares this one by; `local` is refused as a name by the request itself |
+| `--write --name NAME` | write `machines/NAME.toml`, the record another machine prepares this one by; `local` is refused as a name by the request itself (`invalid-request`), the probe asking for another |
 | `--set KEY=VALUE` (repeatable) | **declare** where a scheduler command is, when the probe cannot find it — a site's own submit wrapper, `--set scheduler.commands.submit=PATH`. Only command paths are declarable; nothing in `identity`, `partitions`, `queues`, `environments` or `settings` is, because a queue list typed on another machine is a guess. An unknown key or a mistyped value is refused by name; the declared value's source is `declared` |
 | `--scheduler KIND` | name the scheduler kind instead of detecting it; its commands are still located |
 | `--yes` | accept every difference from an existing record without asking |
@@ -1050,7 +1094,7 @@ To prepare jobs on a workstation for a cluster:
   asks no scheduler, so it runs on every `job machines`, `job machines NAME`,
   `doctor` and `job prepare`; a change in the cluster's partitions or queues is
   not detected this way, which is why every record shows when it was measured.
-  A record of another machine cannot be compared from here and is never marked.
+  A record of another machine cannot be compared from here and is never marked `stale`.
 - **A record of this machine has a state**, declared as data in
   `femkit/data/states/record.toml` ([`core.md`](core.md) § 7) over the facts
   `jobs/record.py` gathers, the first rule that holds: `absent`, no file;
@@ -1060,10 +1104,10 @@ To prepare jobs on a workstation for a cluster:
   machines` name it for a record not `current`, and a current record that
   lacks an environment's fingerprint is measured again by its own row's. `job machines` observes every record by these rules —
   a record that does not load is `unloadable` whichever machine it was, and its
-  probe is run on that machine — but one that loads and names another machine,
-  which is never compared; it lists each with its own words for the state:
-  `does not load`, `stale`, or `ok` for a record that loads and is current or
-  cannot be compared.
+  probe is run on that machine; one that loads and names another machine is
+  never compared, so its settings never drift and it is `current` — and lists
+  each with its state by the name `record.toml` declares, the one home of
+  those words, never a second set of its own.
 - A calculation keeps a copy of the record it was prepared for, taken at its
   first prepare, and its runs read that copy (§ 3); a newer record reaches
   calculations not yet prepared.

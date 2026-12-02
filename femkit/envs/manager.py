@@ -304,7 +304,7 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     if which == "script":
         return Entry(preamble, (line,), None, kind.activate.script, None)
     if which is None:
-        return Entry(preamble, (line,), None, None, f"not one of the {kind_name} kind's forms")
+        return Entry(preamble, (line,), None, None, f"{kind_name} has no `{command}`")
     if not exe:
         return Entry(preamble, (line,), None, None,
                      f"the manager is not known: `{command}` needs its hook evaluated first")
@@ -352,12 +352,12 @@ def resolve(ctx: Context) -> Manager:
     kinds = catalogue.managers(ctx)
     named_here = named(ctx)
     if not named_here:
-        raise Unstated("no package manager is named: run femkit in a shell where the manager is initialised, "
-                      "or through its install script",
+        raise Unstated("no package manager found: run femkit in a shell where conda or mamba is set up, or through "
+                      "the install script",
                       (view.shell(f"bash {shlex.quote(str(dirs.install_script()))} list"),),
                       code="manager-unnamed", subject=VARIABLE)
     path, kind = Path(named_here), kind_of(named_here)
     if kind not in kinds:
-        raise UsageError(f"{path} is a manager femkit has no kind file for (it has: {', '.join(sorted(kinds))})",
+        raise UsageError(f"{path} is a package manager femkit does not know; it knows {', '.join(sorted(kinds))}",
                          code="no-such-kind", subject=str(path))
     return ctx.cached(f"manager {path}", lambda: Manager(path, kind, kinds[kind], start.clean(ctx)))

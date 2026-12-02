@@ -1,0 +1,88 @@
+# The states of a demo in the projects root, `demos/<template>` (projects.md § 7), observed from the
+# facts femkit/projects/demos.py gathers and names over its folder and its record, `.femkit/demo.json`:
+# `there`, something is at its place; `recorded`, its record of femkit's copy reads, naming its
+# template; `edited`, a file in a place the layout declares as yours changed, added or gone since it
+# was placed — femkit's own outputs never counted; `stale`, femkit's template differs from the one
+# the record says it was placed from. The first rule that holds gives the state: a demo you changed
+# is `changed`, whether femkit's template changed since or not. A demo a running job holds is the
+# project folder's table's, above this one (`project_folder.toml`), which says too what `project
+# demos` does in each of these states.
+
+[states]
+missing = "not placed yet"
+not_a_demo = "a folder of yours stands where this demo goes; femkit never replaces it"
+changed = "you changed, added or removed a file since it was placed"
+out_of_date = "femkit's template changed since it was placed, and you changed nothing"
+current = "as femkit placed it"
+
+[[rules]]
+state = "missing"
+when = "not there"
+
+[[rules]]
+state = "not_a_demo"
+when = "not recorded"
+
+[[rules]]
+state = "changed"
+when = "edited"
+
+[[rules]]
+state = "out_of_date"
+when = "stale"
+
+[[rules]]
+state = "current"
+when = "otherwise"
+
+# What each state allows (projects.md § 7): a demo is copied, archived and uploaded into as any
+# project, and never renamed or removed — `project demos` alone places and replaces it; beside them
+# its own state's next step: `project demos` for one missing or out of date, `project demos
+# <template>` for one changed, which only naming it replaces. A folder that is no demo is yours, as
+# any project of yours: renamed out of the way, or moved to the trash. Each row is its state's own: a
+# table has no row for every state (core.md § 7).
+[actions.missing]
+place = { describe = "place the missing demos", operation = "project.demos" }
+
+[actions.not_a_demo]
+rename = { describe = "rename your folder, out of the demo's way", operation = "project.rename", request = { project = "{project}" }, fills = ["new"] }
+copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
+archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
+upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+remove = { describe = "move it to the trash", operation = "project.remove", request = { project = "{project}" } }
+
+[actions.changed]
+replace = { describe = "replace it with femkit's template", operation = "project.demos", request = { names = ["{template}"] } }
+copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
+archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
+upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+
+[actions.out_of_date]
+replace = { describe = "replace the out-of-date demos", operation = "project.demos" }
+copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
+archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
+upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+
+[actions.current]
+copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
+archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
+upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+
+# What a state says to what it does not allow (core.md § 7), its next steps the state's: a demo is
+# never renamed or removed. A folder that is no demo, yours, is never placed over or replaced: what
+# `project demos` says of it, its next steps moving it out of the way.
+[refuses.not_a_demo]
+code = "not-a-demo"
+describe = "{project} is a folder of yours where the demo {template} goes; rename it or move it to the trash"
+
+[refuses.changed]
+code = "demo"
+describe = "{project} is a demo, never renamed or removed; only `project demos` places and replaces it"
+
+[refuses.out_of_date]
+code = "demo"
+describe = "{project} is a demo, never renamed or removed; only `project demos` places and replaces it"
+
+[refuses.current]
+code = "demo"
+describe = "{project} is a demo, never renamed or removed; only `project demos` places and replaces it"

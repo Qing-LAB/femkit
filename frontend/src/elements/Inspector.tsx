@@ -1,11 +1,12 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { Graph as GraphPart, GraphNode, Issue as IssuePart } from "../generated/schemas";
-import { iconOf, useDeclared } from "../kernel/declared";
+import { iconOf, kindOf, useDeclared } from "../kernel/declared";
 import { Actions } from "./ActionButton";
 import { Badge } from "./Badge";
 import { Fact } from "./Fact";
 import { Icon } from "./Icon";
 import { Issues, OpenIssue } from "./Issue";
+import { Press } from "./Press";
 import { Tabs } from "./Tabs";
 import "./Inspector.css";
 
@@ -48,7 +49,7 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
       <header className="inspector__head">
         <span className="inspector__icon"><Icon name={iconOf(page, node)} size="lg" /></span>
         <div className="inspector__words">
-          <span className="inspector__kind">{node.type ? `${node.kind} · ${node.type}` : node.kind}</span>
+          <span className="inspector__kind">{kindOf(page, node)}</span>
           <h3 className="inspector__label">{node.label}</h3>
           <code className="inspector__address">{node.address}</code>
         </div>
@@ -82,8 +83,8 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
             {node.ports.map((p) => (
               <li key={`${p.side}:${p.name}`} className={`inspector__port inspector__port--${p.side}`}>
                 <span className="inspector__port-name">{p.name}</span>
-                <span className="inspector__port-type">{p.accepts.join(" | ")}</span>
-                {p.names.length > 0 && <span className="inspector__port-names">{p.names.join(", ")}</span>}
+                <span className="inspector__port-type">{p.accepts.join(says.either)}</span>
+                {p.names.length > 0 && <span className="inspector__port-names">{p.names.join(says.and)}</span>}
                 {p.file && <code className="inspector__port-file">{p.file}</code>}
                 {p.actions.length > 0 && <Actions actions={p.actions} />}
               </li>
@@ -96,7 +97,7 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
           <ul className="inspector__made">
             {node.made_from.map((m) => (
               <li key={m}>
-                {lead ? <button type="button" className="inspector__lead" onClick={() => lead(m)}>{m}</button> : <code>{m}</code>}
+                {lead ? <Press look="address" onClick={() => lead(m)}>{m}</Press> : <code>{m}</code>}
               </li>
             ))}
           </ul>

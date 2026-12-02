@@ -1,4 +1,4 @@
-/* The page (web.md § 10.1): the document's ground, its one font family, and focus as one token. */
+/* The page (web.md § 10.1): the document's ground, its one font family, and its one focus style. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
 body {
@@ -7,4 +7,10 @@ body {
 }
 code, pre, kbd { font-family: var(--type-mono); }
 ::selection { background: var(--color-accent-soft); }
-:focus-visible { outline: var(--size-rule) solid var(--color-accent); outline-offset: var(--size-rule); }
+
+/* Focus: one ring, of the ring token's width and colour, around whatever has the keyboard's focus — and
+   around an input whenever it has it; around the frame of an input drawn inside one (`data-focus="frame"`),
+   never the input itself. */
+:focus-visible, input:focus, select:focus, textarea:focus,
+[data-focus="frame"]:focus-within { outline: var(--size-ring) solid var(--color-ring); outline-offset: 0; }
+[data-focus="frame"] :focus, [data-focus="frame"] :focus-visible { outline: none; }

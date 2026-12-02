@@ -11,6 +11,7 @@ from dataclasses import fields
 
 import enum
 import html
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from femkit.core.persist import atomic_write_text, inline_text, json_text, read_
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
 from femkit.definitions import catalogue
+from femkit.definitions import theme as themes
 from femkit.jobs import addresses, folders, layout, runs
 from femkit.jobs.record import Record
 from femkit.jobs.request import JobRequest
@@ -45,18 +47,18 @@ def pages() -> dict[str, tuple[str, str, list[type[Model]]]]:
     from femkit import registry               # here: the registry imports this module
     parts = list(registry.part_schemas().values())
     return {
-        "definitions": ("Shipped definitions", "`femkit/data/` (definitions.md)",
+        "definitions": ("Shipped definitions", "`femkit/data/`",
                         [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
-                        + [layouts.Layout, page.Page, page.Theme]),
-        "config": ("User configuration", "`<config>/config.toml` (config.md § 3)", [UserConfig]),
-        "machines": ("Machine records", "`<config>/machines/<name>.toml` (jobs.md § 9)", [Record]),
+                        + [layouts.Layout, page.PageFile, themes.Theme]),
+        "config": ("User configuration", "`<config>/config.toml`", [UserConfig]),
+        "machines": ("Machine records", "`<config>/machines/<name>.toml`", [Record]),
         "jobs": ("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
                  "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
-                 "records, and a job's address (jobs.md §§ 1–5)",
+                 "records, and a job's address",
                  [layout.Catalogue, JobRequest, folders.Prepared, folders.MakerAction, folders.LaunchRecord,
                   *runs.RECORDS.values(), *runs.CHECKS.values(), addresses.Address]),
-        "cases": ("Cases", "`<project>/cases/<study>/<id>/case.json` (models.md § 5.3)", [Case]),
-        "parts": ("A project's parts", "each part of a project (projects.md §§ 2–4)", parts),
+        "cases": ("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
+        "parts": ("A project's parts", "each part of a project", parts),
     }
 
 
@@ -87,7 +89,8 @@ class SchemaCheckResult(Result):
 
 @operation(SCHEMA_CHECK, result=SchemaCheckResult)
 def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
-    """Load every shipped definition and report every problem, each with its file and key path."""
+    """Check every definition femkit ships. Each problem is shown with its file and key."""
+    root = ctx.definitions
     try:
         cat = catalogue.load(ctx)
     except catalogue.CatalogueError as exc:
@@ -95,25 +98,30 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     from femkit import registry               # here: the registry imports this module
     ops = registry.operations()
     issues = _benchmark_issues(cat, ctx) + _template_issues(cat)
-    beside = [(lambda: catalogue.load_states({"operations": {n: op.request for n, op in ops.items()}})),
-              layouts.read, lambda: catalogue.load_stages(layouts.read().fixed()), page.load_theme,
-              lambda: page.load(registry.offered(ops, "page")), layout.read]
+    beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
+              lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
+              lambda: layouts.read(root),
+              lambda: catalogue.load_stages(root, layouts.read(root).fixed(), {n: op.request for n, op in ops.items()}),
+              lambda: themes.load(root), lambda: themes.load_preset(root),
+              lambda: page.load(registry.offered(ops, "page"), root), lambda: layout.read(root)]
     for load in beside:   # what the catalogue's own rules cannot see: the operations, the layout, each stage kind's
-        try:              # part kind against it, the page and its theme
+        try:              # part kind against it, the page, its theme and the colour-blind preset
             load()
         except catalogue.CatalogueError as exc:
             issues += [i for err in exc.errors for i in _issues(err)]
         except DefinitionError as exc:
             issues += _issues(exc)
-    issues += _machine_issues()
+    issues += _machine_issues(root)
     if issues:   # a file met twice — a table by its rules and bound, the layout by itself and by the page — said once
         return SchemaCheckResult(issues=list({(i.subject, i.message): i for i in issues}.values()))
     loaded = [Loaded(type=kind.name, files=kind.metadata["files"],
                      names=list(part) if isinstance(part := getattr(cat, kind.name), dict) else [])
               for kind in fields(catalogue.Catalogue)]
-    return SchemaCheckResult(loaded=loaded + [Loaded(type=name, files=str(file().relative_to(catalogue.data_root())))
+    return SchemaCheckResult(loaded=loaded + [Loaded(type=name, files=str(file(root).relative_to(root)))
                                               for name, file in (("layout", layouts.file), ("page", page.path),
-                                                                 ("theme", page.theme_path), ("jobs' files", layout.file))])
+                                                                 ("theme", themes.path),
+                                                                 ("colour-blind preset", themes.preset_path),
+                                                                 ("jobs' files", layout.file))])
 
 
 def _issues(err: DefinitionError) -> list[Issue]:
@@ -121,17 +129,26 @@ def _issues(err: DefinitionError) -> list[Issue]:
     return [Issue(severity="error", code="definition-invalid", subject=err.file, message=line) for line in err.lines()]
 
 
-def _machine_issues() -> list[Issue]:
+def _machine_issues(root: Path) -> list[Issue]:
     """Each machine's table bound to what its domain's code gives it — the facts its conditions
     name, the values its requests take, the states the code reads (core.md § 7) — so a table
-    lacking a state the code reads is refused here, before the code meets it. A binding whose
-    machine femkit ships no table of is not femkit's."""
+    lacking a state the code reads is refused here, before the code meets it: every binding femkit's
+    start handed down, tables and bindings one to one — a table no binding is of, or a binding whose
+    machine has no table, refused."""
     out: list[Issue] = []
-    for binding in states.bindings():
-        path = catalogue.state_file(binding.machine)
-        if path.is_file():
+    bound = {b.machine: b for b in states.bindings()}
+    tables = {path.stem: path for path in catalogue.each(root, "states")}
+    out += [Issue(severity="error", code="definition-invalid", subject=str(path),
+                  message=f"{path}: no code of femkit's is bound to the machine {name!r}: its facts are gathered by none")
+            for name, path in tables.items() if name not in bound]
+    out += [Issue(severity="error", code="definition-invalid", subject=str(catalogue.state_file(root, name)),
+                  message=f"{catalogue.state_file(root, name)}: femkit's code binds the machine {name!r}, whose table "
+                          "is not there")
+            for name in bound if name not in tables]
+    for name, binding in bound.items():
+        if name in tables:
             try:
-                states.load(path, binding)
+                states.load(tables[name], binding)
             except DefinitionError as exc:
                 out += _issues(exc)
     return out
@@ -162,7 +179,7 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
     from femkit.projects.project import Project
     out: list[Issue] = []
     try:
-        layouts.read()
+        layouts.read(ctx.definitions)
     except DefinitionError:
         return out                    # no project opens until the layout loads; its own loading says why
     for fid, f in cat.formulations.items():
@@ -250,17 +267,28 @@ def _cell(text: str) -> str:
     return html.escape(text, quote=False).replace("|", "\\|")
 
 
+#: A citation in a docstring: a parenthesised list of the documents and sections it rests on, the
+#: developer's (core.md § 2: "`doc` is the developer's"; docs/README.md § 3.1, M5).
+CITATION = re.compile(r"\s*\((?:[^()]|\([^()]*\))*?(?:\.md\b|§)(?:[^()]|\([^()]*\))*\)")
+
+
+def uncited(doc: str | None) -> str:
+    """A model's docstring as a person reads it on a reference page: its words on one line, without
+    the citations a developer reads it by."""
+    return CITATION.sub("", " ".join((doc or "").split()))
+
+
 def render_model(model: type[Model], seen: set) -> list[str]:
     if model in seen:
         return []
     seen.add(model)
-    doc = " ".join((model.__doc__ or "").split())
+    doc = uncited(model.__doc__)
     lines = [f"## {model.__name__}", ""] + ([doc, ""] if doc else [])
     lines += ["| key | type | default | meaning |", "|---|---|---|---|"]
     nested: list[type[Model]] = []
     for name, field in model.model_fields.items():
         extra = field_extras(field)
-        meaning = _cell(described(field) + (f" (see {extra['doc']})" if "doc" in extra else ""))   # a developer's
+        meaning = _cell(described(field))   # never its `doc`, the developer's: the person reads these pages
         if "unset" in extra:
             meaning += f". When unset: {_cell(extra['unset'])}"
         if "ref" in extra:
@@ -348,11 +376,11 @@ def icons_file() -> Path:
     return dirs.checkout() / "frontend" / "src" / "generated" / "icons.ts"
 
 
-def page_icons() -> str:
-    """Every icon the page declaration names (`page.icons`) imported from the icon set by its
-    component's name, and keyed by the name the declaration uses."""
+def page_icons(root: Path) -> str:
+    """Every icon the page declaration under ``root`` names (`page.icons`) imported from the icon set
+    by its component's name, and keyed by the name the declaration uses."""
     from femkit import registry               # here: the registry imports this module
-    names = page.icons(page.load(registry.offered(registry.operations(), "page")))
+    names = page.icons(page.load(registry.offered(registry.operations(), "page"), root))
     component = {n: "".join(part.capitalize() for part in n.split("-")) + "Icon" for n in names}  # never a global's name
     lines = ["// generated by `femkit schema docs` from femkit/data/web/page.toml -- do not edit",
              "import { " + ", ".join(sorted(set(component.values()))) + " } from \"lucide-react\";", "",
@@ -365,23 +393,26 @@ def tokens_file() -> Path:
     return dirs.checkout() / "frontend" / "src" / "generated" / "tokens.css"
 
 
-def page_tokens() -> str:
-    """Every value of the theme as a custom property, and the declaration's words bound to their
-    tokens (`page.tokens`)."""
+def page_tokens(root: Path) -> str:
+    """Every value of the theme under ``root`` as a custom property, and the declaration's words
+    bound to their tokens (`page.tokens`)."""
     from femkit import registry               # here: the registry imports this module
-    return page.tokens(page.load_theme(), page.load(registry.offered(registry.operations(), "page")))
+    return page.tokens(themes.load(root), page.load(registry.offered(registry.operations(), "page"), root))
 
 
 def bundle_file() -> Path:
     """What the bundle carries before any token — the gate, the mark, the addresses, the attribute
-    naming the theme chosen — as one file the page and its build read (web.md §§ 5, 8.1)."""
+    naming the scheme chosen, the digest it is built from and what it says where its server answers
+    another — as one file the page and its build read (web.md §§ 5, 8.1, 9.1)."""
     return dirs.checkout() / "frontend" / "src" / "generated" / "bundle.json"
 
 
-def page_bundle() -> str:
-    """The declaration's part the bundle carries before any token (`page.bundle`), as JSON."""
+def page_bundle(root: Path) -> str:
+    """The declaration's part under ``root`` the bundle carries before any token, and the digest of the
+    declaration and the page's schemas (`page.bundle`), as JSON."""
     from femkit import registry               # here: the registry imports this module
-    return json.dumps(page.bundle(page.load(registry.offered(registry.operations(), "page"))), indent=2) + "\n"
+    declared = page.load(registry.offered(registry.operations(), "page"), root)
+    return json.dumps(page.bundle(declared, page_schemas()), indent=2) + "\n"
 
 
 def mark_file() -> Path:
@@ -394,16 +425,16 @@ def logo_file() -> Path:
     return dirs.checkout() / "docs" / "assets" / "femkit.svg"
 
 
-def _stale() -> dict[str, str]:
+def _stale(root: Path) -> dict[str, str]:
     """file, from the checkout -> its text, for every reference page and the page's generated
     files — its schemas, its icons, its tokens, its mark (femkit's one logo) — that differ from what
-    the models render."""
+    the models render, the page's from its declaration and theme under ``root``."""
     out = {}
     wanted = {reference_dir() / f"{name}.md": render_page(name) for name in pages()}
     wanted[schemas_file()] = page_schemas()
-    wanted[icons_file()] = page_icons()
-    wanted[tokens_file()] = page_tokens()
-    wanted[bundle_file()] = page_bundle()
+    wanted[icons_file()] = page_icons(root)
+    wanted[tokens_file()] = page_tokens(root)
+    wanted[bundle_file()] = page_bundle(root)
     wanted[mark_file()] = read_text(logo_file())
     for path, text in wanted.items():
         if read_text(path) != text:
@@ -413,19 +444,20 @@ def _stale() -> dict[str, str]:
 
 @operation(SCHEMA_DOCS, result=DocsOutcome, subject=lambda req: [DOCS_SUBJECT])
 class SchemaDocs:
-    """Render docs/reference/, and the page's schemas, from the schema models; files already up to date are left alone."""
+    """Write the reference pages from femkit's definitions. Writes docs/reference/ and the page's schemas; files
+    already up to date are left alone."""
 
     def plan(self, req: DocsRequest, ctx: Context) -> Plan:
-        stale = _stale()
+        stale = _stale(ctx.definitions)
         steps = tuple(Step(id=name, describe=f"write {text.path(dirs.checkout() / name)}") for name in sorted(stale))
         return Plan(steps=steps)
 
     def observe(self, req: DocsRequest, ctx: Context) -> dict:
         """The pages that differ from what the models render now: what the plan writes."""
-        return {"stale": sorted(_stale())}
+        return {"stale": sorted(_stale(ctx.definitions))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DocsOutcome:
-        pages = _stale()
+        pages = _stale(ctx.definitions)
         written: list[str] = []
 
         def do(step: Step, where):

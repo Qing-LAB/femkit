@@ -18,7 +18,7 @@ class StagesRequest(StudyRequest):
     never a value of the calculation (api.md § 4). The engine is required: every stage instance is
     an engine's translation's, so a command naming none is refused, `engine-unchosen`."""
 
-    target: str | None = target("the machine record a stage's identity is formed with", doc="workflow.md § 7",
+    target: str | None = target("the machine the stages are prepared for", doc="workflow.md § 7",
                                 context="target")
     engine: str | None = engine(unchosen=True, context="engine")
 
@@ -33,14 +33,14 @@ class CaseShowRequest(ProjectRequest):
     """One case in full (workflow.md § 7): by its ID or a unique prefix of it; its study where that
     prefix names cases of several."""
 
-    case: str = Field(description="the case, by its ID or a unique prefix of it", json_schema_extra=ARGUMENT)
-    study: str | None = Field(default=None, description="the study the case is of, where the prefix names cases of "
-                                                        "several studies", json_schema_extra={"context": "study"})
+    case: str = Field(description="the case, by its ID or a unique start of it", json_schema_extra=ARGUMENT)
+    study: str | None = Field(default=None, description="the case's study, where that start matches cases of several "
+                                                        "studies", json_schema_extra={"context": "study"})
 
 
 # ------------------------------------------------------------------ the operations these requests are for
 
-CASE_LIST = Verb("case.list", ProjectRequest, on_machine=False, effect="reads")
-STUDY_FLOW = Verb("study.flow", StagesRequest, on_machine=False, effect="reads")
-STUDY_PREP = Verb("study.prep", PrepRequest, on_machine=False, effect="changes")
-CASE_SHOW = Verb("case.show", CaseShowRequest, on_machine=False, effect="reads")
+CASE_LIST = Verb("case.list", ProjectRequest, on_machine=False, effect="reads", manual="5-studies-and-cases.md")
+STUDY_FLOW = Verb("study.flow", StagesRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
+STUDY_PREP = Verb("study.prep", PrepRequest, on_machine=False, effect="changes", manual="5-studies-and-cases.md")
+CASE_SHOW = Verb("case.show", CaseShowRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")

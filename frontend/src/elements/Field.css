@@ -1,33 +1,22 @@
-/* Field: a label above its input; inputs share one height, border and focus ring. */
+/* Field: a label above its input, the one input element's (`Input`). */
 .field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .field__label { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-size-sm); font-weight: var(--type-weight-medium); }
 .field__optional {
   font-size: var(--type-size-2xs); font-weight: var(--type-weight-normal); color: var(--color-text-faint);
   letter-spacing: var(--type-tracking-caps); text-transform: uppercase;
 }
-.field__input {
-  min-height: var(--size-control); padding: 0 var(--space-3); min-width: 0;
-  font: inherit; font-size: var(--type-size-sm); color: var(--color-text);
-  background: var(--color-surface); border: var(--size-hairline) solid var(--color-line-strong); border-radius: var(--size-radius-sm);
-  transition: border-color var(--motion-quick) var(--motion-ease-standard), box-shadow var(--motion-quick) var(--motion-ease-standard);
-}
-textarea.field__input { padding: var(--space-2) var(--space-3); min-height: var(--space-20); resize: vertical; }
-.field__input:hover { border-color: var(--color-wire); }
-.field__input:focus { outline: none; border-color: var(--color-accent); box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
-.field__input:disabled { background: var(--color-surface-sunken); color: var(--color-text-faint); }
-.field__input--mono { font-family: var(--type-mono); }
 .field__hint { font-size: var(--type-size-xs); color: var(--color-text-muted); line-height: var(--type-leading-snug); }
 .field__fixed { font-family: var(--type-mono); font-size: var(--type-size-sm); color: var(--color-text-muted); }
 .field__list { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
 .field__list--row { flex-direction: row; flex-wrap: wrap; }
 .field__item { display: flex; align-items: flex-end; gap: var(--space-1); width: 100%; }
-.field__item > .field__input { flex: 1; }
+.field__item > :first-child { flex: 1; }
 .field__key { display: flex; flex-direction: column; gap: var(--space-1); }
 .field__record {
   display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3);
   border: var(--size-hairline) dashed var(--color-line-strong); border-radius: var(--size-radius-sm);
 }
-.field__switch { position: relative; display: inline-flex; align-self: flex-start; cursor: pointer; }
+.field__switch { position: relative; display: inline-flex; align-self: flex-start; cursor: pointer; border-radius: var(--size-radius-pill); }
 .field__switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .field__track {
   width: var(--space-10); height: var(--space-5); border-radius: var(--size-radius-pill);
@@ -41,4 +30,3 @@ textarea.field__input { padding: var(--space-2) var(--space-3); min-height: var(
 }
 .field__switch input:checked + .field__track { background: var(--color-accent); }
 .field__switch input:checked + .field__track::after { transform: translateX(var(--space-5)); }
-.field__switch input:focus-visible + .field__track { box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }

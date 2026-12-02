@@ -1,6 +1,8 @@
 """Every request checked, every response marked (web.md § 5), before any handler runs.
 
-Token mode only: sign-in, TLS and `--no-auth` are not built yet (plan § 4, M7's remainder).
+Token mode only: sign-in, TLS and `--no-auth` are not built yet (plan § 4, M7's remainder). What the
+door says of each request it refuses, and where the API's routes lie, are the page declaration's
+(`door`, `addresses`; web.md § 8.1): no sentence or route is written here.
 """
 
 from __future__ import annotations
@@ -10,8 +12,12 @@ import re
 
 from flask import Flask, Response, jsonify, request
 
+from femkit.config import settings
 from femkit.core import view
 from femkit.core.errors import Refusal, Refused, UsageError
+from femkit.core.operations import Context
+from femkit.core.text import said
+from femkit.page import Page
 from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen
 
 JSON_LIMIT = 1024 * 1024  # bytes: a request body larger is refused, 413
@@ -29,14 +35,16 @@ HEADERS = {
 OPEN = (HEALTH_ROUTE,)  # the one /api route that needs no token
 
 # Each HTTP error flask raises before or in a route — routing, reading the body, sending a file —
-# as the door's refusal: its code and what it says (web.md § 5). Any other is a defect.
-HTTP_ERRORS = {
-    400: ("body", "the request's body did not arrive whole, or cannot be read"),
-    404: ("route", "no such route"),
-    405: ("method", "this route does not take that method"),
-    413: ("size", f"a request body is at most {JSON_LIMIT // 1024} KiB"),
-    416: ("range", "the range asked for is not in the file"),
-}
+# as the door's refusal: its code, and what the door says of it, by the declaration's `door` (web.md
+# § 5). Any other is a defect.
+HTTP_ERRORS = {400: ("body", "unread"), 404: ("route", "route"), 405: ("method", "method"), 413: ("size", "size"),
+               416: ("range", "range")}
+
+
+def http_error(declared: Page, status: int) -> tuple[str, str]:
+    """The code and the sentence of the door's refusal of the HTTP error ``status``, one of `HTTP_ERRORS`."""
+    code, saying = HTTP_ERRORS[status]
+    return code, said(declared.door[saying], limit=JSON_LIMIT // 1024)
 
 
 def answer(exc: Refusal, status: int) -> Response:
@@ -63,33 +71,43 @@ def host_allowed(host: str, listen: Listen) -> bool:
     return host == f"{LOOPBACK}:{listen.port}"
 
 
-def install(app: Flask, token: str, listen: Listen) -> None:
+def install(app: Flask, token: str, listen: Listen, declared: Page,
+            uploads: frozenset[str] | set[str] = frozenset()) -> None:
+    """Every request checked before any handler runs (web.md § 5), each refusal said in the
+    declaration's words; ``uploads``, the routes whose body is a file, an upload's apply: its declared
+    type, any, and its own limit, `web.upload_max_mb`."""
     app.config["MAX_CONTENT_LENGTH"] = JSON_LIMIT
+    door, api = declared.door, declared.addresses.api
+    download = declared.addresses.under("download")    # its one-time token is its credential (web.md §§ 1, 5)
 
     @app.before_request
     def check():
         host = request.headers.get("Host", "")
         if not host_allowed(host, listen):
-            return refusal(403, "host", "Host", "this server does not answer to that host name")
+            return refusal(403, "host", "Host", door["host"])
         if request.method not in ("GET", "HEAD"):
-            if request.mimetype != "application/json":
-                return refusal(415, "content-type", "Content-Type", "a write carries Content-Type: application/json")
+            if request.path in uploads:
+                limit = settings.upload_limit(Context.from_process())   # read as the request comes
+                if limit is not None and (request.content_length or 0) > limit:
+                    return refusal(413, "size", request.path,
+                                   said(door["upload-size"], limit=limit // settings.MB, setting=settings.UPLOAD_LIMIT))
+                request.max_content_length = limit if limit is not None else JSON_LIMIT
+            elif request.mimetype != "application/json":
+                return refusal(415, "content-type", "Content-Type", door["content-type"])
             origin = request.headers.get("Origin")
             if origin is not None and origin != f"http://{host}":
-                return refusal(403, "origin", "Origin", "a write from another origin is refused")
-        if request.path.startswith("/api/") and request.path not in OPEN:
+                return refusal(403, "origin", "Origin", door["origin"])
+        if request.path.startswith(api) and request.path not in OPEN and not request.path.startswith(download):
             given = request.headers.get("Authorization", "")
             scheme, _, value = given.partition(" ")
             if scheme != "Bearer" or not hmac.compare_digest(value.encode(), token.encode()):
-                return refusal(401, "token", "Authorization", "this server needs its access token: open the "
-                                                              "address `serve start` printed, or send "
-                                                              "Authorization: Bearer <token>")
+                return refusal(401, "token", "Authorization", door["token"])
         return None
 
     @app.after_request
     def mark(response: Response) -> Response:
         for name, value in HEADERS.items():
             response.headers[name] = value
-        if request.path.startswith("/api/"):
+        if request.path.startswith(api):
             response.headers["Cache-Control"] = "no-store"
         return response

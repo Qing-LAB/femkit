@@ -32,7 +32,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Union
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 2
+SCHEMA = 3
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -76,14 +76,24 @@ class Condition:
 
 @dataclass(frozen=True)
 class Translation:
-    """How one parameter of a condition or source kind, or one material property, reaches the
-    engine's input from femkit's convention, as the engine's definition declares it: the keyword
-    that holds it, the sign femkit's value takes there (`1` or `-1`), and the unit the keyword
-    takes, which femkit has converted the value into."""
+    """How one parameter of a condition or source kind, one material property or one constant
+    reaches the engine's input from femkit's convention, as the engine's definition declares it: the
+    keyword that holds it, the sign femkit's value takes there (`1` or `-1`), and the unit the
+    keyword takes, which femkit has converted the value into."""
 
     keyword: str
     sign: int
     unit: str
+
+
+@dataclass(frozen=True)
+class Word:
+    """How one of femkit's words — a dimension's meaning, a step's kind, an element — reaches the
+    engine's input, as the engine's definition declares it: the keyword that holds it and the
+    engine's own word, as its input writes it."""
+
+    keyword: str
+    word: str
 
 
 @dataclass(frozen=True)
@@ -111,6 +121,12 @@ class Handed:
     #   kind the engine takes, by its name: each parameter's row of the engine's definition's table
     properties: dict[str, Translation] = field(default_factory=dict)   # each material property the engine
     #   takes, by the property list's name: its row of the engine's definition's table
+    constant_rows: dict[str, Translation] = field(default_factory=dict)   # each constant the engine takes,
+    #   by the formulation's name: its row
+    meanings: dict[str, Word] = field(default_factory=dict)   # each dimension's meaning it takes: its row
+    steps: dict[str, Word] = field(default_factory=dict)      # each step kind it takes: its row
+    elements: dict[str, dict[int, Word]] = field(default_factory=dict)   # each element family it writes, by
+    #   each degree: its row
     schema: int = SCHEMA
 
     def values(self) -> list[Value]:
@@ -197,6 +213,9 @@ def handed_of(held: dict) -> Handed:
     def table(named: dict) -> dict[str, Value]:
         return {k: value(v) for k, v in named.items()}
 
+    def words(named: dict) -> dict[str, Word]:
+        return {k: Word(**w) for k, w in named.items()}
+
     return Handed(formulation=held["formulation"], unknown=held["unknown"], step=value(held["step"]),
                   dimension=held["dimension"], meaning=value(held["meaning"]), scaling=value(held["scaling"]),
                   mesh=value(held["mesh"]),
@@ -209,4 +228,8 @@ def handed_of(held: dict) -> Handed:
                   translation={k: {p: Translation(**t) for p, t in rows.items()}
                                for k, rows in held.get("translation", {}).items()},
                   properties={p: Translation(**t) for p, t in held.get("properties", {}).items()},
+                  constant_rows={c: Translation(**t) for c, t in held.get("constant_rows", {}).items()},
+                  meanings=words(held.get("meanings", {})), steps=words(held.get("steps", {})),
+                  elements={f: {int(d): Word(**w) for d, w in degrees.items()}
+                            for f, degrees in held.get("elements", {}).items()},
                   schema=held["schema"])

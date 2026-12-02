@@ -1,10 +1,13 @@
-"""What tests share, written once (testing.md § 3): a context for one command, an operation called
-through the registry as a surface calls it, a refusal told apart by its code, a lock held by
-another process, an environment left as an install leaves it, a machine record, part schemas and
-checks of a test's own, a project opened as femkit's start leaves the door, a projects root
+"""What tests share, written once (testing.md § 3): a context for one command — the test's own
+definitions in it, while it holds a copy — an operation called through the registry as a surface
+calls it, a changing one planned again later, a refusal told apart by its code, the files this process opens counted, a lock held by
+another process, an environment left as an install leaves it, a machine record, part schemas,
+checks and makers of a test's own registered as a package's are, a project opened as femkit's start
+leaves the door, a projects root
 stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
 every command of the command line with its options, a folder's files, a file of a test's own
-changed, a condition waited for, the tripwires the basic and web tiers stand behind, and for the
+changed, a condition waited for, the tripwires the basic and web tiers stand behind, a web server a
+test started found by its own process and stopped, and for the
 engine tier a program run inside an environment as a check runs there, copied in as a run holds
 it, its reason read, a template's geometry built by its own script, and Gmsh's meshing and the
 mesh's check run on it. Each test file takes these from here, never from another test file; a
@@ -12,6 +15,8 @@ tier's conftest.py takes the tripwire fixtures it applies."""
 
 from __future__ import annotations
 
+import dataclasses
+import functools
 import os
 import shlex
 import stat
@@ -19,6 +24,8 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -26,28 +33,62 @@ from pydantic import ConfigDict
 
 from femkit import registry
 from femkit.config.probe import GPU_QUERY, place
+from femkit.core import clock, dirs
 from femkit.core.errors import Refusal
 from femkit.core.operations import Context
-from femkit.core.persist import read_json, write_json
+from femkit.core.persist import write_json
+from femkit.core.process import Identity, end, identify
 from femkit.core.schema import Model
-from femkit.definitions.catalogue import load_environments, load_managers, load_schedulers
+from femkit.definitions.catalogue import load_environments, load_managers, load_programs, load_schedulers
 from femkit.envs import layout
 from femkit.envs.records import CheckOutcome, ChecksRecord, Manifest
 from femkit.envs.state import EnvFacts, facts
 from femkit.jobs.record import SCHEMA as RECORD_SCHEMA, Record
 from femkit.projects import checking, door
-from femkit.projects import schemas as part_schemas
 from femkit.projects.project import Project
 
 
+#: The name a test registers what it adds of its own under — part schemas, checks, a maker — beside
+#: femkit's own modules' names (api.md § 6; testing.md § 2.1).
+OWN = "tests"
+
+#: The test's own copy of the definitions while it holds one (`own_definitions`, the `definitions`
+#: fixture): the folder each context `ctx` makes reads; none, femkit's shipped folder (testing.md § 2.1).
+_DEFINITIONS: list[Path] = []
+
+
+@contextmanager
+def own_definitions(folder: Path):
+    """Every context the kit makes within the block built by the one function femkit's surfaces
+    use, `Context.from_process`, with ``folder``, a copy of the definitions the test edits — the same
+    code reading another folder (testing.md § 2.1; api.md § 2.4)."""
+    _DEFINITIONS.append(folder)
+    try:
+        yield folder
+    finally:
+        _DEFINITIONS.remove(folder)
+
+
 def ctx() -> Context:
-    """One command's context, read from the process as the command line reads it — inside a test
-    only, where the tier's isolation has set femkit's directories (testing.md § 2.1). Outside one,
-    in a script of one's own, they would be the person's: the kit refuses before anything runs."""
+    """One command's context, made as the command line makes it — with the test's own definitions
+    while it holds a copy (`own_definitions`) — inside a test only, where the tier's isolation has
+    given femkit a home of its own (testing.md § 2.1). Outside one, in a script of one's own, it
+    would be the person's: the kit refuses before anything runs."""
     if "PYTEST_CURRENT_TEST" not in os.environ:
-        raise RuntimeError("the test kit acts only inside a test: outside one, femkit's directories are the "
-                           "person's own configuration, environments and logs (testing.md § 2.1)")
-    return Context.from_process()
+        raise RuntimeError("the test kit acts only inside a test: outside one, femkit's home is the "
+                           "person's own configuration, records and logs (testing.md § 2.1)")
+    return Context.from_process(_DEFINITIONS[-1] if _DEFINITIONS else None)
+
+
+def unwritten(where: str, said: str, limit: int) -> list[str]:
+    """What breaks docs/README.md § 3.2 in ``said``, a text a person reads at ``where``: longer than
+    ``limit`` (T2), or holding a word of femkit's design, `text.INTERNAL` (T4) — each said with
+    where it stands; none when it holds to both."""
+    import re
+    from femkit.core import text
+    broken = [f"{where}: {len(said)} characters, more than {limit}: {said}"] if len(said) > limit else []
+    return broken + [f"{where}: {word!r}: {said}" for word in text.INTERNAL
+                     if re.search(rf"\b{re.escape(word)}\b", said, re.IGNORECASE)]
 
 
 def files():
@@ -59,14 +100,15 @@ def files():
 def run(name: str, /, **request):
     """A read-only operation, its request given as JSON values, run as a surface runs it."""
     op = registry.operations()[name]
-    return op.run(op.request_from(request), ctx())
+    c = ctx()
+    return op.run(op.request_from(request, c), c)
 
 
 def apply(name: str, /, **request):
     """A changing operation planned and applied in one context, as `--yes` applies it."""
     op = registry.operations()[name]
     c = ctx()
-    return op.apply(op.plan(op.request_from(request), c), c)
+    return op.apply(op.plan(op.request_from(request, c), c), c)
 
 
 def planned(name: str, /, **request):
@@ -74,7 +116,120 @@ def planned(name: str, /, **request):
     command line holds them while the person reads the plan; ``op.apply(plan, c)`` applies it."""
     op = registry.operations()[name]
     c = ctx()
-    return op, op.plan(op.request_from(request), c), c
+    return op, op.plan(op.request_from(request, c), c), c
+
+
+#: How much later `planned_later` plans again.
+LATER = timedelta(hours=1)
+
+
+def planned_later(name: str, /, **request):
+    """A changing operation's plan made again later, nothing else changed: in a context made as
+    `ctx` makes one, whose clock reads `LATER` on — the plan the page's apply makes again, which
+    must be the plan made now (api.md § 3: "A plan holds nothing that differs between two plans of
+    an unchanged world")."""
+    op = registry.operations()[name]
+    c = dataclasses.replace(ctx(), now=lambda: clock.now() + LATER)
+    return op.plan(op.request_from(request, c), c)
+
+
+#: The files this process opens while a test counts them (`opens`): Python's own audit event `open`,
+#: what the interpreter observes of each read — never a name of femkit's replaced (testing.md § 2.1).
+_COUNTING: list[list[Path]] = []
+_HOOKED: list[bool] = []
+#: Each home this process watches (`writes_into`), with what it found this process doing there.
+_WATCHING: list[tuple[tuple[str, ...], list[str]]] = []
+
+#: The audit events by which a process changes a path, each with the positions of the paths it
+#: changes among its arguments: `open` only where its flags write; a rename and a link at both ends.
+CHANGES = {"open": (0,), "os.mkdir": (0,), "os.rename": (0, 1), "os.remove": (0,), "os.rmdir": (0,),
+           "os.symlink": (1,), "os.link": (1,), "os.truncate": (0,), "os.utime": (0,), "os.chmod": (0,),
+           "os.chown": (0,), "os.mkfifo": (0,), "os.mknod": (0,)}
+WRITES = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+#: The audit events by which a process starts another, each with the position of the environment it
+#: gives it among its arguments; none: this process's own.
+STARTS = {"subprocess.Popen": 3, "os.posix_spawn": 2, "os.exec": 2, "os.spawn": 3, "os.system": None}
+
+
+def _inside(path, home: str) -> bool:
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        return False                                   # a descriptor: a file already open
+    at = os.path.abspath(os.fsdecode(path))
+    return at == home or at.startswith(home + os.sep)
+
+
+def home_of(env) -> Path | None:
+    """The home femkit takes in a process started with ``env`` (config.md § 2): `FEMKIT_HOME`, `~`
+    its `HOME`; else its default under `HOME`; none where neither is there."""
+    env = {os.fsdecode(k): os.fsdecode(v) for k, v in env.items()}
+    rule = dirs.rule()
+    named, folder = env.get(rule.variable, ""), env.get("HOME", "")
+    if named:
+        return Path(folder + named[1:] if named.startswith("~") else named)
+    return Path(folder) / rule.default if folder else None
+
+
+def _audited(event: str, args: tuple) -> None:
+    if event == "open" and _COUNTING and isinstance(args[0], (str, bytes, os.PathLike)):
+        _COUNTING[-1].append(Path(os.fsdecode(args[0])))
+    if _WATCHING and (event in CHANGES or event in STARTS):
+        try:
+            _watched(event, args)
+        except Exception as exc:          # never into the call it audits: said as what it found
+            for _, found in _WATCHING:
+                found.append(f"{event}: not read ({exc!r})")
+
+
+def _watched(event: str, args: tuple) -> None:
+    """What ``event`` does inside each home watched (`writes_into`), added to what that watch found."""
+    if event in CHANGES:
+        if event == "open" and not (isinstance(args[2], int) and args[2] & WRITES):
+            return                         # a reading
+        for homes, found in _WATCHING:
+            found += [f"{event} {os.fsdecode(args[i])}" for i in CHANGES[event]
+                      if any(_inside(args[i], h) for h in homes)]
+        return
+    given = os.environ if STARTS[event] is None or args[STARTS[event]] is None else args[STARTS[event]]
+    started = home_of(given)
+    for homes, found in _WATCHING:
+        if started is not None and any(_inside(started, h) for h in homes):
+            found.append(f"{event} with femkit's home {started}: {args[0] if event == 'os.system' else args[1]}")
+
+
+def _hooked() -> None:
+    if not _HOOKED:                       # one hook for the process: an audit hook is never removed
+        sys.addaudithook(_audited)
+        _HOOKED.append(True)
+
+
+@contextmanager
+def opens():
+    """Every file this process opens within the block, in order, as the interpreter's audit event
+    `open` reports it: a reading counted from what is observed (testing.md § 2.1)."""
+    _hooked()
+    seen: list[Path] = []
+    _COUNTING.append(seen)
+    try:
+        yield seen
+    finally:
+        _COUNTING.remove(seen)
+
+
+@contextmanager
+def writes_into(home: Path):
+    """What this process does inside ``home`` within the block, by the writer — this process, as
+    the interpreter's audit events report it: each path it makes, writes, moves, removes or changes
+    the times or mode of there, and each process it starts whose environment gives femkit a home
+    there (`home_of`), what that process could write. What another process writes there is never
+    seen: the home canary's measure (testing.md § 2.2)."""
+    _hooked()
+    found: list[str] = []
+    watch = (tuple({os.path.abspath(home), os.path.realpath(home)}), found)   # as written, and through its links
+    _WATCHING.append(watch)
+    try:
+        yield found
+    finally:
+        _WATCHING.remove(watch)
 
 
 HOLDER = """
@@ -117,9 +272,15 @@ def wait_until(check, timeout: float = 15.0) -> bool:
 
 
 def manager_root() -> Path:
-    """The stand-in manager's root, in the test's own folder: where it keeps its environments, each
-    `<root>/envs/<its name>` with `conda-meta/`, and lists them (envs.md § 1)."""
-    return Path(os.environ["FEMKIT_DATA_DIR"]).parent / "manager"
+    """The stand-in manager's root, in the test's own folder beside its home: where it keeps its
+    environments, each `<root>/envs/<its name>` with `conda-meta/`, and lists them (envs.md § 1)."""
+    return Path(os.environ["FEMKIT_HOME"]).parent / "manager"
+
+
+#: The install script's default folder for the `femkit` link, under the home folder, as its usage
+#: states `--bin`'s default (envs.md § 7) — the link canary's place where the person's control
+#: environment records none; tests/basic/test_entry.py holds it to where the script links.
+LINK_DEFAULT = Path(".local/bin")
 
 
 def made(name: str) -> Path:
@@ -194,24 +355,45 @@ class StandIn(Model):
 @contextmanager
 def own_parts(schemas: dict[str, type[Model]] | None = None, checks: dict[str, checking.Check] | None = None):
     """Part schemas and checks of a test's own, each by its key, registered with the door and the
-    check frame as the registry registers a package's at femkit's start (api.md § 6) — a check
-    beside those registered for its key — and taken back after, those held before kept."""
-    held = part_schemas.registered(), checking.registered()
-    for key, model in (schemas or {}).items():
-        part_schemas.register(key, model)
-    for key, check in (checks or {}).items():
-        checking.register(key, check)
+    check frame by the registry's public registration, the call femkit's start makes for a package's,
+    under the test's own name (api.md § 6; testing.md § 2.1) — a check beside those registered for
+    its key — and that name registered with nothing after, by the same call: what femkit's own
+    modules registered is never touched, and nothing of the test's reaches another test."""
+    registry.part_checks()                   # femkit's start: a check of the test's may be of its schemas
+    registry.register_parts(OWN, checking.Registration(schemas=schemas or {}, checks=checks or {}))
     try:
         yield
     finally:
-        for key in schemas or {}:
-            part_schemas.unregister(key)
-            if key in held[0]:
-                part_schemas.register(key, held[0][key])
-        for key in checks or {}:
-            checking.unregister(key)
-            for check in held[1].get(key, ()):
-                checking.register(key, check)
+        registry.register_parts(OWN, checking.Registration())
+
+
+@contextmanager
+def own_verbs(*verbs):
+    """Verbs of a test's own — its toy operations, the operations its own state tables name — handed
+    to the vocabulary by the registry's public registration, the call femkit's start makes for each
+    module of operations, under the test's own name, after femkit's start (api.md § 6; testing.md
+    § 2.1), and that name handed nothing after, by the same call: a verb is looked up by its name only
+    among those handed."""
+    registry.operations()                    # femkit's start: every verb of femkit's handed first
+    registry.register_verbs(OWN, verbs)
+    try:
+        yield
+    finally:
+        registry.register_verbs(OWN, ())
+
+
+@contextmanager
+def own_maker(maker):
+    """A maker of launch folders of a test's own — a `jobs.makers.MakerSteps` — handed to the jobs
+    domain by the registry's public registration, the call femkit's start makes for each module that
+    hands it something, under the test's own name (api.md § 6; testing.md § 2.1), and that name
+    handed nothing after, by the same call."""
+    from femkit.jobs import makers
+    registry.register_hands(OWN, makers.HandDown(makers=(maker,)))
+    try:
+        yield maker
+    finally:
+        registry.register_hands(OWN, makers.HandDown())
 
 
 def opened(folder: Path) -> door.Opened:
@@ -224,7 +406,7 @@ def opened(folder: Path) -> door.Opened:
 
 def set_root(folder: Path) -> None:
     """``folder`` stated as the projects root, `paths.projects`, as `config set` states it (projects.md § 1)."""
-    apply("config.set", key="paths.projects", value=f'"{folder}"')
+    apply("config.set", key="paths.projects", value=[str(folder)])
 
 
 def copy_template(root: Path, template: str, name: str | None = None) -> Path:
@@ -349,10 +531,12 @@ NAMED_IN_CODE = frozenset({GPU_QUERY[0], "ctest"})
 
 
 def tripwire_names() -> frozenset[str]:
-    names = set(load_managers()) | NAMED_IN_CODE
-    for kind in load_schedulers().values():
+    """Every outside program femkit can start, by femkit's shipped definitions."""
+    shipped = dirs.definitions()
+    names = set(load_managers(shipped)) | NAMED_IN_CODE
+    for kind in load_schedulers(shipped).values():
         names |= set(kind.commands.values()) | set(kind.probe.values()) | {kind.mpi_launch[0]}
-    for env in load_environments().values():
+    for env in load_environments(shipped).values():
         names |= set(env.provides.executables) | set(env.toolchain.mpi.values() if env.toolchain else ())
     return frozenset(names - NEEDED_BY_THE_TEST_PROCESS)
 
@@ -399,12 +583,19 @@ def ahead(folder: Path, monkeypatch, programs: dict[str, str], path: str | None 
 
 
 @pytest.fixture
-def workstation(definitions, tmp_path, monkeypatch):
-    """This test's machine, stated in its own environment (testing.md § 2.1): no scheduler — its
-    own definitions hold no SLURM kind — and no GPU, an `nvidia-smi` ahead of the tripwires
+def workstation(tripwire_dir, tmp_path, monkeypatch):
+    """This test's machine, stated in its own environment as a person's is (testing.md § 2.1): a
+    workstation — a `PATH` holding no scheduler kind's submit command, each other outside program
+    still a tripwire, logging where the tier's do — and no GPU, an `nvidia-smi` ahead of them
     finding none, as on a workstation without one."""
-    (definitions / "schedulers" / "slurm.toml").unlink()
-    ahead(tmp_path / "workstation", monkeypatch, {GPU_QUERY[0]: NO_GPU})
+    submits = {kind.commands["submit"] for kind in load_schedulers(dirs.definitions()).values() if kind.commands}
+    own = tmp_path / "tripwires"
+    own.mkdir()
+    for name in tripwire_names() - submits:
+        (own / name).write_text(tripwire_text(tripwire_dir / REACHED))
+        (own / name).chmod(0o755)
+    rest = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if p != str(tripwire_dir))
+    ahead(tmp_path / "workstation", monkeypatch, {GPU_QUERY[0]: NO_GPU}, f"{own}{os.pathsep}{rest}")
 
 
 def calls_env(log: Path) -> list[dict[str, str]]:
@@ -514,20 +705,72 @@ esac
 def tripwires(tripwire_dir, tmp_path, monkeypatch, isolated_dirs):
     log = tripwire_dir / REACHED
     log.unlink(missing_ok=True)
-    for kind in load_schedulers().values():  # run inside an allocation, a test still sees none of its job
+    shipped = dirs.definitions()
+    for kind in load_schedulers(shipped).values():  # run inside an allocation, a test still sees none of its job
         for variable in kind.job_variables.values():
             monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("PATH", f"{tripwire_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    lister = tmp_path / "lister" / sorted(load_managers())[0]
+    lister = tmp_path / "lister" / sorted(load_managers(shipped))[0]
     lister.parent.mkdir()
     lister.write_text(answering(LISTER).replace("@REACHED@", shlex.quote(str(log))))
     lister.chmod(0o755)
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(lister))
-    stood_on = place(load_schedulers(), os.environ).where
+    stood_on = place(load_schedulers(shipped), os.environ).where
     assert stood_on == MACHINE, f"the tests stand on a {stood_on}, not the stated {MACHINE} (testing.md § 2.1)"
     yield log
     if log.exists() and log.read_text().strip():
         pytest.fail("a test reached an outside program: " + log.read_text().strip())
+
+
+# ------------------------------------------------------------------ a server a test started (testing.md § 2.2)
+
+@dataclass(frozen=True)
+class Serving:
+    """A process of femkit's web server still running: which, whether it is the supervisor, its
+    home, and its command."""
+
+    who: Identity
+    supervisor: bool
+    home: Path
+    command: str
+
+
+@functools.cache
+def _server_modules() -> tuple[str, str]:
+    """The modules femkit's web server runs: its supervisor's, and its child's as `programs.toml`
+    declares it in femkit's shipped definitions (web.md § 4)."""
+    from femkit.server import supervisor
+    from femkit.server.operations import SERVER
+    return supervisor.MODULE, load_programs(dirs.definitions())[SERVER].module
+
+
+def servers_under(folder: Path) -> list[Serving]:
+    """Every process of this account running femkit's web server — its supervisor, or its child —
+    whose home, `FEMKIT_HOME` as the process was started, lies in ``folder``, a folder of the tests'
+    own (testing.md § 2.2): found by the process itself, never by its pidfile, which a failure may
+    have left unwritten or removed; supervisors first, so stopping one ends its child with it."""
+    variable, found = dirs.rule().variable.encode() + b"=", []
+    for entry in Path("/proc").iterdir():
+        who = identify(int(entry.name)) if entry.name.isdigit() else None
+        if who is None:
+            continue
+        try:
+            words = [w.decode(errors="replace") for w in (entry / "cmdline").read_bytes().split(b"\0") if w]
+            started = (entry / "environ").read_bytes().split(b"\0")
+        except OSError:                                     # ended meanwhile
+            continue
+        module = words[words.index("-m") + 1] if "-m" in words[:-1] else None
+        home = next((Path(v[len(variable):].decode(errors="replace")) for v in started if v.startswith(variable)), None)
+        if module in _server_modules() and home is not None and home.is_relative_to(folder):
+            found.append(Serving(who, module == _server_modules()[0], home, " ".join(words)))
+    return sorted(found, key=lambda s: not s.supervisor)
+
+
+def stop(servers: list[Serving]) -> None:
+    """Each of ``servers`` stopped, as femkit stops a server it did not start: `SIGTERM`, then
+    `SIGKILL` after a grace — none that already ended with its supervisor."""
+    for s in servers:
+        end(s.who, grace=2)
 
 
 # ------------------------------------------------------------------ the engine tier (testing.md § 1)
@@ -547,7 +790,17 @@ def inside(environment: str, argv: list, work: Path, *, checkout: bool = False):
     declared = {**{v: "1" for v in r.env.thread_variables}, **r.env.fixed_variables,
                 "PYTHONDONTWRITEBYTECODE": "1"}   # the prefix is only read: Python caches nothing in it
     return r.inside.run(r.inside.argv([str(a) for a in argv]), checkout=checkout, more=declared, cwd=work,
-                        timeout=600, log=work / f"{Path(str(argv[1])).stem}.log")
+                        timeout=600, log=work / f"{_program_name(argv)}.log")
+
+
+def _program_name(argv: list) -> str:
+    """The name of the program ``argv`` runs: the module after `-m`; the interpreter's own for code
+    given with `-c`; else the first word after the interpreter that is no option, a script."""
+    words = [str(a) for a in argv]
+    if "-m" in words[1:]:
+        return words[words.index("-m") + 1].rsplit(".", 1)[-1]
+    script = next((w for w in words[1:] if not w.startswith("-")), None)
+    return Path(words[0] if "-c" in words[1:] or script is None else script).stem
 
 
 def program(source: Path, work: Path) -> str:

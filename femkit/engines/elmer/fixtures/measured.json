@@ -16,5 +16,10 @@
   "faces": [
     {"kind": "interface", "potential": 0.8}
   ],
-  "natural": ["insulating"]
+  "natural": ["insulating"],
+  "inputs": "the lines each run's input held for the rest of femkit's vocabulary, femkit's writer of that day writing them: the meaning of the square, per unit depth; its step, stationary; its element, lagrange of degree 1; and the vacuum permittivity, the charge s = eps0 giving 1 V",
+  "meanings": {"per unit depth": "Coordinate System = Cartesian"},
+  "steps": {"stationary": "Simulation Type = Steady state"},
+  "elements": {"lagrange": {"1": "Element = \"n:1\""}},
+  "constants": {"vacuum_permittivity": {"value": 8.8541878188e-12, "line": "Permittivity Of Vacuum = 8.8541878188e-12"}}
 }

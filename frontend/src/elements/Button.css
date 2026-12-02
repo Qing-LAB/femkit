@@ -11,7 +11,6 @@
 }
 .button:hover:not(:disabled) { background: var(--color-surface-hover); border-color: var(--color-wire); }
 .button:active:not(:disabled) { transform: translateY(var(--size-hairline)); }
-.button:focus-visible { outline: none; box-shadow: 0 0 0 var(--size-ring) var(--color-ring); }
 .button:disabled { cursor: default; color: var(--color-text-faint); background: var(--color-surface-sunken); }
 .button--primary { color: var(--color-on-primary); background: var(--color-primary); border-color: var(--color-primary); }
 .button--primary:hover:not(:disabled) { background: var(--color-primary-strong); border-color: var(--color-primary-strong); }

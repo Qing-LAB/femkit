@@ -14,16 +14,13 @@ class Manifest(Model):
 
     install_fingerprint: str = Field(description="the install fingerprint it was built for", json_schema_extra={"doc": "envs.md § 2"})
     lock_sha256: str = Field(description="SHA-256 of the exact package list it was created from")
-    manager_kind: str = Field(description="the manager kind that made it")
+    manager_kind: str = Field(description="the package manager that made it")
     manager_version: str = Field(description="that manager's version")
     solver_version: str = Field(description="what the engine's version probe reported")
-    projects: list[str] = Field(default_factory=list, description="the packages the projects under the projects "
-                                "root declare that it was installed with, beside its own",
-                                json_schema_extra={"doc": "envs.md § 4.3"})
-    settings: dict[str, list[str]] | None = Field(default=None, description="the person's own settings of the "
-                                                  "manager that would have changed what went into it, which its "
-                                                  "commands set aside — each by its key, with where the manager read "
-                                                  "it; none where the manager's kind declares no way to read them",
+    projects: list[str] = Field(default_factory=list, description="the packages your projects add that it was "
+                                "installed with", json_schema_extra={"doc": "envs.md § 4.3"})
+    settings: dict[str, list[str]] | None = Field(default=None, description="your package manager settings it set "
+                                                  "aside, each by its key with the file it is in; none if unknown",
                                                   json_schema_extra={"doc": "envs.md § 4.4"})
     time: str = Field(description="when it was written, UTC")
 

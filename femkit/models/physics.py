@@ -24,8 +24,9 @@ from typing import Any, Iterator, Mapping
 
 from pydantic import Field
 
+from femkit.core import view
 from femkit.core.issues import Issue
-from femkit.core.schema import DeclaredKey, as_reference, field_extras, help_text, written_keys
+from femkit.core.schema import DeclaredKey, as_reference, help_text, written_keys
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
@@ -33,11 +34,16 @@ from femkit.projects.door import Part
 from femkit.projects.schemas import PartFile
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+PHYSICS_SECTION = "3-write-each-part.md#the-physics--physicsnametoml"
+
+
 class Condition(Parameterized):
     """The condition on one group: its kind, one its formulation allows, and the parameters that
     kind lists (models.md § 3)."""
 
-    kind: str = Field(description="which condition holds on the group")
+    kind: str = Field(description="which condition holds on the group",
+                      json_schema_extra={"manual": PHYSICS_SECTION})
 
 
 class Source(Parameterized):
@@ -52,16 +58,16 @@ class Physics(PartFile):
     """`physics/<p>.toml`: the physics stated on named groups, never on a component, so it serves
     every component whose contract promises the groups it names (models.md § 3)."""
 
-    formulation: str = Field(description="the formulation family it states", json_schema_extra={"doc": "models.md § 4"})
-    meaning: dict[str, str] = Field(default_factory=dict, description="what each dimension of the components it "
-                                    "serves means for its formulation, keyed by the dimension",
-                                    json_schema_extra={"doc": "models.md § 3"})
+    formulation: str = Field(description="which equations it states",
+                             json_schema_extra={"doc": "models.md § 4", "manual": PHYSICS_SECTION})
+    meaning: dict[str, str] = Field(default_factory=dict, description="what each dimension of a component means for "
+                                    "it, keyed by the dimension",
+                                    json_schema_extra={"doc": "models.md § 3", "manual": PHYSICS_SECTION})
     conditions: dict[str, Condition] = as_reference(
-        "the condition on each outer-boundary group, and on each interface group that carries one, keyed by the group",
-        {"key": "group:outer_boundary|group:interface"}, default_factory=dict)
-    sources: dict[str, Source] = Field(default_factory=dict, description="each source by its name: its kind, the "
-                                                                         "group it acts in or on, and the parameters "
-                                                                         "its kind lists")
+        "the condition on each outer boundary, and on each interface that has one, keyed by its group",
+        {"key": "group:outer_boundary|group:interface"}, default_factory=dict, extra={"manual": PHYSICS_SECTION})
+    sources: dict[str, Source] = Field(default_factory=dict, description="each source, by name: its kind, its group "
+                                                                         "and its parameters")
 
 
 #: The tables whose entries are of a formulation's kinds, its table of the same name: each with what
@@ -75,19 +81,19 @@ def kinds(f: FormulationDefinition, table: str) -> dict[str, KindSpec]:
     return getattr(f, table)
 
 
-def keys(formulations: Mapping[str, FormulationDefinition], text: str, manual: str | None = None) -> list[DeclaredKey]:
+def keys(formulations: Mapping[str, FormulationDefinition], text: str) -> list[DeclaredKey]:
     """The keys a physics' text holds that a declaration states, not its schema (core.md § 2; web.md
-    § 8.3): `formulation`, one of the declared families, its help ending with ``manual``, the
-    chapter of the manual its kind declares; and, for the formulation the text names, each condition's
-    and source's `kind`, one of its formulation's kinds, and each parameter its kind lists, as the
-    formulation states it. A kind is read from the text as it writes it — set, or shown commented
-    out — so an entry shown as an example has its keys too; an entry whose kind the text does not
-    write, or writes as none of the formulation's, holds each parameter every kind listing it agrees
-    on, if they do."""
+    § 8.3): `formulation`, one of the declared families; and, for the formulation the text names,
+    each condition's and source's `kind`, one of its formulation's kinds, and each parameter its
+    kind lists, as the formulation states it — the page's help of a key linking its field's own
+    place in the manual, where it has one (`view.explained`). A kind is read from the text as it
+    writes it — set, or shown commented out — so an entry shown as an example has its keys too; an
+    entry whose kind the text does not write, or writes as none of the formulation's, holds each
+    parameter every kind listing it agrees on, if they do."""
     written = written_keys(text)
     field = Physics.model_fields["formulation"]
     out = [DeclaredKey(("formulation",), field.description, values=tuple(formulations), required=field.is_required(),
-                       manual=manual if field_extras(field).get("doc") else None)]
+                       manual=view.explained(field))]
     named = written.get(("formulation",))
     f = formulations.get(named) if isinstance(named, str) else None
     if f is None:
@@ -96,7 +102,7 @@ def keys(formulations: Mapping[str, FormulationDefinition], text: str, manual: s
         allowed, model = kinds(f, table), TABLES[table][1]
         kind = model.model_fields["kind"]
         out.append(DeclaredKey((table, entry, "kind"), kind.description, values=tuple(allowed),
-                               required=kind.is_required()))
+                               required=kind.is_required(), manual=view.explained(kind)))
         written_kind = written.get((table, entry, "kind"))
         specs = [allowed[written_kind]] if isinstance(written_kind, str) and written_kind in allowed \
             else list(allowed.values())
@@ -109,9 +115,9 @@ def keys(formulations: Mapping[str, FormulationDefinition], text: str, manual: s
     return out
 
 
-def _stated(c: Checking, text: str, manual: str | None) -> list[DeclaredKey]:
+def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     """The keys the formulations state beside a physics' schema (`keys`), as the frame hands them."""
-    return keys(c.formulations, text, manual)
+    return keys(c.formulations, text)
 
 
 def check(c: Checking, part: Part) -> Iterator[Issue]:
@@ -121,7 +127,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     f = c.formulations.get(data.formulation)
     if f is None:
         yield c.issue(part, "formulation", code="no-such-formulation", choices=sorted(c.formulations),
-                      message=f"`{data.formulation}` is no formulation femkit declares")
+                      message=f"`{data.formulation}` is not a formulation femkit has")
         return
     for dimension, meaning in data.meaning.items():
         if dimension not in f.meanings:
@@ -153,7 +159,7 @@ def _entry(c: Checking, part: Part, at: tuple[str, str], noun: str, entry: Param
         given: Any = entry.parameters.get(key)
         if given is None:
             yield c.issue(part, *at, key, code="missing-parameter",
-                          message=f"the {entry.kind} {noun} {at[1]} states no {key}: "
+                          message=f"the {entry.kind} {noun} {at[1]} has no {key}: "
                                   f"{help_text(parameter.description, unit=parameter.unit)}")
             continue
         yield from c.measure(part, (*at, key), given, c.units.unit(parameter.unit).dimension,

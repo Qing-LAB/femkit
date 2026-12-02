@@ -10,13 +10,25 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from femkit.core.commandline import word
+from femkit.core.commandline import declared, word
 from femkit.core.issues import Issue
-from femkit.core.view import (OUT, Action, Box, Code, Graph, GraphNode, GraphPort, Next, Report, Table, Text, Wire,
-                              column)
+from femkit.core.schema import render
+from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text,
+                              Wire, column)
 
 PAD = "    "
-MARK = {"error": "x", "warning": "!", "info": "-"}
+
+#: How long a text a person reads may be, in characters (docs/README.md § 3.2, T2), what a test
+#: holds every help to: a command's one-line help and a group's sentence, one line of `--help`'s
+#: list; a command's whole help; an option's or a key's help, a hint on the page, a state's
+#: sentence — before the choices and the manual's chapter a help adds.
+LINE = 60
+HELP = 240
+SENTENCE = 120
+
+#: Words of femkit's design that never reach a person (docs/README.md § 3.2, T4), as a test finds
+#: them in a help.
+INTERNAL = ("the person", "femkit's own", "declaration", "declared", "door", "residue", "subject")
 
 
 def show(value: Any) -> str:
@@ -79,26 +91,35 @@ def commands(steps: Iterable[Action]) -> list[str]:
     return [PAD + str(step) for step in steps]
 
 
+def said(template: str, **values: Any) -> str:
+    """One of the command line's own words (`commandline.toml`, api.md § 4.4), each placeholder the
+    value given under its name — the one way a text of the command line's own is written."""
+    return render(template, {k: str(v) for k, v in values.items()})
+
+
 def next_block(sentence: str, steps: Sequence[Action]) -> list[str]:
-    """`next -- <sentence>:` and the commands under it, each written as every step is, its label and
-    its remarks after `#` (`Action.__str__`); nothing when there are none (api.md § 4.4)."""
-    return [f"next -- {sentence}:", *commands(steps)] if steps else []
+    """The declaration's heading of next steps, `next -- <sentence>:`, and the commands under it, each
+    written as every step is, its label and its remarks after `#` (`Action.__str__`); nothing when
+    there are none (api.md § 4.4)."""
+    return [said(declared().words.next, sentence=sentence), *commands(steps)] if steps else []
 
 
 def findings(issues: Iterable[Issue]) -> list[str]:
     """Each finding on its line, indented and marked by severity; under it, where the person
     opens it — its file, a global library's from `~` where it lies under the home folder, its line
     where it has one, and its key — and what would be right, then its next steps (api.md § 4.4)."""
-    out = []
+    held = declared()
+    out, words = [], held.words
     for issue in issues:
-        out.append(f"  {MARK[issue.severity]} {issue.message}")
+        out.append(f"  {getattr(held.marks, issue.severity)} {issue.message}")
         if issue.file is not None:
-            out.append(f"  {PAD}{path(issue.file)}" + (f", line {issue.line}" if issue.line else "")
+            out.append(f"  {PAD}{path(issue.file)}"
+                       + (f", {said(words.at_line, line=issue.line)}" if issue.line else "")
                        + (f": {issue.key}" if issue.key else ""))
         if issue.right is not None:
-            out.append(f"  {PAD}right: {issue.right}")
+            out.append(f"  {PAD}{said(words.right, value=issue.right)}")
         if issue.choices:
-            out.append(f"  {PAD}one of: {', '.join(issue.choices)}")
+            out.append(f"  {PAD}{said(words.choices, values=', '.join(issue.choices))}")
         out += [f"  {line}" for line in commands(issue.next)]
     return out
 
@@ -116,22 +137,19 @@ def typed(node: GraphNode) -> str:
     return f"{node.kind}: {node.type}" if node.type else node.kind
 
 
-#: Where a wire that is not checked yet says so, in words (models.md § 11.2: "shown as not checked
-#: yet, never hidden").
-NOT_CHECKED = "not checked yet"
-
 #: A graph's nodes, wires and the files its outputs hold, as the command line writes them (web.md
 #: § 7.7: "a graph as its tables"), each column a field of the node's, the box's, the wire's or the
 #: port's model — by that model and its key — and its cell as a person reads it, given the node and
-#: the box it sits in — shown only where some row holds a value for it.
+#: the box it sits in — shown only where some row holds a value for it; then each fact a node
+#: shows, a column of its own under the fact's own label (`facts`).
 NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: typed(n),
         (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "state"): lambda n, b: n.state or "",
         (GraphNode, "shows"): lambda n, b: n.shows or "", (Box, "label"): lambda n, b: b.label if b else "",
-        (GraphNode, "folder"): lambda n, b: path(n.folder) if n.folder else "",
         (GraphNode, "issues"): lambda n, b: len(n.issues) or ""}
 WIRE = {(Wire, "source"): lambda w: w.source, (Wire, "source_port"): lambda w: w.source_port or "",
         (Wire, "target"): lambda w: w.target, (Wire, "target_port"): lambda w: w.target_port or "",
-        (Wire, "address"): lambda w: w.address or "", (Wire, "checked"): lambda w: "" if w.checked else NOT_CHECKED}
+        (Wire, "address"): lambda w: w.address or "",
+        (Wire, "checked"): lambda w: "" if w.checked else declared().words.not_checked}   # models.md § 11.2
 OUTPUT = {"name": lambda n, p: f"{p.name} ({', '.join(p.accepts)})", "file": lambda n, p: path(p.file),
           "actions": lambda n, p: p.actions[0] if p.actions else ""}
 
@@ -147,12 +165,14 @@ def _sits(graph: Graph) -> dict[str, Box]:
     return {m: b for b in graph.boxes for m in b.members}
 
 
-def _table(cells: dict, written: list[dict]) -> Table:
+def _table(cells: dict, written: list[dict], facts: Sequence[str] = ()) -> Table:
     """The rows ``written``, each cell by its model and key, under the columns some row holds a
-    value for (`column`)."""
+    value for (`column`); then a column for each label of ``facts``, headed by it, each row's cell
+    under its label."""
     held = _held(cells, written)
-    return Table.over([column(model, key) for model, key in held],
-                      [{key: row[(model, key)] for model, key in held} for row in written])
+    return Table.over([*(column(model, key) for model, key in held), *(Column(key=f, label=f) for f in facts)],
+                      [{**{key: row[(model, key)] for model, key in held}, **{f: row.get(f, "") for f in facts}}
+                       for row in written])
 
 
 def tags(graph: Graph) -> dict[str, str]:
@@ -176,7 +196,9 @@ def drawn(graph: Graph) -> list[Table]:
              for k, v in [(key, cell), *([((GraphPort, "names"), lambda n, b: named[n.address])]
                                          if key == (GraphNode, "engine") else [])]}
     sits = _sits(graph)
-    out = [_table(cells, [{k: cell(n, sits.get(n.address)) for k, cell in cells.items()} for n in graph.nodes]),
+    facts = list(dict.fromkeys(f.label for n in graph.nodes for f in n.facts))   # what the page's cards show
+    out = [_table(cells, [{**{k: cell(n, sits.get(n.address)) for k, cell in cells.items()},
+                           **{f.label: f.value for f in n.facts}} for n in graph.nodes], facts),
            _table(WIRE, [{k: cell(w) for k, cell in WIRE.items()} for w in graph.wires])]
     files = [(n, p) for n in graph.nodes for p in n.ports if p.side == OUT and p.file is not None]
     if files:

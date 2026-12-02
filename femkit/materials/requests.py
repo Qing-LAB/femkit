@@ -12,23 +12,29 @@ from femkit.core.schema import Model
 from femkit.core.view import Verb
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+IMPORT_SECTION = "6-materials.md#importing-from-refractiveindexinfo--material-import"
+
+
 class ImportRequest(Model):
     """A new material from another source's file, in the global library or a project's
     `materials/` (materials.md § 7)."""
 
-    source: str = Field(description="the source the file comes from, by its importer's name",
-                        json_schema_extra={**ARGUMENT, "doc": "materials.md § 7", "choices": "importers"})
-    file: str = Field(description="the source's file: its path, from the folder the command runs in",
+    source: str = Field(description="where the file comes from",
+                        json_schema_extra={**ARGUMENT, "doc": "materials.md § 7", "choices": "importers",
+                                           "manual": IMPORT_SECTION})
+    file: str = Field(description="the file to import, by its path",
                       json_schema_extra=ARGUMENT)
-    name: str = Field(description="the new material's name: its path in the library or the project's materials",
+    name: str = Field(description="the new material's name: its path in the library or the project's `materials/`",
                       json_schema_extra={"cli": "--as"})
-    into: Literal["library", "project"] = Field(description="where the new material goes: the global library, or a "
-                                                            "project's own materials")
-    project: str | None = Field(default=None, description="with `--into project`, the project, by its path from the "
-                                                          "projects root; unset, the project the command runs in",
+    into: Literal["library", "project"] = Field(description="where the new material goes: your global library, or the "
+                                                            "project's `materials/`",
+                                                json_schema_extra={"manual": IMPORT_SECTION})
+    project: str | None = Field(default=None, description="with `--into project`, the project, by its path under the "
+                                                          "projects root; default: the project you are in",
                                 json_schema_extra={"context": "project"})
 
 
 # ------------------------------------------------------------------ the operations these requests are for
 
-MATERIAL_IMPORT = Verb("material.import", ImportRequest, on_machine=False, effect="changes")
+MATERIAL_IMPORT = Verb("material.import", ImportRequest, on_machine=False, effect="changes", manual="6-materials.md")

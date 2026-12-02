@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from femkit.core import persist
@@ -40,7 +41,7 @@ from femkit.core.view import Action, Field
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
-from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, Plan
+from femkit.definitions.meshers import Plan, plan as plan_of
 from femkit.definitions.places import PlaceKind
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.properties import Property
@@ -53,9 +54,9 @@ DEFINITION = "definition"   # the object type the project file holds its definit
 
 Check = Callable[["Checking", Part], Iterable[Issue]]
 _CHECKS: dict[str, tuple[Check, ...]] = {}
-#: What states the keys a declaration beside a part schema gives (web.md § 8.3): from the frame, the
-#: part's text and the manual's chapter its kind declares.
-Stated = Callable[["Checking", str, "str | None"], list[DeclaredKey]]
+#: What states the keys a declaration beside a part schema gives (web.md § 8.3): from the frame and
+#: the part's text.
+Stated = Callable[["Checking", str], list[DeclaredKey]]
 _STATED: dict[str, tuple[Stated, ...]] = {}
 
 
@@ -75,28 +76,19 @@ class Registration:
     packages: Callable[[Context], Any] | None = None
 
 
-def register(key: str, check: Check) -> None:
-    """``check`` checks each part loaded with the schema the layout calls ``key``; registering it
-    again changes nothing."""
-    held = _CHECKS.get(key, ())
-    if check not in held:
-        _CHECKS[key] = (*held, check)
-
-
-def unregister(key: str) -> None:
-    _CHECKS.pop(key, None)
+def provide(checks: Mapping[str, tuple[Check, ...]], keys: Mapping[str, tuple[Stated, ...]]) -> None:
+    """The checks of each part schema, by the key the layout calls it, in their order, and what states
+    the keys a declaration gives beside each (web.md § 8.3), as the registry hands them, every
+    module's together (api.md § 6): what was handed before replaced whole, so the check frame holds
+    no registration of its own."""
+    _CHECKS.clear()
+    _CHECKS.update(checks)
+    _STATED.clear()
+    _STATED.update(keys)
 
 
 def registered() -> dict[str, tuple[Check, ...]]:
     return dict(_CHECKS)
-
-
-def register_keys(key: str, stated: Stated) -> None:
-    """``stated`` gives the keys a declaration states beside the schema the layout calls ``key``;
-    registering it again changes nothing."""
-    held = _STATED.get(key, ())
-    if stated not in held:
-        _STATED[key] = (*held, stated)
 
 
 def stated(c: "Checking", part: Part) -> list[DeclaredKey]:
@@ -104,7 +96,7 @@ def stated(c: "Checking", part: Part) -> list[DeclaredKey]:
     each registered for its schema gives; none for a part whose text was not read."""
     text = c.opened.texts.get(part.file)
     kind = c.opened.layout.kinds[part.address.kind]
-    return [] if text is None else [d for give in _STATED.get(kind.schema_, ()) for d in give(c, text, kind.manual)]
+    return [] if text is None else [d for give in _STATED.get(kind.schema_, ()) for d in give(c, text)]
 
 
 def keys(c: "Checking", part: Part) -> list[Field]:
@@ -115,7 +107,7 @@ def keys(c: "Checking", part: Part) -> list[Field]:
     kind = c.opened.layout.kinds[part.address.kind]
     if text is None:
         return []
-    return Field.keys(schemas.registered()[kind.schema_], text, stated(c, part), c.units, kind.manual)
+    return Field.keys(schemas.registered()[kind.schema_], text, stated(c, part), c.units)
 
 
 
@@ -142,6 +134,9 @@ class Checking:
     read, and the project's own definitions resolved once (projects.md § 6; models.md § 3)."""
 
     opened: Opened
+    shipped: Path                        # the folder of femkit's definitions the frame's are read under,
+                                         # `ctx.definitions` — its shipped parts' originals among them
+                                         # (definitions.md § 2.2; materials.md § 4)
     units: Units
     formulations: Mapping[str, FormulationDefinition]
     properties: Mapping[str, Property]
@@ -150,8 +145,8 @@ class Checking:
     places: Mapping[str, PlaceKind]
     engines: Mapping[str, str]            # each engine `study prep --engine` may name, with the environment it
                                           # resolves to (models.md § 5.1; framework.md § 5)
-    meshers: Mapping[str, MesherDefinition]   # the fillers of a mesh block (workflow.md § 2.3)
-    converters: Mapping[str, ConverterDefinition]   # the fillers of a convert block (geometry.md § 8)
+    fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
+                                          # block's meshers, a convert block's converters (workflow.md § 2.1)
     plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4.8)
     running: Mapping[str, frozenset[str]]  # for each part kind a stage kind brings, the modules the environment
                                            # that kind runs in provides: what its script may import beside the
@@ -172,11 +167,13 @@ class Checking:
         """The frame for ``opened``, its definitions as the models domain resolved them
         (``defined``, models.md § 3)."""
         project = opened.parts.get(opened.layout.project_kind)
-        return cls(opened=opened, units=catalogue.units(ctx), formulations=catalogue.formulations(ctx),
+        return cls(opened=opened, shipped=ctx.definitions, units=catalogue.units(ctx),
+                   formulations=catalogue.formulations(ctx),
                    properties=catalogue.properties(ctx), dispersion=catalogue.dispersion(ctx),
                    step_kinds=catalogue.step_kinds(ctx), places=catalogue.places(ctx),
-                   engines=catalogue.engines(ctx), meshers=catalogue.meshers(ctx),
-                   converters=catalogue.converters(ctx), plans=_plans(ctx),
+                   engines=catalogue.engines(ctx), plans=_plans(ctx),
+                   fillers={name: catalogue.declared(ctx, f.declarations)
+                            for name, f in catalogue.stages(ctx).fillers.items()},
                    running=_running(ctx), stages=catalogue.stages(ctx).kinds,
                    held=frozenset().union(*(e.held for e in catalogue.environments(ctx).values() if e.projects)),
                    definitions=dict(defined.values),
@@ -205,7 +202,7 @@ class Checking:
         complex_ = next((n for n in names if n in self.complex), None)
         if complex_ is not None:
             return None, [self.issue(part, *keys, code="bad-quantity",
-                                     message=f"`{complex_}` is a complex definition, and this value is a real number")]
+                                     message=f"`{complex_}` is a complex definition, where a real number is needed")]
         if any(n in self.unresolved for n in names) or names and not self.known:
             other = next((n for n in names if dimension is not None
                           and self.dimensions.get(n) not in (None, dimension)), None)
@@ -254,8 +251,8 @@ def _plans(ctx: Context) -> dict[str, Plan]:
     """Each engine's plan, by the engine, as its environment's definition declares it — one with no
     plan yet left out (definitions.md § 4.8)."""
     environments = catalogue.environments(ctx)
-    return {engine: environments[env].plan for engine, env in catalogue.engines(ctx).items()
-            if environments[env].plan is not None}
+    planned = {engine: plan_of(environments[env]) for engine, env in catalogue.engines(ctx).items()}
+    return {engine: p for engine, p in planned.items() if p is not None}
 
 
 def _running(ctx: Context) -> dict[str, frozenset[str]]:

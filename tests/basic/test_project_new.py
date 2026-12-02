@@ -41,6 +41,19 @@ def test_the_first_project_new_makes_the_root_and_copies_a_template_whole(root):
     assert [s.id for s in kit.planned("project.new", name="groups/second", source="layered_capacitor")[1].steps] == ["copy"]
 
 
+def test_what_a_copy_says_of_who_writes_what_it_leaves_out_is_the_layouts(definitions, root):
+    """Fails if what `project new` says of who writes a file it leaves out is written in code rather
+    than the layout's `writers`, so a layout that words it otherwise changes nothing (projects.md
+    § 4)."""
+    kit.rewrite(definitions / "project" / "layout.toml", 'femkit = "femkit writes"', 'femkit = "femkit alone writes"')
+    kit.apply("project.new", name="source", source="layered_capacitor")
+    (root / "source" / "cases" / "abc").mkdir(parents=True)
+    (root / "source" / "cases" / "abc" / "case.json").write_text("{}")
+    plan = kit.planned("project.new", name="copy", source="source")[1]
+    assert [i.message for i in plan.issues if i.subject == "cases/"] == [
+        "not copied: femkit alone writes what this folder holds (1 file)"]
+
+
 def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it_leaves_out(root):
     """Fails if `project new` from one of the person's projects copies what femkit or a run wrote —
     `.femkit/`, `cases/`, `runs/`, `results/` — a stray, or a file an editor keeps beside what it
@@ -185,7 +198,7 @@ def test_the_projects_are_listed_each_with_its_studies(root):
     (root / "groups/slab/studies/sweeps/later.toml").write_text("schema = 1\n")
     listed = kit.run("project.list")
     assert listed.root == str(root)
-    assert [(p.name, p.path, p.studies) for p in listed.projects] == [
+    assert [(p.name, p.path, p.studies) for p in listed.projects if p.demo is None] == [
         ("groups/slab", str(root / "groups/slab"), ["potential_distribution", "sweeps/later"]),
         ("square", str(root / "square"), ["potential_distribution"])]
 
@@ -195,7 +208,8 @@ def test_the_parts_named_beside_each_project_are_of_the_kind_the_layout_lists(de
     the kind the layout lists: the framework names no part kind (projects.md § 4; web.md § 8.6)."""
     kit.apply("project.new", name="square", source="laplace_square")
     kit.rewrite(definitions / "project" / "layout.toml", 'listed = "study"', 'listed = "physics"')
-    assert [(p.name, p.studies) for p in kit.run("project.list").projects] == [("square", ["electrostatics"])]
+    assert [(p.name, p.studies) for p in kit.run("project.list").projects if p.demo is None] == [
+        ("square", ["electrostatics"])]
 
 
 def test_a_new_project_offers_project_check_of_it_as_the_next_step(root):

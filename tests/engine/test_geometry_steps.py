@@ -11,7 +11,6 @@ from pathlib import Path
 from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
-from femkit.geometry.steps import places_of
 from tests.kit import ctx, inside, mesh, program, said, template_geometry
 
 # A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): the body
@@ -102,9 +101,9 @@ def test_the_layered_capacitor_slab_holds_its_contract_and_its_middle_lies_betwe
     assert set(groups["groups"]) == set(contract["groups"]) and groups["unpromised"] == []
     (middle,) = faces_of(groups, "middle")
     assert len(middle["bodies"]) == 2 and middle["embedded_in"] == []
-    assert places_of(catalogue.places(ctx()), groups) == {
-        "low": ["body"], "high": ["body"], "middle": ["interface"],
-        "left": ["outer_boundary"], "right": ["outer_boundary"], "sides": ["outer_boundary"]}
+    assert {n: g["place"] for n, g in groups["groups"].items()} == {
+        "low": "body", "high": "body", "middle": "interface",
+        "left": "outer_boundary", "right": "outer_boundary", "sides": "outer_boundary"}
     assert sorted(p["tag"] for b in ("low", "high") for p in groups["groups"][b]["pieces"]) == groups["bodies"]
 
 
@@ -119,8 +118,8 @@ def test_the_laplace_squares_sides_are_outer_faces(tmp_path):
     for side in ("left", "right", "sides"):
         faces = faces_of(groups, side)
         assert faces and all(f["bodies"] == groups["bodies"] and not f["embedded_in"] for f in faces), side
-    assert {n: p for n, p in places_of(catalogue.places(ctx()), groups).items() if n != "domain"} == {
-        "left": ["outer_boundary"], "right": ["outer_boundary"], "sides": ["outer_boundary"]}
+    assert {n: g["place"] for n, g in groups["groups"].items() if n != "domain"} == {
+        "left": "outer_boundary", "right": "outer_boundary", "sides": "outer_boundary"}
     assert [p["measure"] for p in groups["groups"]["left"]["pieces"]] == [1.0]
 
 

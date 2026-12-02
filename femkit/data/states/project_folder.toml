@@ -1,0 +1,70 @@
+# The states of a project folder under the projects root (projects.md § 7), observed from the facts
+# femkit/projects/state.py gathers and names: `held`, a job still runs in it, or one launched on
+# another host that shares this home, which cannot be asked from here — the jobs domain's one
+# containment test (jobs.md § 5.4); `demo`, it is a demo's place,
+# `demos/<template>`. The first rule that holds gives the state; past them, a demo is in its own
+# state (`demo.toml`), with that table's actions and refusals — a folder of yours in a demo's place
+# renamed or moved to the trash as any project of yours. What may be done to a project folder
+# is read here alone: its row in `project list`, its card on the page and every refusal of a move or
+# an upload.
+past = "demo"
+
+[states]
+held = "a job runs in it, or may, if launched from another machine"
+free = "no job runs in it, and it is not a demo"
+
+[[rules]]
+state = "held"
+when = "held"
+
+[[rules]]
+state = "free"
+when = "not demo"
+
+# What each state allows: a project no job runs in is copied, renamed, archived, uploaded into and
+# moved to the trash; one a job runs in is archived — the running run left out — and its job may be
+# cancelled, every move and upload refused until it ends.
+[actions.held]
+archive = { describe = "write it as one zip, without the running run", operation = "project.archive", request = { project = "{project}" } }
+cancel = { describe = "stop the job that runs in it", operation = "job.cancel", request = { id = "{job}" } }
+
+[actions.free]
+copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
+rename = { describe = "rename it", operation = "project.rename", request = { project = "{project}" }, fills = ["new"] }
+archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
+upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+remove = { describe = "move it to the trash", operation = "project.remove", request = { project = "{project}" } }
+
+# What a state says to what it does not allow (core.md § 7): a folder a job runs in, each job named —
+# one launched on another host with where to ask — its next steps the state's: its archive, and the
+# cancel of its job here. A demo's states say theirs in its own table.
+[refuses.held]
+code = "job-running"
+describe = "{project} cannot be moved or uploaded into while a job runs in it: {jobs}"
+
+# What `project demos` does to a demo's place (projects.md § 7), each task with the word its plan and
+# its outcome say, and its guard over the folder's facts: `named`, the request names its demo;
+# `edited`, a file of yours in it changed, added or gone since it was placed.
+[tasks.place]
+describe = "placed"
+
+[tasks.replace]
+describe = "replaced"
+when = "named or not edited"
+
+[tasks.leave]
+describe = "left as it is"
+when = "not named or not edited"
+
+# What `project demos` does in each state — this table's, and each of a demo's down its chain: a demo
+# missing placed; one out of date replaced; one changed replaced only when named, otherwise left; one
+# current left. Where the list is empty — a folder a job runs in, one in a demo's place that is no
+# demo of femkit's, one that is no demo's place — it does nothing to it, and says the state's refusal.
+[does]
+held = []
+free = []
+missing = ["place"]
+not_a_demo = []
+changed = ["replace", "leave"]
+out_of_date = ["replace"]
+current = ["leave"]

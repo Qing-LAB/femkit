@@ -15,14 +15,14 @@ import "./Context.css";
 export function Chooser({ part, hero }: { part: ContextPart; hero?: boolean }) {
   const { page } = useDeclared();
   const state = usePage();
-  const choices = useChoices(part, state);
+  const choices = useChoices(part, state)?.filter((c) => c.opens) ?? null;      // a row that opens nothing: no choice
   const waiting = part.depends.some((d) => !state[d]);
   const only = !state[part.key] && !waiting && choices?.length === 1 ? choices[0].value : null;
   const none = !waiting && choices?.length === 0;
   useEffect(() => { if (only) go({ [part.key]: only }, page.context, true); }, [only]);
   return (
     <>
-      <label className={`context ${hero ? "context--hero" : ""}`} title={part.help}>
+      <label className={`context ${hero ? "context--hero" : ""}`} title={part.help} data-focus="frame">
         <span className="context__label">{part.label}</span>
         <select className="context__choice" value={state[part.key] ?? ""} disabled={waiting || !choices || none}
                 onChange={(e) => go({ [part.key]: e.target.value }, page.context)}>

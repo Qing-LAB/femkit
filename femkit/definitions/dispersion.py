@@ -61,7 +61,7 @@ SIGNS: dict[str, Callable[[Fraction], bool]] = {
 Sign = Literal[tuple(SIGNS)]
 
 
-class Constant(Described):
+class SpectralConstant(Described):
     """A physical constant the spectral variables are converted by (material-data.md § 1)."""
 
     value: Measure[Number] = as_quantity("its exact value, with its unit", "constant")
@@ -92,8 +92,8 @@ class Parameter(Model):
     """One parameter of a dispersion model, or of each term it sums."""
 
     description: str = Field(description="what it is, in one plain sentence")
-    units: list[str] = as_quantity("a unit of each dimension it may have, as the unit table reads it — `1` for a "
-                                   "plain number; where it may have two, the formula tells which by its dimension",
+    units: list[str] = as_quantity("a unit of each dimension it may have (`1` for a plain number); with two, the "
+                                   "formula tells which by dimension",
                                    "unit", min_length=1)
     sign: Sign = Field(description="the sign its value must have, checked on its own, since a term that gives energy "
                                    "can hide in the sum", json_schema_extra={"doc": "material-data.md § 6.2"})
@@ -124,7 +124,7 @@ class Dispersion(Model):
     models (materials.md § 2)."""
 
     science: str = Field(description="the science document that states what each means, from the checkout's root")
-    constants: dict[str, Constant] = Field(default_factory=dict, description="the exact constants the spectral "
+    constants: dict[str, SpectralConstant] = Field(default_factory=dict, description="the exact constants the spectral "
                                                                              "variables are converted by")
     variables: dict[str, Variable] = Field(description="the variables, by name")
     models: dict[str, DispersionModel] = Field(description="the dispersion models, by name: a closed list")

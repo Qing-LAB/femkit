@@ -15,14 +15,14 @@ with their units — an optional one where present — the coordinate of the gro
 membership over the dimension and the groups, and each other variable over the dimension with its
 `units`, every value finite.
 
-**The writer** (`write`, and `write_dataset` for a standard form) keeps every declared output femkit keeps as netCDF, through xarray, inside
-the environment that computed it (models.md § 3, "One store"): each variable its values in SI, its
-`units` — their SI unit — its `declared_unit`, its `long_name` and its `declared_type`, over its
-named dimensions, each coordinate its `units`; the file its `schema` and its provenance as global
-attributes, as the caller hands them — and no time, so the same result is the same bytes. It writes
-to a name beside the file and renames it in, whole. It runs in a process of its own with one thread,
-so it holds no lock: the one lock around the netCDF-C library is the control process's, where the
-web server's threads read (`persist.NETCDF_LOCK`, core.md § 4).
+**The writer** (`write`, and `write_dataset` for a standard form) keeps every declared output
+femkit keeps as netCDF, through xarray, inside the environment that computed it (models.md § 3,
+"One store"): each variable its values in SI, its `units` — their SI unit — its `declared_unit`,
+its `long_name` and its `declared_type`, over its named dimensions, each coordinate its `units`;
+the file its `schema` and its provenance as global attributes, as the caller hands them. It writes
+to a name beside the file and renames it in, whole. It runs in a process of its own with one
+thread, so it holds no lock: the one lock around the netCDF-C library is the control process's,
+where the web server's threads read (`persist.NETCDF_LOCK`, core.md § 4).
 
 Standard library only at import (framework.md § 1): numpy and xarray, which the environments it runs
 in provide, are imported where they are used.
@@ -82,15 +82,15 @@ def _array(kind: str, value: Any, line: int | None, dims: Mapping[str, str]) -> 
     import xarray
     over = ", ".join(f"`{d}`" for d in dims)
     if not isinstance(value, xarray.DataArray):
-        raise Failed(line, f"returned {_said(value)}, of type {type(value).__name__}, and it is declared a {kind} "
-                           f"array over {over}: an xarray DataArray")
+        raise Failed(line, f"returned {_said(value)}, of type {type(value).__name__}, but it is listed as a {kind} "
+                           f"array over {over}: return an xarray DataArray")
     if set(value.dims) != set(dims) or len(value.dims) != len(dims):
         raise Failed(line, f"returned an array over {', '.join(f'`{d}`' for d in value.dims) or 'no dimension'}, "
-                           f"and it is declared over {over}")
+                           f"but it is listed over {over}")
     lacking = [d for d in dims if d not in value.coords]
     if lacking:
-        raise Failed(line, f"returned an array with no coordinate for {', '.join(f'`{d}`' for d in lacking)}: each "
-                           "dimension has one")
+        raise Failed(line, f"returned an array with no coordinate for {', '.join(f'`{d}`' for d in lacking)}: give "
+                           "each dimension one")
     held = value.dtype.kind
     takes = {"int": "iu", "float": "iuf", "complex": "c"}[kind]
     if held not in takes and not (kind == "int" and held == "f"):
@@ -113,7 +113,7 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
     """The file ``path`` of the one store, written whole, through xarray: each of ``variables`` by its
     name — its `type`, its `values` (a list along its `dims`, or a DataArray), its `units`, its
     `declared_unit`, its `long_name`, and, for a DataArray, `coordinates`, each dimension's unit — and
-    ``attributes``, its `schema` and its provenance, as the file's own; no time."""
+    ``attributes``, its `schema` and its provenance, as the file's own."""
     import numpy
     import xarray
     data = {}
@@ -167,7 +167,7 @@ def formed(dataset: Any, form: Mapping[str, Any]) -> str | None:
 
 def write_dataset(path: str, dataset: Any, attributes: Mapping[str, Any]) -> None:
     """A standard form's file of the one store, written whole, through xarray: ``dataset`` with
-    ``attributes``, its provenance, as the file's own; no time."""
+    ``attributes``, its provenance, as the file's own."""
     held = dataset.copy()
     held.attrs = {**held.attrs, **dict(attributes)}
     part = path + ".part"

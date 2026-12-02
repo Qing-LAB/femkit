@@ -53,24 +53,23 @@ class Program(Model):
     modules: list[ProgramPath] = Field(default_factory=list, description="for a program a stage's job runs, the "
                                        "modules it runs with beyond those every such program has, each by its path")
     beside: bool = Field(default=False, description="a module every program a stage's job runs has, copied with each")
-    every_run: bool = Field(default=False, description="the monitor: copied beside every run, outside every stage's "
-                                                       "identity, named by no kind, filler or request")
-    environment: str | None = Field(default=None, description="the environment it runs in, by name; none: the one "
-                                                               "the operation that runs it acts on — an install's, a "
-                                                               "validate's, the probe's control environment")
-    module: str | None = Field(default=None, description="femkit's own Python program: a module of the checkout, "
-                                                         "run on the environment's `python` with `-P` and the "
-                                                         "checkout alone as its import path (envs.md § 7)")
+    every_run: bool = Field(default=False, description="whether it is the monitor: copied beside every run, named "
+                                                       "by no stage")
+    environment: str | None = Field(default=None, description="the environment it runs in, by name; none: the "
+                                                              "environment the command that runs it acts on")
+    module: str | None = Field(default=None, description="the femkit module it runs, on the environment's "
+                                                         "`python` with `-P` and the checkout alone on its path")
     command: list[str] | None = Field(default=None, min_length=1, description="a tool's command, its arguments "
                                                                               "after it given where it runs")
     timeout: int | None = Field(default=None, gt=0, description="its time limit, in seconds; none: none — a build "
-                                                                "takes as long as the machine needs (envs.md § 4.1)")
+                                                                "takes as long as the machine needs",
+                                                                json_schema_extra={"doc": "envs.md § 4.1"})
     sets: dict[str, str] = Field(default_factory=dict, description="variables it is given, each with its value; "
-                                 "`{work}` is the folder the operation that runs it works in",
+                                                                   "`{work}` is the folder of the command that "
+                                                                   "runs it",
                                  json_schema_extra={"placeholders": sorted(PLACES)})
-    files: list[str] = Field(default_factory=list, description="of `sets`, each variable whose value is a file the "
-                                                               "program reads: made empty where there is none, so it "
-                                                               "reads no file of the person's in its place")
+    files: list[str] = Field(default_factory=list, description="of `sets`, each variable naming a file the "
+                                                               "program reads; made empty where there is none")
 
     @model_validator(mode="after")
     def _one_entry(self) -> "Program":

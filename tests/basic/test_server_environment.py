@@ -4,6 +4,9 @@ what its child could not load, and says where a server it cannot reach runs."""
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -11,7 +14,6 @@ from tests.kit import ctx, planned, refused, rewrite, run
 from femkit import registry
 from femkit.core.errors import Refused
 from femkit.core import dirs
-from femkit.core.operations import Context
 from femkit.core.process import identify
 from femkit.core.schema import DefinitionError
 from femkit.server import state as server_state
@@ -25,7 +27,8 @@ def test_the_server_is_refused_while_the_web_environment_is_not_ready(verb):
     while that environment's state does not allow its use, with that state's own next steps")."""
     op = registry.operations()[verb]
     with refused(Refused, "not-allowed", "web") as caught:
-        op.plan(op.request_from({}), Context.from_process())
+        c = ctx()
+        op.plan(op.request_from({}, c), c)
     assert any(n.call and n.call.request == {"names": ["web"]} for n in caught.value.next)
 
 
@@ -98,7 +101,8 @@ def test_a_project_layout_that_does_not_load_is_refused_before_the_server_starts
     rewrite(layout, 'folder = "physics"', 'folder = "studies"')       # two kinds on one folder
     op = registry.operations()["serve.start"]
     with refused(Refused, "layout-does-not-load", str(layout)) as caught:
-        op.plan(op.request_from({}), Context.from_process())
+        c = ctx()
+        op.plan(op.request_from({}, c), c)
     assert [a.call.operation for a in caught.value.next] == ["schema.check"]
 
 
@@ -133,7 +137,7 @@ def test_a_state_table_lacking_a_state_the_code_reads_is_refused_when_it_loads_a
     by name — `m.states.elsewhere` — loads, so the code would first meet the lack while it runs, or
     `schema check` passes it (core.md § 7: "Closed and total, checked when the machine loads")."""
     table = definitions / "states" / "server.toml"
-    for old in ('elsewhere = "the pidfile', 'state = "elsewhere"', "elsewhere = []", "[actions.elsewhere]"):
+    for old in ('elsewhere = "', 'state = "elsewhere"', "elsewhere = []", "[actions.elsewhere]", "[refuses.elsewhere]"):
         rewrite(table, old, old.replace("elsewhere", "away"))
     with refused(DefinitionError, "definition-invalid", str(table)) as caught:
         server_state.machine(ctx())
@@ -148,8 +152,26 @@ def test_what_stop_does_to_a_stale_server_is_the_tasks_the_table_gives_it(defini
     `[does]`; web.md § 4)."""
     Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()   # no lock held: stale
     assert [s.id for s in planned("serve.stop", port=8000)[1].steps] == ["clean"]
-    rewrite(definitions / "states" / "server.toml", 'stale = ["clean", "start"]', 'stale = ["start"]')
+    rewrite(definitions / "states" / "server.toml", 'stale = ["clean", "listen"', 'stale = ["listen"')
     assert [s.id for s in planned("serve.stop", port=8000)[1].steps] == []
+
+
+def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
+    """Fails if a step of a server's plan, or a state's refusal, is said in words written in code
+    rather than its table's — `[tasks]` and `[refuses]`, each placeholder the server's own value —
+    so a table that says it otherwise changes nothing (core.md § 7; web.md § 4)."""
+    table = definitions / "states" / "server.toml"
+    rewrite(table, 'describe = "remove what an ended server left: its files, and its web process"',
+            'describe = "clear what the server on {address} left"')
+    rewrite(table, 'describe = "the server on {address} runs on {host}, not here: act on it there"',
+            'describe = "{address} belongs to {host}"')
+    written = Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()  # no lock: stale
+    (step,) = planned("serve.stop", port=8000)[1].steps
+    assert (step.id, step.describe) == ("clean", f"clear what the server on {Listen(port=8000).describe()} left")
+    Pidfile(identify(os.getpid()), None, "other-host", Listen(port=8000), False).write()
+    with refused(Refused, "elsewhere", "8000") as caught:
+        planned("serve.stop", port=8000)
+    assert str(caught.value) == f"{Listen(port=8000).describe()} belongs to other-host" and written.exists()
 
 
 def test_the_servers_supervisor_and_child_hold_nothing_of_the_shell_femkit_was_typed_in(tmp_path, monkeypatch):
@@ -165,8 +187,14 @@ def test_the_servers_supervisor_and_child_hold_nothing_of_the_shell_femkit_was_t
     (prefix / "bin" / "python").write_text(f"#!/bin/bash\nenv > {seen}\nexit 3\n")   # the child: says what it got
     (prefix / "bin" / "python").chmod(0o755)
     kit.polluted(monkeypatch)
-    outcome = kit.apply("serve.start")
-    assert outcome.status == "failed" and kit.wait_until(seen.exists), outcome   # the child ran, and never answered
+    short = Path(tempfile.mkdtemp(prefix="fk", dir="/tmp"))  # a socket's path has a length limit:
+    monkeypatch.setenv("FEMKIT_HOME", str(short))             # a home at a shorter path (web.md § 4)
+    try:
+        outcome = kit.apply("serve.start")
+        assert outcome.status == "failed" and kit.wait_until(seen.exists), outcome   # the child ran, never answered
+    finally:                                                  # its supervisor gone, its files with it
+        kit.wait_until(lambda: not any(short.glob("run/*/serve-*.pid")))
+        shutil.rmtree(short, ignore_errors=True)
     env = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
     assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
     assert env["PATH"] == "/usr/bin:/bin" and env["PYTHONPATH"] == str(dirs.checkout())

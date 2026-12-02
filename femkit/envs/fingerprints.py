@@ -10,10 +10,12 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
             manager_kind: str) -> str:
     """Packages, sources and builds; the channels, and the Python minor when it provides Python —
     every fact its create's constraints are made of; CUDA targets when a build needs them; the
-    manager kind."""
+    manager kind. Never an opt-in record, which a plain install leaves out (definitions.md § 4.1):
+    the packages are the plain install's, so an environment declaring none is fingerprinted as it
+    was before records could be opt-in."""
     needs_cuda = any(b.cuda_architectures for b in env.builds)
     return persist.canonical_sha256({
-        "packages": env.packages.model_dump(mode="json"),
+        "packages": env.packages.plain.model_dump(mode="json"),
         "sources": [s.model_dump(mode="json") for s in env.sources],
         "builds": [b.model_dump(mode="json") for b in env.builds],
         "python": control.python_minor if env.holds_python else None,

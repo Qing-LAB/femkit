@@ -5,11 +5,11 @@
 # holds gives the state.
 
 [states]
-elsewhere = "the pidfile was written on another host"
-stopped = "the lock is free, and no pidfile"
-stale = "the lock is free, and a pidfile is left"
-running = "the lock is held, and the pidfile names its supervisor, alive"
-starting = "otherwise: the lock is held, and no pidfile names its holder yet"
+elsewhere = "started on another host"
+stopped = "not running"
+stale = "it ended without removing its files"
+running = "it runs"
+starting = "another command is starting or stopping it"
 
 [[rules]]
 state = "elsewhere"
@@ -31,33 +31,54 @@ when = "supervisor_alive"
 state = "starting"
 when = "otherwise"
 
-# What femkit's code does to a server (web.md § 4), each task with the sentence its plan says: a
-# stale server's files removed, a child it left ended; the server started — it listens, writes its
-# access token and starts its supervisor; stopped; restarted, its supervisor asked for a new child.
-# Each of `serve start`, `stop` and `restart` does the tasks of its own the state lists — `start`
-# cleans and starts, `stop` cleans and stops, `restart` restarts — where the state allows it, and
-# nothing where it lists none of them.
+# What femkit's code does to a server (web.md § 4): each task a step of a plan, with the sentence
+# that step says — `{address}` where it listens, `{token}` its access token's file, `{pid}` its
+# supervisor's process. A stale server's files removed, a child it left ended; the server started —
+# it listens, writes its access token, and its supervisor starts in the background and is waited on
+# until it answers, or runs in this terminal; stopped, and waited on until it has ended; restarted,
+# its supervisor asked for a new child, and waited on until it answers again. Each of `serve start`,
+# `foreground`, `stop` and `restart` does the tasks of its own the state lists — a start cleans,
+# listens, writes the token, then detaches and waits, or runs here; a stop cleans, or stops and
+# waits; a restart restarts and waits — where the state allows it, and nothing where it lists none.
 [tasks.clean]
-describe = "removes the stale server's files, ending a child it left"
+describe = "remove what an ended server left: its files, and its web process"
 
-[tasks.start]
-describe = "listens, writes the access token and starts the supervisor, which runs the web application"
+[tasks.listen]
+describe = "listen on {address}"
+
+[tasks.token]
+describe = "write the access token to {token}"
+
+[tasks.detach]
+describe = "start the server in the background"
+
+[tasks.answer]
+describe = "wait until it answers"
+
+[tasks.attach]
+describe = "run the server in this terminal, until Ctrl-C or `serve stop`"
 
 [tasks.stop]
-describe = "stops the supervisor, which stops its child"
+describe = "stop the server, pid {pid} (SIGTERM)"
+
+[tasks.gone]
+describe = "wait until it has ended"
 
 [tasks.restart]
-describe = "asks the supervisor for a new child"
+describe = "restart the server, pid {pid} (SIGHUP)"
+
+[tasks.answered]
+describe = "wait until it answers again"
 
 [does]
 elsewhere = []
-stopped = ["start"]
-stale = ["clean", "start"]
-running = ["stop", "restart"]
+stopped = ["listen", "token", "detach", "answer", "attach"]
+stale = ["clean", "listen", "token", "detach", "answer", "attach"]
+running = ["stop", "gone", "restart", "answered"]
 starting = []
 
 # What each state allows, by the verb (web.md § 4); a request names the server by its port, or
-# its socket. `elsewhere` and `starting` allow nothing, and their refusals say why.
+# its socket. `elsewhere` allows nothing, and `starting` its status alone; their refusals say why.
 [actions.elsewhere]
 
 [actions.stopped]
@@ -65,12 +86,25 @@ start = { describe = "start", operation = "serve.start", request = { port = "{po
 stop = { describe = "nothing to do" }
 
 [actions.stale]
-start = { describe = "remove the stale files, start", operation = "serve.start", request = { port = "{port}", socket = "{socket}" } }
+start = { describe = "remove the stale files, then start", operation = "serve.start", request = { port = "{port}", socket = "{socket}" } }
 stop = { describe = "remove the stale files", operation = "serve.stop", request = { port = "{port}", socket = "{socket}" } }
 
 [actions.running]
 stop = { describe = "stop", operation = "serve.stop", request = { port = "{port}", socket = "{socket}" } }
 restart = { describe = "restart", operation = "serve.restart", request = { port = "{port}", socket = "{socket}" } }
-status = { describe = "look", operation = "serve.status", request = { port = "{port}", socket = "{socket}" } }
+status = { describe = "show its status", operation = "serve.status", request = { port = "{port}", socket = "{socket}" } }
 
 [actions.starting]
+status = { describe = "show its status", operation = "serve.status", request = { port = "{port}", socket = "{socket}" } }
+
+# What a state says to what it does not allow (core.md § 7): a server started on another host is
+# acted on there; one another command is starting or stopping holds its lock — `{holder}` that
+# command's process, as the kernel's lock table names it.
+[refuses.elsewhere]
+code = "elsewhere"
+describe = "the server on {address} runs on {host}, not here: act on it there"
+
+[refuses.starting]
+code = "starting"
+kind = "busy"
+describe = "the server on {address} is being started or stopped by another command, process {holder}; look again in a moment"

@@ -57,19 +57,26 @@ FRAME, GROUP, ASSIGNMENT, PROPERTY = "frame", "group", "assignment", "property"
 DIMENSION = "dimension"            # the frame's key stating the geometry's dimension (geometry.md § 3)
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+LIBRARY_SECTION = "6-materials.md#your-librarys-materials--global"
+SEVERAL_DATASETS_SECTION = "6-materials.md#several-datasets-in-one-property"
+
+
 class Assignment(Model):
     """The material of one body group, and the dataset of each property that holds several
     (materials.md § 5)."""
 
-    material: str = as_reference("the material, by name: the project's own, else the global library's; `GLOBAL/` "
-                                 "names the global library's", "material")
-    datasets: dict[str, str] = as_reference("for each property whose material holds several datasets, the one "
-                                            "used, by its name", {"key": "property"}, default_factory=dict)
+    material: str = as_reference("the material, by name: the project's, else your global library's; "
+                                 "`GLOBAL/<name>` for the library's", "material",
+                                 extra={"manual": LIBRARY_SECTION})
+    datasets: dict[str, str] = as_reference("the dataset to use, by name, for each property that has several",
+                                            {"key": "property"}, default_factory=dict,
+                                            extra={"manual": SEVERAL_DATASETS_SECTION})
 
 
 def table() -> Any:
     """The component's `[assign]` field: an `Assignment` for each body group, keyed by the group."""
-    return as_reference("the material that fills each body group, keyed by the group", {"key": f"group:{BODY}"},
+    return as_reference("the material that fills each body, keyed by its group", {"key": f"group:{BODY}"},
                         extra={"doc": "materials.md § 5"}, default_factory=dict)
 
 
@@ -96,12 +103,12 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
         if BODY not in can.get(group, ()):
             what = f"is {' or '.join(can[group])}" if can.get(group) else "is no group the component promises"
             yield checking.issue(part, TABLE, group, code="not-a-body", choices=bodies,
-                                 message=f"a material fills a body; `{group}` {what}")
+                                 message=f"a material fills a body, and `{group}` {what}")
         if (why := names.broken(assignment.material)) is not None:
             meant = names.mended(assignment.material)
             yield checking.issue(part, TABLE, group, "material", code="bad-name", label=assignment.material,
-                                 right=meant, message=f"`{assignment.material}` is no material's name: {why}"
-                                                      + (f"; it most likely means `{meant}`" if meant else ""))
+                                 right=meant, message=f"`{assignment.material}` is not a material's name: {why}"
+                                                      + (f"; did you mean `{meant}`?" if meant else ""))
             continue
         found = door.named(opened, kind, assignment.material)
         if found is None:
@@ -128,8 +135,8 @@ def _nowhere(checking: Checking, part: Part, group: str, name: str, kind: str) -
     choices = door.known(opened, kind)
     pool = sorted(choices, key=lambda c: c.startswith(names.GLOBAL) != explicit)   # where the name points first
     near = nearest(names.bare(name), pool, names.whole_or_last)
-    none = (f"; your projects root has no global library yet, {text.path(listed.library.place)}: the next project "
-            "new makes it, holding femkit's shipped materials" if missing else "")
+    none = (f"; your projects root has no global library yet, {text.path(listed.library.place)}: a new project "
+            "makes it" if missing else "")
     return checking.issue(part, TABLE, group, "material", code="no-such-material", label=name, right=near,
                           choices=choices if near is None else (), next=(door.seeding(),) if missing else (),
                           message=f"no material `{name}`" + (f" in {' or in '.join(looked)}" if looked else "") + none
@@ -145,7 +152,7 @@ def _datasets(checking: Checking, part: Part, group: str, assignment: Assignment
     for name, dataset in assignment.datasets.items():
         if name not in answered:
             of = [p for p, listed in checking.properties.items() if name in listed.equivalents and p in answered]
-            said = (f"`{name}` is a form of the {of[0]}, and a dataset is named by the property a formulation reads"
+            said = (f"`{name}` is a form of the {of[0]}: name the dataset under the {of[0]}"
                     if of else f"the material `{assignment.material}` holds no property `{name}`")
             yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-property", choices=sorted(answered),
                                  message=said)
@@ -156,8 +163,8 @@ def _datasets(checking: Checking, part: Part, group: str, assignment: Assignment
     for name, datasets in answered.items():
         if len(datasets) > 1 and name not in assignment.datasets:
             yield checking.issue(part, TABLE, group, DATASETS, name, code="dataset-unchosen", choices=sorted(datasets),
-                                 message=f"the {name} of `{assignment.material}` holds several datasets; name the "
-                                         "one used, as there is no default")
+                                 message=f"the {name} of `{assignment.material}` has several datasets: name the one "
+                                         "to use")
 
 
 REGISTERS = Registration(checks={COMPONENT: check})

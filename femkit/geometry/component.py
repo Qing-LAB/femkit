@@ -33,6 +33,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, Model, as_quantity, as_reference
 from femkit.definitions.meshers import Order
 from femkit.definitions.places import FRAMES, possible
+from femkit.geometry.recipe import CURVED_SECTION
 from femkit.materials import assign as assignments
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
@@ -50,6 +51,10 @@ Input = Literal[tuple(INPUTS)]
 AXISYMMETRIC = "axisymmetric"
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+COMPONENT_SECTION = "3-write-each-part.md#a-component--componentsname"
+
+
 class Symmetry(Model):
     """The axis a 2-D geometry is revolved about, for an axisymmetric physics (geometry.md § 3)."""
 
@@ -62,51 +67,53 @@ class Frame(Model):
     script's coordinates are zero; for an axisymmetric physics, the axis it is revolved about."""
 
     dimension: Literal[FRAMES] = Field(description="the geometry's dimension, drawn in the x-y plane when 2")
-    unit: str = as_quantity("the length unit of every number the script writes and of every length handed to it",
-                            "unit")
-    symmetry: Symmetry | None = Field(default=None, description="for a 2-D geometry a physics treats as axisymmetric: "
-                                                                "the axis it is revolved about")
+    unit: str = as_quantity("the length unit of the script's numbers, and of the lengths it is handed", "unit")
+    symmetry: Symmetry | None = Field(default=None, description="for an axisymmetric 2-D geometry, the axis it turns "
+                                                                "about")
 
 
 class Inputs(Model):
     """What the script reads beside its own numbers (geometry.md §§ 2, 3)."""
 
     definitions: dict[str, Input] = as_reference(
-        "the project's definitions the script reads, by name, each with what it must be — a length reaches the "
-        "script in the frame's unit, an angle in degrees, a number as itself", {"key": "definition"},
-        default_factory=dict)
-    files: dict[str, str] = as_reference("the files beside the script that it reads, each by its path from the "
-                                         "component's folder, with its SHA-256", {"key": "file"}, default_factory=dict)
+        "the definitions the script reads, by name: a length in the frame's unit, an angle in degrees",
+        {"key": "definition"},
+        extra={"manual": COMPONENT_SECTION}, default_factory=dict)
+    files: dict[str, str] = as_reference("the files the script reads, by path in the component's folder, each with "
+                                         "its SHA-256", {"key": "file"}, default_factory=dict,
+                                         extra={"manual": COMPONENT_SECTION})
 
 
 class DeclaredMesh(Model):
     """A mesh the script writes too (geometry.md § 3): its geometry order."""
 
     order: Order = Field(description="its geometry order, as a mesh recipe's — 2 for elements bent to follow a "
-                                     "curved surface")
+                                     "curved surface",
+                         json_schema_extra={"manual": CURVED_SECTION})
 
 
 class Outputs(Model):
     """What the script writes beside the geometry (geometry.md § 3)."""
 
-    mesh: DeclaredMesh | None = Field(default=None, description="a mesh it writes too, every promised group a named "
-                                      "group of it — for a mesh no recipe can state, from which every engine's plan "
-                                      "starts, taking it on unchanged")
+    mesh: DeclaredMesh | None = Field(default=None, description="a mesh the script writes too, naming every group, "
+                                      "for one no recipe can describe; engines use it unchanged",
+                                      json_schema_extra={"manual": COMPONENT_SECTION})
 
 
 class Component(PartFile):
     """`components/<name>/component.toml`: the contract of the geometry script beside it, and the
     material of each body group it promises (geometry.md § 3; materials.md § 5)."""
 
-    frame: Frame = Field(description="the space the script draws in: its dimension and its unit; its origin is where "
-                                     "the script's coordinates are zero, and every point another file gives is "
-                                     "measured from it", json_schema_extra={"doc": "geometry.md § 3"})
+    frame: Frame = Field(description="the space the script draws in: its dimension and unit; other files' points "
+                                     "are measured from its origin",
+                         json_schema_extra={"doc": "geometry.md § 3", "manual": COMPONENT_SECTION})
     inputs: Inputs = Field(default_factory=Inputs, description="what the script reads beside its own numbers")
     outputs: Outputs = Field(default_factory=Outputs, description="what the script writes beside the geometry: a "
-                             "mesh, only for a script that meshes too", json_schema_extra={"doc": "geometry.md § 3"})
-    groups: dict[str, int] = Field(description="the named groups the script promises, each with its dimension — the "
-                                               "frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for "
-                                               "a point; every other part names only these")
+                             "mesh, only for a script that meshes too",
+                             json_schema_extra={"doc": "geometry.md § 3", "manual": COMPONENT_SECTION})
+    groups: dict[str, int] = Field(description="the groups the script promises, each with its dimension: the "
+                                               "frame's for a body, one less for a face, 0 for a point",
+                                   json_schema_extra={"manual": COMPONENT_SECTION})
     assign: dict[str, assignments.Assignment] = assignments.table()
 
 
@@ -120,24 +127,24 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
     if frame.unit not in lengths:
         yield checking.issue(part, "frame", "unit", code="not-a-length-unit",
                              choices=sorted(lengths, key=lambda u: (checking.units.unit(u).value, u)),
-                             message=f"the frame's unit `{frame.unit}` is no unit of length, as `nm` or `m` is")
+                             message=f"the frame's unit `{frame.unit}` is not a length, such as `nm` or `m`")
     if frame.symmetry is not None and frame.dimension != 2:
         yield checking.issue(part, "frame", "symmetry", code="symmetry-not-2d",
-                             message=f"an axis of revolution turns a 2-D drawing into a solid; this frame is "
+                             message=f"only a 2-D frame has an axis of revolution; this frame is "
                                      f"{frame.dimension}-D")
     fitting = sorted({d for place in checking.places.values() for f, d in place.dimension.items()
                       if f == frame.dimension})
     for group, dimension in component.groups.items():
         if not possible(checking.places, frame.dimension, dimension):
             yield checking.issue(part, "groups", group, code="impossible-dimension", choices=fitting,
-                                 message=f"no place of a {frame.dimension}-D geometry has the dimension {dimension} "
-                                         f"the group `{group}` promises")
+                                 message=f"the group `{group}` has dimension {dimension}, which a "
+                                         f"{frame.dimension}-D geometry does not have")
     yield from _definitions(checking, part, component.inputs)
     held = checking.opened.held_by(part.address)
     for path, digest in component.inputs.files.items():
         if path in held and held[path].sha256 != digest:
             yield checking.issue(part, "inputs", "files", path, code="digest-differs", right=held[path].sha256,
-                                 message=f"the SHA-256 of {held[path].file} is not the one its contract declares")
+                                 message=f"{held[path].file} changed: its SHA-256 is not the one written here")
 
 
 def _definitions(checking: Checking, part: Part, inputs: Inputs) -> Iterator[Issue]:

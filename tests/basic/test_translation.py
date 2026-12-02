@@ -1,6 +1,5 @@
 """The translation, slice 1 (ADR 0027; workflow.md §§ 1, 2, 4; models.md § 9.1; geometry.md §§ 5, 6,
-8): a prep naming no engine refused; a recipe writing `mesher` told so; every parser held to the one
-API by its declared fixtures; femkit's renderer of a form and its check, a miss femkit's defect; the
+8): a prep naming no engine refused; every parser held to the one API by its declared fixtures; femkit's renderer of a form and its check, a miss femkit's defect; the
 solve's names check; the one check of a report; the generic check of declared outputs; a stage's
 identity by the one rule, its record's shape no part of it. On copies of the templates, and on the
 stage programs run as a job runs them."""
@@ -17,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from femkit.core import dirs
 from femkit.core.errors import UsageError
 from femkit.definitions import catalogue
 from femkit.engines import form, parsing
@@ -26,6 +26,7 @@ from femkit.workflow import identity
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- fixture
 
+SHIPPED = dirs.definitions()   # femkit's shipped definitions: no test here edits a copy of its own
 STAGES = Path(documents.__file__).parent
 
 
@@ -43,22 +44,12 @@ def test_a_prep_naming_no_engine_is_refused_with_each_engine_that_can_solve_the_
     assert not (laplace / "cases").exists()
 
 
-def test_a_recipe_writing_mesher_is_told_a_recipe_names_none(laplace):
-    """Fails if a recipe writing `mesher` loads, or its finding at `mesher` does not say a recipe
-    names no mesher and each engine meshes it its own way (geometry.md § 6: "A file that writes
-    `mesher` does not load: its finding, at `mesher`, says that a recipe names no mesher")."""
-    kit.rewrite(laplace / "mesh/uniform.toml", "schema = 2", 'schema = 2\nmesher = "gmsh"')
-    found = [i for i in kit.run("project.check", project="laplace_square").issues
-             if i.code == "unloadable" and i.key == "mesher"]
-    assert found and "names no mesher" in found[0].message and "its own way" in found[0].message
-
-
 # ------------------------------------------------------------------ every parser, by the one API
 
 def _parsers() -> list[tuple[str, object]]:
     """Each engine's parser, as its definition names it (models.md § 9.1)."""
     out = []
-    for d in catalogue.load_environments().values():
+    for d in catalogue.load_environments(SHIPPED).values():
         if d.parser is not None and d.engine is not None:
             out.append((d.engine, solving.parser(d)))
     return sorted(dict(out).items())
@@ -73,34 +64,39 @@ def _write_fixtures(given: str = "handed"):
 
 
 def _definition(engine: str):
-    return next(e for e in catalogue.load_environments().values() if e.engine == engine and e.parser is not None)
+    return next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
 
 
-def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine) -> form.Handed:
+def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine,
+            meaning: str = "per unit depth", step: str = "stationary", element: tuple[str, int] = ("lagrange", 1),
+            constants: dict[str, float] | None = None) -> form.Handed:
     """What a writer is handed for a case on the unit square — each group with the condition kind and
-    value ``kinds`` gives it, each body with its properties by their names in the property list —
-    beside the engine's declared defaults, the files its solve may write and its translation table,
-    as the framework hands them."""
+    value ``kinds`` gives it, each body with its properties by their names in the property list, the
+    square's meaning, its step's kind, its element and the formulation's constants — beside the
+    engine's declared defaults, the files its solve may write and its translation table, as the
+    framework hands them."""
     def v(handle, value, unit="1"):
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
     d = _definition(engine)
-    rows, props = solving.translation(d), solving.properties(d)
+    rows, props, kept = solving.translation(d), solving.properties(d), solving.constants(d)
     groups = [form.Group(b, "body", 2, v(f"group:{b}", b)) for b in bodies]
     groups += [form.Group(g, "outer_boundary", 1, v(f"group:{g}", g)) for g in kinds]
     conditions = tuple(form.Condition(g, kind, {} if value is None else {"value": v(
         f"condition:{g}:value", value, rows[kind]["value"].unit)}) for g, (kind, value) in kinds.items())
     return form.Handed(
-        formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
-        meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
+        formulation="electrostatics", unknown="potential", step=v("step", step), dimension=2,
+        meaning=v("meaning", meaning), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
         groups=tuple(sorted(groups, key=lambda g: g.name)),
         materials={b: {p: v(f"material:{b}:{p}", e, props[p].unit) for p, e in held.items()}
                    for b, held in bodies.items()},
-        conditions=conditions, sources=(), numerics={"element.family": v("numerics:element.family", "lagrange"),
-                                                     "element.degree": v("numerics:element.degree", 1),
+        conditions=conditions, sources=(), numerics={"element.family": v("numerics:element.family", element[0]),
+                                                     "element.degree": v("numerics:element.degree", element[1]),
                                                      "solver.kind": v("numerics:solver.kind", "direct")},
-        constants={"vacuum_permittivity": v("constant:vacuum_permittivity", EPS0)},
+        constants={name: v(f"constant:{name}", value, kept[name].unit if name in kept else "1")
+                   for name, value in (constants or {"vacuum_permittivity": EPS0}).items()},
         defaults=solving.defaults(d), statements={},
-        writes=solving.writes(d, "electrostatics", catalogue.load_artifacts()), translation=rows, properties=props)
+        writes=solving.writes(d, "electrostatics", catalogue.load_artifacts(SHIPPED)), translation=rows, properties=props,
+        constant_rows=kept, meanings=solving.meanings(d), steps=solving.steps(d), elements=solving.elements(d))
 
 
 EPS0 = 8.8541878188e-12
@@ -137,7 +133,7 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
     femkit's convention, and the engine's table translates it; materials.md § 8)."""
     p, d = dict(_parsers())[engine], _definition(engine)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["measured"]).read_text(encoding="utf-8"))
-    defines = {k: s.defines for k, s in catalogue.load_formulations()["electrostatics"].conditions.items()}
+    defines = {k: s.defines for k, s in catalogue.load_formulations(SHIPPED)["electrostatics"].conditions.items()}
     covered = {r["kind"] for r in held["runs"]} | {r["kind"] for r in held["faces"]} | set(held["natural"])
     assert set(d.inputs.conditions) <= covered, set(d.inputs.conditions) - covered
     measured = {p for bodies in (held["bodies"], held["layered_bodies"]) for props in bodies.values() for p in props}
@@ -165,6 +161,45 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
         assert defines[face["kind"]].quantity == "[n.D]"
         low, high = (held["layered_bodies"][b]["relative_permittivity"]["value"] for b in ("low", "high"))
         assert face["potential"] == pytest.approx((0.5 / low) / (0.5 / low + 0.5 / high), rel=1e-12)  # in series
+    assert held["constants"]["vacuum_permittivity"]["value"] == EPS0      # the eps0 the charge runs were handed
+    square = {"left": ("potential", 0.0), "right": ("potential", 1.0), "bottom": ("insulating", None),
+              "top": ("insulating", None)}
+    measured_elements = {(f, int(k)): line for f, degrees in held["elements"].items() for k, line in degrees.items()}
+    rows = [*({"meaning": m} for m in d.inputs.meanings), *({"step": s} for s in d.inputs.steps),
+            *({"element": (f, k)} for f, degrees in d.inputs.elements.items() for k in degrees),
+            *({"constants": {name: held["constants"].get(name, {}).get("value")}} for name in d.inputs.constants)]
+    for row in rows:              # each row of the rest of its vocabulary a run measured, by the line it held
+        (key, value), = row.items()
+        line = {"meaning": lambda: held["meanings"].get(value), "step": lambda: held["steps"].get(value),
+                "element": lambda: measured_elements.get(value),
+                "constants": lambda: held["constants"].get(next(iter(value)), {}).get("line")}[key]()
+        if line is None:          # declared not measured: nothing to hold it to, and nothing refused for it
+            continue
+        h = _square(square, _bodies(held["bodies"]), engine, **row)
+        f = p.write(h)
+        solving.check(h, f, solving.render(f, h), d)
+        assert line in {e.line for file in f.files.values() for m in file.members if isinstance(m, form.Section)
+                        for e in m.entries}, row
+
+
+@pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
+def test_a_word_or_a_constant_its_engines_table_has_no_row_for_is_named_not_raised(engine):
+    """Fails if a parser's write, handed a meaning, a step kind, an element's family or degree, or a
+    constant its engine's definition has no row for at all, raises or drops it rather than naming it
+    by its handle in its form's `refused` (models.md § 6.1: "a word its table has no row for at all
+    is named in its form's `refused`"; § 9.1)."""
+    p = dict(_parsers())[engine]
+    square, body = {"left": ("potential", 0.0), "right": ("potential", 1.0)}, {"square": {"relative_permittivity": 1.0}}
+
+    def refused(h: form.Handed) -> set[str]:
+        return {handle for handle, _ in p.write(h).refused}
+
+    assert "meaning" in refused(_square(square, body, engine, meaning="no such meaning"))
+    assert "step" in refused(_square(square, body, engine, step="no such step"))
+    assert "numerics:element.family" in refused(_square(square, body, engine, element=("no such family", 1)))
+    assert "numerics:element.degree" in refused(_square(square, body, engine, element=("lagrange", 99)))
+    assert "constant:no_such" in refused(_square(square, body, engine, constants={"vacuum_permittivity": EPS0,
+                                                                                 "no_such": 1.0}))
 
 
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
@@ -177,11 +212,12 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     `Surface Charge Density = s` holding n . D = -s (models.md § 9.1: "for `write`, a handed case
     and the entries its form must hold"; § 6.1)."""
     p = dict(_parsers())[engine]
-    d = next(e for e in catalogue.load_environments().values() if e.engine == engine and e.parser is not None)
+    d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
     h = dataclasses.replace(form.handed_of(held), defaults=solving.defaults(d), translation=solving.translation(d),
-                            properties=solving.properties(d),
-                            writes=solving.writes(d, held["formulation"], catalogue.load_artifacts()))
+                            properties=solving.properties(d), constant_rows=solving.constants(d),
+                            meanings=solving.meanings(d), steps=solving.steps(d), elements=solving.elements(d),
+                            writes=solving.writes(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
@@ -215,12 +251,36 @@ def test_every_parser_declares_fixtures_of_each_of_its_functions():
         assert {f.function for f in p.FIXTURES} >= {"write", "status", "read"}, engine
 
 
+# ------------------------------------------------------------------ the engines whose plan makes a study's mesh
+
+@pytest.mark.parametrize("change", ["empty route", "a converter of the mesher's name"])
+def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(laplace, definitions, change):
+    """Fails if an engine whose route for the study's mesh makes no mesh at its order is among the
+    engines that can solve it: a route with no block, which makes none until its plan declares the
+    orders its solve meshes at; or a mesh block whose mesher makes order 1 alone, found instead
+    among the converters by a converter of the same name that makes order 2 (definitions.md § 4.8:
+    "each block's filler found among the declarations of its kind's filler type … never by its name
+    alone … an empty route makes no geometry order")."""
+    elmer = definitions / "environments" / "elmer.toml"
+    if change == "empty route":
+        kit.rewrite(elmer, 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]',
+                    "blocks = []")
+        kit.rewrite(elmer, '[plan.solve]\nkind = "solve"', '[plan.solve]\nkind = "solve"\nmerges = ["mesh"]')
+    else:
+        kit.rewrite(definitions / "meshers" / "gmsh.toml", "orders = [1, 2]", "orders = [1]")
+        (definitions / "converters" / "gmsh.toml").write_text(
+            (definitions / "converters" / "elmergrid.toml").read_text(encoding="utf-8"), encoding="utf-8")
+        kit.rewrite(laplace / "mesh/uniform.toml", "order = 1", "order = 2")
+    (row,) = kit.run("study.list", project="laplace_square").studies
+    assert row.engines == []
+
+
 # ------------------------------------------------------------------ femkit's renderer and its check
 
 def _handed() -> form.Handed:
     def v(handle, value):
         return form.Value(handle=handle, value=value, unit="1", origin=f"the test's {handle}")
-    elmer = catalogue.load_environments()["elmer"]
+    elmer = catalogue.load_environments(SHIPPED)["elmer"]
     return form.Handed(
         formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
         meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
@@ -233,12 +293,14 @@ def _handed() -> form.Handed:
                               "solver.kind": v("numerics:solver.kind", "direct")},
         constants={"vacuum_permittivity": v("constant:vacuum_permittivity", 8.8541878188e-12)},
         defaults={name: v(f"default:{name}", d.value) for name, d in elmer.inputs.defaults.items()},
-        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.load_artifacts()),
-        translation=solving.translation(elmer), properties=solving.properties(elmer))
+        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.load_artifacts(SHIPPED)),
+        translation=solving.translation(elmer), properties=solving.properties(elmer),
+        constant_rows=solving.constants(elmer), meanings=solving.meanings(elmer), steps=solving.steps(elmer),
+        elements=solving.elements(elmer))
 
 
 def _elmer():
-    d = catalogue.load_environments()["elmer"]
+    d = catalogue.load_environments(SHIPPED)["elmer"]
     return d, solving.parser(d)
 
 
@@ -294,6 +356,19 @@ def test_a_writer_leaving_a_value_unspelled_or_stating_an_output_file_is_femkits
         *f.files["case.sif"].members[1:]))})
     with pytest.raises(solving.Defect, match="Output File"):
         solving.check(h, stated, solving.render(stated, h), d)
+
+
+def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits_defect():
+    """Fails if the check passes a form whose `writes` leaves out an artifact type the engine's
+    definition declares a solve of its formulation writes: the graph wires a solve's outputs from
+    that declaration, with no input written, so a form saying less would hand the solve's check a
+    file it never wrote (models.md § 9.1: "the files the form says the solve writes to those it
+    declares a solve of the formulation writes, each of them and none other"; workflow.md § 2.1)."""
+    d, p = _elmer()
+    h = _handed()
+    silent = dataclasses.replace(p.write(h), writes=())
+    with pytest.raises(solving.Defect, match="solve/elmer-vtu"):
+        solving.check(h, silent, solving.render(silent, h), d)
 
 
 # ------------------------------------------------------------------ the stage programs, as a job runs them

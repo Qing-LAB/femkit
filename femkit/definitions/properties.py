@@ -31,10 +31,11 @@ class Property(Model):
                                   "each by its name in femkit's list of variables",
                                   json_schema_extra={"doc": "materials.md § 2"})
     equivalents: list[str] = Field(default_factory=list, description="the properties of this list convertible to "
-                                   "it, each by its name; the science documents state each conversion and its sign")
+                                                                     "it, by name; the science documents state "
+                                                                     "each conversion")
     names: dict[str, str] = Field(default_factory=dict, description="its name in each source that has one, by the "
-                                  "source's ID; an engine's keyword for it is a row of that engine's translation "
-                                  "table", json_schema_extra={"doc": "materials.md § 8"})
+                                                                    "source's ID; an engine's keyword is in that "
+                                                                    "engine's table", json_schema_extra={"doc": "materials.md § 8"})
 
     @model_validator(mode="after")
     def _unit(self, info: ValidationInfo) -> "Property":
@@ -50,7 +51,10 @@ class Property(Model):
                       if variables is not None else f"{v!r} is no variable's name")
                      for i, v in enumerate(self.depends_on)
                      if not NAME.fullmatch(v) or variables is not None and v not in variables]
-        problems += [(("names", k), f"{k!r} is no source's ID") for k in self.names if not NAME.fullmatch(k)]
+        sources = (info.context or {}).get("sources")      # each importer's, where the list loads (materials.md § 7)
+        problems += [(("names", k), f"{k!r} is none of the sources: {', '.join(sorted(sources)) or 'none'}"
+                      if sources is not None else f"{k!r} is no source's ID")
+                     for k in self.names if not NAME.fullmatch(k) or sources is not None and k not in sources]
         refuse("Property", problems)
         return self
 

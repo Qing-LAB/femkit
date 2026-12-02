@@ -1,4 +1,5 @@
-/* Progress: each step with its mark in the colour its word is bound to, and the running step's last lines. */
+/* Progress: each step with its mark in the colour its word is bound to, under its heading (`Steps`),
+   and the running step's last lines. */
 .progress { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: var(--size-hairline) solid var(--color-line); border-radius: var(--size-radius); background: var(--color-surface); }
 .progress__head { display: flex; align-items: center; gap: var(--space-2); }
 .progress__what { flex: 1; font-family: var(--type-mono); font-size: var(--type-size-xs); color: var(--color-text-muted); overflow-wrap: anywhere; }

@@ -11,7 +11,10 @@ import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
 import type { Graph as GraphPart, GraphNode, GraphPort, Wire } from "../generated/schemas";
-import { carried, iconOf, said, sentence, useControl, useDeclared } from "../kernel/declared";
+import {
+  carried, iconOf, kindOf, kindOfType, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
+} from "../kernel/declared";
+import { useCommand } from "../kernel/keys";
 import { measure } from "../kernel/tokens";
 import { Badge } from "./Badge";
 import { attach, type Ends, type Placed } from "./attach";
@@ -28,9 +31,10 @@ import "./Graph.css";
 // fixed at its top-left while it pans and zooms, shows it — its name, its note, its facts, and how
 // many cards each section holds — a fit leaving its room, folded to its name. Every wire runs as the
 // data says, from what is named to what names it — a study into the observables part that reads it.
-// A card takes its group's colour, shape and icon, a part's section's or a stage's kind's, its state
-// in its badge, and the person's note under its name, one line, whole on hover; a box the graph gives
-// — a case, the stages cases share, a grouping folder — is a tag on the cards it holds. The person may
+// A card takes its section's colour and shape — a part's own, a stage's the one its kind is made from —
+// and its kind's icon, its state in its badge, and the person's note under its name, one line, whole
+// on hover; a box the graph gives — a case, the stages cases share, a grouping folder — is a tag on
+// the cards it holds. The person may
 // put down copies of a card — the same node, its file one, kept in the page alone — and each wire
 // attaches to one card at each end (`attach`): a card carries more than one of its node's wires only
 // when its node has fewer cards than wires ("multiple connection is only needed when we have a short of
@@ -202,8 +206,7 @@ interface Row {
 interface CardData extends Record<string, unknown> {
   node: GraphNode;
   small: boolean;              // an object drawn on its own: its name, its value, its one slot
-  shape?: string;              // its group's shape: a part's section's, a stage's kind's
-  icon?: string;               // its group's icon
+  look: Look;                  // its section's colour and shape, and its kind's icon
   copy: boolean;               // a copy the person put on the canvas, not the first card of its node
   copies: string;              // what each of its node's cards says when there are several; else nothing
   chips: string[];             // what its ports name that is no node — a recipe's mesher — as a stage's engine is
@@ -234,14 +237,11 @@ export function Count({ count, severity }: { count: number; severity?: string })
   return <span className="graph__count" data-severity={severity}>{count}</span>;
 }
 
-/** A group's look in little — its shape, its colour and its icon — as the legend and the list beside
- *  the canvas show it: a section's, or a stage kind's. */
-export function Swatch({ section, stage }: { section?: string | null; stage?: string }) {
-  const { page } = useDeclared();
-  const look = section ? page.sections[section] : stage ? page.stages[stage] : undefined;
+/** A look in little — its section's shape and colour, and an icon — as the legend, the banner's counts
+ *  and the list beside the canvas show it: a node's, or a section's own. */
+export function Swatch({ look }: { look: Look }) {
   return (
-    <span className="graph__swatch" data-shape={look?.shape} data-section={section ?? undefined}
-          data-stage={section ? undefined : stage}><Icon name={look?.icon} size="xs" /></span>
+    <span className="graph__swatch" data-shape={look.shape} data-section={look.section}><Icon name={look.icon} size="xs" /></span>
   );
 }
 
@@ -266,9 +266,9 @@ function SlotDots({ slots, at }: { slots: Slot[]; at: (slot: Slot) => Position }
 /** The person's note on a node (web.md § 2.2): one line after the declaration's pencil, cut short where
  *  it outruns its card, the whole on hover. */
 function NoteLine({ note }: { note: string }) {
-  const mark = useControl("note");
+  const mark = useControl("note"), labelled = useDeclared().page.says.labelled;
   return (
-    <p className="graph__note" title={note} aria-label={`${mark.label}: ${note}`}>
+    <p className="graph__note" title={note} aria-label={said(labelled, { label: mark.label, value: note })}>
       <Icon name={mark.icon} size="xs" /><span className="graph__note-text">{note}</span>
     </p>
   );
@@ -284,12 +284,11 @@ function ListedBanner({ s, folded, fold, at }: { s: Scene; folded: boolean; fold
   const toggle = useControl(folded ? "banner-open" : "banner-fold");
   const counted = Object.keys(page.sections).map((name) => ({ name, count: s.cards.filter((c) => c.section === name).length }))
     .filter((x) => x.count > 0);
-  const group = n.section ? page.sections[n.section] : undefined;
   return (
     <section ref={at} className={`graph__banner ${folded ? "graph__banner--folded" : ""}`} aria-label={n.label}
              data-section={n.section ?? undefined}>
       <header className="graph__banner-head">
-        <span className="graph__icon"><Icon name={group?.icon ?? iconOf(page, n)} size="sm" /></span>
+        <span className="graph__icon"><Icon name={iconOf(page, n)} size="sm" /></span>
         <h3 className="graph__banner-name">{n.label}</h3>
         <Button bare small icon={toggle.icon} aria-label={toggle.label} title={toggle.help} aria-expanded={!folded}
                 onClick={fold} />
@@ -301,7 +300,7 @@ function ListedBanner({ s, folded, fold, at }: { s: Scene; folded: boolean; fold
           <ul className="graph__banner-counts">
             {counted.map((x) => (
               <li key={x.name} className="graph__banner-count" title={x.name}>
-                <Swatch section={x.name} /><span className="graph__banner-number">{x.count}</span>{x.name}
+                <Swatch look={sectionLook(page, x.name)} /><span className="graph__banner-number">{x.count}</span>{x.name}
               </li>
             ))}
           </ul>
@@ -329,9 +328,11 @@ function CardRow({ row, at, select }: { row: Row; at: (slot: Slot) => Position; 
 }
 
 function Card({ id, data }: NodeProps<Node<CardData>>) {
-  const { node, small, shape, icon, copy, copies, chips, count, severity, tags, ends, rows, folded, selected, marked, tone,
+  const { node, small, look, copy, copies, chips, count, severity, tags, ends, rows, folded, selected, marked, tone,
           fold, duplicate, remove, select, focus } = data;
+  const { page } = useDeclared();
   const words = useControl(folded ? "open" : "fold"), twin = useControl("duplicate"), drop = useControl("remove-copy");
+  const named = (control: { label: string }) => said(page.says.labelled, { label: control.label, value: node.label });
   // Each slot on the edge it faces; when one turns, React Flow measures the card's slots again, so its
   // wires reach them where they now stand.
   const facing = useContext(Facing), update = useUpdateNodeInternals();
@@ -345,24 +346,23 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
                    tone && `graph__card--${tone}`].filter(Boolean).join(" ");
   const press = (act: (id: string) => void) => (e: MouseEvent) => { e.stopPropagation(); act(id); };
   return (
-    <div className={classes} data-section={node.section ?? undefined} data-stage={node.section ? undefined : node.kind}
-         data-shape={shape}
+    <div className={classes} data-section={look.section} data-shape={look.shape}
          data-shows={node.shows ?? undefined} role="button" tabIndex={0} aria-pressed={selected} aria-expanded={!folded}
          onKeyDown={key} onBlur={() => focus(undefined)}
          onFocus={(e) => { if (e.target === e.currentTarget && e.currentTarget.matches(":focus-visible")) focus(node.address); }}>
       <header className="graph__title">
         <SlotDots slots={ends} at={at} />
         <div className="graph__name-line">
-          <span className="graph__icon"><Icon name={icon} size="sm" /></span>
+          <span className="graph__icon"><Icon name={look.icon} size="sm" /></span>
           <span className="graph__name" title={node.label}>{node.label}</span>
           {count > 0 && <Count count={count} severity={severity} />}
           <span className="graph__controls nodrag">
-            <Button bare small icon={twin.icon} aria-label={`${twin.label}: ${node.label}`} title={twin.help}
+            <Button bare small icon={twin.icon} aria-label={named(twin)} title={twin.help}
                     onClick={press(duplicate)} />
-            {copy && <Button bare small icon={drop.icon} aria-label={`${drop.label}: ${node.label}`} title={drop.help}
+            {copy && <Button bare small icon={drop.icon} aria-label={named(drop)} title={drop.help}
                              onClick={press(remove)} />}
             {rows.length > 0 && (
-              <Button bare small icon={words.icon} aria-label={`${words.label} ${node.label}`} title={words.help}
+              <Button bare small icon={words.icon} aria-label={named(words)} title={words.help}
                       onClick={(e) => { e.stopPropagation(); fold(node.address); }} />
             )}
           </span>
@@ -375,7 +375,7 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
           </div>
         ) : (
           <div className="graph__kind-line">
-            <span className="graph__kind">{node.type ? `${node.kind} · ${node.type}` : node.kind}</span>
+            <span className="graph__kind">{kindOf(page, node)}</span>
             {node.state && <Badge toned={!!node.shows}>{node.state}</Badge>}
             {node.engine && <span className="graph__chip">{node.engine}</span>}
             {chips.map((c) => <span key={c} className="graph__chip">{c}</span>)}
@@ -408,10 +408,10 @@ interface Left {
 const COPY = "~";               // a copy's card: its node's address, then its number
 const left = new Map<string, Left>();
 
-/** Each text a model holds — a list said as its items — for a sentence's placeholders. */
-function texts(model: object): Record<string, string | undefined> {
+/** Each text a model holds — a list said as its items, ``and`` between two — for a sentence's placeholders. */
+function texts(model: object, and: string): Record<string, string | undefined> {
   return Object.fromEntries(Object.entries(model).map(([k, v]) => [k,
-    typeof v === "string" ? v : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(", ") : undefined]));
+    typeof v === "string" ? v : Array.isArray(v) && v.length && v.every((x) => typeof x === "string") ? v.join(and) : undefined]));
 }
 
 function Canvas({ graph, selected, marked, select, place, sought }: { graph: GraphPart } & Selecting) {
@@ -559,18 +559,19 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
   const label = (address: string) => s.byAddress.get(address)?.label ?? address;
   const spoken = (p: GraphPort) => {
     const names = [...new Set(p.names.map(label))];
-    return sentence(page.sentences.port, { ...texts(p), names: texts({ names }).names }) ?? p.name;
+    const and = page.says.and;
+    return sentence(page.sentences.port, { ...texts(p, and), names: texts({ names }, and).names }) ?? p.name;
   };
   // A wire in words: the first of the declaration's sentences it fills — its source the node named or
   // giving, its target the part that names, or the node that takes.
   const say = (l: Line) => sentence(page.sentences.wire, {
-    ...texts(l.wire), source: label(l.wire.source), target: label(s.cardOf(l.wire.target) ?? l.wire.target),
+    ...texts(l.wire, page.says.and), source: label(l.wire.source), target: label(s.cardOf(l.wire.target) ?? l.wire.target),
   });
 
   // A port whose names are no node of the graph: none of its types — each by its kind, before any place —
   // is a kind of node the declaration knows, nor anything a wire carries; no wire ever reaches it.
   const nodeless = (p: GraphPort) => p.accepts.length > 0 && p.accepts.every((type) =>
-    !Object.values(page.kinds).some((kinds) => type.split(":")[0] in kinds) && carried(page, type) === undefined);
+    !Object.values(page.kinds).some((kinds) => kindOfType(type) in kinds) && carried(page, type) === undefined);
 
   const card = (n: GraphNode, id = n.address): Node<CardData> => {
     const mine = used.get(n.address) ?? new Map<string, string | undefined>();
@@ -583,7 +584,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     // its own side.
     const portSlots = (p: GraphPort, id: (side: Side) => string): Slot[] =>
       [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
-    const typed = (p: GraphPort) => `${p.name}: ${p.accepts.join(" | ")}`;
+    const typed = (p: GraphPort) => said(page.says.labelled, { label: p.name, value: p.accepts.join(page.says.either) });
     const rows: Row[] = n.ports.filter((p) => !nodeless(p)).map((p) => {
       const slots = portSlots(p, (side) => `${side}:${p.name}`);
       return { key: `${p.side}:${p.name}`, slots, words: spoken(p), title: typed(p), count: 0, selected: false, marked: false,
@@ -607,12 +608,12 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     const closed = folded.has(n.address);
     const titled = [n, ...(closed ? s.objects.get(n.address) ?? [] : unslotted)].flatMap((x) => x.issues);
     const tag = (address: string) => graph.boxes.findIndex((b) => b.address === address) % page.tags.length;
-    const group = n.section ? page.sections[n.section] : page.stages[n.kind], many = instances(n.address).length;
+    const many = instances(n.address).length;
     return {
       id, type: "card", position: held.current.get(id) ?? { x: 0, y: 0 }, selectable: false, draggable: true,
       zIndex: raised.current.get(id),
       data: {
-        node: n, small: n.family === "object", shape: group?.shape, icon: group?.icon ?? iconOf(page, n), copy: id !== n.address,
+        node: n, small: n.family === "object", look: lookOf(page, n), copy: id !== n.address,
         copies: many > 1 ? said(page.says.copies, { count: many }) : "",
         chips: [...new Set([n, ...(s.objects.get(n.address) ?? [])].flatMap((x) => x.ports).filter(nodeless).flatMap((p) => p.names))],
         duplicate, remove, count: titled.length, severity: worst(titled),
@@ -776,10 +777,24 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     tip.current.dataset.before = String(x > box.width / 2);
   };
 
-  // The legend: each group the cards are told apart by — the sections, or the stage kinds — with its
-  // shape, colour and icon; each kind the wires carry; and what a dashed wire means.
-  const groups = [...new Set(s.cards.map((c) => c.section ?? c.kind))];
-  const kinds = [...new Set(drawn.map((l) => l.carries).filter((k): k is string => !!k))];
+  // The legend, in the declaration's words: each group the cards are told apart by — a part's section,
+  // its shape, colour and own icon; a stage's kind, its section's look and its kind's icon — what the
+  // wires carry, each by its colour, and what a dashed wire means.
+  const groups = new Map<string, { look: Look; says: string }>();
+  for (const c of s.cards) {
+    const key = c.family === "stage" ? `${c.family} ${c.kind}` : `${c.section}`;
+    if (!groups.has(key)) groups.set(key, c.family === "stage" ? { look: lookOf(page, c), says: page.stages[c.kind]?.says ?? c.kind }
+                                                              : { look: sectionLook(page, c.section ?? ""), says: c.section ?? "" });
+  }
+  const kinds = new Map<string, { carries: string; says: string }>();
+  for (const k of new Set(drawn.map((l) => l.carries).filter((k): k is string => !!k))) {
+    const says = page.wires[k].says;
+    if (![...kinds.values()].some((e) => e.says === says && page.wires[e.carries].colour === page.wires[k].colour)) {
+      kinds.set(k, { carries: k, says });
+    }
+  }
+  useCommand("cancel", () => setLegend(false), legend);
+  useCommand("cancel", () => setMenu(undefined), !!menu);
 
   return (
     <div className={`graph graph--${laid}`}>
@@ -822,19 +837,18 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
         </Facing.Provider>
         {s.listed && <ListedBanner s={s} folded={bannered} fold={() => setBannered((f) => !f)} at={banner} />}
         {legend && (
-          <div className="graph__legend" role="dialog" aria-label={controls.legend.label}
-               onKeyDown={(e) => { if (e.key === "Escape") setLegend(false); }}>
+          <div className="graph__legend" role="dialog" aria-label={controls.legend.label}>
             <span className="graph__legend-group">
-              {groups.map((g) => (
-                <span key={g} className="graph__legend-entry">
-                  {s.cards.some((c) => c.section === g) ? <Swatch section={g} /> : <Swatch stage={g} />}{g}
-                </span>
+              {[...groups].map(([key, g]) => (
+                <span key={key} className="graph__legend-entry"><Swatch look={g.look} />{g.says}</span>
               ))}
             </span>
             {drawn.length > 0 && (
               <span className="graph__legend-group">
-                {kinds.map((k) => (
-                  <span key={k} className="graph__legend-entry"><span className="graph__legend-line" data-wire={k} />{k}</span>
+                {[...kinds.values()].map((k) => (
+                  <span key={k.carries} className="graph__legend-entry">
+                    <span className="graph__legend-line" data-wire={k.carries} />{k.says}
+                  </span>
                 ))}
                 <span className="graph__legend-entry">
                   <span className="graph__legend-line graph__legend-line--waiting" />{page.says["wire-unchecked"]}
@@ -847,7 +861,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
           {pickedLines.map((l) => <p key={l.key} className="graph__tip-line">{say(l)}</p>)}
         </div>
         {menu && (
-          <div className="graph__menu" role="menu" onKeyDown={(e) => { if (e.key === "Escape") setMenu(undefined); }}
+          <div className="graph__menu" role="menu"
                ref={(el) => { el?.style.setProperty("--graph-menu-x", `${menu.x}px`); el?.style.setProperty("--graph-menu-y", `${menu.y}px`); }}>
             <Button small bare icon={controls.twin.icon} title={controls.twin.help} role="menuitem" autoFocus
                     onClick={() => duplicate(menu.id, menu.at)}>{controls.twin.label}</Button>

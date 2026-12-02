@@ -1,3 +1,6 @@
+# conda.
+# Each key the install script reads stays on its one line, `key = value`, as its model marks it: the
+# script reads them without a TOML parser (envs.md § 7).
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
 root = { argv = ["{exe}", "info", "--json"], key = "root_prefix" }
@@ -19,8 +22,12 @@ run = ["{exe}", "run", "--no-capture-output", "-n", "{name}"]
 # (`conda shell.bash hook`, conda's way: its `cli/main_init.py` and `activate.py`), or the activate
 # script, found on PATH; `active` is the variable either sets to the prefix it entered, which a run
 # script verifies (jobs.md § 4); `executable`, the one it sets to conda itself, by which femkit finds
-# it in a shell where conda is initialised (envs.md § 7.1).
-activate = { hook = ["{exe}", "shell.bash", "hook"], with_hook = ["conda", "activate", "{name}"], without_hook = ["source", "activate", "{name}"], script = "activate", active = "CONDA_PREFIX", executable = "CONDA_EXE" }
+# it in a shell where conda is initialised (envs.md § 7.1); `hooks`, the folder in a prefix whose
+# `*.sh` scripts conda's activation sources on entering it — and so its `run`, which activates the
+# environment before the command (conda 26.7.1's `activate.py`, `_get_activate_scripts`, and
+# `utils.py`'s wrapper of `run`; read, not run) — where femkit writes an opt-in step's hook, naming
+# the prefix by `$CONDA_PREFIX` (definitions.md § 4.1).
+activate = { hook = ["{exe}", "shell.bash", "hook"], with_hook = ["conda", "activate", "{name}"], without_hook = ["source", "activate", "{name}"], script = "activate", active = "CONDA_PREFIX", executable = "CONDA_EXE", hooks = "etc/conda/activate.d" }
 # Every environment conda makes holds conda-meta/: a prefix without it is no environment (envs.md § 3.1).
 environment = "conda-meta"
 # What goes into an environment is the recipe's alone (envs.md § 4.4: conda manages, the recipe

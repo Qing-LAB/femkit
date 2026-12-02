@@ -9,11 +9,12 @@ import { useCallback, useRef, useState } from "react";
 import type {
   Action, ActionMachine, ActionState, DefectAnswer, Fill, OperationInfo, PlanAnswer, RefusalAnswer, Shown,
 } from "../generated/schemas";
-import { Outcome, server } from "./client";
+import { fileOf, Outcome, server, take } from "./client";
 import { useDeclared } from "./declared";
 import { changed } from "./document";
-import { started } from "./runs";
-import { json, Value, write } from "./toml";
+import { type Run, started } from "./runs";
+import { json, Value } from "./toml";
+import { uploaded } from "./uploads";
 
 export type Effect = NonNullable<Action["effect"]>;
 export type Given = Record<string, Value>;
@@ -49,12 +50,11 @@ export function isAction(v: unknown): v is Action {
   return typeof v === "object" && v !== null && "label" in v && "command" in v && "fills" in v;
 }
 
-/** The request once its fills are given: each field's whole value — written as its TOML text where
- *  the request takes it so. */
+/** The request once its fills are given: each field's whole value, as JSON. */
 function requestOf(act: Act, given: Given): Record<string, unknown> {
   const request: Record<string, unknown> = { ...act.request };
   for (const f of act.fills) {
-    if (given[f.field] !== undefined) request[f.field] = f.toml ? write(given[f.field]) : json(given[f.field]);
+    if (given[f.field] !== undefined) request[f.field] = json(given[f.field]);
   }
   return request;
 }
@@ -64,7 +64,7 @@ export interface Phase {
   state: ActionState;
   fills: Fill[];                       // the values asked now: the action's, or its plan's questions
   answer?: PlanAnswer;
-  runs: string[];
+  runs: Run[];                         // each run started, with the steps it runs
   result?: Shown;
   ok?: boolean;
   refusal?: RefusalAnswer;
@@ -74,7 +74,7 @@ export interface Phase {
 
 /** The machine for one place in a view: start an act, give its values, apply or discard its plan. */
 export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
-  const machine = useDeclared().page.action;
+  const { action: machine, download } = useDeclared().page;
   const states = new Map(machine.states.map((s) => [s.key, s]));
   const [phase, setPhase] = useState<Phase>({ state: states.get(machine.start)!, fills: [], runs: [] });
   const at = useRef(phase);
@@ -106,19 +106,23 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
 
   const apply = useCallback(async (answer: PlanAnswer) => {
     const a = act.current!;
-    for await (const line of server.apply(a.operation.words, request.current, answer.digest)) {
-      if (line.kind === "started") {
-        const runs = [...at.current.runs, line.started.operation];
-        send("started", { runs });
-        started({ address: line.started.operation, label: a.label, steps: answer.plan.steps });
+    // An upload's file streamed as the body; a file the outcome names taken as the browser's download.
+    const body = uploaded(a.operation, request.current);
+    for await (const line of server.apply(a.operation.words, request.current, answer.digest, body)) {
+      if (line.kind === "started") {   // its steps as its own run names them (web.md § 1)
+        const run: Run = { address: line.started.operation, label: a.label, steps: line.started.steps };
+        send("started", { runs: [...at.current.runs, run] });
+        started(run);
       } else if (line.kind === "ended") {
         ended(line.ended.outcome, line.ended.ok);
+        const file = line.ended.ok ? fileOf(line.ended.outcome, download) : null;
+        if (file) take(file.address, file.name);
         changed();
       } else {
         settle(line, () => undefined);
       }
     }
-  }, [send, settle, ended]);
+  }, [send, settle, ended, download]);
 
   /** On with the values ``given``: the operation run, or planned — its plan shown, its questions asked,
    *  or, with nothing to do, applied at once. */

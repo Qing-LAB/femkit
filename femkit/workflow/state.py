@@ -93,7 +93,7 @@ BINDING = states.Binding("stage", {
 }, values={"project": lambda f: f.project, "study": lambda f: f.study, "target": lambda f: f.target,
            "engine": lambda f: f.engine},
    choices={"engine": lambda f: f.engines}, reads=frozenset({"in_launch", "unreadable"}), tasks=frozenset({WRITE, PREPARE, RESTATE, PLACE}), drawn=True,
-   hands=lambda f: f.calculation, subjects={SOURCE: lambda f: f.waits_on[0].facts if f.waits_on else None})
+   past=folders.BINDING, hands=lambda f: f.calculation, subjects={SOURCE: lambda f: f.waits_on[0].facts if f.waits_on else None})
 
 
 def machine(ctx: Context) -> states.Machine:

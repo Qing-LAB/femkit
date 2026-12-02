@@ -21,21 +21,16 @@ class Issue(Model):
     severity: Literal["error", "warning", "info"] = Field(description="how much it matters")
     code: str = matching(CODE, description="which finding it is: what tests and programs match on, kebab-case")
     subject: str = Field(description="what it is about: an environment, a key, a file, an address")
-    label: str | None = Field(default=None, description="what a person calls the subject, where its address is "
-                                                        "not that")
-    message: str = Field(description="one whole sentence for a person")
-    file: str | None = Field(default=None, description="the file it is about, as the person opens it in their "
-                                                       "editor: a project's, by its path from the project's folder")
+    label: str | None = Field(default=None, description="what it is called, where that is not its address")
+    message: str = Field(description="what is wrong, in one sentence")
+    file: str | None = Field(default=None, description="the file it is about; a project's by its path from the "
+                                                       "project's folder")
     key: str | None = Field(default=None, description="the key in that file, its dotted path: `conditions.left.kind`")
-    line: int | None = Field(default=None, ge=1, description="the line of that file, from 1, where its key stands: "
-                                                             "every finding at a key, a TOML file's as a Python "
-                                                             "file's, read from the file's own text")
-    right: str | None = Field(default=None, description="the one value that would be right, as the file would "
-                                                        "write it (TOML text)")
+    line: int | None = Field(default=None, ge=1, description="the line of that file where its key stands, from 1")
+    right: str | None = Field(default=None, description="the value that would be right, as the file writes it")
     choices: tuple[str, ...] = Field(default=(), description="the values that would be right, when more than one "
-                                                             "would do, each as the file would write it (TOML text)")
-    next: tuple[Action, ...] = Field(default=(), description="what would resolve it: operations that exist, never "
-                                                             "an edit of a file the person wrote")
+                                                             "would, each as the file writes it")
+    next: tuple[Action, ...] = Field(default=(), description="the commands that would resolve it")
 
     @model_validator(mode="after")
     def _right_or_choices(self) -> "Issue":

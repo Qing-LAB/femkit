@@ -343,7 +343,7 @@ class Units:
         for any other: one that does not read, or a number in it but a power's and the `1` of a
         plain number or of `1/s`, or a sum — the one reading of a unit (core.md § 11)."""
         if not isinstance(text, str):
-            raise UnitError(f"{_written(text)} is no unit: a unit is a text, in quotes")
+            raise UnitError(f"{_written(text)} is not a unit: write a unit as text, in quotes")
         found = _Parser(self._symbols, text).parse()
         tokens = _tokens(text)
         for i, token in enumerate(tokens):
@@ -351,12 +351,11 @@ class Units:
                 tokens[i - 1].text == "-"
             one = token.text == "1" and i == 0 and (len(tokens) == 1 or tokens[1].text == "/")
             if token.kind == "number" and not (power or one):
-                raise UnitError(f"{text!r} is no unit: it holds the number {token.text}, and a unit is one of the "
-                                "table's or a product of them, `1` for a plain number")
+                raise UnitError(f"{text!r} is not a unit: it holds the number {token.text}; a unit is a known unit or "
+                                "a product of them, `1` for none")
             if token.kind == "op" and token.text in "+-" and not (token.text == "-" and i > 0
                                                                     and tokens[i - 1].text == "^"):
-                raise UnitError(f"{text!r} is no unit: a unit is one of the table's or a product of them, never a "
-                                "sum")
+                raise UnitError(f"{text!r} is not a unit: a unit is a known unit or a product of them, never a sum")
         return found
 
     def shown(self, quantity: Quantity, display: Iterable[str] = ()) -> str:
@@ -390,14 +389,15 @@ class Units:
 
     def in_base(self, quantity: Quantity, base: Mapping[str, str]) -> Fraction:
         """The quantity's value in the base units ``base`` names for each base dimension — an
-        engine's declared units (framework.md § 5; models.md § 9.1) — exactly: the one function every
-        value an engine's parser's write is handed is converted by. Refused where ``base`` names no
-        unit for a dimension the quantity has, or one of another dimension."""
+        engine's declared units — exactly: what a value an engine's parser's write is handed is
+        converted into where no row of the engine's translation table names its unit, by the one
+        rule of models.md § 9.1. Refused where ``base`` names no unit for a dimension the quantity
+        has, or one of another dimension."""
         value = quantity.value
         for name, power in quantity.dimension:
             if name not in base:
-                raise UnitError(f"the engine declares no unit of {name}, and a value of dimension "
-                                f"{_show(quantity.dimension)} is handed it")
+                raise UnitError(f"the engine has no unit of {name}, and is given a value of dimension "
+                                f"{_show(quantity.dimension)}")
             one = self.unit(base[name])
             if one.dimension != ((name, 1),):
                 raise UnitError(f"{base[name]!r} is no unit of {name}")
@@ -471,20 +471,18 @@ class Units:
         except UnitError:
             right = None
         if right is not None and among:
-            return UnitError(f"{_written(text)} among the numbers of `value` is a text, and a quantity is never "
-                             "written as one: each is a number, in its `unit`")
+            return UnitError(f"{_written(text)} in `value` is a text: write each number bare, in its `unit`")
         if right is not None:
-            return UnitError(f"{_written(text)} is a text, and a quantity is never written as one: write "
-                             f"{_written(right)}", right=right)
+            return UnitError(f"{_written(text)} is a text: write {_written(right)}", right=right)
         if names is None and among:
-            return UnitError(f"{_written(text)} among the numbers of `value` is a text, and each is a number, in its "
-                             "`unit`: no definition's name stands here")
+            return UnitError(f"{_written(text)} in `value` is a text: write each number bare, in its `unit`; no "
+                             "definition's name goes here")
         if names is None:
-            return UnitError(f"{_written(text)} is a text, and a quantity here is written as `{{value = <number>, "
-                             'unit = "<unit>"}`, a plain number where it has no unit: it names no definition')
+            return UnitError(f"{_written(text)} is a text: write `{{value = <number>, unit = \"<unit>\"}}`, or a plain "
+                             "number where it has no unit; no definition's name goes here")
         if not text.isidentifier():
-            return UnitError(f"{_written(text)} is a text that names no definition, and no expression is read: a "
-                             "value computed from others is a definition its function in definitions.py computes")
+            return UnitError(f"{_written(text)} names no definition, and femkit reads no expression: compute such a "
+                             "value with a function in definitions.py")
         return UnitError(f"the project defines no `{text}`" + meant(text, names), right=nearest(text, names))
 
 

@@ -1,0 +1,69 @@
+# The colour-blind preset (web.md § 10.3): femkit's theme's own format, setting only the colours it
+# changes — every colour that tells things apart by its colour alone, the sets the page declaration
+# declares: each section's — which the stages made from it wear — what each wire carries, each
+# block's word. Each set's colours stay apart for a person with protanopia or deuteranopia, in both
+# schemes, as tests/basic/test_theme.py measures them; a section wears its wire's colour, as in
+# femkit's theme. `config init` writes it, under each colour's help, as
+# `<config>/theme-colorblind.toml.default` for the person to copy to theme.toml; femkit never reads
+# that copy. `schema check` loads this file laid over femkit's theme.
+
+[color.named]
+
+# each section's colour
+
+# a card of the Definitions section: a definition, a material
+section-definitions = { light = "#c17d58", dark = "#e1ba01" }
+# a card of the Component section, and a geometry stage made from it
+section-component = { light = "#207973", dark = "#2cc091" }
+# a card of the Physics section
+section-physics = { light = "#610276", dark = "#c798c2" }
+# a card of the Mesh section: a mesh recipe, and the meshing and conversion stages made from it
+section-mesh = { light = "#1b6894", dark = "#6ccfff" }
+# a card of the Study section, and a solve stage made from it
+section-study = { light = "#4848fe", dark = "#5d73e5" }
+# a card of the Results section: an observables part, and the read and observe stages
+section-results = { light = "#4d7c0e", dark = "#d0ff81" }
+
+# what each wire carries
+
+# a wire carrying the project, and its slots
+wire-project = { light = "#7688e7", dark = "#828892" }
+# a wire carrying a definition, and its slots
+wire-definition = { light = "#444a5e", dark = "#c0c6c5" }
+# a wire carrying a material, and its slots
+wire-material = { light = "#c17d58", dark = "#e1ba01" }
+# a wire carrying a component, and its slots
+wire-component = { light = "#207973", dark = "#2cc091" }
+# a wire carrying a component's group, and its slots
+wire-group = { light = "#7c1414", dark = "#cc1c1c" }
+# a wire carrying a physics, and its slots
+wire-physics = { light = "#610276", dark = "#c798c2" }
+# a wire carrying a mesh recipe, and its slots
+wire-mesh = { light = "#1b6894", dark = "#6ccfff" }
+# a wire carrying an observables part or a case's observed values, and its slots
+wire-observables = { light = "#4d7c0e", dark = "#d0ff81" }
+# a wire carrying a study, and its slots
+wire-study = { light = "#4848fe", dark = "#5d73e5" }
+# a wire carrying a built geometry, and its slots
+wire-geometry = { light = "#4487a1", dark = "#8df7ff" }
+# a wire carrying a mesh, its regions or its report, and its slots
+wire-mesh-file = { light = "#0526cb", dark = "#5fa0ff" }
+# a wire carrying a solve's output, and its slots
+wire-solve = { light = "#c17d58", dark = "#e1ba01" }
+# a wire carrying a solve's values in a standard form, and its slots
+wire-form = { light = "#05724d", dark = "#72f1b6" }
+
+# each block's word
+
+# a block whose word is up to date: nothing to do
+block-up-to-date = { light = "#047857", dark = "#5eefcd" }
+# a block whose word is needs update: to be made, or made again
+block-update = { light = "#1d45a3", dark = "#bcd8f3" }
+# a block whose word is needs attention: you fix something first
+block-attention = { light = "#ce450e", dark = "#fdba74" }
+# a block whose word is waiting: on a stage it takes from, or its job
+block-waiting = { light = "#64708a", dark = "#8e9aaf" }
+# a block whose word is running
+block-running = { light = "#721ef7", dark = "#baabff" }
+# a block whose word is failed
+block-failed = { light = "#ac1d1b", dark = "#fba4a4" }

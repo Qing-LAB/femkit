@@ -12,10 +12,11 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Annotated, Any, Literal
 
-from pydantic import (AfterValidator, Field, FiniteFloat, PositiveInt, ValidationInfo, field_validator,
-                      model_validator)
+from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveInt, RootModel, ValidationInfo,
+                      field_validator, model_validator)
 
-from femkit.core.schema import SHA256, Model, check_placeholders, matching, placeholders, refuse
+from femkit.core.schema import (LINE, SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
+                                 templated)
 from femkit.definitions.meshers import Plan
 from femkit.engines import GENERIC
 from femkit.engines.toolchain import LANGUAGES
@@ -76,22 +77,95 @@ def _relative_path(text: str) -> str:
 RelativePath = Annotated[str, AfterValidator(_relative_path)]
 
 
+#: Why a record is test tooling a plain install leaves out (definitions.md § 4.1): its one field on
+#: every record kind — a conda package's, a pip package's, a step's — never a second list.
+OPT_IN = "why a plain install leaves it out: a developer tool, installed only with `--with-dev-tools`"
+
+
+class OptInPackage(Model):
+    """A package a plain install leaves out (definitions.md § 4.1): the record a bare constraint becomes
+    once it states `opt_in`."""
+
+    spec: str = Field(min_length=1, description="the package as its installer reads it: a conda constraint, or "
+                                                "pip's requirement")
+    opt_in: str = Field(min_length=1, description=OPT_IN)
+
+    @property
+    def name(self) -> str:
+        """The package's name, as its installer records it in the prefix: the constraint's name."""
+        found = CONSTRAINT.match(self.spec)
+        return found.group("name") if found else self.spec
+
+
 class Packages(Model):
-    conda: list[str] = Field(default_factory=list, description="conda constraints the manager solves")
-    pip: list[str] = Field(default_factory=list,
-                           description="Python packages from pip: none — an environment that lists one does not "
-                                       "load, since what pip installs sits outside the solve (definitions.md § 4.1)")
+    conda: list[str | OptInPackage] = Field(
+        default_factory=list, description="conda packages the manager solves; one with `opt_in` is left out, "
+                                          "added only with `--with-dev-tools`")
+    pip: list[str | OptInPackage] = Field(
+        default_factory=list, description="packages from pip: only developer tools, each with `opt_in`, added by "
+                                          "the environment's pip with `--with-dev-tools`")
     forbid: list[str] = Field(
         default_factory=list, description="package families that must be absent from the solved lock"
     )
 
     @field_validator("pip")
     @classmethod
-    def _no_pip(cls, pip: list[str]) -> list[str]:
-        if pip:
-            raise ValueError("femkit installs nothing with pip: what it installs sits outside the solve; take each "
+    def _no_pip(cls, pip: list[str | OptInPackage]) -> list[str | OptInPackage]:
+        if any(isinstance(p, str) for p in pip):
+            raise ValueError("femkit installs nothing with pip — but an opt-in record of test tooling, "
+                             "{ spec = \"…\", opt_in = \"…\" }: what pip installs sits outside the solve; take each "
                              "from conda-forge, or build it (definitions.md § 4.1)")
         return pip
+
+    @property
+    def solved(self) -> list[str]:
+        """The conda constraints a plain install solves: every one but an opt-in record's."""
+        return [c for c in self.conda if isinstance(c, str)]
+
+    @property
+    def plain(self) -> "Packages":
+        """The packages of a plain install, opt-in records left out: what its install fingerprint
+        covers (envs.md § 2), so an environment declaring none is fingerprinted as before."""
+        return Packages(conda=self.solved, pip=[], forbid=self.forbid)
+
+    @property
+    def opted(self) -> list[tuple[Literal["conda", "pip"], OptInPackage]]:
+        """Each opt-in package, with the installer that puts it into the prefix, in the order the
+        dev-tools task installs them: conda's, then pip's (envs.md § 4.1)."""
+        return [("conda", c) for c in self.conda if isinstance(c, OptInPackage)] + \
+            [("pip", p) for p in self.pip if isinstance(p, OptInPackage)]
+
+
+#: A variable a step's hook sets, or the clean start's step variables (envs.md § 4.4).
+VARIABLE_NAME = r"[A-Za-z_][A-Za-z0-9_]*"
+#: The one placeholder a hook's or a step variable's value may name: the environment's prefix.
+PREFIX_ONLY = frozenset({"prefix"})
+
+
+def _prefix_values(values: dict[str, str]) -> dict[str, str]:
+    for value in values.values():
+        check_placeholders(value, PREFIX_ONLY)
+    return values
+
+
+PrefixValues = Annotated[dict[Annotated[str, matching(VARIABLE_NAME)], str], AfterValidator(_prefix_values),
+                         Field(json_schema_extra={"placeholders": sorted(PREFIX_ONLY)})]
+
+
+class OptInStep(Model):
+    """`[[steps]]` — what an environment's packages alone cannot put down, a browser download (definitions.md
+    § 4.1): its words, run inside the prefix through the manager's own `run`, the activation hook it
+    leaves, and the file whose presence says its work is whole. Only test tooling: a plain install runs no
+    step, so each states `opt_in`."""
+
+    argv: list[str] = Field(min_length=1, description="the command, word by word, run inside the prefix through "
+                                                      "the manager's own `run`; no shell string")
+    hook: PrefixValues = Field(default_factory=dict, description="variables the step runs with, and the "
+                                                                 "environment's activation sets from then on; "
+                                                                 "`{prefix}` is its folder")
+    leaves: RelativePath = Field(description="the file in the prefix that exists once the step's work is whole, by "
+                                             "its path; `*` matches within one part of it")
+    opt_in: str = Field(min_length=1, description=OPT_IN)
 
 
 class Provides(Model):
@@ -99,6 +173,10 @@ class Provides(Model):
                                                                      "the prefix, beyond its toolchain's tools, which "
                                                                      "the toolchain step proves")
     modules: list[str] = Field(default_factory=list, description="Python modules the install's audit step imports")
+
+
+#: A language a toolchain may name: the one list's, `engines/toolchain.py`'s `LANGUAGES`.
+LanguageName = Literal[tuple(LANGUAGES)]
 
 
 class Toolchain(Model):
@@ -109,21 +187,15 @@ class Toolchain(Model):
     packages: list[str] = Field(description="conda constraints: the compilers, the sysroot and every tool a "
                                             "build calls, solved with the environment's packages")
     tools: list[str] = Field(description="executables a build calls; each must resolve inside the prefix")
-    compilers: dict[str, str] = Field(min_length=1, description=f"language ({', '.join(LANGUAGES)}) -> the "
-                                                                "variable the activation sets to its compiler; "
-                                                                "at least one")
-    mpi: dict[str, str] = Field(default_factory=dict, description="language -> the MPI compiler wrapper the "
-                                                                  "environment provides, for a language "
-                                                                  "`compilers` names; when declared, the "
-                                                                  "toolchain check builds with them and runs "
-                                                                  "two ranks")
+    compilers: dict[LanguageName, str] = Field(min_length=1, description="the variable the activation sets to "
+                                                                         "each language's compiler, at least one, by "
+                                                                         "its language")
+    mpi: dict[LanguageName, str] = Field(default_factory=dict, description="the MPI compiler wrapper the environment "
+                                                                           "provides — if given, the toolchain check "
+                                                                           "runs on two ranks — by its language")
 
     @model_validator(mode="after")
     def _languages(self) -> "Toolchain":
-        for part in ("compilers", "mpi"):
-            unknown = sorted(set(getattr(self, part)) - set(LANGUAGES))
-            if unknown:
-                raise ValueError(f"{part}: unknown language {', '.join(unknown)}; languages: {', '.join(LANGUAGES)}")
         if set(self.mpi) - set(self.compilers):
             raise ValueError("mpi: a wrapper for a language the toolchain has no compiler for")
         return self
@@ -199,8 +271,8 @@ class Build(Model):
     )
     cuda_options: dict[str, OptionValue] = Field(
         default_factory=dict,
-        description="CMake cache entries added in the CUDA environment; in the other, each boolean among "
-        "them is set false and the rest are left out",
+        description="CMake cache entries added in the CUDA environment; in the other, booleans among them are set "
+                    "false",
         json_schema_extra={"placeholders": sorted(BUILD_OPTION_PLACEHOLDERS)},
     )
 
@@ -267,9 +339,9 @@ class Check(Model):
     agree: str | None = Field(default=None, description="the agreement group it belongs to")
     device: bool = Field(default=False, description="uses a GPU: exists only in the CUDA environment, and runs "
                                                     "only with `env validate --gpu`")
-    upstream_verdict: bool = Field(default=True, description="ctest: the test's own pass or fail counts, besides "
-                                   "`expect`; false where its stored reference does not hold for the pinned "
-                                   "libraries — the definition says why — and only `expect` decides")
+    upstream_verdict: bool = Field(default=True, description="ctest: whether the test's own pass or fail counts "
+                                                             "beside `expect`; false where it fails for the pinned "
+                                                             "libraries")
     timeout: PositiveInt = Field(default=600, description="seconds before it is stopped")
 
     @field_validator("run")
@@ -328,9 +400,9 @@ class Default(Model):
 
 
 class Translation(Model):
-    """How one parameter of a condition or source kind, or one material property, in femkit's
-    convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the sign
-    its value takes there, and the unit the keyword takes — each written out, none assumed."""
+    """How one parameter of a condition or source kind, one material property or one constant, in
+    femkit's convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the
+    sign its value takes there, and the unit the keyword takes — each written out, none assumed."""
 
     keyword: str = Field(min_length=1, description="the engine's keyword that holds it")
     sign: Literal[1, -1] = Field(description="the sign femkit's value takes in the keyword: `1`, as femkit states "
@@ -338,30 +410,51 @@ class Translation(Model):
     unit: str = Field(min_length=1, description="the unit the keyword takes, which femkit converts the value into")
 
 
+class Word(Model):
+    """How one of femkit's words — a dimension's meaning, a step's kind, an element — reaches the
+    engine's input (models.md § 6.1): the keyword that holds it, and the engine's own word for it, as
+    its input writes it."""
+
+    keyword: str = Field(min_length=1, description="the engine's keyword that holds it")
+    word: str = Field(min_length=1, description="the engine's own word for it, as its input writes it")
+
+
 class Inputs(Model):
     """How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the
     parameters no field states, the lines every input states and the keywords none states, the
-    artifact types a solve of each formulation may write, and how each condition and source kind
-    and each material property it takes reaches its input from femkit's convention."""
+    artifact types a solve of each formulation may write, and how each condition and source kind,
+    each material property and constant, each dimension's meaning, step kind and element it takes
+    reaches its input from femkit's vocabulary."""
 
     units: dict[str, str] = Field(description="each base dimension's unit its input is written in")
     conditions: dict[str, dict[str, Translation]] = Field(
-        default_factory=dict, description="each condition kind it takes, by its name: each parameter's keyword, sign "
-        "and unit, from femkit's convention (the formulation's `defines`); none for a kind with no parameter, whose "
-        "section names its group alone — a kind with no row is one it cannot take, refused at prep by name",
+        default_factory=dict, description="each condition kind it takes: each parameter's keyword, sign and unit; "
+                                          "one with no row is refused at prep",
         json_schema_extra={"doc": "models.md § 9.1"})
     sources: dict[str, dict[str, Translation]] = Field(
-        default_factory=dict, description="each source kind it takes, by its name: each parameter's keyword, sign and "
-        "unit — a kind with no row refused at prep by name", json_schema_extra={"doc": "models.md § 9.1"})
+        default_factory=dict, description="each source kind it takes: each parameter's keyword, sign and unit; "
+                                          "one with no row is refused at prep", json_schema_extra={"doc": "models.md § 9.1"})
     properties: dict[str, Translation] = Field(
         default_factory=dict, description="each material property it takes, by its name in the property list: its "
-        "keyword, sign and unit, from femkit's convention — the one home of the engine's name for it; a property "
-        "with no row is one it cannot take, refused at prep by name", json_schema_extra={"doc": "materials.md § 8"})
+                                          "keyword, sign and unit", json_schema_extra={"doc": "materials.md § 8"})
+    constants: dict[str, Translation] = Field(
+        default_factory=dict, description="each constant of a formulation it takes, by its name there: its keyword, "
+                                          "sign and unit", json_schema_extra={"doc": "models.md § 6.1"})
+    meanings: dict[str, Word] = Field(
+        default_factory=dict, description="each dimension's meaning it takes: its keyword and its own word; one with "
+                                          "no row is refused at prep", json_schema_extra={"doc": "models.md § 6.1"})
+    steps: dict[str, Word] = Field(
+        default_factory=dict, description="each step kind it takes: its keyword and its own word; one with no row is "
+                                          "refused at prep", json_schema_extra={"doc": "models.md § 6.1"})
+    elements: dict[str, dict[int, Word]] = Field(
+        default_factory=dict, description="each element family it writes, by each degree: its keyword and its own "
+                                          "word; one with no row is refused at prep",
+        json_schema_extra={"doc": "models.md § 6.1"})
     defaults: dict[str, Default] = Field(default_factory=dict, description="each parameter no field states, by its "
                                                                            "handle, with its default and why")
-    states: list[str] = Field(default_factory=list, description="what every input of it states: each handed value an "
-                                                                "entry spells, by its handle — `mesh`, `default:<name>` "
-                                                                "— its line rendered from the value femkit hands")
+    states: list[str] = Field(default_factory=list, description="what every input states: each value femkit "
+                                                                "hands, by its handle (`mesh`, `default:<name>`), "
+                                                                "with its line")
     forbids: list[str] = Field(default_factory=list, description="the keywords no input of it states")
     writes: dict[str, list[str]] = Field(default_factory=dict, description="for each formulation, the artifact "
                                                                            "types a solve of it may write")
@@ -373,19 +466,18 @@ class EnvironmentDefinition(Model):
 
     engine: str | None = Field(default=None, description="the registered engine adapter ID; absent for a tool "
                                                          "environment")
-    version_command: list[str] = Field(min_length=1, description="the command, run in the prefix, that states its "
-                                       "version: the last line it prints, or what its engine's version reader "
-                                       "reads where that output is irregular (definitions.md § 4)")
+    version_command: list[str] = Field(min_length=1, description="the command, run in the environment, whose last "
+                                                                 "line is its version, or what its engine's "
+                                                                 "version reader reads")
     version: str = Field(description="what the version command must state")
     control_packages: bool = Field(default=False, description="a tool environment's: the control environment's "
-                                   "packages (control.txt), solved with its own (definitions.md § 4.7)")
+                                   "packages (control.txt), solved with its own",
+                                   json_schema_extra={"doc": "definitions.md § 4.7"})
     description: str = Field(description="one line for `env list`")
     default: bool = Field(default=False, description="one of the default environments, which `env install` with "
                                                      "`all`, and `env bootstrap`, install")
-    projects: bool = Field(default=False, description="a tool environment's: it takes, beside its own packages, "
-                           "the conda packages every project under the projects root declares for the scripts that "
-                           "run in it — solved with its own when it is built, delivered into it as it stands when a "
-                           "project adds one — never in its install fingerprint (definitions.md § 4.7)")
+    projects: bool = Field(default=False, description="for a tool environment: whether it also takes the conda "
+                                                      "packages your projects list for scripts that run in it")
     thread_variables: list[str] = Field(
         default_factory=list, description="variables set to a run's threads per rank"
     )
@@ -405,14 +497,18 @@ class EnvironmentDefinition(Model):
                                                                   "its `after` names")
     checks: list[Check] = Field(default_factory=list, description="the checks that prove an install")
     agreements: dict[str, Agreement] = Field(default_factory=dict, description="agreement group -> what must agree")
+    steps: list[OptInStep] = Field(default_factory=list, description="what its packages alone cannot put down, each "
+                                                                "opt-in test tooling, run inside the prefix only with "
+                                                                "`--with-dev-tools`", json_schema_extra={
+                                                                    "doc": "definitions.md § 4.1"})
     plan: Plan | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
                                                         "kind that realises its solve", json_schema_extra={
                                                             "doc": "definitions.md § 4.8"})
     parser: Parser | None = Field(default=None, description="an engine's parser: its path and where its read runs",
                                   json_schema_extra={"doc": "models.md § 9.1"})
-    inputs: Inputs | None = Field(default=None, description="how an engine's input is written: its units, its "
-                                                            "defaults, what every input states and none states, and "
-                                                            "what a solve may write", json_schema_extra={
+    inputs: Inputs | None = Field(default=None, description="how an engine's input is written: its units, "
+                                                            "defaults, what each input states, and what a solve "
+                                                            "may write", json_schema_extra={
                                                                 "doc": "models.md § 6.1"})
 
     @property
@@ -443,8 +539,15 @@ class EnvironmentDefinition(Model):
         environment's among them where it takes them — and Python, whose minor control.txt pins where
         it provides Python. What goes into it is the recipe's alone (envs.md § 4.4): a package a
         project declares under one of these names is never delivered (definitions.md § 4.7)."""
-        names = {CONSTRAINT.match(c).group("name") for c in self.packages.conda if CONSTRAINT.match(c)}
+        specs = [c if isinstance(c, str) else c.spec for c in self.packages.conda]
+        names = {CONSTRAINT.match(c).group("name") for c in specs if CONSTRAINT.match(c)}
         return frozenset(names | ({"python"} if self.holds_python else set()))
+
+    @property
+    def opted_in(self) -> bool:
+        """It declares opt-in records — a package or a step a plain install leaves out — which only
+        `--with-dev-tools` takes (definitions.md § 4.1; envs.md § 4.1)."""
+        return bool(self.packages.opted or self.steps)
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "EnvironmentDefinition":
@@ -672,35 +775,42 @@ ChannelArgs = Annotated[list[str], AfterValidator(_channel), Field(json_schema_e
 
 class JsonQuery(Model):
     argv: ManagerArgv = Field(description="the command; it prints one JSON object")
-    key: str | list[str] = Field(description="the key of the object that holds the answer; a list: the first "
-                                             "of them the object has, where versions of a manager differ")
+    key: str | list[str] = Field(description="the key of the object that holds the answer; a list: the first of "
+                                             "them it has, where manager versions differ")
 
 
 class NamesQuery(JsonQuery):
     """Where the manager says its own name for each environment it lists (envs.md § 1)."""
 
-    name: str = Field(description="the key, in each listed prefix's entry of the answer, of the manager's own name "
-                                  "for it — empty for one outside the folders where it keeps environments")
+    name: str = Field(description="the key, in each listed environment's entry, of the manager's own name for it; "
+                                  "empty outside its folders")
 
 
 class Refusal(Model):
     """A setting of the person's that nothing femkit's commands carry sets aside (envs.md § 4.4)."""
 
     when: bool | str | None = Field(default=None, description="the value refused; none: any value")
-    change: str = Field(description="why it is refused, and what the person changes in the file that holds it")
+    change: str = Field(description="why it is refused, and what you change in the file that holds it")
+
+
+def _line(**extra: str) -> dict:
+    """A field's extras marking a key the install script reads from its one line, without a TOML
+    parser (core.md § 2, `line`; envs.md § 7) — with ``extra``, its other extras."""
+    return {LINE: True, **extra}
 
 
 class Settings(Model):
     """The person's own settings of a manager that change what a create, a delivery or a create from a
     lock puts into an environment, and where the manager says it read each (envs.md § 4.4)."""
 
-    argv: ManagerArgv = Field(description="prints one JSON object: each place the manager reads settings from — a "
-                                          "file, its variables — with the settings it read there, by their keys")
-    neutralised: dict[str, str] = Field(default_factory=dict, description="each setting femkit's commands set aside, "
-                                        "by its key, with how: the flag or the form of channel each such command "
-                                        "carries")
+    argv: ManagerArgv = Field(description="prints one JSON object: each place the manager reads settings from, "
+                                          "with the settings it read there", json_schema_extra=_line())
+    neutralised: dict[str, str] = Field(default_factory=dict, description="each setting femkit's commands set "
+                                                                          "aside, by its key, with the flag or "
+                                                                          "channel form that does it")
     refused: dict[str, Refusal] = Field(default_factory=dict, description="each setting nothing sets aside, by its "
-                                        "key: an install is refused before any create while it is set so")
+                                        "key: an install is refused before any create while it is set so",
+                                        json_schema_extra=_line())
 
     @model_validator(mode="after")
     def _once(self) -> "Settings":
@@ -726,27 +836,26 @@ class Activation(Model):
     """The two ways a shell enters a prefix with this manager; this machine's activation.command
     chooses one (config.md § 3.1; envs.md § 6.2)."""
 
-    hook: ManagerArgv = Field(description="the manager's own command that prints its shell hook for bash, which a "
-                                          "fresh shell evaluates before `with_hook`: the manager's way, never a "
-                                          "file guessed from where its executable lies, which on a cluster may be "
-                                          "a module's wrapper")
+    hook: ManagerArgv = Field(description="the manager's command that prints its bash hook, which a fresh shell "
+                                          "evaluates before `with_hook`")
     with_hook: ActivationLine = Field(description="the shell function, e.g. `conda activate {name}`: it "
                                                   "exists once the hook is evaluated, which femkit does first")
     without_hook: ActivationLine = Field(description="the activate script on PATH, `source activate {name}`, "
-                                                     "which needs no hook — what a cluster's module provides "
-                                                     "where the preamble puts it on PATH")
+                                                     "which needs no hook")
     script: str = matching(r"[A-Za-z0-9._-]+",
-                           description="the script `without_hook` sources, found on PATH: a run script stops, saying "
-                                       "so, where nothing put it there after its clean start",
+                           description="the script `without_hook` sources, found on PATH; a run script stops, "
+                                       "saying so, where it is not",
                            json_schema_extra={"doc": "jobs.md § 4"})
     active: str = matching(r"[A-Z][A-Z0-9_]*",
-                           description="the variable either form sets to the prefix it entered, which a run "
-                                       "script reads to verify it entered the prefix it was prepared for",
+                           description="the variable either form sets to the environment's folder, which a run "
+                                       "script checks",
                            json_schema_extra={"doc": "jobs.md § 4"})
     executable: str = matching(r"[A-Z][A-Z0-9_]*",
-                               description="the variable either form sets to the manager's own executable, by which "
-                                           "femkit finds the manager in a shell where it is initialised",
+                               description="the variable either form sets to the manager's executable, by which "
+                                           "femkit finds the manager",
                                json_schema_extra={"doc": "envs.md § 7.1"})
+    hooks: RelativePath | None = Field(default=None, description="the folder in an environment whose scripts the "
+                                                                 "manager runs on entering it; none if not measured", json_schema_extra={"doc": "definitions.md § 6"})
 
 
 
@@ -765,39 +874,34 @@ class ManagerKind(Model):
     run: NamedArgv = Field(description="runs the command that follows inside the environment {name}")
     activate: Activation = Field(description="how a shell enters a prefix: the day-to-day entry line, the run script")
     environments: JsonQuery = Field(description="every environment the manager lists, by prefix: where femkit asks "
-                                                "the prefix of one by its name", json_schema_extra={"doc": "envs.md § 1"})
+                                                "the prefix of one by its name", json_schema_extra=_line(doc="envs.md § 1"))
     names: NamesQuery | None = Field(default=None, description="the manager's own name for each environment it "
-                                     "lists; where it says none, an environment is known by its name only in "
-                                     "`envs_dirs`", json_schema_extra={"doc": "envs.md § 1"})
-    envs_dirs: JsonQuery = Field(description="the folders where the manager keeps environments by their names, in "
-                                             "its order: where it would make one, and where a listed one is named",
-                                 json_schema_extra={"doc": "envs.md § 1"})
-    settings: Settings | None = Field(default=None, description="the person's own settings that change what a "
-                                      "create installs, where the manager read each, and how each is set aside or "
-                                      "refused; none where no way to read them is measured",
+                                                               "lists; without it, a name is known only in "
+                                                               "`envs_dirs`", json_schema_extra=_line(doc="envs.md § 1"))
+    envs_dirs: JsonQuery = Field(description="the folders where the manager keeps environments by name, in its "
+                                             "order",
+                                 json_schema_extra=_line(doc="envs.md § 1"))
+    settings: Settings | None = Field(default=None, description="how to read your manager settings that change "
+                                                                "what a create installs, and how each is set aside "
+                                                                "or refused",
                                       json_schema_extra={"doc": "envs.md § 4.4"})
     create: NamedArgv = Field(
-        description="creates the environment {name}, where the manager keeps environments, from constraints, "
-                    "overriding the person's own channels and default "
-                    "packages; `channel` follows once per channel, then the constraints — for the control "
-                    "environment, `--file` and its package list"
+        description="creates the environment {name} from packages, overriding your own channels and default "
+                    "packages", json_schema_extra=_line()
     )
-    channel: ChannelArgs = Field(description="the arguments that add one channel, e.g. [\"-c\", \"{channel}\"]")
+    channel: ChannelArgs = Field(description="the arguments that add one channel, e.g. [\"-c\", \"{channel}\"]",
+                                 json_schema_extra=_line())
     create_from_lock: LockArgv = Field(description="creates the environment {name} from the exact package list in "
                                                    "{file}")
     install: NamedArgv = Field(
-        description="installs the constraints that follow into the environment {name} as it stands, overriding the "
-                    "person's own "
-                    "channels; `channel` follows once per channel, then the constraints: what delivers a package a "
-                    "project adds into `postprocess`", json_schema_extra={"doc": "envs.md § 4.1"})
+        description="installs packages into the environment {name} as it stands, overriding your own channels", json_schema_extra={"doc": "envs.md § 4.1"})
     export_lock: NamedArgv = Field(description="prints the exact package list of the environment {name}, one URL a "
                                                "line")
-    remove: NamedArgv = Field(description="removes the environment {name}")
+    remove: NamedArgv = Field(description="removes the environment {name}", json_schema_extra=_line())
     channels_named: list[Literal["create_from_lock", "remove"]] = Field(
         default_factory=list,
-        description="the commands beside `create` that name the declared channels, `channel` once per channel after "
-                    "the command: conda 26 otherwise checks the terms of its base configuration's defaults and stops; "
-                    "mamba 2.9.0 refuses channels on a removal (both measured, envs.md § 4.4)")
+        description="the commands beside `create` that also name the channels: conda 26 and mamba 2.9.0 need it "
+                    "(measured)", json_schema_extra=_line())
     environment: str = matching(r"[A-Za-z0-9._-]+",
                                 description="the folder every environment this manager makes holds, by which a "
                                             "prefix it lists is known for a manager environment",
@@ -818,7 +922,8 @@ class ManagerKind(Model):
 class Naming(Model):
     """`femkit/data/naming.toml` — every environment's name with the package manager (envs.md § 1)."""
 
-    control: str = matching(r"[A-Za-z0-9][A-Za-z0-9._-]*", description="the control environment's name")
+    control: str = matching(r"[A-Za-z0-9][A-Za-z0-9._-]*", description="the control environment's name",
+                            json_schema_extra=_line())
     other: str = Field(description="every other environment's name, `{name}` its name in femkit",
                        json_schema_extra={"placeholders": ["name"]})
 
@@ -858,21 +963,24 @@ class ProcessStart(Model):
     system's, then `sets`. Read by `femkit/envs/start.py` alone, and by the install script."""
 
     path: str = matching(r"/[^:]*(:/[^:]*)*", description="`PATH` at the start: the system's own folders, where the "
-                                                          "manager's wrapper finds its shell")
+                                                          "manager's wrapper finds its shell", json_schema_extra=_line())
     passes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
-        description="the invocation's variables kept, each a name or a pattern of names")
+        description="the invocation's variables kept, each a name or a pattern of names", json_schema_extra=_line())
     removes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
-        description="variables never kept, even where a pattern of `passes` takes them: the outside Python, "
-                    "another active environment, library injection, the outside toolchain")
+        description="variables never kept, even where `passes` matches them: another Python, environment, "
+                    "toolchain or injected library", json_schema_extra=_line())
     sets: dict[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")], str] = Field(
-        default_factory=dict, description="variables set at the start, each with its value")
+        default_factory=dict, description="variables set at the start, each with its value", json_schema_extra=_line())
     femkit_sheds: list[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")]] = Field(
-        default_factory=list, description="what femkit's own process — the `femkit` command — sheds of the shell "
-                                          "it is typed in, each a name: it keeps the rest, so it sees the machine it "
-                                          "probes as the person does, and every process it starts begins clean")
-    function: str = Field(description="how a shell function a scheduler kind declares is passed among the "
-                                      "variables, `{name}` its name: bash's own spelling of an exported function",
+        default_factory=list, description="what the `femkit` command drops of the shell it is typed in; it keeps "
+                                          "the rest, so it sees the machine as you do", json_schema_extra=_line())
+    function: str = Field(description="how a shell function a scheduler needs is passed, `{name}` its name: "
+                                      "bash's spelling of an exported function",
                           json_schema_extra={"placeholders": ["name"]})
+    step_variables: PrefixValues = Field(
+        default_factory=dict, description="folders inside the environment every install step uses, `{prefix}/…`: "
+                                          "its temporary folder and caches",
+        json_schema_extra={"doc": "envs.md § 4.4"})
 
     @model_validator(mode="after")
     def _no_path(self) -> "ProcessStart":
@@ -884,6 +992,16 @@ class ProcessStart(Model):
             raise ValueError(f"removes {', '.join(idle)}, which no pattern of passes takes: a variable no pattern "
                              "passes is never kept, so the entry removes nothing")
         return self
+
+    @field_validator("step_variables")
+    @classmethod
+    def _inside_the_prefix(cls, values: dict[str, str]) -> dict[str, str]:
+        outside = [name for name, value in values.items()
+                   if not value.startswith("{prefix}/") or ".." in PurePosixPath(value).parts]
+        if outside:
+            raise ValueError(f"{', '.join(outside)}: each is a folder inside the prefix, `{{prefix}}/…`, so removing "
+                             "the environment removes it")
+        return values
 
     @field_validator("function")
     @classmethod
@@ -900,6 +1018,8 @@ SCHEDULER_ROLES = ("submit", "query", "cancel", "cluster")
 #: femkit's names for what a scheduler tells a running job (jobs.md § 7); a kind maps
 #: its own variables onto these, and a kind with commands maps `id`.
 JOB_ROLES = ("id", "ranks", "cores_per_rank", "cores_on_node", "gpus", "nodes")
+SchedulerRole = Literal[SCHEDULER_ROLES]
+JobRole = Literal[JOB_ROLES]
 
 
 class SchedulerKind(Model):
@@ -908,48 +1028,83 @@ class SchedulerKind(Model):
     A kind with commands is detected on a machine when its `submit` command is found.
     """
 
-    commands: dict[str, str] = Field(
+    commands: dict[SchedulerRole, str] = Field(
         default_factory=dict,
-        description=f"role ({', '.join(SCHEDULER_ROLES)}) -> the command's usual name; "
-                    "the probe records where each is found or declared",
+        description="each command's usual name, which the probe records where it finds, by its role",
     )
     probe: dict[str, str] = Field(
         default_factory=dict,
-        description="role -> a command that measures a machine of this kind; the roles are its reader's, in "
-                    "femkit/schedulers/, and checked against it when the kind loads",
+        description="role -> a command that measures a machine with this scheduler; checked against its reader in "
+                    "femkit/schedulers/",
     )
     mpi_launch: Launcher = Field(
         description="the launcher `config init` proposes for `launch.mpi` on a machine of this kind",
     )
-    job_variables: dict[str, str] = Field(
+    job_variables: dict[JobRole, str] = Field(
         default_factory=dict,
-        description=f"role ({', '.join(JOB_ROLES)}) -> the variable a job sees; "
-                    "`id` set means the process runs inside a job",
+        description="the variable a job sees — `id` set means the process runs inside a job — by its role",
     )
     passes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
         default_factory=list,
         description="the variables a job of this kind sees that a clean start passes, each a name or a pattern of "
-                    "names — `SLURM_*`", json_schema_extra={"doc": "envs.md § 4.4"})
+                    "names — `SLURM_*`", json_schema_extra=_line(doc="envs.md § 4.4"))
     functions: list[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")]] = Field(
         default_factory=list,
-        description="the shell functions a job of this kind needs passed, by name — the module system's `module`, "
-                    "which a preamble's `module load` calls; a clean start passes these and no other",
-        json_schema_extra={"doc": "envs.md § 4.4"})
+        description="the shell functions a job needs passed, by name, such as `module`, which a preamble's "
+                    "`module load` calls",
+        json_schema_extra=_line(doc="envs.md § 4.4"))
     interactive: str | None = Field(
         default=None,
-        description="the command that opens an interactive allocation, named by bootstrap's login-node "
-                    "warning and when an install step on a login node of this kind is killed (envs.md § 6.2); "
-                    "never with a partition",
+        description="the command that opens an interactive allocation, offered on a login node; never with a "
+                    "partition",
     )
 
     @model_validator(mode="after")
-    def _closed_roles(self) -> "SchedulerKind":
-        for part, allowed in (("commands", SCHEDULER_ROLES), ("job_variables", JOB_ROLES)):
-            unknown = sorted(set(getattr(self, part)) - set(allowed))
-            if unknown:
-                raise ValueError(f"{part}: unknown role {', '.join(unknown)}; roles: {', '.join(allowed)}")
+    def _roles(self) -> "SchedulerKind":
         if self.commands and "submit" not in self.commands:
             raise ValueError("a kind with commands names its submit command")
         if self.commands and "id" not in self.job_variables:
             raise ValueError("a kind with commands declares job_variables.id")
+        return self
+
+
+#: Where a process runs on a machine (jobs.md § 9.1; envs.md § 6.2): on a machine whose scheduler kind
+#: has no commands, a workstation; on one with a scheduler, outside any of its jobs — most likely a
+#: login node — or inside one, its kind's job-ID variable set. A machine record's `measured.where`
+#: holds one; `where.toml` says, for each, what a person reads of it.
+Where = Literal["workstation", "login node", "scheduler job"]
+
+
+class Allocation(Model):
+    """What a place says where large builds belong in an interactive allocation from it, on a machine
+    whose scheduler kind declares its `interactive` command (envs.md § 6.2)."""
+
+    killed: str = Field(description="what to do instead, after a step of an install here was killed: run it inside "
+                                    "the allocation, which is offered first")
+    warns: templated("scheduler") = Field(description="what `env bootstrap` warns of before any install here; "
+                                                      "`{scheduler}` the scheduler kind")
+    opens: str = Field(description="what the allocation's command is, beside it")
+    inside: str = Field(description="what the command run inside the allocation says beside it")
+
+
+class WhereWords(Model):
+    """`femkit/data/where.toml`'s row for one place a process runs (envs.md § 6.2)."""
+
+    killed: str = Field(description="what to do after a step of an install here was killed by SIGKILL, most often by "
+                                    "a memory limit")
+    allocation: Allocation | None = Field(default=None, description="where large builds belong in an interactive "
+                                                                    "allocation from here: what it says then; none "
+                                                                    "where they do not")
+
+
+class WhereTable(RootModel[dict[Where, WhereWords]]):
+    """`femkit/data/where.toml`: what each place a process runs says, by its name (envs.md § 6.2) —
+    every place, and no other."""
+
+    model_config = ConfigDict(frozen=True)
+
+    @model_validator(mode="after")
+    def _every(self) -> "WhereTable":
+        refuse("WhereTable", [((), f"`{w}` is not said: every place a process runs is")
+                              for w in closed(Where) if w not in self.root])
         return self

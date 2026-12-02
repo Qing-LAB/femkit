@@ -52,13 +52,13 @@ def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) ->
     kinds = catalogue.schedulers(ctx)
     if named is not None:
         if named not in kinds:
-            raise UsageError(f"no scheduler kind `{named}`; kinds: {', '.join(sorted(kinds))}", code="no-such-kind",
+            raise UsageError(f"no scheduler `{named}`; femkit knows {', '.join(sorted(kinds))}", code="no-such-kind",
                              subject=named)
         return named, kinds[named], "named by --scheduler"
     name, why = config_probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
     if name is None:
         raise Unstated(why, (view.command(JOB_PROBE, note=f"one of: {', '.join(sorted(kinds))}",
-                                         fills=[view.Fill(field="scheduler", label="the scheduler's kind")]),),
+                                         fills=[view.Fill(field="scheduler", label="the scheduler")]),),
                       code="scheduler-unknown", subject="scheduler")
     return name, kinds[name], why
 
@@ -109,7 +109,7 @@ def _manager(ctx: Context) -> dict:
     version = answer(m.version())
     root = answer(m.query(m.kind.root))
     plat = answer(m.query(m.kind.platform)) if m.kind.platform else \
-        unknown(f"the {m.kind_name} kind declares no platform query")
+        unknown(f"femkit has no way to ask {m.kind_name} its platform")
     return {"kind": m.kind_name, "path": str(m.path), "version": version, "root": root,
             "platform": plat, "run_enters": _run_enters(ctx, m)}
 
@@ -158,10 +158,10 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Re
     for key in declared:                      # a role is the kind's: a mistyped one is never dropped silently
         _, part, role = key.split(".")
         if role not in getattr(kind, part):
-            raise UsageError(f"{key}: the {kind_name} kind has no {part} role `{role}`; "
+            raise UsageError(f"{key}: {kind_name} has no {part} command `{role}`; "
                              f"it has {', '.join(getattr(kind, part)) or 'none'}", code="no-such-role", subject=key)
     sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {config_probe.GPU_QUERY[0]}",
-                               "manager": "the manager kind's queries", "environments": "env list",
+                               "manager": "the package manager's answers", "environments": "env list",
                                "settings": "config.toml"}
     commands = locate(kind.commands, "commands", declared, sources)
     probe_paths = locate(kind.probe, "probe", declared, sources)

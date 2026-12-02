@@ -24,11 +24,12 @@ from typing import Iterator, Mapping
 from pydantic import Field
 
 from femkit.core import persist, states, view
-from femkit.core.errors import Refused, UsageError
+from femkit.core.errors import Refusal, UsageError
+from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, validate
 from femkit.definitions import catalogue
-from femkit.jobs import addresses, layout, record, runs
+from femkit.jobs import addresses, layout, makers, record, runs
 from femkit.jobs.request import JobRequest, Resources, context
 from femkit.jobs.runs import Job
 
@@ -40,31 +41,31 @@ class Prepared(Model):
 
     target: str = Field(description="the machine record it was prepared for, by name")
     request: str = Field(description="the SHA-256 of job.toml as prepared: a launch refuses one changed since")
-    environment: str | None = Field(default=None, description="the environment its run enters; none for a launch "
+    environment: str | None = Field(default=None, description="the environment its run enters; none for a job's "
                                                               "folder")
     install_fingerprint: str | None = Field(default=None, description="that environment's install fingerprint, as "
                                                                       "the record lists it")
     resources: Resources = Field(description="the resources resolved")
     files: dict[str, str] = Field(description="each script, program and module it wrote, and machine.toml, with its "
                                               "SHA-256: a launch refuses any changed since")
-    launch: str | None = Field(default=None, description="for a member of a batch or a part of a sequence, the "
-                                                         "launch folder it is prepared with, by its path from here")
+    launch: str | None = Field(default=None, description="for a job's stage, the job's folder it is prepared with, by "
+                                                         "its path from here")
 
 
 class MakerAction(Model):
     """`maker.json`, a launch folder's maker's file: the action that writes it again, which `job
-    status` and a launch refused once it was launched offer, knowing nothing of what wrote it
-    (jobs.md § 1.2)."""
+    status` offers for one whose members changed since it was prepared, knowing nothing of what
+    wrote it (jobs.md § 1.2)."""
 
-    action: view.Action = Field(description="the action that writes the launch folder again")
+    action: view.Action = Field(description="the command that writes the job's folder again")
 
 
 class Listed(Model):
     """A launch record's member or part: its folder, and the runs launched of it."""
 
-    folder: str = Field(description="the member or part, by its path from the launch folder")
-    runs: list[str] = Field(default_factory=list, description="each run launched of it, by its path from the launch "
-                                                              "folder; a sequence's part has none until it is reached")
+    folder: str = Field(description="the stage's folder, by its path from the job's folder")
+    runs: list[str] = Field(default_factory=list, description="each run launched of it, by its path from the job's "
+                                                              "folder; none until the job reaches it")
 
 
 class LaunchRecord(Model):
@@ -72,9 +73,9 @@ class LaunchRecord(Model):
     it went, the job, its members or parts in order, and each one's runs once launched."""
 
     time: str = Field(description="when it went")
-    identity: str = Field(description="the identity of the machine it was launched from")
-    job: Job = Field(description="the job: the walk's process")
-    listed: list[Listed] = Field(description="its members or parts, in order")
+    identity: str = Field(description="the machine it was launched from")
+    job: Job = Field(description="the job's process")
+    listed: list[Listed] = Field(description="its stages, in order")
 
 
 def request_text(ctx: Context, request: JobRequest) -> str:
@@ -138,14 +139,12 @@ def restated_job(ctx: Context, launch: Path, job: Resources, member: Resources) 
 def restate(ctx: Context, folder: Path, resources: Resources) -> Path:
     """The maker writes the request of the existing folder ``folder`` again, its resources alone
     ``resources`` (jobs.md § 1.1): how a folder runs may change, never what it runs, so it then
-    reads `stale`, and is prepared again (§ 3). Refused, `not-allowed`, with what its state allows,
-    while a job holds the folder or a run of it goes — in a state that allows no prepare, which a
-    request stated again needs (§ 5.5)."""
+    reads `stale`, and is prepared again (§ 3). Refused in a state that allows no prepare, which a
+    request stated again needs — a job holds the folder, or a run of it goes — in the state's own
+    words, as a prepare there is, with what the state allows (§ 5.5; core.md § 7)."""
     m = machine(ctx)
     f, state = observe(ctx, folder)
-    if PREPARE not in m.allowed(state):
-        raise Refused(f"{folder} is {state.value}: its request is stated again only while no job holds it and no run "
-                      "of it goes", m.next(state, f), code="not-allowed", subject=str(folder))
+    m.require(state, PREPARE, f, str(folder))
     named = layout.read_once(ctx)
     return persist.atomic_write_text(folder / named.name("request"),
                                      request_text(ctx, restated(ctx, folder, resources)))
@@ -171,6 +170,23 @@ def launch_record(ctx: Context, folder: Path) -> persist.Read:
     return persist.read_record(folder / layout.read_once(ctx).name("launch_record"), LaunchRecord)
 
 
+def placed(ctx: Context, folder: Path, action: view.Action) -> view.Action:
+    """The action a launch folder's `maker.json` holds, without its project, with the values the
+    folder's own place gives it — its project, where the folder lies in one, as femkit's start
+    handed the jobs domain what says it (`makers.place`; jobs.md § 1.1), the jobs domain naming no
+    project — each its request takes and does not hold already: a project renamed, removed and
+    restored, or a demo replaced, keeps its jobs' next steps."""
+    where = makers.place()
+    if action.call is None or where is None:
+        return action
+    verb = view.verb(action.call.operation)
+    given = {k: v for k, v in where.values(ctx, Path(folder)).items()
+             if verb is not None and k in verb.request.model_fields and k not in action.call.request}
+    if not given:
+        return action
+    return view.command(verb, note=action.note, fills=action.fills, **{**action.call.request, **given})
+
+
 @dataclass(frozen=True)
 class Again:
     """What writes a launch folder again, as its `maker.json` names it (jobs.md § 1.2): the action
@@ -182,16 +198,33 @@ class Again:
 
 
 def maker(ctx: Context, folder: Path) -> Again:
-    """What writes a launch folder again, as its `maker.json` names it (`Again`): the action, none
-    where it names none or it does not read; one naming an operation femkit does not have never
-    offered, but named as `unknown`."""
+    """What writes a launch folder again, as its `maker.json` names it (`Again`): the action, with
+    what the folder's own place gives it — its project (`placed`) — none where it names none or it
+    does not read; one naming an operation femkit does not have never offered, but named as
+    `unknown`."""
     held = persist.read_record(folder / layout.read_once(ctx).name("maker_action"), MakerAction)
     if not held.reads:
         return Again(None)
     action = held.value.action
-    if action.call is not None and action.call.operation not in {v.name for v in view.verbs()}:
+    if action.call is not None and view.verb(action.call.operation) is None:
         return Again(None, unknown=action.call.operation)
-    return Again(action)
+    return Again(placed(ctx, folder, action))
+
+
+def after(ctx: Context, folder: Path) -> tuple[list[view.Action], list[Issue]]:
+    """A launch folder's next steps at its job's end (jobs.md § 1.1): those its maker gives now —
+    the maker of the operation its `maker.json` names, as femkit's start handed it (`makers`) —
+    and, where the maker refuses, that refusal as a warning, its code, subject and steps kept; none
+    where `maker.json` names no operation with a maker, or does not read — `job status` says so
+    (`maker-unknown`)."""
+    action = maker(ctx, folder).action
+    m = makers.steps_of(action.call.operation) if action is not None and action.call is not None else None
+    if m is None:
+        return [], []
+    try:
+        return m.steps(ctx, action), []
+    except Refusal as exc:
+        return [], [Issue.of(exc, "warning", f"the next steps after the job of {folder} are unknown for now: {exc}")]
 
 
 def at(folder: Path, relative: str) -> Path:
@@ -255,7 +288,17 @@ BINDING = states.Binding("calculation", {
        for s in ("pending", "queued", "running", "finished", "failed", "unreadable")},
 }, values={"dir": lambda f: str(f.folder),                                  # by its full path (jobs.md § 1)
            "job": lambda f: f.holding.address.id if f.holding else None,    # what `job cancel` names
-           "launch": lambda f: str(f.launch) if f.launch else None},        # the launch folder that holds it
+           "launch": lambda f: str(f.launch) if f.launch else None,         # the launch folder that holds it
+           # what its refusals say (`[refuses]`): the file changed since it was prepared, by its name and
+           # its full path; the job that holds it, and why; its newest run, its name, its words and
+           # its launch record
+           "changed": lambda f: f.differs,
+           "changed_file": lambda f: str(f.folder / f.differs) if f.differs else None,
+           "holding": lambda f: f.holding.why if f.holding else None,
+           "run": lambda f: str(f.newest.run) if f.newest else None,
+           "run_name": lambda f: f.newest.run.name if f.newest else None,
+           "run_words": lambda f: f.newest.words if f.newest else None,
+           "run_record": lambda f: str(f.newest.run / f.newest.facts.files.name("launched")) if f.newest else None},
    reads=frozenset({"unprepared", "stale", "held", "done", "launched", "regrouped", "unready", "in_launch",
                     "prepared", "pending", "queued", "running", "finished", "failed", "unreadable"}),
    acts=frozenset({PREPARE, LAUNCH}), drawn=True)     # what `job prepare`, `restate` and `job launch` ask
@@ -274,7 +317,8 @@ def request(ctx: Context, folder: Path, named: str, given: Mapping[Path, JobRequ
         return given[folder]
     name = layout.read_once(ctx).name("request")
     if not (folder / name).is_file():
-        raise UsageError(f"{named} holds no {name}: it is no calculation folder", code="no-request", subject=named)
+        raise UsageError(f"{named} holds no {name}: it is not a stage's or a job's folder", code="no-request",
+                         subject=named)
     return runs.request_of(ctx, folder)
 
 

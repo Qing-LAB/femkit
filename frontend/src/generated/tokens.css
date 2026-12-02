@@ -64,17 +64,11 @@
   --color-section-mesh: #0369a1;
   --color-section-study: #4f4ee5;
   --color-section-results: #4d7c0f;
-  --color-stage-geometry: #0f766e;
-  --color-stage-mesh: #0369a1;
-  --color-stage-convert: #0369a1;
-  --color-stage-solve: #4f4ee5;
-  --color-stage-read: #4d7c0f;
-  --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
   --color-wire-material: #b45309;
   --color-wire-component: #0f766e;
-  --color-wire-group: #4d7c0f;
+  --color-wire-group: #be123c;
   --color-wire-physics: #a21caf;
   --color-wire-mesh: #0369a1;
   --color-wire-observables: #4d7c0f;
@@ -195,7 +189,7 @@
   --layout-graph-banner: 360px;
 }
 
-:root[data-theme="light"] {
+:root[data-scheme="light"] {
   color-scheme: light;
   --color-canvas: #f5f7fb;
   --color-surface: #ffffff;
@@ -259,17 +253,11 @@
   --color-section-mesh: #0369a1;
   --color-section-study: #4f4ee5;
   --color-section-results: #4d7c0f;
-  --color-stage-geometry: #0f766e;
-  --color-stage-mesh: #0369a1;
-  --color-stage-convert: #0369a1;
-  --color-stage-solve: #4f4ee5;
-  --color-stage-read: #4d7c0f;
-  --color-stage-observe: #4d7c0f;
   --color-wire-project: #64708a;
   --color-wire-definition: #4a5570;
   --color-wire-material: #b45309;
   --color-wire-component: #0f766e;
-  --color-wire-group: #4d7c0f;
+  --color-wire-group: #be123c;
   --color-wire-physics: #a21caf;
   --color-wire-mesh: #0369a1;
   --color-wire-observables: #4d7c0f;
@@ -290,7 +278,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
+  :root:not([data-scheme]) {
     color-scheme: dark;
     --color-canvas: #0a0f1c;
     --color-surface: #111727;
@@ -354,17 +342,11 @@
     --color-section-mesh: #7dd3fc;
     --color-section-study: #8590f8;
     --color-section-results: #bef264;
-    --color-stage-geometry: #5eead4;
-    --color-stage-mesh: #7dd3fc;
-    --color-stage-convert: #7dd3fc;
-    --color-stage-solve: #8590f8;
-    --color-stage-read: #bef264;
-    --color-stage-observe: #bef264;
     --color-wire-project: #8f9bb0;
     --color-wire-definition: #c7d0dd;
     --color-wire-material: #fcd34d;
     --color-wire-component: #5eead4;
-    --color-wire-group: #bef264;
+    --color-wire-group: #fda4af;
     --color-wire-physics: #f0abfc;
     --color-wire-mesh: #7dd3fc;
     --color-wire-observables: #bef264;
@@ -385,7 +367,7 @@
   }
 }
 
-:root[data-theme="dark"] {
+:root[data-scheme="dark"] {
   color-scheme: dark;
   --color-canvas: #0a0f1c;
   --color-surface: #111727;
@@ -449,17 +431,11 @@
   --color-section-mesh: #7dd3fc;
   --color-section-study: #8590f8;
   --color-section-results: #bef264;
-  --color-stage-geometry: #5eead4;
-  --color-stage-mesh: #7dd3fc;
-  --color-stage-convert: #7dd3fc;
-  --color-stage-solve: #8590f8;
-  --color-stage-read: #bef264;
-  --color-stage-observe: #bef264;
   --color-wire-project: #8f9bb0;
   --color-wire-definition: #c7d0dd;
   --color-wire-material: #fcd34d;
   --color-wire-component: #5eead4;
-  --color-wire-group: #bef264;
+  --color-wire-group: #fda4af;
   --color-wire-physics: #f0abfc;
   --color-wire-mesh: #7dd3fc;
   --color-wire-observables: #bef264;
@@ -518,12 +494,6 @@
 [data-section="Mesh"] { --section: var(--color-section-mesh); }
 [data-section="Study"] { --section: var(--color-section-study); }
 [data-section="Results"] { --section: var(--color-section-results); }
-[data-stage="geometry"] { --stage: var(--color-stage-geometry); }
-[data-stage="mesh"] { --stage: var(--color-stage-mesh); }
-[data-stage="convert"] { --stage: var(--color-stage-convert); }
-[data-stage="solve"] { --stage: var(--color-stage-solve); }
-[data-stage="read"] { --stage: var(--color-stage-read); }
-[data-stage="observe"] { --stage: var(--color-stage-observe); }
 [data-wire="project"] { --wire: var(--color-wire-project); }
 [data-wire="material"] { --wire: var(--color-wire-material); }
 [data-wire="component"] { --wire: var(--color-wire-component); }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, Literal
@@ -15,8 +16,8 @@ from typing import Any, Literal
 from pydantic import Field, ValidationInfo, create_model, model_validator
 
 from femkit.config import settings
-from femkit.config.probe import Where
-from femkit.core import dirs, persist, states, text
+from femkit.definitions.models import Where
+from femkit.core import clock, dirs, persist, states, text
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse
@@ -71,16 +72,16 @@ class Host(Model):
 
 
 class ManagerFacts(Model):
-    kind: str | Unknown = Field(description="the manager kind (femkit/data/managers/)")
+    kind: str | Unknown = Field(description="the package manager: `conda` or `mamba`")
     path: str | Unknown = Field(description="the manager executable")
     version: str | Unknown = Field(description="its version")
-    root: str | Unknown = Field(description="its root (base) prefix")
+    root: str | Unknown = Field(description="its base environment's folder")
     platform: str | Unknown = Field(description="what an environment built here is for, e.g. linux-64")
-    run_enters: bool | Unknown = Field(description="whether `<manager> run -n femkit` runs inside the prefix the manager lists for the control environment here")
+    run_enters: bool | Unknown = Field(description="whether `<manager> run -n femkit` runs inside the control environment")
 
 
 class SchedulerFacts(Model):
-    kind: str = Field(description="the scheduler kind (femkit/data/schedulers/)")
+    kind: str = Field(description="the scheduler: `slurm`, or `local` for none")
     commands: dict[str, str | Unknown] = Field(default_factory=dict, description="each job command by role: where it is")
     probe: dict[str, str | Unknown] = Field(default_factory=dict, description="each probe command by role: where it is")
 
@@ -115,7 +116,7 @@ class Queue(Model):
 
 class EnvSnapshot(Model):
     state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 3.2"})
-    gpu: str | None = Field(default=None, description="its GPU qualification, when ready or failing")
+    gpu: str | None = Field(default=None, description="whether its GPU checks passed, when ready or failing")
     install_fingerprint: str | None = Field(default=None, description="from its manifest")
     solver_version: str | None = Field(default=None, description="from its manifest")
 
@@ -147,14 +148,14 @@ class Record(Model):
 
     measured: Measured = Field(description="when and where the probe ran")
     identity: str | Unknown = Field(description="the scheduler's cluster name, or the host name")
-    host: Host = Field(description="the machine the probe ran on; on a cluster, never what a job is fit against")
+    host: Host = Field(description="the machine the probe ran on; on a cluster, not the nodes a job runs on")
     manager: ManagerFacts = Field(description="the package manager here")
-    scheduler: SchedulerFacts = Field(description="the scheduler kind, and where its commands are")
+    scheduler: SchedulerFacts = Field(description="the scheduler, and where its commands are")
     partitions: dict[str, Partition] | Unknown = Field(description="each partition's limits and node groups")
     queues: list[Queue] | Unknown = Field(description="each (partition, QOS) pair this account may submit to")
     environments: dict[str, EnvSnapshot] | Unknown = Field(description="`env list` here when the probe ran")
     settings: Settings = Field(description="this machine's config.toml values a job run here needs, copied")
-    sources: dict[str, str] = Field(default_factory=dict, description="dotted part -> what measured it")
+    sources: dict[str, str] = Field(default_factory=dict, description="each fact, by its dotted key, and what measured it")
     notes: list[str] = Field(default_factory=list, description="what the probe could not do, and why")
 
     @model_validator(mode="before")
@@ -175,6 +176,18 @@ class Record(Model):
     def data(self) -> dict:
         """The record as its file holds it: its schema version first, no nulls."""
         return {"schema": SCHEMA, **self.model_dump(mode="json", exclude_none=True)}
+
+
+def planned(r: Record) -> dict:
+    """The record as a plan holds it: its file's data but when it was measured, a moment no plan
+    holds (api.md § 3) — `made` gives it the moment its apply runs."""
+    data = r.data()
+    return {**data, "measured": {k: v for k, v in data["measured"].items() if k != "time"}}
+
+
+def made(held: dict, moment: datetime) -> Record:
+    """The record a plan holds (`planned`), made at ``moment``: when its apply runs (jobs.md § 9.1)."""
+    return Record.model_validate({**held, "measured": {**held["measured"], "time": clock.stamp(moment)}})
 
 
 # ------------------------------------------------------------------ files

@@ -50,20 +50,20 @@ machine femkit has no record of yet, prep writes the cases and says what
 the stages wait for:
 
 ```console
-$ femkit config set paths.projects '"~/femkit-projects"' --yes
+$ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/state/femkit/operations/config/20261129T162629.831653Z
+[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170843.769779Z
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.config/femkit/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
-  2. make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+  2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 3 steps; logs in ~/.local/state/femkit/operations/project-square/20261129T162630.879305Z
+[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220444.918776Z
 [1/3] make the projects root ~/femkit-projects
-[2/3] make the global library ~/femkit-projects/materials, holding a copy of femkit's shipped materials: vacuum
+[2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -77,23 +77,23 @@ $ femkit project new square --from laplace_square --yes
   physics/electrostatics.toml
   project.toml
   studies/potential_distribution.toml
-next -- check the new project, as any other:
+next -- check the new project:
     femkit project check --project square
 $ femkit study prep --project square potential_distribution --engine elmer --yes
 [study prep] plan: 3 steps
-  1. write cases/potential_distribution/156e8ac89307…/case.json: mesh:uniform:size = 0.1 m
-  2. write cases/potential_distribution/ef05773679c6…/case.json: mesh:uniform:size = 0.05 m
-  3. write cases/potential_distribution/a5c0a2aeb9e9…/case.json: mesh:uniform:size = 0.025 m
-[study prep] 3 steps; logs in ~/.local/state/femkit/operations/project-square/20261129T162632.811262Z
-[1/3] write cases/potential_distribution/156e8ac89307…/case.json: mesh:uniform:size = 0.1 m
-[2/3] write cases/potential_distribution/ef05773679c6…/case.json: mesh:uniform:size = 0.05 m
-[3/3] write cases/potential_distribution/a5c0a2aeb9e9…/case.json: mesh:uniform:size = 0.025 m
+  1. write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
+  2. write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
+  3. write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
+[study prep] 3 steps; logs in ~/.local/share/femkit/state/operations/project-square/20261130T170846.946451Z
+[1/3] write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
+[2/3] write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
+[3/3] write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
 [study prep] potential_distribution: 3 cases written, 0 kept
   case                                                              point                        written
-  156e8ac89307309978a6ddb517424096d1fce92d8a6ca6c84e8ab4d57e3d7fb1  mesh:uniform:size = 0.1 m    now
-  ef05773679c69e03cd2ef23cd6f54d427b7071a318262647ae6176398a590e21  mesh:uniform:size = 0.05 m   now
-  a5c0a2aeb9e90d39dfad8d8ea5d42859800b09bb640b99a93814fd6e015d6f08  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.config/femkit/machines
+  5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a  mesh:uniform:size = 0.1 m    now
+  95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782  mesh:uniform:size = 0.05 m   now
+  42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9  mesh:uniform:size = 0.025 m  now
+  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -110,7 +110,7 @@ missing:
 
 ```console
 $ femkit study flow --project square potential_distribution --engine elmer
-[study flow] refused: there is no record of this machine in ~/.config/femkit/machines
+[study flow] refused: there is no record of this machine in ~/.local/share/femkit/config/machines
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -149,6 +149,16 @@ line says that prep states that job's resources again, and how they
 differ. Only what prep writes is a step of its plan; a prep with nothing to
 write asks nothing.
 
+The record `study prep` and `study flow` use is this machine's. To make the
+stages for another machine — the cluster whose record you carried over
+(chapter 1) — name it, `--target NAME`; with records of other machines
+here and none named, femkit asks you to name one. Prep's next step is then
+each job's path from the project's folder: copy the whole project to that
+machine, and type the line there, in the project's folder. A machine that
+runs jobs through a scheduler — a cluster's SLURM — cannot be sent one yet:
+submitting is not built ([plan](../plans/plan.md) § 4, M4), so prep offers
+no launch for it and says so.
+
 ## What `study flow` shows
 
 ```bash
@@ -185,9 +195,9 @@ Beside each word, `study flow` prints the stage's own state, more exactly:
 Under the table come the next steps, each a command you can type as it
 stands.
 
-A **job** — one of the folders under `launch/` (below) — has states of its
-own, which `job status` and `job list` show, and which say whether its
-launch is offered:
+A **job** — one of the study's three, each a folder under `launch/`
+(below) — has states of its own, which `job status` and `job list` show,
+and which say whether its launch is offered:
 
 | state | word | it means |
 |---|---|---|
@@ -200,16 +210,6 @@ launch is offered:
 A job goes whole the first time: one of its stages launched alone, before
 its job ever ran, is refused, its job's launch the next step; once it has
 run, a stage may be launched alone again.
-
-The record `study prep` and `study flow` use is this machine's. To make the
-stages for another machine — the cluster whose record you carried over
-(chapter 1) — name it, `--target NAME`; with records of other machines
-here and none named, femkit asks you to name one. Prep's next step is then
-each job's path from the project's folder: copy the whole project to that
-machine, and type the line there, in the project's folder. A machine that
-runs jobs through a scheduler — a cluster's SLURM — cannot be sent one yet:
-submitting is not built ([plan](../plans/plan.md) § 4, M4), so prep offers
-no launch for it and says so.
 
 ## What `study prep` writes
 
@@ -224,18 +224,20 @@ runs/potential_distribution/
 ├── read/<id>/          one read — Elmer's parser reading the solve's files into nodes.nc
 ├── observe/<id>/       one observe stage — your observe.py, run on the read's form
 └── launch/
-    ├── geometries-potential_distribution-001/          its geometries
-    ├── meshes-elmer-potential_distribution-001/        its meshes in Elmer
-    ├── conversions-elmer-potential_distribution-001/   its conversions
-    ├── mesh-elmer-potential_distribution-001/          its meshing job: the three above, one after another
-    ├── solves-elmer-potential_distribution-001/        its solve job
-    ├── readings-elmer-potential_distribution-001/      its reads
-    ├── observations-elmer-potential_distribution-001/  its observe stages
-    └── observe-elmer-potential_distribution-001/       its observe job: the reads, then the observe stages
+    ├── geometries-potential_distribution-001/          a batch: its geometries
+    ├── meshes-elmer-potential_distribution-001/        a batch: its meshes in Elmer
+    ├── conversions-elmer-potential_distribution-001/   a batch: its conversions
+    ├── mesh-elmer-potential_distribution-001/          its meshing job: the three batches above, one after another
+    ├── solves-elmer-potential_distribution-001/        its solve job, one batch: its solves
+    ├── readings-elmer-potential_distribution-001/      a batch: its reads
+    ├── observations-elmer-potential_distribution-001/  a batch: its observe stages
+    └── observe-elmer-potential_distribution-001/       its observe job: the two batches above, one after another
 ```
 
-Each launch folder is named by its batch, the engine where its stages are
-the engine's, the study — the last step of its name — and a number.
+A **batch** is the stages of one kind, which take nothing from each other,
+run one after another in one job; a job runs its batches in turn. Each
+folder of `launch/` is named by what it runs, the engine where its stages
+are the engine's, the study — the last step of its name — and a number.
 Another study, prepped, writes the same under its own `runs/<study>/`.
 Within one study, each stage's folder is named by what it is made from, so
 a stage another case needs too — the one geometry a mesh-size sweep shares
@@ -302,6 +304,16 @@ them: each step and its time, each iteration's residual, whether each
 solver converged, the values Elmer used, the result's norm and how the run
 ended.
 
+### A stage from another run — `--from`
+
+A stage reads what each stage before it made from that stage's newest run,
+which must have finished. To launch one stage alone from another run of a
+stage it reads — an earlier run you trust, or one not finished yet — name
+that run's folder: `femkit job launch DIR --from RUN`. A run not finished
+is a warning; each file it holds is checked as any is; and the new run
+records the run it read. A job launches several stages, so it refuses
+`--from`.
+
 ### When a solve fails, or does not converge
 
 Elmer's parser reads Elmer's own log, never its exit alone — Elmer exits 0
@@ -340,7 +352,7 @@ check holds every name the input uses to the mesh's: one missing stops the
 run there, *failed*, Elmer never started, its reason the check's:
 
 ```text
-the input names `left`, which the mesh it reads lacks: the engine would drop each without a word
+the input names `left`, which the mesh lacks: the engine would silently ignore each
 ```
 
 `project check` already holds every name your files use to the groups your
@@ -352,28 +364,28 @@ case and a column for each observable, each value in your study's display
 units, whether its solve converged, and its fidelity — `not matched`, until
 the match of each solve's input to the engine's own is built
 ([plan](../plans/plan.md) § 4, T). The first digits of a case's ID after
-the command — `156e8ac8` — show that case alone, a row for each of its
+the command — `365f3709` — show that case alone, a row for each of its
 observables and each array whole:
 
 ```text
 [result show] potential_distribution in elmer: 3 cases with results
   case          point                        potential_centre      fidelity     converged
-  156e8ac89307  mesh:uniform:size = 0.1 m    0.5000000000000004 V  not matched  yes
-  ef05773679c6  mesh:uniform:size = 0.05 m   0.500000000000002 V   not matched  yes
-  a5c0a2aeb9e9  mesh:uniform:size = 0.025 m  0.5000000000000002 V  not matched  yes
+  365f370983ee  mesh:uniform:size = 0.1 m    0.5000000000000004 V  not matched  yes
+  e63f2e2b72ad  mesh:uniform:size = 0.05 m   0.500000000000002 V   not matched  yes
+  035f75f75d4f  mesh:uniform:size = 0.025 m  0.5000000000000002 V  not matched  yes
 ```
 
 The exact potential at the square's centre is half the bias, 0.5 V, for
 any mesh: the difference is the last digits of a double.
 
 `case show` shows one case in full, named by the first digits of its ID:
-each of its stages with its state and what it was prepared with — its
-environment and fingerprint, its programs, a solve's input files with
-their SHA-256 — and each run with what it read from the stages before it
-and how it ended:
+each of its stages with its state, its folder and what it was prepared
+with — its environment and fingerprint, its programs, a solve's input
+files with their SHA-256 — and each run with what it read from the stages
+before it and how it ended:
 
 ```bash
-femkit case show 156e8ac8 --project square
+femkit case show 365f3709 --project square
 ```
 
 `--study` is needed only where those digits name cases of two studies;
@@ -382,12 +394,10 @@ shows the same stages, one line each beside its case: each stage's state,
 the run its newest run read of each stage before it, and, for a solve,
 whether its solver converged.
 
-An observe stage can be run again alone, once its job has run — after you
-change `observe.py`, say — by launching its folder, `job launch FOLDER`:
-it reads the newest run of each stage it takes from, which must have
-finished. `--from RUN` names another run, by its folder, of a stage it
-reads from; one that did not finish is read all the same, with a warning
-saying so.
+A stage can be run again alone, once its job has run — after its run
+failed for a cause outside your files — by launching its folder, `job
+launch DIR`: it reads the newest run of each stage it takes from, which
+must have finished, or the run `--from` names (above).
 
 ## Following a job
 
@@ -423,6 +433,17 @@ them: `study flow` shows those stages `to_prep`, *needs update*, or
 made before stay where they are, with everything they made; a stage is
 never made over. A stage whose input is in a job not launched yet goes in
 a job of its own kind, offered no launch until that job has run.
+
+Change `observe.py` — or add an observable — and each case's observe stage
+is a new one, since an observe stage is made from your script; its solve
+is not touched. `study prep` writes the new observe stages, and `study
+flow` then offers the launch of the observe job that holds them, which
+runs them on the solves already made:
+
+```bash
+femkit study prep --project square potential_distribution --engine elmer
+femkit study flow --project square potential_distribution --engine elmer
+```
 
 ## A study's name
 

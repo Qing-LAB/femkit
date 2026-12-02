@@ -1,12 +1,8 @@
-/* ActionButton: a press edged in its group's accent; a line to copy; a flow's refusal. */
+/* ActionButton: a press edged in its group's accent; a flow's refusal and its log's line. */
 .action { display: inline-flex; position: relative; }
 .action > .button { box-shadow: inset var(--size-stripe) 0 0 var(--group, var(--color-accent)); padding-left: var(--space-3); }
 .action > .button--primary { box-shadow: inset var(--size-stripe) 0 0 var(--group, var(--color-primary-strong)); }
 .action__row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.action__shell {
-  display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%;
-  padding-left: var(--space-2); background: var(--color-code); border-radius: var(--size-radius-sm);
-}
 .action__line {
   font-family: var(--type-mono); font-size: var(--type-size-xs); color: var(--color-text);
   overflow-wrap: anywhere; white-space: pre-wrap;

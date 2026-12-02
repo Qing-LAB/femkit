@@ -1,14 +1,19 @@
 """The flask application: the routes of web.md § 1, built from the registry.
 
 Nothing here knows an operation: each is served from its declaration, as the
-command line serves it (api.md § 4).
+command line serves it (api.md § 4). Each route's path, and every sentence it
+answers a refusal with, is the page declaration's (`addresses`, `door`; web.md
+§ 8.1).
 """
 
 from __future__ import annotations
 
 import base64
+import mimetypes
 import queue
+import secrets
 import threading
+import time
 import traceback
 from pathlib import Path
 from typing import Iterator
@@ -16,13 +21,17 @@ from typing import Iterator
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from femkit import registry
-from femkit.core import commandline, eventlog, view
+from femkit import reference, registry
+from femkit.core import commandline, eventlog, persist, view
 from femkit.core.schema import choices
 from femkit.core.markdown import headings
 from femkit.core.errors import Busy, PlanStale, Refusal
-from femkit.core.operations import Context, Operation, OperationAddress, Plan, PlanAnswer, SilentObserver, operations_root
+from femkit.core.operations import (Context, FileOutcome, Operation, OperationAddress, Plan, PlanAnswer, SilentObserver,
+                                    Started, operations_root, upload_field)
 from femkit.core.process import TAIL_LINES, tail
+from femkit.core.text import said
+from femkit.core.schema import parsed
+from femkit.definitions import groups
 from femkit.server import health
 from femkit import page as page_declaration
 from femkit.server.protocol import HEALTH_ROUTE, Listen
@@ -34,6 +43,39 @@ POLL = 0.25              # seconds between looks at a growing event log
 KEEPALIVE = 5.0          # seconds of quiet after which a stream sends an empty line
 
 REFUSAL_STATUS = 409
+DOWNLOAD_FOR = 300.0         # seconds a download's address is good for, once
+NONCE = (8, 128)             # the length of a health route's nonce, at least and at most
+
+
+class _Downloads:
+    """The files outcomes are, each by a one-time token made for that outcome alone: good once, and
+    for `DOWNLOAD_FOR` seconds, so the session's token never stands in an address a browser may keep
+    or log (web.md § 1). Each is held as its operation and its outcome — names and sizes, never
+    bytes — and made as it is sent."""
+
+    def __init__(self, addresses: page_declaration.Addresses) -> None:
+        self.held: dict[str, tuple[Operation, FileOutcome, float]] = {}
+        self.lock = threading.Lock()
+        self.addresses = addresses
+
+    def give(self, op: Operation, outcome: FileOutcome) -> FileOutcome:
+        """``outcome`` with its download's address, where it is done."""
+        if not outcome.ok():
+            return outcome
+        token = secrets.token_urlsafe(32)
+        with self.lock:
+            now = time.monotonic()
+            self.held = {t: h for t, h in self.held.items() if h[2] > now}
+            self.held[token] = (op, outcome, now + DOWNLOAD_FOR)
+        return outcome.model_copy(update={"address": self.addresses.route("download", token=token)})
+
+    def take(self, token: str) -> tuple[Operation, FileOutcome] | None:
+        """The file ``token`` gives, once; none for a token not given, taken already, or too old."""
+        with self.lock:
+            held = self.held.pop(token, None)
+        if held is None or held[2] <= time.monotonic():
+            return None
+        return held[:2]
 
 
 def _json(model) -> Response:
@@ -46,6 +88,33 @@ def _line(model) -> str:
     return model.model_dump_json(by_alias=True) + "\n"
 
 
+def _rule(addresses: page_declaration.Addresses, name: str) -> str:
+    """The route ``name`` as flask writes a rule: each part the declaration writes `{name}` as
+    `<name>`, and `{name:path}`, which may hold a `/`, as `<path:name>`."""
+    route, out, at = addresses.route(name), [], 0
+    for p in parsed(route):
+        out += [route[at:p.span[0]], f"<{p.argument}:{p.name}>" if p.argument else f"<{p.name}>"]
+        at = p.span[1]
+    return "".join(out) + route[at:]
+
+
+def _started(observer: "_Started") -> Iterator[str]:
+    """A line for each run that started since the last asked: its operation directory and its steps."""
+    while not observer.started.empty():
+        yield _line(observer.started.get())
+
+
+def _ended(kind: str, value, app: Flask) -> str:
+    """The last line of an apply's answer: how it ended — its outcome, a refusal, or a defect, said
+    in the log as every defect is (web.md § 1)."""
+    if kind == "outcome":
+        return _line(view.Ended(ok=value.ok(), outcome=value.model_dump(mode="json")))
+    if isinstance(value, Refusal):
+        return _line(view.RefusalAnswer.of(value))
+    app.logger.error("defect: %s", "".join(traceback.format_exception(value)))
+    return _line(view.DefectAnswer.of(value))
+
+
 def _defect(exc: BaseException, app: Flask) -> Response:
     """A defect: the reason and the operation's log, never a stack trace (web.md § 5)."""
     app.logger.error("defect: %s", "".join(traceback.format_exception(exc)))
@@ -54,10 +123,10 @@ def _defect(exc: BaseException, app: Flask) -> Response:
     return response
 
 
-def _body() -> dict:
+def _body(door: dict[str, str]) -> dict:
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        raise _BadBody("the body is one JSON object: the request")
+        raise _BadBody(door["body"])
     return data
 
 
@@ -66,14 +135,15 @@ class _BadBody(Exception):
 
 
 class _Started(SilentObserver):
-    """Tells the route each run's operation directory as it starts: an operation over
-    several subjects runs once per subject (core.md § 6)."""
+    """Tells the route each run as it starts — its operation directory, and the steps it runs as its
+    own plan states them: an operation over several subjects runs once per subject (core.md § 6),
+    each run's steps named as its event log names them (web.md § 1)."""
 
     def __init__(self) -> None:
-        self.where: queue.Queue[Path] = queue.Queue()
+        self.started: queue.Queue[Started] = queue.Queue()
 
     def operation_start(self, plan: Plan, where: Path) -> None:
-        self.where.put(where)
+        self.started.put(Started.of(plan, where))
 
 
 def _operation_dir(subject: str, at: str) -> Path:
@@ -86,13 +156,27 @@ def _operation_dir(subject: str, at: str) -> Path:
     return where
 
 
-def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] | None = None) -> Flask:
+def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], checkout: Path) -> Flask:
+    """The application serving ``operations`` and the documents of ``checkout``, the repository the
+    viewer shows (web.md §§ 1, 2) — each handed by its caller, the server's child handing the
+    registry's and the checkout femkit runs from, never a default only a test overrides (testing.md
+    § 2.1). Each request's context is the process's (api.md § 2.4)."""
     app = Flask(__name__, static_folder=None)
     app.url_map.merge_slashes = False  # a path is taken as written, never rewritten into another
     app.json.sort_keys = False         # an answer keeps its model's order: the declaration's groups in the person's (web.md § 8.1)
-    access.install(app, token, listen)
-    ops = registry.offered(operations if operations is not None else registry.operations(), "page")
-    declared = page_declaration.load(ops)
+    ops = registry.offered(operations, "page")
+    declared = page_declaration.load(ops, Context.from_process().definitions)
+    door, addresses = declared.door, declared.addresses
+    access.install(app, token, listen, declared,
+                   uploads={addresses.route("apply", words=name.replace(".", "/")) for name, op in ops.items()
+                            if op.changes and upload_field(op.request) is not None})
+    downloads = _Downloads(addresses)
+    documents = checkout
+    # The digest of the declaration and the schemas this server serves, as its own code gives them: a page
+    # built from others — femkit updated under a running server — says the server is older (web.md § 9.1).
+    served = page_declaration.digest(declared, reference.page_schemas())
+    # The line that restarts this server, its own port or socket named: what such a page shows (§ 9.1).
+    restarting = page_declaration.restart(declared, listen).command
     streams = threading.BoundedSemaphore(STREAMS)
     stopping = threading.Event()  # set when the server stops: every event stream ends
     app.extensions["femkit.stopping"] = stopping
@@ -116,7 +200,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
         """Whatever else a route meets, answered in JSON, never as an HTML page (web.md § 5): an
         HTTP error the door has a code for is refused with it, anything else is a defect."""
         if isinstance(exc, HTTPException) and exc.code in access.HTTP_ERRORS:
-            code, message = access.HTTP_ERRORS[exc.code]
+            code, message = access.http_error(declared, exc.code)
             return access.refusal(exc.code, code, request.path, message)
         return _defect(exc, app)
 
@@ -125,61 +209,90 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
     @app.get(HEALTH_ROUTE)
     def health_route():
         nonce = request.args.get("nonce", "")
-        if not 8 <= len(nonce) <= 128:
-            return access.refusal(400, "nonce", "nonce", "send a nonce of 8 to 128 characters")
+        least, most = NONCE
+        if not least <= len(nonce) <= most:
+            return access.refusal(400, "nonce", "nonce", said(door["nonce"], least=least, most=most))
         return _json(view.Proof(proof=health.proof(token, nonce)))
 
-    @app.get("/api/operations")
+    @app.get(_rule(addresses, "operations"))
     def list_operations():
+        ctx = Context.from_process()
         return jsonify([view.OperationInfo(name=op.name, description=op.doc, effect=op.verb.effect,
-                                           group=registry.group_name(op.name),
+                                           group=groups.group_name(op.name),
                                            words=commandline.words(op.name, op.request, {}),
-                                           fills=[view.Fill.of(op.request, n) for n in op.request.model_fields],
+                                           fills=[view.Fill.of(op.request, n)
+                                                  for n, field in op.request.model_fields.items()
+                                                  if not commandline.hidden(field)],
                                            request=op.request.model_json_schema(),
                                            result=op.result.model_json_schema(mode="serialization"),
                                            choices={name: held[1] for name, field in op.request.model_fields.items()
-                                                    if (held := choices(field)) is not None}
+                                                    if (held := choices(field, ctx)) is not None}
                                            ).model_dump(mode="json") for op in ops.values()])
 
-    @app.get("/api/page")
+    @app.get(_rule(addresses, "page"))
     def declaration_route():
-        return _json(declared)
+        response = _json(declared)
+        response.set_etag(served)
+        response.headers[page_declaration.RESTART_HEADER] = restarting
+        return response
 
-    @app.post("/api/<path:name>/plan")
-    def plan_route(name: str):
-        op = lookup(name)
+    @app.post(_rule(addresses, "plan"))
+    def plan_route(words: str):
+        op = lookup(words)
         if not op.changes:
             abort(404)
-        req = op.request_from(_body())  # a refusal of the body is the client's, never a defect
-        plan = op.plan(req, Context.from_process())
+        ctx = Context.from_process()
+        req = op.request_from(_body(door), ctx)  # a refusal of the body is the client's, never a defect
+        plan = op.plan(req, ctx)
         return _json(PlanAnswer.of(plan))
 
-    @app.post("/api/<path:name>/apply")
-    def apply_route(name: str):
-        op = lookup(name)
+    def outcome_of(op: Operation, value):
+        """An apply's outcome as the route answers it: one naming a file carrying its one-time
+        download address (web.md § 1)."""
+        return downloads.give(op, value) if isinstance(value, FileOutcome) else value
+
+    @app.post(_rule(addresses, "apply"))
+    def apply_route(words: str):
+        op = lookup(words)
         if not op.changes:
             abort(404)
-        body = _body()
+        upload = upload_field(op.request) is not None
+        if upload:   # the body is the file itself, its request and digest in the query (web.md § 1)
+            try:
+                body = {"request": persist.json_value(request.args.get("request", "")),
+                        "digest": request.args.get("digest")}
+            except ValueError:
+                raise _BadBody(door["body-upload"]) from None
+        else:
+            body = _body(door)
         if not isinstance(body.get("request"), dict):
-            raise _BadBody('the body is one JSON object: {"request": {…}, "digest": "…"}')
-        req = op.request_from(body["request"])
+            raise _BadBody(door["body-apply"])
         ctx = Context.from_process()
+        req = op.request_from(body["request"], ctx)
         plan = op.plan(req, ctx)
-        if plan.digest() != body.get("digest"):
-            raise PlanStale("what this would do changed since you saw the plan; look at the new plan",
+        if plan.digest() != body.get("digest"):   # the same request planned again, its next step (api.md § 3)
+            raise PlanStale(door["plan-differs"],
+                            (view.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                             code="plan-differs", subject=op.name)
         observer, done = _Started(), queue.Queue(maxsize=1)
 
-        def work() -> None:  # runs to its end whether or not the page still reads (web.md § 1)
+        def work(stream=None) -> None:  # runs to its end whether or not the page still reads (web.md § 1)
             try:
-                done.put(("outcome", op.apply(plan, ctx, observer)))
+                applied = op.apply(plan, ctx, observer, upload=stream) if upload else op.apply(plan, ctx, observer)
+                done.put(("outcome", outcome_of(op, applied)))
             except BaseException as exc:  # noqa: BLE001 — handed to the route
                 done.put(("error", exc))
 
+        if upload:   # the body read here, in the request's own thread, before the answer begins
+            work(request.stream)
+            kind, value = done.get()
+            if kind == "error" and isinstance(value, Refusal) and observer.started.empty():
+                return access.answer(value, REFUSAL_STATUS)
+            return Response("".join([*_started(observer), _ended(kind, value, app)]), mimetype="application/x-ndjson")
         threading.Thread(target=work, name=f"apply {op.name}", daemon=True).start()
         while True:  # until the run starts, or ends before starting (a refusal, a held lock)
             try:
-                where = observer.where.get(timeout=0.05)
+                first = observer.started.get(timeout=0.05)
                 break
             except queue.Empty:
                 if not done.empty():
@@ -191,38 +304,47 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
                     return _defect(value, app)
 
         def answer() -> Iterator[str]:
-            yield _line(view.Started(operation=str(OperationAddress.of(where))))
+            yield _line(first)
             while True:  # each later run's directory as it starts, until the apply ends
                 try:
                     kind, value = done.get(timeout=0.2)
                     break
                 except queue.Empty:
-                    pass
-                while not observer.where.empty():
-                    yield _line(view.Started(operation=str(OperationAddress.of(observer.where.get()))))
-            while not observer.where.empty():
-                yield _line(view.Started(operation=str(OperationAddress.of(observer.where.get()))))
-            if kind == "outcome":
-                yield _line(view.Ended(ok=value.ok(), outcome=value.model_dump(mode="json")))
-            elif isinstance(value, Refusal):
-                yield _line(view.RefusalAnswer.of(value))
-            else:
-                app.logger.error("defect: %s", "".join(traceback.format_exception(value)))
-                yield _line(view.DefectAnswer.of(value))
+                    yield from _started(observer)
+            yield from _started(observer)
+            yield _ended(kind, value, app)
 
         return Response(answer(), mimetype="application/x-ndjson")
 
-    @app.post("/api/<path:name>")
-    def run_route(name: str):
-        op = lookup(name)
+    @app.post(_rule(addresses, "run"))
+    def run_route(words: str):
+        op = lookup(words)
         if op.changes:
-            return access.refusal(405, "method", request.path,
-                                  f"{op.name} changes things: POST to its /plan, then /apply")
-        req = op.request_from(_body())
-        result = op.run(req, Context.from_process())
+            return access.refusal(405, "method", request.path, said(
+                door["changes"], operation=op.name, plan=addresses.route("plan", words=words),
+                apply=addresses.route("apply", words=words)))
+        ctx = Context.from_process()
+        req = op.request_from(_body(door), ctx)
+        result = op.run(req, ctx)
         return _json(view.RunAnswer(ok=result.ok(), result=result.model_dump(mode="json")))
 
-    @app.get("/api/events/<subject>/<at>")
+    @app.get(_rule(addresses, "download"))
+    def download_route(token: str):
+        """The file an outcome is, made as it is sent — its operation's stream — and written nowhere
+        here, its exact length its `Content-Length`, under its name: its token good once and for a
+        short while; a source shorter than it was measured, or a cut connection, ends it short, and one
+        longer is sent cut at its measured size, named in the operation's log (web.md § 1)."""
+        held = downloads.take(token)
+        if held is None:
+            abort(404)
+        op, outcome = held
+        response = Response(op.stream(outcome),
+                            mimetype=mimetypes.guess_type(outcome.name)[0] or "application/octet-stream")
+        response.headers["Content-Length"] = str(outcome.size)
+        response.headers["Content-Disposition"] = f'attachment; filename="{outcome.name}"'
+        return response
+
+    @app.get(_rule(addresses, "events"))
     def events_route(subject: str, at: str):
         where, path = _operation_dir(subject, at), request.path
 
@@ -230,8 +352,8 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
             # The slot is taken here, when the stream is read, so a response never read (HEAD)
             # holds none; a client that went away is found by the next keep-alive line.
             if not streams.acquire(blocking=False):
-                yield _line(view.RefusalAnswer.of(Busy(f"at most {STREAMS} event streams are open at once",
-                                                       code="streams", subject=path)))
+                yield _line(view.RefusalAnswer.of(Busy(said(door["streams"], count=STREAMS), code="streams",
+                                                       subject=path)))
                 return
             try:
                 sent, quiet = None, 0.0
@@ -252,7 +374,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
 
         return Response(stream(), mimetype="application/x-ndjson")
 
-    @app.get("/api/tail/<subject>/<at>/<path:step>")
+    @app.get(_rule(addresses, "tail"))
     def tail_route(subject: str, at: str, step: str):
         where = _operation_dir(subject, at)
         found = next((s for s in eventlog.fold(eventlog.EventLog.of(where).events()).steps if s.id == step), None)
@@ -267,36 +389,35 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation] |
 
     # ------------------------------------------------------------ the documents
 
-    @app.get("/api/docs")
+    @app.get(_rule(addresses, "docs"))
     def docs_list():
-        return _json(view.Documents(files=[p for p in docs.listing() if p.endswith(docs.MARKDOWN)]))
+        return _json(view.Documents(files=[p for p in docs.listing(documents) if p.endswith(docs.MARKDOWN)]))
 
-    @app.get("/api/docs/<path:name>")
-    def docs_file(name: str):
-        found = docs.read(name)
+    @app.get(_rule(addresses, "doc"))
+    def docs_file(path: str):
+        found = docs.read(documents, path)
         if found is None:
             abort(404)
         kind, data = found
         if kind == "markdown":
             text = data.decode("utf-8", errors="replace")
-            return _json(view.Document(path=name, text=text, headings=[
+            return _json(view.Document(path=path, text=text, headings=[
                 view.Heading(level=h.level, text=h.text, anchor=h.anchor) for h in headings(text)]))
-        return _json(view.Image(path=name, type=kind, data=base64.b64encode(data).decode("ascii")))
+        return _json(view.Image(path=path, type=kind, data=base64.b64encode(data).decode("ascii")))
 
     # ------------------------------------------------------------ the page
 
     @app.get("/")
     def page():
         if not (STATIC / "index.html").is_file():
-            return Response("femkit: the web page's bundle is not here; `femkit web build` builds it. "
-                            "The /api routes serve meanwhile.\n", mimetype="text/plain")
+            return Response(door["not-built"] + "\n", mimetype="text/plain")
         return send_from_directory(STATIC, "index.html")
 
     def static_file(name: str):
         return send_from_directory(STATIC, name)
 
     # The document viewer and the bundle's files, at the addresses the declaration gives (web.md §§ 1, 8.1).
-    app.add_url_rule(declared.addresses.documents, "docs_page", page, methods=["GET"])
-    app.add_url_rule(declared.addresses.bundle + "<path:name>", "static_file", static_file, methods=["GET"])
+    app.add_url_rule(addresses.documents, "docs_page", page, methods=["GET"])
+    app.add_url_rule(addresses.bundle + "<path:name>", "static_file", static_file, methods=["GET"])
 
     return app

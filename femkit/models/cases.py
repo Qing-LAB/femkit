@@ -39,7 +39,7 @@ from typing import Any, Iterable, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
-from femkit.core import persist, view
+from femkit.core import persist, text, view
 from femkit.core.errors import Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in
@@ -204,8 +204,8 @@ class Drawing(Model):
 
     frame: CaseFrame = Field(description="its frame: its dimension and its unit, and, for an axisymmetric physics, "
                                          "the axis it is revolved about", json_schema_extra={"doc": "geometry.md § 3"})
-    inputs: dict[str, Exact] = Field(description="the value of each definition its contract declares the script "
-                                                 "reads, by the definition's name")
+    inputs: dict[str, Exact] = Field(description="the value of each definition its script reads, by the "
+                                                 "definition's name")
     files: dict[str, str] = Field(description="each of its files — its script's among them — by its name, with its "
                                               "SHA-256")
     groups: dict[str, str] = Field(description="each group it promises, with its dimension")
@@ -242,9 +242,8 @@ class CaseComponent(Drawing):
         return Drawing(**{name: getattr(self, name) for name in Drawing.model_fields})
 
 
-#: The shape `case.json` is written in (models.md § 2): raised when a step's `takes` became
-#: `takes_from` and the recipe held its mesher, so a case of the first shape reads as one whose file
-#: does not load, never as one of this.
+#: The shape `case.json` is written in (models.md § 2): a case of another reads as one whose file does
+#: not load.
 SHAPE = 2
 
 
@@ -399,11 +398,11 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
                 next(iter(named)) if len(named) == 1 else None)
             if chosen not in named:
                 raise Unstated(f"{group}'s material {assigned.material} holds {', '.join(named) or 'no dataset'} for "
-                               f"{prop}, and the assignment names none of them", code="dataset-unstated",
+                               f"{prop}: name one in the assignment's `datasets`", code="dataset-unstated",
                                subject=f"{where}:assign.{group}.datasets.{prop}")
             if named[chosen].form != prop:
-                raise Refused(f"{group}'s dataset {chosen} is held as {named[chosen].form}, a form of the {prop} read, "
-                              f"and no case converts one yet: a dataset held as the {prop} itself would do",
+                raise Refused(f"{group}'s dataset {chosen} is held as {named[chosen].form}, which femkit does not convert "
+                              f"yet to the {prop} read: use a dataset of the {prop} itself",
                               code="form-unconverted", subject=f"{where}:assign.{group}.datasets.{prop}")
             properties[prop] = CaseDataset(dataset=chosen, data=content(named[chosen].data, applied.definitions,
                                                                         c.units, held.address))
@@ -456,7 +455,7 @@ def _findings(c: Checking, study: Part, errors: list[Issue], again: tuple[view.A
     every finding it rests on carried, shown before its sentence (core.md § 9)."""
     if errors:
         first = c.opened.owner(errors[0].subject)
-        raise Refused(f"the parts {called(study.address)} uses have findings to resolve", again,
+        raise Refused(f"the parts {called(study.address)} uses have errors to fix", again,
                       code="has-findings", subject=str(first.address), issues=errors)
 
 
@@ -478,7 +477,7 @@ def ready(c: Checking, study: Part, issues: list[Issue]) -> None:
     for kind, name, named in ((study.address.kind, study.address.name, project.studies),
                               (component, study.data.component, project.components)):
         if name not in named:
-            raise Refused(f"the project file does not name the {kind} {name}: it is inert, `study prep` makes no case of it",
+            raise Refused(f"the project file does not list the {kind} {name}, so `study prep` makes no case of it",
                           again, code="not-named", subject=str(Address(kind, name)))
 
 
@@ -526,11 +525,9 @@ def waiting(c: Checking, study: Part, waits: list[Valued]) -> Issue | None:
     kind = c.opened.layout.project_kind
     keys = c.opened.layout.objects[DEFINITION].keys
     return door.finding(c.opened, Address(kind, None, (*keys, names[0])), code="not-kept", severity="info",
-                        message=f"the cases of {called(study.address)} at {len(waits)} "
-                                f"{'point' if len(waits) == 1 else 'points'} rest on "
-                                f"{', '.join(f'`{n}`' for n in names)}, computed by definitions.py, whose values "
-                                "`study prep` has not kept for them: their stages are not formed until `study prep` "
-                                "computes them")
+                        message=f"the cases of {called(study.address)} at {text.count(len(waits), 'point')} rest on "
+                                f"{', '.join(f'`{n}`' for n in names)}, computed by definitions.py: their stages wait "
+                                "until `study prep` computes them")
 
 
 # ------------------------------------------------------------------ the cases written
@@ -551,10 +548,14 @@ def write(opened: door.Opened, study: str, made: MadeCase) -> None:
     door.write_output(opened, door.case_file(opened, study, made.id), _json(made.case))
 
 
+#: A case's point where its study has no axis, as every command says it.
+NO_AXIS = "no axis"
+
+
 def at_point(point: dict[str, Any]) -> str:
     """Every value of a case's point, as the study writes it — `mesh:uniform:size = 0.1 m` — or, for
-    a study with no axis, `the one case` (workflow.md § 7)."""
-    return ", ".join(f"{k} = {as_written(v)}" for k, v in point.items()) or "the one case"
+    a study with no axis, `no axis`: how every command says a case's point (models.md § 5.3)."""
+    return ", ".join(f"{k} = {as_written(v)}" for k, v in point.items()) or NO_AXIS
 
 
 def as_written(value: Any) -> str:

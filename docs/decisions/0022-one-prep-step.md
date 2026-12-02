@@ -3,7 +3,7 @@
 **Role:** ADR
 
 **Status:** accepted (2026-11-26); built, its definitions step with ADR 0021,
-and the page's Preview and Prep. It withdraws
+and the page's Prepare. It withdraws
 `study expand` and `study mesh` as commands of their own, their work prep's
 steps, and `case prepare` as a command to come, the solve's input a stage
 prep writes; it amends [ADR 0016](0016-every-step-runs-from-a-run-folder.md)
@@ -90,7 +90,7 @@ of this decision, read against that design, found what this one corrects.
    prep writes the definitions and the cases, and its outcome names what the
    stages wait for, with the steps that settle it; a study binding no
    environment is prepped to its cases. Any other refusal writes nothing.
-5. **One entry, two doors.** The page's **Preview** and **Prep** run the same
+5. **One entry, two doors.** The page's **Prepare** runs the same
    operation as the command line, and show the same answer; the page's
    context names the machine.
 6. **Where the person's Python runs**: in `project check`, which computes and

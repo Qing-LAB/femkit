@@ -2,9 +2,10 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-29), the person's; built with plan § 4, F. The
+**Status:** accepted (2026-11-29), the person's; built. The
 measure the colour-blind preset is held to, and its minimum, are technical
-details settled when it is built
+details settled when it is built; decision 3's sets amended 2026-12-01 (a
+stage wears its section's colour)
 
 **Authority:** the reasons and the alternatives only;
 [`web.md`](../contracts/web.md) §§ 10.1, 10.3, 12,
@@ -71,7 +72,10 @@ offered the whole theme, answered "yes, allow all of it".
    carries meaning by its colour alone — the sets the page declaration
    declares: sections, wires, stage kinds and block words — stays apart under
    protanopia and deuteranopia. The person copies one to `theme.toml` to
-   start from it or to go back to femkit's.
+   start from it or to go back to femkit's. *Amended 2026-12-01:* a stage
+   kind wears the colour of the section it is made from, declared once
+   ([`web.md`](../contracts/web.md) § 8.1), so its colours are the sections'
+   set, and a theme's colour of a section reaches its stages.
 4. **The preset measured.** A test holds each of those sets of colours apart,
    each colour from the others of its set, under a standard simulation of
    each deficiency, by a colour difference of at least a stated minimum, and

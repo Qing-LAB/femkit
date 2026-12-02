@@ -1,13 +1,12 @@
-"""The Laplace square: a square of side `side` in the x-y plane, its lower-left corner at the
-frame's origin, with the groups its contract (component.toml) promises — the body `domain`,
-and its sides `left` (x = 0), `right` (x = side) and `sides` (the top and the bottom).
+"""The Laplace square (manual: 3 · Write each part): a square of side `side` in the x-y plane,
+its lower-left corner at the frame's origin, with the groups component.toml promises: the body
+`domain`, and its sides `left` (x = 0), `right` (x = side) and `sides` (the top and the bottom).
 
-femkit runs it as `python geometry.py INPUTS OUTPUT` (manual: 3 · Write each part). INPUTS is
-a JSON file, {"schema": 2, "definitions": {"side": 1.0}}: each definition the contract declares, a
-length in the frame's unit — metres here. OUTPUT is the file to write the geometry to; its
-format is femkit's choice, by its extension. The script builds the shapes and names the
-groups; it does not mesh, since meshing is femkit's next step. Run it by hand the same way,
-with an INPUTS file of your own.
+femkit runs it as `python geometry.py INPUTS OUTPUT`. INPUTS is a JSON file, {"schema": 2,
+"definitions": {"side": 1.0}}: each definition component.toml lists, a length in the frame's
+unit (metres here). OUTPUT is the file to write the geometry to, in the format its extension
+names. The script builds the shapes and names the groups; femkit meshes them next. To run it by
+hand, write an INPUTS file of your own.
 """
 
 import json

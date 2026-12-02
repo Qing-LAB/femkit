@@ -37,7 +37,7 @@ An error on it holds back its own observe stages alone: it is no part a study us
 
 from __future__ import annotations
 
-from typing import Annotated, ClassVar, Generator, Iterator, Literal
+from typing import Annotated, Generator, Iterator, Literal
 
 from pydantic import Field
 
@@ -53,11 +53,13 @@ from femkit.models.typed import Typed, unit_said
 from femkit.projects.checking import DEFINITION, Checking, Registration, at_line
 from femkit.projects.door import Part
 from femkit.projects.names import STEP
-from femkit.projects.schemas import PartFile
+from femkit.projects.schemas import VERSION, PartFile
 
 KEY = "models.observables"   # the key the layout names this schema by (projects.md § 4)
 OBSERVABLE = "observable"    # its object type, whose table the layout's declaration names (projects.md § 4)
-SCRIPT = "observe.py"        # the file of its functions, the one its kind fixes (projects.md § 4)
+#: The shape of a case's observables' file, `observables.nc`, its `schema` attribute (models.md §§ 2,
+#: 10.1): written by the observe stage from its document, held on read by the results domain.
+OBSERVED = 1
 ARGUMENTS = 1                # an observable's function takes one argument, `case` (models.md § 5.2)
 #: What `case` hands a function of what its `takes` lists: each field of `takes`, with the table of
 #: `case` it is read from, `case.defs.<name>` and `case.groups.<name>` (models.md § 5.2) — the one
@@ -68,53 +70,55 @@ HANDED = {"definitions": "defs", "groups": "groups"}
 Name = Annotated[str, Field(pattern=whole(STEP))]   # an observable's name: one step of the name rule
 
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+OBSERVABLES_SECTION = "3-write-each-part.md#observables--observablesname"
+
+
 class Takes(Model):
     """What an observable's function takes of a case beside its solve's run (models.md § 5.2) —
     the one statement of what it uses."""
 
-    definitions: list[str] = as_reference("the project's definitions it reads, by name, each at the case's point, in "
-                                          "SI units, as `case.defs.<name>`", "definition", default_factory=list)
-    groups: list[str] = as_reference("groups of the components of the studies it reads, by name, each as the built "
-                                     "geometry holds it, with its regions in the case's mesh, as `case.groups.<name>`",
-                                     "group", default_factory=list)
-    forms: list[str] = Field(default_factory=list, description="the standard forms of its solve's output it reads, "
-                             "each by its artifact type — `form/nodes`, the solve's values at its nodes, which every "
-                             "engine's parser gives — as `case.forms[\"form/nodes\"]`",
-                             json_schema_extra={"doc": "models.md § 5.2"})
+    definitions: list[str] = as_reference("the definitions it reads, by name, as `case.defs.<name>`, in SI units",
+                                          "definition", default_factory=list)
+    groups: list[str] = as_reference("the groups it reads, by name, as `case.groups.<name>`, with their regions in "
+                                     "the mesh", "group", default_factory=list,
+                                     extra={"manual": OBSERVABLES_SECTION})
+    forms: list[str] = Field(default_factory=list, description="the solve's results it reads, by type: `form/nodes`, the "
+                             "values at the mesh's nodes, as `case.forms[\"form/nodes\"]`",
+                             json_schema_extra={"doc": "models.md § 5.2", "manual": OBSERVABLES_SECTION})
 
 
 class Observable(Typed):
     """One observable (models.md § 5.2): its function, what it takes, and what it gives, a typed
     value — a number, or an array over the case's own dimensions."""
 
-    function: str = Field(description="the name of its function in the part's `observe.py`: it takes one argument, "
-                                      "`case`, and returns a number of its type, or an xarray DataArray of it over "
-                                      "its `dims`, in SI units")
-    takes: Takes = Field(default_factory=Takes, description="what its function reads of the case beside its solve's "
-                                                            "run: definitions, groups, standard forms")
-    dims: dict[Name, str] = as_quantity("for an array, each of its dimensions by name, with the unit of its "
-                                        "coordinate — `{ x = \"nm\" }`, a profile along a line; none: one number",
-                                        "unit", default_factory=dict)
+    function: str = Field(description="its function in `observe.py`: it takes `case` and returns a number, or "
+                                      "an xarray DataArray over `dims`, in SI units",
+                          json_schema_extra={"manual": OBSERVABLES_SECTION})
+    takes: Takes = Field(default_factory=Takes, description="what its function reads of the case: definitions, "
+                                                            "groups, the solve's results",
+                         json_schema_extra={"manual": OBSERVABLES_SECTION})
+    dims: dict[Name, str] = as_quantity("for an array, each dimension with its coordinate's unit: `{ x = \"nm\" }`; "
+                                        "none for one number", "unit", default_factory=dict)
 
 
 class ObservablesPart(PartFile):
     """`observables/<o>/observables.toml`: the studies it reads, and each observable, computed by its
     function in `observe.py` beside it (models.md § 5.2)."""
 
-    CHANGES: ClassVar[dict[int, str]] = {
-        2: "an observables part is a folder, `observables/<name>/`, holding `observables.toml` — the studies it "
-           "reads, and each observable's function, what it takes and its type and unit — and `observe.py`, the "
-           "function that computes each; a study names no observables, and the declared form of `quantity`, "
-           "`point`, `line`, `group`, `side` and `reduction` is gone"}
-
-    schema_: Literal[2] = Field(alias="schema", description="the version of this file's format, which femkit raises "
-                                "when it changes how files of this kind are written",
+    schema_: Literal[2] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
-    studies: list[str] = as_reference("the studies it reads, by name: any whose components promise the groups it "
+    studies: list[str] = as_reference("the studies it reads, by name; their components must have the groups it "
                                       "takes", "study", min_length=1, extra={"doc": "models.md § 5.2"})
-    observables: dict[Name, Observable] = Field(default_factory=dict, description="its observables, by name, unique "
-                                                "across the parts reading one study: each computed by its function",
+    observables: dict[Name, Observable] = Field(default_factory=dict, description="its observables, by name; each name "
+                                                "is used once per study",
                                                 json_schema_extra={"doc": "models.md § 5.2"})
+
+    @property
+    def forms(self) -> list[str]:
+        """The standard forms its observables take, each once, in order: what a stage bringing it
+        takes beside its solve (workflow.md § 2.1, `brings`)."""
+        return list(dict.fromkeys(f for o in self.observables.values() for f in o.takes.forms))
 
 
 def check(c: Checking, part: Part) -> Iterator[Issue]:
@@ -132,8 +136,8 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
                       and p.data is not None), None)
         if study is not None and getattr(study.data, "observe", "") is None:
             yield c.issue(study, "observe", code="resource-unstated",
-                          message=f"{part.address} reads the study {study_name}, which states no `[observe]`: the "
-                                  "resources of the job that computes its observables are stated, never defaulted")
+                          message=f"{part.address} reads the study {study_name}, which has no `[observe]`: add it, "
+                                  "with the resources of the job that computes its observables")
     for name, o in data.observables.items():
         at = (*table, name)
         missing = [d for d in o.takes.definitions if d not in known] if known is not None else []
@@ -170,18 +174,18 @@ def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
     the environment the stage that brings this part runs in provides (`Checking.running`; the
     observe stage kind, workflow.md § 2.1) and the packages its project declares (models.md § 2).
     It gives the file as read, none where it is not there or is not text."""
-    held = c.opened.held_by(part.address).get(SCRIPT)
+    script = c.opened.layout.script(part.address.kind)
+    held = c.opened.held_by(part.address).get(script)
     if held is None:
         return None                                           # the door says it is missing
     project = c.opened.parts.get(c.opened.layout.project_kind)
     own = projects.modules(project.data) if project is not None and project.data is not None else []
     try:
-        written = functions.read(held.data.decode("utf-8"), name=SCRIPT, handed=HANDED.values(),
+        written = functions.read(held.data.decode("utf-8"), name=script, handed=HANDED.values(),
                                  modules=[*c.running.get(part.address.kind, ()), *own], beyond=projects.adding)
     except UnicodeDecodeError as exc:
         yield at_line(c.opened, held, functions.Fault(None, "not-python",
-                                                      f"{SCRIPT} is not text written in UTF-8: byte {exc.start + 1} "
-                                                      "is not"))
+                                                      f"{script} is not UTF-8 text, from byte {exc.start + 1}"))
         return None
     for f in written.faults:
         yield at_line(c.opened, held, f)
@@ -190,12 +194,12 @@ def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
         found = written.functions.get(o.function)
         if found is None and not any(f.code == "not-python" for f in written.faults):
             yield c.issue(part, *table, name, "function", code="no-such-function", label=o.function, choices=there,
-                          message=f"{SCRIPT} has no function `{o.function}`" + meant(o.function, there))
+                          message=f"{script} has no function `{o.function}`" + meant(o.function, there))
         elif found is not None and found.arguments != ARGUMENTS:
             took = "other arguments" if found.arguments is None else \
                 f"{found.arguments} argument{'' if found.arguments == 1 else 's'}"
             yield c.issue(part, *table, name, "function", code="takes-arguments", label=o.function,
-                          message=f"`{o.function}` takes {took}, and an observable's function takes one, `case`")
+                          message=f"`{o.function}` takes {took}; an observable's function takes one, `case`")
     return written
 
 
@@ -206,6 +210,7 @@ def _taken(c: Checking, part: Part, at: tuple[str, ...], name: str, o: Observabl
     what it uses): one finding at each `takes` key, naming each read and its line, before anything
     runs (conventions.md § 7)."""
     read = written.handed(o.function)
+    script = c.opened.layout.script(part.address.kind)
     for field, handed in HANDED.items():
         listed_ = set(getattr(o.takes, field))
         outside = sorted(((n, line) for (t, n), line in read.items() if t == handed and n not in listed_),
@@ -214,10 +219,10 @@ def _taken(c: Checking, part: Part, at: tuple[str, ...], name: str, o: Observabl
             yield c.issue(part, *at, "takes", field, code="not-taken", label=outside[0][0],
                           message=f"`{o.function}`" + (f", which computes `{name}`," if o.function != name else "")
                                   + " reads "
-                                  + listed([f"`case.{handed}.{n}` ({SCRIPT}, line {line})" for n, line in outside],
+                                  + listed([f"`case.{handed}.{n}` ({script}, line {line})" for n, line in outside],
                                            "{}")
-                                  + f", and its `takes.{field}` names {_none(outside)}: what a function reads of the "
-                                    "case is what its `takes` lists")
+                                  + f", but its `takes.{field}` lists {_none(outside)}: list in `takes` what the "
+                                    "function reads")
 
 
 def _none(outside: list[tuple[str, int]]) -> str:
@@ -281,7 +286,7 @@ def _twice(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...
             yield c.issue(part, *table, name, code="observable-twice", label=name,
                           message=f"`{name}` is an observable of " + "; and of ".join(
                               f"`{o.address}` too, which reads {listed(shared)} as this part does" for o, shared in others)
-                                  + ": a name is one observable of a study")
+                                  + ": give each observable of a study its own name")
 
 
 REGISTERS = Registration(schemas={KEY: ObservablesPart}, checks={KEY: check})

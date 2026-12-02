@@ -2,9 +2,9 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-29), the person's; built with plan § 4, F —
-the upload among it, in token mode as the page runs today, sign-in and TLS
-staying M7's remainder. It widens
+**Status:** accepted (2026-11-29), the person's; built — the upload among
+it, in token mode as the page runs today, sign-in and TLS staying M7's
+remainder (plan § 4). It widens
 [ADR 0015](0015-the-persons-files.md) decisions 1 and 2: a file the person
 uploads into a folder they pick is a new file they ask for, replacing one
 there only on their confirmation; and a project is moved whole on their
@@ -48,8 +48,11 @@ too, they said yes.
 ## Decision
 
 The shapes are the person's earlier tool's, copied where it already solved
-the concern — its download asked first with its size, the archive stored
-uncompressed so its length is exact, the links that cannot travel counted,
+the concern — its download asked first with its size, read off names and
+sizes alone, the archive stored uncompressed so its length is exact and
+streamed as its files are read, written nowhere on the server, a cut or a
+file shorter than measured ending it, a file that grew sent as far as it was
+measured, the links that cannot travel counted,
 the `rsync` line for a folder too large, the address that carries a
 one-time token, the upload asked again before it replaces a file — and the
 departures are below, each with its reason.
@@ -72,17 +75,24 @@ departures are below, each with its reason.
 5. **A project folder's actions from one declared table**: `held` while a
    job runs in it — rename, remove and upload refused, archive leaving the
    run out; a demo's own states; otherwise `free`. Its rows' actions reach
-   the page on each project's row, built by the server.
+   the page on each project's row, built by the server; what a state does
+   not allow is refused in that state's own declared words, `[refuses]`,
+   its next steps the state's; and what `project demos` does to a demo in
+   each state is the table's tasks.
 6. **Copy on the page**: `project new --from <project>`, one of a project's
    actions.
-7. **`project archive --to FILE [--with-runs]`**: a changing operation — its
-   plan the contents, the exact size, what is left out, the links that
-   cannot travel and the `rsync` line; on the person's yes the zip written,
-   stored, into its operation folder under the project's lock held shared;
-   the command line copying it to the `--to` it requires, the page
+7. **`project archive [--with-runs]`**: a changing operation — its plan
+   read off names and sizes alone, nothing written: the contents, the exact
+   size, what is left out, the links that cannot travel and the `rsync`
+   line; on the person's yes the zip made as its files are read, stored,
+   never written into femkit's home — the command line streaming it into
+   the file its own `--to` names, never over a file there, the page
    downloading it through a one-time address. Every file of the project goes
    in but femkit's and a run's folders, which `--with-runs` adds, and
-   `.femkit/`; a running run is left out whole, named.
+   `.femkit/`; a running run is left out whole, named. A file that grew
+   since the plan is sent cut at its measured size, so the length stays
+   exact, and the operation's log names it. `--to` inside the project is
+   refused: the zip would land in what it is made from.
 8. **Uploads into a folder the person picks**: `project upload`, the page's
    alone, into any folder the layout declares as the person's; its plan made
    from the file's description, its apply taking the streamed body,
@@ -93,13 +103,10 @@ departures are below, each with its reason.
 
 ## Departures from the earlier tool
 
-- **The archive is written before it is sent.** The earlier tool streams the
-  zip as it reads the files and writes none. femkit's archive is one
-  operation for both surfaces, planned and applied as any: the command line
-  needs a file to copy to `--to`, and an apply that ends with a file the
-  outcome names is what both surfaces can take; the zip, stored, costs a
-  copy's disk, written in femkit's own operation folder, which the person may
-  empty.
+- **A command line beside the page.** The earlier tool's download is the
+  page's alone; femkit's archive is one operation for both surfaces, so the
+  command line streams the same zip into the file its own `--to` names — a
+  file not there yet, outside the project, written whole or not at all.
 - **A download address from the outcome, not from a second call.** The
   earlier tool's page asks `zip_prepare` and then opens the address with its
   token; femkit's plan is its `zip_prepare` and its apply's outcome carries
@@ -123,6 +130,10 @@ departures are below, each with its reason.
   from its own place.
 - **An archive refused while a job runs**: the rest stays useful; the
   running run is left out and said so, never half written.
+- **The zip written into femkit's operation folder, then copied or sent**:
+  a second copy of the project on disk, in a folder the person never chose,
+  costing a copy's space and time before a byte reaches them; the earlier
+  tool writes none, streaming the zip as it reads the files.
 - **An archive compressed**: a calculation's large files are binary and
   barely compress, and compressing costs minutes per gigabyte; stored, its
   length is exact before it is written, and a cut download reads as failed.
@@ -131,14 +142,18 @@ departures are below, each with its reason.
 
 - `projects` gains `project rename`, `project remove`, `project restore`,
   `project archive` and `project upload`, and `project list --trash`; the
-  layout declares `.trash`; `femkit/data/states/project.toml` declares a
-  project folder's states and actions.
-- `persist` gains one move with a parameter, the zip writer and a streaming
-  read; `clock` one moment for a name; `projects` one flattened name; the
-  jobs domain one containment test and one relocation of job addresses.
+  layout declares `.trash`; `femkit/data/states/project_folder.toml`
+  declares a project folder's states, actions, refusals and `project demos`'
+  tasks; a state table may declare a state's own refusal (`[refuses]`,
+  [`core.md`](../contracts/core.md) § 7).
+- `persist` gains one move with a parameter, the zip's stream with its
+  length known first, a streaming read and a stream written never over a
+  file there; `clock` one moment for a name; `projects` one flattened name;
+  the jobs domain one containment test and one relocation of job addresses.
 - An operation's request may declare an upload, and its outcome may be a
-  file (`api.md` § 2.3); the web adapter serves both through the apply route
-  and the one-time download address.
+  file made as it is read (`api.md` § 2.3); the web adapter serves both
+  through the apply route and the one-time download address, the command
+  line the file through its own `--to`.
 - `maker.json` holds each action without its project.
 - `.femkit/` holds no uploads; `web.upload_max_mb`, a file's size limit, is
   built with F.

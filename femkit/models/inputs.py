@@ -4,14 +4,16 @@ against femkit's own list of every line it rendered.
 
 **What it is handed** (`handed`): every value of the case the formulation, the numerics and the
 engine's statements name — the groups by name, each body's material properties taken at the case,
-each condition's parameters, the study's numerics, the formulation's constants, the engine's
-declared defaults, the file of each artifact type a solve may write — each converted into the units
-the engine's definition declares by the one converter (`Units.in_base`), or into the unit its row of
-the engine's translation table says its keyword takes, with its origin: the address of the field
-that states it and, where that field names a definition, the definition's, and where the engine has
-a row for it, the engine's translation; or the engine's default and why it holds. The coordinates'
-scaling is one converted value among them, from the component's frame unit to the engine's length
-unit. The writer converts nothing and names no origin.
+each condition's parameters, the study's numerics, the formulation's constants, the dimension's
+meaning, the engine's declared defaults, the file of each artifact type a solve may write — each in the unit the engine takes it
+in, by the one rule of models.md § 9.1 (`_translated`): a value a row of the engine's translation
+table holds in the unit its row says its keyword takes, any other in the engine's declared base
+units (`Units.in_base`); each with its origin: the address of the field that states it and, where
+that field names a definition, the definition's, and where the engine has a row for it, the
+engine's translation; or the engine's default and why it holds. The coordinates' scaling is one
+converted value among them, from the component's frame unit to the engine's length unit. Beside
+them, each row of the engine's translation table, which its writer applies generically. The
+writer converts nothing and names no origin.
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
 heading, each entry's line as the engine spelled it with its origin written as a comment directly
@@ -38,7 +40,7 @@ from typing import Any
 
 from femkit.core import persist
 from femkit.core.errors import Refused
-from femkit.core.units import UnitError, Units
+from femkit.core.units import Quantity, UnitError, Units
 from femkit.definitions.places import possible
 from femkit.engines import form
 from femkit.models import cases
@@ -60,7 +62,6 @@ class Origins:
     study: Any
     physics: Any
     component: Any
-    materials: dict[str, Address]
 
 
 def _said(address: Address, written: Any) -> str:
@@ -87,13 +88,13 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
     frame_unit = case.component.frame.unit
     scaling = float(units.in_base(units.unit(frame_unit), eu))
     values_named: set[str] = set()
-    rows, property_rows = translation(definition), properties(definition)
+    rows, property_rows, constant_rows = translation(definition), properties(definition), constants(definition)
     conditions = []
     for group, c in sorted(physics.conditions.items()):
         written = origins.physics.data.conditions[group]
         fixes = _convention(c.kind, formulation.conditions[c.kind].defines)
-        vals = {param: _translated(f"condition:{group}:{param}", held, units, eu, rows.get(c.kind, {}).get(param),
-                                   _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
+        vals = {param: _translated(f"condition:{group}:{param}", cases.quantity(held), units, eu,
+                                   rows.get(c.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("conditions", group, param)),
                                          (written.model_extra or {}).get(param)), fixes, definition.engine)
                 for param, held in (c.model_extra or {}).items()}
         conditions.append(form.Condition(group=group, kind=c.kind, values=vals))
@@ -102,8 +103,8 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
     for name, s in sorted(physics.sources.items()):
         written = origins.physics.data.sources[name]
         fixes = _convention(s.kind, formulation.sources[s.kind].defines)
-        vals = {param: _translated(f"source:{name}:{param}", held, units, eu, rows.get(s.kind, {}).get(param),
-                                   _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
+        vals = {param: _translated(f"source:{name}:{param}", cases.quantity(held), units, eu,
+                                   rows.get(s.kind, {}).get(param), _said(Address(physics_address.kind, physics_address.name, ("sources", name, param)),
                                          (written.model_extra or {}).get(param)), fixes, definition.engine)
                 for param, held in (s.model_extra or {}).items()}
         sources.append(form.Condition(group=s.on, kind=s.kind, values=vals))
@@ -113,12 +114,12 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         props = {}
         for prop, ds in sorted(a.properties.items()):
             held = getattr(ds.data, "value", None)
-            said = f"{origins.materials.get(a.material, Address('material', a.material))}, its dataset {ds.dataset}"
+            said = f"{Address('material', a.material)}, its dataset {ds.dataset}"
             if held is None:
-                raise Refused(f"the {prop} of {group} — {said} — is no single value, and an engine's input is handed "
-                              "a single value alone", code=UNSUPPORTED, subject=f"material:{group}:{prop}")
-            props[prop] = _translated(f"material:{group}:{prop}", held, units, eu, property_rows.get(prop), said,
-                                      f"{prop} = value (femkit)", definition.engine)
+                raise Refused(f"the {prop} of {group} ({said}) is not a single value; the engine takes a single value "
+                              "only", code=UNSUPPORTED, subject=f"material:{group}:{prop}")
+            props[prop] = _translated(f"material:{group}:{prop}", cases.quantity(held), units, eu,
+                                      property_rows.get(prop), said, f"{prop} = value (femkit)", definition.engine)
         materials[group] = props
         values_named.add(group)
     groups = []
@@ -144,12 +145,10 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         numerics["solver.tolerance"] = form.Value(
             handle="numerics:solver.tolerance", value=float(Fraction(case.numerics.solver.tolerance)), unit="1",
             origin=str(Address(study_address.kind, study_address.name, ("numerics", "solver", "tolerance"))))
-    constants = {}
-    for name, c in formulation.constants.items():
-        q = units.measure(c.value)
-        constants[name] = form.Value(handle=f"constant:{name}", value=float(units.in_base(q, eu)),
-                                     unit=units.si(q.dimension),
-                                     origin=f"formulation:{physics.formulation}:constants.{name}")
+    stated = {name: _translated(f"constant:{name}", units.measure(c.value), units, eu, constant_rows.get(name),
+                                f"formulation:{physics.formulation}:constants.{name}", f"{name} = value (femkit)",
+                                definition.engine)
+              for name, c in formulation.constants.items()}
     meaning = physics.meaning
     return form.Handed(
         formulation=physics.formulation, unknown=formulation.unknown.name,
@@ -164,12 +163,18 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
         mesh=form.Value(handle="mesh", value=mesh[0], unit="1",
                         origin=f"the name the solve's run reads its mesh by: its share `{mesh[1]}`, placed"),
         groups=tuple(groups), materials=materials, conditions=tuple(conditions), sources=tuple(sources),
-        numerics=numerics, constants=constants, defaults=defaults(definition), statements={},
-        writes=writes(definition, physics.formulation, artifacts), translation=rows, properties=property_rows)
+        numerics=numerics, constants=stated, defaults=defaults(definition), statements={},
+        writes=writes(definition, physics.formulation, artifacts), translation=rows, properties=property_rows,
+        constant_rows=constant_rows, meanings=meanings(definition), steps=steps(definition),
+        elements=elements(definition))
 
 
 def _row(t: Any) -> form.Translation:
     return form.Translation(keyword=t.keyword, sign=t.sign, unit=t.unit)
+
+
+def _word(w: Any) -> form.Word:
+    return form.Word(keyword=w.keyword, word=w.word)
 
 
 def translation(definition: Any) -> dict[str, dict[str, form.Translation]]:
@@ -185,6 +190,30 @@ def properties(definition: Any) -> dict[str, form.Translation]:
     and unit, as its definition's table declares them (`[inputs.properties]`; materials.md § 8) — the
     one home of the engine's name for it."""
     return {prop: _row(t) for prop, t in definition.inputs.properties.items()}
+
+
+def constants(definition: Any) -> dict[str, form.Translation]:
+    """Each constant of a formulation the engine takes, by its name there: its keyword, sign and
+    unit, as its definition's table declares them (`[inputs.constants]`; models.md § 6.1)."""
+    return {name: _row(t) for name, t in definition.inputs.constants.items()}
+
+
+def meanings(definition: Any) -> dict[str, form.Word]:
+    """Each dimension's meaning the engine takes: its keyword and its own word (`[inputs.meanings]`;
+    models.md § 6.1)."""
+    return {name: _word(w) for name, w in definition.inputs.meanings.items()}
+
+
+def steps(definition: Any) -> dict[str, form.Word]:
+    """Each step kind the engine takes: its keyword and its own word (`[inputs.steps]`)."""
+    return {name: _word(w) for name, w in definition.inputs.steps.items()}
+
+
+def elements(definition: Any) -> dict[str, dict[int, form.Word]]:
+    """Each element family the engine writes, by each degree: its keyword and its own word
+    (`[inputs.elements]`)."""
+    return {family: {degree: _word(w) for degree, w in held.items()}
+            for family, held in definition.inputs.elements.items()}
 
 
 def writes(definition: Any, formulation: str, artifacts: Any) -> dict[str, form.Value]:
@@ -208,14 +237,13 @@ def _convention(kind: str, defines: Any) -> str:
         + (", n outward" if defines.normal == "outward" else "") + " (femkit)"
 
 
-def _translated(handle: str, held: Any, units: Units, engine_units: dict[str, str], row: form.Translation | None,
+def _translated(handle: str, q: Quantity, units: Units, engine_units: dict[str, str], row: form.Translation | None,
                 said: str, fixes: str, engine: str) -> form.Value:
-    """A condition's or a source's parameter, or a material property, handed in the unit its
-    engine's row says its keyword takes — in the engine's base units where the engine has no row for
-    it, which its writer refuses by name — its origin naming the field, what it is in femkit's
-    convention (``fixes``) and, where the engine has a row, the engine's translation of it
-    (models.md § 9.1)."""
-    q = cases.quantity(held)
+    """A condition's or a source's parameter, a material property or a constant, handed in the unit
+    the engine takes it in, by the one rule (models.md § 9.1): the unit its engine's row says its
+    keyword takes — in the engine's base units where the engine has no row for it, which its writer
+    refuses by name — its origin naming the field, what it is in femkit's convention (``fixes``)
+    and, where the engine has a row, the engine's translation of it."""
     if row is None:
         return form.Value(handle=handle, value=float(units.in_base(q, engine_units)), unit=units.si(q.dimension),
                           origin=f"{said}: {fixes}")
@@ -316,6 +344,8 @@ def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], defin
     may = set(definition.inputs.writes.get(given.formulation, ()))
     problems += [f"the form says the solve writes {t}, which the engine's definition does not declare"
                  for t in f.writes if t not in may]
+    problems += [f"the form does not say the solve writes {t}, which the engine's definition declares a solve of "
+                 f"{given.formulation} writes" for t in sorted(may - set(f.writes))]
     if problems:
         raise Defect("femkit's check of the input it rendered failed — femkit's defect: " + "; ".join(problems))
 

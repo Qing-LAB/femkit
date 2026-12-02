@@ -4,22 +4,25 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
 import time
 from enum import Enum
+from pathlib import Path
 from typing import Any, Literal
 
 import pytest
 
+from tests import kit
 from tests.kit import hold, refused, wait_until
 from femkit.core import persist, text, view
 from pydantic import Field, ValidationError
 from femkit.core.schema import DefinitionError, Model, described, help_findings, load_text, load_toml
 
 from femkit.core import process
-from femkit.core.errors import Busy, Refused
+from femkit.core.errors import Busy, PlanStale, Refused
 from femkit.core.issues import Issue
 from femkit.core.eventlog import EventLog, fold
 from femkit.core.locks import subject_lock
@@ -57,13 +60,9 @@ def test_a_state_table_that_could_fall_through_or_strand_a_state_is_rejected():
 def test_a_disallowed_action_is_refused_with_the_allowed_commands():
     """Fails if a refusal does not carry the commands the state allows, read from the
     same table (core.md § 7: one source of "next")."""
-    class Switch(Model):
-        lamp: str = Field(json_schema_extra={"cli": "argument"})
-        dim: bool = False
-
     m = Machine("light", Light, (Rule("lit", Light.on, lambda f: f), Rule("dark", Light.off)),
-                {Light.on: {"off": Allowed("switch off", view.Verb("light.off", Switch, on_machine=False, effect="changes"), lambda f: {"lamp": "hall"}),
-                            "dim": Allowed("dim", view.Verb("light.off", Switch, on_machine=False, effect="changes"), lambda f: {"lamp": "hall", "dim": True}),
+                {Light.on: {"off": Allowed("switch off", "light.off", lambda f: {"lamp": "hall"}),
+                            "dim": Allowed("dim", "light.off", lambda f: {"lamp": "hall", "dim": True}),
                             "nothing": Allowed("nothing to do")},
                  Light.off: {}})
     assert m.observe(True) is Light.on and m.observe(False) is Light.off
@@ -124,17 +123,33 @@ class LampOff(Model):
     dim: bool = False
 
 
-LAMP_OFF = view.Verb("lamp.off", LampOff, on_machine=False, effect="changes")
+LAMP_OFF = view.Verb("lamp.off", LampOff, on_machine=False, effect="changes", manual=None)
+
+
+class Switch(Model):
+    lamp: str = Field(json_schema_extra={"cli": "argument"})
+    dim: bool = False
+
+
+LIGHT_OFF = view.Verb("light.off", Switch, on_machine=False, effect="changes", manual=None)
+
+
+@pytest.fixture(autouse=True)
+def _toy_verbs():
+    """The toy operations this module's machines name, handed to the vocabulary as femkit's start hands
+    its own (api.md § 6): an action's verb is looked up by its name as its next step is built."""
+    with kit.own_verbs(LAMP_OFF, LIGHT_OFF):
+        yield
 LAMP = states.Binding("lamp", {"bulb": lambda f: f.bulb, "power": lambda f: f.power, "switch": lambda f: f.switch,
                                "timer": lambda f: f.timer},
                       {"name": lambda f: f.name, "room": lambda f: "hall" if f.name.startswith("hall") else None},
                       acts=frozenset({"off", "dim"}))
 
 
-def lamp(tmp_path, text: str = TABLE):
+def lamp(tmp_path, text: str = TABLE, operations: dict | None = None):
     path = tmp_path / "lamp.toml"
     path.write_text(text)
-    return states.load(path, LAMP)
+    return states.load(path, LAMP, operations=operations)
 
 
 def test_a_machine_declared_as_data_observes_by_its_first_rule_that_holds_and_offers_its_actions(tmp_path):
@@ -190,15 +205,16 @@ def test_a_state_table_breaking_its_rules_is_refused_at_its_key(tmp_path, old, n
     """Fails if a machine's table loads while a state is unreachable, the otherwise is not the last
     rule alone, a condition leaves its grammar or names a fact its domain does not, a state has no
     row of actions, or an action's request names a value the subject does not give, an operation
-    no verb declares or a field that operation's request lacks, or a row says its operation is its
-    subject's beside an operation or a shell line of its own, or asks a fill its operation's request
-    lacks, or names no operation to fill — each refused at its key path
-    (core.md § 7: "Closed and total, checked when the machine loads"; "or neither … save where the
-    row says its operation is its subject's (`subject = true` …)"). The table as written loads (the
-    test above), so each refusal is the one change's."""
+    no registered operation is or a field that operation's request lacks — the registered operations
+    handed, as `schema check` hands them — or a row says its operation is its subject's beside an
+    operation or a shell line of its own, or asks a fill its operation's request lacks, or names no
+    operation to fill — each refused at its key path (core.md § 7: "Closed and total, checked when
+    the machine loads"; "or neither … save where the row says its operation is its subject's
+    (`subject = true` …)"). The table as written loads (the test above), so each refusal is the one
+    change's."""
     assert old in TABLE
     with refused(DefinitionError, "definition-invalid") as caught:
-        lamp(tmp_path, TABLE.replace(old, new))
+        lamp(tmp_path, TABLE.replace(old, new), {LAMP_OFF.name: LAMP_OFF.request})
     assert at in [where for where, _ in caught.value.problems], caught.value.problems
 
 
@@ -292,7 +308,7 @@ class PorchFacts(Model):
 
 GRID_BINDING = states.Binding("grid", {"down": lambda f: f.down}, {"feeder": lambda f: f.feeder}, drawn=True,
                               acts=frozenset({"report"}))
-PORCH_BINDING = states.Binding("porch", {"bulb": lambda f: f.bulb}, drawn=True,
+PORCH_BINDING = states.Binding("porch", {"bulb": lambda f: f.bulb}, drawn=True, past=GRID_BINDING,
                                hands=lambda f: GridFacts(down=f.down, feeder=f"feeder-{f.name}"))
 
 
@@ -323,11 +339,56 @@ def test_a_state_past_the_machines_own_is_the_other_machines_with_its_actions_an
         m.require(live, "report", PorchFacts(bulb=True, down=False, name="hall"), "hall")
 
 
-NOT_DRAWN = states.Binding("porch_unseen", {"bulb": lambda f: f.bulb},
+#: The lamp's `on` and the grid's `dark` each saying in their table's own words what they do not allow
+#: (core.md § 7, `[refuses.<state>]`).
+LAMP_REFUSES = TABLE + '\n[refuses.on]\ncode = "lamp-lit"\ndescribe = "{name} is lit: switch it off first"\n'
+GRID_REFUSES = GRID + '\n[refuses.dark]\ncode = "grid-down"\ndescribe = "the grid of {feeder} is down"\n'
+
+
+def test_a_state_refuses_what_it_does_not_allow_in_its_own_tables_words_its_next_steps_its_own(tmp_path):
+    """Fails if an action a state does not allow is refused other than with its table's
+    `[refuses.<state>]` — its code, its sentence with each value the subject gives put in, the
+    state's next steps — a state down the `past` chain in other words than its own table's, over
+    the facts handed to it, or a state that declares none with other than `not-allowed` (core.md
+    § 7: "`[refuses.<state>]` a state's own words for what it does not allow")."""
+    m = lamp(tmp_path, LAMP_REFUSES)
+    on, facts = m.states("on"), LampFacts(bulb=True, power=True, switch=False, timer=False, name="hall-1")
+    with refused(Refused, "lamp-lit", "hall-1") as caught:
+        m.require(on, "replace", facts, "hall-1")
+    assert str(caught.value) == "hall-1 is lit: switch it off first" and caught.value.next == m.next(on, facts)
+    with refused(Refused, "not-allowed", "hall-1"):
+        m.require(m.states("off"), "off", facts, "hall-1")
+    p = porch(tmp_path, GRID_REFUSES)
+    dark = p.observe(PorchFacts(bulb=True, down=True, name="hall"))
+    with refused(Refused, "grid-down", "hall") as caught:
+        p.require(dark, "replace", PorchFacts(bulb=True, down=True, name="hall"), "hall")
+    assert str(caught.value) == "the grid of feeder-hall is down"
+    assert [a.call.request for a in caught.value.next] == [{"lamp": "feeder-hall"}]
+    assert p.require(dark, "report", PorchFacts(bulb=True, down=True, name="hall"), "hall").operation == "lamp.off"
+
+
+@pytest.mark.parametrize("old, new, at", [
+    ("[refuses.on]", "[refuses.dim]", "refuses.dim"),
+    ("{name} is lit", "{floor} is lit", "refuses.on.describe"),
+    ('code = "lamp-lit"', 'code = "Lamp lit"', "refuses.on.code"),
+], ids=["a state the table lacks", "a value the subject does not give", "a code that is no kebab-case"])
+def test_a_refusal_naming_no_state_of_its_table_or_no_value_of_its_subject_is_refused_at_its_key(tmp_path, old, new,
+                                                                                               at):
+    """Fails if a table's `[refuses]` loads while it names a state the table lacks, a value the
+    subject does not give, or a code that is no kebab-case — each refused at its key (core.md § 7:
+    "a refusal is a state's, its code kebab-case, its sentence naming only values the subject
+    gives"). The table as written loads (the test above)."""
+    assert old in LAMP_REFUSES
+    with refused(DefinitionError, "definition-invalid") as caught:
+        lamp(tmp_path, LAMP_REFUSES.replace(old, new))
+    assert at in [where for where, _ in caught.value.problems], caught.value.problems
+
+
+NOT_DRAWN = states.Binding("porch_unseen", {"bulb": lambda f: f.bulb}, past=GRID_BINDING,
                            hands=lambda f: GridFacts(down=f.down, feeder=f.name))
 UNHANDED = states.Binding("porch_alone", {"bulb": lambda f: f.bulb}, drawn=True)
 READS_MORE = states.Binding("porch_more", {"bulb": lambda f: f.bulb}, drawn=True, acts=frozenset({"fix"}),
-                            hands=lambda f: GridFacts(down=f.down, feeder=f.name))
+                            past=GRID_BINDING, hands=lambda f: GridFacts(down=f.down, feeder=f.name))
 
 
 @pytest.mark.parametrize("grid, old, new, binding, at", [
@@ -378,7 +439,7 @@ class LoudFacts(Model):
 
 
 LOUD_BINDING = states.Binding("porch", {"bulb": lambda f: f.bulb, "loud": lambda f: f.loud}, drawn=True,
-                              tasks=frozenset({"tell"}),
+                              tasks=frozenset({"tell"}), past=GRID_BINDING,
                               hands=lambda f: GridFacts(down=f.down, feeder=f"feeder-{f.name}"))
 
 
@@ -458,9 +519,9 @@ CHAIN_PORCH = (PORCH_TASKS.replace('past = "grid"', 'past = "chain_grid"')
 CHAIN_MAINS_BINDING = states.Binding("chain_mains", {"down": lambda f: f.down}, {"feeder": lambda f: f.feeder},
                                      drawn=True)
 CHAIN_GRID_BINDING = states.Binding("chain_grid", {"fault": lambda f: False}, {"feeder": lambda f: f.feeder},
-                                    drawn=True, hands=lambda f: f)
+                                    drawn=True, past=CHAIN_MAINS_BINDING, hands=lambda f: f)
 CHAIN_PORCH_BINDING = states.Binding("chain_porch", {"bulb": lambda f: f.bulb, "loud": lambda f: f.loud},
-                                     drawn=True, tasks=frozenset({"tell"}),
+                                     drawn=True, tasks=frozenset({"tell"}), past=CHAIN_GRID_BINDING,
                                      hands=lambda f: GridFacts(down=f.down, feeder=f"feeder-{f.name}"))
 
 
@@ -751,14 +812,15 @@ class Shelf(Model):
 def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_its_description():
     """Fails if a table's column takes a heading a report writes by hand rather than its row model's
     field — its short name as its label, the `title` its declaration gives or else its key, and its
-    description as its help, the field's `doc` beside it — or if a column a row model lacks, or one
-    whose field says nothing, is made at all (web.md § 7.5: "each column's label the field's short
-    name — the `title` its declaration gives, else its key, spaces for underscores — and its help the
-    field's description and `doc` … never a heading written by hand in a `report()`")."""
+    description as its help, naming no chapter and never a contract, though its field states a `doc`
+    — or if a column a row model lacks, or one whose field says nothing, is made at all (web.md § 7.5:
+    "each column's label the field's short name — the `title` its declaration gives, else its key,
+    spaces for underscores — and its help the field's description, shown on hover, naming no
+    chapter … never a heading written by hand"; § 7.1: a help never cites a contract)."""
     table = view.Table.of(Shelf, [{"book": "atlas", "count": 2, "on_loan": False, "shelf_mark": "A1"}],
                           "book", "count", "on_loan", "shelf_mark")
-    assert [(c.key, c.label, c.help.sentence, c.help.doc.document if c.help.doc else None)
-            for c in table.columns] == [("book", "book", "the book on it", "docs/contracts/core.md"),
+    assert [(c.key, c.label, c.help.sentence, c.help.manual.document if c.help.manual else None)
+            for c in table.columns] == [("book", "book", "the book on it", None),
                                         ("count", "count", "how many there are", None),
                                         ("on_loan", "lent", "whether it is out", None),
                                         ("shelf_mark", "shelf mark", "where it stands", None)]
@@ -1033,11 +1095,16 @@ class Part(Model):
     notes: dict[str, Any] = Field(default_factory=dict, description="anything kept beside it")
 
 
+class Roles(Model):
+    commands: dict[Literal["submit", "query"], str] = Field(default_factory=dict,
+                                                           description="each command's name, by its role")
+
+
 #: A stand-in template of a `Part`, every finding of it marked by its line below.
 A_PART = '''\
-# A stand-in part: prose, followed by a blank line, is not compared.
+# A stand-in part (manual: 3 · Write each part): prose, followed by a blank line, is not compared.
 
-# the shape (manual: 3 · Write each part)
+# the shape
 schema = 1
 
 # what it is
@@ -1086,21 +1153,25 @@ side = "length"
 '''
 
 
-def test_a_fields_help_is_its_description_its_closed_values_and_its_manuals_chapter():
+def test_a_fields_help_is_its_description_and_its_closed_values_alone():
     """Fails if a field's help leaves out the values a closed list allows — its own or a table's
-    values, numbers too — or lists them for a value that is not only a closed list; or if a field
-    stating a `doc` does not end with the chapter of the manual its file declares, by the
-    chapter's title, a field stating none ends with one, or a help cites the `doc`, a contract
-    (core.md § 2: "where the field states a `doc`, … `(manual: <chapter>)`"; docs/README.md § 3.1,
-    M5)."""
+    values, numbers too, or else a table's keys — or lists them for a value that is not only a
+    closed list; or if a field stating a `doc` says it, a contract, in its help; or if a key a
+    declaration states names the manual's chapter in its help — what a template's comment above it
+    reads — though the page links that chapter beside it (core.md § 2: a field's help is its
+    description and its closed values, "and nothing more"; "`doc` is the developer's"; the
+    chapter said "once for what holds the fields"; docs/README.md § 3.1, M5)."""
+    from femkit.core.schema import DeclaredKey, declared_by
     fields = [*Element.model_fields.items(), *Step.model_fields.items(), *Part.model_fields.items()]
-    help = {name: described(f, "6-materials.md") for name, f in fields}
+    help = {name: described(f) for name, f in fields}
     assert help["family"] == "the element family: one of `lagrange`, `nedelec`"
     assert help["order"] == "the geometry order: one of `1`, `2`"
     assert help["kinds"] == "what each must be: one of `length`, `angle`"
     assert help["limit"] == "the most it may take"
-    assert help["schema_"] == "the shape (manual: 6 · Materials)"
-    assert described(Part.model_fields["schema_"]) == "the shape"   # no chapter declared: none named
+    assert described(Roles.model_fields["commands"]) == "each command's name, by its role: one of `submit`, `query`"
+    assert help["schema_"] == "the shape"                   # its `doc`, models.md § 2, never said
+    kind = DeclaredKey(("kind",), "the kind of calculation", values=("stationary",), manual="3-write-each-part.md")
+    assert declared_by([kind])(("kind",)) == kind.help() == "the kind of calculation: one of `stationary`"
 
 
 def test_a_templates_comment_above_each_key_is_its_help():
@@ -1109,8 +1180,10 @@ def test_a_templates_comment_above_each_key_is_its_help():
     or if prose, a name the person chose and its note, or a multi-line value's lines are taken for
     help or keys; if a key the schema does not allow, a table it names without a header of its
     own, keys it names written inline, or a key neither set nor shown passes; or if a key a
-    declaration outside the schema states is not held to the help it gives, or a key stating a
-    `doc` to the chapter of the manual its file declares (projects.md § 7; core.md § 2)."""
+    declaration outside the schema states is not held to the help it gives; or if a text whose
+    first comment does not name the chapter of the manual its file declares, or a key whose
+    comment names it after its help — a key stating a `doc` too — passes (projects.md § 7: "The
+    manual's chapter, once, at its head … No key's comment repeats it"; core.md § 2)."""
     def line(text: str) -> int:
         return next(n for n, written in enumerate(A_PART.splitlines(), 1) if written == text)
 
@@ -1129,8 +1202,10 @@ def test_a_templates_comment_above_each_key_is_its_help():
     }
     assert (line('value = "1 V"'), "steps.potential.value") in {(f.line, f.key)
                                                             for f in help_findings(A_PART, Part, manual=manual)}
-    assert (line("schema = 1"), "schema") in {(f.line, f.key) for f in help_findings(A_PART, Part, declared,
-                                                                                     "6-materials.md")}
+    assert (None, "") in {(f.line, f.key) for f in help_findings(A_PART, Part, declared, "6-materials.md")}
+    repeated = A_PART.replace("# the shape\n", "# the shape (manual: 3 · Write each part)\n")
+    assert (line("schema = 1"), "schema") in {(f.line, f.key) for f in help_findings(repeated, Part, declared,
+                                                                                     manual)}
 
 
 # ------------------------------------------------------------------ placeholders (core.md § 2.1)
@@ -1199,6 +1274,17 @@ def test_a_file_that_does_not_load_says_each_problem_plainly_at_its_key_with_wha
     assert caught.value.problems[0].choices[:len(choices)] == choices
 
 
+def test_a_key_outside_a_tables_closed_keys_is_an_unknown_key_with_the_keys_it_may_take():
+    """Fails if a table whose keys are a closed list — a scheduler kind's roles — refuses a key
+    outside it without saying the keys it takes, the closest first, as an unknown key of a model
+    is said (core.md § 2: "an unknown key is one problem at it … its choices the keys its table may
+    still take, the closest first")."""
+    with refused(DefinitionError, "definition-invalid", "x.toml") as caught:
+        load_text('[commands]\nqeury = "squeue"\n', Roles, "x.toml")
+    assert [(p.path, p.reason, p.choices[:1]) for p in caught.value.problems] == [
+        ("commands.qeury", "`qeury` is no key here; did you mean `query`?", ("query",))]
+
+
 def test_a_value_outside_a_list_of_one_says_the_one_value_that_is_right():
     """Fails if a value that only one value would replace — a file's `schema` — gives choices
     rather than that one value (core.md §§ 2, 10: "where one value would be right ... it is
@@ -1254,9 +1340,9 @@ def test_a_toml_text_is_read_as_its_file_is_read_comments_and_order_kept(tmp_pat
 
 def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not(tmp_path):
     """Fails if a file femkit writes is not read by its one reader, telling a file that is not there
-    from one that reads and from one that does not — no JSON, or another shape, a file stating
-    another `schema` among them — and saying why (core.md § 4: "read back by one reader,
-    `read_record(file, model)` — absent, read, or why it does not read")."""
+    from one that reads and from one that does not — no UTF-8 text, no JSON, or another shape, a
+    file stating another `schema` among them — and saying why, never raising (core.md § 4: "read
+    back by one reader, `read_record(file, model)` — absent, read, or why it does not read")."""
     class Shaped(Model):
         schema_: Literal[1] = Field(alias="schema")
         word: str
@@ -1268,5 +1354,109 @@ def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not
         file.write_text(held)
         got = persist.read_record(file, Shaped)
         assert (got.there, got.reads, got.problem is None) == (True, reads, reads), held
+    file.write_bytes(b'{"schema": 1, "word": "\xff"}')                    # no UTF-8 text: said, never raised
+    got = persist.read_record(file, Shaped)
+    assert (got.there, got.reads, got.problem is None) == (True, False, False)
     file.write_text('{"schema": 1, "word": "w"}')
     assert persist.read_record(file, Shaped).value.word == "w"
+
+
+# ------------------------------------------------------------------ a moment for a name, a move, a zip (core.md §§ 1, 4)
+
+def test_the_one_moment_for_a_name_is_utc_to_the_microsecond_and_an_operations_folder_takes_it():
+    """Fails if `clock.moment_name` writes other than UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`,
+    with no `:` — or an operation's folder is named by another form (core.md §§ 1, 6)."""
+    from datetime import datetime, timedelta, timezone
+    from femkit.core import clock
+    from femkit.core.operations import OperationAddress
+    moment = datetime(2026, 11, 30, 9, 1, 2, 345678, tzinfo=timezone(timedelta(hours=-7)))
+    assert clock.moment_name(moment) == "20261130T160102.345678Z" and clock.from_name("20261130T160102.345678Z") == moment
+    assert OperationAddress.at("x", moment).time == clock.moment_name(moment)
+
+
+def test_an_operations_log_folder_names_its_one_subject_or_else_its_operation(tmp_path):
+    """Fails if the log folder of an operation acting on several subjects is named by the first of
+    them alone, as if it acted on that one — `project demos` placing two demos logged under one —
+    rather than by the operation, its start record naming every subject; or one on a single subject
+    is not named by it (core.md § 6; api.md § 4.4: "the log folder names what it acts on")."""
+    from femkit.core.operations import Context, Plan, SilentObserver, Step, operation_dir, run_steps
+    ctx = Context.from_process()
+    two = Plan(operation="project.demos", subjects=("project-demos.a", "project-demos.b"),
+               steps=(Step(id="one", describe="one"),))
+    assert operation_dir(two, ctx.now()).parent.name == "project.demos"
+    assert operation_dir(two.model_copy(update={"subjects": ("project-demos.a",)}), ctx.now()).parent.name == \
+        "project-demos.a"
+    assert operation_dir(two.model_copy(update={"subjects": ()}), ctx.now()).parent.name == "project.demos"
+    _, where = run_steps(two, ctx, SilentObserver(), lambda step, where: ("done", None))
+    assert EventLog.of(where).events()[0]["subjects"] == ["project-demos.a", "project-demos.b"]
+
+
+def test_a_move_never_over_anything_never_across_file_systems(tmp_path):
+    """Fails if `persist.move(…, replace=False)` moves a folder over a file or folder there, copies
+    it, or moves it between file systems instead of refusing, `cross-device`, which `one_rename`
+    finds before (core.md § 4)."""
+    source = tmp_path / "a"
+    (source / "in").mkdir(parents=True)
+    (source / "in" / "f").write_text("x")
+    (tmp_path / "taken").mkdir()
+    with pytest.raises(FileExistsError):
+        persist.move(source, tmp_path / "taken", replace=False)
+    persist.move(source, tmp_path / "deep" / "b", replace=False)
+    assert not source.exists() and (tmp_path / "deep" / "b" / "in" / "f").read_text() == "x"
+    other = Path("/dev/shm")
+    if not other.is_dir() or os.stat(other).st_dev == os.stat(tmp_path).st_dev:
+        pytest.skip("no second file system here to move across")
+    with refused(Refused, "cross-device"):
+        persist.one_rename(tmp_path / "deep" / "b", other / "femkit-test-never-made" / "b")
+    with refused(Refused, "cross-device"):
+        persist.move(tmp_path / "deep" / "b", other / f"femkit-test-{os.getpid()}", replace=False)
+    assert (tmp_path / "deep" / "b" / "in" / "f").exists()
+
+
+def test_a_zip_is_stored_its_length_known_from_names_and_sizes_and_a_changed_file_ends_it(tmp_path):
+    """Fails if `zip_stream` compresses an entry, makes a zip whose length is not `zip_size`'s or
+    that a zip reader or `unzip` does not read whole, stores a link other than as one, sends a file
+    shorter than measured as if whole rather than ending there, or a file longer than measured
+    other than cut at its measured size and handed to `cut` — a file measured empty among them; or
+    `read_stream` follows a link; or `write_stream(…, replace=False)` writes over a file there, or
+    leaves a part of a stream that ended short (core.md § 4)."""
+    import io
+    import zipfile
+    (tmp_path / "a.txt").write_bytes(b"x" * 5000)
+    (tmp_path / "é.txt").write_bytes(b"y")
+    os.symlink("a.txt", tmp_path / "link")
+    entries = [persist.ZipEntry("p/a.txt", tmp_path / "a.txt", 5000), persist.ZipEntry("p/é.txt", tmp_path / "é.txt", 1),
+               persist.ZipEntry("p/link", tmp_path / "link", link="a.txt")]
+    persist.write_stream(tmp_path / "out.zip", persist.zip_stream(entries), replace=False)
+    assert persist.zip_size(entries) == (tmp_path / "out.zip").stat().st_size
+    zipped = zipfile.ZipFile(tmp_path / "out.zip")
+    assert {i.compress_type for i in zipped.infolist()} == {zipfile.ZIP_STORED} and zipped.testzip() is None
+    assert zipped.read("p/a.txt") == b"x" * 5000 and zipped.read("p/é.txt") == b"y" and zipped.read("p/link") == b"a.txt"
+    assert (zipped.getinfo("p/link").external_attr >> 16) & 0o170000 == 0o120000
+    if shutil.which("unzip"):
+        subprocess.run(["unzip", "-q", str(tmp_path / "out.zip"), "-d", str(tmp_path / "un")], check=True)
+        assert (tmp_path / "un" / "p" / "a.txt").read_bytes() == b"x" * 5000
+        assert os.readlink(tmp_path / "un" / "p" / "link") == "a.txt"
+    with pytest.raises(FileExistsError):
+        persist.write_stream(tmp_path / "out.zip", iter([b"other"]), replace=False)
+    assert zipfile.ZipFile(tmp_path / "out.zip").testzip() is None
+    shorter = [persist.ZipEntry("a", tmp_path / "a.txt", 5001)]            # measured longer than it is now
+    sent = io.BytesIO()
+    with refused(PlanStale, "changed-since", str(tmp_path / "a.txt")):
+        for block in persist.zip_stream(shorter):
+            sent.write(block)
+    assert sent.tell() < persist.zip_size(shorter)
+    with refused(PlanStale, "changed-since"):
+        persist.write_stream(tmp_path / "bad.zip", persist.zip_stream(shorter), replace=False)
+    assert not (tmp_path / "bad.zip").exists() and not [p for p in tmp_path.iterdir() if p.name.startswith(".bad")]
+    for size in (4999, 0):                                                   # it grew since it was measured
+        grown, cut = [persist.ZipEntry("a", tmp_path / "a.txt", size)], []
+        data = b"".join(persist.zip_stream(grown, lambda source, measured: cut.append((source, measured))))
+        assert len(data) == persist.zip_size(grown) and cut == [(tmp_path / "a.txt", size)]
+        assert zipfile.ZipFile(io.BytesIO(data)).read("a") == b"x" * size
+    whole = []
+    b"".join(persist.zip_stream(entries[:1], lambda source, measured: whole.append(source)))
+    assert whole == []                                                       # a file as measured: never cut
+    assert b"".join(persist.read_stream(tmp_path / "a.txt", 1000)) == b"x" * 5000
+    with pytest.raises(OSError):
+        list(persist.read_stream(tmp_path / "link"))

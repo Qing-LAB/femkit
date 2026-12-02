@@ -6,8 +6,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from femkit.core import dirs, locks
+from femkit.core import dirs
 from femkit.core.operations import operations_root
+
+#: An environment's own python, by its path from the prefix: what runs femkit's own Python there —
+#: the web server's child, the control environment's femkit — and what a run script verifies it
+#: entered (web.md § 4; envs.md § 7; jobs.md § 4, block 9). The one home of that place.
+PYTHON = Path("bin") / "python"
+
+
+def python(prefix_dir: Path) -> Path:
+    """The environment's own python in the prefix ``prefix_dir`` (`PYTHON`)."""
+    return prefix_dir / PYTHON
+
 
 def unmade(managed: str) -> Path:
     """What a plan made before the environment the manager knows as ``managed`` exists writes for its
@@ -51,9 +62,21 @@ def toolchain_dir(prefix_dir: Path) -> Path:
     return records(prefix_dir) / "toolchain"
 
 
+def site_packages(prefix_dir: Path) -> list[Path]:
+    """Where the environment's Python keeps the packages installed into it, `lib/python*/site-packages`:
+    where a pip package's `*.dist-info` lies (envs.md § 3.1)."""
+    return sorted(p for p in prefix_dir.glob("lib/python*/site-packages") if p.is_dir())
+
+
+def hook_file(prefix_dir: Path, folder: str, step: int) -> Path:
+    """The activation hook femkit writes for an environment's opt-in step, numbered from 1 in its
+    definition's order, in the folder the manager kind runs hooks from (definitions.md §§ 4.1, 6)."""
+    return prefix_dir / folder / f"femkit-step-{step}.sh"
+
+
 def lock_file(name: str, install_fingerprint: str) -> Path:
     """The saved package list, beside the subjects' lock files (envs.md § 4.3)."""
-    return locks.root() / name / f"{install_fingerprint}.txt"
+    return dirs.locks_dir() / name / f"{install_fingerprint}.txt"
 
 
 def archive_cache(sha256: str) -> Path:

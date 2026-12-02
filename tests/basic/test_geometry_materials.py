@@ -229,12 +229,12 @@ def test_a_property_holding_several_datasets_names_the_one_used_and_each_name_is
     (slab / LOW).write_text((slab / LOW).read_text() + '\n[properties.relative_permittivity.other]\n'
                                    'value = 2\nconvention = "real"\nsource = "s"\nrange = "all"\n')
     assert checked(slab) == [("dataset-unchosen", COMPONENT, "assign.low.datasets.relative_permittivity",
-                                      None, ('"constant"', '"other"'))]
-    kit.rewrite(slab / COMPONENT, '# datasets = { relative_permittivity = "constant" }\n\n[assign.high]',
+                                      None, ('"demo_value"', '"other"'))]
+    kit.rewrite(slab / COMPONENT, '# datasets = { relative_permittivity = "demo_value" }\n\n[assign.high]',
          'datasets = { relative_permittivity = "missing", conductivity = "x" }\n\n[assign.high]')
     assert checked(slab) == [
         ("no-such-dataset", COMPONENT, "assign.low.datasets.relative_permittivity", None,
-                 ('"constant"', '"other"')),
+                 ('"demo_value"', '"other"')),
         ("no-such-property", COMPONENT, "assign.low.datasets.conductivity", None, ('"relative_permittivity"',))]
     kit.rewrite(slab / COMPONENT, '"missing", conductivity = "x"', '"other"')
     assert checked(slab) == []
@@ -311,18 +311,16 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, wro
     assert documents.make("recipe", **RECIPE) == {"schema": 1, **RECIPE}
 
 
-def test_a_stage_document_of_an_earlier_shape_is_refused_saying_what_it_is_and_what_changed():
-    """Fails if the script's inputs — whose shape changed, `definitions` in place of `parameters` —
-    are not written under their raised schema, or one of the earlier schema is read, or refused
-    without saying what it is: the schema it states, the one read, and what changed between them
-    (models.md § 2: "Every file carries its shape ... a finding naming the shape the file states,
-    the shape femkit reads, and what changed between them"; geometry.md § 2)."""
+def test_a_stage_document_of_another_schema_is_refused_naming_the_one_it_states_and_the_one_read():
+    """Fails if the script's inputs are not written under their kind's schema, 2, or one stating
+    another is read, or refused without naming the schema it states and the one read (models.md
+    § 2: "Every file carries its shape"; geometry.md § 2)."""
     from femkit.engines.stages import documents
     assert documents.make("inputs", definitions={"side": 1.0}) == {"schema": 2, "definitions": {"side": 1.0}}
     with pytest.raises(documents.Malformed) as caught:
-        documents.check("inputs", {"schema": 1, "parameters": {"side": 1.0}})
+        documents.check("inputs", {"schema": 1, "definitions": {"side": 1.0}})
     said = str(caught.value)
-    assert "schema 1" in said and "schema 2" in said and "`definitions` in place of `parameters`" in said
+    assert "schema 1" in said and "schema 2" in said
 
 
 # The region map of a mesh like its geometry: every promised group, its measure within the
@@ -419,18 +417,18 @@ def test_a_materials_properties_are_the_lists_each_value_a_quantity_naming_no_pa
                             'value = 1\nconvention = "real"\nsource = "s"\nrange = "all"\n')
     kit.rewrite(slab / HIGH, "value = 4", 'value = {value = 4, unit = "furlong"}')
     assert checked(slab) == [
-        ("wrong-dimension", LOW, "properties.relative_permittivity.constant.value", None, ()),
+        ("wrong-dimension", LOW, "properties.relative_permittivity.demo_value.value", None, ()),
         ("no-such-property", LOW, "properties.conductivity", None, ('"refractive_index"', '"relative_permittivity"')),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value", None, ())]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.value", None, ())]
     kit.rewrite(slab / HIGH, 'value = {value = 4, unit = "furlong"}', 'value = "length"')
     kit.rewrite(slab / HIGH, 'range = "all"', 'range = {value = [400, 800], unit = "furlong"}')
     assert [f for f in checked(slab) if f[1] == HIGH] == [
-        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value", None, ()),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.range", None, ())]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.value", None, ()),
+        ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.range", None, ())]
     kit.rewrite(slab / HIGH, 'range = {value = [400, 800], unit = "furlong"}', 'range = {value = [400], unit = "nm"}')
     assert [f[:3] for f in checked(slab) if f[1] == HIGH] == [
-        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.value"),
-        ("bad-quantity", HIGH, "properties.relative_permittivity.constant.range")]
+        ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.value"),
+        ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.range")]
 
 
 def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
@@ -441,7 +439,7 @@ def test_a_dataset_missing_a_stated_field_is_a_finding_at_that_fields_key(slab):
         kit.rewrite(slab / HIGH, line, "")
     kit.rewrite(slab / HIGH, 'source = "the layered capacitor', '# source = "the layered capacitor')
     assert checked(slab) == [
-        *[("not-stated", HIGH, f"properties.relative_permittivity.constant.{key}", None, ())
+        *[("not-stated", HIGH, f"properties.relative_permittivity.demo_value.{key}", None, ())
           for key in ("convention", "source", "range")]]
 
 

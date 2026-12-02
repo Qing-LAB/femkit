@@ -1,21 +1,21 @@
-# The square's contract (manual: 3 · Write each part): what geometry.py beside it reads, the
-# groups it promises, and the material that fills its one body. A physics, a mesh recipe and an
-# observables part name only these groups, so each serves any component that promises them.
+# The square (manual: 3 · Write each part): what geometry.py reads, the groups it promises, and
+# the material that fills its body. The physics, mesh recipe and observables name only these
+# groups, so they work with any component that promises them.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `1` (manual: 3 · Write each part)
+# the version of this file's format: one of `1`
 schema = 1
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
-# the space the script draws in: its dimension and its unit; its origin is where the script's coordinates are zero, and every point another file gives is measured from it (manual: 3 · Write each part)
+# the space the script draws in: its dimension and unit; other files' points are measured from its origin
 [frame]
 # the geometry's dimension, drawn in the x-y plane when 2: one of `2`, `3`
 dimension = 2
-# the length unit of every number the script writes and of every length handed to it
+# the length unit of the script's numbers, and of the lengths it is handed
 unit = "m"
 
-# for a 2-D geometry a physics treats as axisymmetric: the axis it is revolved about
+# for an axisymmetric 2-D geometry, the axis it turns about
 # [frame.symmetry]
 # the axis of revolution, in the drawing's plane; the drawing lies on one side of it: one of `x`, `y`
 # axis = "y"
@@ -23,23 +23,23 @@ unit = "m"
 # what the script reads beside its own numbers
 [inputs]
 
-# the project's definitions the script reads, by name, each with what it must be — a length reaches the script in the frame's unit, an angle in degrees, a number as itself: one of `length`, `angle`, `number`
+# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle`, `number`
 [inputs.definitions]
 side = "length"
 
-# the files beside the script that it reads, each by its path from the component's folder, with its SHA-256
+# the files the script reads, by path in the component's folder, each with its SHA-256
 # [inputs.files]
 # "profile.csv" = "<the file's SHA-256>"
 
-# what the script writes beside the geometry: a mesh, only for a script that meshes too (manual: 3 · Write each part)
+# what the script writes beside the geometry: a mesh, only for a script that meshes too
 # [outputs]
 
-# a mesh it writes too, every promised group a named group of it — for a mesh no recipe can state, from which every engine's plan starts, taking it on unchanged
+# a mesh the script writes too, naming every group, for one no recipe can describe; engines use it unchanged
 # [outputs.mesh]
 # its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1`, `2`
 # order = 2
 
-# the named groups the script promises, each with its dimension — the frame's for a body, one less for a face, 1 for an edge in 3-D, 0 for a point; every other part names only these
+# the groups the script promises, each with its dimension: the frame's for a body, one less for a face, 0 for a point
 [groups]
 # the square itself: the one body
 domain = 2
@@ -50,11 +50,11 @@ right = 1
 # the top and the bottom
 sides = 1
 
-# the material that fills each body group, keyed by the group (manual: 3 · Write each part)
+# the material that fills each body, keyed by its group
 [assign]
 
 [assign.domain]
-# the material, by name: the project's own, else the global library's; `GLOBAL/` names the global library's
+# the material, by name: the project's, else your global library's; `GLOBAL/<name>` for the library's
 material = "vacuum"
-# for each property whose material holds several datasets, the one used, by its name
+# the dataset to use, by name, for each property that has several
 # datasets = { relative_permittivity = "definition" }

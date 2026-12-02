@@ -2,17 +2,40 @@
   "gate": {
     "label": "access token",
     "icon": "key-round",
-    "help": "Use this access token, kept in this tab alone.",
+    "help": "Use this token; it is kept in this tab only.",
     "says": {
-      "token": "This server needs its access token. Open the address `serve start` printed, or paste the token here; it is kept in this tab alone.",
-      "unreachable": "The server does not answer: it may have stopped. `femkit serve status` says whether it runs.",
+      "token": "This server needs its access token: open the address `serve start` printed, or paste the token here.",
+      "unreachable": "The server does not answer. `femkit serve status` says whether it runs.",
       "unreadable": "The server answered with something the page cannot read."
     }
   },
   "mark": "/static/mark.svg",
   "addresses": {
     "bundle": "/static/",
-    "documents": "/docs"
+    "documents": "/docs",
+    "api": "/api/",
+    "routes": {
+      "page": "page",
+      "operations": "operations",
+      "run": "{words:path}",
+      "plan": "{words:path}/plan",
+      "apply": "{words:path}/apply",
+      "events": "events/{subject}/{at}",
+      "tail": "tail/{subject}/{at}/{step:path}",
+      "docs": "docs",
+      "doc": "docs/{path:path}",
+      "download": "download/{token}"
+    }
   },
-  "attribute": "data-theme"
+  "attribute": "data-scheme",
+  "digest": "e6c6809d0d044764d7581bf74aa777c95a7ae3958eb7ddec0e54d9681dac6103",
+  "older": {
+    "says": "This page is newer than its server: femkit was updated while the server ran. Restart it, then reload this page.",
+    "header": "Femkit-Restart",
+    "copy": {
+      "label": "Copy",
+      "icon": "copy",
+      "help": "Copy the line to paste into a shell."
+    }
+  }
 }

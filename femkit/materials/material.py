@@ -83,6 +83,13 @@ KEY = "materials.material"   # the key the layout names this schema by (projects
 PROPERTIES = "properties"    # the table holding each property, by its name in the property list
 PARAMETERS = "parameters"    # a model's dataset's table of its parameters, by name (materials.md § 3)
 
+# Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
+DATASET_SECTION = "6-materials.md#a-dataset-a-value-a-table-or-a-formula"
+TABLE_SECTION = "6-materials.md#a-table"
+FORMULA_SECTION = "6-materials.md#a-formula"
+PROPERTY_SECTION = "6-materials.md#refractive-index-or-permittivity"
+VARYING_SECTION = "6-materials.md#data-that-varies-in-a-static-calculation"
+
 
 #: What every dataset states, whatever its form (materials.md § 3), in this order: its convention,
 #: source and range; the value of each variable its data holds at — a key for each of
@@ -92,18 +99,17 @@ Stated = create_model(
     "Stated", __base__=Model, __module__=__name__,
     __doc__="What every dataset states, whatever its form (materials.md § 3).",
     convention=(Convention | None, Field(default=None, description="the convention of the source's complex values",
-                                         json_schema_extra={"stated": True})),
-    source=(str | None, Field(default=None, description="where the data comes from: a citation a reader can check, "
-                                                        "with its DOI where there is one",
+                                         json_schema_extra={"stated": True, "manual": DATASET_SECTION})),
+    source=(str | None, Field(default=None, description="where the data comes from: a citation, with its DOI where "
+                                                        "it has one",
                               json_schema_extra={"stated": True})),
     range=(Literal["all"] | Measure[list[NumberOrName]] | None, as_quantity(
         "where the data holds: `all`, or `{value = [from, to], unit = \"…\"}` in its variable", "constant",
-        default=None, extra={"stated": True})),
+        default=None, extra={"stated": True, "manual": VARYING_SECTION})),
     **{name: (Measured | None, as_quantity(f"the {name} its data holds at, where it matters", "constant",
                                            default=None))
        for name in CONDITIONS},
-    uncertainty=(str | None, Field(default=None, description="the uncertainty its source gives, as the source "
-                                                             "gives it")),
+    uncertainty=(str | None, Field(default=None, description="the uncertainty, as its source gives it")),
 )
 
 
@@ -116,20 +122,21 @@ class Value(Stated):
 class Column(Model):
     """A table's first column: the variable it is written in, and its unit (materials.md § 3)."""
 
-    name: str = Field(description="the variable, by its name in femkit's list of variables")
-    unit: str = as_quantity("the unit its column is written in, of the variable's dimension", "unit")
+    name: str = Field(description="the variable, by name, such as `wavelength`")
+    unit: str = as_quantity("the unit of its column", "unit")
 
 
 class Table(Stated):
     """A dataset that is a table: a file beside the material's own (materials.md § 3)."""
 
-    table: str = as_reference("the file holding it, by its path from the material's folder: comma-separated, a first "
-                              "row naming its columns, then one row per point, the variable increasing", "file")
-    sha256: str | None = matching(SHA256, default=None, description="its file's SHA-256, so a table changed under "
-                                                                     "its material is seen")
-    variable: Column = Field(description="the variable its first column is written in, and that column's unit")
+    table: str = as_reference("its CSV file, by path in the material's folder: a header row, then a row per point, "
+                              "the variable increasing", "file", extra={"manual": TABLE_SECTION})
+    sha256: str | None = matching(SHA256, default=None, description="its file's SHA-256, so a changed table is "
+                                                                     "noticed",
+                                  json_schema_extra={"manual": TABLE_SECTION})
+    variable: Column = Field(description="the first column's variable and unit")
     interpolation: Literal["linear"] = Field(description="how it is read between two rows",
-                                             json_schema_extra={"doc": "material-data.md § 5"})
+                                             json_schema_extra={"doc": "material-data.md § 5", "manual": TABLE_SECTION})
 
 
 #: A dispersion model's parameter as a file writes it: a quantity in the one form, or, for a list of
@@ -140,11 +147,11 @@ ParameterValue = Union[Measured, list[dict[str, Measured]]]
 class Modelled(Stated):
     """A dataset that is a dispersion model with its parameters (materials.md §§ 2, 3)."""
 
-    model: str = Field(description="the dispersion model, by its name in femkit's list of models",
-                       json_schema_extra={"doc": "materials.md § 2"})
+    model: str = Field(description="the dispersion model, by name",
+                       json_schema_extra={"doc": "materials.md § 2", "manual": FORMULA_SECTION})
     parameters: dict[str, ParameterValue] = as_quantity(
-        "its parameters, each by its name in its model's declaration: a quantity in a dimension it declares, or, for "
-        "a list of terms the model sums, a list of tables of them", "constant", default_factory=dict)
+        "its parameters, by name: each a quantity, or, for a sum of terms, a list of tables", "constant",
+        default_factory=dict, extra={"manual": FORMULA_SECTION})
 
 
 #: The three forms of a dataset, each by the key that states it: a dataset states exactly one.
@@ -159,8 +166,7 @@ def _form(value: Any) -> str | None:
 
 Dataset = Annotated[Union[tuple(Annotated[model, Tag(key)] for key, model in FORMS.items())],
                     Discriminator(_form, custom_error_type="dataset-form",
-                                  custom_error_message="a dataset is exactly one of `value`, `table` and `model`: "
-                                                       "give one of them")]
+                                  custom_error_message="a dataset has exactly one of `value`, `table` and `model`")]
 
 #: Each field a dataset states, as its file writes it (core.md § 2, `stated`).
 STATED = tuple(field.alias or name for name, field in Stated.model_fields.items() if field_extras(field).get("stated"))
@@ -170,16 +176,15 @@ class Material(PartFile):
     """`materials/<name>/material.toml`: a material — each property, by its name in the property
     list, holding its datasets by the names of their sources (materials.md § 3)."""
 
-    display: str = Field(description="the name shown to a person; nothing refers to the material by it, since its "
-                                     "folder's name is its name")
+    display: str = Field(description="the name shown for it; other files name it by its folder's name")
     formula: str | None = Field(default=None, description="its chemical formula, as `Au` or `SiO2`")
-    aliases: list[str] = Field(default_factory=list, description="other names it goes by, for a person; nothing "
-                                                                 "refers to the material by them")
+    aliases: list[str] = Field(default_factory=list, description="other names it goes by, for you to read")
     properties: dict[str, dict[str, Dataset]] = Field(
-        default_factory=dict, description="each property, by its name in femkit's list of material properties, "
-                                          "holding its datasets, each named by its source",
-        json_schema_extra={"doc": "materials.md § 3"})
-    notes: dict[str, Any] = Field(default_factory=dict, description="anything kept beside the material; read by no step")
+        default_factory=dict, description="each property, by name, holding its datasets, each named after its "
+                                          "source",
+        json_schema_extra={"doc": "materials.md § 3", "manual": PROPERTY_SECTION})
+    notes: dict[str, Any] = Field(default_factory=dict, description="anything you keep with the material; femkit "
+                                                                 "ignores it")
 
 
 # ------------------------------------------------------------------ a table's file
@@ -223,7 +228,7 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise TableError(data[:exc.start].count(b"\n") + 1, "this is not text written in UTF-8") from None
+        raise TableError(data[:exc.start].count(b"\n") + 1, "this is not UTF-8 text") from None
     wanted = (2,) if convention == REAL else (3,) if convention is not None else (2, 3)
     shape = {2: "2 — the variable and the value", 3: "3 — the variable, then the real and imaginary parts"}
     reader = csv.reader(io.StringIO(text, newline=""))
@@ -237,14 +242,13 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
             blank = line if blank is None else blank
             continue
         if blank is not None:
-            raise TableError(blank, "is empty, and a row follows it: each row after the first is one point")
+            raise TableError(blank, "is empty, with rows after it: remove it")
         if names is None:
             if len(row) not in wanted:
                 raise TableError(line, f"names {len(row)} columns; a table of {convention or 'such'} data has "
                                        f"{' or '.join(shape[n] for n in wanted)}")
             if _numbers(row):
-                raise TableError(line, "holds numbers; the first row names the columns, as `wavelength,n,k` does, "
-                                       "and each point is a row after it")
+                raise TableError(line, "holds numbers; the first row names the columns, such as `wavelength,n,k`")
             names = tuple(cell.strip() for cell in row)
             continue
         if len(row) != len(names):
@@ -258,8 +262,8 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
         points.append(point)
         lines.append(line)
     if names is None or not points:
-        raise TableError(blank or reader.line_num + 1, "a first row names the columns, and one row follows for each "
-                                                       "point")
+        raise TableError(blank or reader.line_num + 1, "a table needs a first row naming its columns, then a row for "
+                                                       "each point")
     return Rows(names, tuple(points), tuple(lines))
 
 
@@ -393,8 +397,8 @@ def measured(value: Any, what: str, allowed: Sequence[str], units: Units, disper
         return Fault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
     if not SIGNS[sign](found.value):
         below = "zero" if found.value == 0 else "below zero"
-        return Fault((), "wrong-sign", f"{what} is {written(value)}, {below}; its model needs it {sign}, so that no "
-                                       "term gives energy rather than absorb it (material-data.md § 6.2)")
+        return Fault((), "wrong-sign", f"{what} is {written(value)}, {below}; its model needs it {sign}, so no "
+                                       "term gives energy instead of absorbing it")
     return found
 
 
@@ -405,7 +409,7 @@ def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionMod
     model = dispersion.models.get(held.model)
     if model is None or model.gives != prop:
         giving = tuple(sorted(n for n, m in dispersion.models.items() if m.gives == prop))
-        said = f"gives the {spoken(model.gives)}, not the {spoken(prop)}" if model else "is no model of femkit's list"
+        said = f"gives the {spoken(model.gives)}, not the {spoken(prop)}" if model else "is not a dispersion model femkit has"
         return Fault(("model",), "no-such-model", f"`{held.model}` {said}", choices=giving)
     return model
 
@@ -535,8 +539,8 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
     first, last = table.points[0][0], table.points[-1][0]
     rows_said = f"its rows run from {decimal(first)} {unit} to {decimal(last)} {unit}"
     if held.range == "all":
-        return Fault(("range",), "outside-table", f"a table holds only between its first and last rows, and is never "
-                                                  f"extrapolated: {rows_said}; its range is `all`")
+        return Fault(("range",), "outside-table", f"a table is never extrapolated, so its range cannot be `all`: "
+                                                  f"{rows_said}")
     if span is None or span.variable is None:
         return None
     low, high = span.bounds
@@ -552,8 +556,8 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
                                                  f"zero is no {forms}")
     scale = units.unit(unit).value
     if stated[0] < first * scale or stated[1] > last * scale:
-        return Fault(("range",), "outside-table", f"the range is {written(held.range)}, beyond the table's first and "
-                                                  f"last rows, and a table is never extrapolated: {rows_said}")
+        return Fault(("range",), "outside-table", f"the range {written(held.range)} reaches beyond the table, which is "
+                                                  f"never extrapolated: {rows_said}")
     return None
 
 
@@ -610,11 +614,11 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
             if table is not None and passive is None:
                 digest = persist.digest(file)
                 if held.sha256 is None:
-                    yield Fault(("sha256",), "not-stated", f"the table {held.table} states no SHA-256; no case can "
-                                                           "rest on it until it does", right=digest)
+                    yield Fault(("sha256",), "not-stated", f"the table {held.table} has no `sha256`, so no case can use "
+                                                           "it yet", right=digest)
                 elif held.sha256 != digest:
-                    yield Fault(("sha256",), "digest-differs", f"the SHA-256 of {held.table} is {digest}, not the "
-                                                               "one its dataset states", right=digest)
+                    yield Fault(("sha256",), "digest-differs", f"{held.table} changed: its SHA-256 is {digest}, not "
+                                                               "the one written here", right=digest)
             if table is not None and not wrong and not isinstance(span, Fault):
                 out = extent(held, table, span, units, dispersion)
                 if out is not None:
@@ -628,8 +632,8 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
             yield from (f._replace(keys=(PARAMETERS, *f.keys)) for f in parameters(held, model, units, dispersion)[1])
             if held.convention is not None and held.convention != model.convention:
                 yield Fault(("convention",), "wrong-convention",
-                            f"the convention is {written(held.convention)}, and `{held.model}` is written in "
-                            f"{model.convention}: its values are in it", right=model.convention)
+                            f"the convention is {written(held.convention)}, but `{held.model}` is written in "
+                            f"{model.convention}", right=model.convention)
             span = bounds(held, [model.variable], dispersion.variables[model.variable].unit, units, dispersion)
         if isinstance(span, Fault):
             yield span
@@ -641,8 +645,7 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
                 yield found._replace(keys=(name,))
     for key in STATED:
         if getattr(held, key) is None:
-            yield Fault((key,), "not-stated", f"the dataset does not state its {key}; no case can rest on it until it "
-                                              "does")
+            yield Fault((key,), "not-stated", f"the dataset has no `{key}`, so no case can use it yet")
 
 
 # ------------------------------------------------------------------ the check
@@ -657,7 +660,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         listed = c.properties.get(name)
         if listed is None:
             yield c.issue(part, PROPERTIES, name, code="no-such-property", choices=sorted(c.properties),
-                          message=f"femkit's list of material properties names no property `{name}`")
+                          message=f"`{name}` is not a material property femkit has")
             continue
         for dataset, held in datasets.items():
             file = files.get(held.table) if isinstance(held, Table) else None
@@ -676,8 +679,8 @@ def _twice(c: Checking, part: Part, material: Material) -> Iterator[Issue]:
         for form in listed.equivalents if listed is not None else ():
             for dataset in sorted(set(sets) & set(material.properties.get(form, {}))):
                 yield c.issue(part, PROPERTIES, form, dataset, code="dataset-twice", label=dataset,
-                              message=f"the dataset `{dataset}` is held under both {name} and {form}, its equivalent "
-                                      f"form; an assignment naming the {name}'s `{dataset}` could mean either")
+                              message=f"the dataset `{dataset}` is under both {name} and {form}, an equivalent form: "
+                                      "rename one, as an assignment naming it could mean either")
 
 
 def keys(properties: Mapping[str, Property], dispersion: Dispersion, text: str) -> list[DeclaredKey]:
@@ -709,7 +712,7 @@ def keys(properties: Mapping[str, Property], dispersion: Dispersion, text: str) 
     return out
 
 
-def _stated(c: Checking, text: str, manual: str | None) -> list[DeclaredKey]:
+def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     """The keys the property list and the dispersion list state beside a material's schema
     (`keys`), as the frame hands them."""
     return keys(c.properties, c.dispersion, text)

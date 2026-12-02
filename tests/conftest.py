@@ -1,9 +1,10 @@
 """One door, then isolation, for every tier (testing.md §§ 4.1, 2).
 
 A session the runner did not start is refused first, before femkit is imported or the machine
-asked anything (§ 4.1). Every test runs with its own directory for each variable core's
-`dirs.VARIABLES` names. Session canaries fingerprint the person's real places at the start and
-the end of the run (§ 2.2); a difference fails the run in teardown, naming what changed.
+asked anything (§ 4.1). Every test runs with a home of its own, `FEMKIT_HOME` (§ 2.1). Session
+canaries measure the person's real places (§ 2.2): their home, by what the run's own processes do
+there, a test that reached it failing as it ends; the others fingerprinted at the start and the end
+of the run, a difference failing the run in teardown, naming what changed.
 """
 
 from __future__ import annotations
@@ -24,93 +25,98 @@ from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
 
-from femkit.core import dirs, locks  # noqa: E402
+from femkit.core import dirs  # noqa: E402
 from femkit.core.errors import Refusal  # noqa: E402
 from femkit.core.operations import Context  # noqa: E402
 from femkit.definitions import catalogue  # noqa: E402
 from femkit.definitions.models import JsonQuery  # noqa: E402
-from femkit.envs import manager  # noqa: E402
+from femkit.envs import control, manager  # noqa: E402
+from tests.kit import LINK_DEFAULT, writes_into  # noqa: E402
 from tools.testrun import code_now  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 
-# The person's real places, resolved once, before any isolation is set (§ 2.2).
-REAL_CONFIG = dirs.config_dir()
-REAL_SHALLOW = {"state": dirs.state_dir(), "cache": dirs.cache_dir(), "runtime": dirs.runtime_dir(),
-                "locks": locks.root(), "bin": dirs.bin_dir()}
+# The person's real home — `FEMKIT_HOME` as the shell the run starts from sets it, else its default —
+# resolved once, before any isolation is set (§ 2.2).
+REAL_HOME, _ = dirs.home_source()
 
 
-def _asked() -> tuple[list[Path], list[Path]]:
+def _asked() -> tuple[list[Path], list[Path], Path]:
     """What the person's own package manager says, asked once before any isolation (envs.md § 1):
-    every environment of femkit's it names so, `femkit` and `femkit-<name>`, by its prefix; and its
-    list of environments and its package caches, which it names too (`pkgs_dirs`). Nothing formed
-    from where its executable lies. Nothing where no manager is named here, or it does not answer:
-    those canaries are then disarmed, and say so."""
+    every environment of femkit's it names so, `femkit` and `femkit-<name>`, by its prefix; its list
+    of environments and its package caches, which it names too (`pkgs_dirs`); and the folder of the
+    person's `femkit` link, as the record in their control environment names it, else the install
+    script's default (envs.md § 7). Nothing formed from where its executable lies. Where no manager is
+    named here, or it does not answer, the environments and manager canaries are disarmed, and say so,
+    and the link's folder is the default."""
     ctx = Context.from_process()
     try:
         m = manager.resolve(ctx)
-        names = [catalogue.managed(ctx, n) for n in (dirs.CONTROL, *catalogue.environments(ctx))]
-        prefixes = [p for p in (m.prefix(n) for n in names) if p is not None]
+        own = m.prefix(catalogue.managed(ctx, dirs.CONTROL))
+        names = [catalogue.managed(ctx, n) for n in catalogue.environments(ctx)]
+        prefixes = [p for p in (own, *(m.prefix(n) for n in names)) if p is not None]
         caches, _ = m.query(JsonQuery(argv=["{exe}", "info", "--json"], key="pkgs_dirs"))
     except Refusal as exc:
         warnings.warn(f"environments and manager canaries DISARMED: the person's manager was not asked: {exc}",
                       stacklevel=2)
-        return [], []
+        return [], [], Path.home() / LINK_DEFAULT
+    link = control.link(own) if own is not None else None
     return prefixes, [Path.home() / ".conda" / "environments.txt",
-                      *(Path(c) for c in (caches if isinstance(caches, list) else []))]
+                      *(Path(c) for c in (caches if isinstance(caches, list) else []))], \
+        link.parent if link is not None else Path.home() / LINK_DEFAULT
 
 
-REAL_ENVIRONMENTS, REAL_MANAGER = _asked()
+REAL_ENVIRONMENTS, REAL_MANAGER, REAL_LINK_FOLDER = _asked()
 
 
 # ------------------------------------------------------------------ isolation
 
 @pytest.fixture(autouse=True)
+def stays_out_of_your_home(the_run_leaves_your_machine_alone):
+    """The home canary for each test (§ 2.2): what its process did inside the person's real home, or
+    a femkit it started there, fails it as it ends, naming each path or command."""
+    reached = the_run_leaves_your_machine_alone
+    start = len(reached)
+    yield
+    mine = reached[start:]
+    del reached[start:]
+    if mine:
+        raise AssertionError(f"canary: this test reached your femkit home ({REAL_HOME}): " + "; ".join(mine))
+
+
+@pytest.fixture(autouse=True)
 def isolated_dirs(tmp_path, monkeypatch):
-    """Every test's own directories, each one femkit has (§ 2.1)."""
-    for name, variable in dirs.VARIABLES.items():
-        path = tmp_path / f"femkit-{name}"
-        path.mkdir()
-        monkeypatch.setenv(variable, str(path))
+    """Every test's own home, `FEMKIT_HOME` (§ 2.1): the one mechanism every run apart from the
+    person's uses; nothing else differs."""
+    home = tmp_path / "femkit-home"
+    home.mkdir()
+    monkeypatch.setenv(dirs.rule().variable, str(home))
     yield
 
 
 @pytest.fixture
-def definitions(tmp_path, monkeypatch) -> Path:
-    """The shipped definitions copied into the test's own folder, and femkit pointed at the copy
-    (`FEMKIT_DEFINITIONS_DIR`, § 2.1): a test edits a definition there, never a function of femkit's,
-    and writes only by the path returned here — never by one femkit forms, which would reach the
-    shipped files if femkit stopped reading the variable."""
+def definitions(tmp_path) -> Path:
+    """The shipped definitions copied into the test's own folder, and every context the kit makes
+    built by the one function, `Context.from_process`, with the copy (§ 2.1: "builds its context by
+    the same function with that folder"): a test edits a definition there, never a function of
+    femkit's, and writes only by the path returned here — never by one femkit forms, which would
+    reach the shipped files. A femkit process femkit itself starts — the page's server, a job's
+    walk — fills its own context from the shipped folder."""
     import shutil
-    from femkit.definitions import catalogue
+    from tests import kit
     copy = tmp_path / "definitions"
-    shutil.copytree(catalogue.data_root(), copy)
-    monkeypatch.setenv(catalogue.VARIABLE, str(copy))
-    return copy
+    shutil.copytree(dirs.definitions(), copy)
+    with kit.own_definitions(copy):
+        yield copy
 
 
 # ------------------------------------------------------------------ canaries
 
-def _tree(root: Path):
-    if not root.exists():
+def _link():
+    """The folder of the person's `femkit` link: its entries, with their modification times."""
+    if not REAL_LINK_FOLDER.is_dir():
         return ()
-    return tuple(sorted(
-        (str(p.relative_to(root)), p.stat().st_size, p.stat().st_mtime_ns)
-        for p in root.rglob("*") if p.is_file()
-    ))
-
-
-def _shallow(root: Path):
-    """Every entry within two levels of ``root``, with its modification time: anything added,
-    removed or rewritten there — and anything made deeper, which changes its folder's time."""
-    if not root.exists():
-        return ()
-    out = []
-    for first in sorted(root.iterdir()):
-        out.append((first.name, first.stat().st_mtime_ns))
-        if first.is_dir() and not first.is_symlink():
-            out += [(f"{first.name}/{p.name}", p.stat().st_mtime_ns) for p in sorted(first.iterdir())]
-    return tuple(out)
+    return tuple(sorted((p.name, p.lstat().st_mtime_ns) for p in REAL_LINK_FOLDER.iterdir()))
 
 
 def _environments():
@@ -135,21 +141,24 @@ def _measure(name: str, read):
     return value
 
 
-CANARIES = {"config": lambda: _tree(REAL_CONFIG), "environments": _environments,
+CANARIES = {"link": _link, "environments": _environments,
             "checkout": lambda: code_now(str(REPO)),
-            "manager": lambda: tuple((str(p), p.stat().st_mtime_ns if p.exists() else None) for p in REAL_MANAGER),
-            **{name: (lambda root=root: _shallow(root)) for name, root in REAL_SHALLOW.items()}}
+            "manager": lambda: tuple((str(p), p.stat().st_mtime_ns if p.exists() else None) for p in REAL_MANAGER)}
 
 
 @pytest.fixture(scope="session", autouse=True)
 def the_run_leaves_your_machine_alone():
-    """The canaries of § 2.2: config, environments, checkout, the person's own package manager,
-    and the real state, cache, runtime and lock folders."""
+    """The five canaries of § 2.2: the person's home, watched by the writer for the whole session in
+    this process — each test's part failed as it ends (`stays_out_of_your_home`), the rest here — and
+    their `femkit` link, their environments, the checkout and their own package manager, each
+    fingerprinted before and after."""
     before = {name: _measure(name, read) for name, read in CANARIES.items()}
-    yield
+    with writes_into(REAL_HOME) as reached:
+        yield reached
     after = {name: _measure(name, read) for name, read in CANARIES.items()}
     changed = [name for name in before if before[name] is not None and before[name] != after[name]]
-    where = {"config": str(REAL_CONFIG), "environments": ", ".join(map(str, REAL_ENVIRONMENTS)),
-             "checkout": str(REPO), "manager": ", ".join(map(str, REAL_MANAGER)), **{name: str(root) for name, root in REAL_SHALLOW.items()}}
-    if changed:
-        raise AssertionError("canary: the run changed " + "; ".join(f"{n} ({where[n]})" for n in changed))
+    where = {"link": str(REAL_LINK_FOLDER), "environments": ", ".join(map(str, REAL_ENVIRONMENTS)),
+             "checkout": str(REPO), "manager": ", ".join(map(str, REAL_MANAGER))}
+    said = [f"{n} ({where[n]})" for n in changed] + ([f"home ({REAL_HOME}): " + "; ".join(reached)] if reached else [])
+    if said:
+        raise AssertionError("canary: the run changed " + "; ".join(said))

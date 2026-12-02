@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Iterable, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from femkit.core.operations import Context
-from femkit.core.schema import Model, load_toml, refuse
-from femkit.definitions import catalogue as definitions
+from femkit.core.schema import DefinitionError, Model, key_path, load_toml, parsed, refuse, templated
 from femkit.engines.stages import documents
 
 FILE = Path("jobs") / "files.toml"   # under the shipped definitions (definitions.md § 1)
@@ -27,26 +26,65 @@ NUMBERED = re.compile(r"([^N]*)(N+)")
 class FileRow(Model):
     """One file: its name, where it lies, who writes and reads it, and whether a run holds a copy."""
 
-    name: str = Field(description="its name; one in angle brackets stands for the files the request or its maker "
-                                  "names, `run-NNN` for each run's folder, each `N` a digit of its number")
-    lies: list[WHERE] = Field(min_length=1, description="where it lies: a calculation folder, a launch folder, a run")
-    writer: str = Field(description="who writes it, the one writer")
+    name: str = Field(description="its name; `<…>` stands for names job.toml gives, `run-NNN` for each run's folder")
+    lies: list[WHERE] = Field(min_length=1, description="where it lies: a stage's folder, a job's folder, or a run")
+    writer: str = Field(description="who writes it")
     readers: list[str] = Field(min_length=1, description="who reads it")
-    copied: bool = Field(default=False, description="whether `job launch` copies it from the calculation folder "
-                                                    "into each run")
-    own: bool = Field(default=False, description="a write of the run's own, made while it runs: what tells how "
-                                                 "long ago a run last wrote (jobs.md § 5.2, rule 6)")
-    document: str | None = Field(default=None, description="for a record a stage's check writes, the stage programs' "
-                                                           "document it holds, by its kind (`documents.py`): what "
-                                                           "a stage's check names it by", json_schema_extra={
+    copied: bool = Field(default=False, description="whether `job launch` copies it from the folder into each run")
+    own: bool = Field(default=False, description="whether the run writes it while it runs: what tells when a run "
+                                                 "last wrote")
+    document: str | None = Field(default=None, description="for a record a stage's check writes, the kind of "
+                                                           "document it holds", json_schema_extra={
                                                                "doc": "jobs.md § 5.1"})
     says: str = Field(description="what it holds")
 
 
+class Holds(Model):
+    """What a folder a job still going holds says of that job (jobs.md § 5.5, `held`), `{job}` the job
+    as `job cancel` names it."""
+
+    run: templated("job") = Field(description="a run of it the job opened and has not started")
+    part: templated("job") = Field(description="a part of a sequence the job has not reached, or a member of one")
+
+
 class Catalogue(Model):
-    """`femkit/data/jobs/files.toml`: every file of a calculation folder, a launch folder and a run."""
+    """`femkit/data/jobs/files.toml`: every file of a calculation folder, a launch folder and a run;
+    what the run script says when it stops; and what a folder a job holds says of that job."""
 
     files: dict[str, FileRow] = Field(description="each file by its role, the name the jobs domain looks it up by")
+    stops: dict[str, str] = Field(description="what the run script says when it stops, each by its reason; each "
+                                              "`{name}` a value the script fills", json_schema_extra={
+                                                  "doc": "jobs.md § 4"})
+    holds: Holds = Field(description="what a folder a job still going holds says of that job", json_schema_extra={
+        "doc": "jobs.md § 5.5"})
+    _source: Path = PrivateAttr(default=FILE)   # the file it was read from, which a refusal of it names
+
+    @model_validator(mode="after")
+    def _stops(self) -> "Catalogue":
+        """Each sentence in the grammar of placeholders, each a value the script fills by its name
+        alone: none optional, none with an argument (core.md § 2.1). Which values it may name are
+        those it names (`stop`)."""
+        refuse("Catalogue", [(("stops", r), f"{{{p.name}{'?' if p.optional else ''}"
+                                            f"{':' + p.argument if p.argument is not None else ''}}} is no value the "
+                                            f"run script fills: write `{{{p.name}}}`")
+                             for r, said in self.stops.items() for p in parsed(said)
+                             if p.optional or p.argument is not None])
+        return self
+
+    def stop(self, reason: str, given: Iterable[str]) -> str:
+        """What the run script says when it stops for ``reason``, as the catalogue words it (jobs.md
+        § 4): refused, a `DefinitionError` at its key, where the catalogue says nothing for that
+        reason, or its sentence names a value the script does not give there, ``given``."""
+        said = self.stops.get(reason)
+        if said is None:
+            raise DefinitionError(self._source, [(key_path(("stops", reason)), "the run script stops for this "
+                                                  "reason, and the catalogue says nothing for it")])
+        unknown = sorted({p.name for p in parsed(said)} - set(given))
+        if unknown:
+            raise DefinitionError(self._source, [(key_path(("stops", reason)), f"{', '.join(f'{{{n}}}' for n in unknown)} "
+                                                  f"is no value the run script gives when it stops so (it gives: "
+                                                  f"{', '.join(f'{{{n}}}' for n in sorted(given)) or 'none'})")])
+        return said
 
     @model_validator(mode="after")
     def _documents(self) -> "Catalogue":
@@ -102,7 +140,7 @@ class Catalogue(Model):
     def _numbered(self) -> tuple[str, int]:
         """A run folder's name before its number, and the number's digits."""
         found = NUMBERED.fullmatch(self.name("run"))
-        assert found, f"{file()}: files.run.name {self.name('run')!r} is no `<text>N…`"
+        assert found, f"{FILE}: files.run.name {self.name('run')!r} is no `<text>N…`"
         return found.group(1), len(found.group(2))
 
     def run_name(self, number: int) -> str:
@@ -117,22 +155,19 @@ class Catalogue(Model):
         return int(found.group(1)) if found else None
 
 
-def file() -> Path:
-    """The catalogue's file, under the shipped definitions — or a test's own (definitions.md § 1)."""
-    return definitions.data_root() / FILE
+def file(root: Path) -> Path:
+    """The catalogue's file under ``root``, the folder of definitions read (definitions.md §§ 1, 2.2)."""
+    return root / FILE
 
 
-def read() -> Catalogue:
-    """The catalogue; a `DefinitionError` naming each problem when it does not load."""
-    return load_toml(file(), Catalogue)
+def read(root: Path) -> Catalogue:
+    """The catalogue under ``root``; a `DefinitionError` naming each problem when it does not load."""
+    found = load_toml(file(root), Catalogue)
+    found._source = file(root)
+    return found
 
 
 def read_once(ctx: Context) -> Catalogue:
-    """The catalogue, read once per invocation (jobs.md § 1.1; api.md § 2.4): every name the jobs
-    domain writes or reads is looked up in it."""
-    return ctx.cached("jobs/files", read)
-
-
-def package() -> Path:
-    """The femkit package, which a program's `source` and the programs' folder are paths from."""
-    return Path(definitions.__file__).resolve().parent.parent
+    """The catalogue under the context's definitions, read once per invocation (jobs.md § 1.1; api.md
+    § 2.4): every name the jobs domain writes or reads is looked up in it."""
+    return ctx.cached("jobs/files", lambda: read(ctx.definitions))

@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from femkit.core import dirs
 from femkit.core.markdown import headings
 from femkit.server.protocol import Listen
 from femkit.web import docs
@@ -17,14 +16,10 @@ AUTH = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000"}
 
 
 @pytest.fixture
-def client():
-    from femkit.web.app import create_app
-    return create_app("t", Listen(port=8000)).test_client()
-
-
-@pytest.fixture
-def checkout(tmp_path, monkeypatch) -> Path:
-    """A checkout of its own: documents, an image, code, a local file, and links leading out."""
+def checkout(tmp_path) -> Path:
+    """A checkout of its own: documents, an image, code, a local file, and links leading out — the
+    repository the viewer is configured to show (web.md § 2; testing.md § 2.1: read "from the
+    server's configuration, never by replacing the name that holds it")."""
     (tmp_path / "docs" / "sub").mkdir(parents=True)
     (tmp_path / "docs" / "README.md").write_text("# Index\n")
     (tmp_path / "docs" / "sub" / "a.md").write_text("# A\n")
@@ -36,14 +31,22 @@ def checkout(tmp_path, monkeypatch) -> Path:
     (tmp_path / "outside.md").write_text("# outside\n")
     os.symlink(tmp_path / "outside.md", tmp_path / "docs" / "leak.md")  # a link to a file outside docs/
     os.symlink(tmp_path / "femkit", tmp_path / "docs" / "code")         # a link to a folder outside docs/
-    monkeypatch.setattr(dirs, "checkout", lambda: tmp_path)
     return tmp_path
 
 
-def test_the_viewer_lists_only_the_repositorys_documents(checkout):
+@pytest.fixture
+def client(checkout):
+    from femkit import registry
+    from femkit.web.app import create_app
+    return create_app("t", Listen(port=8000), operations=registry.operations(), checkout=checkout).test_client()
+
+
+def test_the_viewer_lists_only_the_repositorys_documents(checkout, client):
     """Fails if a local file at the root, a file reached through a symbolic link, or anything
     but Markdown and images is listed (web.md § 2)."""
-    assert docs.listing() == ["README.md", "docs/README.md", "docs/logo.svg", "docs/sub/a.md"]
+    assert docs.listing(checkout) == ["README.md", "docs/README.md", "docs/logo.svg", "docs/sub/a.md"]
+    assert client.get("/api/docs", headers=AUTH).get_json()["files"] == ["README.md", "docs/README.md",
+                                                                        "docs/sub/a.md"]
 
 
 @pytest.mark.parametrize("path", ["femkit/secret.py", "docs/leak.md", "docs/code/secret.py", "LOCAL.md",

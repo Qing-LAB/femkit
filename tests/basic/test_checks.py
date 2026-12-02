@@ -43,7 +43,7 @@ def versions(**stated: str) -> str:
     """The versions a check program states it ran, as its text writes them — `dict(...)`, since
     braces in a check's command are its placeholders: the engine at its pinned version, unless
     stated."""
-    stated = stated or {DEFINITION: load_environments()[NAME].version}
+    stated = stated or {DEFINITION: load_environments(ctx().definitions)[NAME].version}
     return "dict(" + ", ".join(f"{name}={version!r}" for name, version in stated.items()) + ")"
 
 
@@ -52,7 +52,7 @@ def program(id_: str, value: float = 1.0, **fields) -> Check:
                                               str(value)], read="summary", **fields)
 
 
-def set_key(key: str, value: str) -> None:
+def set_key(key: str, value: list[str]) -> None:
     c = ctx()
     apply("config.set", key=key, value=value)
 
@@ -64,7 +64,7 @@ def declared(give_checks, running_manager):
     def declare(*declared_checks: Check, agreements: dict | None = None, launcher: bool = True, name: str = NAME):
         give_checks(DEFINITION, list(declared_checks), agreements)
         if launcher:
-            set_key("launch.mpi", '["env", "RANKS={ranks}"]')  # a launcher that starts nothing else
+            set_key("launch.mpi", ["env", "RANKS={ranks}"])  # a launcher that starts nothing else
         return installed(name)
     return declare
 
@@ -89,7 +89,8 @@ def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variab
     assert {i: o.outcome for i, o in got.items()} == {"serial": "passed", "threaded": "passed", "mpi": "passed"}
     assert [(o.quantities["ranks"], o.quantities["threads"]) for o in got.values()] == [(1, 1), (1, 2), (2, 1)]
     assert all(o.quantities["omp"] == 1 and o.quantities["nousersite"] == 1 for o in got.values())
-    run_form = " ".join(render(a, {"exe": "", "name": "femkit-" + NAME}) for a in load_managers()["conda"].run[1:])
+    conda = load_managers(ctx().definitions)["conda"]
+    run_form = " ".join(render(a, {"exe": "", "name": "femkit-" + NAME}) for a in conda.run[1:])
     ran = [line for line in running_manager.read_text().splitlines() if line.startswith(run_form.split()[0] + " ")]
     assert len(ran) == len(got) and all(line.startswith(run_form + " ") for line in ran)   # each check, in the prefix
 
@@ -137,7 +138,7 @@ def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(gi
     """Fails if a tool environment's check — which runs no engine — passes stating no version of
     its tool, or another than the one the environment pins: the version is keyed by the
     environment's own name (definitions.md § 4.7, § 5.3)."""
-    pinned = load_environments()["web"].version
+    pinned = load_environments(ctx().definitions)["web"].version
     give_checks("web", [stating("right", versions(web=pinned)), stating("wrong", versions(web="v0")),
                         stating("none", versions(node=pinned))])
     installed("web")

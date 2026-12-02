@@ -81,14 +81,10 @@ def test_each_rule_of_a_definition_is_a_finding_at_its_key(laplace, table, code,
     assert (code, "project.toml", key) in check()
 
 
-@pytest.mark.parametrize("kind, value, said", [
-    ("float", '"10 nm"', "a number of its type (`float`); its unit is written apart, in `unit`"),
-    ("float", "true", "a number of its type (`float`); its unit is written apart, in `unit`"),
-    ("int", "4.5", "a whole number of its type (`int`); its unit is written apart, in `unit`"),
-    ("complex", '"1 + 2i"', "a pair of numbers of its type (`complex`), `[real, imaginary]`; its unit is written "
-                            "apart, in `unit`"),
+@pytest.mark.parametrize("kind, value", [
+    ("float", '"10 nm"'), ("float", "true"), ("int", "4.5"), ("complex", '"1 + 2i"'),
 ], ids=["a float as a quantity's text", "a float as a truth value", "an int not whole", "a complex as text"])
-def test_a_value_not_of_its_type_says_so_in_plain_words_and_the_project_file_loads(laplace, kind, value, said):
+def test_a_value_not_of_its_type_says_so_in_plain_words_and_the_project_file_loads(laplace, kind, value):
     """Fails if a definition's value not of its type stops the project file loading, or is said in
     pydantic's own words ("Input should be an instance of …") rather than a finding at its key in
     plain words: a number of its type, its unit written apart (models.md § 3: "a value not of its
@@ -97,7 +93,8 @@ def test_a_value_not_of_its_type_says_so_in_plain_words_and_the_project_file_loa
     issues = kit.run("project.check", project="laplace_square").issues
     assert not [i for i in issues if i.code == "unloadable"]
     (wrong,) = [i for i in issues if i.key == "definitions.x.value"]
-    assert wrong.code == "wrong-type" and said in wrong.message and "Input should" not in wrong.message
+    assert wrong.code == "wrong-type" and f"(`{kind}`)" in wrong.message and "`unit`" in wrong.message
+    assert "Input should" not in wrong.message
 
 
 @pytest.mark.parametrize("kind, value", [("float", "10"), ("float", "0.5"), ("int", "4"), ("int", "4.0")])
@@ -333,3 +330,16 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
     assert ("bad-axis", "studies/potential_distribution.toml", 'axes."project:definitions.half"') in check()
     kit.rewrite(study, '[axes."project:definitions.half"]', '[axes."project:definitions.side"]')
     assert not [i for i in check() if i[1] == "studies/potential_distribution.toml" and i[0].startswith("bad-axis")]
+
+
+def test_kept_values_are_compared_by_their_values_and_what_they_rest_on_a_complex_one_too():
+    """Fails if the one digest of kept values — prep's basis, a solve's identity (models.md § 3) —
+    cannot be taken of a `complex` value, does not change with a value or with what they rest on,
+    or changes with anything else, such as when they were computed."""
+    rests = definitions.RestsOn(study="s", script_sha256="a" * 64, definitions_sha256="b" * 64,
+                                environment="model_prep", fingerprint="c" * 64)
+    values = [{"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j}]
+    digest = definitions.kept_digest(values, rests)
+    assert definitions.kept_digest([dict(values[0])], rests.model_copy()) == digest
+    assert definitions.kept_digest([values[0] | {"amplitude": 1 + 0.25j}], rests) != digest
+    assert definitions.kept_digest(values, rests.model_copy(update={"script_sha256": "d" * 64})) != digest

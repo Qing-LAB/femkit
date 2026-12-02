@@ -1,45 +1,44 @@
-# The potential's distribution through the slab's two layers (manual: 3 · Write each part): the
-# slab, its physics and one mesh, with no axis — one case, whose observables the formulation's
-# reference values must match to a relative 1e-9 (docs/science/electrostatics.md § 9.1). It names no
-# engine: the engine that solves it is chosen when it is prepped — `femkit study prep
-# potential_distribution --engine elmer` — and femkit then checks that the engine's plan makes the
-# recipe's mesh. Its three jobs — meshing, solving, observing — each ask one core, a short wall and
-# modest memory, ample for the slab's small 2-D mesh.
+# The potential through the slab's two layers (manual: 3 · Write each part): the slab, its
+# physics and one mesh, with no axis: one case, whose observables must match the benchmark's
+# reference values to a relative 1e-9 (docs/science/electrostatics.md § 9.1). It names no engine:
+# you choose one when you prep it, `femkit study prep potential_distribution --engine elmer`, and
+# femkit checks that the engine can make the recipe's mesh. Its three jobs (meshing, solving,
+# observing) each ask for one core, a short wall time and little memory, enough for this mesh.
 
-# the version of this file's format, which femkit raises when it changes how files of this kind are written: one of `2` (manual: 3 · Write each part)
+# the version of this file's format: one of `2`
 schema = 2
 
-# a line of your own about it, shown under its card's title on the page and whole in its details; femkit never writes it
+# your note about it, shown on its card on the page
 # note = ""
 
 # the component it solves, by name
 component = "slab"
 
-# the mesh recipe it meshes with, by name: what mesh is wanted, naming no mesher, which the engine chosen to solve the study meshes its own way
+# the mesh recipe it uses, by name; each engine meshes it its own way
 mesh = "uniform"
 
-# the units values are shown in: each value in the first listed unit of its dimension, else in SI units, angles in degrees
+# the units to show values in, the first of each dimension; others in SI units, angles in degrees
 display = ["m", "V", "J/m"]
 
-# its steps, by name: each solves its physics as a kind of calculation, after any step it takes from; the order they are written in means nothing; one step for now, several in one study not built yet (manual: 3 · Write each part)
+# its steps, by name: each solves a physics as a kind of calculation; one step per study for now
 [steps]
 
 [steps.potential]
 # the physics it solves, by name
 physics = "electrostatics"
-# the kind of calculation, which the physics' formulation must support: one of `stationary` (manual: 3 · Write each part)
+# the kind of calculation, one its physics supports: one of `stationary`
 kind = "stationary"
-# when several physics are solved in turn, what it takes from a step that runs before it — a heat step taking an optics step's absorbed power, say: each by what it is to its own physics, then the step's name and a quantity that step derives; not built yet, since a study solves one step until several are
+# what it takes from an earlier step, each as `step.quantity`; not built yet, as a study solves one step
 # takes_from = { heat_source = "optics.absorbed_power_density" }
 
-# how the equations are discretized and solved — the finite element and the linear solver — the same whatever the engine (manual: 3 · Write each part)
+# how the equations are discretized and solved, whatever the engine
 [numerics]
 
 # the finite element
 [numerics.element]
 # the element family: one of `lagrange`, `nedelec`
 family = "lagrange"
-# its polynomial degree: a whole number, 1 or more
+# its polynomial degree, 1 or more
 degree = 1
 
 # the linear solver
@@ -49,81 +48,81 @@ kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10
 
-# what varies, each axis keyed by the address of what it varies — a definition written as its value, `project:definitions.side`; a value of the mesh recipe, `mesh:uniform:size`; a numerics field; or a material's dataset — every axis crossed with every other, but those a group steps together, which cross as one; a value one formula gives is that formula, not an axis (manual: 3 · Write each part)
+# what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together`
 # [axes]
 
-# groups of axes that step together, each by its name: the n-th case takes each one's n-th value — for values no formula relates, such as each sample's measured sizes (manual: 3 · Write each part)
+# groups of axes that step together, by name: the n-th case takes each one's n-th value
 # [together]
 
 # [together.samples]
-# the address of each axis of the study it steps together, two or more, of one class, with as many values each
+# the axes that step together: two or more, of one class, with as many values each
 # axes = ["project:definitions.interface", "project:definitions.height"]
 # why their values belong together, in a sentence
 # reason = "each slab as built: where its interface lies, and its height as measured"
 
-# when what is crossed holds axes of more than one class: every axis, and why their full product is needed
+# when axes of more than one class are crossed: every axis, and why the full product is needed
 # [crossing]
-# the address of every axis of the study
+# every axis of the study
 # axes = ["project:definitions.interface", "mesh:uniform:size"]
 # why the full product is needed, in a sentence
 # reason = "the potential on the interface must be shown converged wherever the interface lies"
 
-# what belongs to the solve, whatever engine solves it: the resources of the job that solves its cases (manual: 3 · Write each part)
+# what the solve needs, whatever the engine: its job's resources
 [solve]
 
-# the resources of the job that solves the study's cases, each in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that solves the study's cases, one after another
 [solve.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:10:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "2G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that makes its geometries and meshes: its resources alone (manual: 3 · Write each part)
+# the job that makes its geometries and meshes: its resources
 [meshing]
 
-# the resources of the job that makes the study's geometries and meshes, each in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that makes the study's geometries and meshes, one after another
 [meshing.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:05:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"
 
-# the job that computes its observables, where an observables part reads it: its resources alone (manual: 3 · Write each part)
+# the job that computes its observables: its resources
 [observe]
 
-# the resources of the job that computes the study's observables, each stage in turn within it, stated, never derived (manual: 3 · Write each part)
+# the resources of the job that computes the study's observables, one stage after another
 [observe.resources]
 # MPI ranks
 ranks = 1
 # threads per rank
 threads = 1
-# GPUs per node, a count; 0 states that none is used
+# GPUs per node; 0 for none
 gpus = 0
-# wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler
+# wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler
 wall = "00:05:00"
-# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; read on a machine with a scheduler
+# memory per node, a whole number with `K`, `M`, `G`, `T` or `P`; used on a machine with a scheduler
 memory = "1G"
 # the queue, on a machine with a scheduler
 # partition = "batch"
-# the quality of service, where the record lists one
+# the quality of service, where the machine has one
 # qos = "normal"

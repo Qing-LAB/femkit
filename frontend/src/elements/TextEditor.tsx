@@ -19,16 +19,16 @@ import {
 } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import type { Field, File, Issue as IssuePart } from "../generated/schemas";
-import { actOf, TONE } from "../kernel/action";
+import { actOf } from "../kernel/action";
 import { useDeclared } from "../kernel/declared";
 import { changed } from "../kernel/document";
 import { forget, keep, languageOf, type Language, useEdit } from "../kernel/editor";
-import { open as openFlow } from "../kernel/flows";
 import { useMarks } from "../kernel/marks";
 import { pieces } from "../kernel/sentence";
 import { adopting } from "../kernel/styles";
 import { keyAt, tableFold, type KeyPlace } from "../kernel/toml";
 import { kindOf, optional, type Schema } from "../kernel/schema";
+import { ActionButton } from "./ActionButton";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
 import { Issues } from "./Issue";
@@ -281,14 +281,11 @@ export function TextEditor({ file, keys = [], issues, line }: {
   const typed = edit?.text;
   const begin = () => { setEditing(true); requestAnimationFrame(() => view.current?.focus()); };
   const reload = () => { forget(file.address); setEditing(true); changed(); };
-  const press = () => {
-    if (!save || typed === undefined) return;
-    const text = save.fills[0];
-    openFlow(save, { values: text ? { [text.field]: typed } : {}, docked: true,
-                     done: (ok) => { if (ok) forget(file.address); } });
-  };
+  // The save's one value to fill is the text (web.md § 2.2, `File.save`): what was typed, given it.
+  const how = { values: Object.fromEntries((save?.fills ?? []).map((f) => [f.field, typed ?? ""])), docked: true,
+                done: (ok: boolean) => { if (ok) forget(file.address); } };
   return (
-    <div className="editor" data-writing={writing || undefined}>
+    <div className="editor" data-writing={writing || undefined} data-focus="frame">
       <div className="editor__head">
         <span className="editor__path">{file.path}</span>
         {edit && <Badge>{page.says.edited}</Badge>}
@@ -298,12 +295,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
         {writing && (
           <Button small bare icon={controls.reload.icon} title={controls.reload.help} onClick={reload}>{controls.reload.label}</Button>
         )}
-        {writing && save && (
-          <span className="editor__save" data-group={save.operation.group}>
-            <Button small tone={TONE[save.operation.effect as keyof typeof TONE]} disabled={typed === undefined}
-                    title={opened.save!.help?.sentence ?? opened.save!.command} onClick={press}>{save.label}</Button>
-          </span>
-        )}
+        {writing && save && <ActionButton action={opened.save!} how={how} disabled={typed === undefined} />}
       </div>
       <div className="editor__body" ref={holder} />
       {placed.map((p) => createPortal(<Issues issues={p.found} />, p.box, p.name))}

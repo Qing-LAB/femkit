@@ -57,5 +57,5 @@ def ask(listen: Listen, token: str, *, timeout: float = 5.0) -> tuple[bool, str]
     except (ValueError, KeyError, TypeError):
         return False, f"{listen.describe()} answered, but not as a femkit server (HTTP {response.status})"
     if not isinstance(answered, str) or not hmac.compare_digest(answered, proof(token, nonce)):
-        return False, f"{listen.describe()} answered with another server's proof: not this server"
-    return True, "answers with this server's token"
+        return False, f"{listen.describe()} answered as another femkit server, not this one"
+    return True, "it answers"

@@ -1,25 +1,32 @@
-# The page's design values (web.md § 10.1): every colour for both themes, space, size, type, motion,
+# The page's design values (web.md § 10.1): every colour for both schemes, space, size, type, motion,
 # layer and layout value, each under its namespace. `schema docs` writes them into the page's
 # `tokens.css` as custom properties — `--color-*`, `--space-*`, `--size-*`, `--type-*`,
 # `--motion-*`, `--layer-*`, `--layout-*` — and no stylesheet or page code holds a value of these
 # kinds of its own. This is the one place a value changes; `schema check` loads it, and refuses a
-# colour that does not resolve, a pair of a text and its surface under WCAG AA, a space off the grid.
-schema = 2
+# colour that does not resolve, a pair of a text and its surface under WCAG AA, a space off the grid,
+# and a colour the page names that says not what it colours in the comment directly above it, its
+# help. A person's theme.toml is written in exactly this format and laid over it (web.md § 10.3).
 
-# The themes, by name, the first the default: each colour below is given for each. A theme's
-# `scheme` is what the browser and the system call it (CSS `color-scheme`): while no theme is chosen,
-# the system asking for a scheme draws the theme of that scheme.
-[themes.light]
+# the version of this file's format
+schema = 3
+
+# The schemes, by name, the first the default: each colour below is given for each. A scheme's
+# `scheme` is what the browser and the system call it (CSS `color-scheme`): while none is chosen, the
+# system asking for one draws it.
+
+# the light scheme, drawn first
+[schemes.light]
+# what the browser and the system call it
 scheme = "light"
 
-[themes.dark]
+# the dark scheme
+[schemes.dark]
+# what the browser and the system call it
 scheme = "dark"
 
 # ------------------------------------------------------------------ colour
 
-# The palette the theme's colours are chosen from: a cool neutral scale for surfaces and text, the
-# primary accent's indigo, and one hue for each group of operations and each block word. No element
-# names a scale colour: it names a colour of `[color.theme]`.
+# The palette the colours below are chosen from, by name: a neutral scale and the hues, each `#rrggbb`.
 [color.scale]
 white = "#ffffff"
 slate-25 = "#fafbfd"
@@ -82,125 +89,230 @@ purple-300 = "#d8b4fe"
 violet-600 = "#7c3aed"
 violet-400 = "#a78bfa"
 
-# Each colour the page names, for both themes.
-[color.theme]
+# Each colour the page uses, its light and its dark: a palette colour's name, or `#rrggbb`, `#rrggbbaa`
+# with its opacity.
+[color.named]
+
 # surfaces, from the page's ground up
+
+# the page's ground, under every panel
 canvas = { light = "slate-50", dark = "slate-950" }
+# a panel, a card and a dialog
 surface = { light = "white", dark = "slate-900" }
+# a surface lifted over another: a menu, a tooltip, a docked action
 surface-raised = { light = "white", dark = "slate-850" }
+# a well set into a surface: a field, a column of tabs
 surface-sunken = { light = "slate-100", dark = "#0d1220" }
+# a row or a press the pointer is over
 surface-hover = { light = "slate-100", dark = "slate-800" }
+# the ground of a file's text and of a line to copy
 code = { light = "slate-100", dark = "#0c111e" }
+
 # a file's text as the editor colours it, each read on the code surface, on the line being written
 # and on a selection
+
+# the line of a file being written in the text editor
 code-active = { light = "white", dark = "slate-900" }
+# a comment in a file's text
 code-comment = { light = "slate-600", dark = "slate-400" }
+# a key in a file's text
 code-key = { light = "indigo-700", dark = "indigo-300" }
+# a quoted text in a file's text
 code-string = { light = "emerald-700", dark = "emerald-300" }
+# a number in a file's text
 code-number = { light = "orange-700", dark = "orange-300" }
+# a word of the language in a file's text: `true`, `def`
 code-keyword = { light = "violet-700", dark = "violet-300" }
+# a quiet rule between parts: a card's border, a table's row
 line = { light = "slate-200", dark = "slate-750" }
+# a rule that stands out: a field's border, a divider
 line-strong = { light = "slate-300", dark = "slate-700" }
+# the dots of the diagram's ground
 dots = { light = "slate-300", dark = "slate-750" }
+# a wire of the diagram that has no colour of its own
 wire = { light = "slate-500", dark = "slate-500" }
+
 # text
+
+# the words you read
 text = { light = "ink", dark = "slate-100" }
+# words that say less: a help, a label
 text-muted = { light = "slate-600", dark = "slate-400" }
+# words that say least: a placeholder, a count
 text-faint = { light = "slate-500", dark = "#7f8ba1" }
+
 # the primary accent
+
+# femkit's accent: a focus, a link, the press selected
 accent = { light = "indigo-600", dark = "indigo-400" }
+# the accent where it is pressed or held
 accent-strong = { light = "indigo-700", dark = "indigo-300" }
+# a wash of the accent: a selected row, a tag
 accent-soft = { light = "indigo-50", dark = "indigo-950" }
+# words in the accent: a link, a selected tab
 accent-text = { light = "indigo-700", dark = "indigo-300" }
+# words on the accent
 on-accent = { light = "white", dark = "slate-950" }
-# the primary press — what changes things: deep enough in both themes for light words on it
+
+# the primary press — what changes things: deep enough in both schemes for light words on it
+
+# the press that changes something
 primary = { light = "indigo-600", dark = "#5b58ee" }
+# the press that changes something, held
 primary-strong = { light = "indigo-700", dark = "#6062f2" }
+# words on the press that changes something
 on-primary = { light = "white", dark = "white" }
+# the ring drawn round what has the focus
 ring = { light = "#6670f166", dark = "#8590f880" }
+
 # the hero banner: the accent's gradient, its words always light
+
+# where the hero banner's gradient starts
 hero-from = { light = "indigo-900", dark = "indigo-950" }
+# the middle of the hero banner's gradient
 hero-via = { light = "indigo-700", dark = "indigo-900" }
+# where the hero banner's gradient ends
 hero-to = { light = "teal-800", dark = "teal-900" }
+# the glow over the hero banner
 hero-glow = { light = "#a3aefc40", dark = "#8590f833" }
+# the words on the hero banner
 hero-text = { light = "white", dark = "white" }
+# the quieter words on the hero banner: its tagline
 hero-muted = { light = "indigo-100", dark = "indigo-200" }
+
 # what a finding is, by its severity
+
+# a finding that is an error, and a step that failed
 error = { light = "red-700", dark = "red-300" }
+# a finding that is a warning, and a step that was killed
 warning = { light = "amber-700", dark = "amber-300" }
+# a finding that is a note
 info = { light = "blue-700", dark = "blue-300" }
+# a step done, and what went well
 ok = { light = "green-700", dark = "green-300" }
+
 # each block word's colour (web.md § 7.6): a block is coloured by its word alone
+
+# a block whose word is up to date: nothing to do
 block-up-to-date = { light = "emerald-700", dark = "emerald-300" }
+# a block whose word is needs update: to be made, or made again
 block-update = { light = "blue-700", dark = "blue-300" }
+# a block whose word is needs attention: you fix something first
 block-attention = { light = "orange-700", dark = "orange-300" }
+# a block whose word is waiting: on a stage it takes from, or its job
 block-waiting = { light = "slate-500", dark = "slate-400" }
+# a block whose word is running
 block-running = { light = "violet-700", dark = "violet-300" }
+# a block whose word is failed
 block-failed = { light = "red-700", dark = "red-300" }
+
 # each group of operations' accent (web.md §§ 8.1, 10.2): the groups read as separate bands
+
+# the band of the project commands
 group-project = { light = "indigo-600", dark = "indigo-400" }
+# the band of the material commands
 group-material = { light = "amber-700", dark = "amber-300" }
+# the band of the study commands
 group-study = { light = "violet-600", dark = "violet-400" }
+# the band of the result commands
 group-result = { light = "teal-700", dark = "teal-300" }
+# the band of the case commands
 group-case = { light = "fuchsia-700", dark = "fuchsia-300" }
+# the band of the job commands
 group-job = { light = "orange-700", dark = "orange-300" }
+# the band of the environment commands
 group-env = { light = "emerald-700", dark = "emerald-300" }
+# the band of the settings commands
 group-config = { light = "slate-500", dark = "slate-400" }
+# the band of the server commands
 group-serve = { light = "cyan-700", dark = "cyan-300" }
+# the band of the web page commands
 group-web = { light = "sky-700", dark = "sky-300" }
+# the band of the definitions commands
 group-schema = { light = "rose-700", dark = "rose-300" }
+# the band of femkit's top-level commands: doctor
 group-femkit = { light = "teal-700", dark = "teal-300" }
-# each section's colour, worn on the title of a block of a part in it (web.md § 7.6): the parts read as
-# groups by colour, apart from the block words' hues a state badge shows
+
+# each section's colour, worn on the title of a block of a part in it and of a stage made from it
+# (web.md § 7.6): the parts read as groups by colour, apart from the block words' hues a state badge
+# shows
+
+# a card of the Definitions section: a definition, a material
 section-definitions = { light = "amber-700", dark = "amber-300" }
+# a card of the Component section, and a geometry stage made from it
 section-component = { light = "teal-700", dark = "teal-300" }
+# a card of the Physics section
 section-physics = { light = "fuchsia-700", dark = "fuchsia-300" }
+# a card of the Mesh section: a mesh recipe, and the meshing and conversion stages made from it
 section-mesh = { light = "sky-700", dark = "sky-300" }
+# a card of the Study section, and a solve stage made from it
 section-study = { light = "indigo-600", dark = "indigo-400" }
+# a card of the Results section: an observables part, and the read and observe stages
 section-results = { light = "lime-700", dark = "lime-300" }
-# each stage kind's colour, in the hue of the section its stage is made from
-stage-geometry = { light = "teal-700", dark = "teal-300" }
-stage-mesh = { light = "sky-700", dark = "sky-300" }
-stage-convert = { light = "sky-700", dark = "sky-300" }
-stage-solve = { light = "indigo-600", dark = "indigo-400" }
-stage-read = { light = "lime-700", dark = "lime-300" }
-stage-observe = { light = "lime-700", dark = "lime-300" }
+
 # what a wire carries, its colour and its slots' (web.md § 7.6)
+
+# a wire carrying the project, and its slots
 wire-project = { light = "slate-500", dark = "slate-400" }
+# a wire carrying a definition, and its slots
 wire-definition = { light = "slate-600", dark = "slate-300" }
+# a wire carrying a material, and its slots
 wire-material = { light = "amber-700", dark = "amber-300" }
+# a wire carrying a component, and its slots
 wire-component = { light = "teal-700", dark = "teal-300" }
-wire-group = { light = "lime-700", dark = "lime-300" }
+# a wire carrying a component's group, and its slots
+wire-group = { light = "rose-700", dark = "rose-300" }
+# a wire carrying a physics, and its slots
 wire-physics = { light = "fuchsia-700", dark = "fuchsia-300" }
+# a wire carrying a mesh recipe, and its slots
 wire-mesh = { light = "sky-700", dark = "sky-300" }
+# a wire carrying an observables part or a case's observed values, and its slots
 wire-observables = { light = "lime-700", dark = "lime-300" }
+# a wire carrying a study, and its slots
 wire-study = { light = "indigo-600", dark = "indigo-400" }
+# a wire carrying a built geometry, and its slots
 wire-geometry = { light = "cyan-700", dark = "cyan-300" }
+# a wire carrying a mesh, its regions or its report, and its slots
 wire-mesh-file = { light = "blue-700", dark = "blue-300" }
+# a wire carrying a solve's output, and its slots
 wire-solve = { light = "amber-700", dark = "amber-300" }
+# a wire carrying a solve's values in a standard form, and its slots
 wire-form = { light = "emerald-700", dark = "emerald-300" }
+
 # the colours a box's tag takes on the blocks it holds, in turn (web.md § 7.6)
+
+# the first box's tag on the blocks it holds: a case's
 tag-1 = { light = "indigo-600", dark = "indigo-400" }
+# the second box's tag
 tag-2 = { light = "teal-700", dark = "teal-300" }
+# the third box's tag
 tag-3 = { light = "fuchsia-700", dark = "fuchsia-300" }
+# the fourth box's tag
 tag-4 = { light = "amber-700", dark = "amber-300" }
+# the fifth box's tag
 tag-5 = { light = "sky-700", dark = "sky-300" }
+# the sixth box's tag; a seventh box takes the first's again
 tag-6 = { light = "rose-700", dark = "rose-300" }
+
 # shadows and the scrim under a dialog
+
+# a soft shadow under what is raised
 shadow = { light = "#0d13240f", dark = "#00000059" }
+# a deeper shadow under what is lifted: a menu, a dialog
 shadow-strong = { light = "#0d132424", dark = "#0000008c" }
+# the veil over the page under a dialog
 scrim = { light = "#0d132466", dark = "#000000a6" }
 
 # Each opacity: how much of what lies under a drawing shows through it.
 [color.opacity]
 echo = 0.08
 spent = 0.55
-# what stays of a diagram's block or wire while another is lit: still read, plainly behind
+# how much of a card or a wire shows while another is lit
 dim = 0.3
-# how much of its group's colour a block's title is washed with, over its surface
+# how strongly a card's title is tinted with its section's colour
 tint = 0.14
 
-# Each colour a person reads, with the surfaces it is read on: 4.5:1 (WCAG 2.2, 1.4.3).
+# Each colour you read, with the surfaces it is read on: 4.5:1 (WCAG 2.2, 1.4.3).
 [color.contrast.text]
 text = ["canvas", "surface", "surface-raised", "surface-sunken", "surface-hover", "code", "code-active", "accent-soft"]
 text-muted = ["canvas", "surface", "surface-raised", "surface-sunken", "surface-hover", "code"]
@@ -226,8 +338,7 @@ block-waiting = ["surface", "surface-raised"]
 block-running = ["surface", "surface-raised"]
 block-failed = ["surface", "surface-raised"]
 
-# Each colour of a graphic a person must see, with the surfaces it is seen on: 3:1 (WCAG 2.2,
-# 1.4.11) — a group's accent beside the operations it bands, the line a focus draws.
+# Each colour of a graphic you must see, with the surfaces it is seen on: 3:1 (WCAG 2.2, 1.4.11).
 [color.contrast.graphic]
 accent = ["canvas", "surface", "surface-raised"]
 primary = ["canvas", "surface", "surface-raised"]
@@ -250,12 +361,6 @@ section-physics = ["surface", "canvas"]
 section-mesh = ["surface", "canvas"]
 section-study = ["surface", "canvas"]
 section-results = ["surface", "canvas"]
-stage-geometry = ["surface", "canvas"]
-stage-mesh = ["surface", "canvas"]
-stage-convert = ["surface", "canvas"]
-stage-solve = ["surface", "canvas"]
-stage-read = ["surface", "canvas"]
-stage-observe = ["surface", "canvas"]
 wire-project = ["surface", "canvas"]
 wire-definition = ["surface", "canvas"]
 wire-material = ["surface", "canvas"]
@@ -315,18 +420,16 @@ mark = 30
 mark-hero = 96
 badge = 20
 node = 240
-# a card of the diagram: its slots' words on a line or two, narrow enough that a project's cards fit
-# the canvas at once
+# a card's width on the diagram
 card = 264
-# the widest a card grows to hold its kind, state, engine and tags on one line, wrapping them past it
+# the widest a card grows to keep its kind, state and tags on one line
 card-wide = 432
-# a card of an object drawn on its own — a definition: its name, its value and its one slot
+# a definition's small card
 card-small = 200
-# the tab a card of a tab-shaped group wears above its title
+# the tab a tab-shaped card wears above its title
 tab = 56
 tip = 280
-# the smallest text a person reads on the diagram, on screen: a fit of the whole never draws it smaller
-# (the diagram's smallest type, type.size.2xs, at this size sets the least zoom of a fit)
+# the smallest size the diagram's text is drawn at: fitting the whole never zooms out further
 readable = 8
 
 # ------------------------------------------------------------------ type
@@ -372,7 +475,7 @@ slow = 360
 standard = "cubic-bezier(0.2, 0, 0, 1)"
 out = "cubic-bezier(0, 0, 0.2, 1)"
 
-# Times the page waits that are no motion, kept under reduced motion.
+# Waits that are no animation, in ms, kept under reduced motion.
 [motion.timing]
 linger = 6000
 poll = 1000
@@ -425,15 +528,15 @@ inspector-min = 320
 canvas-min = 440
 panel = 280
 panel-min = 160
-# the tallest an action docked beside the workspaces stands — a save's impact — so the diagram it
-# marks stays in view; what it holds past it scrolls
+# the tallest a docked action stands, such as a save's impact; what it holds past this scrolls
 dock = 360
 operations = 300
 form-label = 160
-# the diagram: what ELK is given as spacing where it proposes the blocks' places (web.md § 2.2) —
-# between two blocks of a column, between columns — and the room a fit leaves around the whole
+# the space between two cards of a column on the diagram
 graph-node-gap = 24
+# the space between two columns of cards
 graph-layer-gap = 80
+# the room a fit leaves around the whole diagram
 graph-pad = 16
-# the widest the project's banner stands at the diagram's top-left: a note or a fact past it wraps
+# the widest the project's banner grows; longer text wraps
 graph-banner = 360

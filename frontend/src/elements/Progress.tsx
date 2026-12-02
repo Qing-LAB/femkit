@@ -6,12 +6,14 @@ import { useSaying } from "../kernel/declared";
 import { measure } from "../kernel/tokens";
 import { Badge } from "./Badge";
 import { Sentence } from "./Sentence";
+import { Steps } from "./Steps";
 import "./Progress.css";
 
 // A run's steps as they go (web.md § 9.2): the operation's event log as the server folds it
-// (`LogState`, core.md § 6) — each step with its word, marked by the colour the declaration binds it
-// to — and the running step's last lines, read as often as the theme says. A stream refused, or one
-// that ends before its run did, is said.
+// (`LogState`, core.md § 6) — each step said as the run's start line states it (``steps``, web.md § 1),
+// under its heading, once above the steps that share it (api.md § 3), marked by the colour the
+// declaration binds its word to — and the running step's last lines, read as often as the theme says.
+// A stream refused, or one that ends before its run did, is said.
 
 export function Progress({ address, steps, label }: { address: string; steps: Step[]; label?: string }) {
   const [state, setState] = useState<LogState | null>(null);
@@ -37,18 +39,16 @@ export function Progress({ address, steps, label }: { address: string; steps: St
     const timer = setInterval(look, measure("motion-poll"));
     return () => { live = false; clearInterval(timer); };
   }, [address, running]);
-  const describe = new Map(steps.map((s) => [s.id, s.describe]));
+  const stated = new Map(steps.map((s) => [s.id, s]));
   return (
     <div className="progress">
       <div className="progress__head">
         <span className="progress__what">{label ?? address}</span>
         <span data-outcome={state?.outcome ?? undefined}><Badge toned={!!state?.outcome}>{state?.outcome ?? runningWord}</Badge></span>
       </div>
-      <ol className="progress__steps">
-        {(state?.steps ?? []).map((s) => (
-          <li key={s.id} className="progress__step" data-outcome={s.outcome}>{describe.get(s.id) ?? s.id}</li>
-        ))}
-      </ol>
+      <Steps steps={state?.steps ?? []} under={(s) => stated.get(s.id)?.under} list="progress__steps" item={(s) => (
+        <li key={s.id} className="progress__step" data-outcome={s.outcome}>{stated.get(s.id)?.describe ?? s.id}</li>
+      )} />
       {running && lines.length > 0 && <pre className="progress__log">{lines.join("\n")}</pre>}
       {lost && <p className="progress__lost"><Sentence text={bundle.gate.says[lost]} /></p>}
     </div>

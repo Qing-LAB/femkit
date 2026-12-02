@@ -17,13 +17,14 @@ read through — its shape and the folders it is read through are derived, never
 (workflow.md § 2.1). A kind states its documents, the part it brings, `per` — how many stages it
 makes, of the closed list `PER` — and `job` and `batch`, the job it rides and its batch there. A
 program or a check runs `{python}`, then a femkit program by its path in `programs.toml` — or the
-file the part it brings holds, or `{parser}`, the program its filler's declaration names — and its
-arguments; `before`, where a kind has one, runs the same way before its program.
+file the part it brings holds, or a placeholder naming a program its filler type gives (`{parser}`)
+— and its arguments; `before`, where a kind has one, runs the same way before its program.
 
 The conceptual steps (`steps`) each state the kinds that realise them for every engine, or that the
 engine's plan realises them. A filler type states how one is chosen (`plan`, `request`, `chain`),
 the field of its declaration each slot comes from — for every kind it fills, or per kind — the
-programs it gives (`gives`), and whether an engine fills it. Each job states the study's table its
+kinds whose stages run in the environment its declaration is (`own`), the programs it gives a
+kind's argument list by a placeholder (`programs`), and whether an engine fills it. Each job states the study's table its
 resources are read from, by the field the study's schema declares, which `schema check` holds to
 that schema (definitions.md § 2.3), and its sequence's name. `closing` names, as data, the step a
 study's last job ends with.
@@ -40,7 +41,7 @@ from typing import Annotated, Literal
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
-from femkit.core.schema import Model, check_arguments, parsed, refuse, whole
+from femkit.core.schema import Model, check_arguments, parsed, refuse, templated, whole
 from femkit.engines.stages.documents import RECORDS   # the records a stage's run writes, by their documents' kinds
 
 #: An artifact type's name: what it is, then its form (workflow.md § 2.2).
@@ -66,9 +67,6 @@ SEVERAL = ("solve", "brings")
 PER = Literal["case", "engine", "reader", "translator"]
 #: The slots of a kind, each stated once or sourced (workflow.md § 2.1).
 SLOTS = ("environment", "inputs", "outputs", "program", "check")
-#: A filler's environment field that names no field of its declaration but the environment the
-#: engine it fills resolves to, through the catalogue (framework.md § 5).
-ENGINE = "engine"
 
 
 class Opened(Model):
@@ -101,8 +99,7 @@ class Artifact(Model):
                          json_schema_extra={"doc": "workflow.md § 2.2"})
     opened: Opened | None = Field(default=None, description="how femkit opens it; none for a document femkit reads, "
                                                             "or one whose opening is not measured yet")
-    form: Form | None = Field(default=None, description="for a standard form, what the one check of a standard form "
-                                                        "holds it to", json_schema_extra={"doc": "workflow.md § 2.4"})
+    form: Form | None = Field(default=None, description="for a standard form, what its check holds it to", json_schema_extra={"doc": "workflow.md § 2.4"})
 
 
 class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
@@ -135,9 +132,8 @@ class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
 class Sourced(Model):
     """A slot a kind names the source of, rather than stating it (workflow.md § 2.1)."""
 
-    source: Source = Field(description="where it comes from: `filler`, its filler's declaration; `plan`, the last "
-                                       "block of its engine's plan's route; `form`, its engine's form; `solve`, the "
-                                       "form of the solve it takes from; `brings`, the part it brings")
+    source: Source = Field(description="where it comes from: `filler`, its filler; `plan`, the engine's route; "
+                                       "`form`, the engine's form; `solve`; or `brings`")
 
 
 class InputRole(Model):
@@ -159,41 +155,58 @@ class InputRole(Model):
         return self
 
 
-class Step(Model):
+class ConceptualStep(Model):
     """A conceptual step (workflow.md § 2.1): the kinds that realise it for every engine, or the
     engine's plan."""
 
     kinds: list[str] | None = Field(default=None, description="the kinds that realise it for every engine, in order")
     plan: bool = Field(default=False, description="whether the chosen engine's plan realises it, naming its blocks "
-                                                  "or its kind (definitions.md § 4.8)")
+                                                  "or its kind", json_schema_extra={"doc": "definitions.md § 4.8"})
 
     @model_validator(mode="after")
-    def _one(self) -> "Step":
+    def _one(self) -> "ConceptualStep":
         if (self.kinds is not None) == self.plan:
-            refuse("Step", [((), "a step names the kinds that realise it, or is left to the plan: one of the two")])
+            refuse("ConceptualStep", [((), "a step names the kinds that realise it, or is left to the plan: one of "
+                                            "the two")])
         return self
 
 
 class Filler(Model):
     """A filler type (workflow.md § 2.1): how one is chosen, the field of its declaration each slot
-    is filled from, the programs it gives and whether an engine fills it."""
+    is filled from, the kinds whose stages run in the environment its declaration is, the programs
+    it gives and whether an engine fills it."""
 
-    rule: Literal["plan", "request", "chain"] = Field(description="how one is chosen: the engine's plan names it, a "
-                                                                  "request field names it, or its types join a chain")
-    declarations: str = Field(description="where its declarations lie: the type of shipped definition that holds "
-                                          "them, by its name in the catalogue — `meshers`, `converters`, "
-                                          "`environments`", json_schema_extra={"doc": "definitions.md § 2.1"})
+    rule: Literal["plan", "request", "chain"] = Field(description="how one is chosen: the engine's plan names it, "
+                                                                  "a command's option names it, or its types join "
+                                                                  "a chain")
+    declarations: str = Field(description="which shipped definitions hold its entries, by their name in the "
+                                          "catalogue: `meshers`, `converters`, `environments`", json_schema_extra={"doc": "definitions.md § 2.1"})
     engine: bool = Field(default=False, description="whether an engine fills it: its kind may take its form")
     slots: dict[str, str] = Field(default_factory=dict, description="each slot it fills for every kind, with the "
-                                                                    "field of its declaration that fills it")
+                                                                    "field of its entry that fills it")
     kinds: dict[str, dict[str, str]] = Field(default_factory=dict, description="each slot it fills for one kind, "
                                              "by the kind, where one filler type fills several kinds differently")
-    gives: dict[str, str] = Field(default_factory=dict, description="each program it gives a template, by its "
-                                                                    "placeholder, with the field naming its path")
+    own: list[str] = Field(default_factory=list, description="the kinds whose stages run in the environment its "
+                                                             "declaration is — the requested engine's, as the "
+                                                             "catalogue resolves it — rather than one a field names",
+                           json_schema_extra={"doc": "workflow.md § 2.1"})
+    programs: dict[str, str] = Field(default_factory=dict, description="each program it gives a kind's argument "
+                                                                       "list, by the placeholder naming it there, with "
+                                                                       "the field of its declaration naming its path")
 
     def slot(self, kind: str, slot: str) -> str | None:
         """The field of its declaration that fills ``slot`` of ``kind``; None where it fills none."""
         return self.kinds.get(kind, {}).get(slot, self.slots.get(slot))
+
+    @model_validator(mode="after")
+    def _own(self) -> "Filler":
+        if self.own and self.declarations != "environments":
+            refuse("Filler", [(("own",), "a kind runs in the environment its filler's declaration is only where its "
+                                         "declarations are `environments`")])
+        problems = [(("own",), f"{kind!r} runs in its filler's own environment and in the one a field names: one of "
+                               "the two") for kind in self.own if self.slot(kind, "environment") is not None]
+        refuse("Filler", problems)
+        return self
 
 
 class StageKind(Model):
@@ -207,9 +220,8 @@ class StageKind(Model):
                                               "or its source", json_schema_extra={"doc": "workflow.md § 2.1"})
     documents: dict[str, str] = Field(default_factory=dict, description="the documents femkit writes for it, each by "
                                       "its kind, with its file's name in the stage's folder")
-    brings: str | None = Field(default=None, description="the part kind whose fixed files a stage of it gets in its "
-                                                         "folder, as the project layout declares them; none for one "
-                                                         "that brings none", json_schema_extra={
+    brings: str | None = Field(default=None, description="the part kind whose fixed files a stage of it gets in "
+                                                         "its folder; none for one that brings none", json_schema_extra={
                                                              "doc": "workflow.md § 2.1"})
     per: list[PER] = Field(min_length=1, description="what each of its stages is one of: `case`, `engine`, `reader`, "
                                                      "`translator`", json_schema_extra={"doc": "workflow.md § 2.1"})
@@ -221,19 +233,22 @@ class StageKind(Model):
                                                            "before it, by role, or its source")
     outputs: dict[Role, ArtifactType] | Sourced | None = Field(default=None, description="what it always writes, by "
                                                                "role, or its source")
-    asked: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it writes only when asked — a "
-                                            "stage after it reads them, or the component's contract declares them "
-                                            "under `[outputs]` by this name")
+    asked: dict[Role, ArtifactType] = Field(default_factory=dict, description="what it writes only when asked: "
+                                                                              "when a later stage reads it, or the "
+                                                                              "component's `[outputs]` names it")
     program: list[str] | Sourced | None = Field(default=None, description="its program: `{python}`, the program it "
                                                 "runs and its arguments, or its source")
-    check: list[str] | Sourced | None = Field(default=None, description="its check, which writes the run's verdict, "
-                                              "`{checked}`, and, when passed, each output's SHA-256, `{outputs}`; or "
-                                              "its source")
+    check: list[str] | Sourced | None = Field(default=None, description="its check, which writes the run's "
+                                                                        "verdict, `{checked}`, and each output's "
+                                                                        "SHA-256, `{outputs}`; or its source")
     before: list[str] | None = Field(default=None, description="what runs before its program in the run, which must "
                                                                "pass for the program to run: the solve's names check",
                                      json_schema_extra={"doc": "jobs.md § 2"})
     one_process: bool = Field(default=False, description="whether it runs as one process, `ranks = 1`, whatever its "
                               "job holds", json_schema_extra={"doc": "jobs.md § 1.1"})
+    by_role: bool = Field(default=False, description="whether its program is handed each share by its role, "
+                          "`ROLE={share:FILE}`, after its arguments: a read's and an observe stage's, whose shares "
+                          "are as many as their solve writes", json_schema_extra={"doc": "workflow.md § 2.1"})
 
     def sourced(self, slot: str) -> str | None:
         """The source ``slot`` names, or None where the kind states it."""
@@ -262,29 +277,55 @@ class Job(Model):
 class Closing(Model):
     """The step a study's last job ends with, as data (workflow.md § 5)."""
 
-    operation: str = Field(description="the operation, by its registered name")
-    request: dict[str, str] = Field(default_factory=dict, description="its request's values, each a placeholder of "
-                                                                      "the study's: `{project}`, `{study}`, "
-                                                                      "`{engine}`")
+    operation: str = Field(description="the command, by its registered name")
+    request: dict[str, templated("project", "study", "engine")] = Field(
+        default_factory=dict, description="the command's values, each a placeholder of the study's: `{project}`, "
+                                          "`{study}`, `{engine}`")
+    describe: str = Field(description="what the step says")
+    heading: str = Field(description="the heading it stands under, once every observable is computed")
+
+
+class Offered(Model):
+    """What `study prep` offers next, and the words it says it in (workflow.md § 7)."""
+
+    launch: str = Field(description="the heading of the launch of each job not launched yet")
+    here: str = Field(description="what such a launch says where it runs on this machine")
+    background: str = Field(description="what such a launch says of how it runs")
+    stages: str = Field(description="the heading of the study's stages, offered where no launch is")
+
+
+class Shown(Model):
+    """What a node's card says of it in the flowchart, in the person's words (workflow.md § 3; web.md
+    § 7.6): the label of each fact a stage's card shows, and the tag of the stages several cases
+    share; the label of each fact a part's shows — a study's, a definition's, the project's."""
+
+    environment: str = Field(description="the label of the environment it runs in")
+    folder: str = Field(description="the label of its calculation folder")
+    converged: str = Field(description="the label of whether its newest run's solver converged, for a solve")
+    read: str = Field(description="the label of the run its newest run read of each stage it takes from")
+    shared: templated("cases") = Field(description="the tag of a stage several cases share, `{cases}` how many")
+    makes: str = Field(description="the label of how many cases `study prep` makes now of a study, or why it cannot")
+    value: str = Field(description="the label of a definition's value")
+    description: str = Field(description="the label of the project's description, its banner's")
 
 
 class Stages(Model):
     """`stages.toml`: the file a stage's folder keeps what it is made from in; the conceptual steps;
     the filler types; each stage kind by its name — the name its folders are formed by
-    (projects.md § 2) — each job; and the closing step. Its validation context may hold
+    (projects.md § 2) — each job; the closing step; and the words its stages are said in. Its validation context may hold
     `environments`, `artifacts` (the artifact types' names), `programs` (femkit's programs a stage
-    runs, by their paths), `documents` (the kinds of document a stage may be handed) and `parts`
-    (each part kind of the project layout with the files every part of it holds by a fixed name):
-    given, what each kind names is one of them."""
+    runs, by their paths), `documents` (the kinds of document a stage may be handed), `parts`
+    (each part kind of the project layout with the files every part of it holds by a fixed name)
+    and `operations` (each registered operation's request model by its name, as `schema check`
+    gives them): given, what each kind names is one of them, and the closing step's operation one
+    whose request has each field it fills."""
 
-    made_from: str = Field(pattern=whole(FILE.pattern), description="the file a stage's folder keeps what the stage "
-                           "is made from in, whose SHA-256 as canonical JSON is its ID, and by which every reader "
-                           "finds a case's stages", json_schema_extra={"doc": "workflow.md § 4"})
-    status: ArtifactType = Field(description="the artifact type of the run-status record, one shape for every "
-                                             "engine: what a solve's check, its engine's parser's status, writes among "
-                                             "the solve's outputs, beside the files its form says it writes",
+    made_from: str = Field(pattern=whole(FILE.pattern), description="the file where a stage's folder keeps what "
+                                                                    "it is made from; its SHA-256 is the stage's ID", json_schema_extra={"doc": "workflow.md § 4"})
+    status: ArtifactType = Field(description="the file type of the run-status record a solve's check writes, one "
+                                             "shape for every engine",
                                  json_schema_extra={"doc": "models.md § 9.1"})
-    steps: dict[Annotated[str, Field(pattern=whole(ROLE))], Step] = Field(
+    steps: dict[Annotated[str, Field(pattern=whole(ROLE))], ConceptualStep] = Field(
         description="the conceptual steps, in their order", json_schema_extra={"doc": "workflow.md § 2.1"})
     fillers: dict[Annotated[str, Field(pattern=whole(ROLE))], Filler] = Field(
         description="each filler type by its name", json_schema_extra={"doc": "workflow.md § 2.1"})
@@ -295,6 +336,10 @@ class Stages(Model):
         description="each job a study's stages ride", json_schema_extra={"doc": "workflow.md § 5"})
     closing: Closing = Field(description="the step a study's last job ends with", json_schema_extra={
         "doc": "workflow.md § 5"})
+    next: Offered = Field(description="what `study prep` offers next, in its words", json_schema_extra={
+        "doc": "workflow.md § 7"})
+    shown: Shown = Field(description="what a stage's card says of it, in its words", json_schema_extra={
+        "doc": "workflow.md § 3"})
 
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Stages":
@@ -325,6 +370,13 @@ class Stages(Model):
         batches = [(k.job, k.batch) for k in self.kinds.values()]
         problems += [(("kinds", name, "batch"), f"{kind.batch!r} is another kind's batch in {kind.job} too")
                      for name, kind in self.kinds.items() if batches.count((kind.job, kind.batch)) > 1]
+        operations = context.get("operations")
+        if operations is not None:               # the closing step, as a state table's action is (core.md § 7)
+            request = operations.get(self.closing.operation)
+            problems += [(("closing", "operation"), f"{self.closing.operation!r} is no registered operation")] \
+                if request is None else \
+                [(("closing", "request", key), f"{self.closing.operation}'s request has no field {key!r}")
+                 for key in self.closing.request if key not in request.model_fields]
         refuse("Stages", problems)
         return self
 
@@ -358,7 +410,8 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
         key = tuple(at.split("."))
         if source == "filler" and filler is None:
             problems.append((key, "a `filler` source on a kind no filler type fills"))
-        if source == "filler" and filler is not None and filler.slot(name, key[0]) is None:
+        if source == "filler" and filler is not None and filler.slot(name, key[0]) is None \
+                and not (key[0] == "environment" and name in filler.own):
             problems.append((key, f"its filler type {kind.filled_by} maps no field of its declaration to {key[0]}"))
         if source == "plan" and not planned:
             problems.append((key, "a `plan` source on a kind no conceptual step leaves to the engine's plan"))
@@ -386,7 +439,7 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
     if documents is not None and set(kind.documents) - documents:
         problems.append((("documents",), f"{', '.join(sorted(set(kind.documents) - documents))}: no document a stage "
                                          f"is handed (they are: {', '.join(sorted(documents))})"))
-    gives = set(filler.gives) if filler is not None else set()
+    gives = set(filler.programs) if filler is not None else set()
     for field in ("program", "check", "before"):
         template = getattr(kind, field)
         if not isinstance(template, list):

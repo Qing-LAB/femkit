@@ -1,7 +1,8 @@
 """The name rule (projects.md § 3): a part's name is its path inside its kind's folder, each
 step matching `[a-z][a-z0-9_]*`, the steps joined by `/`; a global material's opens with
 `GLOBAL/`. One rule for every name a request takes, a folder holds or `new` makes; for a name the
-rule refuses, what in it breaks the rule and the name it would be (`broken`, `mended`); and a name
+rule refuses, what in it breaks the rule and the name it would be (`broken`, `mended`); a
+project's name as one step, its `/` each a `.` (`flat`); and a name
 compared by its whole and by its last step (`whole_or_last`), a form the core's one reading of
 what a name most likely meant compares it by (`schema.nearest`)."""
 
@@ -36,6 +37,19 @@ def check(name: str, *, what: str = "a name") -> str:
 
 def steps(name: str) -> list[str]:
     return name.split("/")
+
+
+def flat(name: str) -> str:
+    """A project's name written as one step, each `/` a `.` — no step of a name holds a `.`, so it
+    reads back (`unflat`): what a project's lock subject and its trash entry are named by
+    (core.md § 5; projects.md § 7)."""
+    return check(name, what="a project's name").replace("/", ".")
+
+
+def unflat(text: str) -> str | None:
+    """The name ``text`` writes flat (`flat`); None where it is no name so written."""
+    name = text.replace(".", "/")
+    return name if valid(name) else None
 
 
 def group(name: str) -> str | None:

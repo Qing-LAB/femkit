@@ -92,15 +92,15 @@ class Resources(Model):
 
     ranks: int = Field(ge=1, description="MPI ranks")
     threads: int = Field(ge=1, description="threads per rank")
-    gpus: int = Field(ge=0, description="GPUs per node, a count; 0 states that none is used")
-    wall: str | None = Field(default=None, description="wall time, `[D-]HH:MM:SS`; read on a machine with a scheduler",
+    gpus: int = Field(ge=0, description="GPUs per node; 0 for none")
+    wall: str | None = Field(default=None, description="wall time, `[D-]HH:MM:SS`; used on a machine with a scheduler",
                              json_schema_extra=_roles(SHARED))
     memory: str | None = Field(default=None, description=f"memory per node, a whole number with {LETTERS}; "
-                                                         "read on a machine with a scheduler",
+                                                         "used on a machine with a scheduler",
                                json_schema_extra=_roles(SHARED, SCHEDULER))
     partition: str | None = Field(default=None, description="the queue, on a machine with a scheduler",
                                   json_schema_extra=_roles(SHARED, SCHEDULER, QUEUE))
-    qos: str | None = Field(default=None, description="the quality of service, where the record lists one",
+    qos: str | None = Field(default=None, description="the quality of service, where the machine has one",
                             json_schema_extra=_roles(SHARED, SCHEDULER, QUEUE))
 
     @classmethod
@@ -137,16 +137,14 @@ class Resources(Model):
 class Share(Model):
     """A file another calculation folder made, read where it was made (jobs.md § 2)."""
 
-    folder: Folder = Field(description="the calculation folder that made it, by its path from this one")
-    file: File = Field(description="the file, one of that folder's outputs — a folder's, shared file by file — read in "
-                                   "its newest run, which must be finished, by its path from the run, checked by its "
-                                   "SHA-256 at launch; a command or a check names it `{share:FILE}`")
+    folder: Folder = Field(description="the stage's folder that made it, by its path from this one")
+    file: File = Field(description="the file, an output of that folder's newest finished run, by its path from the "
+                                   "run; `{share:FILE}` names it")
     placed: bool = Field(default=False, description="its program reads it by a fixed name: a link of its file's name "
                                                     "in the run, made by `job launch`", json_schema_extra={
                                                         "doc": "jobs.md § 2"})
-    through: list[Folder] = Field(default_factory=list, description="the folders whose runs lead to it, by their "
-                                  "paths from this one: read in the run of its folder the run read of the first names "
-                                  "in its record of what it shared, and on through each — never its folder's newest",
+    through: list[Folder] = Field(default_factory=list, description="the stages' folders it is reached through, by "
+                                  "path: it is read from the run they read, never the newest",
                                   json_schema_extra={"doc": "jobs.md § 2"})
 
 
@@ -159,41 +157,37 @@ class JobRequest(Model):
     a batch's members or a sequence's parts, run in one job (jobs.md §§ 1.2, 2)."""
 
     name: str = matching(NAME, description="the job's name, as a scheduler shows it")
-    environment: str | None = Field(default=None, description="the environment the command runs in, by name; with "
-                                                              "`gpus > 0`, its CUDA environment `<name>-cuda`")
+    environment: str | None = Field(default=None, description="the environment the command runs in; with `gpus > 0`, "
+                                                              "its `<name>-cuda` one")
     command: list[str] | None = Field(default=None, min_length=1,
                                       description="the command, word by word: its first word resolves inside the "
                                                   "environment; `{python}` is the environment's own python")
-    inputs: list[File] = Field(default_factory=list, description="files and folders of the calculation folder the "
-                                                                 "command reads, copied into each run")
-    resources: Resources = Field(description="what the job asks of the machine, every value stated; a launch "
-                                             "folder's are its job's, which every member and part runs within")
+    inputs: list[File] = Field(default_factory=list, description="files and folders of this folder the command reads, "
+                                                                 "copied into each run")
+    resources: Resources = Field(description="what the job asks of the machine; in a job's folder, what all its stages "
+                                             "run within")
     programs: list[Annotated[str, matching(PROGRAM)]] = Field(
-        default_factory=list, description="femkit's own programs the command or the check runs, by their names in "
-                                          "femkit's programs: `job prepare` copies each in, with the modules it runs "
-                                          "with and the monitor")
-    one_process: bool = Field(default=False, description="the command runs one process: it states `ranks = 1`; "
-                                                         "inside a job that holds more, it runs with its own")
-    outputs: list[File] = Field(default_factory=list, description="what the command promises to leave: once its "
-                                                                  "check passed, each recorded with its SHA-256 and "
-                                                                  "made read-only")
+        default_factory=list, description="femkit programs the command or its check runs, each by its path in "
+                                          "femkit/engines/; `job prepare` copies each in")
+    one_process: bool = Field(default=False, description="the command runs one process, with `ranks = 1`, even inside "
+                                                         "a job that asks for more")
+    outputs: list[File] = Field(default_factory=list, description="the files the command must leave; once its check "
+                                                                  "passes, each is recorded with its SHA-256 and made "
+                                                                  "read-only")
     before: list[str] | None = Field(default=None, min_length=1,
-                                     description="what runs before the command, in the same environment and run, "
-                                                 "word by word: where it does not exit 0, the command is not run — a "
-                                                 "solve's names check", json_schema_extra={"doc": "jobs.md § 2"})
+                                     description="a command run first, word by word, in the same environment and run; "
+                                                 "if it fails, the command is not run", json_schema_extra={
+                                                     "doc": "jobs.md § 2"})
     check: list[str] | None = Field(default=None, min_length=1,
-                                    description="the contract's check of what the command left, word by word: run "
-                                                "after it, in the same environment and run, it exits 0 when it "
-                                                "holds, its last line the reason when it does not")
-    shares: list[Share] = Field(default_factory=list, description="files other calculation folders made, read where "
-                                                                  "they were made")
+                                    description="a command run after it, word by word, that exits 0 if what it left is "
+                                                "right; else its last line says why")
+    shares: list[Share] = Field(default_factory=list, description="files other stages made, read where they were made")
     members: list[Folder] | None = Field(default=None, min_length=1,
-                                         description="a batch's calculation folders, by their paths from its launch "
-                                                     "folder: run one after another in one job, each in a new run")
+                                         description="for a batch: its stages' folders, by path from this one, run one "
+                                                     "after another in one job")
     sequence: list[Folder] | None = Field(default=None, min_length=1,
-                                          description="a sequence's parts — batches or calculation folders — by "
-                                                      "their paths from its launch folder: each launched in turn, "
-                                                      "inside one job")
+                                          description="for a sequence: its batches' or stages' folders, by path from "
+                                                      "this one, launched in turn in one job")
 
     _command = field_validator("command", "before", "check")(_arguments)
 
@@ -202,21 +196,19 @@ class JobRequest(Model):
         problems: list[tuple[tuple, str]] = []
         walks = [k for k in ("members", "sequence") if getattr(self, k) is not None]
         if len(walks) == 2:
-            problems.append((("sequence",), "a launch folder holds a batch's `members` or a sequence's parts, "
-                                            "not both"))
+            problems.append((("sequence",), "a job's folder holds `members` or `sequence`, not both"))
         if walks:
-            problems += [((key,), f"a launch folder runs its {walks[0]}' own scripts and states no `{key}`")
+            problems += [((key,), f"a job's folder runs its stages' own scripts and states no `{key}`")
                          for key in ("environment", "command", "inputs", "programs", "outputs", "before", "check",
                                      "shares")
                          if getattr(self, key)]
             if self.one_process:
-                problems.append((("one_process",), "a launch folder runs no process of its own"))
+                problems.append((("one_process",), "a job's folder runs no process of its own"))
             listed = getattr(self, walks[0])
             problems += [((walks[0], i), f"{folder} is listed twice")
                          for i, folder in enumerate(listed) if folder in listed[:i]]
         else:
-            problems += [((key,), f"`{key}` is missing: a calculation folder states the environment and the "
-                                  "command it runs")
+            problems += [((key,), f"`{key}` is missing: a stage's folder states its environment and its command")
                          for key in ("environment", "command") if getattr(self, key) is None]
         problems += self._names((info.context or {}).get(RESERVED, frozenset()))
         problems += self._placeholders()
@@ -239,8 +231,8 @@ class JobRequest(Model):
                     where = (key, i, "file") if key == "shares" else (key, i)
                     top = PurePosixPath(value).parts[0]
                     if top in reserved:
-                        problems.append((where, f"{value!r} takes a name a calculation folder or a run holds of "
-                                                f"femkit's own: {', '.join(sorted(reserved))}"))
+                        problems.append((where, f"{value!r} takes a name femkit keeps for itself: "
+                                                f"{', '.join(sorted(reserved))}"))
                     elif value in named and not (key == "outputs" and named[value] == "inputs"):
                         problems.append((where, f"{value} is named by {named[value]} too: a run holds one file of "
                                                 "each name, and each share names its own"))

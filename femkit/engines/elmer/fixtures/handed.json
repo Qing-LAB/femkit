@@ -1,7 +1,7 @@
 {
   "formulation": "electrostatics",
   "unknown": "potential",
-  "schema": 2,
+  "schema": 3,
   "dimension": 2,
   "step": {"handle": "step", "origin": "the fixture's step", "unit": "1", "value": "stationary"},
   "meaning": {"handle": "meaning", "origin": "the fixture's meaning", "unit": "1", "value": "per unit depth"},

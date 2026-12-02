@@ -53,16 +53,18 @@ def test_an_unset_root_is_refused_naming_the_setting_and_how_to_state_it(tmp_pat
 
 def test_a_root_that_is_no_folder_is_refused_naming_project_new(tmp_path):
     """Fails if a projects root that does not exist, or is a file, is taken as a root with no
-    projects instead of refused, or the refusal does not name `project new`, which makes the root,
-    before the `config set` that states another (projects.md § 1: "every other command refuses a
-    root that is no folder, naming `project new`")."""
+    projects instead of refused, or the refusal does not name `project demos`, first, and `project
+    new`, which make the root, before the `config set` that states another (projects.md § 1: "every
+    other command refuses a root that is no folder, naming both — `project list`'s refusal offering
+    `project demos` first")."""
     (tmp_path / "a-file").write_text("")
     for stated in (tmp_path / "absent", tmp_path / "a-file"):
         set_root(stated)
         with refused(Refused, "no-root", str(stated)) as caught:
             location.projects(ctx())
         assert [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in caught.value.next] == [
-            ("project.new", {}, ["name", "source"]), ("config.set", {"key": "paths.projects"}, ["value"])]
+            ("project.demos", {}, []), ("project.new", {}, ["name", "source"]),
+            ("config.set", {"key": "paths.projects"}, ["value"])]
 
 
 def test_the_projects_are_listed_by_name_with_grouped_ones_and_nothing_else(root):

@@ -1,0 +1,23 @@
+# Where a process runs on a machine (jobs.md § 9.1; envs.md § 6.2), each place by the name a machine
+# record's `measured.where` holds, told apart by femkit/config/probe.py: inside one of a scheduler's
+# jobs, its kind's job-ID variable set; on a machine with a scheduler outside any job, most likely a
+# login node; on one whose kind has no commands, a workstation. Each says what to do where a step of
+# an install there was killed by SIGKILL, most often by a memory limit; and, where large builds belong
+# in an interactive allocation from it — on a machine whose scheduler kind declares its `interactive`
+# command — what to do instead, that command offered first, and what `env bootstrap` warns of before
+# any install, `{scheduler}` the scheduler kind. Read by femkit/definitions/catalogue.py (`where`).
+
+[workstation]
+killed = "free memory, or lower build.jobs"
+
+["login node"]
+killed = "run the install inside a job, not on a login node"
+
+["login node".allocation]
+killed = "run the install inside an interactive allocation, not on a login node"
+warns = "this looks like a {scheduler} login node, whose limits kill large builds: run bootstrap inside an interactive allocation"
+opens = "an interactive allocation"
+inside = "inside it"
+
+["scheduler job"]
+killed = "ask the allocation for more memory, or lower build.jobs"

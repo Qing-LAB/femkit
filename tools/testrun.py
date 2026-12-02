@@ -2,7 +2,7 @@
 """Run a test tier with a live progress log, and say what the log supports.
 
     python tools/testrun.py run basic                  # the default tier, over the cores
-    <prefix of femkit-web>/bin/python tools/testrun.py run web   # the web environment's own Python
+    python tools/testrun.py run web                    # inside the web environment, by its manager's run: testing.md § 4.1
     python tools/testrun.py run field                  # this machine's manager and scheduler
     python tools/testrun.py run engine                 # installed engines, on the person's word
     python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`
@@ -15,7 +15,10 @@
     python tools/testrun.py failed TIER_RUN            # failed test IDs, to pass back to pytest
 
 A tier run is what one log and one lock are kept for: a tier, `custom` (a targeted set, or any run
-given pytest's own options) or `lf`; one run goes at a time in a checkout. femkit's suite runs only
+given pytest's own options) or `lf`; one run goes at a time in a checkout. The runner enters no
+environment: it runs where it is started — the control environment, or, for the web tier, the web
+environment through the manager's own `run` (`<manager>` the person's conda or mamba), so its
+activation, and the hook the developer tools' browser step left, apply to the tests. femkit's suite runs only
 through this runner: it marks the pytest it starts with `FEMKIT_TESTRUN`, and tests/conftest.py
 refuses a session without it. The discipline it holds is docs/contracts/testing.md § 4.
 

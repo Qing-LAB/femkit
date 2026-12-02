@@ -92,7 +92,14 @@ class Source:
 class Fixture:
     """One case the generic test of every parser runs a parser on (models.md § 9.1): which of its
     functions, the files it reads beside the parser — by their names in its package's `fixtures/` —
-    and what it must give, each a key of what it returns with the value it must hold."""
+    and what it must give, each a key of what it returns with the value it must hold.
+
+    A `read` fixture's given: `files`, each result file by the role its read is handed it under;
+    `log` and `exit`, the run that wrote them, whose run-status record its status gives; the
+    `formulation` and the frame's `dimension`; and `groups`, each group's regions in the engine's
+    mesh. What it must give, of the standard form: `nodes`, how many; `groups`, their names; and
+    `<group>.<coordinate>.min` or `.max`, that coordinate's least or greatest over the group's
+    nodes."""
 
     function: str
     given: dict[str, Any]

@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import inspect
 import os
-import re
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Literal, Mapping, Protocol, TypeVar
+from typing import IO, Any, Callable, Iterator, Literal, Mapping, Protocol, TypeVar
 
 from pydantic import Field, ValidationError, computed_field
 
@@ -24,7 +23,7 @@ from femkit.core.issues import Issue
 from femkit.core.locks import SUBJECT, subject_lock
 from femkit.core.process import identify
 from femkit.core.view import Verb
-from femkit.core.schema import WANTED, Model, closed, described, problems
+from femkit.core.schema import SHA256, WANTED, Model, closed, described, field_extras, matching, problems
 
 T = TypeVar("T")
 
@@ -33,9 +32,11 @@ T = TypeVar("T")
 
 @dataclass
 class Context:
-    """One per invocation (api.md § 2.4)."""
+    """One per invocation (api.md § 2.4): the process environment, read once; the folder of
+    femkit's definitions every operation reads (definitions.md § 2.2); the clock."""
 
     env: Mapping[str, str]
+    definitions: Path
     now: Callable[[], datetime] = clock.now
     _cache: dict[str, Any] = field(default_factory=dict, repr=False)
     _release: Callable[[], None] | None = field(default=None, repr=False)
@@ -54,12 +55,17 @@ class Context:
         return self._cache[key]
 
     @classmethod
-    def from_process(cls) -> "Context":
-        return cls(env=dict(os.environ))
+    def from_process(cls, definitions: Path | None = None) -> "Context":
+        """The one way a context is made (api.md § 2.4): the process environment, the clock, and
+        femkit's shipped definitions, `dirs.definitions()`, for every surface — or, given
+        ``definitions``, that folder, a test's own copy (testing.md § 2.1). No variable, setting or
+        option fills it otherwise."""
+        return cls(env=dict(os.environ), definitions=definitions if definitions is not None else dirs.definitions())
 
     def fresh(self) -> "Context":
-        """The same invocation's variables and clock, with nothing read yet: the world as it is now."""
-        return Context(env=self.env, now=self.now)
+        """The same invocation's variables, definitions and clock, with nothing read yet: the world as
+        it is now."""
+        return Context(env=self.env, definitions=self.definitions, now=self.now)
 
 
 # --------------------------------------------------------------------- results
@@ -69,13 +75,13 @@ class Result(Model):
     fields: each result declares it as a property, which this one field serializes, so the JSON a
     program or the page reads carries it and the page's type of it is generated (web.md § 7.7)."""
 
-    issues: list[Issue] = Field(default_factory=list, description="findings a person should act on")
+    issues: list[Issue] = Field(default_factory=list, description="findings to act on")
 
     def ok(self) -> bool:
         return not any(i.severity == "error" for i in self.issues)
 
-    @computed_field(description="what a person reads, as data: built from the result's fields alone, deciding "
-                                "nothing; its findings follow its blocks", json_schema_extra={"doc": "web.md § 7.7"})
+    @computed_field(description="what the command shows: its lines and tables, then its findings",
+                    json_schema_extra={"doc": "web.md § 7.7"})
     @property
     def report(self) -> view.Report:
         """What a person reads, as data, built from the result's fields alone (api.md § 2.3)."""
@@ -88,8 +94,17 @@ class Result(Model):
 
 class Step(Model):
     id: str = Field(description="stable within the plan; what the event log records")
-    describe: str = Field(description="one line for a person")
+    describe: str = Field(description="what it does, in one line")
     argv: tuple[str, ...] | None = Field(default=None, description="the command it will run, when it runs one")
+    under: str | None = Field(default=None, description="the heading it stands under, said once above the steps "
+                              "that share it; none where it stands alone", json_schema_extra={"doc": "api.md § 3"})
+
+    def opens(self, before: str | None) -> bool:
+        """Whether its heading is said above it, after a step that stood under ``before``: it stands
+        under one, and another than that step's — each heading said once, above the steps after it
+        that share it (api.md § 3). The one rule of every renderer of steps on this side; the page's
+        is `kernel/steps.ts`, `beneath`."""
+        return self.under is not None and self.under != before
 
 
 class Ask(Model):
@@ -97,14 +112,14 @@ class Ask(Model):
 
     key: str = Field(description="the request field the answer fills")
     question: str = Field(description="the question, one line")
-    context: tuple[str, ...] = Field(default=(), description="what the person should see beside it")
+    context: tuple[str, ...] = Field(default=(), description="what is shown beside it")
 
 
 class Plan(Model):
     operation: str = Field(default="", description="the operation's name; `Operation.plan` writes it")
     request: dict = Field(default_factory=dict, description="the request, as JSON; `Operation.plan` writes it")
-    subjects: tuple[str, ...] = Field(default=(), description="the lock subjects apply holds alone: what it changes")
-    shared: tuple[str, ...] = Field(default=(), description="those it holds shared: what it uses and does not change",
+    subjects: tuple[str, ...] = Field(default=(), description="what it changes, locked while it runs")
+    shared: tuple[str, ...] = Field(default=(), description="what it uses without changing, locked shared while it runs",
                                     json_schema_extra={"doc": "core.md § 5"})
     basis: dict = Field(default_factory=dict, description="the facts the plan rests on, observed before it was made; "
                                                           "apply refuses when they differ then",
@@ -112,24 +127,30 @@ class Plan(Model):
     holds: dict = Field(default_factory=dict, description="what the plan decided that apply uses as decided: values "
                                                           "measured, a record, other operations' plans")
     steps: tuple[Step, ...] = Field(default=(), description="every step, in order; empty: nothing to do")
-    issues: list[Issue] = Field(default_factory=list, description="findings a person should know before consenting")
-    asks: tuple[Ask, ...] = Field(default=(), description="request fields to ask for on a terminal; unanswered, "
-                                                          "the plan stands as it is")
-    report: view.Report = Field(default_factory=view.Report, description="what its outcome would show, before "
-                                "anything is written — the page's Preview; the runner gives it from the outcome the "
-                                "operation's plan foresees, where it foresees one",
+    issues: list[Issue] = Field(default_factory=list, description="findings to know before you agree")
+    asks: tuple[Ask, ...] = Field(default=(), description="questions asked on a terminal; unanswered, the plan stands "
+                                                          "as it is")
+    report: view.Report = Field(default_factory=view.Report, description="what the outcome would show, before "
+                                "anything is written: the page's Preview",
                                 json_schema_extra={"doc": "api.md § 3"})
 
     def text(self, brief: bool = False) -> str:
-        """The plan as a person reads it: its steps, with their command lines, then the report its
-        outcome would show and its findings; ``brief``: the steps alone (what `--yes` prints before
-        applying, api.md § 4.2)."""
+        """The plan as a person reads it: its steps, with their command lines — each heading said once
+        above the steps after it that share it, those steps beneath it, numbered on across headings
+        (api.md § 3) — then the report its outcome would show and its findings; ``brief``: the steps
+        alone (what `--yes` prints before applying, api.md § 4.2)."""
         n = len(self.steps)
-        lines = [f"plan: {text.count(n, 'step')}" if n else "plan: nothing to do"]
+        words = commandline.declared().words
+        lines = [text.said(words.plan, steps=text.count(n, "step")) if n else words.nothing]
+        under = None
         for i, step in enumerate(self.steps, 1):
-            lines.append(f"  {i}. {step.describe}")
+            if step.opens(under):
+                lines.append(f"  {step.under}")
+            under = step.under
+            indent = "  " if under is None else "    "
+            lines.append(f"{indent}{i}. {step.describe}")
             if step.argv and not brief:
-                lines.append(f"       $ {text.show(list(step.argv))}")
+                lines.append(f"{indent}     $ {text.show(list(step.argv))}")
         shown = "" if brief else text.report(self.report, self.issues)
         return "\n".join(lines + ([shown] if shown else []))
 
@@ -145,11 +166,26 @@ class PlanAnswer(Model):
 
     plan: Plan
     digest: str
-    text: str = Field(description="the plan as a person reads it")
+    text: str = Field(description="the plan, as text")
 
     @classmethod
     def of(cls, plan: Plan) -> "PlanAnswer":
         return cls(plan=plan, digest=plan.digest(), text=plan.text())
+
+
+class Started(Model):
+    """A line of an apply's answer: a run started, at this operation directory, with the steps it runs
+    as its own plan states them — what its event log names them by, which an operation running each
+    subject apart names otherwise than its whole plan does (web.md § 1)."""
+
+    operation: str = Field(description="`<what>/<time>`: what the events and tail routes take")
+    steps: tuple[Step, ...] = Field(default=(), description="the steps it runs, each by the ID its events name")
+
+    @classmethod
+    def of(cls, plan: Plan, where: Path) -> "Started":
+        """The run of ``plan`` started in the operation directory ``where`` — what an observer is told
+        as it starts (`Observer.operation_start`)."""
+        return cls(operation=str(OperationAddress.of(where)), steps=plan.steps)
 
 
 class Outcome(Result):
@@ -158,12 +194,49 @@ class Outcome(Result):
 
     plan: Plan = Field(description="the plan that was applied")
     status: Literal["done", "failed", "planned"] = Field(
-        description="whether every step finished; `planned` for the outcome a plan foresees, nothing written yet",
+        description="whether every step finished; `planned` before anything runs",
         json_schema_extra={"doc": "api.md § 2.3"})
-    log: str | None = Field(default=None, description="the operation directory holding its event log")
+    log: str | None = Field(default=None, description="the folder of this command's log")
 
     def ok(self) -> bool:
         return self.status == "done" and super().ok()
+
+
+class Upload(Model):
+    """A file a request receives as a streamed body (api.md § 2.3): its request field is declared
+    `upload` (`json_schema_extra={"upload": True}`, core.md § 2). At plan it holds the file's
+    description alone, so the plan is made, and shown, before a byte is sent; at apply the same,
+    the surface handing the apply the body as a stream beside the request, never in its JSON."""
+
+    name: str = Field(description="the file's name, as it is written")
+    size: int = Field(ge=0, description="its exact size, in bytes")
+    sha256: str = matching(SHA256, description="the SHA-256 of its bytes")
+
+
+#: The annotation a request field declaring an upload carries (core.md § 2).
+UPLOAD = "upload"
+
+
+def upload_field(request: type[Model]) -> str | None:
+    """The field of ``request`` declared `upload`, by its name; none where it declares none — at
+    most one (api.md § 2.3)."""
+    found = [n for n, f in request.model_fields.items() if field_extras(f).get(UPLOAD)]
+    if len(found) > 1:
+        raise TypeError(f"{request.__name__} declares {len(found)} uploads; a request receives one stream at most")
+    return found[0] if found else None
+
+
+class FileOutcome(Outcome):
+    """An outcome that is a file for the person to take away, made as it is read and never written
+    into femkit's home (api.md § 2.3): its name, its exact size — and, served by the web adapter, a
+    one-time download address. Its bytes are its operation's `stream(outcome)` (`Operation.stream`);
+    where they go is the surface's alone: the command line writes them into the file its own `--to`
+    names, the page downloads them through the address."""
+
+    name: str | None = Field(default=None, description="its name, as a download names it")
+    size: int | None = Field(default=None, description="its exact size, in bytes")
+    address: str | None = Field(default=None, description="its one-time download address on the page; none on the "
+                                "command line", json_schema_extra={"doc": "web.md § 1"})
 
 
 class Observer(Protocol):
@@ -239,9 +312,8 @@ def operations_root(subject: str | None = None) -> Path:
     return dirs.state_dir() / "operations" / (subject or "")
 
 
-#: An operation folder's name: the moment its run started, in UTC to the microsecond (core.md § 6).
-TIME_FORMAT = "%Y%m%dT%H%M%S.%fZ"
-TIME = re.compile(r"\d{8}T\d{6}\.\d{6}Z")
+#: An operation folder's name: the moment its run started, the one moment for a name (core.md § 6).
+TIME = clock.NAME
 
 
 @dataclass(frozen=True)
@@ -260,7 +332,7 @@ class OperationAddress:
 
     @classmethod
     def at(cls, subject: str, moment: datetime) -> "OperationAddress":
-        return cls(subject, moment.astimezone(timezone.utc).strftime(TIME_FORMAT))
+        return cls(subject, clock.moment_name(moment))
 
     @classmethod
     def of(cls, folder: Path) -> "OperationAddress":
@@ -273,8 +345,10 @@ class OperationAddress:
 
 
 def operation_dir(plan: Plan, now: datetime) -> Path:
-    """`<state>/operations/<subject>/<time>/` (core.md § 6)."""
-    return OperationAddress.at(plan.subjects[0] if plan.subjects else plan.operation, now).folder()
+    """`<state>/operations/<subject>/<time>/` for an operation on one subject, or
+    `<state>/operations/<operation>/<time>/` for one on none or on several — never one of its subjects
+    named as if it were the only one; its start record names each (core.md § 6)."""
+    return OperationAddress.at(plan.subjects[0] if len(plan.subjects) == 1 else plan.operation, now).folder()
 
 
 def run_steps(
@@ -296,8 +370,8 @@ def run_steps(
     """
     where = operation_dir(plan, ctx.now())
     log = EventLog.of(where, ctx.now)
-    log.append("operation-start", operation=plan.operation, request=plan.request, basis=plan.basis,
-               process=identify(os.getpid()).as_json())
+    log.append("operation-start", operation=plan.operation, request=plan.request, subjects=list(plan.subjects),
+               basis=plan.basis, process=identify(os.getpid()).as_json())
     failed = False
     observer.operation_start(plan, where)
     for index, step in enumerate(plan.steps, 1):
@@ -359,18 +433,44 @@ class Operation:
     def request(self) -> type[Model]:
         return self.verb.request
 
-    def request_from(self, data: dict) -> Model:
+    def request_from(self, data: dict, ctx: Context) -> Model:
         """The request from its values — the command line's words, the page's JSON — validated by
         the request model alone (api.md § 4.1); one that does not validate is refused as `refused`
-        says it: the one refusal of a bad request, on every surface."""
+        says it: the one refusal of a bad request, on every surface, a field's choices named as
+        ``ctx``'s definitions hold them (definitions.md § 2.2)."""
         try:
             return self.request.model_validate(data)
         except ValidationError as exc:
-            raise refused(self.verb, data, exc.errors()) from None
+            raise refused(self.verb, data, exc.errors(), ctx) from None
 
     def run(self, req: Model, ctx: Context) -> Result:
         assert not self.changes, f"{self.name} changes things: plan, then apply"
         return self.impl(req, ctx)
+
+    @property
+    def files(self) -> bool:
+        """Whether its outcome is a file to take away (`FileOutcome`, api.md § 2.3)."""
+        return isinstance(self.result, type) and issubclass(self.result, FileOutcome)
+
+    def stream(self, outcome: FileOutcome) -> Iterator[bytes]:
+        """The bytes of the file ``outcome`` is, made as they are read — its implementation's
+        `stream(outcome, cut)` — for the surface to send where it alone says (api.md § 2.3): each
+        source that grew since its plan, sent cut at its measured size, written into the
+        operation's log as a `cut` record (core.md § 6)."""
+        assert self.files, f"{self.name}'s outcome is no file"
+        log = EventLog.of(Path(outcome.log)) if outcome.log else None
+
+        def cut(source: Path, measured: int) -> None:
+            if log is not None:
+                log.append("cut", file=str(source), measured=measured)
+
+        return self.impl.stream(outcome, cut)
+
+    def sources(self, plan: Plan) -> tuple[Path, ...]:
+        """The folders the file ``plan``'s outcome is made from — its implementation's
+        `sources(plan)` — which the command line never writes it into (api.md §§ 2.3, 4.2)."""
+        assert self.files, f"{self.name}'s outcome is no file"
+        return tuple(Path(s) for s in self.impl.sources(plan))
 
     def plan(self, req: Model, ctx: Context) -> Plan:
         """The implementation's plan, with what the declaration knows written in: the
@@ -390,12 +490,20 @@ class Operation:
             plan = plan.model_copy(update={"report": self.impl.outcome(plan, ctx).report})
         return plan
 
-    def apply(self, plan: Plan, ctx: Context, observer: Observer | None = None) -> Outcome:
+    def apply(self, plan: Plan, ctx: Context, observer: Observer | None = None, *,
+              upload: IO[bytes] | None = None) -> Outcome:
         """Hold every subject's lock — alone, or shared — refuse a plan whose facts changed since,
         then apply (core.md § 5, api.md § 3); the plan's findings carried into the outcome, here,
         once, for every operation — the apply's own after them, none twice — never copied by an
-        apply (api.md § 4.4)."""
+        apply (api.md § 4.4). For an operation whose request declares an upload, ``upload`` is the
+        body the surface streams, handed to its apply beside the request (api.md § 2.3); for any
+        other, none."""
         assert self.changes, f"{self.name} is read-only: run it"
+        takes = upload_field(self.request) is not None
+        if takes != (upload is not None):
+            raise TypeError(f"{self.name}: " + ("its request declares an upload, and no stream was handed to it"
+                                                if takes else "its request declares no upload, and a stream was "
+                                                              "handed to it"))
         with ExitStack() as stack:
             for subject in plan.subjects:
                 stack.enter_context(subject_lock(subject))
@@ -404,26 +512,32 @@ class Operation:
             if hasattr(self.impl, "observe"):
                 req = self.request.model_validate(plan.request)
                 if self.impl.observe(req, ctx.fresh()) != plan.basis:  # never a read cached since the plan
-                    raise PlanStale(f"{', '.join(plan.subjects) or self.name} changed since the plan; plan it again",
+                    raise PlanStale(f"{', '.join(plan.subjects) or self.name} changed since the plan was made; run "
+                                    "the command again",
                                     (view.command(self.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                                     code="basis-changed", subject=", ".join(plan.subjects) or self.name)
             recording = observer if isinstance(observer, _Recording) else _Recording(observer or SilentObserver(), ctx.now)
             outer, ctx._release = ctx._release, stack.close   # the apply may end the hold before it waits
             try:                                                 # (api.md § 3)
-                outcome = self.impl.apply(plan, ctx, recording)   # an apply inside another's records its steps once
+                outcome = (self.impl.apply(plan, ctx, recording, upload) if takes   # an apply inside another's
+                           else self.impl.apply(plan, ctx, recording))             # records its steps once
             finally:
                 ctx._release = outer
         return outcome.model_copy(update={"issues": [*plan.issues, *(i for i in outcome.issues if i not in plan.issues)]})
 
 
-def refused(verb: Verb, data: dict, errors: list[dict]) -> UsageError:
+def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageError:
     """A request ``verb``'s model refuses, as every surface says it (api.md § 4.1; core.md §§ 2, 9):
-    each field as the person writes it (`commandline.written`) — missing, with its help; outside its
+    each field as the person writes it (`commandline.written`) — missing, with its help, the names a
+    declaration holds as ``ctx``'s definitions hold them; outside its
     closed list, with its choices; of the wrong kind, with what it should be and its help — and a key
     the request does not take, or a problem of the whole request, in the plain words a file's problem
     is said in (`schema.problems`), never pydantic's; and, as the next step, the request again with
     what was given right, each field to give again still to fill, and, for a closed list, one request
-    for each of its choices. A `UsageError`, `invalid-request`, its subject the operation."""
+    for each of its choices — none for a problem of the whole request, options that contradict each
+    other, which names no field to give again: its refusal says why alone (api.md § 4.1). Such a
+    problem comes alone, its check run only once every field reads. A `UsageError`,
+    `invalid-request`, its subject the operation."""
     request = verb.request
     fields = request.model_fields
     by_key = {field.alias or name: name for name, field in fields.items()}
@@ -440,21 +554,22 @@ def refused(verb: Verb, data: dict, errors: list[dict]) -> UsageError:
         field, typed, given = fields[name], commandline.written(name, fields[name]), text.show(error.get("input"))
         wrong.append(name)
         if error["type"] == "missing":
-            said.append(f"{typed} is missing: {described(field)}")
+            said.append(f"{typed} is missing: {described(field, ctx=ctx)}")
         elif choices(name):
             said.append(f"{typed.split()[0]} is `{given}`, and it takes "
                         + " or ".join(f"`{c}`" for c in choices(name)))
         elif error["type"] in WANTED:
-            said.append(f"{typed} is `{given}`, and it should be {WANTED[error['type']]}: {described(field)}")
+            said.append(f"{typed} is `{given}`, and it should be {WANTED[error['type']]}: {described(field, ctx=ctx)}")
         else:
             said.append(f"{typed} is `{given}`: {error['msg'].removeprefix('Value error, ')}")
     wrong = list(dict.fromkeys(wrong))
     given = {by_key[k]: v for k, v in data.items()
              if k in by_key and by_key[k] not in wrong and v != fields[by_key[k]].default}
     choosing = next((n for n in wrong if choices(n)), None)
-    fills = [view.Fill(field=n, label=described(fields[n])) for n in wrong if n != choosing]
-    again = [view.command(verb, fills=fills, **given, **({choosing: c} if choosing else {}))
-             for c in (choices(choosing) if choosing else [None])]
+    fills = [view.Fill(field=n, label=described(fields[n], ctx=ctx)) for n in wrong if n != choosing]
+    whole = any(not error["loc"] for error in errors)
+    again = [] if whole else [view.command(verb, fills=fills, **given, **({choosing: c} if choosing else {}))
+                              for c in (choices(choosing) if choosing else [None])]
     return UsageError("\n  ".join(said), tuple(again), code="invalid-request", subject=verb.name)
 
 
@@ -490,6 +605,9 @@ def operation(
         if changes:
             if not isinstance(target, type) or not all(hasattr(target, m) for m in ("plan", "apply")):
                 raise TypeError(f"{name}: its verb {verb.effect}, so it is a class with plan and apply")
+            if issubclass(result, FileOutcome) and not hasattr(target, "stream"):
+                raise TypeError(f"{name}: its outcome is a file, so it declares stream(outcome), its bytes "
+                                "(api.md § 2.3)")
             impl = target()
             impl.verb = verb                # its request model, for reading a plan's request back
         else:
