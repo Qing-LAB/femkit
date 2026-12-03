@@ -3,13 +3,12 @@ dispersion models (materials.md § 2) — two closed lists, declared as data. A 
 `depends_on` names its variables (materials.md § 1), a step kind the variables it supplies
 (models.md § 4.2), a table the variable its first column is written in and a model's dataset its
 model (materials.md § 3). What each means — the exact relations among the spectral variables,
-the constants they are converted by, each model's formula, the convention it is written in and
-the sign each of its parameters must have — is the science document it names
-(docs/science/material-data.md §§ 1, 4, 6); loading refuses a section the document lacks, as a
-formulation's does (models.md § 4.3). The conventions, the signs a parameter may have and the
-variables a dataset states the value its data holds at are declared here once each, with what
-each means to the rules that read them (`CONVENTIONS`, `SIGNS`, `CONDITIONS`); loading refuses a
-list without a variable for each of those conditions.
+the constants they are converted by, each model's formula and the convention it is written in —
+is the science document it names (docs/science/material-data.md §§ 1, 4, 6); loading refuses a
+section the document lacks, as a formulation's does (models.md § 4.3). The conventions and the
+variables a dataset states the value its data holds at are declared here once each
+(`CONVENTIONS`, `CONDITIONS`); loading refuses a list without a variable for each of those
+conditions.
 
 Its model lives here, beside the property list's, since the catalogue that loads it sits below
 the `materials` package that owns the rule (framework.md § 1)."""
@@ -17,7 +16,7 @@ the `materials` package that owns the rule (framework.md § 1)."""
 from __future__ import annotations
 
 from fractions import Fraction
-from typing import Callable, Literal
+from typing import Literal
 
 from pydantic import Field, ValidationInfo, model_validator
 
@@ -29,36 +28,17 @@ from femkit.definitions.formulations import Described
 from femkit.definitions.properties import NAME
 
 REAL = "real"
-#: The conventions complex data is written in (material-data.md § 2), each with the sign of
-#: i omega t in its phasor's exponent — the sign a passive material's loss, the imaginary part,
-#: never has under it; `real` data has no imaginary part, and its sign is 0. The one declaration:
-#: `Convention` is its names, and `active` reads its signs.
-CONVENTIONS: dict[str, int] = {REAL: 0, "exp(-iwt)": -1, "exp(+iwt)": 1}
-Convention = Literal[tuple(CONVENTIONS)]
+#: The conventions data is written in (material-data.md § 2): `real` data, with no imaginary part,
+#: and complex data by the sign of i omega t in its phasor's exponent. The one declaration:
+#: `Convention` is its names.
+CONVENTIONS: tuple[str, ...] = (REAL, "exp(-iwt)", "exp(+iwt)")
+Convention = Literal[CONVENTIONS]
 
 #: The variables a dataset states the value its data holds at, each as its field of that name
 #: (materials.md § 3): the one declaration — a dataset's fields are made from it
 #: (`Stated`, femkit/materials/material.py), and a source's condition may become only one of
 #: them (`Condition`, femkit/definitions/importers.py).
 CONDITIONS: tuple[str, ...] = ("temperature",)
-
-
-def active(loss: Fraction, convention: Convention) -> bool:
-    """Whether ``loss``, the imaginary part of complex data written in ``convention``, has the sign
-    of a material that gives energy rather than absorbs it (material-data.md § 2): eps'' < 0 under
-    `exp(-iwt)`, > 0 under `exp(+iwt)` — and, for a refractive index with n > 0, kappa alike
-    (material-data.md § 3)."""
-    return CONVENTIONS[convention] * loss > 0
-
-
-#: The signs a model's parameter is declared to have (material-data.md § 6.2), each with whether a
-#: value has it: the one declaration, `Sign` its names.
-SIGNS: dict[str, Callable[[Fraction], bool]] = {
-    "positive": lambda value: value > 0,
-    "not negative": lambda value: value >= 0,
-    "any": lambda value: True,
-}
-Sign = Literal[tuple(SIGNS)]
 
 
 class SpectralConstant(Described):
@@ -95,8 +75,6 @@ class Parameter(Model):
     units: list[str] = as_quantity("a unit of each dimension it may have (`1` for a plain number); with two, the "
                                    "formula tells which by dimension",
                                    "unit", min_length=1)
-    sign: Sign = Field(description="the sign its value must have, checked on its own, since a term that gives energy "
-                                   "can hide in the sum", json_schema_extra={"doc": "material-data.md § 6.2"})
 
 
 class Sum(Model):

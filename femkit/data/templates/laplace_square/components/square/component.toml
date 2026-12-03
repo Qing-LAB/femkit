@@ -17,7 +17,7 @@ unit = "m"
 
 # for an axisymmetric 2-D geometry, the axis it turns about
 # [frame.symmetry]
-# the axis of revolution, in the drawing's plane; the drawing lies on one side of it: one of `x`, `y`
+# the axis of revolution, in the drawing's plane: one of `x`, `y`
 # axis = "y"
 
 # what the script reads beside its own numbers
@@ -50,7 +50,7 @@ right = 1
 # the top and the bottom
 sides = 1
 
-# the material that fills each body, keyed by its group
+# the material that fills each group, keyed by the group
 [assign]
 
 [assign.domain]

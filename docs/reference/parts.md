@@ -129,7 +129,7 @@ A dataset that is a dispersion model with its parameters.
 
 ## Component
 
-`components/<name>/component.toml`: the contract of the geometry script beside it, and the material of each body group it promises.
+`components/<name>/component.toml`: the contract of the geometry script beside it, and the material of each group it assigns one.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -139,7 +139,7 @@ A dataset that is a dispersion model with its parameters.
 | `inputs` | [Inputs](#inputs) | see table | what the script reads beside its own numbers |
 | `outputs` | [Outputs](#outputs) | see table | what the script writes beside the geometry: a mesh, only for a script that meshes too |
 | `groups` | table of text → integer | required | the groups the script promises, each with its dimension: the frame's for a body, one less for a face, 0 for a point |
-| `assign` | table of text → [Assignment](#assignment) | empty | the material that fills each body, keyed by its group. Refers by name to its keys: group:body |
+| `assign` | table of text → [Assignment](#assignment) | empty | the material that fills each group, keyed by the group. Refers by name to its keys: group |
 
 ## Frame
 
@@ -157,7 +157,7 @@ The axis a 2-D geometry is revolved about, for an axisymmetric physics.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `axis` | `x` \| `y` | required | the axis of revolution, in the drawing's plane; the drawing lies on one side of it: one of `x`, `y` |
+| `axis` | `x` \| `y` | required | the axis of revolution, in the drawing's plane: one of `x`, `y` |
 
 ## Inputs
 
@@ -186,7 +186,7 @@ A mesh the script writes too: its geometry order.
 
 ## Assignment
 
-The material of one body group, and the dataset of each property that holds several.
+The material of one group, and the dataset of each property that holds several.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -203,7 +203,7 @@ The material of one body group, and the dataset of each property that holds seve
 | `note` | text, optional | — | your note about it, shown on its card on the page |
 | `formulation` | text | required | which equations it states |
 | `meaning` | table of text → text | empty | what each dimension of a component means for it, keyed by the dimension |
-| `conditions` | table of text → [Condition](#condition) | empty | the condition on each outer boundary, and on each interface that has one, keyed by its group. Refers by name to its keys: group:outer_boundary or group:interface |
+| `conditions` | table of text → [Condition](#condition) | empty | the condition on each group that has one, keyed by its group. Refers by name to its keys: group |
 | `sources` | table of text → [Source](#source) | empty | each source, by name: its kind, its group and its parameters |
 
 ## Condition
@@ -233,9 +233,7 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 | `note` | text, optional | — | your note about it, shown on its card on the page |
 | `size` | [Measure](#measure) or integer or number or text | required | the largest element size anywhere: a length above 0. A length, `{value, unit}`, or a definition's name |
 | `order` | `1` \| `2` | required | the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2` |
-| `tolerance` | [Measure](#measure) or integer or number or text | required | how far a group's measure in the mesh may differ from the geometry's, relative: 0 or above. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
 | `growth` | [Measure](#measure) or integer or number or text, optional | — | how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes`. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
-| `quality` | [Measure](#measure) or integer or number or text, optional | — | the least element quality, as signed inverse condition number, at most 1; unset, only inverted elements are refused. A quantity, `{value, unit}` — a plain number where it has no unit — naming no definition |
 | `sizes` | table of text → [Measure](#measure) or integer or number or text | empty | a finer size on and near named groups, keyed by the group: each a length above 0. Refers by name to its keys: group. A length, `{value, unit}`, or a definition's name |
 
 ## ObservablesPart
@@ -286,7 +284,6 @@ What an observable's function takes of a case beside its solve's run — the one
 | `numerics` | [Numerics](#numerics) | required | how the equations are discretized and solved, whatever the engine |
 | `axes` | table of text → [Axis](#axis) | empty | what varies: each axis keyed by what it varies, such as `mesh:uniform:size`; axes cross unless in `together` |
 | `together` | table of text → [Together](#together) | empty | groups of axes that step together, by name: the n-th case takes each one's n-th value |
-| `crossing` | [Crossing](#crossing), optional | — | when axes of more than one class are crossed: every axis, and why the full product is needed |
 | `solve` | [Solve](#solve) | required | what the solve needs, whatever the engine: its job's resources |
 | `meshing` | [Meshing](#meshing) | required | the job that makes its geometries and meshes: its resources |
 | `observe` | [Observe](#observe), optional | — | the job that computes its observables: its resources |
@@ -330,11 +327,10 @@ The linear solver.
 
 ## Axis
 
-One axis: its class, its values and the one unit they are in.
+One axis: its values and the one unit they are in.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `class` | `numerical convergence` \| `geometry convergence` \| `physical sweep` | required | why it varies: one of `numerical convergence`, `geometry convergence`, `physical sweep` |
 | `values` | list of integer or number or text | required | its values, in order: numbers in its `unit`, or, for a material's dataset, dataset names |
 | `unit` | text, optional | — | the unit of its values, where what it varies has one. A unit |
 
@@ -344,17 +340,7 @@ A group of axes that step together: the n-th case takes each one's n-th value.
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `axes` | list of text | required | the axes that step together: two or more, of one class, with as many values each |
-| `reason` | text | required | why their values belong together, in a sentence |
-
-## Crossing
-
-Why axes of more than one class are crossed.
-
-| key | type | default | meaning |
-|---|---|---|---|
-| `axes` | list of text | required | every axis of the study |
-| `reason` | text | required | why the full product is needed, in a sentence |
+| `axes` | list of text | required | the axes that step together: two or more, with as many values each |
 
 ## Solve
 

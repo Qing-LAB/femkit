@@ -11,12 +11,13 @@ the run script, the run state machine, and how femkit uses a scheduler
 |---|---|
 | A **job** runs one command in one environment with stated resources, on one node; a **calculation folder** holds its request, its scripts and its runs. This contract runs any calculation folder and knows nothing of geometry, meshes or projects: a stage of a case's pipeline is one ([`workflow.md`](workflow.md)) | 1, 2 |
 | One writer makes a calculation folder; every file of a calculation folder, a launch folder and a run is declared once, with its writer and its readers | 1 |
-| A **batch** is one job running calculation folders that take nothing from each other, one after another; a **sequence** is one job launching batches or single folders in turn. Each keeps its request, header, walk, launch record and log in a launch folder, its members' runs where they always are | 1.2, 4.1, 4.2 |
+| A **batch** is one job that runs calculation folders that take nothing from each other, one after another. A **sequence** is one job that launches batches or single folders in turn. A study's case is a sequence of its stages, in their order ([`workflow.md`](workflow.md) § 5). **A job asks what its members ask together**: the largest counts and memory, the sum of their walls, and one queue. Each job keeps its request, header, walk, launch record and log in a launch folder; its members' runs stay where they always are. **Several jobs may be sent as one submission**, and that is their only relation (not built) | 1.2, 4.1, 4.2 |
 | `job prepare` reads the request, **the calculation's own copy of its target's machine record** — taken at the first prepare and never changed — and the scheduler kind, writes a self-contained run script for the request as stated, and shows how it fits the record | 3 |
 | The run script is a **closed list of blocks**, the person's earlier, cluster-proven run script's: it opens its log and its exit trap before anything can stop it, starts clean from the declared pass list ([`envs.md`](envs.md) § 4.4), enters the environment as the target's record says — its preamble and its activation, verbatim, of the environment by its name — verifies the environment it entered, runs the command on the environment's own `python`, and arranges no file. A **monitor** runs beside it | 4 |
 | **Two facts, two files**: `ended.json` says how the command ended; `checked.json`, the contract's verdict on what it left. A run finishes when both say so | 4, 5 |
 | A run is **one start**, and only `job launch` starts one. What the person brings is copied into a run; what a stage of the workflow made is **shared** — read where it was made, in that folder's newest run at launch, which must be finished, or the run `--from` names, or the run another share's run read, by its SHA-256, the run it was read in recorded | 1, 2, 5 |
 | A launch takes the members whose inputs finished and names those it leaves out; **every job ends with the next step**, its maker's, asked of the maker and never stored | 1.1, 1.2, 5 |
+| A **run of sets** is one run whose work is several engine runs, as in the earlier tool's run of points. Each set is a run folder of its own below the run, and is *done*, *failed*, *not done* or *not run*. The run is finished once every set is done, and it shows its count. Launching it again takes over the sets that are done (not built) | 5.6 |
 | A run's state is **observed** from its records by the earlier tool's order of evidence — its start before its launch record, the job's word **asked once, written once** by whichever reader asks first — into `pending`, `queued`, `running`, `finished`, `failed`, `unreadable`; a calculation folder's state, over its preparation, the job that holds it and its newest run, is declared too | 5 |
 | **Every launch leaves an address** on this machine, as a server leaves its pidfile: `job list` shows each job and its runs' states, `job cancel ID` stops one. A launch here goes to the background, or is **waited on** and exits by how its runs ended | 5, 5.4 |
 | **One job per launch**, by the person; femkit never submits in a loop, retries, or changes an ask | 6 |
@@ -160,10 +161,26 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   member's and part's request states the job's queue, wall and memory, and
   counts that fit inside the job's — `ranks × threads` no more than the job's
   cores, `gpus` no more than its — and `job prepare` refuses one that differs,
-  naming each value. Nothing is derived from the members: the earlier tool
-  sums its members' walls and takes the largest of their counts, which
-  femkit's launch folders, written by the workflow from the study's statement
-  of the job, need not.
+  naming each value.
+- **What a job asks is what its members and parts ask together.** This is
+  the earlier tool's rule for a sequence, and this is its one statement
+  ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 9):
+  - one queue, which every member names;
+  - the largest ranks, threads, GPUs and memory that any member asks;
+  - the sum of the members' walls, because they run one after another.
+
+  The job's fit names each member that asks less than the job holds; the
+  rest of the job's cores and GPUs are idle while that member runs.
+  Whoever writes a launch folder derives its resources this way, from what
+  each member needs, and not from the member's request, which states the
+  job's. For a study's jobs, the workflow derives them from the study's
+  tables that each stage asks ([`workflow.md`](workflow.md) § 5).
+- **Two queues make no job.** On a machine with a scheduler, members that
+  name two queues, or GPU members that ask two different counts, cannot
+  share one header. What writes the launch folder refuses them; for a
+  study's jobs, that is `study prep` ([`workflow.md`](workflow.md) § 7).
+  The earlier tool refuses such a sequence at prep in the same way. A
+  machine with no scheduler writes no header (not built, plan § 4, M4).
 - **A launch takes the members whose inputs finished.** A member whose
   shared input did not finish is left out — at a batch's own launch, and
   inside a sequence by the part's launch — and the launch names it and the
@@ -172,13 +189,32 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   parts after it take — a sequence written again for the parts an earlier
   job left; the walk goes on to the next part. The launch folder then offers
   its launch again, which continues it (below), once a member it left out
-  has its inputs finished, so one failed conversion never holds back the
-  other solves; a launch none of whose members' inputs finished is refused,
+  has its inputs finished, so one failed input never holds back the
+  members that have theirs; a launch none of whose members' inputs finished is refused,
   `shares-unfinished`, naming each input. A stage depends on its own inputs alone (the
   person, 2026-11-25), so a batch of independent members never fails as a
   whole: only a part's refused launch, or a stop signal, ends a sequence's
   job. A calculation folder launched outside a sequence after its run
   finished makes a new run (§ 5.3).
+- **Several jobs may be sent as one submission** (the person, 2026-12-02:
+  "several jobs can be combined for one submission but that's pretty much
+  their only relation"; [ADR 0032](../decisions/0032-one-job-per-case.md)
+  decision 7). This is the earlier tool's sequence of groups, named at one
+  prep.
+  - The submission is one job. It launches each of its launch folders in
+    turn, and each runs as it would run alone.
+  - Its header is written before any launch, never by the launch. It asks
+    what its jobs ask together, by the rule above.
+  - It keeps its header, walk, launch record and log in a launch folder of
+    its own, whose members are launch folders. This is the one place where
+    a launch folder is a member. A batch and a sequence refuse one
+    (`member-is-launch`, `part-is-sequence`, § 3).
+  - A job whose inputs have not finished is left out and named, and the
+    next job goes on.
+
+  It is not built yet. Neither is the command that writes it, nor its
+  folder's place and name; the jobs layer designs these from the earlier
+  tool's (plan § 4, J). Until then, a launch sends one job.
 - **Once every member or part finished**, the launch folder reads `done`
   (§ 5.5), and `job status`, `job list` and a launch waited on end with its
   maker's next steps (§ 1.1). No launch folder stores what follows it: a
@@ -189,8 +225,11 @@ maker's — carries the machine it runs on (`Action.on`, [`web.md`](web.md)
   whole: a job that ended — stopped at its wall, failed, cancelled — is
   continued by `job launch` of its launch folder again; its walk uses each
   member or part that finished and runs the rest anew, each a new run, and
-  the folder keeps each launch's record and log. Nothing is ever added to a
-  job once launched: a new case is a new prep's job. What wrote a launch
+  the folder keeps each launch's record and log. Its maker may write it
+  again: its request, its members and its header. Each launch's record and
+  log are kept. A study's prep does this when it writes a case's job from
+  the study as it stands ([`workflow.md`](workflow.md) § 5). Launching the
+  folder again then runs what has not finished. What wrote a launch
   folder is named by its maker's file `maker.json`, so `job status` offers it
   without knowing what wrote it (§ 1.1) — for a folder whose members changed
   (§ 5.5). An action naming an operation
@@ -226,6 +265,7 @@ one_process = true                               # § 1
 outputs = ["mesh.msh", "regions.json"]           # what its contract promises; made read-only once checked
 check = ["{python}", "check_mesh.py", "recipe.json", "regions.json"]   # the contract's check of them
 shares = [{ folder = "../../geometry/3f2a…", file = "geometry.xao" }] # made by another calculation folder
+sets = ["wavelength-500nm", "wavelength-600nm"]  # a run of sets, each set's input in sets/<name>/ (§ 5.6; not built)
 ```
 
 and a share may be placed by its fixed name, or read through another
@@ -244,9 +284,9 @@ a batch's or a sequence's request, in its launch folder, holds `members` or
 `sequence` — paths from its folder — and its job's resources (§ 1.2):
 
 ```toml
-name = "mesh-elmer-potential_distribution-001"
-sequence = ["../geometries-potential_distribution-001", "../meshes-elmer-potential_distribution-001",
-            "../conversions-elmer-potential_distribution-001"]
+name = "size-0.05m-elmer"                       # one case's job: its stages in order
+sequence = ["../../mesh/77b0…", "../../convert/9c1e…", "../../solve/4d5e…", "../../read/a1b2…",
+            "../../observe/c3d4…"]
 [resources]
 …
 ```
@@ -592,8 +632,12 @@ read it (§ 5).
   the walk's log — and 2 when refused; a member left out (§ 1.2) is no
   refusal.
 - **The walk stops on a refused part or a stop signal**, never on a part
-  whose runs failed: the person's rule for a study's independent cases (§
-  1.2), where the earlier tool's walk stops on any step that does not exit 0.
+  whose runs failed; the earlier tool's walk stops on any step that does
+  not exit 0. Here, a member whose input did not finish is left out and
+  named, and the walk goes on (§ 1.2). This holds for a part of a member
+  too. So a failed solve leaves out the read and observe stages after it,
+  each named, and one failed observe stage never holds back another
+  ([ADR 0032](../decisions/0032-one-job-per-case.md), departures).
   Its log holds every part's launch as it printed it.
 - **Each run a part sends records the job it rides**, from `--in-job`: run
   here, the walk's process, the ID's host this machine's and its process
@@ -908,6 +952,76 @@ run's, has its block word ([`web.md`](web.md) § 7.6), declared in
 *waiting*, and a launch folder's `unready`; `unprepared`, `stale`, `regrouped`, `in_launch`, `prepared` and `pending`, *needs update*;
 `launched` and `running`, *running*; `done` and `finished`, *up to date*; `failed`,
 *failed*; `unreadable`, *needs attention*.
+
+### 5.6 A run of sets — the earlier tool's run of points
+
+This is not built yet (plan § 4, checklist item 14b).
+
+A solve that runs its case's loop the `femkit` way
+([`models.md`](models.md) § 9.1) has a request that names **sets**:
+
+- `sets` lists each set's name, in order. A set is named by its values, as
+  a case's label names a case, for example `wavelength-650nm`.
+- Each set's input is in the calculation folder's `sets/<name>/`.
+
+Such a run is still **one run**: one launch, one job, one run folder and
+one state. Its work is one engine run for each set. Each **set** is a
+folder of its own below the run's folder, `<run>/<name>/`. It holds its
+input, its run script and its records, as any run does (§§ 4, 5.1). This
+is how the earlier tool's run of points holds its points.
+
+The launch writes the run's index, `sets.json`. It lists each set's name in
+order and, for a set taken over, the run it was computed in. It is declared
+in the catalogue (§ 1.1). The run's walk runs each set's script in turn, as
+a batch's walk runs its members (§ 4.1).
+
+The earlier tool's words are used, each in one sense:
+
+| word | what it is |
+|---|---|
+| **ran** | its command exited 0 (`ended.json`). A set **taken over** ran |
+| **done** | it ran and its check passed, so `outputs.json` lists its outputs. For a solve, the check reads the set's entry in the engine's status |
+| **failed** | its command did not exit 0, or it stopped before its end |
+| **not done** | it ran to its end and its check did not pass |
+| **not run** | the run ended and its walk never started it, so it has no `started.json`: *the run ended before it reached this set*. It is never *failed*, because it did not run |
+| **short of done** | failed, not done or not run |
+
+- **Sets take nothing from each other.** No set starts from another's
+  files. So the walk goes past a set that is short of done to the next one,
+  and no set waits on another. The earlier tool's rounds, chains and
+  planned points have no use here; every set is one phase.
+- **The run's state** is read by the same rule as every run's
+  (`femkit/data/states/run.toml`). The walk writes the run's own
+  `ended.json` and `checked.json` from its sets.
+  - The run exits 0, and its check passes, once every set is done.
+  - Otherwise its check names the first set that is short of done, in
+    order, by its word and the reason, for example *wavelength-650nm:
+    failed -- exit 1*. Where more than one set is short of done, it adds
+    *k of N sets short of done*.
+- **The count** is shown wherever the run is shown: `job status`,
+  `study flow` and `case show`. For example: *7 of 12 sets done, 1 failed,
+  2 not run, 1 not done*. Each word is said only where there are sets with
+  it.
+- **The wall** is the job's, and every set is told it (§ 4, block 10). The
+  request states what every set needs together
+  ([`workflow.md`](workflow.md) § 5); this is the earlier tool's `each`.
+- **Launching again** a run that is not finished, because it stopped at
+  its wall or a set is short of done, opens a new run.
+  - The new run **takes over** each set that is done in the newest run. It
+    copies the set whole, and the set's record names the run that computed
+    it, one hop back.
+  - The walk then runs the rest.
+  - With `--cold`, every set runs anew.
+
+  A finished run that is launched again runs every set, as `job launch`
+  runs a folder again when asked (§ 5.3).
+- **What takes from a run of sets** takes from a finished run, with every
+  set done, as from any run (§ 5).
+
+A solve whose engine loops by itself (`engine`) is one engine run, never a
+run of sets. Its status record's entry for each set is said in the same
+words, and launching it again runs every set. This is not built yet; it
+comes with NGSolve's plan (plan § 4, T).
 
 ## 6. Rules
 

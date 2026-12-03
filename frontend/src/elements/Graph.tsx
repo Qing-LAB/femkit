@@ -12,7 +12,7 @@ import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
 import type { Graph as GraphPart, GraphNode, GraphPort, Wire } from "../generated/schemas";
 import {
-  carried, iconOf, kindOf, kindOfType, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
+  carried, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
 } from "../kernel/declared";
 import { useCommand } from "../kernel/keys";
 import { measure } from "../kernel/tokens";
@@ -47,7 +47,7 @@ import "./Graph.css";
 // wire carries — is no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind
 // line — a recipe's mesher — as a solve stage's engine is, where its node gives one. A card folds to
 // its title, its wires reaching it there. Each wire is a smooth curve from
-// slot to slot, coloured by what it carries, dashed where not checked yet; an input's triangle its direction.
+// slot to slot, coloured by what it carries; an input's triangle its direction.
 // Where a card first stands is ELK's proposal (`elkjs`): the graph's columns in its sections' order,
 // places alone. The person drags any card anywhere and the wires follow; a refresh, or coming back to
 // the diagram while the page is open, keeps where it stands, ELK proposing only for cards the graph
@@ -568,10 +568,10 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     ...texts(l.wire, page.says.and), source: label(l.wire.source), target: label(s.cardOf(l.wire.target) ?? l.wire.target),
   });
 
-  // A port whose names are no node of the graph: none of its types — each by its kind, before any place —
-  // is a kind of node the declaration knows, nor anything a wire carries; no wire ever reaches it.
+  // A port whose names are no node of the graph: none of its types is a kind of node the declaration knows,
+  // nor anything a wire carries; no wire ever reaches it.
   const nodeless = (p: GraphPort) => p.accepts.length > 0 && p.accepts.every((type) =>
-    !Object.values(page.kinds).some((kinds) => kindOfType(type) in kinds) && carried(page, type) === undefined);
+    !Object.values(page.kinds).some((kinds) => type in kinds) && carried(page, type) === undefined);
 
   const card = (n: GraphNode, id = n.address): Node<CardData> => {
     const mine = used.get(n.address) ?? new Map<string, string | undefined>();
@@ -756,7 +756,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       return {
         id: l.key, source: l.a, target: l.b, sourceHandle: l.sourceHandle, targetHandle: l.targetHandle,
         type: "wire", focusable: false, ariaLabel: say(l), data: { carries: l.carries },
-        className: ["graph__wire", !l.wire.checked && "graph__wire--waiting", t && `graph__wire--${t}`].filter(Boolean).join(" "),
+        className: ["graph__wire", t && `graph__wire--${t}`].filter(Boolean).join(" "),
       };
     });
   }, [joined, lit]);
@@ -779,7 +779,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
 
   // The legend, in the declaration's words: each group the cards are told apart by — a part's section,
   // its shape, colour and own icon; a stage's kind, its section's look and its kind's icon — what the
-  // wires carry, each by its colour, and what a dashed wire means.
+  // wires carry, each by its colour.
   const groups = new Map<string, { look: Look; says: string }>();
   for (const c of s.cards) {
     const key = c.family === "stage" ? `${c.family} ${c.kind}` : `${c.section}`;
@@ -850,9 +850,6 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
                     <span className="graph__legend-line" data-wire={k.carries} />{k.says}
                   </span>
                 ))}
-                <span className="graph__legend-entry">
-                  <span className="graph__legend-line graph__legend-line--waiting" />{page.says["wire-unchecked"]}
-                </span>
               </span>
             )}
           </div>

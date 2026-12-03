@@ -32,7 +32,7 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
     nodes = {n.address: n for n in result.graph.nodes}
     kinds = layout.read(kit.ctx().definitions).kinds
     assert {a: (n.family, n.kind, n.rank, n.state) for a, n in nodes.items() if n.part is None} == {
-        a: ("part", a.split(":")[0], kinds[a.split(":")[0]].rank, "unchecked" if a.startswith("study:") else "complete")
+        a: ("part", a.split(":")[0], kinds[a.split(":")[0]].rank, "complete")
         for a in ("project", "material:vacuum", "component:square", "physics:electrostatics", "mesh:uniform",
                   "observables:midpoint_potential", "study:potential_distribution")}
     left = nodes["physics:electrostatics:conditions.left"]
@@ -53,10 +53,9 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
                       "observables:midpoint_potential:studies"),
                      ("project:definitions.bias", None, "physics:electrostatics:conditions.right", None, "definition",
                       "physics:electrostatics:conditions.right.value")}
-    assert all(w.checked for w in result.graph.wires)
     assert len([w for w in result.graph.wires if w.source == "project:definitions.bias" and w.target_port is None]) == 1
     ports = {p.name: (p.side, p.accepts, p.names) for p in nodes["physics:electrostatics"].ports}
-    assert ports["conditions"] == ("in", ["group:outer_boundary", "group:interface"], ["left", "right", "sides"])
+    assert ports["conditions"] == ("in", ["group"], ["left", "right", "sides"])
     assert {p: p.read_bytes() for p in laplace.rglob("*") if p.is_file()} == before
 
 
@@ -202,8 +201,8 @@ def test_each_axis_is_wired_to_what_it_varies_and_a_group_to_each_axis_it_steps(
     (models.md § 11.2: "its axes, each wired to what it varies ... and its groups that step
     together"; web.md § 7.6: from what is named to what names it)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", '# [together]\n',
-                '[axes."project:definitions.bias"]\nclass = "numerical convergence"\nvalues = [1, 2, 3]\nunit = "V"\n\n'
-                '[together.paired]\naxes = ["mesh:uniform:size", "project:definitions.bias"]\nreason = "as measured"\n')
+                '[axes."project:definitions.bias"]\nvalues = [1, 2, 3]\nunit = "V"\n\n'
+                '[together.paired]\naxes = ["mesh:uniform:size", "project:definitions.bias"]\n')
     wires = {(w.source, w.target, w.type) for w in kit.run("project.graph", project="laplace_square").graph.wires}
     size = 'study:potential_distribution:axes."mesh:uniform:size"'
     bias = 'study:potential_distribution:axes."project:definitions.bias"'
@@ -337,16 +336,14 @@ def test_a_parts_note_and_a_definitions_note_reach_their_nodes_as_written_and_ch
 
 def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_unwired_without_a_study(slab):
     """Fails if a component's node lacks an `out` port for each group its contract promises — typed
-    by the places the group may be — or a field naming a group is not an `in` port; or, with no
+    `group`, whatever its dimension — or a field naming a group is not an `in` port; or, with no
     study in view, a wire reaches a group's port a physics or a recipe names, which only a study's
     pairing joins (web.md § 7.6: "A component's groups are its `out` ports; a condition, a source, a
     recipe's size, a group an observable takes … are `in` ports … without a study, drawn unwired")."""
     graph = kit.run("project.graph", project="slab").graph
     nodes = {n.address: n for n in graph.nodes}
     out = {p.name: (p.side, p.accepts) for p in nodes["component:slab"].ports if p.side == "out"}
-    assert out["low"] == ("out", ["group:body"])
-    assert set(out["middle"][1]) == {"group:outer_boundary", "group:interface", "group:embedded"}
-    assert set(out) == {"low", "high", "middle", "left", "right", "sides"}
+    assert out == {g: ("out", ["group"]) for g in ("low", "high", "middle", "left", "right", "sides")}
     group = {p.name: p.side for p in nodes["observables:layer_energies:observables.energy_low"].ports}
     assert group["takes.groups"] == "in"
     assert not [w for w in graph.wires if w.source == "component:slab" and w.source_port is not None
@@ -377,46 +374,34 @@ def test_a_study_names_no_engine_so_its_node_has_no_engine_port(laplace):
     assert any("physics:electrostatics:conditions.left" in line and "condition: potential" in line for line in lines)
 
 
-def test_with_a_study_each_group_its_pairing_names_is_wired_and_one_its_geometry_must_tell_not_checked(slab):
+def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     """Fails if, with a study in view, a group its paired physics or recipe names, or an observables
     part reading it takes, is not wired from the component's port of that group to the port that
-    names it, at the value that names it — or such a wire is `checked` where whether the group is the place the statement
-    stands on waits on the built geometry, or not `checked` where it does not (web.md § 7.6:
-    "wired to the group through the study's pairing (`project graph --study S`)"; "`checked` false
-    for a wire through a group whose kind waits on the built geometry"; models.md §§ 5.1, 11.2)."""
-    kit.rewrite(slab / "mesh" / "uniform.toml", "tolerance = 1e-9\n",
-                'tolerance = 1e-9\n\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
+    names it, at the value that names it (web.md § 7.6: "wired to the group through the study's
+    pairing (`project graph --study S`)"; models.md §§ 5.1, 11.2)."""
+    kit.rewrite(slab / "mesh" / "uniform.toml", "# growth = 0.5\n",
+                'growth = 0.5\n\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
-    wired = {(w.source_port, w.target, w.target_port, w.address): w.checked for w in graph.wires
+    wired = {(w.source_port, w.target, w.target_port, w.address) for w in graph.wires
              if w.source == "component:slab" and w.source_port is not None}
     assert wired == {
-        ("left", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.left"): False,
-        ("right", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.right"): False,
-        ("sides", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.sides"): False,
-        ("middle", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.middle"): False,
-        ("middle", "mesh:uniform", "sizes", "mesh:uniform:sizes.middle"): True,
+        ("left", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.left"),
+        ("right", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.right"),
+        ("sides", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.sides"),
+        ("middle", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.middle"),
+        ("middle", "mesh:uniform", "sizes", "mesh:uniform:sizes.middle"),
         ("low", "observables:layer_energies:observables.energy_low", "takes.groups",
-         "observables:layer_energies:observables.energy_low.takes.groups"): True,
+         "observables:layer_energies:observables.energy_low.takes.groups"),
         ("high", "observables:layer_energies:observables.energy_high", "takes.groups",
-         "observables:layer_energies:observables.energy_high.takes.groups"): True}
+         "observables:layer_energies:observables.energy_high.takes.groups")}
 
 
-def test_the_command_line_says_each_wire_not_checked_yet_and_mermaid_dashes_it(slab):
-    """Fails if the command line's table of a graph's wires does not say, in words, which wires are
-    not checked yet — a column shown only where some wire is not — or the Mermaid text draws such a
-    wire as it draws a checked one (web.md § 7.5: "On the command line a graph is written as its
-    tables"; § 7.6: `checked`; models.md § 11.2: a wire not checked yet "is shown as not checked yet,
-    never hidden")."""
+def test_mermaid_draws_each_wire_as_one_arrow(slab):
+    """Fails if the Mermaid text of a graph does not draw each wire as one plain arrow, from what is
+    named to what names it (models.md § 11.1; web.md § 7.6: every wire runs one way)."""
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
-    wires = text.drawn(graph)[1]
-    assert [row.get("checked", "") for row in wires.rows] == ["" if w.checked else "not checked yet"
-                                                              for w in graph.wires]
-    assert not all(w.checked for w in graph.wires) and "checked" in [c.label for c in wires.columns]
-    alone = kit.run("project.graph", project="slab").graph
-    assert all(w.checked for w in alone.wires) and "checked" not in [c.key for c in text.drawn(alone)[1].columns]
     lines = text.mermaid(graph).splitlines()
-    assert sum("-.->" in line for line in lines) == sum(not w.checked for w in graph.wires)
-    assert sum("-->" in line for line in lines) == sum(w.checked for w in graph.wires)
+    assert sum("-->" in line for line in lines) == len(graph.wires) and not any("-.->" in line for line in lines)
 
 
 def test_the_command_lines_wire_table_names_the_ports_a_wire_joins(slab):
@@ -544,8 +529,8 @@ def test_a_quantity_key_carries_its_dimension_and_the_unit_tables_symbols_for_it
     size = held["size"]
     assert size.json_schema["dimension"] == {"length": 1} and {"m", "mm", "nm", "um"} <= set(size.json_schema["units"])
     assert size.json_schema["quantity"] == "length" and size.required
-    assert held["order"].json_schema["enum"] == [1, 2] and held["tolerance"].help.manual is None
-    assert "sizes" in held and "units" not in held["tolerance"].json_schema
+    assert held["order"].json_schema["enum"] == [1, 2] and held["growth"].help.manual is None
+    assert "sizes" in held and "units" not in held["growth"].json_schema
 
 
 def test_each_file_a_node_opens_as_carries_the_action_that_saves_it_exactly_as_typed(laplace):

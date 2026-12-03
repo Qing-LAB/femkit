@@ -950,7 +950,7 @@
     },
     "CaseMaterial": {
       "additionalProperties": false,
-      "description": "One property of one body's material in a case, where its material is found now, and how\nits data differs from what the material holds now (materials.md \u00a7\u00a7 4, 6).",
+      "description": "One property of one assigned group's material in a case, where its material is found now,\nand how its data differs from what the material holds now (materials.md \u00a7\u00a7 4, 6).",
       "properties": {
         "changed": {
           "description": "for a case no longer made, how its data differs from the material's now",
@@ -977,7 +977,7 @@
           "description": "where the material is now: its name, `GLOBAL/<name>` for your global library's; none if it is gone"
         },
         "group": {
-          "description": "the body it fills",
+          "description": "the group it fills",
           "type": "string"
         },
         "material": {
@@ -1027,7 +1027,7 @@
           "type": "boolean"
         },
         "materials": {
-          "description": "each body's material, with each property's dataset and source, and where the material is now",
+          "description": "each assigned group's material, with each property's dataset and source, and where the material is now",
           "doc": "materials.md \u00a7 6",
           "items": {
             "$ref": "#/$defs/CaseMaterial"
@@ -3208,7 +3208,7 @@
       "description": "A field or an artifact a node takes or gives, typed by its declaration: a `ref` annotation\n(core.md \u00a7 2), or an artifact type (workflow.md \u00a7 2.2).",
       "properties": {
         "accepts": {
-          "description": "the types it takes or gives: `physics`, `group:outer_boundary`, `geometry/xao`",
+          "description": "the types it takes or gives: `physics`, `group`, `geometry/xao`",
           "items": {
             "type": "string"
           },
@@ -5398,7 +5398,6 @@
               "line",
               "none",
               "edited",
-              "wire-unchecked",
               "copies",
               "between",
               "either",
@@ -5504,7 +5503,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Carried"
           },
-          "description": "what a wire carries \u2014 a part kind or an object type as the project layout names it, or an artifact type \u2014 with the colour the wire and the slots it plugs into are drawn in, and what the legend calls it: a wire takes the colour of the key its type is, or of the one it is a place of \u2014 every place of a group, `group:<place>`, takes `group`'s",
+          "description": "what a wire carries \u2014 a part kind or an object type as the project layout names it, or an artifact type \u2014 with the colour the wire and the slots it plugs into are drawn in, and what the legend calls it: a wire takes the colour of the key its type is",
           "doc": "web.md \u00a7 7.6",
           "type": "object"
         },
@@ -8767,12 +8766,6 @@
           "default": null,
           "description": "for a reference, the address of the value that names; none for a file flowing"
         },
-        "checked": {
-          "default": true,
-          "description": "false for a wire through a group not checked until the geometry is built",
-          "doc": "models.md \u00a7 11.2",
-          "type": "boolean"
-        },
         "key": {
           "anyOf": [
             {
@@ -8830,8 +8823,7 @@
         "target_port",
         "type",
         "address",
-        "key",
-        "checked"
+        "key"
       ],
       "title": "Wire",
       "type": "object"

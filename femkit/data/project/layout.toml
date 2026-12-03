@@ -216,12 +216,6 @@ named = false
 part = "study"
 table = "axes"
 named = true
-typed = "class"
-
-[objects.crossing]
-part = "study"
-table = "crossing"
-named = false
 
 [objects.together]
 part = "study"

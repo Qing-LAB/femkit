@@ -70,7 +70,20 @@ command that names who solves requires its engine — `result compare` two
 person's (2026-11-29), amends
 [ADR 0014](0014-materials.md) decision 1 and its first consequence: the
 property list names a property in femkit and in each source, and an
-engine's name for it is a row of that engine's translation table
+engine's name for it is a row of that engine's translation table.
+Decisions 2, 5 and 6 are amended by
+[ADR 0032](0032-one-job-per-case.md) (2026-12-02, the person's). A study's
+stages no longer ride in three jobs by kind. A job holds one case's stages
+after its geometry, with its loop inside its solve. The study's geometries
+are made once, by a job of their own. This also amends, for a case, this
+ADR's alternative "one job for every stage of a study". Decision 12 is
+amended by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02, the
+person's). Only a line that the engine cannot take holds a solve back, with
+T; until then it refuses `study prep` ([`models.md`](../contracts/models.md)
+§ 7). An `approximated` or `unproven` line is said, and the solve is written. ADR
+0033 also withdraws, from decision 1, the worst element and how closely
+each group's measure is kept, since femkit measures nothing of a mesh, and,
+from decision 7, the geometry writing each group's place into `groups.json`
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),

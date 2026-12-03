@@ -33,7 +33,8 @@ the shared geometry, Gmsh's meshing and ElmerGrid's conversion, the solve,
 its input rendered from femkit's conventions through Elmer's declared
 translation table, each value's origin above its line, and checked, the
 read into a standard form and the person's observe stage — run as the
-study's three jobs, each ending with the next; the Laplace demo's centre
+study's three jobs, each ending with the next — one job per case, a sweep
+that keeps the mesh a loop in its solve, to come (checklist item 14b); the Laplace demo's centre
 potential matches its exact 0.5 V at every mesh (T's slice 1,
 [ADR 0027](../decisions/0027-the-translation.md)). F — one home for femkit's files, the demos, managing projects, the
 person's theme, the developer tools — landed 2026-11-30 (ADRs 0028–0031), with
@@ -55,8 +56,8 @@ prepared case's `prepared_for` and input hashes; the monitor reading an
 engine's progress; a value varying in space, a formula or data; the match
 against an engine's abilities and its proof (T); the jobs layer's parked fixes (J); jobs sent to a scheduler (M4); a case
 taking a material's data at a wavelength, and analyses (M9); studies feeding
-studies (after M9); the page's palette of the templates' parts, its job boxes
-and the elements left (§ 4, G); the person's figures and a quick look at a
+studies (after M9); the page's palette of the templates' parts and the
+elements left (§ 4, G); the person's figures and a quick look at a
 case's fields in the page (§ 4, V); sign-in and TLS.
 
 ## 2. The person's workflow
@@ -70,16 +71,16 @@ chain behind it is [`../contracts/models.md`](../contracts/models.md) § 1.
 | 2 | `config set paths.projects /data/projects` | sets the projects root | built, and `config init` asks for it |
 | 3 | `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | copies it whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built |
-| 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first finding is the next step; what needs the built geometry is "not checked yet" | built, the same in the page with its text editor; the templates to copy there, G |
-| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per axis point, its stages, each job's fit — and writes nothing if any of it is refused; refused while errors stand | built |
-| 7 | `job launch` on what prep wrote; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages, the study's own, and the job that makes them — with `--engine`, the engine's own plan for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it; `project check` then reads each group's place from the built geometry | built on a workstation, Elmer's meshing plan with it (T's slice 1); its review's fixes J; NGSolve's plan and `project check` reading the built geometry, T; the page's workflow view, G |
-| 8 | `study match STUDY --engine E` | each element exact, approximated or unsupported, proven or not, in the engine chosen; the person answers open lines under its name in the study's `[solve]`; an open line holds back that case's solve alone | T |
-| 9 | on a fresh machine, where every line is `unproven`: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
-| 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the solve job, then of the observe job, each offered by its stages' states once the job before it finished — every job ending with that next step, a launch taking the members whose inputs finished | with the meshing job, each case's solve stage in that engine — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, with the solve and observe jobs | built for Elmer (T's slice 1); NGSolve's, T; the jobs layer under them, J |
+| 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first finding is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
+| 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while errors stand | built, but the loop (checklist item 14b) |
+| 7 | `job launch` on what prep wrote; `job list`, `job status`, `job cancel`; `study flow` | each case's geometry and mesh stages — the geometry in the study's own job, each mesh in its case's (checklist item 14b) — with `--engine`, the engine's own plan for the mesh — its meshing and any conversion, each in its environment — its report giving each group's regions as the engine names them; runs the geometry script in the `gmsh` environment and checks the promised groups; meshes in each mesher's environment — or passes the script's own mesh through — and checks each group; keeps every result to be looked at, with the line that opens it | built on a workstation, Elmer's meshing plan with it (T's slice 1); its review's fixes J; NGSolve's plan, T; the page's workflow view, G |
+| 8 | `study match STUDY --engine E` | says for each element whether the chosen engine's translation of it is exact, approximated or unsupported, and whether the engine is proven on this machine. An unsupported line holds back only the solves it concerns; every other line is said in the solve's preview | T |
+| 9 | when the person wants an engine proven on this machine: `formulation verify --engine E`, the benchmark jobs launched, then `formulation record --engine E` | preps the studies of the demos the benchmark set names (`demos/<name>`, the one place the examples stand; a demo out of date or changed replaced first through its plan, on the person's yes) in that engine, every stage at once, on this machine; each job ends with the next, the last with `formulation record`, which records each ability whose easy exact benchmarks the engine reproduced within their accuracy tolerance | T (electrostatics), M9 (Maxwell) |
+| 10 | nothing more to prep: line 6's `study prep --engine E` wrote every stage; `job launch` of the geometry job, then of each case's job — or several as one submission (J) — each offered by its stages' states once what it reads has finished, every job ending with that next step ([ADR 0032](../decisions/0032-one-job-per-case.md); checklist item 14b) | with each case's meshing, each case's solve stage in that engine, running its loop — its input the form its engine's input writer returns, naming each group, rendered by femkit with its provenance, shown in the preview and checked against femkit's own list before anything is written, its `stage.json` and `job.toml` — and an observe stage for each case and each observables part that reads the study, each in its case's job | built for Elmer (T's slice 1), in three jobs by kind; one job per case, checklist item 14b; NGSolve's, T; the jobs layer under them, J |
 | 11 | `job launch\|status\|cancel` through SLURM | submits, watches, cancels what prep wrote | M4; built on a workstation (line 7) |
-| 12 | `job launch` of each study's solve job, then of its observe job (line 10); `result show --study S --engine E`, `result compare --study S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | `result show`, `case show` built (T's slice 1); `result compare`, T's slice 2; the jobs layer, J |
+| 12 | `job launch` of each case's job (line 10); `result show --study S --engine E`, `result compare --study S --engine A --engine B`; `case show` | each case's observables, computed by the person's functions from its solution, in femkit's `postprocess` environment, after its solve, launched by the person; adding one runs its observe stage again, never the solve; each observable shown as a number, a complex number or an array; a comparison — the two engines' consistency; which run each stage read and what it was prepared with, in words | `result show`, `case show` built (T's slice 1); `result compare`, T's slice 2; the jobs layer, J |
 | 13 | looks at a case's fields: their own figures, drawn by `observe.py`; a quick look in the page | the figures kept as declared outputs and shown with the case; the field as a surface the engine's parser's read makes, drawn by vtk.js — coloured, turned, cut by a plane; ParaView for the rest | V |
-| 14 | analyses | the cross-engine check — an analysis of two engines' solves of one study's cases — spectra; fields to ParaView; a convergence study the person's own, mesh sizes on a study's axis computed in their script | M9 |
+| 14 | analyses | the cross-engine check — an analysis of two engines' solves of one study's cases — a spectrum's resonance and linewidth, the spectrum an observable over a case's loop; fields to ParaView; a convergence study the person's own, mesh sizes on a study's axis computed in their script | M9 |
 | 15 | the bowtie | the mesh, padding and layer ladder converged and cross-checked; then wavelength, gap, water or air; then tunneling | after M9 |
 | 16 | studies feeding studies | physics in different engines: a study taking another study's result, case by case, and studies feeding each other until they settle | after M9 |
 
@@ -150,6 +151,7 @@ flowchart LR
     J --> M8["M8 · customizations,<br/>when a line needs one"]
     J --> M9["M9 · Maxwell<br/>and analysis"]
     M4 -.->|"cluster scale"| M9
+    T --> H["H · hints: the scientific<br/>checks as suggestions"]
     M9 --> B["the bowtie"]
     B --> R7["M7's remainder:<br/>sign-in, TLS"]
 ```
@@ -197,6 +199,104 @@ layout, `conventions.md` § 2; group wires rose)
 **R1, the first systematic review** (§ 3): its answers built; the questions
 their step review left are in § 5; slice 2 starts once the person agrees. M.
 
+**A finding is a fact** ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md),
+the person, 2026-12-02: "you are fucking setting up the fucking room")
+
+Built (14a): the places, femkit's own measuring of a mesh, the loss sign,
+the axis classes, `[crossing]` and the solve held back on an `approximated`
+or `unproven` line removed, with their code, tests and texts; the
+translation decides body or boundary from a group's dimension. What its
+three reviews left is in slices 2 and 5 ("From 14a's review") and § 7. M.
+
+**One job per case, a sweep that keeps the mesh a loop in its solve**
+([ADR 0032](../decisions/0032-one-job-per-case.md), the person, 2026-12-02)
+
+14b. [ ] Build one job per case, with each case's loop.
+    - *Cases and loops*:
+      - An axis may name a `function` that returns its values. Prep and
+        `project check` run it.
+      - Prep forms the cases from the axes whose values change what the
+        geometry or the mesh is handed. Every other axis goes into each
+        case's loop. `case.json` holds the case's `point` and its `loop`.
+      - Each stage kind's documents are built from what it is handed. The
+        solve's identity and its input writer hold every set of its loop,
+        and never the case's ID. The read's and the observe stage's
+        provenance name the case's point (`identity._provenance`).
+      - The engine plan declares `[plan.solve] loop`. Elmer's is `femkit`,
+        with one input for each set.
+      - The solve's run is a run of sets, copied from the earlier tool's
+        run of points (`jobs.md` § 5.6). `job.toml` names the `sets`. Each
+        set is named by its values, and its input is in `sets/<name>/`.
+        The walk over the sets writes the run's own `ended.json` and
+        `checked.json`. The run shows its count. A launch again takes over
+        the sets that are done, and `--cold` runs every set.
+      - Each observable's function is called at each set, and the
+        observable is kept over the loop's dimensions.
+      - The pass-through takes the promised groups' dimensions from the
+        recipe document it is handed, and no longer shares `groups.json`
+        for them (14a's review).
+      - The preview shows its differences by set.
+      - The kept values' dimension `point` is renamed `entry`.
+    - *The jobs*:
+      - Each stage kind names its `resources` table in `stages.toml`. Its
+        `job` and `batch`, and the `[jobs]` table, are withdrawn.
+      - Prep writes one launch folder for each case in the engine, named by
+        the case's label and the engine, and one named `geometry` for the
+        study's geometries. Each is a sequence of its stages. A batch
+        inside it is named by its job's name and its kind.
+      - Every prep writes each job again whole, except a job that is queued
+        or running. It keeps the job's launch records and logs. Each job's
+        maker is the prep that last wrote it.
+      - A job's resources follow the rule of `jobs.md` § 1.2. Prep checks
+        `queue-differs` (M4).
+      - The walk leaves out a member whose input failed (`jobs.md` § 4.2).
+      - Prep's outcome and its next steps are given for each job.
+      - The `resource-unstated` check at prep is withdrawn.
+    - *The page*:
+      - The case boxes and the geometry box are the study's jobs. Each
+        shows the word for its state, and its launch.
+      - The `job` context chooses a box. Its `first` is declared in
+        `page.toml`. The page draws the chosen box's members from the graph
+        it holds. `BoxKind`'s `job` is withdrawn (`core/view.py`).
+      - One drawing shows one job. The loop and its count show on the
+        solve's card. A stage of another job that the job reads is drawn
+        once, at the input it feeds.
+      - The Cases panel moves from Project to Runs.
+    - *The person's text*:
+      - `study prep`'s help (`operations.py`), the study schema's
+        descriptions (`models/study.py`), and both templates' head lines
+        and resource comments
+        (`femkit/data/templates/*/studies/potential_distribution.toml`).
+      - The manual. In its README's Words table, *case*, *job*, *batch*
+        and *prep* change, and *loop*, *set* and *geometry job* are added.
+        Its lines on jobs change. Chapter 1's run and its job boxes change.
+        Chapter 3's axes and loop, "the meshing job", and its resources
+        bullets change. Chapter 4's line on the meshing job and its Runs
+        chooser change. Chapter 5 changes. Chapter 6's study becomes one
+        with only loop axes. Chapter 7's case IDs are made to match `case list`,
+        and the docs README's chapter 7 line with them.
+      - `schema docs` is run again.
+      - The code's notes that still describe three jobs change:
+        `workflow/__init__.py`, `identity.py`, `operations.py`,
+        `models/observables.py` and `engines/elmer/convert.py`.
+    - *Tests*:
+      - The Laplace demo's three sizes run as one geometry job and three
+        case jobs. Each is launched and finishes, with the centre potential
+        0.5 V at each.
+      - A study with no axis that makes cases has one case job.
+      - A loop over a definition that the physics names runs inside one
+        solve on one mesh, and its observable has the loop's dimension.
+      - A set that fails makes the run failed and is named. Launching
+        again takes over the sets that are done.
+      - An axis's values come from its `function`.
+      - An observable added after a case's job ran makes prep write the job
+        again. Launching it again runs only the new stage.
+      - The geometry job's end offers each case's launch.
+      - A second engine's prep finds the geometry made.
+      - The Runs chooser is checked in Chrome end to end.
+
+    Before slice 2, which builds on these jobs. L.
+
 **The translation, the rest (T)**
 
 15. [ ] Slice 2: NGSolve, `result compare`, the reporting module. After
@@ -204,7 +304,9 @@ their step review left are in § 5; slice 2 starts once the person agrees. M.
 16. [ ] Slice 3: the layered capacitor in both engines. After 15. M.
 17. [ ] Slice 4: a field as a formula and as data, `charged_square`. After
     16. L.
-18. [ ] Slice 5: matching, decisions, the proof. After 17. M.
+18. [ ] Slice 5: the match and the proof. After 17. M.
+18b. [ ] H: the scientific checks as hints. They run after prep, in a
+    module of their own (the person, 2026-12-02). After 16. M.
 
 **R2, the second systematic review** (§ 3): after 18, before J. M.
 
@@ -214,8 +316,8 @@ their step review left are in § 5; slice 2 starts once the person agrees. M.
     T's folders; § 5's two questions answered at its start. After R2. L.
 20. [ ] V: the person's figures on the page, and a quick look in the page
     (a VTK server or vtk.js, measured then). After T and 21. L.
-21. [ ] G's remainder: the keyboard, the templates' palette, the match
-    overlay, the narrow screen, the page's chapter. M.
+21. [ ] G's remainder: the keyboard, the templates' palette, the narrow
+    screen, the page's chapter. M.
 **R3, the third systematic review** (§ 3): after 19 and 20, before M4. M.
 
 22. [ ] M4 SLURM; M8 customizations; M9 Maxwell and analysis; then **R4,
@@ -240,17 +342,18 @@ rendered before anything is written, and every group name it uses held to
 the mesh's names before the engine starts (`models.md` § 9.1); each output
 translator a part reading the study needs; and observe, the person's
 `observe.py`. Each folder holds everything it runs and is checked against
-its contract; each runs as one of its study's three jobs — its meshing
-(geometries and the engine's meshes), its solves in one engine, its observing
-in one engine — through `job launch` of the launch folder prep names, the
+its contract; each runs in one of its study's jobs — each case's, holding
+that case's stages after its geometry in one engine, its loop inside its
+solve, or the study's own, holding its geometries
+([ADR 0032](../decisions/0032-one-job-per-case.md)) — through `job launch`
+of the launch folder prep names, the
 first time never a folder alone, every run started by `job launch`, the
 launch-door gate kept. Stages do not chain: each run takes what it builds
 on at its launch, from the newest run of each stage it takes from, which
 must be finished, or the run `--from` names, or the run another of its
 inputs' run read, and records which; each job's launch is offered by its
-stages' states once the job before it finished, every job ending with that
-next step, and the person makes it, the launch taking the members whose
-inputs finished. `bash run.sh --dry-run` inside a folder prints what it
+stages' states once what it reads has finished, every job ending with that
+next step, and the person makes it. `bash run.sh --dry-run` inside a folder prints what it
 would run, once its environment is entered, writing nothing
 ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md),
 [ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md),
@@ -266,21 +369,20 @@ shown and proven on this machine; femkit fits no convergence rate
 ([ADR 0027](../decisions/0027-the-translation.md) decision 17).
 
 **What the person does** (§ 2, lines 8–10 and 12; a sketch, its words settled
-in the contracts). On a fresh machine every match line is `unproven`, so the
-walk starts by proving the engine there:
+in the contracts). On a fresh machine every match line is `unproven`; the
+person may prove the engine there first, and nothing waits on it:
 
 ```console
 $ femkit formulation verify electrostatics --engine elmer    # the demos the benchmark set names, every stage of each, their jobs
-$ femkit job launch ~/femkit-projects/demos/layered_capacitor/runs/potential_distribution/launch/mesh-elmer-potential_distribution-001
-                                                 # it ends with the next step: the solve job's launch, once its meshes ran
-$ femkit job launch …/layered_capacitor/runs/potential_distribution/launch/solves-elmer-potential_distribution-001        # ends with the observe job's launch
-$ femkit job launch …/layered_capacitor/runs/potential_distribution/launch/observe-elmer-potential_distribution-001       # once every benchmark's ended: `formulation record`
+$ femkit job launch ~/femkit-projects/demos/layered_capacitor/runs/potential_distribution/launch/geometry
+                                                 # the study's geometry; it ends with its case's job's launch
+$ femkit job launch …/layered_capacitor/runs/potential_distribution/launch/elmer   # its one case: mesh, conversion, solve, read, observe
+$ femkit job launch …/demos/laplace_square/runs/potential_distribution/launch/size-0.05m-elmer   # another demo's case, each alike; once every benchmark's ended: `formulation record`
 $ femkit formulation record electrostatics --engine elmer    # each value against its reference; each ability within its accuracy, proven here
-$ femkit study match check --engine elmer        # each element exact, approximated or unsupported, proven or not, and each line's `right:`
-$ femkit study prep potential_distribution --engine elmer         # every stage and its three jobs at once; each solve's input in the preview
-$ femkit job launch …/runs/check/launch/mesh-elmer-check-001
-$ femkit job launch …/runs/check/launch/solves-elmer-check-001          # offered once the meshes have run; takes those whose mesh finished
-$ femkit job launch …/runs/check/launch/observe-elmer-check-001         # offered once the solves have run; ends with `result show`
+$ femkit study match potential_distribution --engine elmer   # each element exact, approximated or unsupported, proven or not
+$ femkit study prep potential_distribution --engine elmer         # every stage and its jobs at once: the geometry's, one per case; each solve's input in the preview
+$ femkit job launch …/runs/potential_distribution/launch/geometry
+$ femkit job launch …/runs/potential_distribution/launch/size-0.05m-elmer   # offered once the geometry has run; each case's job alike; the last ends with `result show`
 $ femkit result show --study potential_distribution --engine elmer
 $ femkit case show 3f2a --study potential_distribution            # which run each stage read, and what it was prepared with
 $ femkit study prep potential_distribution --engine ngsolve       # the same study, every stage in NGSolve; its jobs launched in turn
@@ -299,15 +401,16 @@ mesh, convert, solve, translate and observe kinds, each kind's slots and
 their sources, each input role's shape, `placed` and `through`, the solve's
 `before`, the filler types with their slots' fields, how each environment
 resolves and the flag that an engine fills one, `per`, `job` and
-`batch`, the three jobs, one prep writing every stage, the stage states with
+`batch`, the jobs — one job per case and each case's loop by
+[ADR 0032](../decisions/0032-one-job-per-case.md) (checklist item 14b) —
+one prep writing every stage, the stage states with
 `waiting` before a job's launch and `held_back` for every held-back stage,
 recorded by prep, the stage programs in `programs.toml`, every job's
 maker's next steps, the first standard form, `case show`; `models.md` §§ 2
 (benchmark projects), 3 (a value varying in space, a definition's `dims`),
 4.3 (easy exact benchmarks, accuracy, the charged square), 5.1–5.2
 (`[observe]`, `case.run`, `takes.forms`), 6 (abilities, the match, proof,
-`formulation record`'s outcome), 7 (decisions, femkit's record of them, a
-stale one a warning), 9 (what the input writer is handed, converted with
+`formulation record`'s outcome), 7 (what prep does with each line), 9 (what the input writer is handed, converted with
 its origins, its form, femkit's renderer and check, the names check, the
 effective parameters, each engine's input as measured, a solve that did not
 converge, a solve's `stage.json`), 10.1, 11.1 (`--engine`, `result show`,
@@ -321,8 +424,7 @@ finished, a launched launch folder launched again, every job ending with
 its maker's next steps, the run each share was read in, `--from`, a share
 `placed` and `through`, `before`, a check's warnings, the dry run, the check
 after a failure, `unready`; `projects.md` §§ 1–4, 7 (benchmark projects and
-verify's record, `data/`, `computed/<study>/decisions.json` and
-`held_back.json`, the person's translators, a part kind's `reads`, the third
+verify's record, `data/`, `held_back.json`, the person's translators, a part kind's `reads`, the third
 template); `definitions.md` §§ 1, 2.2, 4.7, 4.8; `envs.md` § 4.4; `testing.md`
 § 3; and ADRs 0016–0018, 0020, 0022, 0025 and 0027. **Before any code**, a
 review reads each of these contracts' rules against the code and lists, for
@@ -346,12 +448,23 @@ into slice 2: a prepared case's `prepared_for` and its input hashes
 --engine ngsolve`, its jobs launched in turn, and the two engines' solves of
 the study compared case by case.
 
+- *From 14a's review*:
+  - One helper decides from a group's dimension whether an engine's input
+    puts it in a body or a boundary. Every writer, conversion and mesher
+    uses it; today Elmer's parser, `elmer/convert.py` and Gmsh's meshing
+    each apply the rule (`framework.md` § 5).
+  - `groups.json` gains each piece's centre and measure, for the carry of
+    groups onto Netgen's shapes; the measure was removed with femkit's
+    measuring of a mesh, and nothing reads it until then.
+  - The mesh check runs `report.held` where its mesher makes the engine's
+    mesh, as `geometry.md` § 5 says; the region map's check and the
+    report's are then one function over each group's elements, never the
+    same rule written twice.
 - *NGSolve's plan, measured first*: before any code, whether Netgen meshes
   femkit's geometry file as written — the geometry's `geometry.brep`, each
   group carried onto Netgen's shapes from `groups.json` by its pieces'
   centre and measure (`geometry.md` § 8) — and each recipe key's mapping
-  onto Netgen's settings, `maxh`, local sizes, `grading`, curving, and how
-  `quality` is held; then NGSolve's plan written in its definition, as the
+  onto Netgen's settings, `maxh`, local sizes, `grading` and curving; then NGSolve's plan written in its definition, as the
   measurements show its best practice: a meshing block, the `netgen` mesher
   writing `mesh.vol`, its region map and its report, under the one mesh
   check, or Netgen inside the solve's own process — weighed against the
@@ -362,8 +475,8 @@ the study compared case by case.
   for a component's own mesh, `given` then the converter `readgmsh` (the
   data's `layer`, renamed, femkit's layer withdrawn) — its program,
   `ngsolve/convert.py`, reading the pass-through's MSH 2.2 by Netgen's
-  `ReadGmsh` to write the report of each group's region names, elements and
-  measure, giving the solve the mesh it read, through its run; its check
+  `ReadGmsh` to write the report of each group's region names and elements,
+  giving the solve the mesh it read, through its run; its check
   holding the report to `regions.json`. Until the match is built (slice 5),
   how a recipe key the plan approximates is shown before anything runs is
   settled here, never dropped.
@@ -400,8 +513,7 @@ names no Elmer-only fact; Netgen meshing femkit's geometry, measured and
 written into `geometry.md` § 8 before NGSolve's plan; the study's stages in
 NGSolve exactly as its plan composes them, `study flow --engine ngsolve`
 drawing them and no block the plan does not compose; NGSolve's report
-giving every handed group's region name, its measure held to the region
-map; for a component's own mesh, the solve reading the very MSH 2.2 its
+giving every handed group's region name and its elements; for a component's own mesh, the solve reading the very MSH 2.2 its
 conversion read, by `ReadGmsh`, and no `.vol` of it written; the charged
 square's accuracy in NGSolve measured again on its own mesh of 0.1 m
 (`models.md` § 4.3); an input
@@ -419,16 +531,14 @@ need.
 
 - *Materials and groups in the input*: each body's properties taken at the
   case under each engine's own translation table (`materials.md`
-  § 8; ADR 0027 decision 25); a condition on an interface; each group's place read back.
-- *A built geometry read back* (`geometry.md` § 7): `project check` reading
-  a built geometry's `groups.json` — each group's place as the geometry's
-  check recorded it, and the coverage — a material on an outer face refused.
+  § 8; ADR 0027 decision 25); a condition on an interface, written where
+  the group's dimension puts it in each engine's input.
 - *The person's translators and the held-back stages* (`workflow.md`
   §§ 2.4, 6): the `translator` part kind the translate kind brings, run in
   `postprocess` with the project's packages; two chains reaching one form
   refused, femkit's when they load and the person's with femkit's by
-  `project check`; a chained translator riding a batch after the one it
-  takes from; an observables part's `takes.forms` found reachable at prep
+  `project check`; a chained translator running after the one it takes
+  from in its case's job; an observables part's `takes.forms` found reachable at prep
   from each solve's form, `form-unreached` a warning holding back that
   part's observe stages in that engine, and an observables part with an
   error holding back its own, `part-errors`; every held-back stage
@@ -438,11 +548,9 @@ need.
 
 *Acceptance.* For `layered_capacitor` in Elmer and in NGSolve: slice 1's chain;
 the right interface jump and the field's energy in each layer within the
-benchmark's tolerance, 1e-9, of their exact values; each group's kind
-observed from the built geometry and a material on an outer face refused by
-`project check`; a person's translator chain reaching a form one of
-femkit's reaches refused by `project check`; a chained translator riding a
-batch after the one it takes from; a standard form no chain reaches holding
+benchmark's tolerance, 1e-9, of their exact values; a person's translator chain reaching a form one of
+femkit's reaches refused by `project check`; a chained translator running
+after the one it takes from in its case's job; a standard form no chain reaches holding
 back that part's observe stages at prep, `form-unreached`, a warning, prep
 exiting 0; an observables part with an error holding back its own observe
 stages, `part-errors`; every held-back stage `held_back`, never `to_prep`,
@@ -469,8 +577,7 @@ template, `charged_square`, in both engines.
   § 3);
   NGSolve's `VoxelCoefficient` on a regular grid, how the array reaches its
   script measured; Elmer's `DataToFieldSolver` measured, its point file
-  rendered by the writer from the data the core read; `groups.json`'s extent
-  and the coverage check; data `approximated`, its interpolation among the
+  rendered by the writer from the data the core read; data `approximated`, its interpolation among the
   input's parameters.
 - *The template*: `charged_square`, three studies — `formula`, `array`,
   `file` — each a benchmark of `electrostatics` naming its `study`, on the
@@ -485,71 +592,81 @@ their interpolation among their input's parameters — Elmer's held to it once
 its reader of data is measured, a wider tolerance only on that measurement;
 a field's formula of a sine of a length, of an unknown name or of another
 dimension than its field's refused at its key by `project check`; an array
-whose coordinates carry no length unit refused at its key; an array not
-covering its groups refused once the geometry is built, a note before; an
+whose coordinates carry no length unit refused at its key; an
 array off a regular grid an `unsupported` line in NGSolve.
 
-**Slice 5 — matching, decisions and the proof** (`models.md` §§ 6–7,
-11.1): for `electrostatics` in `elmer` and `ngsolve` — abilities and
-extension points, the proof record's schema, `case match` and `study match`,
-each with the one `--engine` field, `study match` showing each line's
-`right:`; decisions under the engine's name — engine-only options are M8's
-— stating no digest, femkit keeping each one's ability digest and engine
-version in `computed/<study>/decisions.json` at its first prep, a stale one
-a warning, `decision-stale`, its solves held back; an open line holding
-back only the solves it concerns, `held_back`, recorded, one warning per
-open line, `match-open`, at the study's file where the decision goes,
-naming the line and the solves it holds back, its `right:` the decision
-table for an `approximated` line, prep exiting 0; the match's ability and
-proof digests in a solve's identity — a benchmark's solves holding none;
-`formulation verify --engine`, prepping the study of each demo its
-benchmark set names (`demos/<name>`, ADR 0028 decision 5), a demo missing
-or not current refused with `project demos <name>` as its next step, in
-that engine, every stage at
-once, on this machine — a `-cuda` twin proven by a benchmark study asking
-GPUs; `formulation record --engine`, offered once every benchmark's observe
+**Slice 5 — the match and the proof** (`models.md` §§ 6–7, 11.1): for
+`electrostatics` in `elmer` and `ngsolve` — abilities and extension points,
+the proof record's schema, `case match` and `study match`, each with the
+one `--engine` field; each line said in the solve's preview and written,
+but a line the engine cannot take, which holds back only the solves it
+concerns, `held_back`, recorded, one warning per such line, `match-open`,
+naming the line and the solves it holds back, prep exiting 0; the match's
+ability digests in a solve's identity; `formulation verify --engine`,
+prepping the study of each demo its benchmark set names (`demos/<name>`,
+ADR 0028 decision 5), a demo missing or not current refused with `project
+demos <name>` as its next step, in that engine, every stage at once, on
+this machine — a `-cuda` twin proven by a benchmark study asking GPUs;
+`formulation record --engine`, offered once every benchmark's observe
 stages finished, holding each benchmark's observables to their exact
 references within the benchmark's accuracy tolerance and writing each
 ability proven, its outcome each value against its reference, its
-refusals (`not-verified`, `benchmarks-unfinished`, `benchmark-changed`) and
-its exit 1 where one failed; § 11.1's match columns of `case list`, in an
-engine; on the workflow view of `study flow --engine`, each solve's worst
-match line and, in the page once G is in, what resolves an open one —
-never on the flowchart (`workflow.md` § 1).
+refusals (`not-verified`, `benchmarks-unfinished`, `benchmark-changed`)
+and its exit 1 where one failed; § 11.1's match columns of `case list`, in
+an engine; on the workflow view of `study flow --engine`, each solve's
+worst match line — never on the flowchart (`workflow.md` § 1).
 
-*Acceptance.* Every line `unproven` on a fresh machine; the `electrostatics`
-benchmark set — `layered_capacitor` and the charged square's three studies —
-passing in both engines, each held for accuracy against its exact answer,
-never a convergence rate, and each ability recorded as proven by
-`formulation record`, its outcome each value beside its reference and
-tolerance; a benchmark made by the test to miss its tolerance leaving its
-abilities unproven, the others recorded, exit 1; a benchmark whose demo
-the person changed refused by `formulation record`, `benchmark-changed`;
-the benchmarks the demos under the projects root, `demos/<name>` (the
-person, 2026-11-29: one place), opened and checked as any project, a
-demo out of date or changed brought back only by `project demos <name>`'s
-plan, what it removes moved aside; a proof
-recorded making the solves whose match read it anew, and a benchmark's
-solves not; an open match line holding back only the solves it concerns,
-the rest written, prep exiting 0, one `match-open` warning per open line at
-the study's file, naming the line and the solves it holds back and `study
-match` and `formulation verify` as its next steps and, for an
-`approximated` line, the decision table as its `right:`, which `study match`
-shows beside the line; a decision stating no digest, femkit's record
-keeping its ability's digest and engine version from its first prep,
-changing no case ID and going stale, a warning holding its solves back,
-when either changes; a match line for each translation status T can reach
-— `exact`, `approximated`, `unsupported`; `engine-only` comes with M8's
-engine-only options — and for `proven` and `unproven`, with a proof record
-written by the test; the engine tier's calculation per engine, on the input
-femkit rendered from its input writer's form; each contract T reaches read
+From 14a's review, with the match:
+- A line the engine cannot take is shown before prep: by `study match`, and
+  as a fact beside `project check`'s engines that can solve each study, so
+  the `study prep --engine` it offers is not refused for a reason the files
+  already show. Until then prep is refused, naming the line (`models.md`
+  § 7). That refusal comes after prep's machine step; with the match it
+  comes before it.
+- The `unsupported` refusal and the match line name each line by its
+  address in the person's files — the file and key — not by its handle,
+  and give its next step: none until the match, then the customization
+  that covers it.
+- A material's dataset that is no single value, and a value whose unit the
+  engine's keyword cannot take, are refused by the writer's names, not
+  while the stages are derived (`models.inputs.handed`), so `study flow`,
+  `result show` and a job's next steps show such a study as they show any
+  other (`framework.md` § 5).
+- The frame's axis of revolution is handed to the writer, which names the
+  axis Elmer's input takes, `y`, and refuses `x` by name, until Elmer's
+  axisymmetric frame is measured; today the writer is never handed it.
+- The manual's example of a refused prep is an `unsupported` line a person
+  meets, with its wording as femkit prints it (chapter 7).
+- The `given` route's recipe keys: the script's own mesh takes none
+  (`definitions.md` § 4.8), so they are no match lines that hold a solve
+  back; each plan's map says so, or a study on that route pairs no recipe.
+
+*Acceptance.* Every line `unproven` on a fresh machine, and every solve
+written all the same, its preview saying so; the `electrostatics`
+benchmark set — `layered_capacitor` and the charged square's three
+studies — passing in both engines, each held for accuracy against its
+exact answer, never a convergence rate, and each ability recorded as
+proven by `formulation record`, its outcome each value beside its
+reference and tolerance; a benchmark made by the test to miss its
+tolerance leaving its abilities unproven, the others recorded, exit 1; a
+benchmark whose demo the person changed refused by `formulation record`,
+`benchmark-changed`; the benchmarks the demos under the projects root,
+`demos/<name>` (the person, 2026-11-29: one place), opened and checked as
+any project, a demo out of date or changed brought back only by `project
+demos <name>`'s plan, what it removes moved aside; a proof recorded
+making no solve anew; a line the engine cannot take holding back only the
+solves it concerns, the rest written, prep exiting 0, one `match-open`
+warning per such line, naming the line and the solves it holds back; a
+match line for each translation status T can reach — `exact`,
+`approximated`, `unsupported`; `engine-only` comes with M8's engine-only
+options — and for `proven` and `unproven`, with a proof record written by
+the test; the engine tier's calculation per engine, on the input femkit
+rendered from its input writer's form; each contract T reaches read
 against its code by the review with nothing left differing.
 
 **Open**, carried from the workflow's building:
 
-- **Settled at T's start**: how a decision reaches the study's
-  `[solve.<engine>]` (`web.md` § 2), never by femkit writing the person's
-  file (`projects.md` § 7); and whether raising `stage.json` to its fourth
+- **Settled at T's start**: whether raising `stage.json` to its fourth
   shape keeps the IDs of the geometry and mesh stages written at its third
   (`workflow.md` § 4), since an ID is the SHA-256 of a `made_from` that
   holds its shape's number today.
@@ -577,12 +694,11 @@ against its code by the review with nothing left differing.
   `GridDataReader`, in the source femkit builds Elmer from but not in its
   recipe, so Elmer reads a netCDF grid itself.
 - **Questions for the person**, asked at T's start: whether a study's
-  `[solve.<engine>]` — decisions, engine-only options, customizations,
+  `[solve.<engine>]` — engine-only options, customizations,
   truncations, each one engine's — stays in the study's file, as ADR 0025
   decision 1 put it, or moves with the two layers to the translation's
   side; whether a component's own mesh is chosen by its contract alone —
-  every engine's plan starting from it, the recipe giving its check's
-  tolerance and quality — as `geometry.md` § 3 now writes it, where a
+  every engine's plan starting from it — as `geometry.md` § 3 now writes it, where a
   recipe's `mesher = "given"` chose it before; where a definition that is an array may
   be cited beyond a field that accepts data — a geometry's inputs, an axis
   (`models.md` § 3); the standard library's modules in `observe.py` — `os`,
@@ -598,13 +714,9 @@ against its code by the review with nothing left differing.
   centre and measure, measured to match one for one; its report written by
   the block that makes its mesh (`geometry.md` § 8). Each engine meshes its
   own way, so whether Elmer could take Netgen's mesh is no longer asked.
-- **The geometry and mesh folders, left**: the pass-through's region map
-  measured by the same code as Gmsh's meshing, not a copy of it; the order of
+- **The geometry and mesh folders, left**: the order of
   the mesh a script declares checked; a mesher's honoured keys checked
-  against the recipe's (`schema check`); the stage programs' documents'
-  schemas — each document kind its own schema number
-  (`engines/stages/documents.py`, `SCHEMAS`), a document of another number
-  refused generically; the `gmsh` environment
+  against the recipe's (`schema check`); the `gmsh` environment
   validated again, its check programs changed, and its check's fingerprint
   covering the template files it reads (§ 7's debt on a command check's
   files); each stage program's argument order held to the roles its stage
@@ -628,10 +740,11 @@ against its code by the review with nothing left differing.
   the basic or engine tier so none goes stale (`geometry.md` § 2); a chapter
   on solving and observing — proving an engine on a fresh machine
   (`formulation verify`, the benchmark jobs launched, `formulation record`
-  and its outcome), `study match` and a decision written as its `right:`
-  shows, one `study prep` writing every stage and its preview of each input
-  — each value's origin above it, its parameters block, a sweep's differences — the three
-  jobs launched in turn, each offered once the one before finished,
+  and its outcome), `study match`, one `study prep` writing every stage and its preview of each input
+  — each value's origin above it, its parameters block, a sweep's differences — the
+  geometry job and each case's job launched in turn, each offered once
+  what it reads finished, a loop's sets and its observables over them
+  (checklist item 14b),
   `waiting` and what it waits on, `bash run.sh --dry-run`, the effective
   parameters in a solve's `check.log`, a group name the mesh lacks stopped
   before the engine, a solve that did not converge, a field's formula and
@@ -644,8 +757,8 @@ against its code by the review with nothing left differing.
   wanted, each engine meshing it its own way, and its hand-over sentence —
   "in the solve's job, just before the solve" — replaced by the engine's
   plan; chapter 7's stages made only once an engine is chosen, the
-  geometry shared and each engine's meshes its own, its job
-  `mesh-elmer-<s>-NNN`; chapter 4's flowchart showing no engine on a study
+  geometry shared and each engine's meshes its own, each case's job named
+  by its label (checklist item 14b); chapter 4's flowchart showing no engine on a study
   and no mesher on a recipe; `schema docs` and `web build` run again.
 - **The templates**, brought along by slice 1: each recipe's `mesher` line
   and its comment removed, the studies' comment on `mesh` ("the recipe
@@ -662,7 +775,7 @@ against its code by the review with nothing left differing.
   than the degree stated, measured; and what is not measured said so where
   the person reads it — the preview, `case show` — not only in a
   definition's comment (`conventions.md` § 2, "What is not measured keeps
-  working"; the conversion's run log already says it of a group's measure).
+  working").
   With slice 2: the solve's input where the plan merges meshing (`graph.py`,
   "the placed input", `form.Handed.mesh` made optional), and `geometry.py`
   read from the layout, not written in `stages.toml`.
@@ -687,25 +800,97 @@ against its code by the review with nothing left differing.
   `[kinds.read]`, `job = "observe"`), so its prep asks for `[observe]`
   (`graph.job_resources`, `resource-unstated`) and names `project check`,
   which asks for it only of a study a part reads (`observables.py`) and so
-  finds nothing — the observe card's output and error, settled with its
-  design.
+  finds nothing — settled by [ADR 0032](../decisions/0032-one-job-per-case.md)
+  decision 9, the read asking the solve's table, built with checklist item
+  14b; the observe card's output and error with its design.
 - After T, not in it: importing a CAD file (`geometry.md` § 9); seeing a
   case's fields (§ 4, V).
 
 **Acceptance.** Each slice's acceptance, in order, its tier green; and the
 review of T's contracts against their code with nothing left differing.
 
+### H — Hints: the scientific checks as suggestions, after prep
+
+**Purpose.** The person, 2026-12-02: "all the scientific checking and
+validation should be separated as an independent module (may including the
+ones you have removed) such that this can be used after the task is prep
+and with parameter, geometry, context are clear, then it would have enough
+to actually give user some SUGGESTION/HINT, rather than DECISION. that
+would be something useful and actually helpful."
+
+H is a module of its own. It runs once a study has been prepped for an
+engine and its geometry has been built, when the values, the cases and the
+groups as built are all known. It reads them and gives the person hints:
+things they may want to look at, and why. A hint is never a finding, a
+refusal or a state. It changes no case, holds nothing back and needs no
+answer. Prep, launch and the checks of the files run the same with or
+without it ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
+
+**Needs** T's slices 1–3: prep, the built geometry, and a body's material
+and an interface in both engines' input.
+
+**Carries:**
+- *Its own package*, `femkit/hints/`, with its own contract,
+  `contracts/hints.md`, written when the step starts. It sits above the
+  models and the workflow. Only femkit's surfaces import it; the checks,
+  prep and the jobs never do.
+- *Each hint is a declared rule*, written as data: what it reads, when it
+  applies, its sentence, and what the person might do. The list is closed
+  and grows by declaration, never by a branch in code.
+- *What it reads*, without changing anything: prep's records (the cases
+  and each value in SI), the built geometry, and the materials' data as
+  written. It reads the geometry with a program of its own in the `gmsh`
+  environment: which bodies each face touches, and the axis of
+  revolution.
+- *What it never does*: anything an engine or a mesher does. It measures
+  no mesh, evaluates no material at a wavelength and grades no engine's
+  method (the person, 2026-12-02: "if it actually takes calculation -
+  that's engine's job").
+- *Where the person sees it*: its own command, run after prep, and its own
+  place on the page, beside the card a hint is about. Hints are kept apart
+  from the findings and never look like them. The names and words are
+  settled in its contract.
+- *The first hints* come from the checks that ADR 0033 removed (14a)
+  (still in the tree at d699735: the places in `models/study.py`, the loss
+  sign in `materials/material.py`, the classes in `models/axes.py`, the
+  axis crossing in `engines/stages/check_geometry.py`) and from the
+  designs it withdrew. Each is a simple comparison on what the person
+  wrote or on the built geometry:
+  - a condition on a group whose faces lie between two bodies, or inside
+    one;
+  - a material on a face;
+  - an outer face that no condition names, and what the engine assumes
+    there by default;
+  - a body that no material fills, or a face that two conditions name;
+  - a drawing that crosses its axis of revolution;
+  - material data whose loss has the sign that gives energy under the
+    convention the data states: the sign of a table row's imaginary part,
+    or of a model parameter;
+  - a mesh-size axis crossed with a physical sweep, and how many cases
+    that makes;
+  - a data grid that does not cover the groups its field is applied to.
+
+**Acceptance.** For each first hint, a small project built to show it gives
+that hint, with its sentence and what the person might do, and prep and
+launch go exactly as they would without it. The demos as shipped give only
+the hints their setup calls for. The page shows each hint beside its card,
+apart from the findings, checked in Chrome. The step review passes. M.
+
+**Open**, for the person when the step starts: which hints come first, and
+whether prep's closing message names the hints command.
+
 ### J — Jobs: running the folders
 
 **Purpose.** The stage folders T makes run as jobs on the workstation, by
 the person's earlier tool's run design, copied
 ([ADR 0016](../decisions/0016-every-step-runs-from-a-run-folder.md)): the
-jobs layer under a study's three jobs, which T declares and one prep
-writes — its meshing, its solves, its observing, each launched by the
-person once its stages' states offer it, stages never chaining
-([ADR 0027](../decisions/0027-the-translation.md) decisions 2, 5, 6) —
-`job prepare|launch|status|list|cancel`, batches and sequences, the run
-script and the monitor. Each fix the jobs layer's review wrote into
+jobs layer under a study's jobs, which T declares and one prep
+writes — one for each case and one for the study's geometries, each
+launched by the person once its stages' states offer it, stages never
+chaining across jobs ([ADR 0027](../decisions/0027-the-translation.md)
+decisions 2, 5; [ADR 0032](../decisions/0032-one-job-per-case.md)) —
+`job prepare|launch|status|list|cancel`, batches and sequences, several
+jobs sent as one submission, the run script and the monitor. Each fix the jobs layer's review wrote into
 `jobs.md` is read again against the folders T made, and kept, changed or
 dropped. After J, a study's geometries, meshes, solves and observables are
 made through its jobs on the workstation, each job prepared, launched,
@@ -716,9 +901,9 @@ the contracts):
 
 ```console
 $ femkit study prep potential_distribution --engine elmer   # the cases, every stage, and the jobs that run them
-$ femkit job launch ~/femkit-projects/square/runs/potential_distribution/launch/mesh-elmer-potential_distribution-001
+$ femkit job launch ~/femkit-projects/square/runs/potential_distribution/launch/geometry
 $ femkit job list                  # every job launched here, its runs' states; job cancel <id> stops one
-$ femkit study flow check --engine elmer   # each case's stages, their states and folders; the next job's launch
+$ femkit study flow potential_distribution --engine elmer   # each case's stages, their states and folders; the next job's launch
 ```
 
 **Needs** T.
@@ -778,17 +963,27 @@ and the build goes by it, each module's tests first.
   (`calculation.toml`'s `[actions.finished]` and `run.toml`'s finished row
   two homes of a run's actions).
 - **A study's jobs**, as T declares them (`workflow.md` § 5): settled at
-  J's start, what each job's walk does with a member a later prep placed
-  beside one already finished, and with one whose input another launch
-  folder of its own job holds, left out at its launch (`jobs.md` § 1.2).
+  J's start, what each job's walk does with a member whose input another
+  launch folder of its own job holds, left out at its launch (`jobs.md`
+  § 1.2).
   Settled by the person (2026-11-28,
   [ADR 0027](../decisions/0027-the-translation.md) decisions 2, 5): stages
-  do not chain — a case's observe stages never run in its study's solve job
-  by themselves, and no launch folder stores a follow-on; one prep writes
+  do not chain — no launch folder stores a follow-on; one prep writes
   every stage, and the person launches each job once its stages' states
-  offer it. Settled with T (decision 2): a member a launch left out because
+  offer it; "a case's observe stages never run in its study's solve job by
+  themselves" withdrawn by the person's one job per case (2026-12-02,
+  [ADR 0032](../decisions/0032-one-job-per-case.md)): a case's job runs its
+  observe stages after its solve and read. Settled with T (decision 2): a member a launch left out because
   its input had not finished is offered again by its launch folder's
   launch once that input finishes, never launched alone the first time.
+- **Several jobs, one submission** ([ADR 0032](../decisions/0032-one-job-per-case.md)
+  decision 7; `jobs.md` § 1.2): several launch folders sent as one job,
+  each launched inside it in turn as it would run alone, asking what they
+  ask together by `jobs.md` § 1.2's rule; its header written before any
+  launch, as the earlier tool's prep writes a sequence's, refused where it
+  names two queues on a machine with a scheduler; the command that writes
+  it, its launch folder's place and name, and its walk, designed from the
+  earlier tool's sequence of groups.
 - **Left by the jobs layer**: `job launch`'s rule that `--in-sequence` and
   `--in-job` go with `--foreground` checked by its request's schema, not in
   `launching` (`conventions.md` § 2), and each flag a refusal names written by
@@ -900,12 +1095,13 @@ waited on, exiting 1 when its run failed; one cancelled from `job list`,
 reading `failed`, *cancelled*; a killed run told from a failed one, and a run
 whose process is gone written once, by `case list` as by `job status`, and
 read the same from a copy of its folder; a launch cut short after its run
-started never emptying it; a failed run's log kept in its folder; a sequence
-whose geometry failed for one case making the other cases' meshes; the
+started never emptying it; a failed run's log kept in its folder; a
+geometry job one of whose geometries failed making the others, each case
+whose geometry finished launched; the
 Laplace and two-material studies made through their jobs in each engine —
-their geometries and each engine's meshes through the meshing job's sequence,
-their solves through the solve job and their observables through the
-observe job, each launched by the person, each ending with its next step;
+the geometry their cases share through its own job, each case's meshing,
+solve and observables through that case's job, several cases' jobs as one
+submission, each launched by the person, each ending with its next step;
 each parked fix kept, changed or dropped against T's folders, `run-0` among
 them; `jobs.md` read against its code by the review with nothing left
 differing.
@@ -926,7 +1122,7 @@ the text editor on CodeMirror 6 and its save, ADR 0024, with what the change
 does shown first, and chapter 4's section on it; the flowchart a node
 editor, ADR 0023 decision 4, the person's design): the elements `Keys`,
 `Confirm` and `Busy`; the keyboard past Tab and Enter — arrows through the
-nodes and a card moved by keyboard; the match overlay on the workflow view, with T, and the job boxes, with J; a fragment
+nodes and a card moved by keyboard; a fragment
 edited by hand without its token keeping the tab's token, the gate showing
 where to paste one; the palette of each template's parts (`web.md` § 8.3);
 the block words' colour tokens in the page's styles, `web build` run again;
@@ -945,8 +1141,8 @@ set by the server's configuration, not by replacing `READ_TIMEOUT`. Left
 by R1: the controls of `views/Documents.tsx` on `Entry` and `Press`;
 `Workspace.css`'s surfaces reduced to arrangement; `Help.css`'s own focus
 look; `web.md`'s sketches
-brought to the page — no geometry-made mark on the flowchart, the Runs
-view's job boxes.
+brought to the page — no geometry-made mark on the flowchart; the Runs
+view's job chooser is checklist item 14b's.
 
 **Acceptance.** The Laplace project shown in the page — every part, its help,
 its findings, its templates — by mouse and by keyboard alone; a part edited and
@@ -1029,7 +1225,10 @@ review: on a cluster whose `FEMKIT_HOME` lies on a long, quota-driven
 path, the web server's socket under `<home>/run/<host>/` may exceed the
 operating system's limit on a socket's path; how the page's server is
 reached there is settled at its start, measured on the person's cluster.
-**Needs** J; M2.
+**Needs** J; M2. Put to the person at its start: a case's job whose
+tables name two queues is refused at prep (`queue-differs`, `workflow.md` § 7), where
+the earlier tool sends each group alone — whether such a case's job is
+split where its queues differ.
 
 **Acceptance.** A job submitted, queried and cancelled on the cluster;
 `launch --check` naming a request the record cannot fit.
@@ -1063,8 +1262,8 @@ added by the mesh step, the person's (`geometry.md` § 8).
 **Carries**: `maxwell` — its data file and science document; the phasor sign
 and peak or RMS; the `frequency` step kind, supplying the wavelength or
 frequency, with which a case takes a material's table or model at its value —
-the interpolation, the models, the equivalent form, the convention and the
-passivity check, built as functions and checked
+the interpolation, the models, the equivalent form and the convention, built
+as functions and checked
 ([`../contracts/materials.md`](../contracts/materials.md) § 6); a complex
 constant as a dataset; whether refractiveindex.info's wavelengths are vacuum
 wavelengths, measured before its data enters a spectrum
@@ -1086,14 +1285,14 @@ metadata in the file (`models.md` § 3), fields for viewing in ParaView's
 form; comparisons by the pattern and not only the maximum — integrated and
 averaged observables, the correlation of complex field or intensity
 profiles, the shift of dominant peaks, sign and phase consistency, the
-energy-balance residual — and spectra over a sweep's cases, their resonance
-wavelength and linewidth; failed runs, and runs whose solver did not
+energy-balance residual — and spectra, each an observable over a case's
+loop, their resonance wavelength and linewidth; failed runs, and runs whose solver did not
 converge, analyzable and labeled. Convergence analysis is withdrawn (the
 person, 2026-11-28; [ADR 0027](../decisions/0027-the-translation.md)
 decision 17): a convergence study is the person's, a study with mesh sizes
 on an axis, computed in their own script, which femkit runs as any study.
 After
-M9: a step's `takes`, couplings and repeated steps (`models.md` § 4.5),
+M9: a step's `takes_from`, couplings and repeated steps (`models.md` § 4.5),
 electromagnetic and Joule heating first; with them, the repeated steps'
 method and relaxation, and whether a step may have a mesh of its own, its
 field transfer stated in the coupling, done by the engine, reported and
@@ -1111,15 +1310,14 @@ files ready for ParaView — with no manual GUI action.
 ### Tests across T, M8 and M9
 
 Each step's acceptance, and throughout: strict schema round trips and
-unknown-key refusal; unit conversion and coordinate frames; region coverage,
-overlap and gap refusals; material interpolation against fixed reference
-points; mesh manifests and region maps complete, regions' measures compared
-with their geometry's; fixtures of successful, failed and truncated solver
+unknown-key refusal; unit conversion and coordinate frames; material
+interpolation against fixed reference points; mesh manifests and region
+maps complete; fixtures of successful, failed and truncated solver
 logs, for each engine's reader of a solve's log and status;
 comparison tests that tell amplitude agreement from pattern change;
 each benchmark held to its exact answer within its stated tolerance;
-comparisons refused for `unverified` or `custom-input` observables and across
-differing normalization, each side's fidelity shown; each engine's declared
+comparisons refused across differing normalization, each side's fidelity
+shown; each engine's declared
 output files found after a solve, femkit reading none of them and importing
 no VTK in the control process.
 
@@ -1285,6 +1483,17 @@ NGSolve 6.2.2606 and to the last checks' findings.
 Each makes a likely future change touch generic code; each is fixed when the
 step that first needs it starts, or sooner if cheap.
 
+- **The script's own mesh is checked twice** (14a's review): the geometry's
+  check finds each promised group in it, and the mesh check finds them again
+  after the pass-through copies it unchanged; a group's elements are counted
+  in three programs (`check_geometry.py`, `pass_mesh.py`, `mesh.py`). One
+  owner, one count.
+- **A part reference's `a|b` alternatives have no shipped user** since the
+  places went (ADR 0033): `core.md`'s grammar and its readers in
+  `models/graph.py`, `models/parts.py` and `projects/door.py` keep them, and
+  `parts.py` repeats `door._kinds_of`. Removed, or kept by one helper, when
+  next touched.
+
 - **`schema docs` renders a state machine's table schema**, not each machine
   (`core.md` § 7), so a machine's declaration and its contract can drift.
 - **The runner's "never twice on the same code" holds within one checkout
@@ -1309,8 +1518,6 @@ step that first needs it starts, or sooner if cheap.
   `projects/operations.py` (`--from`, `--with-runs`), `projects/location.py`
   (`--project`), `models/requests.py` (`--engine`) — beside the one mapping
   that writes it, `commandline.written`.
-- **Nothing checks a schema's place names against `kinds.toml`**
-  (`geometry.md` § 7).
 - **The GPU stack is CUDA by name**: the `[cuda]` part and `<name>-cuda`
   environments (ADR 0005), the `nvidia-smi` query, the CUDA architecture
   setting. A second stack (ROCm) would need a small declared GPU-stack kind —
@@ -1321,7 +1528,7 @@ step that first needs it starts, or sooner if cheap.
   discriminated union, and one table of what each kind does.
 - **A command check cannot be handed a definition's file.** The `gmsh`
   environment's check runs inside an environment that holds none of femkit's
-  libraries, so it reads `geometry/kinds.toml` itself, finds the Laplace
+  libraries, so it finds the Laplace
   template beside femkit's data, and hands the script the template's side,
   1 m, and the mesher's format as numbers of its own, rather than through the
   definitions' loader and the unit table: a test's own definitions do not
@@ -1388,7 +1595,7 @@ states (`models.md` § 3, § 5):
 - **Numerical policy:** the outer-domain extent and each engine's
   truncation of it, under its name; the element family, degree and geometry order; the gap,
   metal-surface, bulk and layer mesh sizes in a frame unit fit for a nanometre
-  gap; mesh growth and quality limits; solver tolerance and iteration limits.
+  gap; mesh growth; solver tolerance and iteration limits.
 - **Observables:** the complex field and its amplitude enhancement at the gap
   center; the gap-volume means of amplitude and intensity enhancement and of
   the |E/E₀|⁴ proxy; field profiles along the main axis and through the gap
@@ -1398,8 +1605,8 @@ states (`models.md` § 3, § 5):
   an observable of an observables part reading the studies; a profile or a
   plane's samples an array over the case's own dimensions, with their
   coordinates (`models.md` § 3). The resonance wavelength and linewidth are
-  an analysis over a wavelength sweep's cases (`models.md` § 10.2), never a
-  case's observable.
+  an analysis of a spectrum, an observable over its case's loop
+  (`models.md` §§ 10.1, 10.2), never computed set by set.
 - **Studies:** numerical axes — gap resolution and the other mesh sizes, the
   outer-domain padding, the absorbing layer's thickness — and electrode
   length, a geometry-convergence axis; then the physical axes — wavelength,

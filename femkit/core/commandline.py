@@ -108,7 +108,6 @@ class CommandWords(Model):
     plan_again: Said = Field(description="the note of the step that plans it again")
     at_line: templated("line") = Field(description="where in its file a finding is, after the file: `{line}`, its "
                                                    "line")
-    not_checked: Said = Field(description="a wire of a graph's table not checked yet")
 
 
 class Marks(Model):

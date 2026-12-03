@@ -11,7 +11,7 @@
 | key | type | default | meaning |
 |---|---|---|---|
 | `schema` | `2` | required | the shape this file is written in, raised when it changes: one of `2` |
-| `component` | [CaseComponent](#casecomponent) | required | the component: what its script draws, and each body's material |
+| `component` | [CaseComponent](#casecomponent) | required | the component: what its script draws, and each assigned group's material |
 | `steps` | table of text → [CaseStep](#casestep) | required | each step by its name: its kind, its physics resolved — the meaning of the component's dimension alone — and what it takes |
 | `mesh` | [CaseRecipe](#caserecipe) | required | the mesh recipe, resolved, every default written |
 | `numerics` | [CaseNumerics](#casenumerics) | required | the numerics, every default written |
@@ -19,7 +19,7 @@
 
 ## CaseComponent
 
-The component in a case: its frame, the values of the inputs its contract declares, each of its files with its SHA-256 — its script's among them — its promised groups, and each body's material with the dataset of every property the steps' physics read.
+The component in a case: its frame, the values of the inputs its contract declares, each of its files with its SHA-256 — its script's among them — its promised groups, and each assigned group's material with the dataset of every property the steps' physics read.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -27,7 +27,7 @@ The component in a case: its frame, the values of the inputs its contract declar
 | `inputs` | table of text → [Exact](#exact) | required | the value of each definition its script reads, by the definition's name |
 | `files` | table of text → text | required | each of its files — its script's among them — by its name, with its SHA-256 |
 | `groups` | table of text → text | required | each group it promises, with its dimension |
-| `assign` | table of text → [CaseAssignment](#caseassignment) | required | each body group's material, by the group |
+| `assign` | table of text → [CaseAssignment](#caseassignment) | required | each assigned group's material, by the group |
 
 ## CaseFrame
 
@@ -45,7 +45,7 @@ The axis a 2-D geometry is revolved about, for an axisymmetric physics. As a cas
 
 | key | type | default | meaning |
 |---|---|---|---|
-| `axis` | `x` \| `y` | required | the axis of revolution, in the drawing's plane; the drawing lies on one side of it: one of `x`, `y` |
+| `axis` | `x` \| `y` | required | the axis of revolution, in the drawing's plane: one of `x`, `y` |
 
 ## Exact
 
@@ -58,7 +58,7 @@ A quantity as a case holds it: its exact value in its dimension's canonical unit
 
 ## CaseAssignment
 
-One body's material in a case: by its name in its library, never `GLOBAL/`, so one material written either way is one case, with the dataset of every property the steps' physics read.
+One group's material in a case: by its name in its library, never `GLOBAL/`, so one material written either way is one case, with the dataset of every property the steps' physics read.
 
 | key | type | default | meaning |
 |---|---|---|---|
@@ -144,7 +144,7 @@ One step: the physics it solves and the kind of calculation, after any step it t
 |---|---|---|---|
 | `formulation` | text | required | which equations it states |
 | `meaning` | text, optional | required | what the component's dimension means for its formulation, as the physics states it for that dimension alone; none where it states none |
-| `conditions` | table of text → [CaseCondition](#casecondition) | required | the condition on each outer boundary, and on each interface that has one, keyed by its group. Refers by name to its keys: group:outer_boundary or group:interface |
+| `conditions` | table of text → [CaseCondition](#casecondition) | required | the condition on each group that has one, keyed by its group. Refers by name to its keys: group |
 | `sources` | table of text → [CaseSource](#casesource) | required | each source, by name: its kind, its group and its parameters |
 
 ## CaseCondition
@@ -172,9 +172,7 @@ One source: its kind, one its formulation allows, the group it acts in or on, an
 |---|---|---|---|
 | `size` | [Exact](#exact) | required | the largest element size anywhere: a length above 0 |
 | `order` | `1` \| `2` | required | the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2` |
-| `tolerance` | [Exact](#exact) | required | how far a group's measure in the mesh may differ from the geometry's, relative: 0 or above |
 | `growth` | [Exact](#exact), optional | required | how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes` |
-| `quality` | [Exact](#exact), optional | required | the least element quality, as signed inverse condition number, at most 1; unset, only inverted elements are refused |
 | `sizes` | table of text → [Exact](#exact) | required | a finer size on and near named groups, keyed by the group: each a length above 0. Refers by name to its keys: group |
 
 ## CaseNumerics

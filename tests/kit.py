@@ -841,13 +841,12 @@ def template_geometry(template: str, work: Path) -> dict:
     built = inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], work)
     assert built.ok, built.stdout
     return documents.make("contract", dimension=frame.dimension, groups=dict(part.data.groups),
-                          axis=frame.symmetry.axis if frame.symmetry else None,
                           mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None)
 
 
 def mesh(work: Path, contract: dict, **recipe):
     """Gmsh's meshing of `<work>/geometry.xao`, then the mesh's check (geometry.md § 5): ``recipe``
-    — its values as `recipe.json` holds them, `growth` and `quality` unset and no `sizes` unless it
+    — its values as `recipe.json` holds them, `growth` unset and no `sizes` unless it
     gives them — for ``contract``'s frame and groups, each program run inside the `gmsh`
     environment. The meshing's result where it failed, else the check's; `mesh.msh` and
     `regions.json` in ``work`` when it meshed, and the check's `checked.json` and, when it passed,
@@ -856,7 +855,7 @@ def mesh(work: Path, contract: dict, **recipe):
     from femkit.engines.stages import documents
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
-        **{"growth": None, "quality": None, "sizes": {}, **recipe}))
+        **{"growth": None, "sizes": {}, **recipe}))
     meshed = inside("gmsh", ["python", program(catalogue.program_source("stages/mesh.py"), work), "recipe.json",
                              "geometry.xao",
                              "mesh.msh", "regions.json"], work)

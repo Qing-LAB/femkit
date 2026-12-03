@@ -12,23 +12,20 @@ the page showing its part's, which `part` names — a part's keys, every key its
 its help and fragment, by the check frame's one builder (`checking.keys`; web.md § 8.3) — its state
 and its block's word, the facts its operation builds, and the issues that name it. Its ports: its
 fields that name another part or a group, `in`, typed by their `ref` annotations — the ones the
-checks read — and, on a component, each group its contract promises, `out`, typed by the places it
-may be before the geometry exists (geometry.md § 7).
+checks read — and, on a component, each group its contract promises, `out`, typed `group`.
 
 Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field
 cites, to the port of that field; each definition a quantity names; each axis of a study from what
 it varies — the node its address lies in — and each axis to each group of axes that step together
-naming it. A group is no node: a part that names the studies it reads — an observables part — has each group it names
-wired from the component of each study it reads; with a study in view, each group a part the study
-pairs names is wired from the component's port of that group to the port naming it, at the value
-that names it, not checked where whether it is the place the statement stands on waits on the
-built geometry — the pairing's own word (`study.waits_on_geometry`); with none, the groups a
-physics or a recipe names stay unwired. The
-person's grouping folders are boxes around their parts. A global library's material the project
-names is a node too, its address `material:GLOBAL/<name>` and its box `GLOBAL`: the library's,
-said so; an assignment's wire comes from the material its name finds (materials.md § 4). A surface
-draws it all from this document and changes nothing; the command line writes it as its tables, or
-as Mermaid text, by the one renderer (`core/text.py`).
+naming it. A group is no node: a part that names the studies it reads — an observables part — has
+each group it names wired from the component of each study it reads; with a study in view, each
+group a part the study pairs names is wired from the component's port of that group to the port
+naming it, at the value that names it; with none, the groups a physics or a recipe names stay
+unwired. The person's grouping folders are boxes around their parts. A global library's material
+the project names is a node too, its address `material:GLOBAL/<name>` and its box `GLOBAL`: the
+library's, said so; an assignment's wire comes from the material its name finds (materials.md
+§ 4). A surface draws it all from this document and changes nothing; the command line writes it as
+its tables, or as Mermaid text, by the one renderer (`core/text.py`).
 """
 
 from __future__ import annotations
@@ -74,18 +71,16 @@ def _files(opened: Opened, address: Address) -> list[File]:
 
 
 def _a_group(ref: str) -> bool:
-    """Whether a `ref` type names a group a component promises — `group`, or `group:<place>` with
-    its alternatives (core.md § 2) — the object type a group is, which no node of its own stands
-    for."""
-    return all(t.partition(":")[0] == GROUP for t in ref.split("|"))
+    """Whether a `ref` type names a group a component promises — `group` (core.md § 2) — the object
+    type a group is, which no node of its own stands for."""
+    return all(t == GROUP for t in ref.split("|"))
 
 
 def _groups(c: Checking, part: Part) -> list[GraphPort]:
-    """A component's `out` ports: each group its contract promises, typed by the places it may be
-    before the geometry exists (geometry.md § 7); none for a part that promises none."""
+    """A component's `out` ports: each group its contract promises, typed `group`; none for a part
+    that promises none."""
     k = contract(c.opened, part)
-    return [GraphPort(name=g, side=OUT, accepts=[f"{GROUP}:{p}" for p in k.places(g, c.places)] or [GROUP],
-                      many=False) for g in (k.groups if k is not None else ())]
+    return [GraphPort(name=g, side=OUT, accepts=[GROUP], many=False) for g in (k.groups if k is not None else ())]
 
 
 def _named(opened: Opened, kind: str, name: str) -> str:
@@ -162,23 +157,20 @@ Naming = tuple[str, str, str, str, str]
 
 
 def _wired(c: Checking, study: Part, naming: dict[tuple[str, tuple[str, ...]], Naming],
-           ports: dict[str, dict[tuple[str, str], GraphPort]], parts: set[str],
-           waits: set[tuple[str, tuple[str, ...]]] = frozenset()) -> dict[tuple[str, str, str], Wire]:
+           ports: dict[str, dict[tuple[str, str], GraphPort]], parts: set[str]) -> dict[tuple[str, str, str], Wire]:
     """Each group one of ``parts`` names, wired from the port of that group on the component
-    ``study`` solves to the port naming it (web.md § 7.6; models.md § 11.2) — not checked where its
-    fit waits on the built geometry, ``waits``, as the pairing tells it; nothing for a study whose
-    component cannot be read."""
+    ``study`` solves to the port naming it (web.md § 7.6; models.md § 11.2); nothing for a study
+    whose component cannot be read."""
     holder = studies.cites(c, "component", study.data.component) if study.data is not None else None
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
         return {}
     component = str(holder.address)
     wires = {}
-    for (part, keys), (node, port, ref, group, at) in naming.items():
+    for (part, _), (node, port, ref, group, at) in naming.items():
         if part in parts - {component} and group in k.groups and (component, node, at) not in wires:
             wires[(component, node, at)] = Wire(source=component, source_port=group, target=node, target_port=port,
-                                                type=ref, address=at, key=_key(part, at),
-                                                checked=(part, keys) not in waits)
+                                                type=ref, address=at, key=_key(part, at))
             ports[component][(group, OUT)].names.append(node)
     return wires
 
@@ -201,8 +193,7 @@ def _paired(c: Checking, study: Part | None, naming: dict[tuple[str, tuple[str, 
             wires |= _wired(c, read, naming, ports, readers)
     if study is not None and study.data is not None:
         used = {str(p.address) for _, p in studies.used(c, study)}
-        wires |= {k: w for k, w in _wired(c, study, naming, ports, used, studies.waits_on_geometry(c, study)).items()
-                  if k not in wires}
+        wires |= {k: w for k, w in _wired(c, study, naming, ports, used).items() if k not in wires}
     return list(wires.values())
 
 

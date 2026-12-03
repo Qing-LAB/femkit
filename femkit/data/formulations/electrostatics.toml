@@ -28,40 +28,34 @@ complex = false
 [conditions.potential]
 description = "the boundary is held at a potential (a Dirichlet condition)"
 section = "3-conditions-on-an-outer-boundary"
-on = ["outer_boundary"]
 defines = { quantity = "phi", normal = "none", sign = 1 }            # phi = value
 parameters.value = { unit = "V", description = "the potential the boundary is held at" }
 
 [conditions.insulating]
 description = "no field line crosses the boundary: n . D = 0 (the natural condition)"
 section = "3-conditions-on-an-outer-boundary"
-on = ["outer_boundary"]
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = 0
 
 [conditions.surface_charge]
 description = "the boundary is the surface of a conductor carrying a free charge; femkit writes n . D = -sigma"
 section = "3-conditions-on-an-outer-boundary"
-on = ["outer_boundary"]
 defines = { quantity = "n.D", normal = "outward", sign = -1 }        # n . D = -sigma
 parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the conductor's surface" }
 
 [conditions.normal_flux]
 description = "a known flux crosses the boundary, which is no charged conductor (a cut through a larger problem)"
 section = "3-conditions-on-an-outer-boundary"
-on = ["outer_boundary"]
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = q
 parameters.value = { unit = "C/m^2", description = "q = n . D, with n pointing out of the domain" }
 
 [conditions.interface]
 description = "the two domains meet with phi and n . D continuous: no free charge on the face"
 section = "4-between-two-domains"
-on = ["interface"]
 defines = { quantity = "[n.D]", normal = "across", sign = 1 }        # [n . D] = 0
 
 [sources.charge_density]
 description = "free charge spread through a domain"
 section = "5-sources"
-on = ["body"]
 defines = { quantity = "rho", normal = "none", sign = 1 }            # rho = value
 parameters.value = { unit = "C/m^3", description = "rho, the free charge per unit volume" }
 

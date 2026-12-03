@@ -400,7 +400,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
                  definition=catalogue.environments(ctx)[env_name], plan=c.plans[engine],
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
                  declared=lambda kind: catalogue.declared(ctx, kind), root=ctx.definitions)
-    units, places = catalogue.units(ctx), catalogue.places(ctx)
+    units = catalogue.units(ctx)
     component = studies.cites(c, "component", study.data.component)
     recipe = studies.cites(c, "mesh", study.data.mesh)
     given = studies.given(component.data)
@@ -408,7 +408,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
     physics = _physics(c, study)
     formulation = c.formulations[physics.data.formulation]
     origins = solving.Origins(study=study, physics=physics, component=component)
-    handing = identity.Handing(units=units, places=places, artifacts=k.artifacts, programs=k.programs,
+    handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status, shared=layout.read_once(ctx).name("shared"),
                                formulation=formulation, parser=k.definition.parser.path, opened=opened)
     readers, read_after = _readers(opened, study), _read_after(k, given)
@@ -429,8 +429,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
         extra: dict = {}
         if kind.sourced("outputs") == "form":     # an engine fills it: what its parser's write is handed, unwritten
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)
-            handed = solving.handed(m.case, origins, formulation, k.definition, units, places, k.artifacts,
-                                    mesh=(k.artifacts[mesh.type].file, role))
+            handed = solving.handed(m.case, origins, formulation, k.definition, units, k.artifacts,
+                                    mesh=(k.artifacts[mesh.type].file, role), kept=identity.mesh_keeps(mesh.source))
             extras = {"case": m.id, "handed": persist.canonical_sha256(asdict(handed)),
                       "units": k.definition.inputs.units, "writer": solving.digest(k.definition)}
         gives, asked = _outputs(k, kind_name, kind, filling, handed, part, read_after)

@@ -55,17 +55,8 @@ kind = "direct"
 # [together]
 
 # [together.samples]
-# the axes that step together: two or more, of one class, with as many values each
+# the axes that step together: two or more, with as many values each
 # axes = ["project:definitions.interface", "project:definitions.height"]
-# why their values belong together, in a sentence
-# reason = "each slab as built: where its interface lies, and its height as measured"
-
-# when axes of more than one class are crossed: every axis, and why the full product is needed
-# [crossing]
-# every axis of the study
-# axes = ["project:definitions.interface", "mesh:uniform:size"]
-# why the full product is needed, in a sentence
-# reason = "the potential on the interface must be shown converged wherever the interface lies"
 
 # what the solve needs, whatever the engine: its job's resources
 [solve]

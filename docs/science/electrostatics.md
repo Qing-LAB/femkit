@@ -61,8 +61,7 @@ $\phi$ is fixed only up to a constant.
 
 ## 3. Conditions on an outer boundary
 
-Every outer boundary carries exactly one condition, stated in the model, never
-implied:
+Each condition on a boundary is one of these kinds, stated in the model:
 
 | kind | what it states | its parameter |
 |---|---|---|

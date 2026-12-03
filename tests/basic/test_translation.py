@@ -78,9 +78,10 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
     def v(handle, value, unit="1"):
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
     d = _definition(engine)
-    rows, props, kept = solving.translation(d), solving.properties(d), solving.constants(d)
-    groups = [form.Group(b, "body", 2, v(f"group:{b}", b)) for b in bodies]
-    groups += [form.Group(g, "outer_boundary", 1, v(f"group:{g}", g)) for g in kinds]
+    filled = solving.tables(d, "electrostatics", catalogue.load_artifacts(SHIPPED))
+    rows, props, kept = filled["translation"], filled["properties"], filled["constant_rows"]
+    groups = [form.Group(b, 2, v(f"group:{b}", b), True) for b in bodies]
+    groups += [form.Group(g, 1, v(f"group:{g}", g), True) for g in kinds]
     conditions = tuple(form.Condition(g, kind, {} if value is None else {"value": v(
         f"condition:{g}:value", value, rows[kind]["value"].unit)}) for g, (kind, value) in kinds.items())
     return form.Handed(
@@ -94,9 +95,7 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
                                                      "solver.kind": v("numerics:solver.kind", "direct")},
         constants={name: v(f"constant:{name}", value, kept[name].unit if name in kept else "1")
                    for name, value in (constants or {"vacuum_permittivity": EPS0}).items()},
-        defaults=solving.defaults(d), statements={},
-        writes=solving.writes(d, "electrostatics", catalogue.load_artifacts(SHIPPED)), translation=rows, properties=props,
-        constant_rows=kept, meanings=solving.meanings(d), steps=solving.steps(d), elements=solving.elements(d))
+        statements={}, **filled)
 
 
 EPS0 = 8.8541878188e-12
@@ -202,6 +201,36 @@ def test_a_word_or_a_constant_its_engines_table_has_no_row_for_is_named_not_rais
                                                                                  "no_such": 1.0}))
 
 
+def test_elmers_writer_names_a_material_on_a_face_and_a_condition_on_a_body_not_raised():
+    """Fails if Elmer's parser's write, handed a material on a group below the frame's dimension, a
+    condition on a group of the frame's dimension — which femkit's translation for Elmer writes in a
+    Body section and a Boundary Condition section alone — or a condition on a group Elmer's mesh does
+    not keep, drops it or writes a section for it, leaving femkit's check to call it femkit's defect,
+    rather than naming it by its handle in its form's `refused` (models.md § 9.1: "Anything stated on
+    a group the engine's mesh does not keep … its writer refuses by name"; "So does a material on a
+    boundary or a condition on a body"; § 7)."""
+    p, d = dict(_parsers())["elmer"], _definition("elmer")
+    base = _square({"left": ("potential", 0.0), "right": ("potential", 1.0)},
+                   {"square": {"relative_permittivity": 1.0}}, "elmer")
+
+    def v(handle, value, unit):
+        return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
+
+    faced = dataclasses.replace(base, materials={**base.materials, "left": {"relative_permittivity": v(
+        "material:left:relative_permittivity", 2.0, solving.properties(d)["relative_permittivity"].unit)}})
+    held = dataclasses.replace(base, conditions=(*base.conditions, form.Condition("square", "potential", {"value": v(
+        "condition:square:value", 0.5, solving.translation(d)["potential"]["value"].unit)})))
+    lost = dataclasses.replace(base, groups=tuple(dataclasses.replace(g, kept=g.name != "left") for g in base.groups))
+    for h, handle in ((faced, "material:left:relative_permittivity"), (held, "condition:square:value"),
+                      (lost, "condition:left:value")):
+        f = p.write(h)
+        assert handle in {r for r, _ in f.refused}, f.refused
+        solving.check(h, f, solving.render(f, h), d)       # nothing left unspelled and unrefused
+    names = [e.line for file in p.write(lost).files.values() for m in file.members if isinstance(m, form.Section)
+             for e in m.entries if e.line.startswith("Name = ")]
+    assert 'Name = "left"' not in names and 'Name = "right"' in names, names
+
+
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
                          ids=lambda v: v if isinstance(v, str) else v.given["handed"])
 def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
@@ -214,16 +243,35 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     p = dict(_parsers())[engine]
     d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
-    h = dataclasses.replace(form.handed_of(held), defaults=solving.defaults(d), translation=solving.translation(d),
-                            properties=solving.properties(d), constant_rows=solving.constants(d),
-                            meanings=solving.meanings(d), steps=solving.steps(d), elements=solving.elements(d),
-                            writes=solving.writes(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
+    h = form.handed_of(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
              if isinstance(m, form.Section)}
     for heading, want in fixture.expects.items():
         assert set(want) <= set(lines.get(heading, ())), (heading, lines.get(heading))
+
+
+def test_a_writers_fixture_written_in_another_shape_is_refused_never_read_as_current():
+    """Fails if a parser's `write` fixture of another schema than what a writer is handed now, or one
+    holding a key what a writer is handed, or a group in it, no longer has — or lacking one it has
+    now — reads as current, the stale key ignored or the missing one filled silently (models.md
+    § 9.1; conventions § 3: never a default chosen silently)."""
+    held = json.loads((Path(form.__file__).parent / "elmer" / "fixtures" / "handed.json").read_text(encoding="utf-8"))
+    tables = {name: {} for name in solving.tables(_definition("elmer"), "electrostatics", catalogue.load_artifacts(SHIPPED))}
+    assert form.handed_of(held, **tables).groups
+    with pytest.raises(ValueError, match="schema"):
+        form.handed_of({**held, "schema": form.SCHEMA - 1}, **tables)
+    with pytest.raises(ValueError, match="stale.*places"):
+        form.handed_of({**held, "places": {}}, **tables)
+    with pytest.raises(ValueError, match="missing.*elements"):
+        form.handed_of(held, **{k: t for k, t in tables.items() if k != "elements"})
+    stale = {**held, "groups": [{**held["groups"][0], "place": "outer_boundary"}, *held["groups"][1:]]}
+    with pytest.raises(TypeError, match="place"):
+        form.handed_of(stale, **tables)
+    lacking = {**held, "groups": [{k: v for k, v in held["groups"][0].items() if k != "kept"}, *held["groups"][1:]]}
+    with pytest.raises(TypeError, match="kept"):
+        form.handed_of(lacking, **tables)
 
 
 @pytest.mark.parametrize("engine,fixture", _status_fixtures(),
@@ -284,8 +332,8 @@ def _handed() -> form.Handed:
     return form.Handed(
         formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
         meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
-        groups=(form.Group("domain", "body", 2, v("group:domain", "domain")),
-                form.Group("left", "outer_boundary", 1, v("group:left", "left"))),
+        groups=(form.Group("domain", 2, v("group:domain", "domain"), True),
+                form.Group("left", 1, v("group:left", "left"), True)),
         materials={"domain": {"relative_permittivity": v("material:domain:relative_permittivity", 1.0)}},
         conditions=(form.Condition("left", "potential", {"value": v("condition:left:value", 0.0)}),),
         sources=(), numerics={"element.family": v("numerics:element.family", "lagrange"),
@@ -387,41 +435,58 @@ def _write(path: Path, kind: str, **fields) -> str:
 
 
 def _report(groups: dict) -> dict:
-    return {g: {"dimension": d, "regions": [i + 1], "elements": 4, "measure": 1.0}
-            for i, (g, d) in enumerate(groups.items())}
+    return {g: {"regions": [i + 1], "elements": 4} for i, g in enumerate(groups)}
 
 
 def test_the_names_check_stops_a_run_whose_input_names_a_group_the_mesh_lacks(tmp_path):
     """Fails if the solve's names check passes an input naming a group its mesh's report lacks, or
     does not name it (models.md § 9.1: "its refusal naming each name missing"; workflow.md § 2.1)."""
     names = _write(tmp_path / "names.json", "names", names=["domain", "left", "lefft"])
-    report = _write(tmp_path / "report.json", "report", dimension=2, groups=_report({"domain": 2, "left": 1}))
+    report = _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
     done = _run("check_names.py", names, report, cwd=tmp_path)
     assert done.returncode == 1 and "`lefft`" in done.stderr.strip().splitlines()[-1]
     names = _write(tmp_path / "names.json", "names", names=["domain", "left"])
     assert _run("check_names.py", names, report, cwd=tmp_path).returncode == 0
 
 
-def test_a_report_measured_unlike_its_region_map_fails_the_conversion(tmp_path):
-    """Fails if a converter's check passes a report whose group's measure lies beyond the recipe's
-    tolerance of the region map's, or passes one whose command did not exit 0 (geometry.md §§ 5, 8:
-    the one check of a report)."""
+def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
+    """Fails if a converter's check passes a report that leaves out a handed group or holds no
+    element of it, or passes one whose command did not exit 0 (geometry.md § 5: "Every handed group
+    must be in the report, with at least one region and one element there")."""
     (tmp_path / "mesh").mkdir()
     (tmp_path / "mesh" / "mesh.names").write_text("$ left = 1\n")
-    recipe = _write(tmp_path / "recipe.json", "recipe", dimension=2, groups={"left": 1}, size=0.1, order=1,
-                    tolerance=1e-6, growth=None, quality=None, sizes={})
-    handed = _write(tmp_path / "handed.json", "handed", dimension=2, groups={"left": 1})
-    regions = _write(tmp_path / "regions.json", "regions", dimension=2, order=1, groups={"left": {
-        "dimension": 1, "elements": 4, "measure": 1.5, "geometry": 1.5, "difference": 0.0, "quality": None}})
-    report = _write(tmp_path / "report.json", "report", dimension=2, groups=_report({"left": 1}))
-    args = (recipe, handed, regions, report, "checked.json", "outputs.json", "mesh")
+    handed = _write(tmp_path / "handed.json", "handed", dimension=2, groups={"left": 1, "right": 1})
+    report = _write(tmp_path / "report.json", "report", groups=_report({"left": 1}))
+    args = (handed, report, "checked.json", "outputs.json", "mesh")
     done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and "`left`" in done.stderr
-    regions = _write(tmp_path / "regions.json", "regions", dimension=2, order=1, groups={"left": {
-        "dimension": 1, "elements": 4, "measure": 1.0, "geometry": 1.0, "difference": 0.0, "quality": None}})
+    assert done.returncode == 1 and "`right`" in done.stderr
+    _write(tmp_path / "report.json", "report", groups={**_report({"left": 1}), "right": {"regions": [2], "elements": 0}})
+    done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
+    assert done.returncode == 1 and "`right`" in done.stderr
+    _write(tmp_path / "report.json", "report", groups=_report({"left": 1, "right": 1}))
     assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"}).returncode == 0
     assert set(json.loads((tmp_path / "outputs.json").read_text())["files"]) == {"mesh/mesh.names", "report.json"}
     assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "1"}).returncode == 1
+
+
+def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_path):
+    """Fails if femkit's observe program does not hand the person's functions each group with its
+    regions from the engine's mesh report and its dimension from the `groups.json` of the geometry
+    that mesh was made from (models.md § 5.2: `case.groups.<name>`; geometry.md § 7)."""
+    person = STAGES.parent / "person"
+    for source in (person / "observing.py", person / "values.py", STAGES / "documents.py"):
+        (tmp_path / source.name).write_bytes(source.read_bytes())
+    _write(tmp_path / "shared.json", documents.SHARED, shares=[])
+    _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
+    piece = {"dimension": 1, "tag": 1}
+    _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
+        "domain": {"dimension": 2, "pieces": [piece | {"dimension": 2}]}, "left": {"dimension": 1, "pieces": [piece]}})
+    told = subprocess.run([sys.executable, "-c", "import json, observing\n"
+                           "case = observing.case_of({'shared': 'shared.json', 'solve': 'solve', 'defs': {}, "
+                           "'study': 's', 'engine': 'elmer'}, {'report': 'report.json', 'groups': 'groups.json'})\n"
+                           "print(json.dumps({n: [g.regions, g.dimension] for n, g in vars(case.groups).items()}))"],
+                          cwd=tmp_path, capture_output=True, text=True)
+    assert told.returncode == 0 and json.loads(told.stdout) == {"domain": [[1], 2], "left": [[2], 1]}, told.stderr
 
 
 def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):

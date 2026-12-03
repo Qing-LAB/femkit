@@ -22,7 +22,7 @@ conventions, the conversions, each model's formula — is
 | The **variables** a dataset may vary with, and the **dispersion models**, are closed lists, declared as data | 2 |
 | A **material** is a folder: `material.toml` and its tables; each property holds datasets, each named by its source: a value, a table or a model | 3 |
 | A material is found in the **project first, then the global library**; `GLOBAL/` names the global one explicitly; where each came from is shown | 4 |
-| A component **assigns** a material, and a dataset per property, to each body group its contract promises | 5 |
+| A component **assigns** a material, and a dataset per property, to groups its contract promises | 5 |
 | A case holds the **data it used**, never where it was found; a changed material makes new cases, and the old ones keep their runs | 6 |
 | **Importers**, one per source, declared as data, each writing a **new** material; a value without a source is refused | 7 |
 | An engine's input writer writes a property under **the keyword its engine's translation table gives it**; a property with no row is refused by name | 8 |
@@ -94,8 +94,8 @@ kind names the variable it supplies ([`models.md`](models.md) § 4.2).
 
 **The dispersion models**, a closed list: each model's name, its sentence, the
 property it gives, the variable its formula is written in, its parameters
-with their dimensions and their signs — a list of terms where the model sums
-them — the convention its formula is written in, and the section of
+with their dimensions — a list of terms where the model sums them — the
+convention its formula is written in, and the section of
 [`material-data.md`](../science/material-data.md) that states it; the list is
 the data file, its keys on [`../reference/definitions.md`](../reference/definitions.md).
 It holds `sellmeier` and `drude_lorentz`. A model not on the list is refused,
@@ -158,12 +158,7 @@ johnson = "Room temperature"
     `refractive_index` under `exp(-iwt)`, $n$ and $\kappa$) — each a decimal
     number, read exactly, in the property's unit;
   - **`model`**: a dispersion model's name from the list (§ 2), and its
-    `parameters`, each a quantity in its declared dimension and of its
-    declared sign.
-- **Passive data**: complex data whose loss has the sign a passive material
-  cannot have under its convention
-  ([`material-data.md`](../science/material-data.md) § 2) — a table's row, a
-  model's negative damping — is a finding, naming the row or the parameter.
+    `parameters`, each a quantity in its declared dimension.
 - **A table's digest is required**: a table without `sha256`, or whose file's
   SHA-256 differs, is a finding of `project check` at `sha256`, its right
   value the file's digest — so the person who writes a table by hand pastes
@@ -182,6 +177,10 @@ johnson = "Room temperature"
   [from, to], unit}`,
   from below to, within its first and last rows — `all`, or a range beyond
   them, is a finding at `range` naming the rows' extent.
+- **The values are the source's**: what is checked is their form — each
+  key, unit, dimension, table row and digest — never what they say of the
+  material; a loss of either sign, a parameter of any sign, is taken as
+  written ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
 - **Findings come in the order a person fixes them**: a table's shape before
   its digest, so the digest offered is that of a table that reads.
 - A material file starts from one in femkit's project templates or in the
@@ -242,7 +241,7 @@ johnson = "Room temperature"
     name rule refuses — `Global/gold` — is `bad-name` at the same key,
     saying what in it breaks the rule, its right value the name it most
     likely meant.
-- **Every load is checked**: each value's type, sign and range rules; every
+- **Every load is checked**: each value's type and range rules; every
   value's unit, read by the one unit grammar ([`core.md`](core.md) § 11), so it
   converts to what each engine reads (§ 8); a dataset's missing source,
   convention or range, as § 3 says. A library material is loaded and checked
@@ -266,7 +265,7 @@ johnson = "Room temperature"
 ## 5. The assignment — a component's `[assign]`
 
 ```toml
-[assign.gold_left]                                 # a body group the component's contract promises (geometry.md § 3)
+[assign.gold_left]                                 # a group the component's contract promises (geometry.md § 3)
 material = "GLOBAL/metals/gold"
 datasets = { relative_permittivity = "johnson" }
 ```
@@ -277,20 +276,21 @@ datasets = { relative_permittivity = "johnson" }
   `femkit/materials/assign.py`, and
   registered at femkit's start after the component's own check
   ([`projects.md`](projects.md) § 6; [`api.md`](api.md) § 6); it reads the
-  component's frame and groups through the layout's object types.
-- **Each body gets exactly one material** through the groups assigned; two
-  assignments reaching one body are refused, naming the body — the rule's one
-  home ([`geometry.md`](geometry.md) § 7 checks it once the geometry exists).
+  component's groups through the layout's object types.
+- **A material fills any group the component promises**; femkit never judges
+  whether the group is a body ([`geometry.md`](geometry.md) § 7). A group the
+  component does not promise is a finding at `assign.<group>`,
+  `not-promised`, the groups it promises its choices.
 - **A property with several datasets names one**, by the property the
   formulation reads, among the datasets held under it and its equivalents
   (§ 1); there is no default dataset.
-- A study may vary a dataset as an axis — a physical sweep across sources
+- A study may vary a dataset as an axis, a sweep across its sources
   ([`models.md`](models.md) § 5).
 
 ## 6. A property's data for a case
 
 When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), for every property
-the physics reads, in every assigned body:
+the physics reads, in every assigned group:
 
 - the dataset is read and checked against its SHA-256;
 - a dataset that varies with a variable the step does not supply is refused —
@@ -310,9 +310,8 @@ the physics reads, in every assigned body:
   is refused;
 - an equivalent form is converted to the property the formulation reads (§ 1);
 - complex data is converted from its source's convention to the physics'
-  convention, and the conversion recorded; a passive material whose converted
-  loss has the wrong sign is refused, naming the material and its source
-  convention ([`material-data.md`](../science/material-data.md) § 2);
+  convention, and the conversion recorded
+  ([`material-data.md`](../science/material-data.md) § 2);
 - every quantity is read by the one unit grammar ([`core.md`](core.md) § 11).
 
 Each of these is built as a function of a dataset and the variable's value,
@@ -411,8 +410,9 @@ handed each property in femkit's name, in the unit its row says, its origin
 naming the dataset, femkit's property and the engine's keyword —
 `relative_permittivity = value (femkit); Relative Permittivity = value
 (elmer)` — and applies the row as it applies a condition's. A property with
-no row is one the engine cannot take: its writer refuses it by name, and
-prep refuses the case, `unsupported`. An engine whose input femkit writes as
+no row is one the engine cannot take: its writer refuses it by name,
+`unsupported`, and prep does with it what [`models.md`](models.md) § 7 says.
+An engine whose input femkit writes as
 a script — NGSolve's — states its rows all the same, with its parser (plan
 § 4, T). Which engines write one value as several keywords — a complex
 value's real and imaginary parts, a tensor's components — is not measured

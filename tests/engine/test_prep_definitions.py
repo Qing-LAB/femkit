@@ -30,7 +30,7 @@ ENGINE = "elmer"
 STAGED = ("gmsh", ENGINE, "postprocess")
 HALF = ('\n[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n',
         "\n\ndef half():\n    return defs.side / 2\n")
-SIDE_AXIS = '[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "m"\n'
+SIDE_AXIS = '[axes."project:definitions.side"]\nvalues = [1, 2, 3]\nunit = "m"\n'
 
 
 @pytest.fixture

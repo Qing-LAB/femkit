@@ -98,20 +98,18 @@ def _changed(definitions: Path, file: str, keys: tuple, value) -> Path:
     (("variables", "photon_energy", "spectral", "constant"), "boltzmann", "variables.photon_energy.spectral.constant"),
     (("models", "drude_lorentz", "parameters", "plasma", "units"), ["furlong"],
      "models.drude_lorentz.parameters.plasma.units[0]"),
-    (("models", "drude_lorentz", "parameters", "plasma"), {"description": "E_p", "units": ["eV"]},
+    (("models", "drude_lorentz", "parameters", "plasma"), {"description": "E_p"},
      "models.drude_lorentz.parameters.plasma"),                     # a missing key is said at its table (core.md § 2)
-    (("models", "drude_lorentz", "sums", "oscillators", "parameters", "gamma", "sign"), "small",
-     "models.drude_lorentz.sums.oscillators.parameters.gamma.sign"),
 ], ids=["a model's variable not on the list", "a model giving no property of the list", "a formula's section missing",
         "a spectral unit its relation does not give", "a spectral constant not declared", "a unit the table does not read",
-        "a parameter with no sign", "a sign not of the list"])
+        "a parameter with no unit"])
 def test_a_dispersion_list_that_misstates_itself_does_not_load(definitions, keys, value, at):
     """Fails if dispersion.toml loads with a model written in no listed variable, giving no
     property of the list, or pointing to a section its science document lacks; a spectral
     variable whose unit is not of the dimension its relation to the frequency gives it, or that
     names no declared constant; a unit the unit table does not read; or a parameter declaring no
-    sign, or one none of the signs (materials.md § 2: "a closed list … its parameters with their
-    dimensions and their signs … the section of material-data.md that states it")."""
+    unit (materials.md § 2: "a closed list … its parameters with their dimensions … the section
+    of material-data.md that states it")."""
     path = _changed(definitions, "dispersion.toml", keys, value)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
         catalogue.load_dispersion(kit.ctx().definitions)
@@ -243,20 +241,6 @@ def test_a_tables_range_runs_from_below_to_within_its_rows(slab, range_, code, r
     assert checked(slab, GLASS) == [(code, GLASS, f"{AT}.range", right, ())]
 
 
-def test_a_table_row_whose_loss_gives_energy_is_a_finding_at_its_table(slab):
-    """Fails if a refractive-index table under exp(-iwt) holding a row whose kappa is negative —
-    or one under exp(+iwt) whose imaginary part is positive — is not a finding at `table`,
-    `active`, while the same rows under the other convention are none (materials.md § 3, "Passive
-    data": "a table's row … is a finding, naming the row"; material-data.md §§ 2, 3)."""
-    gives = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,-0.1\n"
-    glass(slab, a_table(gives), measured_csv=gives)
-    assert checked(slab, GLASS) == [("active", GLASS, f"{AT}.table", None, ())]
-    glass(slab, a_table(gives, convention="exp(+iwt)"), measured_csv=gives)
-    assert checked(slab, GLASS) == []
-    glass(slab, a_table(convention="exp(+iwt)"), measured_csv=ROWS)
-    assert checked(slab, GLASS) == [("active", GLASS, f"{AT}.table", None, ())]
-
-
 DRUDE = ('[properties.relative_permittivity.metal]\nmodel = "drude_lorentz"\nconvention = "exp(-iwt)"\nsource = "s"\n'
          'range = "all"\n\n[properties.relative_permittivity.metal.parameters]\neps_inf = 1\n'
          'plasma = {value = 9, unit = "eV"}\nf0 = 1\ngamma0 = {value = 0.05, unit = "eV"}\n\n'
@@ -265,40 +249,17 @@ DRUDE = ('[properties.relative_permittivity.metal]\nmodel = "drude_lorentz"\ncon
 METAL = "properties.relative_permittivity.metal.parameters"
 
 
-@pytest.mark.parametrize("old, new, at, code, right", [
-    ('gamma0 = {value = 0.05, unit = "eV"}', 'gamma0 = {value = -0.05, unit = "eV"}', "gamma0", "wrong-sign", None),
-    ("f = 0.5", "f = -0.5", "oscillators", "wrong-sign", None),
-    ('plasma = {value = 9, unit = "eV"}', 'plasma = {value = 0, unit = "eV"}', "plasma", "wrong-sign", None),
-    ('energy = {value = 2, unit = "eV"}', 'energy = {value = -2, unit = "eV"}', "oscillators", "wrong-sign", None),
-    ('plasma = {value = 9, unit = "eV"}', "plasma = 14.98", "plasma", "wrong-dimension",
-     '{value = 14.98, unit = "eV"}'),
-], ids=["a negative damping", "an oscillator's negative strength", "a plasma energy of zero",
-        "a negative resonance energy", "a plasma energy with no unit"])
-def test_a_models_parameter_is_of_the_sign_and_dimension_its_model_declares(slab, old, new, at, code, right):
-    """Fails if a `drude_lorentz` model with positive parameters is a finding; or if one with a
-    negative damping, an oscillator's negative strength, a plasma energy of zero, a negative
-    resonance energy, or a plasma energy with no unit, is not a finding at its parameter's key — a
-    term's at its list's — with its code (materials.md § 3: "each a quantity in its declared
-    dimension and of its declared sign"; "a model's negative damping — is a finding, naming … the
-    parameter"; material-data.md § 6.2)."""
-    glass(slab, DRUDE)
+def test_a_models_parameter_is_in_the_dimension_its_model_declares_of_any_sign(slab):
+    """Fails if a `drude_lorentz` model is a finding for its parameters' signs — a negative
+    damping, an oscillator's negative strength — or if one whose plasma energy has no unit is not
+    a finding at its key, `wrong-dimension`, the value in the model's unit its right value
+    (materials.md § 3: "each a quantity in its declared dimension"; "a loss of either sign, a
+    parameter of any sign, is taken as written")."""
+    glass(slab, DRUDE.replace('gamma0 = {value = 0.05, unit = "eV"}', 'gamma0 = {value = -0.05, unit = "eV"}')
+          .replace("f = 0.5", "f = -0.5"))
     assert checked(slab, GLASS) == []
-    glass(slab, DRUDE.replace(old, new))
-    assert checked(slab, GLASS) == [(code, GLASS, f"{METAL}.{at}", right, ())]
-
-
-def test_a_parameters_sign_is_its_declaration(definitions, tmp_path):
-    """Fails if the sign a model's parameter must have is anything but its declaration in
-    dispersion.toml: declared of any sign, a negative damping is no finding; declared positive,
-    Sellmeier's A of zero is one (materials.md § 2: the models' "parameters with their dimensions
-    and their signs", declared as data)."""
-    _changed(definitions, "dispersion.toml", ("models", "drude_lorentz", "parameters", "gamma0", "sign"), "any")
-    _changed(definitions, "dispersion.toml", ("models", "sellmeier", "parameters", "A", "sign"), "positive")
-    slab = kit.copy_template(tmp_path / "projects", "layered_capacitor", "slab")
-    glass(slab, DRUDE.replace('gamma0 = {value = 0.05, unit = "eV"}', 'gamma0 = {value = -0.05, unit = "eV"}'))
-    assert checked(slab, GLASS) == []
-    glass(slab, MALITSON)
-    assert checked(slab, GLASS) == [("wrong-sign", GLASS, f"{MODEL}.parameters.A", None, ())]
+    glass(slab, DRUDE.replace('plasma = {value = 9, unit = "eV"}', "plasma = 14.98"))
+    assert checked(slab, GLASS) == [("wrong-dimension", GLASS, f"{METAL}.plasma", '{value = 14.98, unit = "eV"}', ())]
 
 
 def test_a_model_is_one_of_the_list_with_its_parameters_in_their_dimensions_and_its_convention(slab):
@@ -418,7 +379,7 @@ def test_a_dataset_an_axis_names_in_a_stationary_study_is_refused_when_it_varies
     named(slab, "demo_value")
     assert checked(slab, COMPONENT) == []
     (slab / STUDY).write_text((slab / STUDY).read_text() + '\n[axes."component:slab:assign.high.datasets.'
-                              'relative_permittivity"]\nclass = "physical sweep"\nvalues = ["demo_value", "measured"]\n')
+                              'relative_permittivity"]\nvalues = ["demo_value", "measured"]\n')
     assert checked(slab, COMPONENT) == [(*VARIES[:4], ('"demo_value"',))]
 
 

@@ -13,10 +13,9 @@ workflow.md § 2.2).
 What the pairing finds wrong is said once, in the file that needs changing, at the key that names
 what is wrong (models.md § 5.1): a group the component does not promise at the physics' or the
 recipe's key that names it; a meaning the physics lacks at its `meaning`; an axis of revolution
-the component lacks at its frame; a property a material lacks at the material's. What only the
-built geometry can tell is one note on the study. Each statement a physics makes on a group
-(`statements`), and which of them only the built geometry tells (`waits_on_geometry`), the
-project's graph reads too, to wire each group through the pairing (models.md § 11.2).
+the component lacks at its frame; a property a material lacks at the material's. A part the
+study uses that does not load says so on itself; what the study pairs with it is checked once it
+loads.
 
 Its findings:
 - on the study, at its key: `bad-unit` (error), at `display`: a unit the unit table does not read;
@@ -26,19 +25,14 @@ Its findings:
   not another of the study's — the others, with the quantity, its choices; `no-such-quantity`
   (error), there: a quantity the step's formulation does not derive, its choices those it does;
   `step-circle` (error), at `steps.<s>.takes_from`: steps taking from each other in a circle
-  (models.md § 4.5); the axes' and the crossing's (`axes.py`); each name it cites that names no
+  (models.md § 4.5); the axes' (`axes.py`); each name it cites that names no
   part (`parts.cited`);
-- `not-checked-yet` (info), on the study: at the key naming a part it uses that does not load —
-  at the file, for the project file — what is paired with it checked once it loads; at
-  `component`, once for the study, whether its groups are the places its physics' statements
-  stand on, known once the geometry is built (geometry.md § 7);
 - on the paired parts, at their keys: `not-promised` (error), at the physics' or recipe's key
-  naming a group the component does not promise — the groups that would do its choices;
-  `wrong-place` (error), at a condition's or source's group: one that cannot be a place its kind
-  stands on — the groups that may be, its choices; `no-meaning` (error), at the physics'
-  `meaning.<d>`: nothing stated for the component's dimension — the formulation's meanings for it,
-  its choices; `no-axis` (error), at the component's `frame.symmetry.axis`: an axisymmetric
-  physics paired with a frame stating no axis of revolution — the axes, its choices;
+  naming a group the component does not promise — the groups it promises its choices;
+  `no-meaning` (error), at the physics' `meaning.<d>`: nothing stated for the component's
+  dimension — the formulation's meanings for it, its choices; `no-axis` (error), at the
+  component's `frame.symmetry.axis`: an axisymmetric physics paired with a frame stating no axis
+  of revolution — the axes, its choices;
   `property-missing` (error), at the material's `properties.<p>`: a property a formulation reads,
   held neither under it nor under an equivalent form of it; at the component's
   `assign.<group>.datasets.<p>`, a dataset a step takes that no case can take yet (materials.md
@@ -68,9 +62,9 @@ from femkit.geometry.recipe import ORDER
 from femkit.jobs.request import Resources
 from femkit.materials.material import Value, varies_with
 from femkit.models import axes
-from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, called, cited, contract, datasets,
-                                 listed, material, objects)
-from femkit.models.physics import TABLES, Physics, kinds
+from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets, listed,
+                                 material, objects)
+from femkit.models.physics import TABLES, Physics
 from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
@@ -83,7 +77,6 @@ StepName = Annotated[str, Field(pattern=whole(STEP))]   # a step's name: one ste
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
 STUDY_SECTION = "3-write-each-part.md#a-study--studiesnametoml"
-CROSSING_SECTION = "5-studies-and-cases.md#several-axes-and-why-they-cross"
 TOGETHER_SECTION = "5-studies-and-cases.md#axes-that-step-together--together"
 SOLVER_SECTION = "7-run-a-study.md#when-a-solve-fails-or-does-not-converge"
 
@@ -133,10 +126,8 @@ class Numerics(Model):
 
 
 class Axis(Model):
-    """One axis: its class, its values and the one unit they are in (models.md § 5.1)."""
+    """One axis: its values and the one unit they are in (models.md § 5.1)."""
 
-    class_: Literal["numerical convergence", "geometry convergence", "physical sweep"] = Field(
-        alias="class", description="why it varies", json_schema_extra={"manual": CROSSING_SECTION})
     values: list[Number | str] = Field(min_length=1, description="its values, in order: numbers in its `unit`, or, "
                                                                  "for a material's dataset, dataset names")
     unit: str | None = as_quantity("the unit of its values, where what it varies has one", "unit", default=None)
@@ -146,16 +137,8 @@ class Together(Model):
     """A group of axes that step together (models.md § 5.1): the n-th case takes each one's n-th
     value."""
 
-    axes: list[str] = Field(min_length=2, description="the axes that step together: two or more, of one class, with "
-                                                      "as many values each")
-    reason: str = Field(description="why their values belong together, in a sentence")
-
-
-class Crossing(Model):
-    """Why axes of more than one class are crossed (models.md § 5.1)."""
-
-    axes: list[str] = Field(description="every axis of the study")
-    reason: str = Field(description="why the full product is needed, in a sentence")
+    axes: list[str] = Field(min_length=2, description="the axes that step together: two or more, with as many "
+                                                      "values each")
 
 
 class Solve(Model):
@@ -209,9 +192,6 @@ class Study(PartFile):
     together: dict[StepName, Together] = Field(default_factory=dict, description="groups of axes that step together, by "
                                                "name: the n-th case takes each one's n-th value",
                                                json_schema_extra={"doc": "models.md § 5.1", "manual": TOGETHER_SECTION})
-    crossing: Crossing | None = Field(default=None, description="when axes of more than one class are crossed: "
-                                                                "every axis, and why the full product is needed",
-                                      json_schema_extra={"manual": CROSSING_SECTION})
     solve: Solve = Field(description="what the solve needs, whatever the engine: its job's resources",
                          json_schema_extra={"doc": "models.md § 5.1", "manual": STUDY_SECTION})
     meshing: Meshing = Field(description="the job that makes its geometries and meshes: its resources",
@@ -285,7 +265,6 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     yield from _kinds(c, part, data)
     yield from _takes(c, part, data)
     yield from axes.check(c, part)
-    yield from _unloaded(c, part)
     yield from _pairing(c, part, data)
 
 
@@ -356,28 +335,15 @@ def _takes(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
         yield from visit(name)
 
 
-def _unloaded(c: Checking, part: Part) -> Iterator[Issue]:
-    """Each part the study uses that does not load, said once on the study, at the key naming it:
-    what the study pairs with it is checked once it loads; its own finding says why it does not."""
-    seen: set[str] = set()
-    for keys, used_part in used(c, part):
-        if used_part.data is None and str(used_part.address) not in seen:
-            seen.add(str(used_part.address))
-            yield c.unchecked(part, *keys, message=f"what the study pairs with {called(used_part.address)} is "
-                                                   "checked once that file loads")
-
-
 def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     """The component, physics and recipe the study pairs, read from the contract
-    (projects.md § 3): every group they name is one the component promises, at a place each
-    statement may stand on — said at the key naming it, in its own file; what only the built
-    geometry can tell, one note on the study."""
+    (projects.md § 3): every group they name is one the component promises — said at the key
+    naming it, in its own file."""
     holder = cites(c, "component", data.component)
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
         return
     pairs = f"the study `{part.address.name}` pairs"
-    uncertain: dict[str, list[str]] = {}
     read: list[FormulationDefinition] = []
     for step in data.steps.values():
         p = cites(c, "physics", step.physics, Step)
@@ -397,98 +363,26 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
                           choices=closed(Symmetry.model_fields["axis"].annotation),
                           message=f"{pairs} this component with the physics `{step.physics}`, axisymmetric in "
                                   f"{dimension}-D: name in the frame the axis the drawing turns about")
-        for at, group, what, on in statements(f, physics):
-            yield from _placed(c, p, at, k, group, here, what, on, uncertain)
+        for table in TABLES:
+            for key, entry in getattr(physics, table).items():
+                at, group = ((table, key), key) if table == "conditions" else ((table, key, "on"), entry.on)
+                yield from _promised(c, p, at, k, group, here)
     recipe = cites(c, "mesh", data.mesh)
     for group in objects(c.opened, recipe, SIZE) if recipe is not None else {}:
-        yield from _placed(c, recipe, ("sizes", group), k, group,
-                           f"{pairs} this recipe with the component `{k.part.address.name}`", "a size", None, {})
-    if uncertain:
-        yield c.unchecked(part, "component", message=_uncertain(uncertain, k))
+        yield from _promised(c, recipe, ("sizes", group), k, group,
+                             f"{pairs} this recipe with the component `{k.part.address.name}`")
     yield from _filled(c, part, k, read)
     yield from _varies(c, part, data, k)
 
 
-def statements(f: FormulationDefinition, physics: Physics
-               ) -> Iterator[tuple[tuple[str, ...], str, str, list[str] | None]]:
-    """Each statement of ``physics`` that stands on a group (models.md §§ 3, 5.1) — a condition on
-    the group it is keyed by, a source on its `on` — with its key, the group, what it is as a person
-    says it, and the places its kind stands on as ``f`` declares it; None for a kind ``f`` lacks,
-    whose own finding says so."""
-    for table, (noun, _) in TABLES.items():
-        for key, entry in getattr(physics, table).items():
-            spec = kinds(f, table).get(entry.kind)
-            at, group = ((table, key), key) if table == "conditions" else ((table, key, "on"), entry.on)
-            yield at, group, f"a {entry.kind} {noun}", spec.on if spec is not None else None
-
-
-def fitting(c: Checking, k: Contract, group: str, on: list[str]) -> tuple[list[str], list[str]]:
-    """The places ``group`` may be before the geometry exists, and those of them a statement that
-    stands ``on`` those places may stand on: none of them, the statement is on a wrong place; fewer,
-    which it is waits on the built geometry (geometry.md § 7)."""
-    may = k.places(group, c.places)
-    return may, [p for p in may if p in on]
-
-
-def waits_on_geometry(c: Checking, part: Part) -> set[tuple[str, tuple[str, ...]]]:
-    """Each statement the study's pairing names a group in whose fit only the built geometry tells
-    — the part holding it, by its address, and its key — the one fact a wire through that group
-    reads as not checked yet (models.md §§ 5.1, 11.2; web.md § 7.6), told as `project check`'s note
-    tells it (`_placed`)."""
-    holder = cites(c, "component", part.data.component)
-    k = contract(c.opened, holder) if holder is not None else None
-    found: set[tuple[str, tuple[str, ...]]] = set()
-    for step in part.data.steps.values() if k is not None else ():
-        p = cites(c, "physics", step.physics, Step)
-        f = c.formulations.get(p.data.formulation) if p is not None else None
-        for at, group, _, on in statements(f, p.data) if f is not None else ():
-            if group in k.groups and on is not None:
-                may, fits = fitting(c, k, group, on)
-                if fits and len(fits) < len(may):
-                    found.add((str(p.address), at))
-    return found
-
-
-def _placed(c: Checking, holder: Part, at: tuple[str, ...], k: Contract, group: str, here: str, what: str,
-            on: list[str] | None, uncertain: dict[str, list[str]]) -> Iterator[Issue]:
-    """``what`` stands on ``group``, named at ``at`` of ``holder``: a group the component
-    promises and, given the places it may stand ``on``, one that may be such a place — certainly,
-    or, noted in ``uncertain``, once the geometry exists (geometry.md § 7)."""
+def _promised(c: Checking, holder: Part, at: tuple[str, ...], k: Contract, group: str,
+              here: str) -> Iterator[Issue]:
+    """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
+    § 7): one it does not, `not-promised`, the groups it promises its choices."""
     if group not in k.groups:
-        would = k.standing(on, c.places) or list(k.groups)
+        would = list(k.groups)
         yield c.issue(holder, *at, code="not-promised", label=group, choices=would,
                       message=f"{here}, which promises no group `{group}`" + meant(group, would))
-        return
-    if on is None:
-        return
-    may, fits = fitting(c, k, group, on)
-    if not fits:
-        would = k.standing(on, c.places)
-        yield c.issue(holder, *at, code="wrong-place", label=group, choices=would,
-                      message=f"{what} stands on {' or '.join(_word(p) for p in on)}, and `{group}`, of dimension "
-                              f"{k.groups[group]} in `{k.part.address.name}`, is "
-                              f"{' or '.join(_word(p) for p in may) or 'no place'}")
-    elif len(fits) < len(may):
-        uncertain.setdefault(" or ".join(_word(p) for p in fits), []).append(group)
-
-
-def _word(place: str) -> str:
-    """A place as a person says it, with its article: `an outer boundary`, `a body`."""
-    words = place.replace("_", " ")
-    return ("an " if words[0] in "aeiou" else "a ") + words
-
-
-def _uncertain(uncertain: dict[str, list[str]], k: Contract) -> str:
-    """One note for every group whose place only the built geometry tells: `whether `left` and
-    `right` are each an outer boundary, and `middle` an interface, is checked once …`."""
-    said = []
-    for i, (place, groups) in enumerate(uncertain.items()):
-        groups = list(dict.fromkeys(groups))
-        verb = "is " if len(groups) == 1 else "are each "
-        said.append(f"{listed(groups)} {verb if i == 0 else ('each ' if len(groups) > 1 else '')}{place}")
-    whole_list = said[0] if len(said) == 1 else ", ".join(said[:-1]) + ", and " + said[-1]
-    return (f"whether {whole_list}{',' if len(said) > 1 else ''} is checked once the geometry of "
-            f"`{k.part.address.name}` is built")
 
 
 def _filled(c: Checking, part: Part, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:

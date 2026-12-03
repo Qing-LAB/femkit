@@ -27,8 +27,7 @@ from femkit.projects import door
 from femkit.workflow.identity import MadeFrom
 
 #: The Laplace study's one axis as its template writes it, each key under its help (`described`).
-AXIS = (f'[axes."mesh:uniform:size"]\n# {described(Axis.model_fields["class_"])}\nclass = "numerical convergence"\n'
-        f'# {described(Axis.model_fields["values"])}\nvalues = [0.1, 0.05, 0.025]\n'
+AXIS = (f'[axes."mesh:uniform:size"]\n# {described(Axis.model_fields["values"])}\nvalues = [0.1, 0.05, 0.025]\n'
         f'# {described(Axis.model_fields["unit"])}\nunit = "m"\n')
 SIZE = 'size = {value = 0.1, unit = "m"}'           # the Laplace recipe's size
 LEFT = 'value = {value = 0, unit = "V"}'             # the Laplace physics' left side's potential
@@ -95,7 +94,7 @@ def test_two_spellings_of_one_value_give_one_case(laplace, values, cases_made):
     or held as it is spelled — or two different lengths give one (models.md § 5.3: "500 nm" and
     "0.5 µm" give the same ID)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", AXIS,
-                f'[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = {values}\nunit = "nm"\n')
+                f'[axes."project:definitions.side"]\nvalues = {values}\nunit = "nm"\n')
     assert len(prepped().added) == cases_made == len(written(laplace))
 
 
@@ -107,7 +106,7 @@ def test_one_length_in_two_units_gives_one_case(tmp_path):
     for name, values, unit in (("a", "[500]", "nm"), ("b", "[0.5]", "µm")):
         folder = kit.copy_template(tmp_path / "projects", "laplace_square", name)
         kit.rewrite(folder / "studies" / "potential_distribution.toml", AXIS,
-                    f'[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = {values}\nunit = "{unit}"\n')
+                    f'[axes."project:definitions.side"]\nvalues = {values}\nunit = "{unit}"\n')
         made.append(prepped(name).added)
     assert made[0] == made[1] and len(made[0]) == 1
 
@@ -128,13 +127,14 @@ def test_two_studies_of_one_content_each_write_their_own_cases(laplace):
 
 
 def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_path):
-    """Fails if a number's spelling — `1e-9` or `1.0e-9`, a material's `1` or `1.0` —
+    """Fails if a number's spelling — `0.5` or `5e-1`, a material's `1` or `1.0` —
     changes a case's ID, if adding an observable does, or if a material's value does not
     (models.md § 5.3: "Every quantity — … a material's value or range, a mesh size — is written as
     {value, dimension}"; § 5.2: an observables part enters no case)."""
     a = kit.copy_template(tmp_path / "projects", "laplace_square", "a")
     b = kit.copy_template(tmp_path / "projects", "laplace_square", "b")
-    kit.rewrite(b / "mesh" / "uniform.toml", "tolerance = 1e-9", "tolerance = 1.0e-9")
+    kit.rewrite(a / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")
+    kit.rewrite(b / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 5e-1")
     kit.rewrite(b / "materials" / "vacuum" / "material.toml", "value = 1", "value = 1.0")
     kit.rewrite(b / "observables" / "midpoint_potential" / "observables.toml", "[observables.potential_centre]\n",
                 '[observables.field]\nfunction = "field"\ntype = "float"\nunit = "V/m"\n\n'
@@ -150,8 +150,7 @@ def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_pat
 @pytest.mark.parametrize("file, old, new, code, subject", [
     ("physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "has-findings",
      "physics:electrostatics"),
-    ("studies/potential_distribution.toml", AXIS,
-     AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n',
+    ("studies/potential_distribution.toml", AXIS, AXIS + '\n[axes."project:definitions.nowhere"]\nvalues = [1, 2]\n',
      "has-findings", "study:potential_distribution"),
     ("project.toml", 'studies = ["potential_distribution"]', "studies = []", "not-named",
      "study:potential_distribution"),
@@ -164,8 +163,8 @@ def test_a_number_written_two_ways_gives_one_case_and_an_observable_none(tmp_pat
 def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(laplace, file, old, new, code,
                                                                               subject):
     """Fails if `study prep` writes cases, or fails otherwise than by a refusal naming the part,
-    while a part the study uses does not load or has a finding — axes of different classes crossed
-    without a `[crossing]` among them — or while the project file does not name the study or its
+    while a part the study uses does not load or has a finding — an axis keyed by nothing an axis
+    may vary among them — or while the project file does not name the study or its
     component, or says so by the command `study prep` replaced (models.md § 5.3; projects.md § 3:
     "inert, never loaded into a case"); or if a part that does not load is refused otherwise than
     the one way the door refuses one, `UsageError` `unloadable` (projects.md § 6)."""
@@ -181,18 +180,18 @@ def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(la
     ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "`physics:electrostatics` does not load"),
     ("mesh/uniform.toml", SIZE, SIZE.replace("size", "sise", 1), "`mesh:uniform` does not load"),
 ], ids=["a physics with an unclosed quote", "a recipe with a misspelled key"])
-def test_a_study_using_a_part_that_does_not_load_lists_as_making_no_case_and_is_not_complete(laplace, file, old,
-                                                                                           new, why):
+def test_a_study_using_a_part_that_does_not_load_lists_as_making_no_case(laplace, file, old, new, why):
     """Fails if `study list` or `case list` does not say that `study prep` cannot make the cases of
     a study using a part that does not load, naming that part by its address — never by its kind's
-    name, which reads as many for a kind named in the plural (models.md §§ 5.1, 11.1; projects.md
-    §§ 5, 8)."""
+    name, which reads as many for a kind named in the plural — or the part that does not load is
+    not the one whose state says so, the study's own file holding nothing wrong (models.md §§ 5.1,
+    11.1: "A part the study uses that does not load says so on itself"; projects.md §§ 5, 8)."""
     kit.rewrite(laplace / file, old, new)
     for verb in ("study.list", "case.list"):
         assert [(s.name, s.makes, s.why) for s in kit.run(verb, project="laplace_square").studies] == [
             ("potential_distribution", False, why)]
     states = {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}
-    assert states["study:potential_distribution"] == "unchecked"
+    assert (states[why.split("`")[1]], states["study:potential_distribution"]) == ("unloadable", "complete")
 
 
 def test_case_list_shows_each_studys_cases_their_point_and_a_study_whose_cases_prep_cannot_make(laplace):
@@ -227,7 +226,7 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
     size, degree = "mesh:uniform:size", "study:potential_distribution:numerics.element.degree"
     study = laplace / "studies" / "potential_distribution.toml"
     kit.rewrite(study, f'[axes."{size}"]',                             # declared first, though it sorts last
-                f'[axes."{degree}"]\nclass = "numerical convergence"\nvalues = [2, 1]\n\n[axes."{size}"]')
+                f'[axes."{degree}"]\nvalues = [2, 1]\n\n[axes."{size}"]')
     kit.rewrite(study, "[0.1, 0.05, 0.025]", "[0.05, 0.1, 0.025]")
     prepped()
 
@@ -237,7 +236,7 @@ def test_case_list_orders_a_studys_cases_by_their_point_as_the_study_lists_it(la
 
     points = [(d, s) for d in ("2", "1") for s in ("0.05 m", "0.1 m", "0.025 m")]
     assert listed() == [(d, s, True) for d, s in points]
-    kit.rewrite(laplace / "mesh" / "uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")   # each point anew
+    kit.rewrite(laplace / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")   # each point anew
     prepped()
     assert listed() == [(d, s, True) for d, s in points] + [(d, s, False) for d, s in points]
     kit.rewrite(study, "[0.05, 0.1, 0.025]", "[0.2, 0.05]")
@@ -294,12 +293,11 @@ def test_femkit_reads_and_writes_its_outputs_only_in_a_folder_the_layout_says_it
 
 # ------------------------------------------------------------------ axes that step together (models.md § 5.1)
 
-#: Two axes of one class the Laplace study steps together, three values each: the side as built and
-#: the bias it was measured at.
-TOGETHER = ('[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "m"\n\n'
-            '[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "V"\n\n'
-            '[together.samples]\naxes = ["project:definitions.side", "project:definitions.bias"]\n'
-            'reason = "each square as built, with the bias it was measured at"\n')
+#: Two axes the Laplace study steps together, three values each: the side as built and the bias it
+#: was measured at.
+TOGETHER = ('[axes."project:definitions.side"]\nvalues = [1, 2, 3]\nunit = "m"\n\n'
+            '[axes."project:definitions.bias"]\nvalues = [1, 2, 3]\nunit = "V"\n\n'
+            '[together.samples]\naxes = ["project:definitions.side", "project:definitions.bias"]\n')
 
 
 def step_together(folder: Path, text: str = TOGETHER) -> None:
@@ -315,8 +313,8 @@ def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_a
     """Fails if two axes a group steps together are crossed — nine cases where the n-th case takes
     each one's n-th value — or the group is not crossed as one axis with the others, at its first
     axis's place in the cases' order, which `case list` shows (models.md §§ 5.1, 5.3)."""
-    step_together(laplace, TOGETHER.replace("[together", '[axes."mesh:uniform:size"]\nclass = "physical sweep"\n'
-                                                     'values = [0.1, 0.2]\nunit = "m"\n\n[together'))
+    step_together(laplace, TOGETHER.replace("[together", '[axes."mesh:uniform:size"]\nvalues = [0.1, 0.2]\n'
+                                                     'unit = "m"\n\n[together'))
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
     prepped()
     points = sorted((p["project:definitions.side"]["value"], p["project:definitions.bias"]["value"])
@@ -330,17 +328,14 @@ def test_axes_that_step_together_make_as_many_cases_as_each_has_values_crossed_a
 @pytest.mark.parametrize("text, code", [
     (TOGETHER.replace('axes = ["project:definitions.side", "project:definitions.bias"]',
                       'axes = ["project:definitions.side", "project:definitions.gap"]'), "together-unknown"),
-    (TOGETHER + '\n[together.again]\naxes = ["project:definitions.bias", "project:definitions.side"]\nreason = "again"\n',
+    (TOGETHER + '\n[together.again]\naxes = ["project:definitions.bias", "project:definitions.side"]\n',
      "together-twice"),
-    (TOGETHER.replace('class = "physical sweep"\nvalues = [1, 2, 3]\nunit = "V"',
-                      'class = "numerical convergence"\nvalues = [1, 2, 3]\nunit = "V"'), "together-classes"),
     (TOGETHER.replace('values = [1, 2, 3]\nunit = "V"', 'values = [1, 2]\nunit = "V"'), "together-lengths"),
-], ids=["an address no axis has", "an axis in two groups", "axes of two classes", "different numbers of values"])
+], ids=["an address no axis has", "an axis in two groups", "different numbers of values"])
 def test_a_group_breaking_its_rule_is_a_finding_at_its_key_and_prep_makes_nothing(laplace, text, code):
     """Fails if a group of axes stepping together that names an address no axis of the study has,
-    an axis an earlier group names, axes of two classes, or axes holding different numbers of
-    values is not an error at the group's key, `together.<name>`, which `study prep` refuses
-    (models.md §§ 5.1, 13)."""
+    an axis an earlier group names, or axes holding different numbers of values is not an error at
+    the group's key, `together.<name>`, which `study prep` refuses (models.md §§ 5.1, 13)."""
     step_together(laplace, text)
     found = [(i.code, i.key) for i in kit.run("project.check", project="laplace_square").issues if i.code == code]
     assert found and found[0][1].startswith("together.")
@@ -358,13 +353,10 @@ def test_an_axis_states_its_values_as_plain_numbers_and_its_unit_once(laplace):
     `unit` stated once on the axis"; core.md § 11)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml",
                 f'values = [0.1, 0.05, 0.025]\n# {described(Axis.model_fields["unit"])}\nunit = "m"',
-                'values = [100, 50]\nunit = "mm"\n\n[axes."project:definitions.bias"]\nclass = "physical sweep"\n'
+                'values = [100, 50]\nunit = "mm"\n\n[axes."project:definitions.bias"]\n'
                 'values = [1, 2.5]\nunit = "kV"\n\n[axes."study:potential_distribution:numerics.element.degree"]\n'
-                'class = "numerical convergence"\nvalues = [2]\n\n'
-                '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "physical sweep"\n'
-                'values = ["definition"]\n\n[crossing]\naxes = ["mesh:uniform:size", "project:definitions.bias", '
-                '"study:potential_distribution:numerics.element.degree", '
-                '"component:square:assign.domain.datasets.relative_permittivity"]\nreason = "every pairing"\n')
+                'values = [2]\n\n[axes."component:square:assign.domain.datasets.relative_permittivity"]\n'
+                'values = ["definition"]\n')
     assert not [i for i in kit.run("project.check", project="laplace_square").issues
                 if i.severity == "error" and i.file == "studies/potential_distribution.toml"]
     prepped()
@@ -407,18 +399,14 @@ def test_an_axis_whose_unit_or_value_does_not_fit_what_it_varies_is_a_finding_at
 
 
 @pytest.mark.parametrize("axis", [
-    '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "physical sweep"\n'
-    'values = ["definition"]\nunit = "m"\n',
-    '[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\n'
-    'values = [1, 2]\nunit = "m"\n',
+    '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nvalues = ["definition"]\nunit = "m"\n',
+    '[axes."study:potential_distribution:numerics.element.degree"]\nvalues = [1, 2]\nunit = "m"\n',
 ], ids=["over a dataset", "over a dimensionless field"])
 def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
     """Fails if an axis over a dataset, or over a field with no dimension, states a unit and
     `project check` takes it (models.md § 5.1: "over a dataset its names, over a dimensionless
     field plain numbers with no unit")."""
-    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "[solve]\n", axis + "\n[crossing]\naxes = ["
-                '"mesh:uniform:size", ' + f'"{axis[7:axis.index("]") - 1]}"]\nreason = "every pairing"\n\n'
-                "[solve]\n")
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", "[solve]\n", axis + "\n[solve]\n")
     issues = [i for i in kit.run("project.check", project="laplace_square").issues
               if i.severity == "error" and i.file == "studies/potential_distribution.toml"]
     assert [(i.code, i.key) for i in issues] == [("bad-axis-unit", f'axes."{axis[7:axis.index("]") - 1]}".unit')]
@@ -437,14 +425,16 @@ def test_an_axis_over_what_has_no_unit_states_none(laplace, axis):
 #: materials' dataset was named by what it is, `constant` — the one change, its case's earlier ID,
 #: 0e7ad8f7…, that of its content with the dataset's earlier name put back; and taken again once
 #: that dataset was named by its source, `demo_value` — the one change again, its earlier ID
-#: 230d3b1c….
+#: 230d3b1c…; and taken again once the recipe's `tolerance` and `quality` were removed (ADR 0033)
+#: — the one change, each case's earlier ID that of its content with `tolerance = 1e-9` and
+#: `quality` unset put back (earlier ba9827e0…, bb71a2cd…, cbd144ec…, and 098b51c9…).
 BEFORE = {
     ("laplace_square", "potential_distribution"): [
-        "ba9827e0fb7c950cccb625a1b56adc74209ee02818167f73c0e3dbb166bdbf09",
-        "bb71a2cda232e717df78037d710a341d21a98f205a2a1d5f4669e5d1cf79ad28",
-        "cbd144ec33816ef9038251ce077b8a27ae940a3739241d96e07d07d10fdc9ccd"],
+        "048026fb67024586b2b713476d8a1f1a60b4fc40999bb3e8842ffc0884125832",
+        "72dbd5ff76f953b638c780f5caf6b092ae5eaa245cfa123d6401867c8844a61b",
+        "9d5782940e16b151c90dc8ba5b009601891c29ba2f34f781385b0d9816c39110"],
     ("layered_capacitor", "potential_distribution"): [
-        "098b51c9d950d7ad149d47225846819809855a65a9558fa16c594e9fba84ddc8"],
+        "013e9203bcd5142a4e7b91de566d89792fbd55a1a11f0628a97a724f9b46c398"],
 }
 
 
@@ -471,14 +461,15 @@ def test_each_templates_cases_hold_the_values_they_held_before_the_one_quantity_
 #: geometry.py said its words plainly, the script's SHA-256 a file of the case (earlier ea745c0f…),
 #: once that dataset was named by its source, `demo_value` (earlier 03296444…), and once each
 #: template's geometry.py named its chapter of the manual in its opening paragraph (earlier
-#: 035f75f7… and 2c06234c…).
+#: 035f75f7… and 2c06234c…), and once the recipe's `tolerance` and `quality` were removed, as
+#: `BEFORE` was (earlier 42f65a5a…, 5aed0951…, 95b249fe…, and d2525aae…).
 TYPED = {
     ("laplace_square", "potential_distribution"): [
-        "42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9",
-        "5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a",
-        "95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782"],
+        "0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6",
+        "57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02",
+        "698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2"],
     ("layered_capacitor", "potential_distribution"): [
-        "d2525aaeb7051d05e0b60aa2e41ffbe9e1fc3ad67a93cb7b2365254ed4126726"],
+        "d7471b542492bfae5e471ffefd8ebe773d347a84b9cef9b5db6155e4f51187fe"],
 }
 
 

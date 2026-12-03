@@ -1,6 +1,6 @@
 /* Graph: the canvas — free-standing cards, each wearing its group's colour on its title; its slots as
    rows, each dot on the edge facing its wires' other ends, in the colour of what it carries;
-   curved wires in those colours, a waiting one dashed; what is lit stands out and the rest is dimmed;
+   curved wires in those colours; what is lit stands out and the rest is dimmed;
    the clicked wires' sentences by the click; a legend and a minimap over the canvas. */
 .graph { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; background: var(--color-canvas); }
 .graph__toolbar {
@@ -168,7 +168,6 @@
    over does nothing — React Flow leaves a wire nobody selects `inactive`, without pointer events. */
 .graph .react-flow__edge.graph__wire { pointer-events: visibleStroke; cursor: pointer; }
 .graph__wire .react-flow__edge-path { stroke: var(--wire, var(--color-wire)); stroke-width: var(--size-rule); fill: none; }
-.graph__wire--waiting .react-flow__edge-path { stroke-dasharray: var(--space-1) var(--space-1); }
 .graph__wire--lit .react-flow__edge-path { stroke-width: var(--size-ring); }
 .graph__wire--dim { opacity: var(--color-opacity-dim); }
 .graph__wire { transition: opacity var(--motion-quick) var(--motion-ease-standard); }
@@ -190,8 +189,8 @@
 .graph__tip-line { margin: 0; }
 .graph__tip-line + .graph__tip-line { margin-top: var(--space-1); padding-top: var(--space-1); border-top: var(--size-hairline) solid var(--color-line); }
 
-/* The legend, opened from the toolbar: the groups' looks, what the wires carry, what a dashed wire means;
-   a group's look in little, its swatch, the list beside the canvas shows too. */
+/* The legend, opened from the toolbar: the groups' looks and what the wires carry; a group's look
+   in little, its swatch, the list beside the canvas shows too. */
 .graph__legend {
   position: absolute; top: var(--space-2); right: var(--space-2); z-index: var(--layer-overlay);
   display: flex; flex-direction: column; gap: var(--space-2); max-width: var(--layout-canvas-min); padding: var(--space-2) var(--space-3);
@@ -218,7 +217,6 @@
   left: 50%; top: calc(var(--size-rule) * -1); transform: translateX(-50%); background: var(--color-surface);
 }
 .graph__legend-line { width: var(--space-5); border-top: var(--size-rule) solid var(--wire, var(--color-wire)); }
-.graph__legend-line--waiting { border-top-style: dashed; }
 
 /* The project's banner: a quiet panel at the canvas's top-left, over it and still while it pans and
    zooms, in its section's colour on its edge; folded, its name alone. */

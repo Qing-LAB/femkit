@@ -9,7 +9,12 @@ bound to one engine lives under its name in the study's `[solve]` — and
 decision 10 by ADR 0025 (decisions 4–8) — observables are computed after
 the solve by the person's functions, which read the engine's own files, and
 kept in one store. Its "translator" is what ADR 0025 (decision 10) names
-an engine's input writer
+an engine's input writer. Decisions 3–5 are amended by
+[ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02, the person's). Only
+a line that the engine cannot take holds a solve back, with T; until then
+it refuses `study prep` ([`models.md`](../contracts/models.md) § 7). The decisions are
+withdrawn. An unproven line is said, and comparisons refuse nothing
+because of it
 
 **Authority:** the reasons and the alternatives only;
 [`models.md`](../contracts/models.md) owns the rules

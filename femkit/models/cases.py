@@ -22,8 +22,8 @@ cases step, each case built from them (`made`), with the words its plan says eac
 in sync: a case resting on one not at hand at its point waits for `study prep` (`Waits`), said in
 one finding (`waiting`), never made from a value used silently.
 
-A case holds each body's material by its name in its library, never `GLOBAL/`, and the data of
-each dataset it used, never where it was found (materials.md § 6): a case written before a
+A case holds each assigned group's material by its name in its library, never `GLOBAL/`, and the
+data of each dataset it used, never where it was found (materials.md § 6): a case written before a
 material's data changed is told by comparing what it holds with what its material holds now
 (`held_now`, `now`) — shown by `case list`, and by the plan of `study prep` for each case it
 writes in its place (`renewed`)."""
@@ -221,7 +221,7 @@ class CaseDataset(Model):
 
 
 class CaseAssignment(Model):
-    """One body's material in a case (materials.md §§ 4, 6): by its name in its library, never
+    """One group's material in a case (materials.md §§ 4, 6): by its name in its library, never
     `GLOBAL/`, so one material written either way is one case, with the dataset of every property
     the steps' physics read."""
 
@@ -233,9 +233,10 @@ class CaseAssignment(Model):
 class CaseComponent(Drawing):
     """The component in a case (models.md § 5.3): its frame, the values of the inputs its contract
     declares, each of its files with its SHA-256 — its script's among them — its promised groups,
-    and each body's material with the dataset of every property the steps' physics read."""
+    and each assigned group's material with the dataset of every property the steps' physics
+    read."""
 
-    assign: dict[str, CaseAssignment] = Field(description="each body group's material, by the group")
+    assign: dict[str, CaseAssignment] = Field(description="each assigned group's material, by the group")
 
     def drawing(self) -> Drawing:
         """All of it but its assignment, as its script draws it (`Drawing`)."""
@@ -254,7 +255,8 @@ class Case(Model):
 
     schema_: Literal[SHAPE] = Field(alias="schema", description="the shape this file is written in, raised when it "
                                                                 "changes")
-    component: CaseComponent = Field(description="the component: what its script draws, and each body's material")
+    component: CaseComponent = Field(description="the component: what its script draws, and each assigned group's "
+                                                  "material")
     steps: dict[str, CaseStep] = Field(description="each step by its name: its kind, its physics resolved — the "
                                                    "meaning of the component's dimension alone — and what it takes")
     mesh: CaseRecipe = Field(description="the mesh recipe, resolved, every default written",
@@ -371,8 +373,8 @@ def _value(c: Checking, study: Part, key: str, value: Any, applied: axes.Applied
 
 def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str]) -> CaseComponent:
     """The component as a case holds it: its frame, its inputs' values, its files' digests, its
-    groups, and each body's material — the project's own, or the global library's, as its name
-    finds it (materials.md § 4) — by its name in its library, never `GLOBAL/`, so one material
+    groups, and each assigned group's material — the project's own, or the global library's, as its
+    name finds it (materials.md § 4) — by its name in its library, never `GLOBAL/`, so one material
     written either way is one case, with the dataset of every property the physics read (§ 6),
     never where it was found; a dataset its assignment leaves to choose among several is
     unstated. A material found nowhere, or that does not load, has refused the cases already:
@@ -566,10 +568,10 @@ def as_written(value: Any) -> str:
 
 def now(c: Checking, part: Part | None, written: dict[str, Case | str], making: set[str]
         ) -> dict[str, tuple[list[Filled], str]]:
-    """Each case of a study written and loading: each body's material and dataset as the case holds
-    them, where its material is found now — the global library's read where the project no longer
-    names it — and, for one ``making`` lacks, how its data differs from what the material holds
-    now; and the ID the case would have with that data (`held_now`; materials.md §§ 4, 6)."""
+    """Each case of a study written and loading: each assigned group's material and dataset as the
+    case holds them, where its material is found now — the global library's read where the project
+    no longer names it — and, for one ``making`` lacks, how its data differs from what the material
+    holds now; and the ID the case would have with that data (`held_now`; materials.md §§ 4, 6)."""
     loaded = {i: case for i, case in written.items() if not isinstance(case, str)}
     door.load_library(c.opened, c.opened.layout.objects[PROPERTY].part,
                       {names.bare(f.material) for case in loaded.values() for f in case.component.assign.values()},
@@ -586,7 +588,7 @@ def renewed(c: Checking, part: Part, written: dict[str, Case | str], making: set
             ) -> dict[str, tuple[str, list[Filled]]]:
     """Each case ``part`` makes now and has not written that takes the place of a case written
     before its materials' data changed (materials.md § 6), by its ID: the case it takes the place
-    of, and each body's data as that case holds it, with how it differs now."""
+    of, and each assigned group's data as that case holds it, with how it differs now."""
     return {new: (old, filled) for old, (filled, new) in now(c, part, written, making).items()
             if new != old and new in making and new not in written}
 
@@ -622,8 +624,8 @@ class DataChange(Model):
 
 @dataclass(frozen=True)
 class Filled:
-    """One property of one body's material, as a case holds it (materials.md §§ 4, 6): the body
-    group, the material by its name in its library, the property, and the dataset used with its
+    """One property of one assigned group's material, as a case holds it (materials.md §§ 4, 6):
+    the group, the material by its name in its library, the property, and the dataset used with its
     source — from the case's own data, which holds it; where the material's name finds it now, by
     the name that names it exactly, none where nothing does; and how the dataset's data differs
     from what the material holds now — nothing, for a case its study makes now."""
@@ -638,11 +640,11 @@ class Filled:
 
 
 def held_now(c: Checking, study: Part | None, case: Case) -> tuple[list[Filled], str]:
-    """Each body's material and each property's dataset as ``case`` holds them, each with where
-    its material is found now and how the dataset's data differs from what it holds now
+    """Each assigned group's material and each property's dataset as ``case`` holds them, each
+    with where its material is found now and how the dataset's data differs from what it holds now
     (`Filled`); and the ID the case would have with each dataset's data as its material now holds
-    it — its own ID, where none differs (materials.md § 6; models.md § 5.3). The material a body's
-    name is now is the one ``study``'s component assigns that body now, where it is that material
+    it — its own ID, where none differs (materials.md § 6; models.md § 5.3). The material a group's
+    name is now is the one ``study``'s component assigns that group now, where it is that material
     written either way, and otherwise the one the name finds, the project's own first (§ 4)."""
     out, assign = [], {}
     for group, held in sorted(case.component.assign.items()):

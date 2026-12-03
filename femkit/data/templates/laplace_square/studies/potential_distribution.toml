@@ -52,8 +52,6 @@ kind = "direct"
 
 # the recipe's size, halved twice
 [axes."mesh:uniform:size"]
-# why it varies: one of `numerical convergence`, `geometry convergence`, `physical sweep`
-class = "numerical convergence"
 # its values, in order: numbers in its `unit`, or, for a material's dataset, dataset names
 values = [0.1, 0.05, 0.025]
 # the unit of its values, where what it varies has one
@@ -63,17 +61,8 @@ unit = "m"
 # [together]
 
 # [together.samples]
-# the axes that step together: two or more, of one class, with as many values each
+# the axes that step together: two or more, with as many values each
 # axes = ["project:definitions.side", "project:definitions.bias"]
-# why their values belong together, in a sentence
-# reason = "each square as built, with the bias it was measured at"
-
-# when axes of more than one class are crossed: every axis, and why the full product is needed
-# [crossing]
-# every axis of the study
-# axes = ["mesh:uniform:size", "project:definitions.bias"]
-# why the full product is needed, in a sentence
-# reason = "the centre must hold half the bias at every size, whatever the bias"
 
 # what the solve needs, whatever the engine: its job's resources
 [solve]

@@ -1,22 +1,22 @@
 {
   "formulation": "electrostatics",
   "unknown": "potential",
-  "schema": 3,
+  "schema": 4,
   "dimension": 2,
   "step": {"handle": "step", "origin": "the fixture's step", "unit": "1", "value": "stationary"},
   "meaning": {"handle": "meaning", "origin": "the fixture's meaning", "unit": "1", "value": "per unit depth"},
   "scaling": {"handle": "scaling", "origin": "the fixture's scaling", "unit": "1", "value": 1.0},
   "mesh": {"handle": "mesh", "origin": "the fixture's mesh", "unit": "1", "value": "mesh"},
   "groups": [
-    {"dimension": 1, "name": "bottom", "place": "outer_boundary",
+    {"dimension": 1, "name": "bottom", "kept": true,
      "value": {"handle": "group:bottom", "origin": "the fixture's group:bottom", "unit": "1", "value": "bottom"}},
-    {"dimension": 1, "name": "left", "place": "outer_boundary",
+    {"dimension": 1, "name": "left", "kept": true,
      "value": {"handle": "group:left", "origin": "the fixture's group:left", "unit": "1", "value": "left"}},
-    {"dimension": 1, "name": "right", "place": "outer_boundary",
+    {"dimension": 1, "name": "right", "kept": true,
      "value": {"handle": "group:right", "origin": "the fixture's group:right", "unit": "1", "value": "right"}},
-    {"dimension": 2, "name": "square", "place": "body",
+    {"dimension": 2, "name": "square", "kept": true,
      "value": {"handle": "group:square", "origin": "the fixture's group:square", "unit": "1", "value": "square"}},
-    {"dimension": 1, "name": "top", "place": "outer_boundary",
+    {"dimension": 1, "name": "top", "kept": true,
      "value": {"handle": "group:top", "origin": "the fixture's group:top", "unit": "1", "value": "top"}}
   ],
   "materials": {
@@ -45,6 +45,5 @@
     "vacuum_permittivity": {"handle": "constant:vacuum_permittivity", "origin": "the fixture's vacuum permittivity",
                             "unit": "F/m", "value": 8.8541878188e-12}
   },
-  "defaults": {},
   "statements": {}
 }

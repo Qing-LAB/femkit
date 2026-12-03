@@ -59,9 +59,6 @@ and, where there is one, the key, each message a plain sentence that leaves both
 - `unloadable` (warning), subject the record's full path: a library's record of femkit's copies
   that does not load — read as recording none.
 
-A check says what it cannot check yet as an `info` finding, code `not-checked-yet` (`UNCHECKED`,
-projects.md § 6), which a part's state reads (projects.md § 8).
-
 A refusal met in a project becomes a finding one way, `finding_of`: `Issue.of`, placed at its part's
 file, key and line where its subject is a part's address or a value's in it (core.md § 10).
 
@@ -100,7 +97,6 @@ from femkit.projects.project import PROJECT_FILE, Library, Project
 from femkit.projects.requests import PROJECT_NEW
 
 FILE_REF = "file"               # a `ref` naming a file in the part's own folder, by its path from it (projects.md § 6)
-UNCHECKED = "not-checked-yet"   # the finding of what cannot be checked yet (projects.md § 6)
 SHIPPED = ".femkit/shipped.json"   # a library's record of femkit's copies, from its folder (materials.md § 4)
 
 Home = Project | Library        # where a part's files lie: the project, or a global library

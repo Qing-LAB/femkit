@@ -27,7 +27,7 @@ opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
 
 ["mesh/regions"]
 file = "regions.json"
-format = "the region map: each group's elements, its measure in the mesh against the geometry's, and its worst element"
+format = "the region map: each group's dimension and its number of elements"
 
 ["mesh/elmer"]
 file = "mesh"
@@ -36,7 +36,7 @@ folder = true
 
 ["mesh/report"]
 file = "report.json"
-format = "each handed group's regions as the engine names them, its elements there and its measure as the engine holds it"
+format = "each handed group's regions as the engine names them, and its elements there"
 
 ["solve/status"]
 file = "status.json"

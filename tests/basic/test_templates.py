@@ -24,28 +24,20 @@ REPO = Path(__file__).resolve().parents[2]
 
 TEMPLATES = ("laplace_square", "layered_capacitor")
 
-#: What each template's `project check` cannot check before its geometry exists, by the key it is
-#: at: whether the faces its conditions stand on are outer boundaries or interfaces (geometry.md
-#: § 7) — said once, on the study that pairs the physics with the component.
-NOT_CHECKED_YET = {
-    "laplace_square": [("studies/potential_distribution.toml", "component")],
-    "layered_capacitor": [("studies/potential_distribution.toml", "component")],
-}
-
 
 @pytest.mark.parametrize("template", TEMPLATES)
 def test_each_template_and_its_copy_pass_project_check(tmp_path, template):
     """Fails if a template, or the copy `project new` makes of it, has a finding of `project
-    check` — an error, a warning, or a note other than what needs its geometry built — or the two
-    are checked otherwise (projects.md § 7: "Each passes `project check` in a test")."""
+    check` — an error, a warning or a note, none about a geometry not yet built among them — or a
+    part other than complete, or the two are checked otherwise (projects.md § 7: "Each passes
+    `project check` in a test"; ADR 0033: "Every demo's study reads complete")."""
     templates = catalogue.templates(kit.ctx())[template].parent
     kit.set_root(templates)                                                     # the templates, as they ship
     shipped = kit.run("project.check", project=template)
     kit.copy_template(tmp_path / "projects", template)
     copied = kit.run("project.check", project=template)
     assert shipped.ok() and copied.ok() and copied.issues == shipped.issues and copied.parts == shipped.parts
-    assert [(i.severity, i.code, i.file, i.key) for i in shipped.issues] == [
-        ("info", door.UNCHECKED, file, key) for file, key in NOT_CHECKED_YET[template]]
+    assert shipped.issues == [] and {p.state for p in shipped.parts} == {"complete"}
 
 
 def declared(opened: door.Opened, part: door.Part) -> Declared:

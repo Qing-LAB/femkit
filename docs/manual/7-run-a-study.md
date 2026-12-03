@@ -41,7 +41,12 @@ Two commands set this up, and three jobs run it:
   it first and writes nothing if any of it is refused; `--dry-run` shows
   the whole plan and writes nothing. An engine whose plan cannot make the
   study's mesh is refused at once, the error at the study's `mesh`
-  (chapter 3).
+  (chapter 3). Anything femkit cannot write for that engine refuses it
+  too, every such line named in one message — with Elmer, a material on
+  anything but a body, a condition on a body, anything on a group Elmer's
+  mesh does not keep, or a source (chapter 3). femkit finds these only
+  when it writes the stages, after it has read the machine, so on a new
+  machine you meet them after `job probe` (below).
 - `study flow --engine elmer` shows a study's stages for a machine, each
   with a word that says where it stands, and what to do next.
 
@@ -81,18 +86,18 @@ next -- check the new project:
     femkit project check --project square
 $ femkit study prep --project square potential_distribution --engine elmer --yes
 [study prep] plan: 3 steps
-  1. write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
-  2. write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
-  3. write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
+  1. write cases/potential_distribution/57da87ceddc0…/case.json: mesh:uniform:size = 0.1 m
+  2. write cases/potential_distribution/698ef93242b0…/case.json: mesh:uniform:size = 0.05 m
+  3. write cases/potential_distribution/0b8dd2b34919…/case.json: mesh:uniform:size = 0.025 m
 [study prep] 3 steps; logs in ~/.local/share/femkit/state/operations/project-square/20261130T170846.946451Z
-[1/3] write cases/potential_distribution/5aed09511452…/case.json: mesh:uniform:size = 0.1 m
-[2/3] write cases/potential_distribution/95b249fe0a6d…/case.json: mesh:uniform:size = 0.05 m
-[3/3] write cases/potential_distribution/42f65a5a9dbc…/case.json: mesh:uniform:size = 0.025 m
+[1/3] write cases/potential_distribution/57da87ceddc0…/case.json: mesh:uniform:size = 0.1 m
+[2/3] write cases/potential_distribution/698ef93242b0…/case.json: mesh:uniform:size = 0.05 m
+[3/3] write cases/potential_distribution/0b8dd2b34919…/case.json: mesh:uniform:size = 0.025 m
 [study prep] potential_distribution: 3 cases written, 0 kept
   case                                                              point                        written
-  5aed09511452ac537168ddc8fa0489ae29cb380c389c856ae4e33f7a822cc50a  mesh:uniform:size = 0.1 m    now
-  95b249fe0a6da29e869a8d3d5e9edb87e090eb84832625e8428e1a4657196782  mesh:uniform:size = 0.05 m   now
-  42f65a5a9dbcaf6a3c7355b8f787127173689ee7bd50b68cb6ac83f9136e97d9  mesh:uniform:size = 0.025 m  now
+  57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02  mesh:uniform:size = 0.1 m    now
+  698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2  mesh:uniform:size = 0.05 m   now
+  0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6  mesh:uniform:size = 0.025 m  now
   ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record

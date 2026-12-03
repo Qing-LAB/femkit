@@ -16,12 +16,12 @@ from femkit.projects import state as part_state
 
 def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_the_chains_order(slab):
     """Fails if a registered check is not handed each loaded part of its kind with the frame, is
-    handed a part that does not load, or if the findings — the door's, the checks', what cannot
-    be checked yet — do not come the errors first, then the warnings, then the notes, each part
-    by part in the chain's order — by rank, then the kind's place, then name — those on no part
-    last; or if a check's finding does not carry its part's file, its key and what would be right
-    as the file writes it, or a part's state is moved by a warning (models.md § 11.2: "orders its
-    findings by the chain ... the first is the project's next step"; projects.md § 4: "the chain's
+    handed a part that does not load, or if the findings — the door's, the checks', a note — do
+    not come the errors first, then the warnings, then the notes, each part by part in the chain's
+    order — by rank, then the kind's place, then name — those on no part last; or if a check's
+    finding does not carry its part's file, its key and what would be right as the file writes it,
+    or a part's state is moved by a warning or a note (models.md § 11.2: "orders its findings by
+    the chain ... the first is the project's next step"; projects.md § 4: "the chain's
     order, by rank, then the kind's place in this file, then name"; § 8: a warning or a note
     "changes no part's state"; core.md § 10)."""
     (slab / "mesh/uniform.toml").write_text("size = \n")                        # unloadable
@@ -34,7 +34,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
 
     def physics(c: checking.Checking, part: door.Part):
         seen.append(str(part.address))
-        assert c.opened.part(part.address) is part and c.places and c.properties and c.formulations
+        assert c.opened.part(part.address) is part and c.properties and c.formulations
         return [c.issue(part, "conditions", "left", "kind", code="wrong-kind", message="m", right="potential")]
 
     def mesh(c, part):
@@ -42,7 +42,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
 
     def material(c: checking.Checking, part: door.Part):
         seen.append(str(part.address))
-        return [c.unchecked(part, "properties", message="m"),
+        return [c.issue(part, "properties", code="a-note", message="m", severity="info"),
                 *([c.issue(part, "display", code="a-warning", message="m", severity="warning")]
                   if part.address.name == "dielectric_1" else [])]
 
@@ -61,15 +61,15 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
         ("a-warning", "material:dielectric_1:display", "materials/dielectric_1/material.toml", "display", None, (),
          "warning"),
         ("stray", "notes.txt", "notes.txt", None, None, (), "warning"),
-        (door.UNCHECKED, "material:dielectric_1:properties", "materials/dielectric_1/material.toml", "properties",
+        ("a-note", "material:dielectric_1:properties", "materials/dielectric_1/material.toml", "properties",
          None, (), "info"),
-        (door.UNCHECKED, "material:dielectric_2:properties", "materials/dielectric_2/material.toml", "properties",
+        ("a-note", "material:dielectric_2:properties", "materials/dielectric_2/material.toml", "properties",
          None, (), "info")]
     assert [i.severity for i in found] == sorted((i.severity for i in found), key=checking.SEVERITIES.index)
     assert sorted(seen) == ["material:dielectric_1", "material:dielectric_2", "physics:electrostatics",
                             "study:potential_distribution"]
     assert (states["material:dielectric_1"][:2], states["mesh:uniform"][:2], states["physics:electrostatics"][:2]) == (
-        ("unchecked", "waiting"), ("unloadable", "needs attention"), ("errors", "needs attention"))
+        ("complete", "up to date"), ("unloadable", "needs attention"), ("errors", "needs attention"))
 
 
 def test_every_finding_at_a_key_of_a_toml_part_names_the_line_its_key_stands_at(slab):
@@ -134,11 +134,16 @@ def test_a_refusal_becomes_a_finding_one_way_placed_where_the_person_opens_its_p
         door.finding_of(opened, Refused("about nothing", code="stale"), "warning")
 
 
+def a_note(c: checking.Checking, part: door.Part):
+    """A check of the test's own: one note on each study."""
+    yield c.issue(part, "component", code="a-note", message="m", severity="info")
+
+
 @pytest.mark.parametrize("changes, head", [
     ([], "slab: every part loads and checks; 1 note"),
     ([("notes.txt", "")], "slab: no errors; 1 warning, 1 note"),
     ([("notes.txt", ""), ("mesh/uniform.toml", "size = \n")],
-     "slab: 1 error, 1 warning, 2 notes; the first is the next step"),
+     "slab: 1 error, 1 warning, 1 note; the first is the next step"),
 ], ids=["notes alone", "a warning", "an error and a warning"])
 def test_the_first_line_of_project_check_says_what_findings_stand_and_no_more(slab, changes, head):
     """Fails if `project check`'s first line claims every part loads and checks while a warning
@@ -148,14 +153,16 @@ def test_the_first_line_of_project_check_says_what_findings_stand_and_no_more(sl
     first error in the chain's order, else the parts' next steps")."""
     for file, text in changes:
         (slab / file).write_text(text)
-    assert kit.run("project.check", project="slab").report.blocks[0].text == head
+    with kit.own_parts(checks={"models.study": a_note}):
+        assert kit.run("project.check", project="slab").report.blocks[0].text == head
 
 
 def test_the_next_steps_follow_the_findings_in_the_text_a_person_reads(slab):
     """Fails if `project check`'s text writes the parts' next steps — a study's prep, offered while
     only notes stand — before its findings, rather than after them (models.md § 11.2: "with none,
     the parts' next steps follow the findings"; api.md § 4.4)."""
-    lines = kit.run("project.check", project="slab").text().splitlines()
+    with kit.own_parts(checks={"models.study": a_note}):
+        lines = kit.run("project.check", project="slab").text().splitlines()
     first_next = next(i for i, line in enumerate(lines) if line.startswith("next --"))
     findings = [i for i, line in enumerate(lines) if line.startswith("  - ")]
     assert findings and max(findings) < first_next

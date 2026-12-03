@@ -523,13 +523,12 @@ A material property the formulation reads, named by its key from the property li
 
 ## KindSpec
 
-A condition or source kind: where it may stand, what it fixes in femkit's convention, and its parameters.
+A condition or source kind: what it fixes in femkit's convention, and its parameters; it stands on any group the component promises.
 
 | key | type | default | meaning |
 |---|---|---|---|
 | `description` | text | required | one plain sentence: what it is or states |
 | `section` | text | required | the science document's section that defines it, as its link anchor (`3-conditions-on-an-outer-boundary`) |
-| `on` | list of text | required | the places it may stand on, by their names in `femkit/data/geometry/kinds.toml` |
 | `defines` | [Defines](#defines) | required | what it fixes in femkit's convention: the quantity, the normal, the sign |
 | `parameters` | table of text → [ParameterSpec](#parameterspec) | empty | each parameter |
 
@@ -751,17 +750,7 @@ One mesher, the filler of a mesh block.
 | `writes` | table of text → text | required | the artifacts it writes, each by the name its program and its check call it |
 | `basis` | text | required | where these facts come from: what was measured, on which version, or a citation |
 | `dimensions` | list of `2` \| `3` | required | the dimensions it meshes |
-| `tolerance` | [Tolerance](#tolerance), optional | — | its geometric tolerance; absent: not known, and no feature can be checked against it |
 | `order` | `recipe` \| `contract` | required | where its mesh's geometry order comes from: the recipe's `order`, or for a script's own mesh, the component's: one of `recipe`, `contract` |
-
-## Tolerance
-
-How close two points must be for the mesher to merge them.
-
-| key | type | default | meaning |
-|---|---|---|---|
-| `kind` | `absolute` \| `relative` | required | in the length unit geometry is handed over in, or relative to the model's size: one of `absolute`, `relative` |
-| `value` | text | required | a plain number |
 
 ## ConverterDefinition
 
@@ -778,21 +767,10 @@ One converter, the filler of a convert block: it turns a mesh into the engine's 
 | `reads` | table of text → text | required | the artifacts it reads from the block before it, each by the name its program calls it |
 | `writes` | table of text → text | required | the artifacts it writes, each by the name its program and its check call it |
 | `basis` | text | required | where these facts come from: what was measured, on which version, or a citation |
-| `names` | list of text | required | the places whose groups it hands the engine, each by its name |
+| `hands` | list of `0` \| `1` \| `2` \| `3` | required | the groups it hands the engine, by how far each one's dimension lies below the frame's: 0 for a body, 1 for a face |
 | `conversion` | text | required | how the mesh becomes the engine's, in words |
 | `partitions` | boolean | `false` | whether it cuts the engine's mesh for the solve's rank count, handed it as its `ranks` document |
 | `gives` | table of text → text | empty | what it gives through its run where it writes no mesh of its own: the mesh it read |
-
-## PlaceKind
-
-One kind of place a group may be: what it is, its dimension in each geometry it exists in, and, for a face, the bodies it touches.
-
-| key | type | default | meaning |
-|---|---|---|---|
-| `sentence` | text | required | what the place is, in one plain sentence |
-| `dimension` | table of integer → integer | required | its dimension in a geometry of each dimension it exists in, keyed by the geometry's: 2 or 3 |
-| `bodies` | `1` \| `2`, optional | — | for a face, how many bodies it touches, observed once the geometry exists; none for another place: one of `1`, `2` |
-| `side` | `outside` \| `inside`, optional | — | for a face touching one body: on the geometry's outside, or inside the body: one of `outside`, `inside` |
 
 ## Property
 
@@ -870,7 +848,6 @@ One parameter of a dispersion model, or of each term it sums.
 |---|---|---|---|
 | `description` | text | required | what it is, in one plain sentence |
 | `units` | list of text | required | a unit of each dimension it may have (`1` for a plain number); with two, the formula tells which by dimension. A unit |
-| `sign` | `positive` \| `not negative` \| `any` | required | the sign its value must have, checked on its own, since a term that gives energy can hide in the sum: one of `positive`, `not negative`, `any` |
 
 ## Sum
 
@@ -1119,7 +1096,6 @@ What the command line writes of its own, each a sentence or a template of the co
 | `unwritten` | text | required | a file not written, its plan stale: `{reason}` and `{file}`. Placeholders: `{file}`, `{reason}` |
 | `plan_again` | text | required | the note of the step that plans it again. Placeholders:  |
 | `at_line` | text | required | where in its file a finding is, after the file: `{line}`, its line. Placeholders: `{line}` |
-| `not_checked` | text | required | a wire of a graph's table not checked yet. Placeholders:  |
 
 ## Marks
 
@@ -1217,7 +1193,7 @@ A type of object inside a part: a condition of a physics, a promised group of a 
 | `sections` | table of text → [Category](#category) | required | each section of the project layout, by its name, with the colour and shape a card of a part in it takes, and its own icon |
 | `stages` | table of text → [StageLook](#stagelook) | required | each stage kind, as `stages.toml` names it, with the section it is made from, whose colour and shape its cards wear, and what the legend calls it |
 | `canvas` | [Canvas](#canvas) | required | the part kind the canvas lists and does not draw, and the object types it draws as cards of their own |
-| `wires` | table of text → [Carried](#carried) | required | what a wire carries — a part kind or an object type as the project layout names it, or an artifact type — with the colour the wire and the slots it plugs into are drawn in, and what the legend calls it: a wire takes the colour of the key its type is, or of the one it is a place of — every place of a group, `group:&lt;place&gt;`, takes `group`'s |
+| `wires` | table of text → [Carried](#carried) | required | what a wire carries — a part kind or an object type as the project layout names it, or an artifact type — with the colour the wire and the slots it plugs into are drawn in, and what the legend calls it: a wire takes the colour of the key its type is |
 | `tags` | list of text | required | the colours a box's tag takes on the blocks it holds — a case, the stages several cases share, a grouping folder — one for each box in the graph's order, in turn: colours of the theme |
 | `schemes` | list of [SchemeChoice](#schemechoice) | required | the scheme switch's choices, in the order offered: the system's first, the default, then each scheme of theme.toml |
 | `breadcrumb` | [Breadcrumb](#breadcrumb) | required | the way back to the projects list, at the head of the workspace bar |
@@ -1231,7 +1207,7 @@ A type of object inside a part: a condition of a physics, a promised group of a 
 | `editor` | [Editor](#editor) | required |  |
 | `notices` | integer | required | how many notices the stack shows at once: the newest |
 | `controls` | table of `documents` \| `scheme` \| `close` \| `cancel` \| `continue` \| `run` \| `plan` \| `apply` \| `discard` \| `find` \| `fit` \| `zoom-in` \| `zoom-out` \| `reset-layout` \| `open` \| `fold` \| `details` \| `panels` \| `copy` \| `select` \| `add` \| `remove` \| `edit` \| `reload` \| `duplicate` \| `remove-copy` \| `legend` \| `redraw` \| `note` \| `banner-fold` \| `banner-open` → [Words](#words) | required | each of the page's own controls, with its words, icon and help: one of `documents`, `scheme`, `close`, `cancel`, `continue`, `run`, `plan`, `apply`, `discard`, `find`, `fit`, `zoom-in`, `zoom-out`, `reset-layout`, `open`, `fold`, `details`, `panels`, `copy`, `select`, `add`, `remove`, `edit`, `reload`, `duplicate`, `remove-copy`, `legend`, `redraw`, `note`, `banner-fold`, `banner-open` |
-| `says` | table of `loading` \| `nothing-to-do` \| `refused` \| `defect` \| `applied` \| `no-request` \| `running` \| `none-yet` \| `files` \| `facts` \| `issues` \| `ports` \| `made-from` \| `actions` \| `optional` \| `preview` \| `steps` \| `outcome` \| `each` \| `line` \| `none` \| `edited` \| `wire-unchecked` \| `copies` \| `between` \| `either` \| `and` \| `labelled` \| `cannot-draw` \| `server-older` \| `no-drawing` → text | required | each of the page's own sentences: what it says of what is no document's, a template's placeholders in the core's grammar: one of `loading`, `nothing-to-do`, `refused`, `defect`, `applied`, `no-request`, `running`, `none-yet`, `files`, `facts`, `issues`, `ports`, `made-from`, `actions`, `optional`, `preview`, `steps`, `outcome`, `each`, `line`, `none`, `edited`, `wire-unchecked`, `copies`, `between`, `either`, `and`, `labelled`, `cannot-draw`, `server-older`, `no-drawing` |
+| `says` | table of `loading` \| `nothing-to-do` \| `refused` \| `defect` \| `applied` \| `no-request` \| `running` \| `none-yet` \| `files` \| `facts` \| `issues` \| `ports` \| `made-from` \| `actions` \| `optional` \| `preview` \| `steps` \| `outcome` \| `each` \| `line` \| `none` \| `edited` \| `copies` \| `between` \| `either` \| `and` \| `labelled` \| `cannot-draw` \| `server-older` \| `no-drawing` → text | required | each of the page's own sentences: what it says of what is no document's, a template's placeholders in the core's grammar: one of `loading`, `nothing-to-do`, `refused`, `defect`, `applied`, `no-request`, `running`, `none-yet`, `files`, `facts`, `issues`, `ports`, `made-from`, `actions`, `optional`, `preview`, `steps`, `outcome`, `each`, `line`, `none`, `edited`, `copies`, `between`, `either`, `and`, `labelled`, `cannot-draw`, `server-older`, `no-drawing` |
 | `sentences` | [Sentences](#sentences) | required | what the page says of a wire, a port and a help's place in the manual: each a list of templates, the first one fills used |
 | `door` | table of `not-built` \| `token` \| `host` \| `origin` \| `content-type` \| `size` \| `upload-size` \| `unread` \| `body` \| `body-apply` \| `body-upload` \| `route` \| `method` \| `changes` \| `range` \| `nonce` \| `plan-differs` \| `streams` → text | required | what the server's door answers each request it refuses, by what it refuses, and what the page's address says while the page is not built: one of `not-built`, `token`, `host`, `origin`, `content-type`, `size`, `upload-size`, `unread`, `body`, `body-apply`, `body-upload`, `route`, `method`, `changes`, `range`, `nonce`, `plan-differs`, `streams` |
 | `effects` | table of `reads` \| `changes` \| `removes` → text | required | what a command's mark says beside it, by what it does: only reads, changes or removes: one of `reads`, `changes`, `removes` |

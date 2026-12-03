@@ -27,11 +27,10 @@ from physical intent through visualization, on a workstation or an HPC cluster.
 - An engine's input writer expresses the physical model; it never redefines it.
 - Raw solver output is retained. Parsed summaries add a view; they do not
   replace evidence.
-- Numerical convergence and physical parameter studies are different objects.
 - Each engine's accuracy is validated on easy problems whose exact answer is
-  known, and the two engines' consistency shown, before any physical study;
-  femkit fits and manages no convergence rate — the engine's work and a
-  research of its own — and a convergence study is the person's.
+  known, and the two engines' consistency is shown. femkit fits and manages
+  no convergence rate. Fitting one is the engine's work and a research of
+  its own. A convergence study is the person's.
 - Observable averages, profiles, powers, and pattern comparisons carry more
   scientific weight than a single mesh-node maximum.
 
@@ -64,13 +63,21 @@ them is hard:
    engines, after M9, one consolidation may span several engines, one for
    each study.
 
-Between them stands one check, engine-free: before any engine is assigned,
-`project check` validates the structure — every required and dependent part
-present and correct, every reference resolved, and every input matched to
-the output it takes, in type and unit (an observable's `takes` to the
-definitions and groups it reads, a physics' groups to what its component
-promises) — and shows, as a fact, the engines that can solve each study.
-It is the one thing done without an engine (the person, 2026-11-28: "the
+Between them stands one check, and it is engine-free. Before any engine is
+assigned, `project check` validates the structure:
+
+- every required and dependent part is present and correct;
+- every reference resolves;
+- every input is matched to the output it takes, in type and unit (an
+  observable's `takes` to the definitions and groups it reads, a physics'
+  groups to what its component promises).
+
+`project check` also shows, as a fact, the engines whose plans can write
+each study. A finding is a fact about the files. It is something missing, a
+name pointing at nothing, or a wrong form. femkit never judges the
+geometry, the physics or the design
+([ADR 0033](decisions/0033-a-finding-is-a-fact.md)).
+The check is the one thing done without an engine (the person, 2026-11-28: "the
 only thing that make sense to me is to have a validation/check at higher
 level that checks if we have all required/dependent components ready and
 correct input/output matching before assigned to any engine"); prep and
@@ -94,10 +101,10 @@ them.
   "YZ-like".
 - Material data records its source, independent variable, interpolation rule,
   complex-value convention and valid range.
-- Numerical controls and physical parameters are separate study axes.
 - An option one engine needs lives under that engine's own name and never changes
-  the meaning of a common field. What an engine cannot do is refused, never
-  approximated silently.
+  the meaning of a common field. Nothing is approximated silently. How an
+  engine takes each element is said. What an engine cannot take is not
+  written, and the person is told why.
 - Every reported observable declares what it reads and what it gives, with
   its unit; how it reduces the solver's output is the person's own function,
   which reads the engine's files as the engine wrote them; femkit runs it,
@@ -151,18 +158,18 @@ same change that writes it into its ADR or contract.
 | workflow | one graph from description to execution: a case's stages declared as data, typed artifacts between them, each study its own stages — its geometries serving every engine that solves it, each engine's meshes and solves kept apart — and femkit doing no stage's work itself ([ADR 0018](decisions/0018-one-graph-from-description-to-execution.md), [ADR 0020](decisions/0020-each-engine-its-own-stages.md), [ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/workflow.md`](contracts/workflow.md)) |
 | reading a project | a project's parts are read in sections, from what they share to what they compute — Definitions, Component, Physics, Mesh, Study, Results — and every block of a diagram shows one plain word of a closed list; loading and checking keep the chain's order ([ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`contracts/projects.md`](contracts/projects.md) § 4, [`contracts/web.md`](contracts/web.md) § 7.6) |
 | getting ready to run | one prep step, `study prep`, the command line's and the page's one entry, plans the cases and — once an engine is chosen — every stage of its plan and their jobs whole before anything is written, each run taking what it builds on at its launch ([ADR 0022](decisions/0022-one-prep-step.md), [ADR 0027](decisions/0027-the-translation.md) decision 5; [`contracts/workflow.md`](contracts/workflow.md) § 7) |
-| stages do not chain | a study's stages ride three jobs — its meshing, its solves, its observing — each with the resources the study states for it and launched by the person once its stages' states offer it, every job ending with the next step and nothing running because another stage finished ([ADR 0027](decisions/0027-the-translation.md) decisions 2, 6, 9; [`contracts/workflow.md`](contracts/workflow.md) § 5, [`contracts/jobs.md`](contracts/jobs.md) §§ 1.2, 2) |
+| One job per case. A sweep that keeps the mesh is a loop in its solve. Stages do not chain across jobs. | A job holds one case's stages after its geometry, and runs them in their order. The study's geometries are made once, by the study's own job, which the cases' jobs read. An axis that changes what the geometry or the mesh is handed makes cases. Every other axis runs as each case's loop, inside its one solve on its one mesh, as the engine's plan says. The loop runs as one run, and its sets are the earlier tool's points. Each job asks what its stages ask together. Each prep writes the job again. The person launches it once its stages' states offer it. Every job ends with the next step, and nothing runs because another job finished. One Runs diagram is one job ([ADR 0027](decisions/0027-the-translation.md) decisions 2, 9; [ADR 0032](decisions/0032-one-job-per-case.md); [`contracts/workflow.md`](contracts/workflow.md) §§ 3, 5, [`contracts/jobs.md`](contracts/jobs.md) §§ 1.2, 5.6). It is not built yet (plan § 4, checklist item 14b). |
 | a solver's input | femkit hands each engine's input writer every value converted into the engine's units with its origin, and the writer returns the form of its input, which femkit renders with each origin above the line it gives and checks against its own list ([ADR 0027](decisions/0027-the-translation.md) decision 4; [`contracts/models.md`](contracts/models.md) § 9.1, [`contracts/core.md`](contracts/core.md) § 11.1) |
 | a value varying in space | a field's formula in femkit's one small grammar, its dimension checked and never evaluated, or data over the coordinates, handed by reference and interpolated by the engine, so `approximated` — each engine spelling a formula by its declared syntax table ([ADR 0027](decisions/0027-the-translation.md) decision 3; [`contracts/core.md`](contracts/core.md) § 11.1, [`contracts/models.md`](contracts/models.md) § 3) |
 | shared values | definitions: each a typed number with its unit, or computed by a Python function in the project's `definitions.py` reading `defs.<name>`; femkit converts every unit, and no physical quantity in the person's files is written as text — a field's formula's quantities are the definitions it names ([ADR 0021](decisions/0021-definitions.md), [ADR 0027](decisions/0027-the-translation.md) decision 3; [`contracts/models.md`](contracts/models.md) § 3) |
-| sweeps | axes are crossed, a crossing of classes saying why; a value computed from another is a computed definition; values no function relates step together in a named group of one class ([ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`contracts/models.md`](contracts/models.md) § 5.1) |
+| sweeps | Axes are crossed. A value computed from another is a computed definition. Values no function relates step together in a named group ([ADR 0019](decisions/0019-section-order-block-states-axes-together.md); [`contracts/models.md`](contracts/models.md) § 5.1) |
 | the geometry file | `geometry.xao`, the OpenCASCADE shapes with their groups, written by the person's script where femkit names it ([ADR 0016](decisions/0016-every-step-runs-from-a-run-folder.md) decision 13; [`contracts/geometry.md`](contracts/geometry.md) §§ 2, 10) |
-| calculations | one solver-neutral model in a closed list of formulations, each with its science document and benchmark set, matched against each environment's declared abilities; every limitation is shown, decided or customized at a declared extension point ([ADR 0008](decisions/0008-one-model-declared-abilities.md); [`contracts/models.md`](contracts/models.md) §§ 4, 6–8) |
+| calculations | There is one solver-neutral model, in a closed list of formulations. Each formulation has its science document and benchmark set. The model is matched against each environment's declared abilities. Every limitation is shown. What an engine cannot take is customized at a declared extension point, or solved by another engine ([ADR 0008](decisions/0008-one-model-declared-abilities.md); [`contracts/models.md`](contracts/models.md) §§ 4, 6–8) |
 | formulations | a family — the equations — and a step kind — the kind of calculation — each declared as data; several physics in one engine are solved in turn, as a study's steps, or together, joined by declared couplings ([`contracts/models.md`](contracts/models.md) § 4) |
 | each step's environment | its own: definitions in `model_prep`, the geometry in `gmsh`, each meshing and conversion block in the one its engine's plan names for it, the solve in the engine's, a standard output translator in its declaration's and the person's own in `postprocess`, the observables in `postprocess` ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 1, [ADR 0027](decisions/0027-the-translation.md) decisions 1, 15; [`contracts/workflow.md`](contracts/workflow.md) § 2) |
 | the engine that solves | named by no file: chosen when a study is solved, `study prep --engine`, and switched at any time; one engine solves a run, every engine the same cases, each engine's solves kept apart; what only one engine has stated under its name, `[solve.<engine>]`; physics in different engines are different studies, one taking another's result — after M9; comparing engines is an analysis of two engines' solves of one study ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/models.md`](contracts/models.md) §§ 4.5, 5.1, 10.2) |
 | a case | the component, the physics, the materials' data, the mesh recipe, the numerics and one axis point; nothing of an engine enters it — what is bound to one lives in the study's `[solve]`, under the engine's name — and nothing observed enters it ([ADR 0008](decisions/0008-one-model-declared-abilities.md); [`contracts/models.md`](contracts/models.md) § 5.3) |
-| proof | an ability counts once proven in that environment by its formulation's benchmark set — easy problems whose exact answer is known, each solved on one reasonable mesh and held to that answer within an accuracy tolerance, the benchmark projects the demos in the projects root; no convergence rate is fitted; a result resting on an accepted unproven line is `unverified`, and comparisons refuse it ([ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0027](decisions/0027-the-translation.md) decisions 17–18; [`contracts/models.md`](contracts/models.md) §§ 4.3, 6.3, 10.1) |
+| proof | An ability counts once its formulation's benchmark set proves it in that environment. The benchmark set is easy problems whose exact answer is known. Each is solved on one reasonable mesh and held to that answer within an accuracy tolerance. The benchmark projects are the demos in the projects root. No convergence rate is fitted. A result shows whether what it rests on is proven, and nothing waits on a proof ([ADR 0008](decisions/0008-one-model-declared-abilities.md), [ADR 0027](decisions/0027-the-translation.md) decisions 17–18; [`contracts/models.md`](contracts/models.md) §§ 4.3, 6.3, 10.1) |
 | observables | after the study: an observables part reads the studies whose components promise the groups it takes, each observable a typed value computed by the person's function in `observe.py`, in femkit's `postprocess` environment, in a stage of its own after each solve, femkit checking what it returns ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md); [`contracts/models.md`](contracts/models.md) §§ 5.2, 9.1, 10.1) |
 | stored outputs | every declared output femkit keeps is one store, the one door for netCDF — one writer, one reader — each file holding its `schema`, metadata and provenance by the CF conventions ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 6; [`contracts/models.md`](contracts/models.md) § 3) |
 | names | "translator" is an output translator alone; an engine's code that writes its solver's input is its input writer; a stage turned into its calculation folder is folder writing ([ADR 0025](decisions/0025-one-engine-per-study-observables-after.md) decision 10) |

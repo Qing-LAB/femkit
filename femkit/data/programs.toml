@@ -92,7 +92,6 @@ every_run = true
 
 ["stages/check_geometry.py"]
 describe = "the geometry's check: the component's contract held to what its script wrote (geometry.md § 3)"
-modules = ["stages/places.py"]
 
 ["stages/mesh.py"]
 describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
@@ -104,7 +103,7 @@ describe = "the pass-through: the mesh the component's script wrote, passed on u
 describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)"
 
 ["stages/check_report.py"]
-describe = "a converter's check: its report held to the region map of the mesh it converts (geometry.md § 8)"
+describe = "a converter's check: every handed group in its report (geometry.md § 8)"
 modules = ["stages/report.py"]
 
 ["stages/check_names.py"]

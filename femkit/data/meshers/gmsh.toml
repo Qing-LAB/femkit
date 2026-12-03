@@ -6,7 +6,6 @@
 description = "Gmsh with its OpenCASCADE kernel"
 provided_by = "gmsh"
 dimensions = [2, 3]
-tolerance = { kind = "absolute", value = "1e-8" }   # in the length unit geometry is handed over in
 orders = [1, 2]
 order = "recipe"
 program = "stages/mesh.py"
@@ -14,6 +13,6 @@ arguments = ["{recipe}", "{geometry}", "{mesh}", "{regions}"]
 check = ["{python}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
 reads = { geometry = "geometry/xao" }
 writes = { mesh = "mesh/msh-2.2", regions = "mesh/regions" }
-basis = """measured 2026-11-23 on Gmsh 4.15.2 (conda-forge, OpenCASCADE 8.0.1): its build options, \
-Geometry.Tolerance; measured 2026-11-25: orders 1 and 2 written as MSH 2.2, every group a named \
+basis = """measured 2026-11-23 on Gmsh 4.15.2 (conda-forge, OpenCASCADE 8.0.1): its build options; \
+measured 2026-11-25: orders 1 and 2 written as MSH 2.2, every group a named \
 group of it"""

@@ -92,10 +92,8 @@ class Defines(Model):
 
 
 class KindSpec(Described):
-    """A condition or source kind: where it may stand, what it fixes in femkit's convention, and
-    its parameters."""
-    on: list[str] = Field(min_length=1, description="the places it may stand on, by their names in "
-                                                    "`femkit/data/geometry/kinds.toml`")
+    """A condition or source kind: what it fixes in femkit's convention, and its parameters; it
+    stands on any group the component promises (geometry.md § 7)."""
     defines: Defines = Field(description="what it fixes in femkit's convention: the quantity, the normal, the sign",
                              json_schema_extra={"doc": "models.md § 9.1"})
     parameters: dict[str, ParameterSpec] = Field(default_factory=dict, description="each parameter")
@@ -173,10 +171,6 @@ class FormulationDefinition(Model):
         described = [((t, k), d) for t in ("constants", "properties", "conditions", "sources", "derived",
                                             "benchmarks")
                      for k, d in getattr(self, t).items()]
-        places = (info.context or {}).get("places")
-        problems += [((table, k, "on", i), f"{p!r} is no place: {', '.join(sorted(places))}")
-                     for table in ("conditions", "sources") for k, kind in getattr(self, table).items()
-                     for i, p in enumerate(kind.on) if places is not None and p not in places]
         declared = (info.context or {}).get("kinds")
         problems += [(("kinds", i), f"{k!r} is no step kind: {', '.join(sorted(declared))}")
                      for i, k in enumerate(self.kinds) if declared is not None and k not in declared]

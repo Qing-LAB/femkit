@@ -13,7 +13,7 @@ it writes; `forms.<form>`, each standard form the part takes; `report`, the engi
 the solve read; `groups`, the `groups.json` of the geometry its mesh was made from.
 
 It builds `case` — `case.run`, the solve's run, from the run's `shared.json`; `case.defs.<name>`;
-`case.groups.<name>`, each group's `regions` from the report and its `place` from `groups.json`;
+`case.groups.<name>`, each group's `regions` from the report and its `dimension` from `groups.json`;
 `case.study`, `case.engine`; `case.forms["<form>"]`, each standard form's file — imports the part's
 script once and calls each observable's function with `case`, each call within the time limit its
 entry in `programs.toml` states, held by the one check of a typed value (`values.checked`). With
@@ -54,10 +54,10 @@ def case_of(doc: dict, shared: dict[str, str]) -> types.SimpleNamespace:
     record = documents.read(doc["shared"], documents.SHARED)
     solve_run = next((s["run"] for s in record["shares"] if s["folder"].endswith("/" + doc["solve"])), None)
     report = documents.read(shared["report"], "report")["groups"] if "report" in shared else {}
-    places = documents.read(shared["groups"], "groups")["groups"] if "groups" in shared else {}
+    built = documents.read(shared["groups"], "groups")["groups"] if "groups" in shared else {}
     groups = {name: types.SimpleNamespace(regions=list(report.get(name, {}).get("regions", [])),
-                                          place=places.get(name, {}).get("place"))
-              for name in sorted(set(report) | set(places))}
+                                          dimension=built.get(name, {}).get("dimension"))
+              for name in sorted(set(report) | set(built))}
     return types.SimpleNamespace(
         run=pathlib.Path(solve_run).resolve() if solve_run is not None else None,
         defs=types.SimpleNamespace(**doc["defs"]), groups=types.SimpleNamespace(**groups),

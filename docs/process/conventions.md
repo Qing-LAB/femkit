@@ -146,9 +146,9 @@ finished work.
 - **Parallel by default.** A build enables its parallel variant (MPI, and
   ParMmg beside Mmg); a serial-only build states why.
 - **Scientific correctness before convenience.** Physical intent reaches the
-  solver input with nothing absorbed silently; what an engine cannot do is
-  refused, never approximated silently ([`design.md`](../design.md)). Clarity beats
-  cleverness.
+  solver input with nothing absorbed silently. How an engine takes each
+  element is said. What it cannot take is not written, and the person is
+  told why ([`design.md`](../design.md)). Clarity beats cleverness.
 - **What is not measured keeps working.** femkit prepares what the person
   wrote and never refuses on an engine's behalf what no measurement shows the
   engine cannot do: a setting, a shape or an element no run has proven yet is

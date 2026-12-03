@@ -28,11 +28,11 @@ it as `femkit.engines.form` (framework.md § 1).
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from typing import Union
+from dataclasses import asdict, dataclass, field, fields
+from typing import Any, Union
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 3
+SCHEMA = 4
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -56,13 +56,12 @@ class Value:
 @dataclass(frozen=True)
 class Group:
     """A group the case names: its name, which the engine resolves to its own numbers when it runs,
-    its place — by the one place rule, none where only the built geometry tells which of several
-    faces it is — and its dimension."""
+    and its dimension — the frame's for a body, any less for a boundary (geometry.md § 7)."""
 
     name: str
-    place: str | None
     dimension: int
     value: Value                 # its name as a handed value, with the address naming it
+    kept: bool                   # whether the engine's mesh keeps it: the conversion that makes it hands it
 
 
 @dataclass(frozen=True)
@@ -108,7 +107,7 @@ class Handed:
     scaling: Value                       # the coordinates' scaling, the frame's unit to the engine's length unit
     mesh: Value                          # the name the solve's run reads its mesh by
     groups: tuple[Group, ...]
-    materials: dict[str, dict[str, Value]]    # each body group's properties, by the property list's name
+    materials: dict[str, dict[str, Value]]    # each assigned group's properties, by the property list's name
     conditions: tuple[Condition, ...]
     sources: tuple[Condition, ...]
     numerics: dict[str, Value]           # the element's family and degree, each; the solver's kind and tolerance
@@ -201,35 +200,38 @@ def rows(form: Form) -> list[dict]:
     return [asdict(r) for r in form.parameters]
 
 
-def handed_of(held: dict) -> Handed:
-    """What a writer is handed, from its JSON — a `Handed` as `dataclasses.asdict` writes it — as a
-    parser's declared `write` fixture states it (models.md § 9.1)."""
+def handed_of(held: dict, **tables: Any) -> Handed:
+    """What a writer is handed, from the JSON a parser's declared `write` fixture states — the case's
+    fields of a `Handed` as `dataclasses.asdict` writes them — with ``tables``, the fields the
+    engine's definition fills (models.md § 9.1). Refused: another
+    `schema`, and a field `Handed` or `Group` has not, or lacks, so a fixture written before a change
+    of shape is found, never read as if current. ``tables`` is what `models.inputs.tables` builds."""
+    if held.get("schema") != SCHEMA:
+        raise ValueError(f"what a writer is handed is schema {SCHEMA}, not {held.get('schema')}")
+    named = {f.name for f in fields(Handed)}
+    stale, missing = sorted(set(held) - named), sorted(named - set(held) - set(tables))
+    if stale or missing or set(held) & set(tables):
+        raise ValueError(f"what a writer is handed: stale {stale}, missing {missing}, "
+                         f"both in the fixture and handed {sorted(set(held) & set(tables))}")
+
     def value(v: dict) -> Value:
         return Value(**v)
-
-    def conditions(listed: list) -> tuple[Condition, ...]:
-        return tuple(Condition(c["group"], c["kind"], {k: value(v) for k, v in c["values"].items()}) for c in listed)
 
     def table(named: dict) -> dict[str, Value]:
         return {k: value(v) for k, v in named.items()}
 
-    def words(named: dict) -> dict[str, Word]:
-        return {k: Word(**w) for k, w in named.items()}
+    def conditions(listed: list) -> tuple[Condition, ...]:
+        return tuple(Condition(c["group"], c["kind"], table(c["values"])) for c in listed)
 
-    return Handed(formulation=held["formulation"], unknown=held["unknown"], step=value(held["step"]),
-                  dimension=held["dimension"], meaning=value(held["meaning"]), scaling=value(held["scaling"]),
-                  mesh=value(held["mesh"]),
-                  groups=tuple(Group(g["name"], g["place"], g["dimension"], value(g["value"])) for g in held["groups"]),
-                  materials={g: table(p) for g, p in held["materials"].items()},
-                  conditions=conditions(held["conditions"]), sources=conditions(held["sources"]),
-                  numerics=table(held["numerics"]), constants=table(held["constants"]),
-                  defaults=table(held["defaults"]), statements=table(held["statements"]),
-                  writes=table(held.get("writes", {})),
-                  translation={k: {p: Translation(**t) for p, t in rows.items()}
-                               for k, rows in held.get("translation", {}).items()},
-                  properties={p: Translation(**t) for p, t in held.get("properties", {}).items()},
-                  constant_rows={c: Translation(**t) for c, t in held.get("constant_rows", {}).items()},
-                  meanings=words(held.get("meanings", {})), steps=words(held.get("steps", {})),
-                  elements={f: {int(d): Word(**w) for d, w in degrees.items()}
-                            for f, degrees in held.get("elements", {}).items()},
-                  schema=held["schema"])
+    def plain(v: Any) -> Any:
+        return v
+
+    # Each field a fixture states, by its reader: a field of `Handed` with none is a KeyError, never
+    # read as raw JSON.
+    read = {"formulation": plain, "unknown": plain, "dimension": plain, "schema": plain,
+            "step": value, "meaning": value, "scaling": value, "mesh": value,
+            "groups": lambda listed: tuple(Group(**{**g, "value": value(g["value"])}) for g in listed),
+            "materials": lambda assigned: {g: table(p) for g, p in assigned.items()},
+            "conditions": conditions, "sources": conditions,
+            "numerics": table, "constants": table, "statements": table}
+    return Handed(**{k: read[k](v) for k, v in held.items()}, **tables)

@@ -64,13 +64,15 @@ def test_an_axisymmetric_physics_needs_its_components_axis_and_only_a_2d_frame_h
     assert ("symmetry-not-2d", COMPONENT, "frame.symmetry", None, ()) in checked(slab)
 
 
-def test_a_groups_place_is_known_as_far_as_its_dimension_tells_and_none_is_a_finding(slab):
-    """Fails if a group promising a dimension no place has in its frame is not a finding naming the
-    dimensions that would do; or if a group whose dimension fits is a finding on the component — a
-    face's place is said on the study that pairs a condition with it (geometry.md § 7: "Before the
-    geometry exists, a group's place is known as far as its promised dimension tells")."""
+@pytest.mark.parametrize("dimension", ["3", "-1"])
+def test_a_group_of_a_dimension_its_frame_lacks_is_a_finding(slab, dimension):
+    """Fails if a group promising a dimension below 0 or above its frame's is not a finding naming
+    the dimensions that would do, 0 to the frame's; or if a group of any dimension the frame has —
+    a point among them — is a finding (geometry.md § 3: "A dimension below 0 or above the frame's
+    is a finding at the group, `impossible-dimension`")."""
+    kit.rewrite(slab / COMPONENT, "sides = 1\n", "sides = 1\ncorner = 0\n")
     assert checked(slab) == []
-    kit.rewrite(slab / COMPONENT, "sides = 1\n", "sides = 1\ntip = 3\n")
+    kit.rewrite(slab / COMPONENT, "corner = 0\n", f"corner = 0\ntip = {dimension}\n")
     assert checked(slab) == [("impossible-dimension", COMPONENT, "groups.tip", None, ("0", "1", "2"))]
 
 
@@ -140,14 +142,15 @@ def test_a_declared_file_whose_digest_differs_is_a_finding_whose_right_value_is_
 
 # ------------------------------------------------------------------ the assignment
 
-def test_a_material_fills_a_body_group_the_component_promises(slab):
-    """Fails if a material assigned to a face, or to a group the component does not promise, is
-    not a finding on the component naming its body groups (materials.md § 5; geometry.md § 7: "a
-    material assigned to a face is a finding on the component at once")."""
+def test_a_material_fills_any_group_the_component_promises(slab):
+    """Fails if a material assigned to a group the component promises — a face among them — is a
+    finding, or one assigned to a group it does not promise is not a finding on the component at
+    that group, every group it promises its choices (materials.md § 5: "A material fills any group
+    the component promises")."""
     kit.rewrite(slab / COMPONENT, "[assign.high]", '[assign.middle]\nmaterial = "dielectric_1"\n\n[assign.void]\n'
                                            'material = "dielectric_1"\n\n[assign.high]')
-    assert checked(slab) == [("not-a-body", COMPONENT, "assign.middle", None, ('"high"', '"low"')),
-                             ("not-a-body", COMPONENT, "assign.void", None, ('"high"', '"low"'))]
+    assert checked(slab) == [("not-promised", COMPONENT, "assign.void", None,
+                              ('"high"', '"left"', '"low"', '"middle"', '"right"', '"sides"'))]
 
 
 def library_names(slab: Path) -> tuple[str, ...]:
@@ -246,46 +249,44 @@ def test_a_property_holding_several_datasets_names_the_one_used_and_each_name_is
 
 def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(slab):
     """Fails if a recipe's size, or a size on a group, that is no length — a plain number among
-    them, offered as the length it would be — a tolerance, growth or quality that is no plain
-    number, or a value that does not read is not a finding at its key; if a definition's name of
-    the right dimension is, or one whose own finding says it does not resolve; if sizes without a
-    growth, a growth not above 0 or a quality above 1 are not (geometry.md § 6; core.md § 11;
+    them, offered as the length it would be — a growth that is no plain number, or a value that
+    does not read is not a finding at its key; if a definition's name of the right dimension is,
+    or one whose own finding says it does not resolve; if sizes without a growth or a growth not
+    above 0 are not (geometry.md § 6; core.md § 11;
     projects.md § 6: "nothing for one using a parameter that does not resolve, whose own finding
     says why")."""
     kit.rewrite(slab / "project.toml", *DEF)
-    (slab / MESH).write_text('schema = 2\nsize = "length"\norder = 2\ntolerance = {value = 1, unit = "m"}\n'
-                             'quality = 1.5\n[sizes]\nmiddle = 0.05\nleft = {value = 0.05, unit = "furlong"}\n'
+    (slab / MESH).write_text('schema = 2\nsize = "length"\norder = 2\n'
+                             '[sizes]\nmiddle = 0.05\nleft = {value = 0.05, unit = "furlong"}\n'
                              'right = "broken"\nsides = "interface"\n')
     assert checked(slab) == [
         ("wrong-dimension", MESH, "sizes.middle", '{value = 0.05, unit = "m"}', ()),
         ("bad-quantity", MESH, "sizes.left", None, ()),
-        ("wrong-dimension", MESH, "tolerance", None, ()),
-        ("growth-required", MESH, "growth", None, ()),
-        ("out-of-range", MESH, "quality", None, ())]
-    (slab / MESH).write_text('schema = 2\nsize = {value = 2, unit = "V"}\norder = 1\ntolerance = 1e-3\ngrowth = 0\n'
-                             'quality = 1\n[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
+        ("growth-required", MESH, "growth", None, ())]
+    (slab / MESH).write_text('schema = 2\nsize = {value = 2, unit = "V"}\norder = 1\ngrowth = {value = 1, unit = "m"}\n'
+                             '[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     assert checked(slab) == [("wrong-dimension", MESH, "size", None, ()),
-                             ("out-of-range", MESH, "growth", None, ())]
+                             ("wrong-dimension", MESH, "growth", None, ())]
+    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\ngrowth = 0\n'
+                             '[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
+    assert checked(slab) == [("out-of-range", MESH, "growth", None, ())]
 
 
-
-def test_a_recipes_sizes_and_tolerance_out_of_their_range_are_findings_at_their_keys(slab):
-    """Fails if a recipe's size or a size on a group not above 0, or a tolerance below 0, passes
-    `project check` — to fail only once the mesh step runs — or is a finding at another key
-    (geometry.md § 6: each rule of a recipe's values is the recipe's check's)."""
-    (slab / MESH).write_text('schema = 2\nsize = {value = 0, unit = "m"}\norder = 1\ntolerance = -1\ngrowth = 0.5\n'
+def test_a_recipes_sizes_out_of_their_range_are_findings_at_their_keys(slab):
+    """Fails if a recipe's size or a size on a group not above 0 passes `project check` — to fail
+    only once the mesh step runs — or is a finding at another key (geometry.md § 6: each rule of a
+    recipe's values is the recipe's check's)."""
+    (slab / MESH).write_text('schema = 2\nsize = {value = 0, unit = "m"}\norder = 1\ngrowth = 0.5\n'
                              '[sizes]\nleft = {value = -0.02, unit = "m"}\nright = {value = 0.02, unit = "m"}\n')
     assert checked(slab) == [("out-of-range", MESH, "size", None, ()),
-                             ("out-of-range", MESH, "sizes.left", None, ()),
-                             ("out-of-range", MESH, "tolerance", None, ())]
-    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\ntolerance = 0\n')
+                             ("out-of-range", MESH, "sizes.left", None, ())]
+    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\n')
     assert checked(slab) == []
 
 
 # ------------------------------------------------------------------ the stages' documents and the mesh's check
 
-RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "order": 1, "tolerance": 1e-9,
-          "growth": None, "quality": None, "sizes": {}}
+RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "order": 1, "growth": None, "sizes": {}}
 
 
 @pytest.mark.parametrize("document, wrong", [
@@ -294,7 +295,7 @@ RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "orde
     (RECIPE | {"size": "0.1 m"}, "recipe.size is a text, not a finite number"),
     (RECIPE | {"sizes": {"left": True}}, "recipe.sizes.left is true or false, not a finite number"),
     (RECIPE | {"groups": {"domain": 2.0}}, "recipe.groups.domain is a number, not a whole number"),
-    (RECIPE | {"quality": float("nan")}, "recipe.quality is a number, not a finite number or null"),
+    (RECIPE | {"growth": float("nan")}, "recipe.growth is a number, not a finite number or null"),
 ], ids=["a key missing", "a key of no shape", "a length as text", "a flag for a size", "a dimension not whole",
         "no number"])
 def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, wrong):
@@ -307,8 +308,8 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, wro
     with pytest.raises(documents.Malformed, match=re.escape(wrong)):
         documents.make("recipe", **document)
     with pytest.raises(documents.Malformed, match="schema"):
-        documents.check("recipe", {"schema": 2, **RECIPE})
-    assert documents.make("recipe", **RECIPE) == {"schema": 1, **RECIPE}
+        documents.check("recipe", {"schema": 1, **RECIPE})
+    assert documents.make("recipe", **RECIPE) == {"schema": 2, **RECIPE}
 
 
 def test_a_stage_document_of_another_schema_is_refused_naming_the_one_it_states_and_the_one_read():
@@ -323,12 +324,10 @@ def test_a_stage_document_of_another_schema_is_refused_naming_the_one_it_states_
     assert "schema 1" in said and "schema 2" in said
 
 
-# The region map of a mesh like its geometry: every promised group, its measure within the
-# recipe's tolerance, no element inverted — femkit's own document, as a mesher writes it.
-REGIONS = {"dimension": 2, "order": 1, "groups": {
-    "domain": {"dimension": 2, "elements": 32, "measure": 1.0, "geometry": 1.0, "difference": 0.0, "quality": 0.7},
-    "left": {"dimension": 1, "elements": 4, "measure": 1.0, "geometry": 1.0, "difference": 0.0, "quality": None}}}
-LEFT_OFF = {"elements": 4, "measure": 1.1, "geometry": 1.0, "difference": 0.1}
+# The region map of a mesh holding every promised group — femkit's own document, as a mesher
+# writes it.
+REGIONS = {"groups": {
+    "domain": {"dimension": 2, "elements": 32}, "left": {"dimension": 1, "elements": 4}}}
 
 
 def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, mesh: bool = True):
@@ -344,7 +343,7 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, mesh: bool = Tr
     for name, source in prepare.sources(kit.ctx(), ["stages/check_mesh.py"]).items():   # as `job prepare` copies it
         shutil.copyfile(source, work / name)
     (work / "recipe.json").write_text(json.dumps(documents.make("recipe", **recipe)))
-    (work / "regions.json").write_text(json.dumps({"schema": 1, **regions}))
+    (work / "regions.json").write_text(json.dumps({"schema": 2, **regions}))
     if mesh:
         (work / "mesh.msh").write_bytes(b"the mesher's mesh, which the check records and never reads\n")
     result = subprocess.run([sys.executable, "check_mesh.py", "recipe.json",
@@ -354,10 +353,9 @@ def mesh_check(work: Path, regions: dict, recipe: dict = RECIPE, mesh: bool = Tr
     return result, read_json(work / "checked.json"), read_json(outputs) if outputs.exists() else None
 
 
-def test_the_mesh_check_passes_a_mesh_like_its_geometry_and_records_its_outputs(tmp_path):
+def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_its_outputs(tmp_path):
     """Fails if the one check of every mesher's mesh refuses a region map holding every promised
-    group, measured like the geometry within the recipe's tolerance, with no element inverted; or
-    passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
+    group at its dimension with elements; or passes without its verdict, `passed`, and the SHA-256 of the region map and the mesh, by their
     paths as given — what a later stage's launch checks what it shares against (geometry.md § 5;
     jobs.md § 2)."""
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
@@ -367,27 +365,19 @@ def test_the_mesh_check_passes_a_mesh_like_its_geometry_and_records_its_outputs(
                                               for f in ("regions.json", "mesh.msh")}}
 
 
-@pytest.mark.parametrize("change, recipe, said", [
-    ({"left": None}, {}, "`left` is promised and not in the mesh"),
-    ({"left": REGIONS["groups"]["left"] | {"dimension": 0}}, {},
+@pytest.mark.parametrize("change, said", [
+    ({"left": None}, "`left` is promised and not in the mesh"),
+    ({"left": REGIONS["groups"]["left"] | {"dimension": 0}},
      "`left` is a group of dimension 0 in the mesh; its contract promises 1"),
-    ({"left": REGIONS["groups"]["left"] | {"elements": 0}}, {}, "`left` holds no element of the mesh"),
-    ({"left": REGIONS["groups"]["left"] | LEFT_OFF}, {}, "`left` measures 1.1 in the mesh against 1 in the geometry, "
-                                                         "1.00e-01 apart, beyond the recipe's tolerance 1e-09"),
-    ({"domain": REGIONS["groups"]["domain"] | {"quality": 0.1}}, {"quality": 0.2},
-     "`domain` holds an element of quality 0.1, below the recipe's 0.2"),
-    ({"domain": REGIONS["groups"]["domain"] | {"quality": -0.5}}, {},
-     "`domain` holds an inverted element, of quality -0.5"),
-], ids=["a group missing", "a group at another dimension", "a group holding nothing", "a measure beyond the tolerance",
-        "an element below the quality", "an inverted element"])
-def test_the_mesh_check_refuses_a_mesh_unlike_its_geometry_naming_the_group(tmp_path, change, recipe, said):
+    ({"left": REGIONS["groups"]["left"] | {"elements": 0}}, "`left` holds no element of the mesh"),
+], ids=["a group missing", "a group at another dimension", "a group holding nothing"])
+def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_path, change, said):
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
-    holding it at another dimension or empty, measuring it beyond the recipe's tolerance from the
-    geometry, or holding an element below the recipe's quality — or, with none stated, an inverted
-    one; or fails without naming the group in its verdict and its last line, or records outputs
-    (geometry.md § 5; jobs.md § 2: "passed, or failed with its reason")."""
+    or holding it at another dimension or empty; or fails without naming the group in its verdict
+    and its last line, or records outputs (geometry.md § 5; jobs.md § 2: "passed, or failed with
+    its reason")."""
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
-    result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups}, RECIPE | recipe)
+    result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
     assert result.returncode == 1 and result.stderr.splitlines()[-1] == said
     assert verdict == {"schema": 2, "passed": False, "reason": said, "warnings": []} and outputs is None
 
@@ -398,8 +388,8 @@ def test_the_mesh_check_refuses_a_mesh_that_is_not_there_or_a_region_map_not_of_
     jobs.md § 5.2: a check stated and no `checked.json` reads as stopped before its verdict)."""
     result, verdict, _ = mesh_check(tmp_path, REGIONS, mesh=False)
     assert result.returncode == 1 and verdict["reason"] == "the mesher wrote no mesh.msh"
-    result, verdict, _ = mesh_check(tmp_path, REGIONS | {"order": "1"})
-    assert result.returncode == 2 and verdict["passed"] is False and "regions.order is a text" in verdict["reason"]
+    result, verdict, _ = mesh_check(tmp_path, REGIONS | {"order": 1})
+    assert result.returncode == 2 and verdict["passed"] is False and "regions holds order, no key of it" in verdict["reason"]
 
 
 # ------------------------------------------------------------------ the material

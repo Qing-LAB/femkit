@@ -201,7 +201,7 @@ Your projects root now holds this:
 ├── square/                          one project
 │   ├── project.toml                 the project file
 │   ├── components/square/
-│   │   ├── component.toml           what the geometry script promises, and the material of each body
+│   │   ├── component.toml           what the geometry script promises, and the material of each group
 │   │   └── geometry.py              the geometry script
 │   ├── materials/vacuum/material.toml   the project's own vacuum
 │   ├── mesh/uniform.toml            a mesh recipe: the mesh you want, whatever meshes it

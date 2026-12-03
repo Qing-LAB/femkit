@@ -10,8 +10,8 @@ The check of a component alone (models.md § 11.1) finds, each at its key (core.
 - `not-a-length-unit`: a frame's unit that is no unit of length — the lengths of the unit table
   its choices, smallest first;
 - `symmetry-not-2d`: an axis of revolution in a frame that is not 2-D (geometry.md § 3);
-- `impossible-dimension`: a group whose dimension no place has in the frame — the dimensions
-  some place has its choices (geometry.md § 7);
+- `impossible-dimension`: a group whose dimension is below 0 or above the frame's — 0 to the
+  frame's its choices (geometry.md § 3);
 - `no-such-definition`: an input the project defines no definition of — the project's definitions
   its choices; none while the project file does not load;
 - `wrong-dimension`: an input that is not what the contract declares it to be — a complex
@@ -31,8 +31,7 @@ from pydantic import Field
 
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, Model, as_quantity, as_reference
-from femkit.definitions.meshers import Order
-from femkit.definitions.places import FRAMES, possible
+from femkit.definitions.meshers import FRAMES, Order
 from femkit.geometry.recipe import CURVED_SECTION
 from femkit.materials import assign as assignments
 from femkit.projects.addresses import Address
@@ -58,8 +57,7 @@ COMPONENT_SECTION = "3-write-each-part.md#a-component--componentsname"
 class Symmetry(Model):
     """The axis a 2-D geometry is revolved about, for an axisymmetric physics (geometry.md § 3)."""
 
-    axis: Literal["x", "y"] = Field(description="the axis of revolution, in the drawing's plane; the drawing lies on "
-                                                "one side of it")
+    axis: Literal["x", "y"] = Field(description="the axis of revolution, in the drawing's plane")
 
 
 class Frame(Model):
@@ -102,7 +100,7 @@ class Outputs(Model):
 
 class Component(PartFile):
     """`components/<name>/component.toml`: the contract of the geometry script beside it, and the
-    material of each body group it promises (geometry.md § 3; materials.md § 5)."""
+    material of each group it assigns one (geometry.md § 3; materials.md § 5)."""
 
     frame: Frame = Field(description="the space the script draws in: its dimension and unit; other files' points "
                                      "are measured from its origin",
@@ -119,8 +117,7 @@ class Component(PartFile):
 
 def check(checking: Checking, part: Part) -> Iterator[Issue]:
     """The findings on a component alone (module docstring), from the check frame (projects.md
-    § 6): the project as opened, the unit table, the kinds of place and the project's definitions
-    resolved."""
+    § 6): the project as opened, the unit table and the project's definitions resolved."""
     component: Component = part.data
     frame = component.frame
     lengths = checking.units.of(LENGTH)
@@ -132,11 +129,10 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
         yield checking.issue(part, "frame", "symmetry", code="symmetry-not-2d",
                              message=f"only a 2-D frame has an axis of revolution; this frame is "
                                      f"{frame.dimension}-D")
-    fitting = sorted({d for place in checking.places.values() for f, d in place.dimension.items()
-                      if f == frame.dimension})
     for group, dimension in component.groups.items():
-        if not possible(checking.places, frame.dimension, dimension):
-            yield checking.issue(part, "groups", group, code="impossible-dimension", choices=fitting,
+        if not 0 <= dimension <= frame.dimension:
+            yield checking.issue(part, "groups", group, code="impossible-dimension",
+                                 choices=list(range(frame.dimension + 1)),
                                  message=f"the group `{group}` has dimension {dimension}, which a "
                                          f"{frame.dimension}-D geometry does not have")
     yield from _definitions(checking, part, component.inputs)

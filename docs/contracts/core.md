@@ -230,9 +230,8 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   finds a field by the key a file writes with `field_named`.
 - **`ref`** on a text or a list of texts names the type its values refer to; on
   a table it is `{"key": type, "value": type}`, either part optional. A type may
-  offer alternatives, `group:outer_boundary|group:interface`; a group's place
-  is one of the names `femkit/data/geometry/kinds.toml` declares
-  ([`geometry.md`](geometry.md) § 7). The type `file` names a file in a folder part's own
+  offer alternatives, separated by `|`. The type `group` names a group the
+  component promises ([`geometry.md`](geometry.md) § 3). The type `file` names a file in a folder part's own
   folder, by its path from it, which the door reads ([`projects.md`](projects.md) § 6). `references` walks a
   loaded file's fields and yields every name with its location, its type and
   how the location holds it — a table's key, a text value, a list's item; the

@@ -19,7 +19,6 @@ from femkit.core import persist
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import ConverterDefinition
-from femkit.definitions.places import PlaceKind, possible
 from femkit.jobs import runs
 
 #: The artifact type whose document says what a built geometry holds — each promised group's
@@ -46,10 +45,8 @@ def unheld(promised: Mapping[str, int], observed: dict) -> list[str]:
     return [name for name, dimension in promised.items() if (name, dimension) not in held]
 
 
-def handed(converter: ConverterDefinition, places: Mapping[str, PlaceKind], frame: int,
-           groups: Mapping[str, int]) -> dict[str, int]:
+def handed(converter: ConverterDefinition, frame: int, groups: Mapping[str, int]) -> dict[str, int]:
     """The promised ``groups`` — each by name with its dimension — that a ``converter`` hands its
-    engine (geometry.md § 8): those whose every place, as far as their dimension tells in a geometry
-    of dimension ``frame``, is one the converter hands by its name."""
-    kept = set(converter.names)
-    return {name: d for name, d in groups.items() if set(possible(places, frame, d)) <= kept}
+    engine (geometry.md § 8): those whose dimension is ``frame``'s, the geometry's, less one of the
+    numbers in its `hands` — 0 a body, 1 a face."""
+    return {name: d for name, d in groups.items() if frame - d in converter.hands}
