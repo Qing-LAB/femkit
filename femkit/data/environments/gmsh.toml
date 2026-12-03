@@ -15,15 +15,14 @@ executables = ["python", "gmsh"]
 modules = ["gmsh", "numpy"]
 
 # ---- its check (envs.md § 5): the Laplace square built from its template's script, checked by the
-# geometry's check, meshed by Gmsh's meshing and judged by the mesh's check, each region's measure
-# against the geometry's (femkit/engines/stages/environment_check.py). Four regions: the four groups the template's
-# contract promises — `domain`, `left`, `right`, `sides`. Straight sides: every measure is the
-# geometry's to rounding.
+# geometry's check, meshed by Gmsh's meshing and judged by the mesh's check
+# (femkit/engines/stages/environment_check.py). Four regions: the four groups the template's
+# contract promises — `domain`, `left`, `right`, `sides`.
 
 [[checks]]
 id = "laplace-square"
 kind = "command"
 run = ["python", "-m", "femkit.engines.stages.environment_check", "{work}"]
 read = "summary"
-expect = { regions = { equals = 4 }, largest_difference = { max = 1e-9 } }
+expect = { regions = { equals = 4 } }
 timeout = 300

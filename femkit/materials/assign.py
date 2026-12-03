@@ -1,10 +1,10 @@
-"""A component's `[assign]` table (materials.md § 5): for each body group its contract promises, the
-material that fills it and, for each property whose material holds several datasets, the one
-used. The table is this package's part of the component's schema (projects.md § 2), and so is its
-check: declared here, beside the table, for the component's schema key (`REGISTERS`, `checks`), and
-registered at femkit's start after the component's own (api.md § 6; projects.md § 6). It reads
-the component's frame and groups through the layout's object types (projects.md § 4), since the
-`geometry` package that owns them sits above this one (framework.md § 1).
+"""A component's `[assign]` table (materials.md § 5): for each group its contract promises that a
+material fills, the material and, for each property whose material holds several datasets, the
+one used. The table is this package's part of the component's schema (projects.md § 2), and so is
+its check: declared here, beside the table, for the component's schema key (`REGISTERS`,
+`checks`), and registered at femkit's start after the component's own (api.md § 6; projects.md
+§ 6). It reads the component's groups through the layout's object types (projects.md § 4), since
+the `geometry` package that owns them sits above this one (framework.md § 1).
 
 A material is named as materials.md § 4 says: `GLOBAL/<name>` names the global library's; any
 other name, the project's own first, then the global library's — found by the door, which loads
@@ -12,8 +12,8 @@ each library material the project names (`door.named`). The name rule is checked
 can say what in a name breaks it, so the component still loads (projects.md § 3).
 
 The findings, each at its key (core.md § 10):
-- `not-a-body`: an assigned group that is not a body group the component promises — the body
-  groups its choices;
+- `not-promised`: an assigned group the component does not promise — the groups it promises its
+  choices;
 - `bad-name`, at `material`: a name the name rule refuses, saying what in it breaks the rule —
   the name it most likely meant, by the rule (`names.mended`), its right value;
 - `no-such-material`, at `material`: a name in neither place, naming both places looked in —
@@ -40,21 +40,17 @@ from typing import Any, Iterator
 from femkit.core import text
 from femkit.core.issues import Issue
 from femkit.core.schema import Model, as_reference, meant, nearest
-from femkit.definitions.places import possible
 from femkit.materials import material as materials
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import Part
-from femkit.projects.layout import held
 
 COMPONENT = "geometry.component"   # the schema key of the component whose table this is (projects.md § 4)
 TABLE = "assign"                   # the component's table holding the assignment (projects.md § 2)
 DATASETS = "datasets"              # an assignment's key naming the dataset each property uses
-BODY = "body"                      # the place an assigned group is (geometry.md § 7)
-#: The layout's object types of a component this check reads (projects.md § 4): its frame, its
-#: promised groups, its assignment; and a material's properties.
-FRAME, GROUP, ASSIGNMENT, PROPERTY = "frame", "group", "assignment", "property"
-DIMENSION = "dimension"            # the frame's key stating the geometry's dimension (geometry.md § 3)
+#: The layout's object types of a component this check reads (projects.md § 4): its promised
+#: groups, its assignment; and a material's properties.
+GROUP, ASSIGNMENT, PROPERTY = "group", "assignment", "property"
 
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
@@ -63,7 +59,7 @@ SEVERAL_DATASETS_SECTION = "6-materials.md#several-datasets-in-one-property"
 
 
 class Assignment(Model):
-    """The material of one body group, and the dataset of each property that holds several
+    """The material of one group, and the dataset of each property that holds several
     (materials.md § 5)."""
 
     material: str = as_reference("the material, by name: the project's, else your global library's; "
@@ -75,35 +71,23 @@ class Assignment(Model):
 
 
 def table() -> Any:
-    """The component's `[assign]` field: an `Assignment` for each body group, keyed by the group."""
-    return as_reference("the material that fills each body, keyed by its group", {"key": f"group:{BODY}"},
+    """The component's `[assign]` field: an `Assignment` for each group a material fills, keyed by
+    the group."""
+    return as_reference("the material that fills each group, keyed by the group", {"key": "group"},
                         extra={"doc": "materials.md § 5"}, default_factory=dict)
-
-
-def places(checking: Checking, part: Part) -> dict[str, list[str]]:
-    """Each group the component promises, with the places it may be before its geometry exists
-    (geometry.md § 7); none where its frame states no dimension it can have."""
-    layout = checking.opened.layout
-    frame = next(iter(layout.objects[FRAME].entries(part.data).values()), None)
-    dimension = held(frame, DIMENSION)
-    groups = layout.objects[GROUP].entries(part.data)
-    return {g: possible(checking.places, dimension, d) if isinstance(d, int) and isinstance(dimension, int) else []
-            for g, d in groups.items()}
 
 
 def check(checking: Checking, part: Part) -> Iterator[Issue]:
     """The findings on a component's assignment (module docstring), from the check frame
-    (projects.md § 6): each assigned group a body the component promises, and each material found
-    — the project's own, or the global library's — with the datasets it names."""
-    can = places(checking, part)
-    bodies = sorted(group for group, there in can.items() if BODY in there)
+    (projects.md § 6): each assigned group one the component promises, and each material found —
+    the project's own, or the global library's — with the datasets it names."""
     opened = checking.opened
+    promised = sorted(opened.layout.objects[GROUP].entries(part.data))
     kind = opened.layout.objects[PROPERTY].part
     for group, assignment in opened.layout.objects[ASSIGNMENT].entries(part.data).items():
-        if BODY not in can.get(group, ()):
-            what = f"is {' or '.join(can[group])}" if can.get(group) else "is no group the component promises"
-            yield checking.issue(part, TABLE, group, code="not-a-body", choices=bodies,
-                                 message=f"a material fills a body, and `{group}` {what}")
+        if group not in promised:
+            yield checking.issue(part, TABLE, group, code="not-promised", choices=promised,
+                                 message=f"`{group}` is no group the component promises")
         if (why := names.broken(assignment.material)) is not None:
             meant = names.mended(assignment.material)
             yield checking.issue(part, TABLE, group, "material", code="bad-name", label=assignment.material,

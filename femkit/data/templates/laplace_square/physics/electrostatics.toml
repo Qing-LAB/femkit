@@ -1,6 +1,6 @@
 # One physics (manual: 3 · Write each part): the electrostatic potential, stated on groups, never
 # on a component, so it works with any component that promises `left`, `right` and `sides`. The
-# component says which material fills each body.
+# component says which material fills each group.
 
 # the version of this file's format: one of `1`
 schema = 1
@@ -16,7 +16,7 @@ formulation = "electrostatics"
 # for electrostatics in 2-D: `per unit depth`, or `axisymmetric` about the axis the component's `[frame.symmetry]` names; in 3-D: `full`
 2 = "per unit depth"
 
-# the condition on each outer boundary, and on each interface that has one, keyed by its group
+# the condition on each group that has one, keyed by its group
 [conditions]
 
 [conditions.left]

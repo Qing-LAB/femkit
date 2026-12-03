@@ -1,10 +1,8 @@
 """A study's axes (models.md § 5.1): each keyed by the address of what it varies (projects.md
 § 5) — a definition of the project file written as its value, a value of the study's mesh recipe,
-one of its own numerics, or the dataset a material of its component uses — with its values and one
-class; a
-group of axes that step together crossed as one, at its first axis's place as the study writes
-them (`crossed`, the cases' order); what is crossed, holding axes of more than one class, crossed
-only with a `[crossing]` naming every axis.
+one of its own numerics, or the dataset a material of its component uses — with its values; a group
+of axes that step together crossed as one, at its first axis's place as the study writes them
+(`crossed`, the cases' order).
 
 An axis's values are plain numbers, its `unit` stated once — the values of a quantity in the one
 form (core.md § 11) — or, over a material's dataset, the datasets' names: over what has a
@@ -29,13 +27,9 @@ Its findings, each on the study:
   in its right value — or one stated where what it varies has none;
 - `bad-axis-value` (error), at `axes."<address>".values`: a value its target refuses — a text
   where a number belongs; for a dataset, the datasets its material holds its choices;
-- `crossing-missing` (error), at `crossing`: what is crossed holds axes of more than one class,
-  and no `[crossing]`;
-- `crossing-incomplete` (error), at `crossing.axes`: right, every axis's address;
 - at `together.<name>`, a group of axes that step together (error): `together-unknown`, it names
   an address no axis of the study has — the study's axes its choices; `together-twice`, it names
-  an axis an earlier group names; `together-classes`, its axes are of more than one class;
-  `together-lengths`, its axes hold different numbers of values.
+  an axis an earlier group names; `together-lengths`, its axes hold different numbers of values.
 """
 
 from __future__ import annotations
@@ -60,9 +54,9 @@ from femkit.projects.door import Part
 from femkit.projects.layout import held
 
 NUMERICS = "numerics"   # the study's own table an axis may vary (models.md § 5.1)
-#: The study's object types whose tables its axes, their groups that step together and their
-#: crossing live in, by the names the layout declares them under (projects.md § 4).
-AXIS, TOGETHER, CROSSING = "axis", "together", "crossing"
+#: The study's object types whose tables its axes and their groups that step together live in, by
+#: the names the layout declares them under (projects.md § 4).
+AXIS, TOGETHER = "axis", "together"
 
 
 @dataclass(frozen=True)
@@ -130,8 +124,8 @@ def _none(key: str) -> str:
 def varied(c: Checking, study: Part) -> list[str]:
     """The address of everything an axis of ``study`` may vary now (models.md § 5.1): each
     definition written as its value; each value of its recipe and of its numerics; the dataset of
-    each property of each body's material, the project's own or the global library's, where it
-    loads."""
+    each property of each assigned group's material, the project's own or the global library's,
+    where it loads."""
     data, layout = study.data, c.opened.layout
     refs = {name: field_extras(f).get("ref") for name, f in type(data).model_fields.items()}
     definitions, assign = layout.objects[DEFINITION], layout.objects[ASSIGNMENT]
@@ -210,8 +204,7 @@ def replaced(part: Part, path: tuple[str, ...], value: Any, context: dict) -> Ba
 
 
 def check(c: Checking, study: Part) -> Iterator[Issue]:
-    """Each axis's address, its unit and its values, and the crossing of axes of different
-    classes."""
+    """Each axis's address, its unit and its values, and each group of axes that step together."""
     data = study.data
     for key, axis in data.axes.items():
         found = target(c, study, key)
@@ -237,15 +230,6 @@ def check(c: Checking, study: Part) -> Iterator[Issue]:
                               choices=_held_datasets(c, found) if found.how == "dataset" else (),
                               message=f"the axis `{key}` cannot take `{said}`: {why}")
     yield from _together(c, study)
-    units = crossed(study)
-    classes = {data.axes[a].class_ for unit in units for a in unit} if len(units) > 1 else set()
-    if len(classes) > 1 and data.crossing is None:
-        yield c.issue(study, *c.opened.layout.objects[CROSSING].keys, code="crossing-missing",
-                      message=f"axes of {len(classes)} classes are crossed ({', '.join(sorted(classes))}): add a "
-                              "`[crossing]` saying why the full product is needed")
-    elif data.crossing is not None and sorted(data.crossing.axes) != sorted(data.axes):
-        yield c.issue(study, *c.opened.layout.objects[CROSSING].keys, "axes", code="crossing-incomplete", right=list(data.axes),
-                      message="the crossing must name every axis of the study, and nothing else")
 
 
 def dimension(c: Checking, found: Target) -> tuple[Dimension, str | None] | None:
@@ -354,7 +338,7 @@ def _held_datasets(c: Checking, found: Target) -> list[str]:
 
 
 def _dataset(c: Checking, found: Target, value: Any) -> str | None:
-    """Why the dataset of a property of a body group's material cannot be ``value``: the group is
+    """Why the dataset of a property of a group's material cannot be ``value``: the group is
     assigned no material, or its material holds no such dataset; None where its material is found
     nowhere or does not load, the component's or the material's own finding saying why."""
     k = contract(c.opened, c.opened.part(found.address))
@@ -388,8 +372,7 @@ def _definition(c: Checking, d: Any, value: Measure | Number) -> str | None:
 
 def _together(c: Checking, study: Part) -> Iterator[Issue]:
     """Each group of axes that step together (models.md § 5.1), at its key: an address no axis of
-    the study has, an axis an earlier group names, axes of more than one class, axes holding
-    different numbers of values."""
+    the study has, an axis an earlier group names, axes holding different numbers of values."""
     data, seen = study.data, {}
     for name, group in data.together.items():
         unknown = [a for a in group.axes if a not in data.axes]
@@ -404,11 +387,6 @@ def _together(c: Checking, study: Part) -> Iterator[Issue]:
                                   "one group only")
         seen.update({a: name for a in group.axes if a not in seen})
         known = [a for a in group.axes if a in data.axes]
-        classes = sorted({data.axes[a].class_ for a in known})
-        if len(classes) > 1:
-            yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-classes",
-                          message=f"the group `{name}` steps axes of {len(classes)} classes together "
-                                  f"({', '.join(classes)}): a group's axes must share one class")
         counts = {a: len(data.axes[a].values) for a in known}
         if len(set(counts.values())) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",

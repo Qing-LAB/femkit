@@ -18,34 +18,24 @@ the fields below:
   `definitions`, each declared definition's value as a number, a length in the frame's unit, an
   angle in degrees;
 - `contract` — `contract.json`, what the geometry stage's check is handed (geometry.md § 3): the
-  frame's `dimension`, its axis of revolution `axis` (`x`, `y`, or null), the `groups` it
-  promises, each with its dimension, and `mesh`, the geometry order of the mesh the script writes
-  too where the contract declares one (null where it does not); the check writes the geometry's
-  shapes as BREP always (geometry.md § 8), schema 2;
-- `places` — `places.json`, the vocabulary of places the geometry's check is handed for the one
-  place rule (`places.py`, geometry.md § 7): each place's `dimension` in each geometry, keyed by
-  the geometry's, and, for a face, the `bodies` it touches and its `side`;
-- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 2:
-  each promised group's `place`, by the one place rule (null where its pieces are not of one
-  place), and its `pieces` — the geometry's entities in it, each by its dimension and tag with
-  its measure (a length, area or volume in the frame's unit; null for a point); `unpromised`, each
-  group the script made that the contract does not promise, alike with its name; `bodies`, every
-  entity of the frame's dimension; `faces`, every entity of one dimension less, with the bodies
-  it bounds and the bodies it lies inside (`embedded_in`);
-- `recipe` — `recipe.json`, what the mesh stage is handed (geometry.md §§ 5, 6): the frame's
-  `dimension` and promised `groups`, and the recipe resolved in the frame's unit — `size`,
-  `order`, `tolerance`, `growth` and `quality` (null where unset), `sizes`;
-- `regions` — `regions.json`, a mesher's region map (geometry.md § 5): the mesh's `dimension`
-  and `order`, and each group's `dimension`, `elements`, `measure` in the mesh, `geometry` (its
-  measure in the geometry), `difference` (relative) and `quality` (its worst element's, for a
-  group of the mesh's dimension), each measure null for a point;
+  frame's `dimension`, the `groups` it promises, each with its dimension, and `mesh`, the geometry
+  order of the mesh the script writes too where the contract declares one (null where it does
+  not); the check writes the geometry's shapes as BREP always (geometry.md § 8), schema 3;
+- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 3:
+  the frame's `dimension`; each promised group's `dimension` and its `pieces` — the geometry's
+  entities in it, each by its dimension and tag; `unpromised`, each group the script made that the
+  contract does not promise, alike with its name;
+- `recipe` — `recipe.json`, what the mesh stage is handed (geometry.md §§ 5, 6), schema 2: the
+  frame's `dimension` and promised `groups`, and the recipe resolved in the frame's unit —
+  `size`, `order`, `growth` (null where unset) and `sizes`;
+- `regions` — `regions.json`, a mesher's region map (geometry.md § 5), schema 2: each group's
+  `dimension` and its number of `elements`;
 - `handed` — `handed.json`, what a conversion is handed (geometry.md § 8): the frame's
   `dimension` and the `groups` it hands the engine, each with its dimension;
 - `ranks` — `ranks.json`, the solve's rank count a conversion cuts the engine's mesh for;
-- `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 2: the mesh's
-  `dimension`, and each handed group's `dimension`, its `regions` as the engine names them —
-  Elmer's whole numbers, NGSolve's region names — its `elements` and its `measure` there (null
-  for a point, and where the report could not measure an element of it: not measured);
+- `report` — `report.json`, the engine's mesh report (geometry.md § 8), schema 3: each handed
+  group's `regions` as the engine names them — Elmer's whole numbers, NGSolve's region names —
+  and its number of `elements` there;
 - `names` — `names.json`, each group name a solve's input uses, which the names check reads
   (models.md § 9.1);
 - `parameters` — `parameters.json`, each parameter of a solve's form as asked: its `handle`, the
@@ -84,7 +74,8 @@ import os
 import sys
 
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 2, "groups": 2, "report": 2, "checked": 2}
+SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 3, "groups": 3, "recipe": 2, "regions": 2, "report": 3,
+                           "checked": 2}
 
 
 def schema(kind: str) -> int:
@@ -114,26 +105,20 @@ CHECKED, OUTPUTS, RETURNED, SHARED = "checked", "outputs", "returned", "shared"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED)
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
-PIECE = {"dimension": int, "tag": int, "measure": (NUMBER, None)}
+PIECE = {"dimension": int, "tag": int}
 GROUPS = Each(int)   # each group by name, with its dimension
 
 SHAPES = {
     "inputs": {"definitions": Each(NUMBER)},
-    "contract": {"dimension": int, "axis": (str, None), "groups": GROUPS, "mesh": (int, None)},
-    "places": {"places": Each({"dimension": Each(int), "bodies": (int, None), "side": (str, None)})},
-    "groups": {"dimension": int, "groups": Each({"dimension": int, "place": (str, None), "pieces": [PIECE]}),
-               "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}],
-               "bodies": [int], "faces": [{"tag": int, "bodies": [int], "embedded_in": [int]}]},
-    "recipe": {"dimension": int, "groups": GROUPS, "size": NUMBER, "order": int, "tolerance": NUMBER,
-               "growth": (NUMBER, None), "quality": (NUMBER, None), "sizes": Each(NUMBER)},
-    "regions": {"dimension": int, "order": int,
-                "groups": Each({"dimension": int, "elements": int, "measure": (NUMBER, None),
-                                "geometry": (NUMBER, None), "difference": (NUMBER, None),
-                                "quality": (NUMBER, None)})},
+    "contract": {"dimension": int, "groups": GROUPS, "mesh": (int, None)},
+    "groups": {"dimension": int, "groups": Each({"dimension": int, "pieces": [PIECE]}),
+               "unpromised": [{"name": str, "dimension": int, "pieces": [PIECE]}]},
+    "recipe": {"dimension": int, "groups": GROUPS, "size": NUMBER, "order": int, "growth": (NUMBER, None),
+               "sizes": Each(NUMBER)},
+    "regions": {"groups": Each({"dimension": int, "elements": int})},
     "handed": {"dimension": int, "groups": GROUPS},
     "ranks": {"ranks": int},
-    "report": {"dimension": int, "groups": Each({"dimension": int, "regions": [(int, str)], "elements": int,
-                                                 "measure": (NUMBER, None)})},
+    "report": {"groups": Each({"regions": [(int, str)], "elements": int})},
     "names": {"names": [str]},
     "parameters": {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None), "asked": str}]},
     "status": {"outcome": str, "exit": (int, None), "reason": (str, None),

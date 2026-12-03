@@ -213,8 +213,8 @@ range = {value = [400, 700], unit = "nm"}
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 1 error; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -222,14 +222,12 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the table ellipsometry.csv has no `sha256`, so no case can use it yet
       materials/film/material.toml, line 4: properties.refractive_index.ellipsometry.sha256
       right: "9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 ```
 
 A table must state its file's **SHA-256** — the 64-character fingerprint
@@ -287,8 +285,8 @@ oscillators = [
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks; 1 note
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: every part loads and checks
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -297,30 +295,29 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
 
-Every parameter of `drude_lorentz` is positive — a source written in the
-other sign convention gives the same parameters, since the convention
-changes only the sign of $i$ — and a negative damping would make the metal
-give out energy instead of absorbing it:
+A source written in the other sign convention gives the same parameters,
+since the convention changes only the sign of $i$. Each parameter is taken
+as the source gives it; what femkit checks is that every parameter of the
+model is there, by its name, in its dimension. A misspelt name is two
+findings:
 
 <!-- edit ~/femkit-projects/layers/materials/gold_drude/material.toml -->
 ```diff
 -gamma0 = {value = 0.053, unit = "eV"}
-+gamma0 = {value = -0.053, unit = "eV"}
++gama0 = {value = 0.053, unit = "eV"}
 ```
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 2 errors; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -329,18 +326,19 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  x `gamma0` is {value = -0.053, unit = "eV"}, below zero; its model needs it not negative, so no term gives energy instead of absorbing it
-      materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gamma0
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
+  x `drude_lorentz` has no parameter `gama0`
+      materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gama0
+      one of: "eps_inf", "plasma", "f0", "gamma0", "oscillators"
+  x `drude_lorentz` needs the parameter `gamma0` (Gamma0, the free electrons' damping); it is not given
+      materials/gold_drude/material.toml, line 11: properties.relative_permittivity.rakic.parameters.gamma0
 ```
 
 <!-- edit ~/femkit-projects/layers/materials/gold_drude/material.toml -->
 ```diff
--gamma0 = {value = -0.053, unit = "eV"}
+-gama0 = {value = 0.053, unit = "eV"}
 +gamma0 = {value = 0.053, unit = "eV"}
 ```
 
@@ -381,8 +379,8 @@ second layer with the film:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 2 errors, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 2 errors; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -391,15 +389,13 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 errors
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the dataset `ellipsometry` of `film` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 ```
 
 Two errors, at the same key. The film's data is a refractive index, which no
@@ -434,8 +430,8 @@ range = "all"
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 1 error; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -445,13 +441,11 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 errors
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
@@ -490,8 +484,8 @@ layer:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 1 error; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -501,14 +495,12 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 errors
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x the relative_permittivity of `dielectric_2` has several datasets: name the one to use
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
       one of: "demo_value", "measured"
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -521,8 +513,8 @@ $ femkit project check --project layers
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks; 1 note
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: every part loads and checks
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -532,11 +524,9 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 complete
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -558,8 +548,8 @@ with the library's vacuum, the prefix mistyped:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                           state      engines that can solve it
+[project check] layers: 1 error; the first is the next step
+  section      part                          file                                           state     engines that can solve it
   Definitions  project                       project.toml                                   complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
   Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
@@ -569,14 +559,12 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                 errors
   Physics      physics:electrostatics        physics/electrostatics.toml                    complete
   Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
   x `Global/vacuum` is not a material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; did you mean `GLOBAL/vacuum`?
       components/slab/component.toml, line 63: assign.low.material
       right: "GLOBAL/vacuum"
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -587,8 +575,8 @@ $ femkit project check --project layers
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks; 1 note
-  section      part                          file                                              state      engines that can solve it
+[project check] layers: every part loads and checks
+  section      part                          file                                              state     engines that can solve it
   Definitions  project                       project.toml                                      complete
   Definitions  material:GLOBAL/vacuum        ~/femkit-projects/materials/vacuum/material.toml  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml              complete
@@ -599,11 +587,9 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                    complete
   Physics      physics:electrostatics        physics/electrostatics.toml                       complete
   Mesh         mesh:uniform                  mesh/uniform.toml                                 complete
-  Study        study:potential_distribution  studies/potential_distribution.toml               unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml               complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml     complete
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -615,12 +601,12 @@ dataset and source it used:
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
-  1. write cases/potential_distribution/493b6f507804…/case.json: no axis
+  1. write cases/potential_distribution/33548a74ceb1…/case.json: no axis
 [study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170829.220995Z
-[1/1] write cases/potential_distribution/493b6f507804…/case.json: no axis
+[1/1] write cases/potential_distribution/33548a74ceb1…/case.json: no axis
 [study prep] potential_distribution: 1 case written, 0 kept
   case                                                              point    written
-  493b6f5078040f2ad87fcf174ddc320ca1920128ec486c719bf5df6eabf69167  no axis  now
+  33548a74ceb1f5849582210c1fa0bb32ad451bd450b6e073c87fede85e83feb4  no axis  now
   ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
@@ -628,10 +614,10 @@ $ femkit case list --project layers
 [case list] layers: 1 case written
 potential_distribution: 1 case written; makes 1 case
   case          point    made now
-  493b6f507804  no axis  yes
-  case          body  material      found now      property               dataset     source                                                                                                                               changed since
-  493b6f507804  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026
-  493b6f507804  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  33548a74ceb1  no axis  yes
+  case          group  material      found now      property               dataset     source                                                                                                                               changed since
+  33548a74ceb1  high   dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026
+  33548a74ceb1  low    vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -653,7 +639,7 @@ so the library's vacuum written without its prefix — this project has no
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] potential_distribution: 0 cases written, 1 kept
   case                                                              point    written
-  493b6f5078040f2ad87fcf174ddc320ca1920128ec486c719bf5df6eabf69167  no axis  before
+  33548a74ceb1f5849582210c1fa0bb32ad451bd450b6e073c87fede85e83feb4  no axis  before
   ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
@@ -688,21 +674,21 @@ $ femkit case list --project layers
 [case list] layers: 1 case written
 potential_distribution: 1 case written; makes 1 case
   case          point    made now
-  493b6f507804  no axis  no
+  33548a74ceb1  no axis  no
 1 case of potential_distribution no longer made holds material data that changed since; `study prep` writes new cases and keeps these
-  case          body  material      found now      property               dataset     source                                                                                                                               changed since
-  493b6f507804  high  dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026                                                                                      value 4.12 → 4.15
-  493b6f507804  low   vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
+  case          group  material      found now      property               dataset     source                                                                                                                               changed since
+  33548a74ceb1  high   dielectric_2  dielectric_2   relative_permittivity  measured    our capacitance measurement of sample D-3, 2026                                                                                      value 4.12 → 4.15
+  33548a74ceb1  low    vacuum        GLOBAL/vacuum  relative_permittivity  definition  the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
-  1. write cases/potential_distribution/0de14989876f…/case.json: no axis — in place of 493b6f507804…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
+  1. write cases/potential_distribution/cba942574298…/case.json: no axis — in place of 33548a74ceb1…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
 [study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170836.434740Z
-[1/1] write cases/potential_distribution/0de14989876f…/case.json: no axis — in place of 493b6f507804…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
+[1/1] write cases/potential_distribution/cba942574298…/case.json: no axis — in place of 33548a74ceb1…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
 [study prep] potential_distribution: 1 case written, 0 kept
   case                                                              point    written
-  0de14989876fdeab225f014aa2be26344780aec80a6c78a5a4ec03e8b978a5ca  no axis  now
+  cba9425742987f60cf20429e97d1304207accabcb32c6aa4f2f240d7b6931888  no axis  now
   ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
@@ -1050,8 +1036,8 @@ refuses them, as above:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error, 1 note; the first is the next step
-  section      part                          file                                                    state      engines that can solve it
+[project check] layers: 1 error; the first is the next step
+  section      part                          file                                                    state     engines that can solve it
   Definitions  project                       project.toml                                            complete
   Definitions  material:GLOBAL/fused_silica  ~/femkit-projects/materials/fused_silica/material.toml  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml                    complete
@@ -1063,13 +1049,11 @@ $ femkit project check --project layers
   Component    component:slab                components/slab/component.toml                          errors
   Physics      physics:electrostatics        physics/electrostatics.toml                             complete
   Mesh         mesh:uniform                  mesh/uniform.toml                                       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml                     unchecked  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml                     complete  elmer
   Results      observables:layer_energies    observables/layer_energies/observables.toml             complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml           complete
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
       components/slab/component.toml, line 61: assign.low.datasets.relative_permittivity
-  - whether `left`, `right` and `sides` are each an outer boundary, and `middle` an interface, is checked once the geometry of `slab` is built
-      studies/potential_distribution.toml, line 15: component
 ```
 
 Taking optical data at a wavelength — a frequency-domain study — is not

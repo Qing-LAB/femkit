@@ -48,10 +48,11 @@ femkit/data/
 │                              § 2.3): gmsh and given; netgen with its measurement (plan § 4, T)
 ├── converters/<id>.toml       a converter, the filler of a convert block, which an engine's plan names
 │                              (geometry.md § 8): elmergrid; readgmsh with NGSolve's plan (plan § 4, T)
-├── stages.toml                a stage folder's made-from file; the conceptual steps and the blocks every engine realises them
-│                              by, where no engine's plan does; the filler types, each with how one is chosen; the stage kinds —
-│                              each slot with its source, how many stages it makes, the job it rides and its batch there, and
-│                              the part whose files it brings; a study's three jobs (workflow.md §§ 2.1, 5)
+├── stages.toml                a stage folder's made-from file. It also holds the conceptual steps, and the blocks every
+│                              engine realises them by where no engine's plan does. It holds the filler types, each with how
+│                              one is chosen. It holds the stage kinds: for each, each slot with its source, how many stages
+│                              it makes, the study's table its resources are read from, and the part whose files it brings
+│                              (workflow.md § 2.1)
 ├── programs.toml              every femkit program run inside an environment, the one registry, in one shape, each entry
 │                              stating by one field what it is: one an operation starts, `module` or `command`, with its time
 │                              limit, variables and environment; one a stage's job runs, `path`, named by its path from
@@ -65,7 +66,6 @@ femkit/data/
 ├── managers/<kind>.toml       how to drive a package manager (conda, mamba)
 ├── schedulers/<kind>.toml     how to talk to a scheduler (local, slurm)
 ├── units.toml                 the units a value may be written in, with exact factors, and the functions a formula may call (core.md §§ 11, 11.1)
-├── geometry/kinds.toml        the kinds of place a group may be (geometry.md § 7)
 ├── properties.toml            the property list: names in femkit and each source (materials.md § 1)
 ├── dispersion.toml            the variables a material's data may vary with, and the dispersion models (materials.md § 2)
 ├── step_kinds.toml            the kinds of calculation and the variables each supplies (models.md § 4.2)
@@ -163,14 +163,15 @@ that list, and no other keeps one.
 Each definition type has one schema model. The model owns every field's type,
 default, allowed values and description; no other module, document or command
 keeps a list of those fields. A model lives in `femkit/definitions/` beside the
-catalogue — the place kinds' (`places.py`) and the property list's
-(`properties.py`) among them, though `geometry` and `materials` own their
-rules — since the catalogue sits below those packages ([`framework.md`](framework.md)
-§ 1); a state table's is the core's (`StateTable`), as are the home rule's
+catalogue. Among those models are a mesher's and a converter's
+(`meshers.py`) and the property list's (`properties.py`). `geometry` and
+`materials` own their rules, but their models live here, since the
+catalogue sits below those packages ([`framework.md`](framework.md) § 1).
+A state table's model is the core's (`StateTable`), as are the home rule's
 (`HomeRule`) and the command line's declaration's (`CommandLine`,
-`commandline.toml` — [`api.md`](api.md) § 4), which the core reads; the
-command groups' (`groups.toml`, `Groups` — [`api.md`](api.md) § 6) is here,
-read by the command line and the page alike. A template has no model of
+`commandline.toml` — [`api.md`](api.md) § 4), which the core reads. The
+command groups' model (`groups.toml`, `Groups` — [`api.md`](api.md) § 6)
+is here, and the command line and the page alike read it. A template has no model of
 its own: it is a project, read through the part schemas
 ([`projects.md`](projects.md) § 7). The layout's model, the page's and the
 jobs catalogue's live in the packages that read them (`projects`, `page.py`,
@@ -187,22 +188,28 @@ One loader reads every definition type. A definition loads completely or fails, 
 file, the key path and the reason. It fails when:
 
 - a key is unknown, a value has the wrong type, or a required key is missing;
-- a reference names nothing: a build's source, a check's build or source, a
-  reader or engine ID no adapter registered, a stage, mesher, converter or
-  log-reader program — or a module one runs with — `programs.toml` does not hold by its
-  path or `femkit/engines/` does not hold, a stage kind's `environment` that
-  is no environment's name, a slot of a kind stated nowhere, both stated
-  and sourced, or naming a source its kind has not, a filler type whose rule
-  is not of the closed list, whose `declarations` names no type of shipped
-  definition (§ 2.1), or that maps no field of its declaration to a
-  slot a kind takes from it, `stages.toml`'s `status` naming no artifact
-  type, a `programs.toml` entry stating none or more
-  than one of `path`, `module` and `command`, a path outside
-  `femkit/engines/` but `core/process.py`, two entries of one path, more than
-  one marked `every_run`, a kind's `job` no `[jobs]` declares, an input role
-  `through` a role its kind has not, an artifact type `artifacts.toml` does not
-  declare, a place no `kinds.toml` declares, an agreement group with one
-  member;
+- a reference names nothing. This is one of these:
+  - a build's source, a check's build or source, or a reader or engine ID
+    that no adapter registered;
+  - a stage, mesher, converter or log-reader program, or a module one runs
+    with, that `programs.toml` does not hold by its path or
+    `femkit/engines/` does not hold;
+  - a stage kind's `environment` that is no environment's name;
+  - a slot of a kind that is stated nowhere, both stated and sourced, or
+    naming a source its kind has not;
+  - a filler type whose rule is not of the closed list, whose
+    `declarations` names no type of shipped definition (§ 2.1), or that
+    maps no field of its declaration to a slot a kind takes from it;
+  - `stages.toml`'s `status` naming no artifact type;
+  - a `programs.toml` entry stating none or more than one of `path`,
+    `module` and `command`, a path outside `femkit/engines/` but
+    `core/process.py`, two entries of one path, or more than one entry
+    marked `every_run`;
+  - a kind's `job` that no `[jobs]` declares (until plan § 4, checklist
+    item 14b);
+  - an input role `through` a role its kind has not;
+  - an artifact type `artifacts.toml` does not declare;
+  - an agreement group with one member;
 - an ID repeats within its file, or a placeholder is not one its field
   accepts (§ 4.3);
 - an engine's plan (§ 4.8) names a conceptual step `stages.toml` leaves
@@ -256,7 +263,7 @@ reader of shipped data reads under `ctx.definitions` alone**, none forming
 | the templates' (`catalogue.templates`) and the settings file's template (`config/settings.py`) | `templates/` |
 | the shipped materials' — the door's seed of the global library (`projects/door.py`) and the materials domain's check of them | `materials/` |
 | the launcher's source (`envs/control.py`) | `launcher.sh` |
-| the `gmsh` environment's check (`engines/stages/environment_check.py`), which finds the Laplace template and the vocabulary of places beside femkit's data from inside the environment, handing Gmsh's stage programs what Elmer's plan's geometry and mesh stages are handed, which a basic test holds to femkit's own folder writing — plan § 7's debt on a command check's files | `templates/laplace_square/`, `geometry/kinds.toml` |
+| the `gmsh` environment's check (`engines/stages/environment_check.py`). From inside the environment, it finds the Laplace template beside femkit's data. It hands Gmsh's stage programs what Elmer's plan's geometry and mesh stages are handed. A basic test holds what it hands to femkit's own folder writing. This is plan § 7's debt on a command check's files. | `templates/laplace_square/` |
 | the reference (`reference.py`, `schema check|docs`) | every one above |
 
 Two shipped files are read outside the context. `commandline.toml`, the
@@ -295,19 +302,29 @@ contract ([`core.md`](core.md) § 2). The
 committed pages are that output; a test renders them again and fails on any difference. Contracts,
 guides and help text link to the reference instead of restating fields.
 `femkit schema check` loads every shipped definition; a test runs it.
-Beside the table, it checks what only the registry can: each state table's
-operations, by their names and their requests' fields; the layout by its own
-rules ([`projects.md`](projects.md) § 4); each stage kind against the layout,
-as its one reader reads it — the part kind it `brings` one the layout
-declares, the file its program runs a stage program of femkit's or one every
-such part holds — since the layout's model and reader are the projects
-domain's, above the catalogue; each job of `stages.toml`'s `[jobs]`, its
-`resources` a table the study's schema declares, and `stages.toml`'s
-`closing`, a registered operation whose request takes its values — the
-study's schema and the registry lying above the catalogue too; each template a project named by one
-step of the name rule; the page's declaration ([`web.md`](web.md) § 8.1);
-the theme, and the colour-blind preset by the same theme model, each key a
-colour the theme holds.
+Beside the table, it checks what only the registry can:
+
+- each state table's operations, by their names and their requests'
+  fields;
+- the layout, by its own rules ([`projects.md`](projects.md) § 4);
+- each stage kind against the layout, as its one reader reads it: that the
+  part kind it `brings` is one the layout declares, and that the file its
+  program runs is a stage program of femkit's or one every such part
+  holds;
+- that each stage kind's `resources` is a table the study's schema
+  declares. This is not built yet (plan § 4, checklist item 14b). Until
+  then, it checks each job's `resources` in `[jobs]`;
+- that `stages.toml`'s `closing` is a registered operation whose request
+  takes its values;
+- that each template is a project named by one step of the name rule;
+- the page's declaration ([`web.md`](web.md) § 8.1);
+- the theme, and the colour-blind preset by the same theme model: that
+  each key is a colour the theme holds.
+
+It checks the stage kinds against the layout because the layout's model
+and reader are the projects domain's, above the catalogue. It checks the
+`resources` and `closing` because the study's schema and the registry lie
+above the catalogue too.
 
 ## 3. `channels.txt` and `control.txt`
 
@@ -675,8 +692,8 @@ home of each value.
   its manifest is written; its checks, when it declares them, are `command`
   checks read by the generic readers (§ 5), since there is no engine adapter to
   read them: `gmsh`'s builds the Laplace square from its template's script,
-  meshes it with Gmsh's meshing program, and compares each region's area with the
-  geometry's — each stage program called, handed its documents and given the
+  meshes it with Gmsh's meshing program, and counts the groups the mesh holds —
+  each stage program called, handed its documents and given the
   modules it runs with exactly as Elmer's plan's geometry and mesh stages are,
   each stage in a folder of its own, a basic test holding the check to
   femkit's own folder writing for those stages.
@@ -706,13 +723,14 @@ growth = { status = "exact", setting = "a Threshold field over a Distance field 
 [plan.mesh.given]                      # its route for a mesh the component's script writes
 blocks = [{ kind = "mesh", filler = "given" }, { kind = "convert", filler = "elmergrid" }]
 
-[plan.mesh.given.recipe]               # the script's mesh honours the check's keys alone
+[plan.mesh.given.recipe]               # the script's own mesh takes no recipe key
 size = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
 # …each key of the recipe's schema
 
 [plan.solve]                           # the solve: the kind that realises it, and any step merged into it
 kind = "solve"
 merges = []                            # e.g. ["mesh"]: its meshing inside the solve's own process
+loop = "femkit"                        # how it runs its case's loop: "femkit" | "engine"
 ```
 
 - **A route** is the blocks that realise the mesh, in order, each a stage
@@ -725,19 +743,40 @@ merges = []                            # e.g. ["mesh"]: its meshing inside the s
   merged into the solve — and a route of two blocks a step split; an
   empty route makes no geometry order until its plan declares those its
   solve meshes at, with NGSolve's plan (plan § 4, T).
-- **The recipe's map**, one for each route — what one route honours,
-  another may not: the script's own mesh takes the check's tolerance and
-  quality alone — gives each key of the mesh recipe its status — `exact`,
-  `approximated` with the approximation in words and its basis, or
-  `unsupported` — and the setting it becomes, in words; the match reads it
-  as a line ([`models.md`](models.md) § 6.2), and the blocks' programs apply
-  the recipe in their tools' terms ([`geometry.md`](geometry.md) § 6). It is
+- **The recipe's map** gives each key of the mesh recipe its status and the
+  setting it becomes, in words. There is one map for each route, because
+  what one route honours, another may not. The script's own mesh takes
+  none. A key's status is `exact`, `approximated` with the approximation
+  in words and its basis, or `unsupported`. The match reads each key's
+  entry as a line ([`models.md`](models.md) § 6.2), and the blocks'
+  programs apply the recipe in their tools' terms
+  ([`geometry.md`](geometry.md) § 6). It is
   the one statement of what a route honours: a mesher declares no keys it
   honours of its own.
 - **The solve** is the kind `[plan.solve] kind` names — a kind `stages.toml`
   declares, filled by the engine — so the conceptual step left to the plan
   names its block as the mesh's route names its blocks; `merges` the steps
   it takes into its own process.
+- **The loop** (the person, 2026-12-02: "i believe this question is
+  probably engine-specific. we have have a rigid mechanism … but also could
+  allow customzied script if the engine is actually a fully customized
+  script by itself"; [ADR 0032](../decisions/0032-one-job-per-case.md)
+  decision 3) says how the solve runs its case's loop: the sets femkit
+  forms at prep ([`models.md`](models.md) § 5.1). Its value is one of a
+  closed list:
+  - `femkit` is the rigid way that every engine can take. The engine's
+    input is written for each set, and the engine runs on each set in turn,
+    inside the solve's one run. That run is a run of sets
+    ([`jobs.md`](jobs.md) § 5.6).
+  - `engine` means that the engine's own solve loops. It is handed every
+    set in one input, and it writes each set's files in the folder femkit
+    names for it. This is for an engine whose solve is a script of its
+    own: NGSolve's, which femkit writes, or one the person writes, once
+    such an engine exists ([`models.md`](models.md) § 9.1).
+
+  `engine` is declared only where measured. Elmer's is `femkit`. Whether
+  Elmer loops in one run of its own is not measured. This is not built yet
+  (plan § 4, checklist item 14b).
 - **One function reads a plan**, `definitions/meshers.py`'s `plan`, for the
   graph, a stage's identity, folder writing and the `plan` filler rule
   ([`workflow.md`](workflow.md) §§ 2–5); a stage of a kind a plan composes

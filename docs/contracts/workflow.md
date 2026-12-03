@@ -2,24 +2,34 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** the line between a study's structure and its translation;
-the building blocks — the stage kinds — declared as data, and how a study's
-stages are composed from the chosen engine's plan; the typed artifacts that
-flow between stages; the meshers' and converters' place as fillers of the
-meshing blocks; a study's workflow graph; a stage's identity and
-state; folder writing — a stage turned into its calculation folder — and a
-study's stages put into batches and sequences; a change's impact; the commands that read
-or make stages — `study prep`, `study flow`, `case list`, `case show` and `project save`;
-and the part check that reads a built geometry's groups, registered through
-`PARTS` and run by the one check of `project check` and `project graph`
-([`models.md`](models.md) § 11.1). What a project holds and where each path is, is
-[`projects.md`](projects.md) § 2; how a calculation folder runs,
-[`jobs.md`](jobs.md); the geometry script, its contract, the mesh recipes,
-the six places, the mesh's check and how each engine's plan realises the
-mesh, [`geometry.md`](geometry.md); an engine's plan as a declaration,
-[`definitions.md`](definitions.md) § 4.8; the rules each part is checked by,
-[`models.md`](models.md); how the page draws the graph, [`web.md`](web.md)
-§ 2.4
+**Authority:** this contract owns:
+
+- the line between a study's structure and its translation;
+- the building blocks, the stage kinds, declared as data, and how a study's
+  stages are composed from the chosen engine's plan;
+- the typed artifacts that flow between stages;
+- the meshers' and converters' place as fillers of the meshing blocks;
+- a study's workflow graph;
+- a stage's identity and state;
+- folder writing, which turns a stage into its calculation folder;
+- a study's stages put into jobs, one for each case and one for the study's
+  geometries;
+- a change's impact;
+- the commands that read or make stages: `study prep`, `study flow`,
+  `case list`, `case show` and `project save`.
+
+Other documents own these:
+
+- what a project holds and where each path is:
+  [`projects.md`](projects.md) § 2;
+- how a calculation folder runs: [`jobs.md`](jobs.md);
+- the geometry script, its contract, the mesh recipes, the groups of a
+  built geometry, the mesh's check and how each engine's plan realises the
+  mesh: [`geometry.md`](geometry.md);
+- an engine's plan as a declaration: [`definitions.md`](definitions.md)
+  § 4.8;
+- the rules each part is checked by: [`models.md`](models.md);
+- how the page draws the graph: [`web.md`](web.md) § 2.4.
 
 ## The short version
 
@@ -27,15 +37,15 @@ mesh, [`geometry.md`](geometry.md); an engine's plan as a declaration,
 |---|---|
 | femkit works at the level of structure, configuration, data and relations: every stage's work is a tool's — the person's script, a mesher, a solver — wrapped by a contract femkit declares, checks, wires and runs | 1 |
 | **Two layers, a hard line between them**: the **description** — the person's files and the flowchart, the calculation's structure and its conceptual steps, engine-neutral, showing no engine-specific instance — and its **translation**, the **workflow** and its **execution**, made only when the study is consolidated for a chosen engine, by that engine's **plan** | 1 |
-| A case's stages are instances of femkit's **building blocks**, the **stage kinds** — geometry, mesh, convert, solve, read, translate, observe — declared as data, each slot with the source it comes from, how many stages it makes, the job it rides, the part whose files it brings; **the chosen engine's plan composes them**: which blocks realise each conceptual step, in what order, in which environment, which steps merge or split — never a fixed chain every engine follows | 2 |
+| A case's stages are instances of femkit's **building blocks**, the **stage kinds**: geometry, mesh, convert, solve, read, translate and observe. Each kind is declared as data. It states each slot with the source it comes from, how many stages it makes, the study's table its resources are read from, and the part whose files it brings. **The chosen engine's plan composes them.** The plan says which blocks realise each conceptual step, in what order and in which environment, and which steps merge or split. There is no fixed chain that every engine follows | 2 |
 | **Each block's environment is its own**: the geometry in `gmsh`; each meshing and conversion block in the environment its filler names, as the engine's plan composes it; the solve in the engine's; each translator and the observables in theirs | 2 |
-| **Stages do not chain**: a study's stages ride three jobs — its meshing, its solves, its observing — and the person launches each once the one before has finished, its stages' states offering it, every job ending with that next step; a launch takes the members whose inputs finished; a run takes what it builds on at its launch, from the newest run of each stage it takes from, which must be finished, or the run `--from` names, and records which; within a job a stage runs behind the stage it takes from | 5 |
+| **One job per case** (the person, 2026-12-02). A job holds one case's stages after its geometry, in one engine, and runs them in their order. The case's loop runs inside its solve. The study's geometries are made once, by the study's own job, which is named with no engine. One job is one diagram in Runs. **Stages do not chain across jobs.** The person launches each job once what it reads has finished, when its stages' states offer it. Every job ends with the next step. A run takes what it builds on at its launch, from the newest run of each stage it takes from, which must be finished, or from the run `--from` names, and it records which run it read. Within a job, a stage runs behind the stage it takes from. Jobs are related only by what one reads of another's, and by a submission | 3, 5 |
 | What flows between stages is a typed **artifact**, opened as its type says; a wire joins an output to an input of the same type, so a mismatch is a finding before anything runs | 2.2 |
 | A **mesher** fills a mesh block and a **converter** a convert block, each declared as a contract and named by an engine's plan; a **pass-through** takes the mesh the person's script wrote | 2.3 |
 | An **output translator** — the one thing "translator" names — is the translate stage's: a declaration and a Python script, run as femkit runs the person's Python, turning what an engine's solve writes into a standard form a script reads; femkit converts nothing itself | 2.4 |
-| A study's **workflow graph** is derived for one machine, never stored: one node per stage, shared where the content is shared | 3 |
+| A study's **workflow graph** is derived for one machine and never stored. It has one node per stage, shared where the content is shared. **An axis that changes what the geometry or the mesh is handed makes cases.** Every other axis is each case's **loop**. The loop's sets run inside the case's one solve, on its one mesh, as the engine's plan says | 2.1, 3 |
 | A stage is **made once, within a study, per machine**, named by what it is made from — never by a run of another stage — which its folder keeps; a geometry serves every engine, and every stage the engine's plan composes after it, and what follows them, is keyed by the engine | 4 |
-| **Folder writing** turns a stage into its calculation folder from its kind's slots and its listed context — a solve's input as femkit rendered it from its engine's input writer's form in prep's plan; each job asks the resources the study states for it, none by default | 5 |
+| **Folder writing** turns a stage into its calculation folder from its kind's slots and its listed context. A solve's input is written as femkit rendered it from its engine's input writer's form in prep's plan. Each stage asks the resources the study states for its kind. A stage that runs the loop asks its wall once for each set. A job asks what its stages ask, by [`jobs.md`](jobs.md) § 1.2's one rule. No resource is asked by default | 5 |
 | A stage's **state** and what `study prep` does in each are declared as data; every held-back stage reads `held_back`, its reason named | 6 |
 | **`study prep`** is the one step between a written study and its launches: its definitions computed and validated, its cases, every stage and their jobs, planned whole before anything is written; `--engine` chooses the engine that solves; **`study flow`** shows the graph, and the page's **Prepare** runs the same operation | 7 |
 | A save in the page's text editor shows its **impact** first — what it breaks, which promise it breaks, what it makes impossible, which stages it makes anew — by a closed table of comparisons, each its owner's | 10 |
@@ -87,7 +97,7 @@ flowchart LR
         V -->|"the files its form says it writes;<br/>the report and the groups<br/>of the mesh it read"| B["observe<br/>(the part's script, postprocess)"]
     end
     subgraph X["execution — on that machine"]
-        F["calculation folders<br/>runs/&lt;study&gt;/…"] --> J["jobs: meshing, solve,<br/>observe — each launched<br/>by the person"]
+        F["calculation folders<br/>runs/&lt;study&gt;/…"] --> J["jobs: one per case, its stages<br/>in order, its loop in its solve;<br/>one for the study's geometries —<br/>each launched by the person"]
     end
     S -->|"study prep --engine"| W
     W -->|"folder writing (§ 5)"| X
@@ -96,7 +106,7 @@ flowchart LR
 | view | what it is | derived by | drawn |
 |---|---|---|---|
 | description | the parts and their references — the structure, naming no engine | `models` ([`models.md`](models.md) § 11.2), `project graph` | the Project workspace — the flowchart |
-| workflow | each case's stages as the chosen engine's plan composes them, their typed wires, each stage's state | `femkit/workflow/graph.py`, `study flow --engine` (§ 3) | the Runs workspace |
+| workflow | each job's stages, as the chosen engine's plan composes them, with their typed wires and each stage's state. A job's stages are a case's, or the study's geometries | `femkit/workflow/graph.py`, `study flow --engine` (§ 3) | the Runs workspace, one job at a time (§ 9) |
 | execution | each stage's calculation folder, its runs, the job each rides | the workflow graph with the jobs domain's facts (§ 6; [`jobs.md`](jobs.md) § 5) | the Runs workspace, over the workflow |
 
 All three are one graph document ([`web.md`](web.md) § 7.6), drawn by one
@@ -175,32 +185,38 @@ way to the reference pages once those render each file's rows
 
 ### 2.1 Stage kinds — `femkit/data/stages.toml`
 
-`stages.toml` holds `made_from`, the name of the file each stage folder keeps
-of what it is made from (`stage.json`, § 4); `status`, the artifact type of
-the run-status record, which every solve's check — its engine's parser's
-status — writes among the solve's outputs, declared there once for every
-engine ([`models.md`](models.md) § 9.1); the conceptual steps,
-`[steps.<step>]`, in their order — each stating, by one field of two, how it
-is realised: `kinds`, the stage kinds that realise it for every engine, in
-order — the geometry's `geometry`, the observables' `read`, `translate`
-and `observe`, `translate` with T — or `plan = true`, left to the chosen engine's plan, which then
-names the blocks that realise it (the mesh's route) or the kind that does
-(the solve's, `[plan.solve] kind`; [`definitions.md`](definitions.md)
-§ 4.8); each filler type under `[fillers.<type>]`; each stage kind — each
-building block — under `[kinds.<kind>]`; each job a study's stages ride
-under `[jobs.<job>]` (§ 5); `closing`, the step every study's last job
-ends with, by its registered operation's name as data, with its words and
-the heading it stands under (§ 5); `next`, the words `study prep`'s next
-steps are said in (§ 7); and `shown`, the words a node's card says of it in
-the flowchart — the label of each fact a stage's card shows, the tag of a
-stage several cases share, `{cases}` how many, and the label of each fact a
-part's card shows: a study's cases, a definition's value, the project's
-description (§ 3; [`web.md`](web.md) § 7.6). A sentence's
-placeholders are its field's, checked when the file loads
-([`core.md`](core.md) § 2.1). Each is
-declared once, as data (`femkit/definitions/stages.py`), and
-code reads each declaration, never a kind's, a filler's, a job's, an
-environment's, an engine's or a part's name
+`stages.toml` holds these:
+
+- `made_from`, the name of the file each stage folder keeps of what it is
+  made from (`stage.json`, § 4).
+- `status`, the artifact type of the run-status record. Every solve's
+  check, its engine's parser's status, writes the record among the solve's
+  outputs. The type is declared there once for every engine
+  ([`models.md`](models.md) § 9.1).
+- The conceptual steps, `[steps.<step>]`, in their order. Each step states
+  by one field of two how it is realised. The first is `kinds`, the stage
+  kinds that realise it for every engine, in order. The geometry's kind is
+  `geometry`. The read's kinds are `read` and `translate` (`translate` with
+  T). The observables' kind is `observe`. The second is `plan = true`: the
+  step is left to the chosen engine's plan. The plan then names the blocks
+  that realise it (the mesh's route) or the kind that does (the solve's,
+  `[plan.solve] kind`; [`definitions.md`](definitions.md) § 4.8).
+- Each filler type, under `[fillers.<type>]`.
+- Each stage kind, that is each building block, under `[kinds.<kind>]`.
+- `closing`, the step a study's jobs end with once its observe stages in
+  the engine have finished. It names the step by its registered operation's
+  name, as data, with its words and the heading it stands under (§ 5).
+- `next`, the words `study prep`'s next steps are said in (§ 7).
+- `shown`, the words a node's card says of it in the flowchart. These are
+  the label of each fact a stage's card shows, and the tag of a stage
+  several cases share, with `{cases}` for how many. They are also the label
+  of each fact a part's card shows: a study's cases, a definition's value
+  and the project's description (§ 3; [`web.md`](web.md) § 7.6).
+
+A sentence's placeholders are its field's, checked when the file loads
+([`core.md`](core.md) § 2.1). Each is declared once, as data
+(`femkit/definitions/stages.py`). Code reads each declaration, and never a
+kind's, a filler's, an environment's, an engine's or a part's name
 ([ADR 0027](../decisions/0027-the-translation.md) decisions 6–7). A kind
 states:
 
@@ -264,10 +280,10 @@ states:
   not declared filled by an engine, a `solve` source on a kind no stage of
   an engine-filled kind comes before, a `brings` source on a kind that
   brings no part; and a filler type mapping no field to a slot a kind takes
-  from it. Where an
-  engine's declaration gives the environment, it is the one the engine
-  resolves to for the job the kind rides ([`framework.md`](framework.md)
-  § 5): its `-cuda` twin only where that job's resources ask GPUs;
+  from it. Where an engine's declaration gives the environment, it is the
+  one the engine resolves to for the resources the kind asks (`resources`,
+  below; [`framework.md`](framework.md) § 5). It is the engine's `-cuda`
+  twin only where those resources ask GPUs;
 - `filled_by`, the filler type that fills it, where one does (below);
 - `per`, how many stages it makes for a study and what each is one of, of
   the closed list `case` — one for each case the study makes, shared by the
@@ -283,9 +299,16 @@ states:
   its `studies` names) — and `translator` — one for each output translator
   the chain from the standard form its read gives to one a part reading the
   study takes holds (§ 2.4); the graph reads it, never a kind's name (§ 3);
-- `job`, which of the study's jobs its stages ride, and `batch`, the name
-  of its batch in that job (§ 5) — the one statement of the job a kind
-  rides;
+- `resources`, the study's table that its stages ask their resources of,
+  by the field the study's schema declares: `meshing.resources`,
+  `solve.resources` or `observe.resources`. `schema check` checks it
+  against that schema, as it holds `brings` to the layout
+  ([`definitions.md`](definitions.md) § 2.3). The study's schema is the
+  models domain's, above the catalogue, and the catalogue loads the
+  address as written. So the study's tables are declared once, in its
+  schema. `resources` is the one statement of what a kind's stages ask. A
+  job asks what its stages ask, by [`jobs.md`](jobs.md) § 1.2's one rule
+  (§ 5);
 - `brings`, the part whose fixed files a stage of it gets in its folder, as
   the layout declares that part kind's files ([`projects.md`](projects.md)
   § 4) — `component`, its script and the files its contract declares, the
@@ -300,6 +323,22 @@ states:
   `ROLE={share:FILE}`, after its arguments — a read's and an observe
   stage's, whose shares are as many as the files their solve writes — the
   one statement of it, never read from an input's source.
+
+**Cases and loops** (the person, 2026-12-02: "those paramters that
+differentiate the jobs, better be constrained to the input/output
+declaration of the cards"; [ADR 0032](../decisions/0032-one-job-per-case.md)
+decisions 1–2). This is not built yet (plan § 4, checklist item 14b).
+[`models.md`](models.md) § 5.1's one rule says which axes make cases and
+which make each case's **loop**. The rule reads what the geometry and the
+mesh are handed, which is the documents their kinds' builders write (§ 4).
+It never reads a step's or a kind's name, nor an engine's plan, so every
+engine solves the same cases and the same loop. A stage's documents are
+built from what its kind is handed alone, never from the case's ID. The
+solve runs its case's loop, one **set** after another, as the engine's plan
+says ([`definitions.md`](definitions.md) § 4.8, `[plan.solve] loop`;
+[`jobs.md`](jobs.md) § 5.6). Its read and translate stages read each set's
+output. An observe stage computes each observable at each set. A case with
+no loop runs one set.
 
 **Filler types** — `[fillers.<type>]` — each declares where its
 declarations lie — `declarations`, the type of shipped definition that holds
@@ -354,11 +393,12 @@ otherwise. The solve kind's check is its engine's parser's **status**, run
 after the command however it ended, which writes the run-status record,
 `status.json`, among the solve's outputs ([`models.md`](models.md) § 9.1).
 The **read** kind is the engine's parser's **read** (the person,
-2026-11-28; [ADR 0027](../decisions/0027-the-translation.md) decision 22):
-one read stage for each solve, after it, in the observe job, turning the
-engine's result files into the first standard form, `form/nodes`, in the
-environment its engine's definition names for its read, `postprocess` for
-Elmer; translators come after it and take standard forms alone (§ 2.4).
+2026-11-28; [ADR 0027](../decisions/0027-the-translation.md) decision 22).
+There is one read stage for each solve. It comes after the solve, in the
+job that holds its solve. It turns the engine's result files into the first
+standard form, `form/nodes`, in the environment its engine's definition
+names for its read, which is `postprocess` for Elmer. Translators come
+after it and take standard forms alone (§ 2.4).
 The solve kind's `before` is
 femkit's names check, `stages/check_names.py`: handed the group names the
 input uses, the `names` document folder writing writes from what the input
@@ -378,14 +418,14 @@ section whose name their mesh lacks without a word ([`models.md`](models.md)
 | realises | the geometry, for every engine | the mesh, where the engine's plan composes it | the mesh, where the engine's plan composes it | the solve, the kind `[plan.solve] kind` names — and the mesh, where the plan merges its meshing into it | the observables, for every engine | the observables, for every engine | the observables, for every engine |
 | `filled_by` | — | `mesher`, by `plan` | `converter`, by `plan` | `engine`, by `request` | `engine`, by `request` | `translator`, by `chain` | — |
 | `per` | case | case, engine | case, engine | case, engine | case, engine | case, engine, translator | case, engine, reader |
-| `job` · `batch` | `meshing` · `geometries` | `meshing` · `meshes` | `meshing` · `conversions` | `solve` · `solves` | `observe` · `readings` | `observe` · `translations` | `observe` · `observations` |
-| `inputs` | the kind's: none from a stage; the component's declared definitions and files ([`geometry.md`](geometry.md) § 3) | the filler's: what its mesher `reads` (§ 2.3), from the geometry | the filler's: what its converter `reads` — the mesh, and its `mesh/regions`, which its check holds the report to — from the block before it in the plan | the plan's: `mesh`, the engine's mesh, `placed` — of shape `many` for Elmer's folder — and `report`, the `mesh/report`, which the names check reads, each by its role from the plan's last block — or, where the plan merges its meshing into the solve, what that meshing reads of the geometry (decided with slice 2) | its solve's: `outputs`, the files its solve's form says it writes, the run-status record among them; the kind's: `report`, the `mesh/report`, `through` its `outputs`, each handed group's regions as the read needs them | the filler's: the standard form its output translator `takes` (§ 2.4) | per role — its solve's: `outputs`, the files its solve's form says it writes, each by its type, of shape `many`; the part's, through `brings`: each standard form its `takes.forms` names, from the read or a translate stage (§ 2.4); the kind's: `report`, the `mesh/report`, and `groups`, the `geometry/groups`, for each group's place — `outputs`, `report` and `groups` each `through` its `forms`, read of the very solve run its form was read from and the runs that run read |
+| `resources` | `meshing.resources` | `meshing.resources` | `meshing.resources` | `solve.resources` | `solve.resources` | `observe.resources` | `observe.resources` |
+| `inputs` | the kind's: none from a stage; the component's declared definitions and files ([`geometry.md`](geometry.md) § 3) | the filler's: what its mesher `reads` (§ 2.3), from the geometry | the filler's: what its converter `reads` — the mesh — from the block before it in the plan, and the document of the groups it hands the engine, which its check holds the report to ([`geometry.md`](geometry.md) § 8) | the plan's: `mesh`, the engine's mesh, `placed` — of shape `many` for Elmer's folder — and `report`, the `mesh/report`, which the names check reads, each by its role from the plan's last block — or, where the plan merges its meshing into the solve, what that meshing reads of the geometry (decided with slice 2) | its solve's: `outputs`, the files its solve's form says it writes, the run-status record among them; the kind's: `report`, the `mesh/report`, `through` its `outputs`, each handed group's regions as the read needs them | the filler's: the standard form its output translator `takes` (§ 2.4) | each role has its own source. From its solve: `outputs`, the files its solve's form says it writes, each by its type, of shape `many`. From the part, through `brings`: each standard form its `takes.forms` names, from the read or a translate stage (§ 2.4). From the kind: `report`, the `mesh/report`, and `groups`, the `geometry/groups`, for each group's dimension. `outputs`, `report` and `groups` are each read `through` its `forms`, of the very solve run its form was read from and of the runs that run read |
 | `outputs` | the kind's: `geometry/xao`, `geometry/groups` and `geometry/brep`, the same for every engine; `mesh/msh-2.2` when the component's contract declares a mesh | the filler's: its mesher's `writes` — `mesh/report` among them where it makes the engine's mesh | the filler's: its converter's `writes` — the engine's mesh where it makes one, and `mesh/report` | the form's: the artifact types its engine's definition declares a solve of its formulation writes, which the form names ([`models.md`](models.md) § 6.1), and the run-status record its check writes | the kind's: `form/nodes`, the first standard form | the filler's: what its output translator `gives`, a standard form | the kind's: `observe/values`, the case's observables ([`models.md`](models.md) § 10.1) |
 | `environment` | the kind's: `gmsh` | the filler's: its mesher's `provided_by` | the filler's: its converter's `provided_by` | the filler's own: the engine's, or its `-cuda` twin's where the study's `[solve]` resources ask GPUs | the filler's: the environment its engine's definition names for its parser's read | the filler's, by its type's one rule: a femkit translator's declaration's; `postprocess` for one the project brings (§ 2.4) | the kind's: `postprocess` |
 | `brings` | `component` | — | — | — | — | `translator`, where its filler is the project's own (§ 2.4) | `observables` |
 | `program` | the kind's: the component's script, `{python} geometry.py {inputs} {output} {mesh?}` ([`geometry.md`](geometry.md) § 2) | the filler's: the mesher's `program` and `arguments` | the filler's: the converter's `program` and `arguments` ([`geometry.md`](geometry.md) § 8) | the form's: the command it returns ([`models.md`](models.md) § 9.1) | the kind's, naming the program its filler gives, `{parser}`: its engine's parser, `read` | the kind's: femkit's runner of the translator's script, `person/translating.py` | the kind's: femkit's observe program, `person/observing.py` ([`models.md`](models.md) § 10.1) |
 | `before` | — | — | — | the kind's: `stages/check_names.py`, the names check | — | — | — |
-| `check` | the kind's: `stages/check_geometry.py`, the component's contract ([`geometry.md`](geometry.md) § 3), which writes each group's place into `groups.json`, by the one place rule and its `places` document ([`geometry.md`](geometry.md) § 7), and `geometry.brep` with Gmsh | the filler's: its mesher's — `stages/check_mesh.py`, the one check of a mesh ([`geometry.md`](geometry.md) § 5), which holds a report its stage writes to its region map | the filler's: its converter's, by its path — `stages/check_report.py`, the report its program wrote held to the shared `regions.json` within the recipe's tolerance by the one check of a report ([`geometry.md`](geometry.md) §§ 5, 8) | the kind's, naming the program its filler gives, `{parser}`: its engine's parser, `status` — the run-status record from its log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `stages/check_outputs.py`, reading the read's `returned` | the kind's: `stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `stages/check_outputs.py`, reading the observe program's `returned` — what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
+| `check` | the kind's: `stages/check_geometry.py`, the check of the component's contract ([`geometry.md`](geometry.md) § 3). It writes what the geometry holds into `groups.json` ([`geometry.md`](geometry.md) § 7), and `geometry.brep` with Gmsh | the filler's: its mesher's — `stages/check_mesh.py`, the one check of a mesh ([`geometry.md`](geometry.md) § 5), which holds the region map to the promised groups: each in the mesh by name, at its dimension, with elements | the filler's: its converter's, by its path — `stages/check_report.py`, the report its program wrote held to the groups it hands the engine by the one check of a report: each with a region and elements there ([`geometry.md`](geometry.md) §§ 5, 8) | the kind's, naming the program its filler gives, `{parser}`: its engine's parser, `status` — the run-status record from its log and exit code, the files its form says it writes, and the effective parameters ([`models.md`](models.md) § 9.1) | the kind's: `stages/check_outputs.py`, reading the read's `returned` | the kind's: `stages/check_outputs.py`, the generic check of declared outputs, reading the runner's `returned` | the kind's: `stages/check_outputs.py`, reading the observe program's `returned` — what each function returned, held by the one check of a typed value ([`models.md`](models.md) § 5.2) |
 | `one_process` | true | true | true | false | true | true | true |
 
 A template's placeholders are the core's one grammar ([`core.md`](core.md)
@@ -417,15 +457,21 @@ module every such program has ([`framework.md`](framework.md) § 1). Every
 path the registry holds — a key, each of its `modules`, the modules every
 such program has — is of the one declared type of a program's path, its
 shape declared once. **The modules every such program has are declared
-once there**, `beside` — `stages/documents.py` and `core/process.py` —
-and an entry names, in `modules`, the modules it runs with beyond them,
-listed once — `person/observing.py` and `person/translating.py` with
-`person/functions.py` and `person/values.py`, `stages/check_geometry.py`
-with `stages/places.py`, `stages/check_report.py` and
-`stages/check_mesh.py` with `stages/report.py`, an engine's parser with
-`form.py`, `parsing.py` and `person/values.py` — and, for a program that
-runs the person's Python, `timeout`, the time limit of each call into it,
-the one home of that limit. Such an entry states no environment — its
+once there**, as `beside`: `stages/documents.py` and `core/process.py`. An
+entry names in `modules` the modules it runs with beyond them, each listed
+once:
+
+- `person/observing.py` runs with `person/functions.py` and
+  `person/values.py`, and so will an output translator, with T;
+- `stages/check_report.py` runs with `stages/report.py`, and so will
+  `stages/check_mesh.py` where its mesher makes the engine's mesh, with
+  slice 2;
+- an engine's parser runs with `form.py`, `parsing.py` and
+  `person/values.py`.
+
+For a program that runs the person's Python, an entry also states
+`timeout`, the time limit of each call into it, which is the one home of
+that limit. Such an entry states no environment — its
 environment rule: it runs in its stage's, whose one home is the kind's slot
 or its filler's. The monitor is such an entry, marked by a declared flag,
 `every_run`: copied beside every run and outside every stage's identity,
@@ -450,7 +496,7 @@ program outside femkit, ParaView ([ADR 0002](../decisions/0002-paraview-visualiz
 |---|---|---|---|
 | `geometry/xao` | `geometry.xao` | the OpenCASCADE shapes with their groups ([`geometry.md`](geometry.md) § 10) | `gmsh`: `gmsh geometry.xao` |
 | `geometry/brep` | `geometry.brep` | the shapes alone, for Netgen ([`geometry.md`](geometry.md) § 8) | `gmsh`: `gmsh geometry.brep` |
-| `geometry/groups` | `groups.json` | each promised group's pieces, place and measure | — |
+| `geometry/groups` | `groups.json` | each promised group's dimension, and its pieces ([`geometry.md`](geometry.md) § 7) | — |
 | `mesh/msh-2.2` | `mesh.msh` | Gmsh's MSH 2.2, as text | `gmsh`: `gmsh mesh.msh` |
 | `mesh/regions` | `regions.json` | the region map ([`geometry.md`](geometry.md) § 5) | — |
 
@@ -462,7 +508,7 @@ Joined with what makes them
 |---|---|---|---|
 | `mesh/netgen-vol` | `mesh.vol` | Netgen's own mesh, written by Netgen's meshing, where NGSolve's plan composes a meshing block ([`geometry.md`](geometry.md) § 8) | — |
 | `mesh/elmer` | `mesh/`, a folder | ElmerGrid's mesh, the folder ElmerSolver reads — `mesh.nodes`, `mesh.elements`, `mesh.boundary`, `mesh.header`, `mesh.names` and `entities.sif`, measured — and `partitioning.<ranks>/` inside it where the solve runs on several ranks ([`geometry.md`](geometry.md) § 8) | — |
-| `mesh/report` | `report.json` | each handed group's regions as the engine names them — Elmer's numbers, NGSolve's region names — its elements there and its measure as the engine holds it, written by the block of the engine's plan that makes the engine's mesh, the one home of a group's regions there ([`geometry.md`](geometry.md) § 8) | — |
+| `mesh/report` | `report.json` | each handed group's regions as the engine names them (Elmer's numbers, NGSolve's region names), and its elements there. The block of the engine's plan that makes the engine's mesh writes it. It is the one home of a group's regions there ([`geometry.md`](geometry.md) § 8) | — |
 | `form/nodes` | `nodes.nc` | the first standard form (§ 2.4), which every engine's parser's read gives: a solve's values at its mesh's nodes, a file of the one store — the dimension `node`; the coordinates `x`, `y` and, in 3-D, `z`, each a length in metres; a variable for each field the solve wrote, named by the formulation's declared name — `potential`, electrostatics' `unknown` — with its `units`; `group`, the coordinate of the names of the groups the solve's input names, and `in_group` over `node` and `group`, whether each node lies in each group | any netCDF reader |
 | `solve/status` | `status.json` | the run-status record its engine's parser's status writes ([`models.md`](models.md) § 9.1) | — |
 | `solve/elmer-vtu` | `results/case_t0001.vtu` | Elmer's VTU of a solve on one rank, its `potential` at each node and each cell's `GeometryIds` (measured, [`models.md`](models.md) § 9.1), which Elmer's definition declares a solve of `electrostatics` may write | ParaView |
@@ -493,14 +539,18 @@ stage takes them, each by its file and its SHA-256 in the solve's newest
 run, which must be finished, read when the observe stage is launched —
 never the run's folder whole ([`jobs.md`](jobs.md) § 2); femkit converts
 nothing itself. An observe stage takes the standard forms its part takes,
-each by its file, in its stage's newest run; and, through the run its form
-was read in, the solve's files in the solve run that run read, the engine's mesh
-report that solve run read, for each group's regions, and the `groups.json`
-of the geometry that mesh was made from, for each group's place
-— each found by the runs' `shared.json`, so what it hands the person's
-functions is of the very solve run its form was read from and the mesh that
-run read, never a newer run of a stage before it ([`jobs.md`](jobs.md) § 2),
-and every file lies in its run.
+each by its file, in its stage's newest run. Through the run its form was
+read in, it also takes these:
+
+- the solve's files, in the solve run that run read;
+- the engine's mesh report that solve run read, for each group's regions;
+- the `groups.json` of the geometry that mesh was made from, for each
+  group's dimension.
+
+Each is found by the runs' `shared.json`. So what it hands the person's
+functions is of the very solve run its form was read from and of the mesh
+that run read, never of a newer run of a stage before it
+([`jobs.md`](jobs.md) § 2). Every file lies in its run.
 
 A wire joins an output to an input of the same type: each engine's plan
 is chained so when the plans load — every block's inputs given by the
@@ -534,12 +584,16 @@ to artifact type — a mesh, `mesh/regions` where a mesher makes the mesh,
 `mesh/report` where it makes the engine's, and `mesh/view` where it makes
 one; the dimensions and geometry orders it makes; and where the geometry
 order of its mesh comes from, `order` — `recipe`, or for the pass-through
-`contract`, the order the component's contract declares. A converter
-states besides the places whose groups it hands, what it `gives` through
-its run where it writes no mesh of its own, and `partitions`, whether it
-cuts the engine's mesh for the solve's rank count
-([`geometry.md`](geometry.md) § 8). Neither names an engine, and none is a
-default: the engine's plan names which realise its mesh, in order, and how
+`contract`, the order the component's contract declares. Besides these, a
+converter states:
+
+- the groups it hands, by their dimension (`hands`);
+- what it `gives` through its run, where it writes no mesh of its own;
+- `partitions`, whether it cuts the engine's mesh for the solve's rank
+  count ([`geometry.md`](geometry.md) § 8).
+
+Neither names an engine, and none is a default: the engine's plan names
+which realise its mesh, in order, and how
 each recipe key maps onto their settings — a key its route does not honour
 exactly a match line ([`models.md`](models.md) § 6.2;
 [`geometry.md`](geometry.md) § 6) — never the recipe and never the study.
@@ -562,7 +616,7 @@ names the geometry's, and every engine's plan starts its route for such a
 component from it: the mesh stage's program, `pass_mesh.py`, passes it on
 unchanged — the file copied byte for byte, never written again — and writes
 its region map from it and `groups.json`, under the same check as any
-mesher's. It honours no recipe key but the check's tolerance and quality.
+mesher's. It honours no recipe key.
 Whether `geometry.xao` keeps such controls is not measured.
 
 ### 2.4 The read and the output translators
@@ -628,13 +682,16 @@ the one store writes it; what does not match, an exception or a call past
 the time limit fails its run, naming the translator and the case.
 
 The `translate` kind is filled by translators chosen by their chain, as the
-mesh kind is by its mesher, and `per = ["case", "engine", "translator"]`:
-one translate stage for each case, in the engine chosen, and each output
-translator of the chain a part reading the study needs, after the read — or
-the translator it takes from — and before the observe stage, in the study's
-observe job (§ 5), written by prep with every other stage (§ 7), drawn in
-the graph and in Runs as every stage is. An observables part names the
-standard forms it reads (`takes.forms`, [`models.md`](models.md) § 5.2);
+mesh kind is by its mesher. It states
+`per = ["case", "engine", "translator"]`. So there is one translate stage
+for each case, in the engine chosen, and for each output translator of the
+chain that a part reading the study needs. It comes after the read, or
+after the translator it takes from, and before the observe stage, in the
+job that holds its read (§ 5). Prep writes it with every other stage
+(§ 7). It is drawn in the graph and in Runs as every stage is.
+
+An observables part names the standard forms it reads (`takes.forms`,
+[`models.md`](models.md) § 5.2);
 the chain of output translators from the form the read gives to each form
 it takes is found by their types, at prep, before the solve runs: a form no
 chain reaches is a warning of prep's at `takes.forms`, naming the engine,
@@ -644,8 +701,7 @@ reaching one form from one form are refused: femkit's own when they load
 ([`definitions.md`](definitions.md) § 2.2), and the person's, with femkit's,
 by `project check`, an error at the later translator's `gives`, since the
 person's are parts of the project. A translate stage taking from another
-translate stage rides a batch after it, in the observe job's sequence
-(§ 5), since a batch's members take nothing from each other. A part taking
+translate stage runs after it in its job (§ 5). A part taking
 `form/nodes` itself needs no translator: its observe stage takes it from
 the read. Not built (plan § 4, T): the translate kind, the translators'
 runner and the person's translators.
@@ -673,15 +729,15 @@ translation's view (§ 1), drawn only for an engine — `study prep
 stage. For each case, in its study's order, the chain of its stages, as
 the engine's plan composes them:
 
-- **one geometry node**, named by its identity; a case whose geometry
-  content another shares — a wavelength sweep — shares the node, and every
-  engine's plan reads the same one;
+- **one geometry node**, named by its identity. A case shares the node
+  with another case whose geometry content is the same, as the cases of a
+  mesh-size sweep do. Every engine's plan reads the same node;
 - **a node for each block the engine's plan composes for the mesh**, in
   its order — Elmer's Gmsh meshing, then its ElmerGrid conversion; none
   where the plan merges its meshing into the solve — each keyed by the
   engine and shared, within it, the same way;
 - **one solve node** in the engine chosen, keyed by it, after the block
-  that makes its mesh;
+  that makes its mesh. It runs its case's loop (§ 2.1);
 - **one read node** for each solve, after it, its parser's read giving the
   first standard form (§ 2.4);
 - **one translate node** for each output translator a part reading the
@@ -710,12 +766,32 @@ reads of it, each under the label `stages.toml`'s `shown` gives it, their
 one home — the environment it runs in and its calculation folder, and, in
 `study flow`, whether a solve's newest run converged and the run its newest
 run read of each stage it takes from ([`web.md`](web.md) § 7.6). Which
-cases a stage serves is the boxes' membership, never a field of the node: a
-stage of one case lies in that case's box; one several cases share, in a
-`shared` box whose `serves` names their case boxes, its tag `shown`'s
-`shared` ([`web.md`](web.md) § 7.6), so boxes of one kind never overlap. A
-wire joins each input port to the output that feeds it; each case is a
-box.
+cases a stage serves is the boxes' membership, never a field of the node.
+A stage of one case lies in that case's box. The study's geometries, of the
+kind keyed by no engine (§ 2.1, `per`), lie in the study's own box, of kind
+`shared`. That box's `serves` names every case box. Each geometry's tag is
+`shown`'s `shared`, counting the cases whose meshes take from it
+([`web.md`](web.md) § 7.6). So boxes of one kind never overlap. A wire
+joins each input port to the output that feeds it. Each case is a box.
+
+**A box's jobs, as prep writes them** (§ 5;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decisions 5–6). This is
+not built yet (plan § 4, checklist item 14b). A case's box holds that
+case's stages in the engine. The study's box holds its geometries. Prep
+writes each box's stages into its one job, from the study as it stands.
+The jobs are the boxes, and never a second grouping beside them.
+
+**Where an axis enters** (the person, 2026-12-02: "those paramters that
+differentiate the jobs, better be constrained to the input/output
+declaration of the cards so it is not random parameters but something that
+the framework knows exactly how to feed into the different steps"). An axis
+varies an input a card declares ([`models.md`](models.md) § 5.1). Each
+stage's identity holds what its kind is handed and nothing else (§ 4). So
+an axis reaches the first card whose documents its values change, and
+every card after it. The graph reads this from the documents alone, never
+from a kind's name. In each case's job, the first card that each of its
+axis values changes carries that value, by the address the axis varies.
+Its solve's card carries the loop's axes and how many sets it runs (§ 9).
 
 ## 4. A stage's identity — `femkit/workflow/identity.py`
 
@@ -726,16 +802,25 @@ rule for every kind** — no field of one kind's alone: a stage is made from
 
 - its **kind**, and each stage it takes an input from, by the role of that
   input — `takes_from` — never a run of one;
-- its **documents**, each document femkit writes for it by its kind with
-  its whole content — the geometry's `inputs` and `contract`, the
-  vocabulary of places its check is handed (`places`); a meshing block's
-  and a conversion's `recipe`, the conversion's `handed`, and, where its
-  converter cuts the engine's mesh for the solve's ranks (`partitions`),
-  the rank count it is handed (`ranks`), so a partitioned mesh is made for
-  the count prep states, never one chosen at launch; the solve's
-  `names`; the read's and the observe stage's documents — so what a stage
-  is handed is what it is made from, read through the case's model
-  ([`models.md`](models.md) § 5.3);
+- its **documents**: each document femkit writes for it by its kind, with
+  its whole content. These are:
+  - the geometry's `inputs` and `contract`;
+  - a meshing block's `recipe`;
+  - the conversion's `handed`;
+  - where its converter cuts the engine's mesh for the solve's ranks
+    (`partitions`), the rank count it is handed (`ranks`), so a
+    partitioned mesh is made for the count prep states, never for one
+    chosen at launch;
+  - the solve's `names`;
+  - the read's and the observe stage's documents.
+
+  So what a stage is handed is what it is made from, read through the
+  case's model ([`models.md`](models.md) § 5.3). Each document is built
+  from what its kind is handed of its case, and from nothing else of the
+  case. The solve's are built from what it is handed at every set of its
+  loop. The read's and the
+  observe stage's provenance name the case's point, never its ID
+  ([`models.md`](models.md) § 3);
 - its **filler**, where one fills it: its filler type, its name and the
   SHA-256 of its declaration — a mesher's, a converter's, an output
   translator's declaration and script, the engine's definition — and, for
@@ -745,25 +830,30 @@ rule for every kind** — no field of one kind's alone: a stage is made from
   declared files, the observables part's `observables.toml` and
   `observe.py`;
 - for a kind its filler type declares an engine fills, the **engine's
-  extras** — everything its parser's write is handed that can change
-  ([`models.md`](models.md) § 9.1): the case's ID, its content every value
-  final; what the study states under the engine's name,
-  `[solve.<engine>]`, never its resources; the match it was written with,
-  by each line's ability digest and each proof's digest it read — but for
-  a benchmark's study, whose solves hold none ([`models.md`](models.md)
-  § 6.3); the units the engine's definition declares; and its writer
-  digest, the SHA-256 of the engine's parser, of each module of its
-  package it names as its own, of `engines/form.py` — the form's schema,
-  its markers and the one speller — and of femkit's renderer, never the
-  input it writes, so the graph and a save's impact form it with no input
-  written ([ADR 0027](../decisions/0027-the-translation.md) decision 4) —
-  what the study states under the engine's name and the match joining
-  with them (plan § 4, T, M8);
-- for a kind keyed by `engine` (§ 2.1), the **engine**, by its name —
-  chosen by `study prep --engine` (§ 7) — and, for an engine-filled kind,
-  the environment it resolves to for the job it rides — its definition's,
-  or its `-cuda` twin's where the study's `[solve]` resources ask GPUs
-  ([`framework.md`](framework.md) § 5);
+  extras**: everything its parser's write is handed that can change
+  ([`models.md`](models.md) § 9.1). These are:
+  - of its case, what the solve is handed, every value final, at every set
+    of its loop. The case's ID is never among them, because a changed loop
+    changes it ([ADR 0032](../decisions/0032-one-job-per-case.md)
+    decision 1);
+  - what the study states under the engine's name, `[solve.<engine>]`,
+    never its resources;
+  - the match it was written with, by each line's ability digest;
+  - the units the engine's definition declares;
+  - its writer digest: the SHA-256 of the engine's parser, of each module
+    of its package it names as its own, of `engines/form.py` (the form's
+    schema, its markers and the one speller) and of femkit's renderer. It
+    never covers the input the writer writes, so the graph and a save's
+    impact form it with no input written
+    ([ADR 0027](../decisions/0027-the-translation.md) decision 4).
+
+  What the study states under the engine's name, and the match, join these
+  extras with T and M8 (plan § 4, T, M8);
+- for a kind keyed by `engine` (§ 2.1), the **engine**, by its name, which
+  `study prep --engine` chooses (§ 7). For an engine-filled kind, it is
+  also the environment the engine resolves to for the resources its kind
+  asks: its definition's, or its `-cuda` twin's where the study's
+  `[solve]` resources ask GPUs ([`framework.md`](framework.md) § 5);
 - the SHA-256 of each **program** its folder runs — the stage's program,
   `before` and check and the modules they run with, never the monitor that
   watches it — the **target's machine**, by its record's identity of the
@@ -786,9 +876,9 @@ stage anew, a second machine its own, and two studies never share one
 [ADR 0020](../decisions/0020-each-engine-its-own-stages.md), as
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
 decision 1 amends it, and [ADR 0027](../decisions/0027-the-translation.md)
-decision 1 for the meshes). Each mesh's check records every group's measure
-(`groups.json`, `regions.json`, the engine's `report.json`), so an analysis
-compares two engines' solves on the mesh each read.
+decision 1 for the meshes). Each mesh's check records every group's
+elements (`regions.json`, the engine's `report.json`), so a comparison of
+two engines' solves says the mesh each read.
 
 - **Forming an ID needs the fingerprint.** A record that does not list the
   stage's environment, or lists its fingerprint unknown, is refused where an
@@ -800,23 +890,31 @@ compares two engines' solves on the mesh each read.
   file, wherever stages are listed — `case list`, `study flow`, prep's
   plan — never a stage silently dropped.
 - **`stage.json` holds what the stage is made from, and for a stage filled
-  by an engine what it was prepared for, each once** — `made_from`, whose
-  canonical SHA-256 is its ID: for a solve its case, its engine, the
-  environment it resolves to, that environment's install fingerprint and its
-  writer digest, above; and `prepared`, the solve's record of its
-  preparation, holding none of those again ([`models.md`](models.md)
-  § 9.4): the one home of what a solve was made from and prepared for, the
-  request and `prepared.json` carrying only what the jobs domain needs,
-  written from it ([`jobs.md`](jobs.md) §§ 2, 3;
+  by an engine what it was prepared for, each once.** The canonical SHA-256
+  of `made_from` is the stage's ID. For a solve, `made_from` holds the
+  case's values the solve is handed, every set of its loop among them, its
+  engine, the environment it resolves to, that environment's install
+  fingerprint and its writer digest (above). `prepared` is the solve's
+  record of its preparation, and holds none of those again
+  ([`models.md`](models.md) § 9.4). `stage.json` is the one home of what a
+  solve was made from and prepared for. The request and `prepared.json`
+  carry only what the jobs domain needs, and are written from it
+  ([`jobs.md`](jobs.md) §§ 2, 3;
   [ADR 0027](../decisions/0027-the-translation.md) decision 10). Its shape
   is `schema = 5` (`femkit/workflow/identity.py`), which holds
   `made_from` by the one rule above and, for a solve, `prepared`; one of
   another shape does not read, `unreadable`
   ([`models.md`](models.md) § 2).
 - **Finding a stage.** `study prep` and the graph form each stage's ID for
-  their machine and look for its folder; every other reader — `case list`,
-  the part check of a built geometry's groups, not built yet (plan § 4, T) — finds a case's stages by their `stage.json`, whichever
-  machine made them, never by forming an ID from this machine's facts.
+  their machine and look for its folder. Every other reader, `case list`
+  among them, finds a case's stages by their `stage.json`, whichever
+  machine made them, and never by forming an ID from this machine's facts.
+  A case's stages are those whose values of what they are fed are the
+  case's. No stage names a case's ID, so each is joined to the next
+  through what it takes from: its geometry, the meshing blocks taking from
+  it, the solve taking from them, and the stages taking from that solve
+  ([ADR 0032](../decisions/0032-one-job-per-case.md), consequences). This
+  is not built yet (plan § 4, checklist item 14b).
 
 ## 5. Folder writing — `femkit/workflow/folder_writing.py`
 
@@ -831,10 +929,10 @@ context alone:
 |---|---|
 | geometry | the part's files it brings — the component's contract, its script and declared files — and the values of the definitions its contract declares, in the frame's unit, computed ones included, once built: the case records them, the one source ([`geometry.md`](geometry.md) § 2) |
 | mesh | the geometry stage's outputs its mesher reads, the recipe resolved, the mesher's definition, the engine's plan |
-| convert | the outputs of the stage before it in the plan that its converter reads, its region map, `regions.json`, among them — what its check holds the report to — shared; the converter's declaration; the groups it hands as the `handed` document; the recipe resolved, as the `recipe` document a mesh stage is given, for its tolerance ([`geometry.md`](geometry.md) § 8); and, where its converter partitions, the solve's rank count |
-| solve | the engine's mesh, shared and `placed`, and its report, from the block of the plan that makes them — its run read at launch, never at prep — and what prep's plan holds for the case: the `names` document, each group name the input uses, which the names check reads; every file of the input as femkit rendered it from its engine's input writer's form, the form's command and the files it says the solve writes, the record of what the solve was prepared for, and each field's data the case cites — the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc` — copied into the folder as an input, as what the person brings is, so the file the input references lies in the run ([`models.md`](models.md) §§ 3, 9.1, 9.4) — a field's data with T |
+| convert | it reads the outputs of the stage before it in the plan that its converter reads, shared, and the converter's declaration. It reads the groups it hands, as the `handed` document, which its check holds the report to ([`geometry.md`](geometry.md) § 8). Where its converter partitions, it reads the solve's rank count |
+| solve | it reads the engine's mesh, shared and `placed`, and its report, from the block of the plan that makes them. Their run is read at launch, never at prep. It also reads what prep's plan holds for the case. The plan holds the `names` document, each group name the input uses, which the names check reads. It holds every file of the input as femkit rendered it from its engine's input writer's form. There is one input for each set of the case's loop where the engine's plan runs it `femkit`, and one holding every set where `engine` ([`models.md`](models.md) § 9.1). The plan also holds the form's command and the files it says the solve writes, and the record of what the solve was prepared for. Each field's data the case cites is copied into the folder as an input, as what the person brings is: the person's netCDF file from `data/`, or the study's kept values, `computed/<study>/definitions.nc`. So the file the input references lies in the run ([`models.md`](models.md) §§ 3, 9.1, 9.4). A field's data comes with T |
 | translate | the output of the stage it takes from, shared; the output translator's declaration and script, copied, as what the person brings is ([`jobs.md`](jobs.md) § 2) (T) |
-| observe | the part's files it brings — `observables.toml` and `observe.py` — a share of each standard form its part takes, read at launch in its stage's newest run — the read's or a translate stage's — which must be finished, or the run `--from` names; through that run, of each file its solve's form says the solve writes, in the solve run it read; and, through that solve run, of the engine's mesh report it read and of the `groups.json` of the geometry its mesh was made from (§ 2.1, `through`); and what each function's `takes` lists: the case's values of its definitions, its groups by name, the study and its engine — the groups' regions read by its program from the report it shares, their places as the `groups.json` it shares records them, and the solve run's folder from the run its launch recorded ([`models.md`](models.md) § 5.2) — the translate stages' outputs with T |
+| observe | it reads the part's files it brings, `observables.toml` and `observe.py`. It takes a share of each standard form its part takes, read at launch in its stage's newest run, the read's or a translate stage's, which must be finished, or in the run `--from` names. Through that run, it takes a share of each file its solve's form says the solve writes, in the solve run it read. Through that solve run, it takes a share of the engine's mesh report it read and of the `groups.json` of the geometry its mesh was made from (§ 2.1, `through`). It reads what each function's `takes` lists: the case's values of its definitions, its groups by name, the study and its engine. Its program reads the groups' regions from the report it shares, and their dimensions as the `groups.json` it shares records them. It reads the solve run's folder from the run its launch recorded. It reads the case's loop, and each function is called at each of its sets ([`models.md`](models.md) §§ 5.2, 10.1). The translate stages' outputs come with T |
 | every kind | the stage kind, the environment, the target's record, the job's resources (below) |
 
 It writes, through the jobs domain's one writer of a calculation folder
@@ -856,77 +954,104 @@ run, so every stage is written by one prep, whether or not the stages it
 takes from have run ([ADR 0027](../decisions/0027-the-translation.md)
 decision 5).
 
-**Jobs, and stages that do not chain**
-([ADR 0027](../decisions/0027-the-translation.md) decisions 2, 5, 6). A
-study's stages ride three jobs, each declared in `stages.toml`,
-`[jobs.<job>]`, and each kind names the one it rides and its batch there,
-once (§ 2.1): the **meshing** job — the study's geometries and the
-engine's meshing and conversion stages, so one for each engine; the
-**solve** job — its solves in one engine; the **observe**
-job — its translate and observe stages in one engine. A job holding one
-kind's stages is a batch; one holding several kinds' is a sequence of their
-batches, in `stages.toml`'s order of its kinds, each kind's batch taking
-only from kinds before it, which the catalogue checks when it loads — but a
-translate stage taking from another translate stage, which rides a batch of
-its kind after the one it takes from, one batch for each step of the chain,
-so a batch's members never take from each other
-([ADR 0027](../decisions/0027-the-translation.md) decision 6). A
-job's declaration states the study's table its resources are read from
-(`resources`) — by the field the study's schema declares,
-`meshing.resources`, `solve.resources`, `observe.resources`, checked
-against that schema by `schema check`, as a kind's `brings` is held to the
-layout there ([`definitions.md`](definitions.md) § 2.3): the study's
-schema is the models domain's, above the catalogue, which loads the
-address as written, so the study's job tables are declared once, in its
-schema — and the name of its sequence
-(`sequence`) — and nothing else: no counts of its own, and nothing that
-follows it.
+**Jobs: one for each case, one for the study's geometries**
+([ADR 0032](../decisions/0032-one-job-per-case.md) decisions 5–6; the
+person, 2026-12-02: "one run diagram presents one job. several jobs can be
+combined for one submission but that's pretty much their only relation").
+A study's stages in one engine are put into its graph's boxes (§ 3):
+
+- **A case's job** holds that case's stages in the engine after its
+  geometry: its meshing blocks, its solve running its loop, and its read,
+  translate and observe stages.
+- **The study's geometry job** holds its geometries. Each geometry is made
+  once, for every case and every engine whose geometry it is.
+
+A kind keyed by no engine (`per`, § 2.1) rides the study's job, which is
+named with no engine. So a prep for a second engine finds it made, and no
+engine's job reads another engine's
+([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)). Cases differ
+only in what their geometry or their mesh is handed (§ 2.1), so no two
+cases share a stage after the geometry.
+
+A job runs its stages one after another, each after the stages in it that
+it takes from. It is a sequence ([`jobs.md`](jobs.md) § 1.2) of single
+folders. The stages of one kind in it that take nothing from each other
+are one batch, for example a case's several observe stages, or the study's
+several geometries.
+
+Every prep writes each job again whole from the study as it stands: its
+request, its members and its header. It keeps each launch's record and
+log, and launching the job again runs what has not finished
+([`jobs.md`](jobs.md) § 1.2). A job that is queued or running is left as it
+is, and prep names it. A job holding no stage the study still makes is
+removed ([ADR 0032](../decisions/0032-one-job-per-case.md) decision 5).
+
+A job reads what another job's stages made, where they made it: the
+newest run of each, which must be finished, or the run `--from` names. It
+records which run it read. Nothing else relates two jobs but a submission
+that sends several at once ([`jobs.md`](jobs.md) § 1.2). The submission is
+not built yet (plan § 4, J).
+
+This is not built yet (plan § 4, checklist item 14b). What is built puts a
+study's stages into three jobs by kind: its meshing, its solves and its
+observing ([ADR 0027](../decisions/0027-the-translation.md) decision 6).
 
 **A job goes whole the first time**, through `job launch` of the launch
 folder prep names, as the earlier tool's group goes whole; a member is
 launched alone only again, once it ran — finished or failed — as the
 calculation folder's table has it ([`jobs.md`](jobs.md) § 5.5): one rule.
 
-**Stages do not chain** — the earlier tool's rule, the person's choice. One
-prep writes every stage and places each in its kind's job (§ 7), whatever
-the stages it takes from have done: a stage takes the files it builds on at
-its launch, from the newest run of each stage it takes from, which must be
-finished — an older run never stands in (the person's earlier rule) — or
-through the run another of its inputs read, and its run records which run
-it read ([`jobs.md`](jobs.md) § 2). Within one
-job, a stage runs behind the stage of that job it takes from — a mesh behind
-its geometry, a conversion behind its mesh, an observe stage behind the
-translate stage it takes a form from — a dependency of data the person
-launched whole. A stage taking from another job's stage — a solve from a
-conversion, a translate or an observe stage from a solve — waits for it: it
-reads `waiting` (§ 6) while that stage's newest run has not finished, its next
-steps that stage's, and once it has, its own state offers its job's launch,
-which the person makes. **A launch takes the members whose inputs
-finished**: a member whose shared input did not finish is left out — at a
-batch's own launch as inside a sequence — named with the input it waits on,
-and its launch folder offers its launch again once that input finishes, so
-one failed conversion never holds back the other solves; a launch none of
-whose members' inputs finished is refused, `shares-unfinished`
-([`jobs.md`](jobs.md) §§ 1.2, 5). So the person launches the meshing job, then
-the solve job, then the observe job, each offered by its stages' states once
-the one before has finished, and nothing runs because another stage
-finished. A launch folder stores no follow-on: what follows a job is read
-from the states of the stages that take from it — `study flow`, `case
-list`, prep's outcome and the page all read it there — never from the
-launch folder.
+**Stages do not chain across jobs.** This is the earlier tool's rule, and
+the person's choice. One prep writes every stage and places each in its
+job (§ 7), whatever the stages it takes from have done. A stage takes the
+files it builds on at its launch, from the newest run of each stage it
+takes from, which must be finished, or through the run another of its
+inputs read. An older run never stands in (the person's earlier rule). The
+stage's run records which run it read ([`jobs.md`](jobs.md) § 2).
+
+Within one job, a stage runs behind the stage of that job it takes from: a
+solve behind its conversion, a read behind its solve, and an observe stage
+behind the read or the translate stage it takes a form from. This is a
+dependency of data that the person launched whole, and it is the person's
+choice. A case's stages run on without the person looking between them.
+The earlier tool chains nothing unless the person names a sequence
+([ADR 0032](../decisions/0032-one-job-per-case.md), departures). A stage
+whose input failed is left out inside the job and named, and the job goes
+on past it, as a sequence leaves out a member whose input did not finish
+([`jobs.md`](jobs.md) §§ 1.2, 4.2). Launching the job again continues it.
+
+A stage taking from another job's stage, such as a case's mesh taking from
+the study's geometry, waits for it. It reads `waiting` (§ 6) while that
+stage's newest run has not finished, and its next steps are that stage's.
+Once that run has finished, the stage's own state offers its job's launch,
+which the person makes. A launch of a job none of whose first stages has
+its inputs finished is refused, `shares-unfinished`
+([`jobs.md`](jobs.md) §§ 1.2, 5). Its next step is the launch of the job
+that makes those inputs. So the person launches the geometry job, then
+each case's job, or several at once as one submission. Nothing runs
+because another job finished. A launch folder stores no follow-on. What
+follows a job is read from the states of the stages that take from it:
+`study flow`, `case list`, prep's outcome and the page all read it there,
+never from the launch folder.
 
 **Every job ends with the next step**, as the earlier tool's `launch` and
-`status` end with the task's: `job launch`, `job status` and a launch folder
-that reads `done` end with its maker's next steps — the next steps `study
-prep STUDY --engine E` would end with now (§ 7), read from the states of
-its stages: the launch of each job of the study whose members now offer it;
-while a stage waits on one not finished, what that one allows; and once the
-study's observe stages in the engine have finished, `result show --study
-STUDY --engine E`, the earlier tool's `summarize` — for a benchmark's jobs,
-in its template's demo, which `formulation verify` wrote, `formulation record`, once every
-benchmark of the formulation has its observe stages in the engine finished
-([`models.md`](models.md) § 6.3). That closing step is named as data,
-`stages.toml`'s `closing` — its operation by its registered name,
+`status` end with the task's. `job launch`, `job status` and a launch
+folder that reads `done` end with its maker's next steps. These are the
+next steps that `study prep STUDY --engine E`, the prep that last wrote the
+job, would end with now (§ 7). They are read from the states of its
+stages:
+
+- the launch of each job of the study whose members now offer it;
+- while a stage waits on one not finished, what that one allows;
+- once the study's observe stages in the engine have finished,
+  `result show --study STUDY --engine E`, the earlier tool's `summarize`.
+  For a benchmark's jobs, in its template's demo, which
+  `formulation verify` wrote, the step is `formulation record`, once every
+  benchmark of the formulation has its observe stages in the engine
+  finished ([`models.md`](models.md) § 6.3).
+
+That closing step is named as data, `stages.toml`'s `closing` — its
+operation by its registered name,
 `result.show`, and its request's values — never an import of the results
 domain's verb, which lies above the workflow's; `schema check` holds the
 name to a registered operation and its request's fields, as a state
@@ -939,42 +1064,61 @@ so the jobs domain names no maker and no launch folder stores an answer
 `formulation verify` (plan § 4, T).
 
 **Resources** (the person, 2026-11-25: one job is one batch, and every stage
-inside it runs with what the job holds). Each job states its resources once,
-explicitly, in its launch folder's request ([`jobs.md`](jobs.md) § 1.2):
+inside it runs with what the job holds;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 9). Each stage
+asks the study's table its kind names (`resources`, § 2.1):
 
-- **a study's meshing** asks the resources the study states for it,
-  `[meshing.resources]`; a job that stops at its wall is continued by
-  launching it again ([`jobs.md`](jobs.md) § 1.2);
-- **a study's solves in one engine** ask `[solve.resources]`
-  ([`models.md`](models.md) § 5.1), as the earlier tool's one launch is one
-  job for a run of points;
-- **a study's observing in one engine** asks `[observe.resources]`, stated
-  as every job's are — no job has resources by default (the person's earlier
-  rule: "explicit job config is the only way allowed"); a prep that would
-  write a job whose table the study does not state is refused, `Unstated` ·
-  `resource-unstated`, naming it ([`framework.md`](framework.md) § 4;
-  § 7);
-- **a stage inside a meshing or an observe job** states the job's queue,
-  wall and memory, one rank, the job's cores — its `ranks × threads` — as
-  its threads, and no GPU; **a solve inside a solve job** states the job's
-  own counts — its ranks, threads and GPUs — the solves running one after
-  another, each with what the job holds;
-- **a solve's rank count reaches the conversion that cuts its mesh**, where
-  the converter's declaration says the engine reads a partitioned mesh —
-  Elmer's on several ranks: the conversion, in the meshing job, cuts the
-  engine's mesh for the study's `[solve.resources] ranks`, which its
-  identity holds (§ 4), so a changed rank count makes the conversion and
-  its solves anew ([`geometry.md`](geometry.md) § 8).
+- `[meshing.resources]` for its geometries, meshing and conversion stages;
+- `[solve.resources]` for its solves and their reads
+  ([`models.md`](models.md) § 5.1);
+- `[observe.resources]` for its translate and observe stages.
+
+Each table is stated, as every table is: nothing has resources by default
+(the person's earlier rule: "explicit job config is the only way allowed";
+[`framework.md`](framework.md) § 4). `[meshing]` and `[solve]` are
+required, and a study without either does not load. Where an observables
+part reads the study, a missing `[observe]` is an error of
+`project check`. Such a study is the one study whose stages ask it. So no
+prep reaches a stage whose table is not stated.
+
+A table's wall is what one stage of its kinds needs for one set of its
+case's loop. `[solve]`'s wall covers one set's solve and its read together.
+A stage counts the wall once for each set it runs (§ 2.1). Each job states
+its resources once, explicitly, in its launch folder's request. They are
+derived from the tables its stages ask, by [`jobs.md`](jobs.md) § 1.2's one
+rule, which is the earlier tool's rule for a sequence. Inside the job:
+
+- **A stage of a kind that runs one process** (`one_process`) states the
+  job's queue, wall and memory, one rank, its table's cores (its
+  `ranks × threads`) as its threads, and no GPU. **A solve** states its
+  table's own counts (its ranks, threads and GPUs) and the job's queue,
+  wall and memory.
+- **One queue.** Tables that one job's stages read and that name different
+  queues cannot make the header a machine with a scheduler needs.
+  `study prep` refuses that job where it writes the header,
+  `queue-differs`, naming the tables (§ 7). A machine with no scheduler
+  writes no header and reads no queue. This is not built yet (plan § 4,
+  M4).
+- **A job that stops at its wall** is continued by launching it again
+  ([`jobs.md`](jobs.md) § 1.2). Its finished stages are kept, and the rest
+  run anew.
+- **A solve's rank count reaches the conversion that cuts its mesh**, where
+  the converter's declaration says the engine reads a partitioned mesh, as
+  Elmer's does on several ranks. The conversion cuts the engine's mesh for
+  the study's `[solve.resources] ranks`, which its identity holds (§ 4). So
+  a changed rank count makes the conversion and its solves anew
+  ([`geometry.md`](geometry.md) § 8).
 
 Each stage is its study's (§ 4), so two studies' jobs share nothing. No
-stage has resources
-of its own: its request states its job's, and when the study's statement of
-the job's changes, `study prep` states them again in each stage's request it puts
-in a job ([`jobs.md`](jobs.md) § 1.1, `restate`) — never a stage a job holds
-or runs — which makes it `stale`, and prepares it again; and in a job not
-launched yet whose launch folders state other resources than the study now
-does — each launch folder's request and each member's, then the job prepared
-again — so a job launched runs with what the study states.
+stage has resources of its own beyond its table's. Its request states them
+within what its job holds. When the study's tables change, `study prep`
+states them again in each stage's request that it puts in a job
+([`jobs.md`](jobs.md) § 1.1, `restate`), never in a stage a job holds or
+runs. This makes the stage `stale`, and prep prepares it again. Prep also
+states them again in a job not launched yet whose launch folder states
+other resources than the study's tables now give. It states them in the
+launch folder's request and in each member's, and then prepares the job
+again. So a job launched runs with what the study states.
 
 ## 6. A stage's state — `femkit/data/states/stage.toml`
 
@@ -987,22 +1131,28 @@ here again: `stage.toml` ends in `past = "calculation"` (core.md § 7). What
 `study prep` does to a stage is the stage table's own `[tasks]` — `write`,
 `prepare`, `restate` (its request's resources stated again, § 5), `place`
 (puts it in a job), `use`, `leave`, `hold` (records why it is held back) —
-each with its own sentence, which prep's plan and outcome say. The table's `[does]` gives, for each of its own
-states and each state of its folder's — every one named — the tasks prep
-does there, none where prep refuses, naming that state; a task's guard, its
-`when` over the stage's facts, says where it is done — `write` where it has
-no folder, `prepare` where its folder is not ready to launch, `restate`
-where its job's statement differs from the study's, `place` where no job
-not launched yet holds it, `leave` where one does — so a stage `in_launch`
-whose job is restated reads `leave, restate`, each restated stage its own plan step and
-the job's launch folders the job's, and code decides nothing the table does
-not say; no guard reads whether a stage is held back, which is its state.
-A waiting stage's next steps are those of the stage it waits on, declared
-(`[next_from.waiting]`); a held-back stage's are its own row's actions in
-this table — `study match STUDY --engine ENGINE` and `formulation verify
-FORMULATION --engine ENGINE` for an open line, `project check` for a part's
-error or a form unreached — the binding giving their values and the record
-saying which finding holds it. Each name is checked when the table loads.
+each with its own sentence, which prep's plan and outcome say. The table's
+`[does]` gives the tasks prep does in each of its own states and in each
+state of its folder's, every one named. It gives none for a state where
+prep refuses, and names that state. A task's guard, its `when` over the
+stage's facts, says where it is done:
+
+- `write` where the stage has no folder;
+- `prepare` where its folder is not ready to launch;
+- `restate` where its job's statement differs from the study's;
+- `place` where it is not in the job this prep writes for it (§ 5);
+- `leave` where that job holds it.
+
+So a stage `in_launch` whose job is restated reads `leave, restate`. Each
+restated stage is its own plan step, and the job's launch folders are the
+job's. Code decides nothing the table does not say. No guard reads whether
+a stage is held back, which is its state. A waiting stage's next steps are
+those of the stage it waits on, as declared (`[next_from.waiting]`). A
+held-back stage's next steps are its own row's actions in this table:
+`study match STUDY --engine ENGINE` for a line the engine cannot take, and
+`project check` for a part's error or a form unreached. The binding gives
+their values, and the record says which finding holds it. Each name is
+checked when the table loads.
 
 **Held back is a stage fact computed at prep and recorded.** Whether a
 stage is held back rests on the match and on what each solve's form says it
@@ -1019,8 +1169,8 @@ until the next prep. The `held_back` state and its record are not built yet
 
 | state | when | `study prep` | next | its block shows |
 |---|---|---|---|---|
-| `held_back` | the study's held-back record names it — a finding of prep's held it back: an open match line of its case in its engine, a stale decision's among them, for a stage its kind's filler type declares an engine fills ([`models.md`](models.md) §§ 6.2, 7), `match-open` or `decision-stale`; an error in the part it brings, for a stage of a kind that brings a reading part ([`models.md`](models.md) § 5.2), `part-errors`; a standard form its part takes that no chain of translators reaches (§ 2.4), `form-unreached` — and its folder is not in a job not launched yet: the one state of every held-back stage, whether or not it has a folder, never `to_prep` | `hold`: records the finding that holds it back, a warning of prep's plan and outcome naming it (§ 7); it writes no folder for it, every other stage of the study written all the same, those that take from it among them | its own row's actions: `study match STUDY --engine ENGINE` and `formulation verify FORMULATION --engine ENGINE`; `project check` | *needs attention* |
-| `waiting` | the newest run of a stage it takes from has not finished, and that stage is not placed before it in the job that holds it — whether or not its folder is written, and whatever job holds it | writes it where it has no folder, prepares it as its folder's state allows, and places it in its kind's job where no job not launched yet holds it — behind the stage it takes from where this prep places both in one job — or leaves it to the one that does: its input is taken when it is launched (§ 5) | what the stage it takes from allows (`[next_from.waiting]`) | *waiting* |
+| `held_back` | the study's held-back record names it, because a finding of prep's held it back. For a stage its kind's filler type declares an engine fills, the finding is a line of its case that its engine cannot take, `unsupported` with no customization covering it, `match-open` ([`models.md`](models.md) § 7). For a stage of a kind that brings a reading part, it is an error in the part it brings, `part-errors` ([`models.md`](models.md) § 5.2). It may also be a standard form its part takes that no chain of translators reaches (§ 2.4), `form-unreached`. And its folder is not in a job that is not launched yet. This is the one state of every held-back stage, whether or not it has a folder, and never `to_prep` | `hold`: records the finding that holds it back, a warning of prep's plan and outcome naming it (§ 7); it writes no folder for it, every other stage of the study written all the same, those that take from it among them | its own row's actions: `study match STUDY --engine ENGINE`; `project check` | *needs attention* |
+| `waiting` | the newest run of a stage it takes from has not finished, and that stage is not placed before it in the job that holds it — whether or not its folder is written, and whatever job holds it | writes it where it has no folder, and prepares it as its folder's state allows. Prep places it in its job as § 5 forms the study's jobs, behind the stage it takes from where both are in that job, or leaves it to the one that does. Its input is taken when it is launched (§ 5) | what the stage it takes from allows (`[next_from.waiting]`) | *waiting* |
 | `to_prep` | it has no folder for this machine | writes it, prepares it, and places it in a job — its case written by prep's cases step before it; a folder that is there is never written again, whichever case first needed it | `study prep` | *needs update* |
 | — | otherwise | by its folder's state: a finished stage is used, never made again; one whose state allows `prepare` and not `launch` is prepared; one whose state then allows `launch` is placed in a job, a failed one for a new run in its own folder; one held, queued or running is left to its job, *goes in job <id>*; one unreadable is refused, naming the file | its folder's state's | its folder's state's |
 
@@ -1032,13 +1182,14 @@ is in a job, so a job's launch is offered by its members' states only once
 what they take from has finished. `study prep` leaves either to the job that
 holds it and never writes a second. A stage waiting on another reads so
 whether or not its folder is written, as the earlier tool's stage "waits
-for a run it builds on"; prep writes it all the same, since its input is
-taken at its launch — so after the first `study prep STUDY --engine E`
-every solve, translate and observe stage of the study in `E` is written and
-reads `waiting`, its next steps those of the stage it waits on. A change to a part
-reads downstream at once: the graph is drawn from the cases the study makes
-now (§ 3), so a changed recipe's new cases' stages, with new identities
-(§ 4), read `to_prep`. The words are declared in
+for a run it builds on". Prep writes it all the same, since its input is
+taken at its launch. So after the first `study prep STUDY --engine E`,
+every stage of the study in `E` is written. Each case's first meshing
+block reads `waiting` on its geometry, and its next steps are that
+geometry's. Each stage behind it in its case's job reads `in_launch`. A
+change to a part reads downstream at once: the graph is drawn from the
+cases the study makes now (§ 3), so a changed recipe's new cases' stages,
+with new identities (§ 4), read `to_prep`. The words are declared in
 each table's `[shows]` ([`core.md`](core.md) § 7; [`web.md`](web.md) § 7.6;
 [ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)).
 
@@ -1050,10 +1201,10 @@ Each is declared here, the lowest layer that reads stages
 | command | does | changes |
 |---|---|---|
 | `study prep STUDY --engine NAME [--target NAME]` | prep: the study from its written parts to what its jobs run, for that machine — its definitions computed and every value validated, its cases, every stage and their jobs ([ADR 0022](../decisions/0022-one-prep-step.md)); with `--engine`, the engine that solves it, and every stage its plan composes — the geometry, its meshing and conversion, its solves, translate and observe stages — all written at once; `--engine` is required, prep being the structure's consolidation for an engine (§ 1); `--dry-run` is its preview | `cases/<study>/`, `computed/`, `runs/<study>/` |
-| `study flow STUDY --engine NAME [--target NAME]` | the study's workflow graph for a machine, chosen as `job prepare` chooses it ([`jobs.md`](jobs.md) § 3), each stage with its state, folder and actions (§§ 3, 6), and the run its newest run read of each stage it takes from: before prep, what prep will make; drawn for the engine `--engine` names, every stage its plan composes; `--engine` required, as prep's | no file — but a job's word ([`jobs.md`](jobs.md) § 5.1) |
+| `study flow STUDY --engine NAME [--target NAME]` | the study's workflow graph for a machine, chosen as `job prepare` chooses it ([`jobs.md`](jobs.md) § 3). It shows each stage with its state, folder and actions (§§ 3, 6), and the run its newest run read of each stage it takes from. It shows the study's jobs as its boxes, each with its label, its state's word and its launch. Before prep, a job shows no launch (§§ 3, 5). The jobs as boxes are not built yet (plan § 4, checklist item 14b). Before prep, it shows what prep will make. It is drawn for the engine `--engine` names, with every stage its plan composes. `--engine` is required, as it is for prep | no file — but a job's word ([`jobs.md`](jobs.md) § 5.1) |
 | `case list` | each study's cases, as [`models.md`](models.md) § 11.1 says, with each case's stages and their states, found by their `stage.json` (§ 4) — a held-back one by the study's record (§ 6) — and beside each, the run its newest run read of each stage it takes from, and, for a solve, whether its solver converged, a column of its own | no file — but a job's word |
-| `case show CASE [--study STUDY]` | one case of a study in full, every engine's stages of it apart: each stage — its kind, its engine where it has one, its state and folder — with, for each of its runs, the run each share was read in and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1), for a solve's run its run-status record — its outcome, whether it converged, its steps, its result norm ([`models.md`](models.md) § 9.1) — and what it was prepared with, from its `stage.json` (§ 4) — the environment and its fingerprint, the programs, and for a solve its writer digest, the files of its input with their SHA-256, the match lines, decisions and customizations it was prepared with, its fidelity `not matched` until the match is built ([`models.md`](models.md) §§ 9.4, 10.1) — all in words, so the person never reads a record — ending with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases, so `--study` is asked only where the prefix names cases of several studies; refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several, its next steps `case show` with each — by its longer prefix, or with each study | no file — but a job's word |
-| `project check` (the models domain's, § 1) | every rule [`models.md`](models.md) declares, and, once a geometry stage has finished, the places and coverage its `groups.json` gives ([`geometry.md`](geometry.md) § 7); it computes and validates the definitions, writing nothing — `model_prep` in a state that does not allow its use a finding with that state's own steps ([`models.md`](models.md) § 3) | no file |
+| `case show CASE [--study STUDY]` | one case of a study in full, with every engine's stages of it apart. It shows each stage's kind, its engine where it has one, its state and its folder. For each of its runs, it shows the run each share was read in and whether `--from` named it, from its `shared.json` ([`jobs.md`](jobs.md) § 5.1). For a solve's run, it shows the run-status record: its outcome, whether it converged, its steps and its result norm ([`models.md`](models.md) § 9.1). It shows what the stage was prepared with, from its `stage.json` (§ 4): the environment and its fingerprint, and the programs. For a solve, it also shows its writer digest, the files of its input with their SHA-256, the match lines and customizations it was prepared with, and its fidelity, `not matched` until the match is built ([`models.md`](models.md) §§ 9.4, 10.1). All of it is in words, so the person never reads a record. It ends with what its stages' states allow, each step once. `CASE` is a case's ID or a unique prefix of it, found among every study's written cases. So `--study` is asked only where the prefix names cases of several studies. It is refused `UsageError` · `no-such-case` where it names none, and `UsageError` · `case-ambiguous` where it names several. The next steps are then `case show` with each case, by its longer prefix or with each study | no file — but a job's word |
+| `project check` (the models domain's, § 1) | every rule [`models.md`](models.md) declares. It computes and validates the definitions, and writes nothing. `model_prep` in a state that does not allow its use is a finding, with that state's own steps ([`models.md`](models.md) § 3) | no file |
 | `project save ADDRESS` | of the page alone ([`api.md`](api.md) § 2): a file written exactly as the person typed it, its plan the change's impact (§ 10; [`projects.md`](projects.md) § 7) | that one file |
 
 Where the target's record cannot enter a stage's environment, `study flow`
@@ -1093,26 +1244,25 @@ written:
 
 | step | decides | writes, at apply |
 |---|---|---|
-| 1 · definitions | the project's definitions computed in `model_prep` and every value resolved and validated at every point of the study's sweep ([`models.md`](models.md) § 3) | `computed/<study>/definitions.nc` |
+| 1 · definitions | the project's definitions, computed in `model_prep`. Every value is resolved and validated at every point of the study's cases and every set of their loops. An axis's computed values come first ([`models.md`](models.md) §§ 3, 5.1) | `computed/<study>/definitions.nc` |
 | 2 · cases | each case the study makes now, every value final ([`models.md`](models.md) § 5.3) | each case not written yet |
 | 3 · machine | the target's record, chosen as `job prepare` chooses it: it loads, is not stale, states its activation, names a manager kind femkit has | — |
-| 4 · stages | with `--engine` alone (§ 1): the study's stages of every kind the engine's plan composes, with the geometry and the observables' blocks every engine shares, in `stages.toml`'s order, as many as each kind's `per` makes, each in the state § 6 gives it, and what prep does in each — every one of them written whether or not the stages it takes from have run (§ 5); each solve's input rendered by femkit from its engine's input writer's form for its case, in this plan, every line found in it by the check before anything is written ([`models.md`](models.md) § 9.1); each standard form a part reading the study takes found reachable from what each solve's form says it writes (§ 2.4); the observe kind's, one for each observables part that reads the study — those of a part with an error held back, with the held-back stages (T); every held-back stage `held_back`, its finding a warning of the plan and the outcome (§ 6) | each stage not written yet, prepared, a solve's input written as the plan holds it; a stage's request restated where its job's resources changed (§ 5); femkit's record of each decision a match reads for the first time, `computed/<study>/decisions.json` ([`models.md`](models.md) § 7); the held-back record, `computed/<study>/held_back.json` (§ 6) |
-| 5 · jobs | for each job `stages.toml` declares that holds a stage this prep places: its batches, each named by its kind's `batch`, the engine where its kind is keyed by it, and the study — the last step of its name, `<s>` — `geometries-<s>-NNN/`, `meshes-elmer-<s>-NNN/`, `conversions-elmer-<s>-NNN/`, `solves-elmer-<s>-NNN/`, `readings-elmer-<s>-NNN/`, `translations-elmer-<s>-NNN/`, `observations-elmer-<s>-NNN/`, a batch's members taking nothing from each other; and, for a job holding several kinds' batches, its sequence, named by the job's `sequence`, the engine where a kind it holds is keyed by it, and the study — `mesh-elmer-<s>-NNN/`, `observe-elmer-<s>-NNN/`; a job holding one kind's batch is that batch alone — the study's solves, `solves-elmer-<s>-NNN/`; the meshes of a study whose geometries an earlier prep made for another engine, `meshes-ngsolve-<s>-NNN/`; the observe job, its reads' batch then its observe stages', with its translations' between them where the project brings translators, always a sequence — and a translate stage taking from another rides the next batch of its kind, `translations-elmer-<s>-NNN/` again with the next number (§ 5); each job's header and walk | the launch folders, prepared, each with its `maker.json` naming `study prep STUDY` — with `--engine` where its stages are an engine's, and never its project, which the maker reads from the launch folder's place — as the action that writes it again, and nothing that follows it (§ 5; [`jobs.md`](jobs.md) § 1.1) |
+| 4 · stages | with `--engine` alone (§ 1): the study's stages of every kind the engine's plan composes, with the geometry and the observables' blocks every engine shares, in `stages.toml`'s order, as many as each kind's `per` makes, each in the state § 6 gives it, and what prep does in each — every one of them written whether or not the stages it takes from have run (§ 5); each solve's input rendered by femkit from its engine's input writer's form for its case, in this plan, every line found in it by the check before anything is written ([`models.md`](models.md) § 9.1); each standard form a part reading the study takes found reachable from what each solve's form says it writes (§ 2.4); the observe kind's, one for each observables part that reads the study — those of a part with an error held back, with the held-back stages (T); every held-back stage `held_back`, its finding a warning of the plan and the outcome (§ 6) | it writes each stage not written yet, and prepares it. It writes a solve's input as the plan holds it. It restates a stage's request where its job's resources changed (§ 5). It writes the held-back record, `computed/<study>/held_back.json` (§ 6) |
+| 5 · jobs | the study's jobs in the engine (§ 5), one launch folder for each. They are not built yet (plan § 4, checklist item 14b). A case's job is named by its case's label and the engine: `size-0.05m-elmer/`, or, for a study with no axis that makes cases, `elmer/`. The study's geometry job is `geometry/`. A case's label is each axis that makes cases, in the study's order, joined by `-`. Each axis is written by the last name of its address, longer where two of the study's axes share it, with its value and its unit as the study writes it. For an axis whose `function` computes its values, the value is written in SI, with the SI unit of what it varies. A character a folder's name cannot hold is written `_`. An example is `size-0.05m`. The Runs job chooser and a loop's sets are named by this one function too (§ 9; [`jobs.md`](jobs.md) § 5.6). Each job is a sequence of its stages' folders, in the order each takes from those before it. The stages of one kind in it, which take nothing from each other, are one batch, in a launch folder of its own named by its job's and its kind: `size-0.05m-elmer-observe/`. Prep decides each job's header and walk, with its resources derived from the tables its stages ask (§ 5). On a machine with a scheduler, a job is refused where its tables name two queues (§ 5). This is not built yet (plan § 4, M4) | the launch folders, prepared. Each is written again whole, except for a job that is queued or running, which prep names. A launch folder holding no stage the study still makes is removed (§ 5). Each has its `maker.json`, which names `study prep STUDY --engine E`, the prep that last wrote it, as the action that writes it again. It names neither its project, which the maker reads from the launch folder's place, nor anything that follows it (§ 5; [`jobs.md`](jobs.md) § 1.1) |
 
 **One prep writes every stage** (the person, 2026-11-28, by the earlier
 tool's rule: no stage's input depends on another stage's run, so every
 stage is prepared any time;
 [ADR 0027](../decisions/0027-the-translation.md) decision 5). `study prep
-STUDY --engine E` writes the cases and every stage of the study `E`'s plan
-composes — the geometries, `E`'s meshing and conversion stages, its solves,
-translate and observe stages — and their three jobs, its preview showing
-every input, each solve's among them. The person then launches the meshing
-job; once its last meshing stages have run, the solves read `in_launch` and
-offer the solve job's launch; once the solves
-have run, the translate and observe stages offer the observe job's (§§ 5,
-6). Each run takes what it builds on at its launch, so prep need not run
-again between the jobs; run again, it writes only what the study's parts
-now make anew, and says the rest is there. Without `--engine`, no stage is
+STUDY --engine E` writes the cases and every stage of the study that `E`'s
+plan composes: the geometries, `E`'s meshing and conversion stages, and its
+solves, translate and observe stages. It writes their jobs, one for each
+case and one for the study's geometries (§ 5). Its preview shows every
+input, each solve's among them. The person then launches the geometry job.
+Once it has run, each case's job offers its launch (§§ 5, 6). Each run
+takes what it builds on at its launch, so prep need not run again between
+the jobs. When prep runs again, it writes only what the study's parts now
+make anew, and says the rest is there. Without `--engine`, no stage is
 written: stage instances are the translation's, made for a chosen engine
 (§ 1).
 
@@ -1127,28 +1277,30 @@ written: stage instances are the translation's, made for a chosen engine
   "i don't see the point of having prep to run without an engine"). A prep
   naming none is refused, `engine-unchosen`, its next steps `study prep
   STUDY --engine E` for each engine that can solve the study.
-  **With `--engine`**, before its first step, the engine's plan is checked
-  to realise the study's mesh at each geometry order of its cases (§ 2.2) —
-  refused otherwise, the error at the study's `mesh` — and its outcome names
-  the engine and says, from the stages' states and nothing else, what each
-  kind of its stages stands at, each by the stage table's word for its
-  state, with the job that holds them — "3 mesh stages: 3 needs update, in
-  job mesh-elmer-potential_distribution-001; 3 solve stages: 3 waiting, in
-  job solves-elmer-potential_distribution-001" — never a
-  sentence that the study is prepared for the engine beside stages that wait
-  ([ADR 0027](../decisions/0027-the-translation.md) decision 16). **A finding
-  that holds a stage back is a warning, never a refusal**: a match line open
-  in the engine holds back only the solves it concerns, an error in an
-  observables part only its own observe stages, a form no chain reaches only
-  that part's observe stages in the engine — every other stage is written,
-  those that take from a held-back stage among them, waiting on it — each
-  held-back stage `held_back` (§ 6); one warning of prep's plan and outcome
-  for each open line, `match-open`, its subject the line's address, naming
-  the solves it holds back; one for each part with an error, `part-errors`,
-  and each form unreached, `form-unreached`; and prep exits 0 with its
-  warnings shown, its outcome's `ok()` true ([`api.md`](api.md) § 4.3;
-  [`models.md`](models.md) § 6.2). Only a refusal exits otherwise, and every
-  refusal writes nothing. A step that needs a value only the person
+  **With `--engine`**, before its first step, prep checks that the engine's
+  plan realises the study's mesh at each geometry order of its cases
+  (§ 2.2). Otherwise prep is refused, with the error at the study's `mesh`.
+  Its outcome names the engine. It says, from the stages' states and
+  nothing else, what each kind of its stages stands at, each by the stage
+  table's word for its state, with the job that holds them: "1 geometry
+  stage: needs update, in job geometry; 3 mesh stages: 3 waiting, each in
+  its case's job". It never says that the study is prepared for the engine
+  beside stages that wait
+  ([ADR 0027](../decisions/0027-the-translation.md) decision 16). **A
+  finding that holds a stage back is a warning, never a refusal.** A line
+  the engine cannot take holds back only the solves it concerns. An error in
+  an observables part holds back only its own observe stages. A form no
+  chain reaches holds back only that part's observe stages in the engine.
+  Every other stage is written, those that take from a held-back stage
+  among them, waiting on it. Each held-back stage reads `held_back` (§ 6).
+  Prep's plan and outcome carry one warning for each such line,
+  `match-open`, whose subject is the line's address and which names the
+  solves it holds back. They carry one for each part with an error,
+  `part-errors`, and one for each form unreached, `form-unreached`. Prep
+  exits 0 with its warnings shown, and its outcome's `ok()` is true
+  ([`api.md`](api.md) § 4.3; [`models.md`](models.md) § 7). Only a refusal
+  exits otherwise, and every refusal writes nothing. A step that needs a
+  value only the person
   knows — how this machine enters an environment — is the command that asks
   for it in words (`config init`), never an example written as if it were
   theirs. Which refusals stop the machine step is told by kind and
@@ -1156,21 +1308,19 @@ written: stage instances are the translation's, made for a chosen engine
   that raises it: a `--target` naming no record is the person's slip, a
   `UsageError`, and writes nothing.
 - **A stage whose input is not made yet** is written and placed all the
-  same: behind it, in the job this prep writes for both, where both ride one
-  job — a mesh behind its geometry; in its own kind's job where its input
-  rides another, reading `waiting` until that input's stage finished (§ 6).
-  The solve kind rides the solve job and the observe kind the observe job,
-  so the person looks at the meshes before a solve, and at the solves
-  before observing them (§ 5).
+  same. Where both are in one job, it is placed behind its input, as a
+  solve is behind its conversion. Where its input is another job's, as when
+  a case's mesh takes the study's geometry, it is placed in its own job. It
+  then reads `waiting` until that input's stage has finished (§ 6).
 - **The definitions run once per plan**, cached by what they rest on
   ([`api.md`](api.md) § 3); `--dry-run` is the preview: the report its
   outcome would show — every value, every stage with what prep would do to
   it, used and left ones included, every folder it would write, every job's
   fit, and each solve's input with its provenance — carried by its plan
   ([`web.md`](web.md) § 7.7), the page's Preview the same. For a sweep, the
-  preview shows one case's input whole and, for each other case, what
-  differs from it, line by line — `no difference` where nothing does, as
-  for each size of a mesh sweep
+  preview shows one case's input whole. For each other case and each other
+  set of a loop, it shows what differs from it, line by line, and
+  `no difference` where nothing does, as for each size of a mesh sweep
   ([ADR 0027](../decisions/0027-the-translation.md) decision 16).
 - Its plan names the project's subject and every folder's it writes or
   prepares, so the runner holds each; its outcome carries each prepare's
@@ -1187,15 +1337,16 @@ written: stage instances are the translation's, made for a chosen engine
   between its plan and its apply — a study's resources edited after its plan
   was shown — refuses the apply as stale ([`api.md`](api.md) § 3), as the
   earlier tool's plan identity does.
-- **Its outcome** names the machine it prepped for first, and its next
-  steps are the launch each job not launched yet that holds the study's
-  stages allows — one it wrote, or one a prep before it wrote — read from
-  that launch folder's state, by its full path, as the earlier tool's prep
-  ends with the launch it makes possible — the one function that gives
-  each of its jobs' next steps at that job's end too (§ 5); never a launch the target cannot
-  make: while submitting through a scheduler is not built (plan § 4, M4), a
-  target with one is offered no launch, and its finding says so; the launch
-  step says where and how it runs ("on this machine, in the background").
+- **Its outcome** names first the machine it prepped for. Its next steps
+  are the launch each of the study's jobs allows, read from that launch
+  folder's state, by its full path, as the earlier tool's prep ends with
+  the launch it makes possible. One function gives these next steps, and
+  each of its jobs' next steps at that job's end too (§ 5). It never
+  offers a launch the target cannot make. While submitting through a
+  scheduler is not built
+  (plan § 4, M4), a target with a scheduler is offered no launch, and its
+  finding says so. The launch step says where and how it runs ("on this
+  machine, in the background").
   For another machine's target, a step of an operation that acts on the
   machine it runs on — declared on its verb ([`api.md`](api.md) § 2.2):
   `job launch`, `env install`, `job probe`, `config init`, … — and the line
@@ -1206,14 +1357,12 @@ written: stage instances are the translation's, made for a chosen engine
   The machine a record describes is told by its identity of the host, never
   its name, in one function, `record.of_this_machine` — a record that does
   not load, or a machine with no record of its own, another machine's: on the cluster, its own record `cluster-a` is
-  this machine's, as `local` is. A job every member of which waits on
-  another job's stages (§ 6) is offered no launch yet: its next step is
-  that job's; one some of whose members' inputs finished is offered its
-  launch, which takes those and names those it leaves out, so one failed
-  conversion never holds back the other solves (§ 5). With
-  no job left to launch and every observe stage of the study in the engine
-  finished, `result show --study STUDY --engine ENGINE`; otherwise `study flow
-  STUDY --engine ENGINE`. Each heading, and where and how a launch runs, is
+  this machine's, as `local` is. A job whose first stages wait on another
+  job's (§ 6) is offered no launch yet. Its next step is that job's. With no
+  job left to launch and every observe stage of the study in the engine
+  finished, the next step is `result show --study STUDY --engine ENGINE`.
+  Otherwise it is `study flow STUDY --engine ENGINE`. Each heading, and
+  where and how a launch runs, is
   `stages.toml`'s `next` and `closing` — never written in code; the next
   steps a study's or a case's stages allow, in `study flow` and `case show`,
   stand under the stage table's `heading`, and the parts' under the part
@@ -1229,12 +1378,11 @@ written: stage instances are the translation's, made for a chosen engine
 | `--engine` naming an engine whose plan does not realise the study's mesh at a geometry order of its cases (§ 2.2) | `Refused` · `has-findings`, carrying the error `no-input` at the study's `mesh` | the study's `mesh`; next: prep with each engine that can take it |
 | `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 3.3) — `env install model_prep` where it is absent |
 | the cases cannot be made — the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject — `study flow` too | theirs | theirs |
-| prep or `study flow` naming no engine — prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: `study prep STUDY --engine E` for each engine that can solve the study |
-| a match line open in the engine (§ 6, `held_back`) — not refused: the solves it concerns are held back, every other stage written, prep exiting 0 | `match-open` (a warning of prep's plan and outcome, one per open line) | the study's file, where the decision goes, at the key the decision would stand at, `solve.<engine>.decisions."<the line's address>"`, its message naming the open line and each solve it holds back; for an `approximated` line, `right:` one value, the whole decision table to write there ([`models.md`](models.md) §§ 6.2, 7); next: `study match STUDY --engine ENGINE`, and for an unproven line `formulation verify FORMULATION --engine ENGINE` — never an edit |
-| a decision gone stale in the engine ([`models.md`](models.md) § 7) — not refused: the solves it concerns held back as an open line's are, prep exiting 0 | `decision-stale` (a warning of prep's plan and outcome, one per decision) | the decision's key in the study's file, naming what it accepted and what is declared now; next: `study match STUDY --engine ENGINE` |
+| prep or `study flow` naming no engine — prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
+| a line the engine cannot take, `unsupported` with no customization covering it (§ 6, `held_back`). With T it is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0. Until then prep is refused ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line, T); until then `Refused` · `unsupported` | with T, the study's file, naming the line and each solve it holds back ([`models.md`](models.md) § 7); next: `study match STUDY --engine ENGINE`, a customization, or another engine. Until then every line in one refusal, the first its subject, with no next step |
 | an observables part reading the study with an error — not refused: its observe stages held back, every other stage written, prep exiting 0 | `part-errors` (a warning of prep's plan and outcome, one per part) | the part, naming the observe stages it holds back; next: `project check` |
 | a standard form a part reading the study takes that no chain of output translators reaches from what a solve's form says it writes (§ 2.4) — not refused: that part's observe stages in the engine held back, prep exiting 0 | `form-unreached` (a warning of prep's plan and outcome, at the part's `takes.forms`) | the part's `takes.forms`, naming the engine and the observe stages it holds back; next: `project check` |
-| a job this prep would write whose resources the study does not state — `[observe.resources]` of a study no observables part reads, its reads riding the observe job (§ 5); one an observables part reads `project check` finds first | `Unstated` · `resource-unstated` | the table, `observe.resources`; next: `project check` |
+| on a machine with a scheduler, a job whose stages' tables name different queues, which one header cannot hold (§ 5). This is not built yet (plan § 4, M4) | `Refused` · `queue-differs` | the study's tables, each with its queue |
 | a stage `unreadable` (§ 6) | `Refused` · `unreadable` | the file; next: `job status` of its folder |
 | a stage in another state where prep does nothing (`[does]` an empty list) | `Refused` · `not-allowed` | its folder; next: what its state allows |
 | the refusals of `job prepare` ([`jobs.md`](jobs.md) § 3), planned in memory | theirs | theirs; next: this command with what they name |
@@ -1264,18 +1412,30 @@ outputs and their views; `case list` names each case's stages and states.
 
 ## 9. On the page
 
-The Runs workspace draws `study flow`'s graph with the one graph element
-([`web.md`](web.md) § 2.4): each stage colored by its block word; each
-case's box, the box of the stages cases share and each job's (the job boxes
-with J, plan § 4, G) drawn as a tag on each card it holds, never a frame
-around them ([`web.md`](web.md) § 7.6). Selecting a stage shows its
-kind, its contract — its inputs and outputs and their types, its program and
-check — its folder and files with their views, its run's log and the
-monitor's readings; its actions are its state's next steps (§ 6). A stage's
-`made_from` is the one relation between the views: selecting a stage marks
-the parts it names; selecting a part marks the stages that name it. Opening a
-stage opens, as text, the parts it is made from in the page's text editor
+The Runs workspace draws one job of `study flow`'s graph at a time, with
+the one graph element ([`web.md`](web.md) § 2.4;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). The job is
+chosen in its header. The choices are the study's geometry job and each
+case's job, named by its label (§ 7), each with its state. The drawing
+shows the job's stages alone, each colored by its block word. A stage of
+another job that it reads is drawn once, at the input it feeds, as where
+that input comes from. Pressing it chooses that job. The first card that
+each of its axis values changes (§ 3) shows that value. Its solve's card
+shows the loop's axes and how many sets it runs. There is never a card for
+each set. Two jobs are never in one drawing, and a case's chain is never
+repeated. The ranks or threads a stage runs on are never drawn, since they
+are its job's resources.
+
+Selecting a stage shows its kind, its contract (its inputs and outputs and
+their types, its program and check), its folder and files with their
+views, its run's log and the monitor's readings. Its actions are its
+state's next steps (§ 6). A stage's `made_from` is the one relation
+between the views. Selecting a stage marks the parts it names. Selecting a
+part marks the stages that name it, and chooses the first job holding one.
+Opening a stage opens, as text, the parts it is made from in the page's
+text editor
 ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)).
+The job chooser is not built yet (plan § 4, checklist item 14b).
 
 ## 10. A change's impact — `femkit/workflow/impact.py`
 
@@ -1325,15 +1485,15 @@ declares:
 
 | piece | module | built |
 |---|---|---|
-| conceptual steps, stage kinds, filler types, jobs, artifacts | `femkit/data/stages.toml`, `femkit/data/artifacts.toml`; `femkit/definitions/stages.py` | yes, but the translate kind, the translator filler type and the artifacts NGSolve's plan joins (plan § 4, T) |
+| conceptual steps, stage kinds and each one's `resources`, filler types, artifacts | `femkit/data/stages.toml`, `femkit/data/artifacts.toml`; `femkit/definitions/stages.py` | yes, but the translate kind, the translator filler type and the artifacts NGSolve's plan joins (plan § 4, T). Each kind's `resources` is not built yet (plan § 4, checklist item 14b); with it go a kind's `job` and `batch`, and the `[jobs]` table |
 | each engine's plan | `[plan]` in its environment definition ([`definitions.md`](definitions.md) § 4.8), read by one function, `definitions/meshers.py`'s `plan`, which the graph, identity, folder writing and the `plan` filler rule call | Elmer's; NGSolve's not yet (plan § 4, T, slice 2) |
 | meshers and converters | `femkit/data/meshers/`, `femkit/data/converters/`; `femkit/definitions/meshers.py`; named by an engine's plan ([`geometry.md`](geometry.md) §§ 6, 8) | `gmsh`, `given` and `elmergrid`; `netgen` and `readgmsh` not yet (plan § 4, T, slice 2) |
 | output translators | `femkit/data/translators/`, and the person's own (§ 2.4) | no (plan § 4, T) |
-| the graph | `femkit/workflow/graph.py` | yes, but the translate nodes (plan § 4, T) |
+| the graph | `femkit/workflow/graph.py`: the stages, their boxes and the jobs prep forms from them. It also holds where each axis enters, and which axes make cases and which a loop | yes, but the translate nodes (plan § 4, T). The jobs, where each axis is fed, and the loop are not built yet (plan § 4, checklist item 14b) |
 | identity | `femkit/workflow/identity.py`: what a stage is made from, its documents' builders, and what a stage of a kind states inside its job | yes |
 | folder writing | `femkit/workflow/folder_writing.py`, through `jobs.folders.write` and `projects.door.stage_folder` | yes, but the translate kind and a field's data copied into a solve's folder (plan § 4, T) |
 | state | `femkit/data/states/stage.toml`; `femkit/workflow/state.py` | yes, but `held_back` and its record (plan § 4, T) |
-| commands | `femkit/workflow/operations.py`, `requests.py` — `study prep`, `study flow`, `case list`, `case show`, calling the models domain's cases and the jobs domain's prepare; `project check` and `project graph` are the models domain's, `project check`'s verb beside its request in projects; `study prep`'s next steps, the one function the jobs domain asks at a job's end (§ 5) | yes, but the check of a built geometry's groups (plan § 4, T) |
+| commands | `femkit/workflow/operations.py`, `requests.py` — `study prep`, `study flow`, `case list`, `case show`, calling the models domain's cases and the jobs domain's prepare; `project check` and `project graph` are the models domain's, `project check`'s verb beside its request in projects; `study prep`'s next steps, the one function the jobs domain asks at a job's end (§ 5) | yes |
 | a change's impact | `femkit/workflow/impact.py` (§ 10) | yes |
 | the stage programs | femkit's own, beside the person's script, each an entry of `programs.toml` by its path, with its modules (§ 2.1): `femkit/engines/stages/` ([`framework.md`](framework.md) § 1) — the geometry's check, Gmsh's meshing, the mesh's check, the pass-through, a converter's check, the solve's names check, the generic check of declared outputs, the monitor; the observe program and the translators' runner, `femkit/engines/person/`, with the modules they share with the definitions' program; each engine's conversions and its parser, in its package | yes — `elmer/convert.py` and `elmer/parser.py` among them — but Netgen's meshing, `ngsolve/convert.py`, NGSolve's parser and the translators' runner (plan § 4, T) |
-| geometry's | `femkit/geometry/steps.py`: `built` and `unheld`, what a built geometry holds, and `handed`, the groups a converter hands; the place rule itself, `femkit/engines/stages/places.py`, which the geometry's check runs with, writing each group's place into `groups.json` | yes |
+| geometry's | `femkit/geometry/steps.py`: `built` and `unheld`, what a built geometry holds, and `handed`, the groups a converter hands, by their dimension | yes |

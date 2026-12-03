@@ -19,8 +19,7 @@ check is (`keys`).
 
 A check finds; it never refuses: what it finds is a finding at the part's file and key, made by
 `Checking.issue`; a value written as a quantity is read by `Checking.measure`, by the core's one
-reader of the one quantity form (core.md § 11); what it cannot check yet is said so by
-`Checking.unchecked`. The project's definitions reach it resolved by the
+reader of the one quantity form (core.md § 11). The project's definitions reach it resolved by the
 models domain, which reads, checks and computes them (models.md § 3): this frame holds them as it
 is handed them (`Defined`).
 """
@@ -42,7 +41,6 @@ from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
 from femkit.definitions.meshers import Plan, plan as plan_of
-from femkit.definitions.places import PlaceKind
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.properties import Property
 from femkit.projects import door, schemas
@@ -142,7 +140,6 @@ class Checking:
     properties: Mapping[str, Property]
     dispersion: Dispersion               # the variables and the dispersion models (materials.md § 2)
     step_kinds: Mapping[str, StepKind]   # what each kind of calculation supplies (models.md § 4.2)
-    places: Mapping[str, PlaceKind]
     engines: Mapping[str, str]            # each engine `study prep --engine` may name, with the environment it
                                           # resolves to (models.md § 5.1; framework.md § 5)
     fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
@@ -170,7 +167,7 @@ class Checking:
         return cls(opened=opened, shipped=ctx.definitions, units=catalogue.units(ctx),
                    formulations=catalogue.formulations(ctx),
                    properties=catalogue.properties(ctx), dispersion=catalogue.dispersion(ctx),
-                   step_kinds=catalogue.step_kinds(ctx), places=catalogue.places(ctx),
+                   step_kinds=catalogue.step_kinds(ctx),
                    engines=catalogue.engines(ctx), plans=_plans(ctx),
                    fillers={name: catalogue.declared(ctx, f.declarations)
                             for name, f in catalogue.stages(ctx).fillers.items()},
@@ -240,11 +237,6 @@ class Checking:
                             message=message, severity=severity, label=label, next=next,
                             right=None if right is None else persist.inline_text(right),
                             choices=[persist.inline_text(c) for c in choices])
-
-    def unchecked(self, part: Part, *keys: str, message: str) -> Issue:
-        """What cannot be checked yet, said so (projects.md § 6): an `info` finding the part's state
-        reads as `unchecked` (projects.md § 8)."""
-        return self.issue(part, *keys, code=door.UNCHECKED, message=message, severity="info")
 
 
 def _plans(ctx: Context) -> dict[str, Plan]:

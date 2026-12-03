@@ -64,8 +64,8 @@ class Physics(PartFile):
                                     "it, keyed by the dimension",
                                     json_schema_extra={"doc": "models.md § 3", "manual": PHYSICS_SECTION})
     conditions: dict[str, Condition] = as_reference(
-        "the condition on each outer boundary, and on each interface that has one, keyed by its group",
-        {"key": "group:outer_boundary|group:interface"}, default_factory=dict, extra={"manual": PHYSICS_SECTION})
+        "the condition on each group that has one, keyed by its group", {"key": "group"}, default_factory=dict,
+        extra={"manual": PHYSICS_SECTION})
     sources: dict[str, Source] = Field(default_factory=dict, description="each source, by name: its kind, its group "
                                                                          "and its parameters")
 

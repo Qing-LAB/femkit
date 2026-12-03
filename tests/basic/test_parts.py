@@ -12,7 +12,6 @@ from tests.kit import laplace  # noqa: F401 -- a fixture
 from femkit.core.schema import described
 from femkit.definitions import catalogue
 from femkit.models.study import Axis
-from femkit.projects import door
 
 CONDITIONS = ('"potential"', '"insulating"', '"surface_charge"', '"normal_flux"', '"interface"')
 VALUES = "values = [0.1, 0.05, 0.025]\n"            # the Laplace study's one axis's values, then its unit
@@ -175,68 +174,57 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, 
     (STEP, STEP + 'takes_from = { a = "again.potential" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP
      + 'takes_from = { b = "potential.potential" }\n',
      ("step-circle", "study:potential_distribution:steps.potential.takes_from", "steps.potential.takes_from", None, ())),
-    # axes, each by the address of what it varies, and their crossing (models.md § 5.1)
+    # axes, each by the address of what it varies (models.md § 5.1)
     ('[axes."mesh:uniform:size"]', '[axes."mesh:uniform:nowhere"]',
      ("bad-axis", 'study:potential_distribution:axes."mesh:uniform:nowhere"', 'axes."mesh:uniform:nowhere"', None, ())),
     ('[axes."mesh:uniform:size"]', '[axes.bias]',                    # no address: the one it most likely means
      ("bad-axis", "study:potential_distribution:axes.bias", "axes.bias", '"project:definitions.bias"', ())),
-    (AXIS, AXIS + '\n[axes."project:definitions.side"]\nclass = "numerical convergence"\nvalues = [1, "1 V"]\n'
-                  'unit = "m"\n',
+    (AXIS, AXIS + '\n[axes."project:definitions.side"]\nvalues = [1, "1 V"]\nunit = "m"\n',
      ("bad-axis-value", 'study:potential_distribution:axes."project:definitions.side".values',
       'axes."project:definitions.side".values', None, ())),
-    (AXIS, AXIS + '\n[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\n'
-                  'values = [1, 0]\n',
+    (AXIS, AXIS + '\n[axes."study:potential_distribution:numerics.element.degree"]\nvalues = [1, 0]\n',
      ("bad-axis-value", 'study:potential_distribution:axes."study:potential_distribution:numerics.element.degree".values',
       'axes."study:potential_distribution:numerics.element.degree".values', None, ())),
-    (AXIS, AXIS + '\n[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = '
-                  '"numerical convergence"\nvalues = ["definition", "other"]\n',
+    (AXIS, AXIS + '\n[axes."component:square:assign.domain.datasets.relative_permittivity"]\n'
+                  'values = ["definition", "other"]\n',
      ("bad-axis-value",
       'study:potential_distribution:axes."component:square:assign.domain.datasets.relative_permittivity".values',
       'axes."component:square:assign.domain.datasets.relative_permittivity".values', None, ('"definition"',))),
-    (AXIS, AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n',
-     ("crossing-missing", "study:potential_distribution:crossing", "crossing", None, ())),
-    (AXIS, AXIS + '\n[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2]\nunit = "V"\n\n'
-                  '[crossing]\naxes = ["mesh:uniform:size"]\nreason = "at every bias"\n',
-     ("crossing-incomplete", "study:potential_distribution:crossing.axes", "crossing.axes",
-      '["mesh:uniform:size", "project:definitions.bias"]', ())),
 ])
 def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, new, finding):
     """Fails if a study naming a part the project lacks or a unit that does not read, asking a kind
     its formulation does not support, taking from a step that is not there, a quantity it does
-    not derive or in a circle, or with an axis that does not resolve, whose value its target
-    refuses, or crossed with another class without a whole `[crossing]`, is not that finding at
-    the study's key (models.md §§ 4.5, 5.1)."""
+    not derive or in a circle, or with an axis that does not resolve or whose value its target
+    refuses, is not that finding at the study's key (models.md §§ 4.5, 5.1)."""
     code, subject, key, right, choices = finding
     assert (code, subject, "studies/potential_distribution.toml", key, right, choices) in found(
         check(tmp_path, "laplace_square", "studies/potential_distribution.toml", old, new))
 
 
-FACES = ('"left"', '"right"', '"sides"')   # the square's groups that may be an outer boundary
+PROMISED = ('"domain"', '"left"', '"right"', '"sides"')   # the square's groups, as its contract promises them
 
 
 @pytest.mark.parametrize("old, new, finding, meant", [
     ("[conditions.sides]", "[conditions.side]",
-     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side", FACES), "sides"),
+     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side", PROMISED), "sides"),
     ("[conditions.sides]", "[conditions.top]",
-     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top", FACES), None),
-    ('kind = "insulating"\n', 'kind = "insulating"\n\n[conditions.domain]\nkind = "insulating"\n',
-     ("wrong-place", "physics:electrostatics:conditions.domain", "conditions.domain", "domain", FACES), None),
+     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top", PROMISED), None),
     ('kind = "insulating"\n',
-     'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "left"\n'
+     'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "middle"\n'
      'value = {value = 1, unit = "C/m^3"}\n',
-     ("wrong-place", "physics:electrostatics:sources.charge.on", "sources.charge.on", "left", ('"domain"',)), None),
+     ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle", PROMISED), None),
     ('2 = "per unit depth"', '3 = "full"',
      ("no-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"')),
      None),
-], ids=["a misspelled group", "a group not promised", "a condition on a body", "a source on a face",
+], ids=["a misspelled group", "a group not promised", "a source on a group not promised",
         "no meaning for the dimension"])
 def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp_path, old, new, finding, meant):
-    """Fails if a physics a study pairs with a component that does not promise a group it names,
-    whose group cannot be the place its condition or source stands on, or which states no meaning
-    for the component's dimension, is not one finding at the physics' key that names it — the
-    groups or meanings that would do its choices, the closest group offered in its message — or
-    is said on the study as well, so the physics shows complete (models.md § 5.1: "said once, in
-    the file that needs changing, at the key that names what is wrong"; geometry.md § 7)."""
+    """Fails if a physics a study pairs with a component that does not promise a group it names, or
+    which states no meaning for the component's dimension, is not one finding at the physics' key
+    that names it — every group the component promises, or the meanings that would do, its
+    choices, the closest group offered in its message — or is said on the study as well, so the
+    physics shows complete (models.md § 5.1: "said once, in the file that needs changing, at the
+    key that names what is wrong")."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "physics" / "electrostatics.toml", old, new)
     result = kit.run("project.check", project="laplace_square")
@@ -250,10 +238,9 @@ def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp
 
 MESH, STUDY, PROJECT = "mesh/uniform.toml", "studies/potential_distribution.toml", "project.toml"
 VACUUM = "materials/vacuum/material.toml"
-SIDE = '[axes."project:definitions.side"]\nclass = "numerical convergence"\nvalues = '
-DEGREE = '[axes."study:potential_distribution:numerics.element.degree"]\nclass = "numerical convergence"\nvalues = '
-DATASET = ('[axes."component:square:assign.domain.datasets.relative_permittivity"]\nclass = "numerical convergence"\n'
-           'values = ')
+SIDE = '[axes."project:definitions.side"]\nvalues = '
+DEGREE = '[axes."study:potential_distribution:numerics.element.degree"]\nvalues = '
+DATASET = '[axes."component:square:assign.domain.datasets.relative_permittivity"]\nvalues = '
 
 
 @pytest.mark.parametrize("changes, wrong", [
@@ -261,7 +248,7 @@ DATASET = ('[axes."component:square:assign.domain.datasets.relative_permittivity
     # the recipe does not load
     ([(MESH, SIZE, 'size = {value = 0.1, unit = "furlong"}')], []),
     ([(MESH, SIZE, "size = 0.1")], []),
-    ([(MESH, "tolerance = 1e-9", 'tolerance = "1 furlong"'), (STUDY, "0.05, ", '"1 V", ')], ["1 V"]),
+    ([(MESH, "# growth = 0.5", 'growth = "1 furlong"'), (STUDY, "0.05, ", '"1 V", ')], ["1 V"]),
     ([(MESH, "order = 1", "order = 7")], []),
     # a definition: the one it varies does not read; another does not
     ([(PROJECT, 'unit = "m"', 'unit = "furlong"'), (STUDY, AXIS, AXIS + SIDE + '[1, 2]\nunit = "m"\n')], []),
@@ -294,46 +281,47 @@ def test_an_axis_is_blamed_only_for_a_value_that_fails_in_its_keys_place(tmp_pat
     assert any(i.severity == "error" and not i.subject.startswith("study:potential_distribution:axes") for i in issues)
 
 
-@pytest.mark.parametrize("template, component, groups", [
-    ("laplace_square", "square", "`left`, `right` and `sides` are each an outer boundary"),
-    ("layered_capacitor", "slab",
-     "`left`, `right` and `sides` are each an outer boundary, and `middle` an interface,"),
-])
-def test_what_only_the_built_geometry_can_tell_is_one_note_on_the_study(tmp_path, template, component, groups):
-    """Fails if a condition on a face — which may be an outer boundary, an interface or an
-    embedded face until the geometry exists — is checked as fitting, or as not, rather than said
-    to be not checked yet; if that is said other than once for the study, naming its groups and
-    their places in the person's words; or if the study's state does not say so (projects.md §§ 6, 8;
-    geometry.md § 7; models.md § 5.1)."""
-    kit.copy_template(tmp_path / "projects", template)
-    result = kit.run("project.check", project=template)
-    assert [(i.code, i.severity, i.file, i.key, i.message) for i in result.issues] == [
-        (door.UNCHECKED, "info", "studies/potential_distribution.toml", "component",
-         f"whether {groups} is checked once the geometry of `{component}` is built")]
-    assert {p.part: p.state for p in result.parts}["study:potential_distribution"] == "unchecked" and result.ok()
+@pytest.mark.parametrize("old, new", [
+    ("[conditions.sides]", '[conditions.domain]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n'
+                           "[conditions.sides]"),
+    ('kind = "insulating"\n',
+     'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "left"\n'
+     'value = {value = 1, unit = "C/m^3"}\n'),
+], ids=["a condition on the body", "a source on a face"])
+def test_a_condition_or_a_source_stands_on_any_group_the_component_promises(tmp_path, old, new):
+    """Fails if a condition or a source on a group the component promises is a finding for the
+    group's dimension — a potential held on the body, a charge density on a face — or the physics
+    or the study shows other than complete: femkit never judges whether a group suits what is
+    stated on it (models.md § 5.1; geometry.md § 7; ADR 0033 decision 3)."""
+    folder = kit.copy_template(tmp_path / "projects", "laplace_square")
+    kit.rewrite(folder / "physics" / "electrostatics.toml", old, new)
+    result = kit.run("project.check", project="laplace_square")
+    assert result.issues == [] and result.ok()
+    states = {p.part: p.state for p in result.parts}
+    assert states["physics:electrostatics"] == states["study:potential_distribution"] == "complete"
 
 
+UNLOADABLE_FIRST = ('[[rules]]\nstate = "unloadable"\nwhen = "not loads"\n\n'
+                    '[[rules]]\nstate = "errors"\nwhen = "errors"\n')
 ERRORS_FIRST = ('[[rules]]\nstate = "errors"\nwhen = "errors"\n\n'
-                '[[rules]]\nstate = "unchecked"\nwhen = "unchecked"\n')
-UNCHECKED_FIRST = ('[[rules]]\nstate = "unchecked"\nwhen = "unchecked"\n\n'
-                   '[[rules]]\nstate = "errors"\nwhen = "errors"\n')
+                '[[rules]]\nstate = "unloadable"\nwhen = "not loads"\n')
 
 
 def test_each_parts_state_is_observed_by_the_rules_its_table_declares(definitions, tmp_path):
     """Fails if `project check` gives a part's state otherwise than by the first rule that holds
-    of those `femkit/data/states/part.toml` declares, in their order: a study with an error and
-    what cannot be checked yet is `errors` by the shipped table, and `unchecked` once a table
-    of the test's own puts that rule first (projects.md § 8: "observed ... by the rules
+    of those `femkit/data/states/part.toml` declares, in their order: a recipe whose file does not
+    load — an error on it — is `unloadable` by the shipped table, and `errors` once a table of the
+    test's own puts that rule first (projects.md § 8: "observed ... by the rules
     `femkit/data/states/part.toml` declares, in this order"; core.md § 7)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "studies" / "potential_distribution.toml", 'display = ["m", "V", "V/m"]', 'display = ["Vx"]')
+    kit.rewrite(folder / "mesh" / "uniform.toml", SIZE, "size = ")
 
     def states() -> dict[str, str]:
         return {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}
 
-    assert (states()["study:potential_distribution"], states()["physics:electrostatics"]) == ("errors", "complete")
-    kit.rewrite(definitions / "states" / "part.toml", ERRORS_FIRST, UNCHECKED_FIRST)
-    assert (states()["study:potential_distribution"], states()["physics:electrostatics"]) == ("unchecked", "complete")
+    assert (states()["mesh:uniform"], states()["physics:electrostatics"]) == ("unloadable", "complete")
+    kit.rewrite(definitions / "states" / "part.toml", UNLOADABLE_FIRST, ERRORS_FIRST)
+    assert (states()["mesh:uniform"], states()["physics:electrostatics"]) == ("errors", "complete")
 
 
 @pytest.mark.parametrize("file, old, new, subject, right, choices", [

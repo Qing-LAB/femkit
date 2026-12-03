@@ -14,15 +14,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
-from typing import Any, Iterable, Iterator, Mapping
+from typing import Any, Iterable, Iterator
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from femkit.core.issues import Issue
 from femkit.core.schema import (Measured, Model, allowed, classes, field_extras, field_named, meant, nearest,
                                 references, values_of)
-from femkit.definitions.places import PlaceKind, possible
-from femkit.materials.assign import ASSIGNMENT, DATASETS, DIMENSION, FRAME, GROUP, PROPERTY
+from femkit.materials.assign import ASSIGNMENT, DATASETS, GROUP, PROPERTY
 from femkit.materials.material import Answer, answering
 from femkit.projects import door
 from femkit.projects.addresses import Address
@@ -32,7 +31,8 @@ from femkit.projects.layout import held
 
 #: The object types this package reads of other parts, by their names in the layout, beside those
 #: the materials package reads of a component and a material (`femkit/materials/assign.py`).
-INPUT, SIZE = "input", "size"
+FRAME, INPUT, SIZE = "frame", "input", "size"
+DIMENSION = "dimension"               # the frame's key stating the geometry's dimension (geometry.md § 3)
 SYMMETRY, AXIS = "symmetry", "axis"   # the frame's axis of revolution, as its file writes it (geometry.md § 3)
 
 
@@ -74,7 +74,7 @@ def objects(opened: Opened, part: Part, kind: str) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Assigned:
-    """One body group's assignment (materials.md § 5): its material by name, and the dataset each
+    """One group's assignment (materials.md § 5): its material by name, and the dataset each
     property uses where its material holds several."""
 
     material: str | None
@@ -91,19 +91,7 @@ class Contract:
     axis: str | None              # the axis it is revolved about, for an axisymmetric physics
     groups: dict[str, int]        # each promised group, with its dimension
     inputs: dict[str, Any]        # each project definition the script reads, with what it must be
-    assign: dict[str, Assigned]   # each body group's material
-
-    def places(self, group: str, places: Mapping[str, PlaceKind]) -> list[str]:
-        """The places ``group`` may be before the geometry exists (geometry.md § 7): none for a
-        group it does not promise."""
-        if self.dimension is None or group not in self.groups:
-            return []
-        return possible(places, self.dimension, self.groups[group])
-
-    def standing(self, on: Iterable[str] | None, places: Mapping[str, PlaceKind]) -> list[str]:
-        """The groups it promises that may be one of the places ``on`` names — every group, given
-        none (geometry.md § 7)."""
-        return [g for g in self.groups if on is None or set(self.places(g, places)) & set(on)]
+    assign: dict[str, Assigned]   # each assigned group's material
 
 
 def contract(opened: Opened, part: Part) -> Contract | None:

@@ -1,5 +1,5 @@
 """The `materials` domain (materials.md): a project's own materials and the assignment of a material
-to each body group of a component; a material's data for a case; and the importers, each writing a
+to each group of a component; a material's data for a case; and the importers, each writing a
 new material from another source's file.
 
 Its modules, each the one home of what it names:
@@ -8,12 +8,12 @@ Its modules, each the one home of what it names:
                its name in the property list, holding its datasets, each a value, a table or a
                dispersion model; which dataset answers which property (§§ 1–3)
 - `assign`   — a component's `[assign]` table and its check: a material, and a dataset per
-               property, for each body group (§§ 4, 5)
+               property, for each assigned group (§§ 4, 5)
 - `library`  — the global library's offer: a library material the project uses whose femkit's
                shipped original changed since it was copied, said, never applied (§ 4)
 - `data`     — a dataset taken at one value of its variable, exactly: the spectral conversions,
                a table's interpolation, the dispersion models, the equivalent form, the
-               convention and the passive sign, the range (§ 6)
+               convention, the range (§ 6)
 - `importer` — another source's file read by its importer's declaration, and the new material it
                becomes, written as a person's own file (§ 7)
 - `requests`, `operations` — `material import`, writing that new material whole into the global

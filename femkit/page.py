@@ -54,11 +54,10 @@ Control = Literal["documents", "scheme", "close", "cancel", "continue", "run", "
                   "add", "remove", "edit", "reload", "duplicate", "remove-copy", "legend", "redraw", "note",
                   "banner-fold", "banner-open"]
 #: The page's own sentences (web.md § 9.1: each answer of the client "said one way"; § 11): what it
-#: says of what is no document's — a connection lost, an answer not read, nothing to do, what a
-#: diagram's wire drawn solid or dashed means.
+#: says of what is no document's — a connection lost, an answer not read, nothing to do.
 Saying = Literal["loading", "nothing-to-do", "refused", "defect", "applied", "no-request", "running", "none-yet",
                  "files", "facts", "issues", "ports", "made-from", "actions", "optional", "preview", "steps", "outcome",
-                 "each", "line", "none", "edited", "wire-unchecked", "copies", "between", "either", "and",
+                 "each", "line", "none", "edited", "copies", "between", "either", "and",
                  "labelled", "cannot-draw", "server-older", "no-drawing"]
 #: The page's own sentences written as templates, each placeholder in the core's grammar (core.md
 #: § 2.1): the words the page puts around a value of the server's.
@@ -517,8 +516,7 @@ class PageFile(Model):
     wires: dict[str, Carried] = Field(description="what a wire carries — a part kind or an object type as the "
                                       "project layout names it, or an artifact type — with the colour the wire and "
                                       "the slots it plugs into are drawn in, and what the legend calls it: a wire "
-                                      "takes the colour of the key its type is, or of the one it is a place of — "
-                                      "every place of a group, `group:<place>`, takes `group`'s",
+                                      "takes the colour of the key its type is",
                                       json_schema_extra={"doc": "web.md § 7.6"})
     tags: list[str] = Field(min_length=1, description="the colours a box's tag takes on the blocks it holds — a "
                             "case, the stages several cases share, a grouping folder — one for each box in the "

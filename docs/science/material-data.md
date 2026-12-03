@@ -56,9 +56,8 @@ is written `real`, and needs no convention.
   $\tfrac12\operatorname{Re}(\mathbf{J}\cdot\bar{\mathbf{E}})
   =\tfrac12\,\omega\epsilon_0\,\epsilon''\,|\mathbf{E}|^2$.
   A passive material absorbs, so $\epsilon''\ge0$ under `exp(-iwt)`, and
-  $\epsilon''\le0$ under `exp(+iwt)`. This is the one statement of the sign;
-  a material whose converted $\epsilon''$ has the other sign is refused
-  ([`../contracts/materials.md`](../contracts/materials.md) § 6).
+  $\epsilon''\le0$ under `exp(+iwt)`; a material with gain has the other
+  sign.
 
 ## 3. Equivalent forms
 
@@ -150,9 +149,9 @@ $C_{2i+1}$ a resonance wavelength in µm (formula 1) or its square in µm²
 
 ### 6.2 `drude_lorentz`
 
-Written under `exp(-iwt)`, with $\epsilon_\infty$, $\mathcal{E}_p$ and each
-$\mathcal{E}_j$ positive, and each strength $f$ and damping $\Gamma$ not
-negative:
+Written under `exp(-iwt)`; for a metal, $\epsilon_\infty$, $\mathcal{E}_p$
+and each $\mathcal{E}_j$ are positive, and each strength $f$ and damping
+$\Gamma$ not negative:
 
 $$
 \epsilon_r(\mathcal{E})=\epsilon_\infty
@@ -171,10 +170,9 @@ Each term absorbs: the free term's imaginary part is
 $f_0\mathcal{E}_p^2\Gamma_0\mathcal{E}/(\mathcal{E}^4+\Gamma_0^2\mathcal{E}^2)\ge0$,
 and oscillator $j$'s is
 $f_j\mathcal{E}_p^2\Gamma_j\mathcal{E}/((\mathcal{E}_j^2-\mathcal{E}^2)^2+\Gamma_j^2\mathcal{E}^2)\ge0$,
-the passive sign of § 2. A negative damping or strength would make a term
-give energy rather than absorb it, and another term can hide it in the sum:
-each parameter's sign is checked on its own. A source that writes the model under `exp(+iwt)`
-gives the same positive parameters, since the convention changes only the
+the passive sign of § 2; a negative damping or strength makes its term give
+energy rather than absorb it. A source that writes the model under
+`exp(+iwt)` gives the same parameters, since the convention changes only the
 sign of $i$; this statement fixes it. Rakić et al. tabulate the parameters
 for eleven metals with $\epsilon_\infty=1$ (A. D. Rakić, A. B. Djurišić,
 J. M. Elazar and M. L. Majewski, Appl. Opt. 37, 5271 (1998),

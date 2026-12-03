@@ -80,10 +80,10 @@ from femkit.projects.requests import PROJECT_SAVE, SaveRequest
 # ------------------------------------------------------------------ case list
 
 class CaseMaterial(Model):
-    """One property of one body's material in a case, where its material is found now, and how
-    its data differs from what the material holds now (materials.md §§ 4, 6)."""
+    """One property of one assigned group's material in a case, where its material is found now,
+    and how its data differs from what the material holds now (materials.md §§ 4, 6)."""
 
-    group: str = Field(description="the body it fills", title="body")
+    group: str = Field(description="the group it fills")
     material: str = Field(description="the material, by name")
     found: str | None = Field(default=None, description="where the material is now: its name, `GLOBAL/<name>` "
                                                         "for your global library's; none if it is gone",
@@ -118,8 +118,8 @@ class CaseRow(Model):
     made: bool = Field(default=False, description="whether its study makes it now; one it no longer makes is kept",
                        title="made now")
     why: str | None = Field(default=None, description="why its file does not load")
-    materials: list[CaseMaterial] = Field(default_factory=list, description="each body's material, with each "
-                                          "property's dataset and source, and where the material is now",
+    materials: list[CaseMaterial] = Field(default_factory=list, description="each assigned group's material, with "
+                                          "each property's dataset and source, and where the material is now",
                                           json_schema_extra={"doc": "materials.md § 6"})
     stages: list[CaseStage] = Field(default_factory=list, description="each stage made of it, for any machine, "
                                     "with its state", json_schema_extra={"doc": "workflow.md § 4"})
@@ -164,7 +164,7 @@ class CaseList(Result):
                     [{"id": case, "stage": g.stage, "target": g.target, "state": g.state, "converged": g.converged,
                       "read": g.read} for case, g in made]))
             filled = [(cases.short(w.id), m) for w in s.written for m in w.materials]
-            if filled:   # each body's material beside its case, by the case's ID
+            if filled:   # each assigned group's material beside its case, by the case's ID
                 blocks.append(view.Table.over(
                     [view.column(CaseRow, "id"), *(view.column(CaseMaterial, k) for k in (
                         "group", "material", "found", "property", "dataset", "source", "changed"))],
@@ -618,6 +618,7 @@ class Prep:
     derived: Any = None
     resources: dict[str, Resources] = field(default_factory=dict)
     inputs: dict[str, Any] = field(default_factory=dict)
+    unwritable: dict[str, tuple[tuple[str, str], ...]] = field(default_factory=dict)   # each solve's refused
     requests: dict[Path, JobRequest] = field(default_factory=dict)
     files: dict[Path, dict[str, bytes]] = field(default_factory=dict)
     restated: dict[str, str] = field(default_factory=dict)
@@ -728,13 +729,16 @@ def _step_machine(p: Prep, ctx: Context) -> None:
     prepare.record_checked(ctx, p.target)
 
 
-def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.Input:
+def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.Input | None:
     """A solve's input, in prep's plan (models.md § 9.1): its engine's parser's write handed what the
     framework built — run here once for each solve prep writes, and nowhere else (workflow.md § 4) —
-    its form rendered by femkit and checked against femkit's own list."""
+    its form rendered by femkit and checked against femkit's own list; none, its refused elements
+    kept for the one refusal the stages step ends with, where its writer refuses any (§ 7)."""
     definition = catalogue.environments(ctx)[p.c.engines[p.req.engine]]
     f = solving.parser(definition).write(s.handed)
-    solving.writable(f, s.address)
+    if f.refused:
+        p.unwritable[s.address] = f.refused
+        return None
     rendered = solving.render(f, s.handed)
     solving.check(s.handed, f, rendered, definition)
     return folder_writing.Input(form=f, rendered=rendered)
@@ -760,6 +764,8 @@ def _step_stages(p: Prep, ctx: Context) -> None:
         does = state.tasks(ctx, now, restated=request is not None)
         if state.WRITE in does:
             given = _input(p, ctx, s) if s.handed is not None else None
+            if s.handed is not None and given is None:
+                continue                             # refused below, with every other solve's
             if given is not None:
                 p.inputs[s.address] = given
             p.requests[s.folder], p.files[s.folder] = folder_writing.folder_of(ctx, s, job, given)
@@ -772,6 +778,7 @@ def _step_stages(p: Prep, ctx: Context) -> None:
             p.apart[s.folder] = _planned(p, ctx, s.folder,
                                          {s.folder: p.requests[s.folder]} if s.folder in p.requests else {})
         p.rows.append((s, now, does))
+    solving.writable(p.unwritable, p.req.engine)
     p.issues += [*derived.issues, *_unread(ctx, derived)]
 
 

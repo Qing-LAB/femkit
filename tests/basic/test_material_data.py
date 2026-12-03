@@ -246,17 +246,15 @@ ROWS = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,0.1\n"
     (lambda: table(ROWS, range_='{value = [0.5, 0.55], unit = "um"}'), ("0.58", "um"), "relative_permittivity",
      "out-of-range"),
     (lambda: table(ROWS), None, "relative_permittivity", "dataset-varies"),
-    (lambda: table("wavelength,n,k\n0.5,1.5,0\n0.6,-1.4,0.1\n"), ("0.6", "um"), "relative_permittivity", "active"),
     (lambda: table(ROWS), ("300", "K"), "relative_permittivity", "not-a-form"),
     (lambda: table(ROWS), ("0.55", "um"), "refractive_index", "no-conversion"),
-], ids=["beyond the table's rows", "beyond its range", "no variable supplied", "a passive material made active",
-        "a value of another variable", "read as no property it is a form of"])
+], ids=["beyond the table's rows", "beyond its range", "no variable supplied", "a value of another variable",
+        "read as no property it is a form of"])
 def test_a_value_its_data_cannot_give_is_refused_with_its_code(make, at, read, code):
     """Fails if a table is extrapolated beyond its first and last rows, taken outside its stated
-    range, taken where the step supplies no variable, taken where its loss converts to the sign of
-    a material that gives energy, taken at a value of a variable it is not written in, or read as
-    a property it is no equivalent form of — each other than refused with its code and the
-    dataset as its subject (materials.md § 6; material-data.md §§ 2, 3, 5)."""
+    range, taken where the step supplies no variable, taken at a value of a variable it is not
+    written in, or read as a property it is no equivalent form of — each other than refused with
+    its code and the dataset as its subject (materials.md § 6; material-data.md §§ 3, 5)."""
     held, file = make()
     form = "refractive_index" if read == "relative_permittivity" else "relative_permittivity"
     with kit.refused(Refused, code, SUBJECT):
@@ -278,9 +276,6 @@ def test_a_changed_table_and_a_model_off_the_list_are_refused():
 @pytest.mark.parametrize("text, form, at, code", [
     (DRUDE.format(eps_inf=1, plasma="14.98", f0=1, gamma0=EV(0.05)), "relative_permittivity", ("1", "eV"),
      "wrong-dimension"),
-    (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(-0.05)), "relative_permittivity", ("1", "eV"), "wrong-sign"),
-    (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)) + oscillators(("-0.5", "2", "0.25")),
-     "relative_permittivity", ("1", "eV"), "wrong-sign"),
     (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)).replace("gamma0", "damping"),
      "relative_permittivity", ("1", "eV"), "no-such-parameter"),
     (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)).replace(f"gamma0 = {EV(0.05)}\n", ""),
@@ -299,17 +294,16 @@ def test_a_changed_table_and_a_model_off_the_list_are_refused():
     ('value = 4\nconvention = "real"\nsource = "s"\nrange = {value = [0.5, 0.6], unit = "um"}\n',
      "relative_permittivity", None,
      "dataset-varies"),
-], ids=["a plasma energy with no unit", "a negative damping", "an oscillator's negative strength",
-        "a parameter the model lacks", "a parameter missing", "a convention other than the model's",
-        "a pole in an energy", "a model held under a property it does not give", "a value outside its dimension",
-        "a value with a spectral range where none is supplied"])
+], ids=["a plasma energy with no unit", "a parameter the model lacks", "a parameter missing",
+        "a convention other than the model's", "a pole in an energy", "a model held under a property it does not give",
+        "a value outside its dimension", "a value with a spectral range where none is supplied"])
 def test_a_case_applies_the_materials_rules_whatever_project_check_found(text, form, at, code):
-    """Fails if a dataset breaking a rule of its material — a parameter with no unit, in another
-    dimension or of another sign than its model declares, one the model lacks or one missing, a
-    convention other than its model's, a model held under a property it does not give, a value
-    outside its property's dimension, or a value whose range is not `all` under a step supplying
-    no variable — is taken by a case rather than refused with the code `project check` gives it
-    (materials.md §§ 2, 3, 6; material-data.md §§ 6.2, 7)."""
+    """Fails if a dataset breaking a rule of its material — a parameter with no unit or in
+    another dimension than its model declares, one the model lacks or one missing, a convention
+    other than its model's, a model held under a property it does not give, a value outside its
+    property's dimension, or a value whose range is not `all` under a step supplying no variable —
+    is taken by a case rather than refused with the code `project check` gives it (materials.md
+    §§ 2, 3, 6; material-data.md § 7)."""
     with kit.refused(Refused, code, SUBJECT):
         convention = "real" if "sellmeier" in text or "value" in text else "exp(-iwt)"
         take(dataset(text, form), q(*at) if at else None, convention, form=form)

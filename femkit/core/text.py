@@ -148,8 +148,7 @@ NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lam
         (GraphNode, "issues"): lambda n, b: len(n.issues) or ""}
 WIRE = {(Wire, "source"): lambda w: w.source, (Wire, "source_port"): lambda w: w.source_port or "",
         (Wire, "target"): lambda w: w.target, (Wire, "target_port"): lambda w: w.target_port or "",
-        (Wire, "address"): lambda w: w.address or "",
-        (Wire, "checked"): lambda w: "" if w.checked else declared().words.not_checked}   # models.md § 11.2
+        (Wire, "address"): lambda w: w.address or ""}
 OUTPUT = {"name": lambda n, p: f"{p.name} ({', '.join(p.accepts)})", "file": lambda n, p: path(p.file),
           "actions": lambda n, p: p.actions[0] if p.actions else ""}
 
@@ -189,8 +188,8 @@ def tags(graph: Graph) -> dict[str, str]:
 
 def drawn(graph: Graph) -> list[Table]:
     """A graph as the tables the command line writes it as: its nodes, each with the box it sits in
-    and what its ports name that is no node (`tags`); its wires, each not checked yet said so; then
-    each output that holds a file, with the line that opens it."""
+    and what its ports name that is no node (`tags`); its wires; then each output that holds a file,
+    with the line that opens it."""
     named = tags(graph)
     cells = {k: v for key, cell in NODE.items()
              for k, v in [(key, cell), *([((GraphPort, "names"), lambda n, b: named[n.address])]
@@ -213,7 +212,7 @@ def mermaid(graph: Graph) -> str:
     """A graph as Mermaid text, for a terminal or a document (models.md § 11.1): each node a box
     holding the objects inside it, labelled by its kind as its table writes it (`typed`), with the
     count of its findings; each wire an arrow from what gives or is named to what takes or names
-    it, labelled by the port it reaches — dashed where it is not checked yet."""
+    it, labelled by the port it reaches."""
     nodes = graph.nodes
     ids = {n.address: f"n{i}" for i, n in enumerate(nodes)}
     lines = ["flowchart LR"]
@@ -233,8 +232,7 @@ def mermaid(graph: Graph) -> str:
             lines.append(f"    {box(n)}")
     for w in graph.wires:
         port = w.target_port or w.source_port
-        arrow = "-->" if w.checked else "-.->"
-        lines.append(f'    {ids[w.source]} {arrow}{f"|{port}|" if port else ""} {ids[w.target]}')
+        lines.append(f'    {ids[w.source]} -->{f"|{port}|" if port else ""} {ids[w.target]}')
     return "\n".join(lines)
 
 

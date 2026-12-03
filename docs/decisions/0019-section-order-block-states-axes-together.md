@@ -9,7 +9,9 @@ of a definition is a function in `definitions.py`
 and the last consequence, amended by
 [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 4): an
 observables part ranks after the studies it reads, and adding an observable
-never prepares a solve again
+never prepares a solve again. Decision 3's one class of a group's axes is
+withdrawn by [ADR 0033](0033-a-finding-is-a-fact.md) (decision 4). An axis
+has no class, a group has no reason, and axes are crossed without one
 
 **Authority:** the reasons and the alternatives only;
 [`projects.md`](../contracts/projects.md) § 4 owns each part kind's section and

@@ -438,7 +438,7 @@ def test_a_manager_command_names_exactly_the_values_femkit_renders_it_with(tmp_p
 
 
 DERIVED = {"description": "d", "section": "7-derived-quantities"}
-KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary", "on": ["outer_boundary"],
+KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary",
         "defines": {"quantity": "phi", "normal": "none", "sign": 1}, "parameters": {"value": {"unit": "V", "description": "d"}}}
 
 
@@ -447,7 +447,6 @@ KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary", "on"
     ({"derived": {"potential": DERIVED | {"unit": "V"}, "field": DERIVED | {"unit": "V/mm2"}}},
      "derived.field.unit"),                                                               # a unit the grammar does not read
     ({"derived": {"electric_field": DERIVED | {"unit": "V/m"}}}, "derived"),            # the unknown not observable
-    ({"conditions": {"potential": KIND | {"on": ["boundary"]}}}, "conditions.potential.on[0]"),   # no such place
     ({"conditions": {"potential": KIND | {"section": "9-nowhere"}}}, "conditions.potential.section"),
     ({"conditions": {"potential": {k: v for k, v in KIND.items() if k != "defines"}}},          # what it fixes unstated
      "conditions.potential"),
@@ -456,19 +455,18 @@ KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary", "on"
 ])
 def test_a_formulation_that_misstates_itself_does_not_load(change, at):
     """Fails if a formulation loads with a science document that does not exist, a unit the
-    grammar does not read, its unknown not among what an observable may name, a condition on
-    a place the vocabulary of places does not name, a description pointing to a section its science
-    document lacks, or a condition kind that leaves unstated what it fixes in femkit's convention —
-    its quantity, its normal or its sign, written out (models.md §§ 4, 9.1)."""
+    grammar does not read, its unknown not among what an observable may name, a description
+    pointing to a section its science document lacks, or a condition kind that leaves unstated what
+    it fixes in femkit's convention — its quantity, its normal or its sign, written out (models.md
+    §§ 4, 9.1)."""
     from femkit.core.schema import validate
     from femkit.core.units import Units
-    from femkit.definitions.catalogue import load_places, load_units
+    from femkit.definitions.catalogue import load_units
     from femkit.definitions.formulations import FormulationDefinition
     data = tomllib.loads((SHIPPED / "formulations" / "electrostatics.toml").read_text(),
                          parse_float=exact_number) | change
     with pytest.raises(DefinitionError) as caught:
-        validate(FormulationDefinition, data, "f.toml", {"units": Units(load_units(SHIPPED)),
-                                                         "places": frozenset(load_places(SHIPPED))})
+        validate(FormulationDefinition, data, "f.toml", {"units": Units(load_units(SHIPPED))})
     assert at in [path for path, _ in caught.value.problems]
 
 
@@ -533,9 +531,9 @@ def _shipped_toml(relative: str) -> dict:
 def _context() -> dict:
     """What the catalogue gives a stage kind, an artifact type, a mesher or a converter beside its
     file (core.md § 2): the environments femkit declares, the artifact types, femkit's stage programs, the
-    documents a stage is handed, the places, the engines' packages and the project layout's part
-    kinds with the files each holds by a fixed name."""
-    from femkit.definitions.catalogue import load_artifacts, load_places, stage_programs
+    documents a stage is handed, the engines' packages and the project layout's part kinds with the
+    files each holds by a fixed name."""
+    from femkit.definitions.catalogue import load_artifacts, stage_programs
     from femkit.engines import package_dir, registered
     from femkit.engines.stages import documents
     from femkit.definitions.catalogue import load_environments
@@ -543,7 +541,6 @@ def _context() -> dict:
     root = kit.ctx().definitions
     return {"environments": set(load_environments(root)), "artifacts": frozenset(load_artifacts(root)),
             "programs": stage_programs(root), "documents": frozenset(documents.SHAPES),
-            "places": frozenset(load_places(root)),
             "engine_packages": {engine: package_dir(engine) for engine in registered()},
             "parts": layout.read(root).fixed()}
 
@@ -608,12 +605,18 @@ def test_a_converter_that_misstates_itself_does_not_load(change, at):
     assert at in [path for path, _ in caught.value.problems], caught.value.problems
 
 
-def test_a_converter_handing_a_place_that_is_none_does_not_load(definitions):
-    """Fails if a converter may name, among the places whose groups it hands the engine, a place no
-    `kinds.toml` declares, or the catalogue refuses it elsewhere than at its `names`
-    (definitions.md § 2.2: "a place no `kinds.toml` declares"; geometry.md § 8)."""
-    kit.rewrite(definitions / "converters" / "elmergrid.toml", '"embedded"]', '"embedded", "volume"]')
-    assert _refused_in(definitions, catalogue.load_converters) == {"converters/elmergrid.toml": ["names"]}
+def test_a_converter_hands_the_groups_of_the_dimensions_it_declares(definitions):
+    """Fails if a converter hands its engine other groups than those whose dimension lies below the
+    frame's by a step its `hands` lists — ElmerGrid's a 2-D geometry's bodies and faces, never its
+    points; a 3-D one's bodies and faces, never its edges or points — or loads declaring a step no
+    geometry has (geometry.md § 8: "A conversion is handed the promised groups of the dimensions it
+    hands")."""
+    from femkit.geometry.steps import handed
+    elmergrid = catalogue.load_converters(kit.ctx().definitions)["elmergrid"]
+    assert handed(elmergrid, 2, {"square": 2, "left": 1, "corner": 0}) == {"square": 2, "left": 1}
+    assert handed(elmergrid, 3, {"box": 3, "lid": 2, "rim": 1, "tip": 0}) == {"box": 3, "lid": 2}
+    kit.rewrite(definitions / "converters" / "elmergrid.toml", "hands = [0, 1]", "hands = [0, 4]")
+    assert _refused_in(definitions, catalogue.load_converters) == {"converters/elmergrid.toml": ["hands[1]"]}
 
 
 @pytest.mark.parametrize("kind, change, at", [
@@ -822,13 +825,12 @@ def test_a_benchmark_that_misstates_itself_does_not_load(change, at):
     (models.md § 4; core.md § 11)."""
     from femkit.core.schema import validate
     from femkit.core.units import Units
-    from femkit.definitions.catalogue import load_places, load_templates, load_units
+    from femkit.definitions.catalogue import load_templates, load_units
     from femkit.definitions.formulations import FormulationDefinition
     data = tomllib.loads((SHIPPED / "formulations" / "electrostatics.toml").read_text(), parse_float=exact_number)
     data["benchmarks"]["layered_capacitor"] |= change
     with pytest.raises(DefinitionError) as caught:
         validate(FormulationDefinition, data, "f.toml", {"units": Units(load_units(SHIPPED)),
-                                                         "places": frozenset(load_places(SHIPPED)),
                                                          "templates": load_templates(SHIPPED)})
     assert at in [path for path, _ in caught.value.problems]
 
@@ -877,40 +879,6 @@ def test_a_mesher_is_checked_against_the_environments_as_loaded_and_a_broken_one
 # ------------------------------------------------------------------ what a part reads (definitions.md § 1)
 
 @pytest.mark.parametrize("change, at", [
-    ({"edge": {"sentence": "s", "dimension": {"4": 1}}}, "edge.dimension.4"),
-    ({"edge": {"sentence": "s", "dimension": {"3": 4}}}, "edge.dimension.3"),
-    ({"body": {"sentence": "s", "dimension": {"2": 2, "3": 2}}}, "body.dimension"),
-    ({"interface": {"sentence": "s", "dimension": {"2": 1, "3": 2}}}, "interface.bodies"),
-    ({"point": {"sentence": "s", "dimension": {"2": 0}, "bodies": 1, "side": "inside"}}, "point.bodies"),
-    ({"interface": {"sentence": "s", "dimension": {"2": 1}, "bodies": 2, "side": "outside"}}, "interface.side"),
-    ({"Outer": {"sentence": "s", "dimension": {"2": 2}}}, "Outer"),
-], ids=["a geometry of no dimension femkit draws", "a place larger than its geometry",
-        "a face in one geometry and not in another", "a face touching no stated body",
-        "a point touching a body", "a side for a face touching two", "a name that is no place's"])
-def test_a_place_kind_that_misstates_itself_does_not_load(definitions, change, at):
-    """Fails if a kind of place loads with a dimension for a geometry femkit does not draw or
-    larger than its geometry's, a face that is one only in some geometries, a face that does not
-    say how many bodies it touches or a place that is no face saying so, a side for a face that
-    does not touch one body, or a name that is no place's (geometry.md § 7)."""
-    path = definitions / "geometry" / "kinds.toml"
-    write_toml(path, tomllib.loads(path.read_text()) | change)
-    with refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_places(kit.ctx().definitions)
-    assert at in [where for where, _ in caught.value.problems], caught.value.problems
-
-
-def test_a_place_is_known_from_a_groups_promised_dimension_as_far_as_it_tells():
-    """Fails if, before the geometry exists, a group of a frame's dimension is not a body, one of
-    one less is not any of the three faces, an edge is a place of a 2-D geometry, or a point is
-    not a point in both (geometry.md § 7: "Before the geometry exists")."""
-    from femkit.definitions.places import possible
-    places = catalogue.load_places(kit.ctx().definitions)
-    faces = ["outer_boundary", "interface", "embedded"]
-    assert [possible(places, 2, d) for d in (2, 1, 0)] == [["body"], faces, ["point"]]
-    assert [possible(places, 3, d) for d in (3, 2, 1, 0)] == [["body"], faces, ["edge"], ["point"]]
-
-
-@pytest.mark.parametrize("change, at", [
     ({"unit": "furlong"}, "relative_permittivity.unit"),
     ({"equivalents": ["conductivity"]}, "relative_permittivity.equivalents[0]"),
     ({"equivalents": ["relative_permittivity"]}, "relative_permittivity.equivalents[0]"),
@@ -936,7 +904,7 @@ def test_a_property_that_misstates_itself_does_not_load(definitions, change, at)
     ("states/part.toml", "unloadable = {}", 'unloadable = { fix = { describe = "d", operation = "part.fix" } }',
      "actions.unloadable.fix.operation"),
     ("states/part.toml", 'state = "complete"\nwhen = "otherwise"', 'state = "complete"\nwhen = "loads"',
-     "rules[3].when"),
+     "rules[2].when"),
     ("project/layout.toml", 'folder = "physics"', 'folder = "studies"', "folders"),
     ("states/stage.toml", 'pending = ["restate", "place"]', 'pending = ["restate", "place"]\nmended = ["place"]',
      "does.mended"),

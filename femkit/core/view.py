@@ -585,8 +585,7 @@ class GraphPort(Model):
 
     name: str = Describe(description="its name: a key's dotted path, a group's name, or a stage output's name")
     side: Side = Describe(description="`in` for what the node reads or takes; `out` for what it gives")
-    accepts: list[str] = Describe(description="the types it takes or gives: `physics`, `group:outer_boundary`, "
-                                              "`geometry/xao`")
+    accepts: list[str] = Describe(description="the types it takes or gives: `physics`, `group`, `geometry/xao`")
     many: bool = Describe(description="whether it names several: a list, or a table's keys")
     names: list[str] = Describe(default_factory=list, description="what it holds: the names a field holds; the "
                                                                   "nodes a group or an artifact flows to, or from")
@@ -653,9 +652,6 @@ class Wire(Model):
     key: str | None = Describe(default=None, description="for a reference, the key that names it in the naming part's "
                                                          "file",
                                json_schema_extra={"doc": "web.md § 7.6"})
-    checked: bool = Describe(default=True, description="false for a wire through a group not checked until the "
-                                                       "geometry is built",
-                             json_schema_extra={"doc": "models.md § 11.2"})
 
 
 class Box(Model):

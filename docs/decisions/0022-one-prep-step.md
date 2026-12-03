@@ -22,7 +22,12 @@ chosen, each engine's meshes its own. Decision 2's jobs
 step amended by [ADR 0027](0027-the-translation.md) (decision 6): a
 study's stages ride three jobs declared by stage kind — its meshing, its
 solves, its observing; decision 8 rewritten by it (decision 5) as the person
-settled it, 2026-11-28: one prep writes every stage
+settled it, 2026-11-28: one prep writes every stage. Decision 2's jobs
+step and decision 10 are amended again by
+[ADR 0032](0032-one-job-per-case.md) (2026-12-02). There is one job per
+case, and the study's geometries are a job of their own. The `[meshing]`
+table states what the geometry and meshing stages ask, in whichever job
+holds them
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) § 7 owns prep's steps and its

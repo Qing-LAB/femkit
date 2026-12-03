@@ -26,8 +26,7 @@ from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
 from femkit.definitions.groups import Group, Groups
 from femkit.definitions.importers import Importer, TableRecord, property_of
-from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, plan as plan_of
-from femkit.definitions.places import PlaceKind, PlaceList
+from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, plan as plan_of, route
 from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path
 from femkit.definitions.properties import Property, PropertyList
 from femkit.definitions.stages import Artifact, ArtifactList, Stages
@@ -152,12 +151,11 @@ def load_units(root: Path) -> UnitTable:
 
 
 def load_formulations(root: Path) -> dict[str, FormulationDefinition]:
-    """Every formulation, its units read by the unit table, its places by the vocabulary of places,
-    its step kinds by their list, its properties by the property list and its benchmarks'
-    projects among the project templates (models.md § 4; materials.md § 1)."""
+    """Every formulation, its units read by the unit table, its step kinds by their list, its
+    properties by the property list and its benchmarks' projects among the project templates
+    (models.md § 4; materials.md § 1)."""
     return _load_dir(root, "formulations", FormulationDefinition,
-                     {"units": Units(load_units(root)), "places": frozenset(load_places(root)),
-                      "templates": load_templates(root),
+                     {"units": Units(load_units(root)), "templates": load_templates(root),
                       **_names("kinds", lambda: load_step_kinds(root)),
                       **_names("properties", lambda: load_properties(root))})
 
@@ -449,15 +447,12 @@ def meshers(ctx: Context) -> dict[str, MesherDefinition]:
 
 
 def load_converters(root: Path) -> dict[str, ConverterDefinition]:
-    """Every converter (geometry.md § 8), each keeping places of the vocabulary; and every engine's
-    plan held to them (definitions.md § 2.2): each block a kind the plan composes, filled by a
-    declaration of its kind's filler type, whose inputs the geometry or a block before it gives by
-    type, no kind twice in one route, and the solve's kind one `stages.toml` declares."""
+    """Every converter (geometry.md § 8); and every engine's plan held to them (definitions.md
+    § 2.2): each block a kind the plan composes, filled by a declaration of its kind's filler type,
+    whose inputs the geometry or a block before it gives by type, no kind twice in one route, and the
+    solve's kind one `stages.toml` declares."""
     found = _blocks(root, "converters", ConverterDefinition)
-    places = _names("places", lambda: load_places(root)).get("places")
-    errors = [DefinitionError(located(root, "converters", n), [("names", f"{p!r} is no place")])
-              for n, c in found.items() for p in c.names if places is not None and p not in places]
-    errors += _plans(root, found)
+    errors = _plans(root, found)
     if errors:
         raise CatalogueError(errors, root)
     return found
@@ -480,7 +475,8 @@ def _plans(root: Path, converters: dict[str, ConverterDefinition]) -> list[Defin
         if step.plan:
             break
         before += step.kinds or []
-    geometry = {t for k in before for t in {*held.kinds[k].stated_outputs().values(), *held.kinds[k].asked.values()}}
+    stated = {t for k in before for t in held.kinds[k].stated_outputs().values()}
+    asked = {t for k in before for t in held.kinds[k].asked.values()}
     errors = []
     for name, d in environments.items():
         p = plan_of(d)
@@ -489,11 +485,13 @@ def _plans(root: Path, converters: dict[str, ConverterDefinition]) -> list[Defin
         problems = []
         if p.solve.kind not in held.kinds:
             problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind `stages.toml` declares"))
-        for route_name in ("geometry", "given"):
-            route = getattr(p.mesh, route_name)
-            given = set(geometry)
+        # What the geometry gives only when asked — the script's own mesh — counts as given on the
+        # route a case takes where the script writes its own mesh alone (`meshers.route`).
+        for route_name in type(p.mesh).model_fields:
+            taken = getattr(p.mesh, route_name)
+            given = stated | (asked if taken is route(p, True) else set())
             seen = set()
-            for i, b in enumerate(route.blocks):
+            for i, b in enumerate(taken.blocks):
                 at = f"plan.mesh.{route_name}.blocks.{i}"
                 kind = held.kinds.get(b.kind)
                 if kind is None or b.kind not in held.planned():
@@ -529,16 +527,6 @@ def formulations(ctx: Context) -> dict[str, FormulationDefinition]:
 def units(ctx: Context) -> Units:
     """The unit table, read once per invocation (core.md § 11); it needs no engine registry."""
     return ctx.cached("units", lambda: Units(load_units(ctx.definitions)))
-
-
-def load_places(root: Path) -> dict[str, PlaceKind]:
-    """The kinds of place a group may be (geometry.md § 7)."""
-    return dict(load_toml(located(root, "places"), PlaceList).root)
-
-
-def places(ctx: Context) -> dict[str, PlaceKind]:
-    """The kinds of place, loaded once per invocation."""
-    return _cached(ctx, "places")
 
 
 def load_properties(root: Path) -> dict[str, Property]:
@@ -693,7 +681,6 @@ class Catalogue:
     stages: Stages = _type("stages.toml", Stages, load_stages)
     meshers: dict[str, MesherDefinition] = _type("meshers/<id>.toml", MesherDefinition, load_meshers)
     converters: dict[str, ConverterDefinition] = _type("converters/<id>.toml", ConverterDefinition, load_converters)
-    places: dict[str, PlaceKind] = _type("geometry/kinds.toml", PlaceKind, load_places)
     properties: dict[str, Property] = _type("properties.toml", Property, load_properties)
     dispersion: Dispersion = _type("dispersion.toml", Dispersion, load_dispersion)
     step_kinds: dict[str, StepKind] = _type("step_kinds.toml", StepKind, load_step_kinds)

@@ -1,31 +1,26 @@
 """The geometry stage's check (geometry.md §§ 3, 7, 8), run after the person's script, in the
 `gmsh` environment:
 
-    python check_geometry.py CONTRACT PLACES GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
+    python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
 
-A program run in the stage's job with `documents.py` and `places.py` beside it (framework.md § 1):
-it imports the standard library, Gmsh's Python module, `documents` and `places` only.
+A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
+standard library, Gmsh's Python module and `documents` only.
 
-CONTRACT is a `contract` document — the frame's dimension and axis of revolution, the groups the
-component's contract promises, the order of the mesh it declares the script writes too, and
-PLACES the vocabulary of places, a `places` document; MESH, given exactly when the contract
-declares a mesh, is the mesh the script wrote; BREP is where the check writes the geometry's shapes
-as BREP, with Gmsh, always, for a block that reads them — named beside it and renamed in whole.
-GROUPS, written once GEOMETRY opens, is a `groups` document: what the geometry holds, observed,
-each promised group's place among it — the one place rule's result (`places.place`, geometry.md
-§ 7) (`documents.py` defines each). Each group the script made that the
-contract does not promise — a name at another dimension than its promised one among them — is
-listed as `unpromised`: reported, never used downstream; an unnamed one is named `unnamed
-<dimension>-D group <tag>`. A face's bodies are Gmsh's adjacencies: those it bounds, one for a face
-on the outside, two for a face between two bodies; and those it lies inside, embedded, which it
-bounds on neither side (measured 2026-11-25 on Gmsh 4.15.2).
+CONTRACT is a `contract` document — the frame's dimension, the groups the component's contract
+promises and the order of the mesh it declares the script writes too; MESH, given exactly when the
+contract declares a mesh, is the mesh the script wrote; BREP is where the check writes the
+geometry's shapes as BREP, with Gmsh, always, for a block that reads them — named beside it and
+renamed in whole. GROUPS, written once GEOMETRY opens, is a `groups` document: what the geometry
+holds, observed — each promised group's dimension and pieces (geometry.md § 7; `documents.py`
+defines each). Each group the script made that the contract does not promise — a name at another
+dimension than its promised one among them — is listed as `unpromised`: reported, never used
+downstream; an unnamed one is named `unnamed <dimension>-D group <tag>`.
 
-It passes when every promised group is in the geometry at its dimension and holds a piece, the
-geometry holds nothing of a dimension above its frame's, and, for a frame with an axis of
-revolution, the drawing lies on one side of that axis (geometry.md § 3); and, for a declared mesh,
-when every promised group is a named group of it at its dimension holding elements. It writes its
-two records (`documents.judged`): its verdict, CHECKED, and, when it passed, OUTPUTS, the SHA-256
-of GEOMETRY, GROUPS, BREP, and MESH where given (jobs.md § 2). It exits 0 when it passed,
+It passes when every promised group is in the geometry at its dimension and holds a piece, and the
+geometry holds nothing of a dimension above its frame's (geometry.md § 3); and, for a declared
+mesh, when every promised group is a named group of it at its dimension holding elements. It
+writes its two records (`documents.judged`): its verdict, CHECKED, and, when it passed, OUTPUTS,
+the SHA-256 of GEOMETRY, GROUPS, BREP, and MESH where given (jobs.md § 2). It exits 0 when it passed,
 otherwise 1, its last line the reason, naming each group that does not hold; a CONTRACT not of its
 shape, or files given otherwise than it says, fail it with that reason, exit 2; and a call naming
 no CHECKED exits 2, writing nothing.
@@ -37,23 +32,16 @@ import sys
 import gmsh
 
 import documents
-import places as vocabulary
 
-#: The coordinate across each axis of revolution, by its index in a point: the axis `y` is the
-#: line x = 0, so a drawing on one side of it has all its x on one side of 0; the axis `x`, its y.
-ACROSS = {"x": 1, "y": 0}
-
-
-USAGE = "usage: python check_geometry.py CONTRACT PLACES GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
+USAGE = "usage: python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 7:
+    if len(argv) < 6:
         return documents.stop(USAGE, 2)
-    contract_file, places_file, geometry, groups_file, brep, checked, outputs, *rest = argv
+    contract_file, geometry, groups_file, brep, checked, outputs, *rest = argv
     try:
         contract = documents.read(contract_file, "contract")
-        known = documents.read(places_file, "places")["places"]
         if len(rest) != (contract["mesh"] is not None):
             raise documents.Malformed(f"{USAGE}: MESH given exactly when the contract declares a mesh")
     except documents.Malformed as exc:
@@ -73,23 +61,18 @@ def main(argv: list[str]) -> int:
             gmsh.open(geometry)
         except Exception as exc:
             return verdict(checked, outputs, f"{os.path.basename(geometry)} does not open in Gmsh: {exc}", [])
-        observed = observe(contract["dimension"])
-        crossed = crossing(contract["axis"]) if contract["axis"] is not None else None
+        made, above = observe(contract["dimension"])
         write_brep(brep)
         meshed = in_mesh(mesh, contract["groups"]) if mesh is not None else []
     finally:
         gmsh.finalize()
 
     promised = contract["groups"]
-    made = observed.pop("made")
-    problems = [f"the geometry holds {d}-D pieces; its frame is {contract['dimension']}-D"
-                for d in observed.pop("above")]
-    problems += [crossed] if crossed else []
+    problems = [f"the geometry holds {d}-D pieces; its frame is {contract['dimension']}-D" for d in above]
     groups, unpromised = {}, []
     for (name, dimension), pieces in sorted(made.items()):
         if promised.get(name) == dimension:
-            groups[name] = {"dimension": dimension, "pieces": pieces,
-                            "place": vocabulary.place(contract["dimension"], dimension, pieces, observed["faces"], known)}
+            groups[name] = {"dimension": dimension, "pieces": pieces}
         else:
             unpromised.append({"name": name, "dimension": dimension, "pieces": pieces})
     for name, dimension in promised.items():
@@ -102,7 +85,7 @@ def main(argv: list[str]) -> int:
                         f"contract promises {dimension}" if other else f"`{name}` is promised and not in the geometry")
 
     documents.write(groups_file, "groups", documents.make("groups", dimension=contract["dimension"], groups=groups,
-                                                          unpromised=unpromised, **observed))
+                                                          unpromised=unpromised))
     if unpromised:
         print("made by the script and not promised, so never used downstream: "
               + ", ".join(f"`{g['name']}` ({g['dimension']}-D)" for g in unpromised), flush=True)
@@ -150,52 +133,16 @@ def verdict(checked: str, outputs: str, reason: str | None, files: list[str], st
     return 0 if reason is None else documents.stop(reason, status)
 
 
-def observe(dimension: int) -> dict:
-    """What the open geometry holds: each group by name and dimension with its pieces, every body,
-    every face with the bodies it bounds and those it is embedded in, and any dimension above the
-    frame's."""
+def observe(dimension: int) -> tuple[dict[tuple[str, int], list[dict]], list[int]]:
+    """What the open geometry holds: each group by name and dimension with its pieces, and each
+    dimension it holds pieces of above the frame's, ``dimension``."""
     made: dict[tuple[str, int], list[dict]] = {}
     for d, tag in gmsh.model.getPhysicalGroups():
         name = gmsh.model.getPhysicalName(d, tag) or f"unnamed {d}-D group {tag}"
         pieces = made.setdefault((name, d), [])
         for entity in gmsh.model.getEntitiesForPhysicalGroup(d, tag):
-            pieces.append({"dimension": d, "tag": int(entity),
-                           "measure": gmsh.model.occ.getMass(d, int(entity)) if d > 0 else None})
-    bodies = sorted(int(t) for _, t in gmsh.model.getEntities(dimension))
-    inside: dict[int, list[int]] = {}
-    for body in bodies:
-        for d, face in gmsh.model.mesh.getEmbedded(dimension, body):
-            if d == dimension - 1:
-                inside.setdefault(int(face), []).append(body)
-    faces = []
-    for _, face in gmsh.model.getEntities(dimension - 1):
-        up, _ = gmsh.model.getAdjacencies(dimension - 1, face)
-        faces.append({"tag": int(face), "bodies": sorted(int(b) for b in up), "embedded_in": inside.get(int(face), [])})
-    faces.sort(key=lambda f: f["tag"])
-    return {"made": made, "above": sorted({d for d, _ in gmsh.model.getEntities() if d > dimension}),
-            "bodies": bodies, "faces": faces}
-
-
-def crossing(axis: str) -> str | None:
-    """The reason the drawing crosses its axis of revolution, or None when it lies on one side of
-    it — touching it is lying on one side. Read from Gmsh's bounding box of the whole drawing,
-    which lies BOX_SLACK beyond the drawing itself."""
-    i = ACROSS[axis]
-    box = gmsh.model.getBoundingBox(-1, -1)
-    low, high = box[i], box[i + 3]
-    if low >= -BOX_SLACK or high <= BOX_SLACK:
-        return None
-    coordinate = "xyz"[i]
-    return (f"the drawing crosses its axis of revolution `{axis}`: its {coordinate} runs from {low:.10g} to "
-            f"{high:.10g}, on both sides of {coordinate} = 0")
-
-
-#: How far Gmsh's bounding box of a curve or a surface lies beyond it, in the frame's unit:
-#: OpenCASCADE's own tolerance, added on every side. Measured 2026-11-25 on Gmsh 4.15.2: a unit
-#: square's edge at x = 0 reads from x = -1e-7, a disk touching x = 0 likewise, a point exactly.
-#: Gmsh's tighter box (`Geometry.OCCBoundsUseStl`) is drawn from a triangulation that cuts inside
-#: a curve — the same disk read from x = 1.07e-4 — so a bulge across the axis could hide in it.
-BOX_SLACK = 1e-7
+            pieces.append({"dimension": d, "tag": int(entity)})
+    return made, sorted({d for d, _ in gmsh.model.getEntities() if d > dimension})
 
 
 if __name__ == "__main__":

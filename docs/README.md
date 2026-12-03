@@ -82,6 +82,11 @@ kind of document each is.
   and concrete scenarios ("when you run X, Y happens"), and nothing is lost:
   every constraint, number, edge case and reason survives. A coined term is
   used only after the sentence that defines it.
+- **E3a — Correct, complete sentences.** Each sentence has a subject and
+  a verb and says one thing. A list of items is a bulleted list, not a
+  chain of phrases joined by dashes, commas and semicolons; a long rule is
+  several short sentences (the person, 2026-12-02: "why the fuck you now
+  cannot even speak correct english?").
 - **E4 — Scientific claims carry their basis.** An equation defines every
   symbol and unit convention near its first use. A default, threshold or
   tolerance states where it comes from: a derivation, a citation or a
@@ -222,7 +227,8 @@ Moving or merging a document is a review, not a file move:
   it is saved.
 - [`manual/5-studies-and-cases.md`](manual/5-studies-and-cases.md) — studies,
   cases, `study prep` and `case list`, new cases from a changed file, axes
-  and their crossing, and the engine chosen to solve them, `--engine`.
+  crossed and stepped together, and the engine chosen to solve them,
+  `--engine`.
 - [`manual/6-materials.md`](manual/6-materials.md) — a material's datasets — a
   value, a table, a formula — refractive index or permittivity, data that
   varies under a static study, the library and `GLOBAL/`, and importing from
@@ -262,7 +268,7 @@ Moving or merging a document is a review, not a file move:
   case, importers.
 - [`contracts/geometry.md`](contracts/geometry.md) — the geometry script, its
   contract, the mesh recipe as an engine-neutral description naming no
-  mesher, the six places, the mesh's check, and each engine's plan for the
+  mesher, the groups of a built geometry, the mesh's check, and each engine's plan for the
   mesh — its meshers and conversions, the report of each group's regions —
   ElmerGrid's and NGSolve's reading of Gmsh's mesh as measured, and
   importing.
@@ -280,13 +286,15 @@ Moving or merging a document is a review, not a file move:
   study's structure, the flowchart, and its translation; the building
   blocks, declared as data, composed into a case's stages by the chosen
   engine's plan, each in an environment of its own; a study's workflow
-  graph; a stage's identity, state, folder writing and its study's
-  three jobs; one prep step from a project to what its jobs run, writing
+  graph and where each axis is fed; a stage's identity, state, folder
+  writing and its study's jobs, one for each case and one for its
+  geometries, a sweep that keeps the mesh a loop in its solve; one prep step from a project to what its jobs run, writing
   every stage at once, each job ending with its next step; `study flow`,
   `case list`, `case show`, a change's impact and `project save`.
 - [`contracts/jobs.md`](contracts/jobs.md) — machine records and the probe;
   calculation folders, run scripts, runs, the jobs launched from a machine
-  and the monitor — batches and sequences, each job's next step — and how
+  and the monitor — batches and sequences, several jobs as one submission,
+  each job's next step — and how
   femkit uses a scheduler.
 - [`contracts/testing.md`](contracts/testing.md) — test tiers, isolation, what
   earns a test, and the runner: the one way the suite runs, and every run's
@@ -345,7 +353,9 @@ Moving or merging a document is a review, not a file move:
   — femkit names no CMake generator; each project's default applies.
 - [`decisions/0008-one-model-declared-abilities.md`](decisions/0008-one-model-declared-abilities.md)
   — one model, translated per engine through declared abilities, with every
-  limitation shown, decided or customized.
+  limitation shown, decided or customized; amended by 0033: only what an
+  engine cannot take holds a solve back, with T, and decisions are
+  withdrawn.
 - [`decisions/0009-web-front-end.md`](decisions/0009-web-front-end.md)
   — the web front end is a React application with React Flow, built and
   shipped in the package.
@@ -371,7 +381,8 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0016-every-step-runs-from-a-run-folder.md`](decisions/0016-every-step-runs-from-a-run-folder.md)
   — every step runs from a run folder by one machinery, the earlier tool's:
   judged by its check, made once per content, a case's geometry and mesh a sequence,
-  every run watched by a monitor; amended by 0026: a run starts clean.
+  every run watched by a monitor; amended by 0026: a run starts clean; by
+  0033: `project check` observes no group's place.
 - [`decisions/0017-netgen-curves-ngsolve-geometry.md`](decisions/0017-netgen-curves-ngsolve-geometry.md)
   — curved geometry in NGSolve: Netgen meshes it, in a step of its own in
   `ngsolve`; amended by 0027: Netgen meshes for NGSolve at every order, as
@@ -385,12 +396,14 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0019-section-order-block-states-axes-together.md`](decisions/0019-section-order-block-states-axes-together.md)
   — a project's parts read in sections, one plain state per
   block of the diagrams, axes that step together; a step's own mesh and the
-  coupling loop's settings decided with the first coupling.
+  coupling loop's settings decided with the first coupling; amended by 0033:
+  an axis has no class, a group no reason.
 - [`decisions/0020-each-engine-its-own-stages.md`](decisions/0020-each-engine-its-own-stages.md)
   — each engine its own geometry and mesh stages, never shared between
   engines; each engine's meshing job holds its own; amended by 0025: a
   study's geometries and meshes serve every engine that solves it; and by
-  0027: the geometry alone does, each engine's meshes its own again.
+  0027: the geometry alone does, each engine's meshes its own again; by
+  0032: one job per case, and one for the geometries, holding no engine's.
 - [`decisions/0021-definitions.md`](decisions/0021-definitions.md) —
   definitions in place of parameters: each a typed number with its unit, or
   computed by a function in `definitions.py` reading `defs.<name>`, femkit
@@ -400,7 +413,7 @@ Moving or merging a document is a review, not a file move:
   one prep step, `study prep`, from a written study to what its jobs run, as
   the earlier tool's `jobset prep`; one entry for the command line and the
   page; amended by 0027: three jobs, and one prep writing every stage, each
-  taking what it builds on at its launch.
+  taking what it builds on at its launch; and by 0032: one job per case.
 - [`decisions/0023-react-flow-draws-elk-places.md`](decisions/0023-react-flow-draws-elk-places.md)
   — the page's diagrams: React Flow draws, ELK places them from the graph's
   declared order, in a worker; its node editor's slots and copies amended
@@ -421,7 +434,9 @@ Moving or merging a document is a review, not a file move:
   folder writing and translators each named once; amended by 0027: the
   recipe names no mesher, each engine's plan realising the mesh, its
   meshes its own and the geometry shared; no stage before an engine is
-  chosen; and the observe stages ride no solve job.
+  chosen; and the observe stages ride no solve job; by 0032: a spectrum an
+  observable over its case's loop, a case's observe stages riding its job;
+  by 0033: no place handed with a group.
 - [`decisions/0027-the-translation.md`](decisions/0027-the-translation.md)
   — the translation: the person's files and the flowchart the calculation's
   structure, engine-neutral, and its stages, folders and jobs made only when
@@ -437,7 +452,7 @@ Moving or merging a document is a review, not a file move:
   name an input uses held to the mesh's before the engine runs, since both
   engines drop a misspelt one; stages that do not chain, a study's meshing,
   solves and observing three jobs the person launches, each offered by its
-  stages' states; a value varying in space a field's formula in femkit's
+  stages' states — amended by 0032; a value varying in space a field's formula in femkit's
   small grammar or data over the coordinates; the input writer returning the
   form of its input, spelling each value femkit hands it converted into the
   engine's units with its origin, naming groups, which femkit renders and
@@ -449,7 +464,8 @@ Moving or merging a document is a review, not a file move:
   its nodes; accuracy on easy exact benchmarks, not convergence, their
   tolerances set from measurement, and benchmark projects under the
   projects root — amended by 0028: they are the demos; brought to what was measured on Gmsh 4.15.2, Elmer 26.2
-  and NGSolve 6.2.2606, 2026-11-28.
+  and NGSolve 6.2.2606, 2026-11-28; amended by 0033: no solve held back
+  on an approximated or unproven line, no measuring of a mesh, no places.
 - [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
   — environments under conda's management, named `femkit` and
   `femkit-<name>`, their prefix the one conda names so; the recipe decides
@@ -491,6 +507,25 @@ Moving or merging a document is a review, not a file move:
   or downloaded through a one-time address, never written into femkit's home;
   `project upload`, one file into a folder the person picks, a file replaced
   only on their confirmation; widens 0015.
+- [`decisions/0032-one-job-per-case.md`](decisions/0032-one-job-per-case.md)
+  — one job per case, a sweep that keeps the mesh a loop inside its solve:
+  an axis that changes what the geometry or the mesh is handed making
+  cases, every other axis each case's loop, run on its one mesh as the
+  engine's plan says — the earlier tool's run of points — its observables
+  over the loop's dimensions; a job holding one case's stages after its
+  geometry, written again by each prep, the study's geometries made once by
+  a job of their own; a job asking what its stages ask together; several
+  jobs sent as one submission, their only relation; Runs drawing one job,
+  chosen in its header; amends 0027, 0022 and 0025.
+- [`decisions/0033-a-finding-is-a-fact.md`](decisions/0033-a-finding-is-a-fact.md)
+  — femkit sets up the room: it shows the person's parts and how they
+  connect, lets them edit and run them; a finding is a fact about the
+  files — something missing, a name pointing at nothing, a wrong form, no
+  translation, no value — and femkit never judges the geometry, the
+  physics, the material data or the design: the places, the "not checked
+  yet" state, the loss sign, the axis classes and a solve held back on an
+  approximated or unproven line withdrawn; amends 0008, 0016, 0019, 0025
+  and 0027.
 
 ### Plan
 

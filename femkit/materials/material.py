@@ -28,17 +28,13 @@ dataset's own (core.md § 10):
 - `wrong-dimension`: a value outside its property's dimension; a table's unit, a range, a
   temperature or a model's parameter outside the dimensions it may have — for a unit, the units
   of its variable's dimension its choices;
-- `wrong-sign`, at `parameters.<p>`: a model's parameter of another sign than its model declares
-  (material-data.md § 6.2);
 - `not-stated`: a dataset missing a stated field, or a table its `sha256` — the file's digest its
   right value — at that field's key;
 - `bad-table`, at `table`: a table's file not of the shape § 3 states, naming its line (one not
   there, or that cannot be read, is the door's finding);
-- `active`, at `table`: a complex table's row whose loss has the sign of a material that gives
-  energy under its convention, naming the row (material-data.md § 2);
 - `digest-differs`, at `sha256`: a table whose file's SHA-256 is not the one stated — the digest
-  it has now its right value; said once the file reads and holds passive data, so the digest
-  offered is that of a table that reads;
+  it has now its right value; said once the file reads, so the digest offered is that of a table
+  that reads;
 - `no-such-variable`, at `variable.name`: a variable its property's data does not vary with —
   the property's variables its choices;
 - `outside-table`, at `range`: a table's range of `all`, or one beyond its first and last rows,
@@ -71,8 +67,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import (SHA256, DeclaredKey, Measure, Measured, Model, NumberOrName, as_quantity,
                                 as_reference, field_extras, matching, written_keys)
 from femkit.core.units import Dimension, Quantity, UnitError, Units, decimal, number
-from femkit.definitions.dispersion import (CONDITIONS, REAL, SIGNS, Convention, Dispersion, DispersionModel, Parameter,
-                                           Sign, active)
+from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
 from femkit.projects.door import Held, Part
@@ -373,12 +368,10 @@ def _either(words: Sequence[str]) -> str:
     return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} or {words[-1]}"
 
 
-def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion,
-             sign: Sign = "any") -> Quantity | Fault:
+def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion) -> Quantity | Fault:
     """``value``, what the file writes as ``what``, read exactly and held to the dimensions of
-    ``allowed`` — a unit of each its declaration gives it — and to its declared ``sign``
-    (materials.md §§ 2, 3; material-data.md § 6.2): the quantity, or the fault — `bad-quantity`,
-    `wrong-dimension` or `wrong-sign` — at no key of its own, its caller's."""
+    ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2, 3): the quantity, or
+    the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its caller's."""
     try:
         found = quantity(value, units)
     except UnitError as exc:
@@ -395,10 +388,6 @@ def measured(value: Any, what: str, allowed: Sequence[str], units: Units, disper
         else:
             said = f"{kind(found.dimension, units, dispersion)}; it needs {needs}, in {_either(allowed)}"
         return Fault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
-    if not SIGNS[sign](found.value):
-        below = "zero" if found.value == 0 else "below zero"
-        return Fault((), "wrong-sign", f"{what} is {written(value)}, {below}; its model needs it {sign}, so no "
-                                       "term gives energy instead of absorbing it")
     return found
 
 
@@ -416,9 +405,9 @@ def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionMod
 
 def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any], units: Units,
           dispersion: Dispersion, where: str = "") -> tuple[dict[str, Quantity], list[Fault]]:
-    """Each parameter ``declared`` given, in a dimension and of the sign it declares, and none it
-    does not declare: each that reads, and each fault, at the parameter's key; ``where`` says
-    which term, for a list's."""
+    """Each parameter ``declared`` given, in a dimension it declares, and none it does not
+    declare: each that reads, and each fault, at the parameter's key; ``where`` says which term,
+    for a list's."""
     read: dict[str, Quantity] = {}
     faults: list[Fault] = []
     within = f" in {where}" if where else ""
@@ -428,7 +417,7 @@ def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any]
                                 choices=tuple(declared)))
             continue
         spec = declared[key]
-        found = measured(value, f"`{key}`{within}", spec.units, units, dispersion, spec.sign)
+        found = measured(value, f"`{key}`{within}", spec.units, units, dispersion)
         if isinstance(found, Fault):
             faults.append(found._replace(keys=(key,)))
         else:
@@ -442,8 +431,8 @@ def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any]
 def parameters(held: Modelled, model: DispersionModel, units: Units,
                dispersion: Dispersion) -> tuple[dict[str, Any], list[Fault]]:
     """A model's dataset's parameters (materials.md §§ 2, 3), read and held to its model's
-    declaration: each parameter it declares given, in a dimension and of the sign it declares;
-    none it does not declare; each list of terms it sums a list of tables of the terms' own. What
+    declaration: each parameter it declares given, in a dimension it declares; none it does not
+    declare; each list of terms it sums a list of tables of the terms' own. What
     reads — each parameter a `Quantity`, each list of terms a list of tables of them, a list not
     given empty — and each fault, at its key from `parameters`: a term's at its list's key, its
     sentence saying which term, since an entry is keyed by name, never by position
@@ -561,27 +550,11 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
     return None
 
 
-def losses(table: Rows, convention: Convention | None) -> Fault | None:
-    """A complex table's rows whose loss — the imaginary part, kappa for a refractive index under
-    `exp(-iwt)` — has the sign of a material that gives energy under its convention (materials.md
-    § 3, "Passive data"; material-data.md §§ 2, 3): the fault at `table`, naming the first such
-    row's line, and how many more there are."""
-    if convention is None or len(table.names) != 3:
-        return None
-    found = [(line, point[2]) for line, point in zip(table.lines, table.points) if active(point[2], convention)]
-    if not found:
-        return None
-    (line, loss), more = found[0], len(found) - 1
-    return Fault(("table",), "active", f"line {line}: its imaginary part, {decimal(loss)}, has the sign of a material "
-                                       f"that gives energy under {convention}, and a passive one absorbs"
-                                       + (f"; {more} rows more have it too" if more else ""))
-
-
 def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: bytes | None, units: Units,
            dispersion: Dispersion) -> Iterator[Fault]:
     """Every rule a dataset held under ``prop`` keeps (module docstring), each fault at its key from
     the dataset's own, in the order a person fixes them (materials.md § 3): its form's — a value's;
-    a table's variable, its file's shape, its passive rows, its digest and its range; a model's,
+    a table's variable, its file's shape, its digest and its range; a model's,
     its parameters and its convention — then the value of each variable it holds at (`CONDITIONS`),
     then what it does not state.
     ``file`` is a table's file, as the door read it; None where it is not there — the door's
@@ -608,10 +581,7 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
             except TableError as exc:
                 yield Fault(("table",), "bad-table", f"{held.table}, {exc}")
                 table = None
-            passive = losses(table, held.convention) if table is not None else None
-            if passive is not None:
-                yield passive._replace(message=f"{held.table}, {passive.message}")
-            if table is not None and passive is None:
+            if table is not None:
                 digest = persist.digest(file)
                 if held.sha256 is None:
                     yield Fault(("sha256",), "not-stated", f"the table {held.table} has no `sha256`, so no case can use "

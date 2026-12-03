@@ -171,7 +171,6 @@ observable = "crosshair"
 step = "play"
 numerics = "sigma"
 axis = "sliders-horizontal"
-crossing = "merge"
 together = "link"
 
 [kinds.stage]
@@ -334,8 +333,7 @@ says = "observables"
 
 # What a wire carries, with the colour it and the slots it plugs into are drawn in, and what the
 # legend calls it: each part kind and artifact type, and the object types a wire carries. A wire takes
-# the colour of the key its type is, or of the one it is a place of — every place of a group,
-# `group:body` or `group:interface`, takes `group`'s — never of a key it only begins with.
+# the colour of the key its type is — never of a key its type only begins with.
 [wires]
 project = { colour = "wire-project", says = "the project" }
 material = { colour = "wire-material", says = "a material" }
@@ -620,8 +618,6 @@ no-drawing = "This diagram could not be drawn."
 # a page newer than the server it talks to: femkit was updated under a server still running (web.md § 9.1)
 server-older = "This page is newer than its server: femkit was updated while the server ran. Restart it, then reload this page."
 
-# the legend of a diagram's wires: a dashed one
-wire-unchecked = "waits for the built geometry"
 # what each copy of a card says: that it is one of so many on the canvas
 copies = "one of {count}"
 # the words between two values of one line — a kind and its type, a project's studies — between

@@ -276,13 +276,12 @@ def within(kind: StageKind, job: Resources) -> Resources:
 @dataclass(frozen=True)
 class Handing:
     """What building a stage's documents reads beside the stage (workflow.md § 5): the unit table;
-    the vocabulary of places; the artifact types; the programs; the artifact type of the run-status
-    record (`stages.toml`'s `status`); the name of a run's record of what it shared; the study's
-    formulation; the engine's parser, by its path; and the project as opened — the part a stage
-    brings, its files and its text."""
+    the artifact types; the programs; the artifact type of the run-status record (`stages.toml`'s
+    `status`); the name of a run's record of what it shared; the study's formulation; the engine's
+    parser, by its path; and the project as opened — the part a stage brings, its files and its
+    text."""
 
     units: Units
-    places: Mapping[str, Any]
     artifacts: Mapping[str, Any]
     programs: Mapping[str, Any]
     status: str
@@ -323,33 +322,32 @@ def _inputs(s: Any, h: Handing) -> dict:
 
 def _contract(s: Any, h: Handing) -> dict:
     dimension, _, groups = _frame(s)
-    symmetry = s.case.component.frame.symmetry
     mesh = s.part.data.outputs.mesh if s.part is not None else None
-    return documents.make("contract", dimension=dimension, axis=symmetry.axis if symmetry is not None else None,
-                          groups=groups, mesh=mesh.order if mesh is not None else None)
-
-
-def _places(s: Any, h: Handing) -> dict:
-    return documents.make("places", places={
-        name: {"dimension": {str(k): v for k, v in p.dimension.items()}, "bodies": p.bodies, "side": p.side}
-        for name, p in h.places.items()})
+    return documents.make("contract", dimension=dimension, groups=groups,
+                          mesh=mesh.order if mesh is not None else None)
 
 
 def _recipe(s: Any, h: Handing) -> dict:
     dimension, unit, groups = _frame(s)
     recipe = s.case.mesh
     return documents.make("recipe", dimension=dimension, groups=groups, size=_length(recipe.size, unit, h.units),
-                          order=int(Fraction(recipe.order)), tolerance=_number(recipe.tolerance),
-                          growth=_number(recipe.growth), quality=_number(recipe.quality),
+                          order=int(Fraction(recipe.order)), growth=_number(recipe.growth),
                           sizes={g: _length(v, unit, h.units) for g, v in recipe.sizes.items()})
 
 
 def _handed(s: Any, h: Handing) -> dict:
-    """The groups a conversion hands its engine (geometry.md § 8): each promised group every place of
-    which, as far as its dimension tells, is one its converter hands."""
+    """The groups a conversion hands its engine (geometry.md § 8): each promised group of a dimension
+    its converter hands."""
     dimension, _, groups = _frame(s)
-    return documents.make("handed", dimension=dimension,
-                          groups=geometry_steps.handed(s.declaration, h.places, dimension, groups))
+    return documents.make(HANDED, dimension=dimension, groups=geometry_steps.handed(s.declaration, dimension, groups))
+
+
+def mesh_keeps(maker: Any) -> dict[str, int] | None:
+    """The groups the engine's mesh keeps, by the stage ``maker`` that made it: those its conversion
+    hands the engine, by their dimensions — its `handed` document's — or None, every group kept, where
+    a stage that converts nothing made the mesh (models.md § 9.1)."""
+    held = maker.documents.get(HANDED)
+    return None if held is None else held["groups"]
 
 
 def _ranks(s: Any, h: Handing) -> dict:
@@ -401,10 +399,13 @@ def _observe(s: Any, h: Handing) -> dict:
                                       "script_sha256": persist.digest(held[script].data if script in held else b"")})
 
 
+#: The document a conversion is handed: the groups it hands its engine (geometry.md § 8).
+HANDED = "handed"
+
 #: Each document a stage may be handed and its identity holds, by its kind (`documents.SHAPES`):
 #: what builds it. The solve's `parameters` comes from the form its write returns, built by prep.
 BUILDERS: dict[str, Callable[[Any, Handing], dict]] = {
-    "inputs": _inputs, "contract": _contract, "places": _places, "recipe": _recipe, "handed": _handed,
+    "inputs": _inputs, "contract": _contract, "recipe": _recipe, HANDED: _handed,
     "ranks": _ranks, "names": _names, "read": _read, "observe": _observe}
 
 

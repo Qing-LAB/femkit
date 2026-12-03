@@ -44,7 +44,13 @@ each by its hash, read in the newest run, which must be finished, at launch
 an engine's files reaching a standard form through its parser's read
 (decision 22 there), and the environment of a translator the person writes
 `postprocess`, with the project's packages, as `observe.py`'s is (decision
-15 there)
+15 there). Amended by [ADR 0032](0032-one-job-per-case.md) (2026-12-02).
+Decision 6's spectrum was an analysis over a sweep's cases. It is now an
+observable over its case's loop, because a sweep that keeps the mesh runs
+inside one solve. A case's observe stages ride in the case's job, after its
+solve and its read. Decision 8's place handed with each group is withdrawn
+by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02): a group is handed
+with its dimension and its regions
 
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)

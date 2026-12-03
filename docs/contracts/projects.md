@@ -109,12 +109,11 @@ projects root. It holds:
 ├── translators/<t>/                one output translator of the person's own (T)
 │   ├── translator.toml             what it takes, what it gives
 │   └── translate.py                its script
-├── analyses/<analysis>.toml        comparisons, spectra, exports, from studies' results
+├── analyses/<analysis>.toml        comparisons and exports, from studies' results
 ├── data/                           netCDF files of data a field varying in space takes (T)
 ├── custom/                         customization files
 ├── cases/<study>/<case id>/case.json  one resolved case of a study
 ├── computed/<study>/definitions.nc  a study's computed definitions' values, kept
-├── computed/<study>/decisions.json  femkit's record of each decision's ability digest and engine version (T)
 ├── computed/<study>/held_back.json  femkit's record of each stage prep held back, and why (T)
 ├── runs/                           the stages — geometry, and for each engine chosen its plan's mesh, convert and solve, then read, translate, observe — in calculation folders, and their jobs
 ├── results/<analysis>/             what an analysis produces
@@ -141,7 +140,6 @@ projects root. It holds:
 | `custom/` | customization files ([`models.md`](models.md) § 8) | the person | yes |
 | `cases/<study>/<id>/case.json` | one resolved case of its study ([`models.md`](models.md) § 5.3) | `study prep` | yes |
 | `computed/<study>/definitions.nc` | a study's computed definitions' values, an entry per distinct set of constants, with the SHA-256s that keep them in sync; a folder that holds no part, declared in the layout with its `holds` ([`models.md`](models.md) § 3) | `study prep` | yes |
-| `computed/<study>/decisions.json` | for each decision of the study's `[solve.<engine>]` as written, the ability's digest and the engine's version it answered, kept when a prep first used it, so a decision goes stale when either changes and the person is never asked for a digest ([`models.md`](models.md) § 7); not built (plan § 4, T) | `study prep` | yes |
 | `computed/<study>/held_back.json` | each stage `study prep` held back, by its ID, with the finding that holds it — its code, subject, message and steps — so `study flow` and `case list` read why without running an input writer ([`workflow.md`](workflow.md) § 6); not built (plan § 4, T) | `study prep` | yes |
 | `runs/<study>/` | each stage's calculation folder, `<kind>/<id>/` — `geometry/`, `mesh/`, `convert/`, `solve/`, `read/`, `observe/` and, with T, `translate/`, every one but the geometry an engine's, made once a study is prepped for it — with its request, `stage.json`, run script and runs ([`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) § 1); in `launch/`, the launch folders of the batches and sequences that run them, each its request, header, walk, launch record and log ([`jobs.md`](jobs.md) § 1.2; their names, [`workflow.md`](workflow.md) § 7) | the jobs domain's commands, in each folder the door forms ([`framework.md`](framework.md) § 1, rule 2), and a run's script what is inside its `run-NNN/` ([`jobs.md`](jobs.md) §§ 1–5) | yes |
 | `results/<a>/` | an analysis's products | the analysis | yes |
@@ -364,7 +362,7 @@ here and its schema.
 ## 5. Addresses
 
 One grammar names every part and every value in it, in graph nodes,
-findings, match lines and decisions:
+findings and match lines:
 
 ```text
 <kind>:<name>[:<dotted path>]
@@ -394,7 +392,7 @@ form no part kind can take — the layout refuses a part kind named `stage`,
 |---|---|---|
 | a file of a folder part, by its path from the part's folder | `<kind>:<name>@<file>` | `component:bowtie@geometry.py` |
 | a stage ([`workflow.md`](workflow.md) § 4) | `stage:<study>/<stage kind>/<id>`, the last two steps its kind and its ID, 64 hexadecimal digits | `stage:sweeps/gap/mesh/91c0…` |
-| a launch folder ([`jobs.md`](jobs.md) § 1.2) | `launch:<study>/<name>`, its name one step | `launch:potential_distribution/mesh-elmer-potential_distribution-001` |
+| a launch folder ([`jobs.md`](jobs.md) § 1.2) | `launch:<study>/<name>`, its name one step | `launch:potential_distribution/size-0.05m-elmer` |
 | a job launched from this machine ([`jobs.md`](jobs.md) § 5.4) | `job:<id>`, one step | `job:workstation-41822` |
 
 A file's form names a folder part's other files alone — its own file is the
@@ -467,38 +465,42 @@ finding then.
   the module that owns its schema, beside it, in its `REGISTERS`' `checks`,
   `{"<schema key>": check}`, `check(checking, part) -> Iterable[Issue]`, and registered
   at femkit's start ([`api.md`](api.md) § 6); a schema may have checks from
-  several modules — the materials package checks a component's assignment. A
-  check is handed a `Checking` — the project as opened, the definitions its
-  rules read (the unit table, the formulations, the property list, the
-  variables and dispersion models, the step kinds, the kinds of place, the
-  engines `study prep --engine` may name, which a study's `[solve.<engine>]`
-  names, the meshers and the converters, each engine's plan read by its one
-  reader, the stage kinds, the modules the environment a stage kind bringing
-  a part runs in provides, and every package femkit's recipe declares or pins
-  for the environment that takes the projects' packages) and the definitions
-  resolved once
-  ([`models.md`](models.md) § 3) — and makes each finding with
+  several modules — the materials package checks a component's assignment.
+
+  A check is handed a `Checking`. It holds:
+
+  - the project as opened;
+  - the definitions its rules read: the unit table, the formulations, the
+    property list, the variables and dispersion models, the step kinds, the
+    engines `study prep --engine` may name, which a study's
+    `[solve.<engine>]` names, the meshers and the converters, each engine's
+    plan read by its one reader, the stage kinds, the modules the
+    environment a stage kind bringing a part runs in provides, and every
+    package femkit's recipe declares or pins for the environment that takes
+    the projects' packages;
+  - the definitions resolved once ([`models.md`](models.md) § 3).
+
+  A check makes each finding with
   `Checking.issue(part, *keys, code=…, message=…, right=…, choices=…)`, at
-  its part's file and key, `right` and `choices` given as plain values and
-  written as the file writes them; reads each value written as a quantity
-  with `Checking.measure` — the one quantity form, `{value, unit}`, a plain
-  number or a definition's name, read by `Units.measure` ([`core.md`](core.md)
-  § 11), with the project's definitions or, for a material's, naming none
-  (§ 3), in the dimension the check states —
-  `bad-quantity` where it does not read, `wrong-dimension` where it is not in
-  that dimension, and nothing for one using a definition that does not
-  resolve, whose own finding says why; and says what it cannot check yet with
-  `Checking.unchecked`. `run(opened, ctx)` is every finding: the door's, the
-  definitions' and each loaded part's checks' — the errors first, then the
-  warnings, then the notes, so the first finding is the next step
-  ([`models.md`](models.md) § 11.2) — each part by part in the chain's order,
-  the layout's ranks, those on a file that is no part's last; a part that does
-  not load is not checked.
-- **What cannot be checked yet is said so**: a group's kind is known only once
-  the geometry of the component a study pairs it with exists
-  ([`geometry.md`](geometry.md) § 7). It is an `info` finding, code
-  `not-checked-yet`, which a check makes with `Checking.unchecked` and a
-  part's state reads (§ 8).
+  its part's file and key. `right` and `choices` are given as plain values,
+  and they are written as the file writes them.
+
+  A check reads each value written as a quantity with `Checking.measure`.
+  The value is in the one quantity form, `{value, unit}`, a plain number or
+  a definition's name, and `Units.measure` reads it
+  ([`core.md`](core.md) § 11). It is read with the project's definitions,
+  or, for a material's value, naming none (§ 3). It is read in the
+  dimension the check states. Where a value does not read, the finding is
+  `bad-quantity`. Where it is not in that dimension, the finding is
+  `wrong-dimension`. A value using a definition that does not resolve gets
+  no finding here, because that definition's own finding says why.
+
+  `run(opened, ctx)` is every finding: the door's, the definitions' and
+  each loaded part's checks'. The errors come first, then the warnings,
+  then the notes, so the first finding is the next step
+  ([`models.md`](models.md) § 11.2). Within each, the findings go part by
+  part in the chain's order, by the layout's ranks, and those on a file
+  that is no part's come last. A part that does not load is not checked.
 - **A part's text** is the file as it holds it, comments kept; a value's text
   is its TOML. The text of a part that could not be read, or a value in a part
   that is not TOML, is refused: a `UsageError`, code `unloadable`, its subject
@@ -901,9 +903,9 @@ finding then.
     step — has no help of its own: its table's header carries
     it, and a comment above the key is a note, not compared.
   - **A key a template leaves unset** is shown commented out under its help,
-    `# quality = 0.2`, and compared the same way: a comment line that reads
-    as a TOML key or table header is a key, and the comment lines above it
-    that do not are its help.
+    for example `# growth = 0.5`. It is compared the same way. A comment
+    line that reads as a TOML key or table header is a key. The comment
+    lines above it that do not read so are its help.
   - **A comment followed by a blank line** is the file's prose, and is not
     compared.
   - **The manual's chapter, once, at its head**: the prose a file opens
@@ -935,22 +937,23 @@ finding then.
 
 ## 8. States of a part
 
-A part's state is observed, never stored ([`core.md`](core.md) § 7), by the
-rules `femkit/data/states/part.toml` declares, in this order, over the facts
-`femkit/projects/state.py` gathers and names: `loads`, its file loads;
-`errors`, an error on it — a
-warning or a note never stops what it would stop, so it changes no part's
-state, one predicate with what refuses prep ([`models.md`](models.md)
-§ 5.3); `unchecked`, a finding of what cannot be checked yet (the `info`
-finding `not-checked-yet`, § 6). The findings on a part are its own, by
-their subject — a file of it, `<kind>:<name>@<file>`, among them, so a
-finding in `observe.py` is its part's:
+A part's state is observed, never stored ([`core.md`](core.md) § 7). It is
+observed by the rules `femkit/data/states/part.toml` declares, in this
+order, over the facts `femkit/projects/state.py` gathers and names:
+
+- `loads`: its file loads.
+- `errors`: there is an error on it. A warning or a note never stops what
+  an error would stop, so it changes no part's state. This fact is one
+  predicate with what refuses prep ([`models.md`](models.md) § 5.3).
+
+The findings on a part are its own, by their subject. A file of the part,
+`<kind>:<name>@<file>`, is among those subjects, so a finding in
+`observe.py` is its part's:
 
 | state | observed when | its block shows |
 |---|---|---|
 | `unloadable` | its file does not load | *needs attention* |
 | `errors` | it loads and `project check` has an error on it | *needs attention* |
-| `unchecked` | it loads with no error, but what it names cannot be checked yet: a group's kind, before the geometry of a component a study pairs it with exists | *waiting* |
 | `complete` | otherwise | *up to date* |
 
 A project's state is a count over its parts; it is never a machine of its own.
@@ -960,11 +963,10 @@ they wrote; what is made from it is, and the workflow diagram shows it so
 ([`workflow.md`](workflow.md) § 6).
 
 **A part's next steps** are its state table's (`part.toml`), never written
-by a result: a study `complete`, or `unchecked` — waiting only on what a
-built geometry shows — offers `study prep` when prep can make its cases;
-`project check`, `study list`, `case list` and the project's graph fill
-their `next` from those rows, and the door's refusals carry theirs
-(`project list`). While any part has an error, no part's next step is
+by a result. A study that is `complete` offers `study prep` when prep can
+make its cases. `project check`, `study list`, `case list` and the
+project's graph fill their `next` from those rows, and the door's refusals
+carry theirs (`project list`). While any part has an error, no part's next step is
 offered: the first error is the project's next step
 ([`models.md`](models.md) § 11.2). `project new`, and `material import` into
 a project, end with `project check` of it — what writing a project's files

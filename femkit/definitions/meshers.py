@@ -5,8 +5,9 @@ the plan that composes them.
 A mesher fills a mesh block and a converter a convert block: the environment that provides it,
 its program and arguments, its check, the artifacts it reads and writes — each by the name its
 program calls it — and where its mesh's geometry order comes from; a converter states besides the
-places whose groups it hands, and whether it cuts the engine's mesh for the solve's rank count
-(`partitions`). Neither names an engine, and none is a default: an engine's plan names them.
+groups it hands, by how far each one's dimension lies below the frame's (`hands`), and whether it
+cuts the engine's mesh for the solve's rank count (`partitions`). Neither names an engine, and none
+is a default: an engine's plan names them.
 
 An engine's plan (`Plan`) is its routes for the mesh — one from the geometry, one from a mesh the
 component's script writes — each its blocks in order, each a kind with its filler, and its recipe
@@ -26,17 +27,10 @@ from typing import Literal
 from pydantic import Field, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, parsed, placeholders, refuse
-from femkit.definitions.places import FRAMES
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
-
-
-class Tolerance(Model):
-    """How close two points must be for the mesher to merge them."""
-    kind: Literal["absolute", "relative"] = Field(description="in the length unit geometry is handed over in, "
-                                                              "or relative to the model's size")
-    value: str = Field(description="a plain number")
+FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3 (geometry.md § 3)
 
 
 class Block(Model):
@@ -109,8 +103,6 @@ class MesherDefinition(Block):
     """One mesher, the filler of a mesh block (workflow.md § 2.3)."""
 
     dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
-    tolerance: Tolerance | None = Field(default=None, description="its geometric tolerance; absent: not known, "
-                                                                  "and no feature can be checked against it")
     order: Literal["recipe", "contract"] = Field(description="where its mesh's geometry order comes from: the "
                                                              "recipe's `order`, or for a script's own mesh, the "
                                                              "component's")
@@ -120,8 +112,9 @@ class ConverterDefinition(Block):
     """One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the
     engine's own, or reads it as it is, and writes its report."""
 
-    names: list[str] = Field(min_length=1, description="the places whose groups it hands the engine, each by its name",
-                                                       json_schema_extra={"doc": "geometry.md § 7"})
+    hands: list[Literal[0, 1, 2, 3]] = Field(min_length=1, description="the groups it hands the engine, by how far "
+                                             "each one's dimension lies below the frame's: 0 for a body, 1 for a face",
+                                             json_schema_extra={"doc": "geometry.md § 8"})
     conversion: str = Field(description="how the mesh becomes the engine's, in words")
     partitions: bool = Field(default=False, description="whether it cuts the engine's mesh for the solve's rank "
                                                         "count, handed it as its `ranks` document")

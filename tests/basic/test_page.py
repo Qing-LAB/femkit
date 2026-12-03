@@ -64,7 +64,7 @@ def test_the_engine_a_studys_stages_are_for_is_a_context_its_choices_those_the_s
     ('depends = ["project"]', 'depends = ["study"]', "context[1].depends"),                 # depends on itself
     ('definition = "variable"\n', "", "kinds.object"),                                        # an object type without its icon
     ('study = "flask-conical"\n', "", "kinds.part"),                                         # a part kind without its icon
-    ('crossing = "merge"\n', 'crossing = "merge"\nshape = "square"\n', "kinds.object"),   # an icon of no kind
+    ('together = "link"\n', 'together = "link"\nshape = "square"\n', "kinds.object"),     # an icon of no kind
     ('geometry = "box"\n', "", "kinds.stage"),                                               # a stage kind without its icon
     ('geometry = "box"\n', 'geometry = "box"\nview = "play"\n', "kinds.stage"),           # an icon of no stage kind
     ('document = "project.check"', 'document = "study.prep"', "workspaces[0].panels[1].document"),  # a panel that changes

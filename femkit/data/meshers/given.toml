@@ -2,8 +2,8 @@
 # itself — a transfinite block, an extruded layer, any control a mesh recipe does not state — which
 # its contract declares with its geometry order. Its program passes the script's mesh on
 # unchanged and writes its region map from it and the geometry's groups, under the same check as
-# every mesher's; it honours no recipe key but that check's tolerance and quality, as each plan's
-# route for a mesh the script writes says. An engine's plan names it.
+# every mesher's. It honours no recipe key, as each plan's route for a mesh the script writes says.
+# An engine's plan names it.
 description = "the mesh the component's script wrote, passed on unchanged"
 provided_by = "gmsh"
 dimensions = [2, 3]

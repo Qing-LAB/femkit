@@ -1,9 +1,9 @@
 """A property's data at one value of its variable (materials.md § 6; what each step means is
 docs/science/material-data.md): a spectral position stated as the variable a dataset is written
 in, a table interpolated, a dispersion model evaluated, an equivalent form converted to the
-property a formulation reads, complex data stated in the physics' convention and held to the
-passive sign, and the range checked — each a function of a dataset and the variable's value,
-and `taken` all of them in order. Every number is exact: a rational, and a complex number an
+property a formulation reads, complex data stated in the physics' convention, and the range
+checked — each a function of a dataset and the variable's value, and `taken` all of them in
+order. Every number is exact: a rational, and a complex number an
 exact pair of rationals, `Complex`; no binary float enters anywhere. No case calls these until a
 step supplies a variable — the `frequency` kind (plan § 4, M9).
 
@@ -11,9 +11,9 @@ step supplies a variable — the `frequency` kind (plan § 4, M9).
 `material.faults`, and refuses the first a dataset breaks, with the code its finding carries —
 `not-stated` as `Unstated` (core.md § 9), each other as `Refused` — then its own. Each refusal
 has its code and the subject it is about, the dataset's address as its caller names it:
-- each code of `material.faults` (`bad-quantity`, `wrong-dimension`, `wrong-sign`, `bad-table`,
-  `active`, `digest-differs`, `no-such-variable`, `outside-table`, `range-reversed`,
-  `no-such-model`, `parameter-missing`, `no-such-parameter`, `wrong-convention`, `not-stated`);
+- each code of `material.faults` (`bad-quantity`, `wrong-dimension`, `bad-table`,
+  `digest-differs`, `no-such-variable`, `outside-table`, `range-reversed`, `no-such-model`,
+  `parameter-missing`, `no-such-parameter`, `wrong-convention`, `not-stated`);
 - `no-such-property`: a dataset held under a property the list lacks (materials.md § 1);
 - `missing-file`: a table taken without its file;
 - `dataset-varies`: a table, a model, or a value whose range is not `all`, taken where the step
@@ -25,9 +25,7 @@ has its code and the subject it is about, the dataset's address as its caller na
   test holds the list and `FORMULAS` against (materials.md § 2);
 - `no-value`: a value at which a formula divides by zero, as a model does at its pole;
 - `no-conversion`: a dataset held under a property that is no equivalent form of the one read;
-- `not-real`: complex data where real data is read;
-- `active`: a passive material whose loss, in the physics' convention, has the sign of one that
-  gives energy, naming its source's convention (material-data.md § 2).
+- `not-real`: complex data where real data is read.
 """
 
 from __future__ import annotations
@@ -40,7 +38,7 @@ from typing import Any, Callable, Mapping
 
 from femkit.core.errors import Refused, Unstated
 from femkit.core.units import Quantity, UnitError, Units, decimal
-from femkit.definitions.dispersion import REAL, Convention, Dispersion, active
+from femkit.definitions.dispersion import REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
 from femkit.materials.material import (Fault, Modelled, Rows, Span, Table, Value, bounds, faults, measured, model_of,
                                        parameters, rows, spoken)
@@ -236,16 +234,6 @@ def in_convention(value: Complex, source: Convention, target: Convention, *, sub
     return value.conjugate()
 
 
-def passive(value: Complex, convention: Convention, source: Convention, *, subject: str) -> Complex:
-    """``value``, in ``convention``, held to the passive sign — eps'' >= 0 under `exp(-iwt)`, <= 0
-    under `exp(+iwt)` (material-data.md § 2; `dispersion.active`). Refused, `active`, naming its
-    source's convention, for a loss of the sign of a material that gives energy."""
-    if active(value.im, convention):
-        raise Refused(f"its loss, {decimal(value.im)}, has the sign of a material that gives energy under "
-                      f"{convention}; its source writes its data under {source}", code="active", subject=subject)
-    return value
-
-
 # ------------------------------------------------------------------ all of them
 
 def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity | None, convention: Convention, *,
@@ -256,9 +244,9 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
     forms; None where it supplies none (materials.md § 6): held to the material's own rules
     (`material.faults`), whatever `project check` found; taken at that value, converted exactly
     to the dataset's variable, within its range; an equivalent form converted to the property
-    read; stated in the physics' convention — a model's is its declaration's; held to the passive
-    sign. ``file`` is a table's file, as the door read it. Each failure refused, with its code and
-    ``subject`` (module docstring)."""
+    read; stated in the physics' convention — a model's is its declaration's. ``file`` is a
+    table's file, as the door read it. Each failure refused, with its code and ``subject`` (module
+    docstring)."""
     listed = properties.get(held)
     if listed is None:
         raise Refused(f"`{held}` is not a material property femkit has", code="no-such-property",
@@ -298,4 +286,4 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
                           "read", code="no-conversion", subject=subject)
         value = from_form(value)
     source = model.convention if model is not None else dataset.convention
-    return passive(in_convention(value, source, convention, subject=subject), convention, source, subject=subject)
+    return in_convention(value, source, convention, subject=subject)

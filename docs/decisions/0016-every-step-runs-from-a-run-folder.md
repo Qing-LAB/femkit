@@ -22,7 +22,11 @@ Decision 5's "the run keeps the shell it is started in" amended by
 starts clean, as every call into an environment does, its shell's undeclared
 functions no longer exported, never removed. Decision 4's stage written by
 a later prep amended by [ADR 0027](0027-the-translation.md) (decision 5):
-one prep writes every stage
+one prep writes every stage. Its jobs by kind are amended by
+[ADR 0032](0032-one-job-per-case.md) (2026-12-02). There is one job per
+case, and one for the study's geometries. The consequence that `project
+check` observes each group's place is withdrawn by
+[ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02)
 
 **Authority:** the reasons and the alternatives only;
 [`jobs.md`](../contracts/jobs.md) §§ 1–6, [`workflow.md`](../contracts/workflow.md)

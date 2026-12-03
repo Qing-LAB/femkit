@@ -131,10 +131,10 @@ def tasks() -> dict[str, str]:
     return dict(state.machine(kit.ctx()).tasks)
 
 
-SIDE_AXIS = '[axes."project:definitions.side"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "m"\n'
+SIDE_AXIS = '[axes."project:definitions.side"]\nvalues = [1, 2, 3]\nunit = "m"\n'
 
 
-BIAS_AXIS = '[axes."project:definitions.bias"]\nclass = "physical sweep"\nvalues = [1, 2, 3]\nunit = "V"\n'
+BIAS_AXIS = '[axes."project:definitions.bias"]\nvalues = [1, 2, 3]\nunit = "V"\n'
 
 
 def sweep_side(folder: Path, axis: str = SIDE_AXIS) -> None:
@@ -340,7 +340,7 @@ def test_a_stage_whose_folder_is_there_reads_its_folders_state_whatever_case_fir
     sequence = meshing(outcome)
     for g in by_kind(flow())["geometry"]:
         finish(folder_of(g), Path(sequence))
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *TOLERANCE)
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *GROWTH)
     nodes = flow().graph.nodes
     assert {(n.kind, n.state, n.shows) for n in nodes} == {
         ("geometry", "finished", "up to date"), ("mesh", "to_prep", "needs update"),
@@ -477,7 +477,7 @@ def test_an_engine_is_checked_at_each_geometry_order_the_cases_have(laplace, her
     written yet, makes none — or `study list` shows it among the engines that can solve the study
     (workflow.md § 2.2; models.md § 5.1)."""
     kit.rewrite(laplace / "studies" / "potential_distribution.toml", '[axes."mesh:uniform:size"]',
-                '[axes."mesh:uniform:order"]\nclass = "numerical convergence"\nvalues = [1, 2]\n\n'
+                '[axes."mesh:uniform:order"]\nvalues = [1, 2]\n\n'
                 '[axes."mesh:uniform:size"]')
     assert not no_input(kit.run("project.check", project="laplace_square"))
     refused_for_the_engine("ngsolve")
@@ -620,10 +620,10 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     req = tomllib.loads((g / "job.toml").read_text())
     assert req["environment"] == "gmsh" and req["one_process"] is True
     assert req["command"] == ["{python}", "geometry.py", "inputs.json", "geometry.xao"]
-    assert req["check"] == ["{python}", "check_geometry.py", "contract.json", "places.json", "geometry.xao",
-                            "groups.json", "geometry.brep", "checked.json", "outputs.json"]
+    assert req["check"] == ["{python}", "check_geometry.py", "contract.json", "geometry.xao", "groups.json",
+                            "geometry.brep", "checked.json", "outputs.json"]
     assert req["programs"] == ["stages/check_geometry.py"]
-    assert sorted(req["inputs"]) == ["contract.json", "geometry.py", "inputs.json", "places.json"]
+    assert sorted(req["inputs"]) == ["contract.json", "geometry.py", "inputs.json"]
     assert req["outputs"] == ["geometry.xao", "groups.json", "geometry.brep"]
     assert req["resources"] == {"ranks": 1, "threads": 1, "gpus": 0, "wall": "00:05:00", "memory": "1G"}
     handed = [json.loads((g / "inputs.json").read_text()) for g in geometries]
@@ -647,8 +647,8 @@ def test_the_gmsh_environments_check_hands_the_stage_programs_what_the_plans_sta
                                                                                                 tmp_path):
     """Fails if the `gmsh` environment's check hands Gmsh's stage programs anything but what Elmer's
     plan's geometry and mesh stages are handed by femkit's own folder writing — a document of a shape
-    `documents` no longer makes (a contract still holding `brep`), arguments older than a program's (a
-    geometry's check without its places), a module a program runs with left out, or a document of the
+    `documents` no longer makes (a contract still holding `brep`), arguments older than a program's, a
+    module a program runs with left out, or a document of the
     template's other than prep writes — so `env validate gmsh` fails on a sound environment, as it did
     once the stage programs moved and the check stayed (definitions.md § 4.7; workflow.md §§ 2.1, 5).
     Nothing is run: no gmsh is needed to compare what is handed."""
@@ -680,7 +680,7 @@ def test_a_stages_identity_hashes_its_programs_and_the_modules_they_run_with_nev
     made = {made_of(f)["made_from"]["kind"]: sorted(made_of(f)["made_from"]["programs"]) for kind in ("geometry", "mesh")
             for f in (laplace / "runs" / "potential_distribution" / kind).iterdir()}
     modules = ["documents.py", "process.py"]
-    assert made == {"geometry": sorted(["check_geometry.py", "places.py", *modules]),
+    assert made == {"geometry": sorted(["check_geometry.py", *modules]),
                     "mesh": sorted(["check_mesh.py", "mesh.py", *modules])}, made
 
 
@@ -1017,7 +1017,9 @@ def test_a_tables_headings_are_the_persons_words_never_a_fields_key_that_reads_w
     prepped()
     assert headings(kit.run("case.list", project="laplace_square").report) == [
         ["case", "point", "made now"], ["case", "stage", "target", "state", "converged", "read"],
-        ["case", "body", "material", "found now", "property", "dataset", "source", "changed since"]]
+        ["case", "group", "material", "found now", "property", "dataset", "source", "changed since"]]
+    kit.rewrite(laplace / "studies" / "potential_distribution.toml", 'display = ["m", "V", "V/m"]',
+                'display = ["Vx"]')                         # a finding, so the nodes' table counts findings
     nodes, wires = text.drawn(kit.run("project.graph", project="laplace_square").graph)
     assert [c.label for c in nodes.columns][0] == "node" and "findings" in [c.label for c in nodes.columns]
     assert [c.label for c in wires.columns] == ["from", "to", "to port", "written at"]
@@ -1187,7 +1189,7 @@ def test_where_prep_does_a_task_is_its_guard_in_the_stage_table(laplace, here, d
     the stage's facts, says where it is done … and code decides nothing the table does not say";
     core.md § 7)."""
     prepped()
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *TOLERANCE)
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *GROWTH)
 
     def meshes() -> set[str]:
         """What prep's plan says it does to each mesh, in the stage table's sentences."""
@@ -1203,7 +1205,7 @@ def test_where_prep_does_a_task_is_its_guard_in_the_stage_table(laplace, here, d
 
 # ------------------------------------------------------------------ prep run again (workflow.md §§ 5–7)
 
-TOLERANCE = ("tolerance = 1e-9", "tolerance = 1e-8")
+GROWTH = ("# growth = 0.5", "growth = 0.5")
 
 
 def running(folder: Path) -> Path:
@@ -1243,7 +1245,7 @@ def test_a_waiting_stage_is_placed_in_its_kinds_job_which_is_offered_no_launch_b
         for g in by_kind(flow())["geometry"]:
             kit.apply("job.prepare", dir=str(folder_of(g)))                # taken out of its job, and run apart
             running(folder_of(g))
-    kit.rewrite(laplace / "mesh" / "uniform.toml", *TOLERANCE)
+    kit.rewrite(laplace / "mesh" / "uniform.toml", *GROWTH)
     again = prepped()
     assert again.ok() and meshing(again) == str(launch / "mesh-elmer-potential_distribution-002")
     meshes = [r for r in again.stages if r.stage.split("/")[-2] == "mesh"]
@@ -1817,7 +1819,7 @@ def test_readers_of_a_studys_stages_write_no_input_and_prep_writes_each_once(lap
     prepped()
     written.clear()
     flow()
-    typed = changed(laplace, "mesh/uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")
+    typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
     assert lines(saving(laplace, "mesh:uniform", "mesh/uniform.toml", typed)[1], "made-anew")
     assert written == []
 
@@ -1833,7 +1835,7 @@ def test_a_saves_impact_raises_a_defect_in_forming_a_studys_stages(laplace, here
         raise KeyError("a defect of femkit's")
 
     monkeypatch.setattr(graph, "derive", broken)
-    typed = changed(laplace, "mesh/uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")
+    typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
     with pytest.raises(KeyError):
         saving(laplace, "mesh:uniform", "mesh/uniform.toml", typed)
 
@@ -2354,7 +2356,7 @@ def test_a_saves_plan_shows_each_stage_made_anew_in_place_of_the_one_it_replaces
     used")."""
     prepped()
     after = {n.address for n in flow().graph.nodes if n.kind != "geometry"}      # each mesh and what follows it
-    typed = changed(laplace, "mesh/uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")
+    typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
     anew = lines(saving(laplace, "mesh:uniform", "mesh/uniform.toml", typed)[1], "made-anew")
     assert {i.subject for i in anew} == after and len(anew) == len(after)
     assert all(i.next[0].call.request == {"project": "laplace_square", "study": "potential_distribution", "target": "local",
@@ -2383,11 +2385,9 @@ def test_a_saves_plan_shows_a_built_geometry_that_holds_not_a_group_the_contract
     outcome = prepped()
     (geometry,) = by_kind(flow())["geometry"]
     run = finish(folder_of(geometry), Path(meshing(outcome)))
-    held = {g: {"dimension": d, "place": p, "pieces": [{"dimension": d, "tag": 1, "measure": 1}]}
-            for g, d, p in (("domain", 2, "body"), ("left", 1, "outer_boundary"), ("right", 1, "outer_boundary"),
-                            ("sides", 1, "outer_boundary"))}
-    persist.write_json(run / "groups.json", {"schema": 2, "dimension": 2, "groups": held, "unpromised": [],
-                                             "bodies": [1], "faces": []})
+    held = {g: {"dimension": d, "pieces": [{"dimension": d, "tag": 1}]}
+            for g, d in (("domain", 2), ("left", 1), ("right", 1), ("sides", 1))}
+    persist.write_json(run / "groups.json", {"schema": 3, "dimension": 2, "groups": held, "unpromised": []})
     contract = "components/square/component.toml"
     typed = changed(laplace, contract, "sides = 1\n", "sides = 1\n# a corner\ncorner = 0\n")
     (said,) = lines(saving(laplace, "component:square", contract, typed)[1], "promise-not-held")
@@ -2407,7 +2407,7 @@ def test_a_saves_plan_shows_a_job_still_going_that_runs_a_stage_the_change_repla
                                       job=runs.Job.of(dirs.host(), own), folder=meshing(outcome),
                                       runs=[str(folder_of(mesh) / files().run_name(1))],
                                       time="2026-01-01T00:00:00+00:00"))
-    typed = changed(laplace, "mesh/uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")
+    typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
     (going,) = lines(saving(laplace, "mesh:uniform", "mesh/uniform.toml", typed)[1], "job-going")
     assert (going.severity, going.subject) == ("warning", f"job:{dirs.host()}-{own.pid}")
     assert going.next[0].call.operation == "job.cancel"
@@ -2536,7 +2536,7 @@ def test_a_property_its_engine_has_no_row_for_is_refused_at_prep_by_name(laplace
     """Fails if `study prep` writes a solve whose material property its engine's translation table
     has no row for — passing it under another name or skipping it — rather than refusing the case,
     `Refused` · `unsupported`, naming the body's property (materials.md § 8: "A property with no row
-    is one the engine cannot take: its writer refuses it by name, and prep refuses the case")."""
+    is one the engine cannot take: its writer refuses it by name, `unsupported`"; models.md § 7)."""
     kit.rewrite(definitions / "environments" / "elmer.toml",
                 'relative_permittivity = { keyword = "Relative Permittivity", sign = 1, unit = "1" }\n', "")
     with kit.refused(Refused, "unsupported", "material:domain:relative_permittivity"):
@@ -2586,3 +2586,21 @@ def test_a_physics_source_the_engines_input_cannot_hold_refuses_the_case_naming_
     with kit.refused(Refused, "unsupported", "source:charge:value"):
         prepped()
     assert not (laplace / "runs").exists()
+
+
+def test_a_condition_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_naming_it(laplace, here):
+    """Fails if `study prep` with Elmer writes a solve whose condition stands on a point — a group its
+    conversion hands Elmer none of, ElmerGrid keeping the names of bodies and faces alone — or stops
+    otherwise than `Refused` · `unsupported` naming that group, when `project check` finds
+    nothing in it; or if that refusal stops `study flow` showing the study (models.md § 9.1: "anything
+    on a group its mesh does not keep, its writer refuses by name"; § 7: a line the engine cannot
+    take refuses `study prep`)."""
+    kit.rewrite(laplace / "components" / "square" / "component.toml", "sides = 1\n", "sides = 1\ncorner = 0\n")
+    kit.rewrite(laplace / "physics" / "electrostatics.toml", "[conditions.sides]\n",
+                '[conditions.corner]\nkind = "potential"\nvalue = {value = 0, unit = "V"}\n\n[conditions.sides]\n')
+    assert kit.run("project.check", project="laplace_square").issues == []
+    with kit.refused(Refused, "unsupported", "group:corner") as caught:
+        prepped()
+    assert "`condition:corner:value`" in str(caught.value)         # every line in the one refusal
+    assert not (laplace / "runs").exists()
+    assert flow().graph.nodes

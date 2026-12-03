@@ -58,11 +58,11 @@ programs = { parser = "parser.path" }
 environment = "parser.read"
 
 # The component's script builds the geometry (geometry.md § 2), and its contract's check judges it
-# (§ 3), writing each group's place by the one place rule. It reads no stage's output.
+# (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads no stage's output.
 [kinds.geometry]
 description = "the component's script builds the geometry, then femkit checks it against component.toml"
 environment = "gmsh"
-documents = { inputs = "inputs.json", contract = "contract.json", places = "places.json" }
+documents = { inputs = "inputs.json", contract = "contract.json" }
 brings = "component"
 per = ["case"]
 job = "meshing"
@@ -71,8 +71,8 @@ inputs = {}
 outputs = { output = "geometry/xao", groups = "geometry/groups", brep = "geometry/brep" }
 asked = { mesh = "mesh/msh-2.2" }
 program = ["{python}", "geometry.py", "{inputs}", "{output}", "{mesh?}"]
-check = ["{python}", "stages/check_geometry.py", "{contract}", "{places}", "{output}", "{groups}", "{brep}",
-         "{checked}", "{outputs}", "{mesh?}"]
+check = ["{python}", "stages/check_geometry.py", "{contract}", "{output}", "{groups}", "{brep}", "{checked}",
+         "{outputs}", "{mesh?}"]
 one_process = true
 
 # A mesher meshes the geometry (workflow.md § 2.3), where the engine's plan composes it: its
@@ -96,7 +96,7 @@ one_process = true
 [kinds.convert]
 description = "a converter turns the mesh into the engine's format and reports each group's regions"
 filled_by = "converter"
-documents = { recipe = "recipe.json", handed = "handed.json", ranks = "ranks.json" }
+documents = { handed = "handed.json", ranks = "ranks.json" }
 per = ["case", "engine"]
 job = "meshing"
 batch = "conversions"

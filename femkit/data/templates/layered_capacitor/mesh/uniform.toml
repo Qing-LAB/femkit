@@ -15,14 +15,8 @@ size = {value = 0.25, unit = "m"}
 # the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
 order = 1
 
-# how far a group's measure in the mesh may differ from the geometry's, relative: 0 or above
-tolerance = 1e-9
-
 # how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes`
 # growth = 0.5
-
-# the least element quality, as signed inverse condition number, at most 1; unset, only inverted elements are refused
-# quality = 0.3
 
 # a finer size on and near named groups, keyed by the group: each a length above 0
 # [sizes]

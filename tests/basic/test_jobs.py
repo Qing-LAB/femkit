@@ -387,7 +387,7 @@ def test_prepare_copies_the_programs_and_the_monitor_and_a_launch_refuses_one_ch
     calc = calculation(tmp_path / "calc", "echo ran\n", programs=["stages/check_geometry.py"])
     prepared(calc)
     p = folders.prepared(ctx(), calc).value
-    for name in ("check_geometry.py", files().name("monitor"), "documents.py", "places.py", "process.py",
+    for name in ("check_geometry.py", files().name("monitor"), "documents.py", "process.py",
                  files().name("script"), files().name("machine")):
         assert p.files[name] == persist.sha256(calc / name), name
     with refused(UsageError, "no-such-program", "absent.py"):

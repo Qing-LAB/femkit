@@ -676,8 +676,7 @@ into, on the side facing the cards its wires come from, and a finding counted
 on the slot it belongs to. A study's card names no engine — the engine is
 chosen in Runs, beside the study; an observables part stands after the studies it
 reads, a wire running from each study into its `studies` slot. The wires
-are coloured by what they carry, and a dashed one waits for the built
-geometry. Drag any card anywhere: where it stands is the page's alone, kept
+are coloured by what they carry. Drag any card anywhere: where it stands is the page's alone, kept
 while the page is open and never saved, and Reset layout puts every card
 back. A card's copy button, or its menu, puts a copy of it elsewhere — the
 same file, so selecting either lights both — and the wires are shared out

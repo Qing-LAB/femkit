@@ -17,7 +17,11 @@ resolves to. Amended again by [ADR 0027](0027-the-translation.md)
 (decision 1): the geometry alone serves every engine; each engine's meshes
 are its own again, realised by its plan, and no hand-over stage stands
 between a mesh and a solve — what a hand-over did is a conversion block a
-plan may compose
+plan may compose. Its meshing jobs are amended by
+[ADR 0032](0032-one-job-per-case.md) (2026-12-02). A study's stages ride
+in one job per case in each engine, and in one job for its geometries.
+The geometry job holds nothing of an engine, so no engine's job reads
+another engine's job
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) §§ 3–5 own the rule

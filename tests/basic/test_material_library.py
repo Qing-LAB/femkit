@@ -348,7 +348,7 @@ def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it
     written = [s for s in plan.steps if s.id.startswith("cases:")]
     assert sorted(s.describe.split(" — in place of ")[1][:12] for s in written) == sorted(i[:12] for i in first)
     second = op.apply(plan, c).added
-    kit.rewrite(laplace / "mesh" / "uniform.toml", "tolerance = 1e-9", "tolerance = 1e-8")    # not the data
+    kit.rewrite(laplace / "mesh" / "uniform.toml", "# growth = 0.5", "growth = 0.5")    # not the data
     cases, shown = listed()
     assert {i: changed for i, (_, [(*_, changed)]) in cases.items()} == {
         **{i: [("value", "1", "1.0006")] for i in first}, **{i: [] for i in second}}

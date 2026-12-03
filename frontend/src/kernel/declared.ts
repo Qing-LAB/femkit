@@ -52,20 +52,14 @@ export function sentence(templates: string[],
 }
 
 /** What a wire of ``type`` carries, as the declaration colours it (`wires`; web.md § 8.1): the declared
- *  key the type is, or the one it is a place of — every place of a group, `group:<place>`, its `group`
- *  — never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the plain wire's. */
+ *  key the type is — never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the plain
+ *  wire's. */
 export function carried(page: Page, type: string): string | undefined {
-  const kind = kindOfType(type);
-  return type in page.wires ? type : kind in page.wires ? kind : undefined;
+  return type in page.wires ? type : undefined;
 }
 
-/** The kind a type is of, before its place — a group's, `group:<place>` — or the type itself. */
-export function kindOfType(type: string): string {
-  return type.split(PLACE, 1)[0];
-}
-
-const PLACE = ":";          // what stands between a kind and its place, `group:<place>`, as an address's form
-                            // and its path: the address grammar's (projects.md § 5; core.md § 2)
+const FORM_END = ":";       // what ends an address's form, its first word: the address grammar's
+                            // (projects.md § 5; core.md § 2)
 
 /** A node's icon: its kind's, under its family — the one home of a node's icon (web.md § 8.1). */
 export function iconOf(page: Page, node: GraphNode): string | undefined {
@@ -94,6 +88,6 @@ export function kindOf(page: Page, node: GraphNode): string {
 /** The family of the node ``address`` names (web.md § 8.1, `families`): the one the declaration is served
  *  with for its form's first word, the address grammar's (`addressed`); none for a form no family draws. */
 export function familyOf(page: Page, address: string): string | undefined {
-  const [word] = address.split(PLACE, 1);
+  const [word] = address.split(FORM_END, 1);
   return page.addressed[word];
 }

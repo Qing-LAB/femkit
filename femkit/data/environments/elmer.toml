@@ -43,10 +43,8 @@ blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elme
 [plan.mesh.geometry.recipe]
 size = { status = "exact", setting = "Gmsh's largest element size, Mesh.MeshSizeMax, no size taken from points, curvature or the boundary" }
 order = { status = "exact", setting = "Gmsh's element order, a second-order mesh bent onto the geometry's true surfaces, which ElmerGrid keeps" }
-tolerance = { status = "exact", setting = "the mesh's check and the conversion's check, each group's measure held to the geometry's" }
 sizes = { status = "exact", setting = "a size field starting at each group: its distance from a point, an edge or a face, or a constant size inside a body" }
 growth = { status = "exact", setting = "each size field growing at this rate until it reaches the size, the smallest applying where they meet" }
-quality = { status = "exact", setting = "the mesh's check, against each element's signed inverse condition number" }
 
 [plan.mesh.given]
 blocks = [{ kind = "mesh", filler = "given" }, { kind = "convert", filler = "elmergrid" }]
@@ -54,10 +52,8 @@ blocks = [{ kind = "mesh", filler = "given" }, { kind = "convert", filler = "elm
 [plan.mesh.given.recipe]
 size = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
 order = { status = "unsupported", setting = "the script's own mesh, at the order its contract declares" }
-tolerance = { status = "exact", setting = "the mesh's check and the conversion's check, each group's measure held to the geometry's" }
 sizes = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
 growth = { status = "unsupported", setting = "the script's own mesh: no size is applied" }
-quality = { status = "exact", setting = "the mesh's check, against each element's signed inverse condition number" }
 
 [plan.solve]
 kind = "solve"
@@ -87,7 +83,7 @@ writes = { electrostatics = ["solve/elmer-vtu"] }   # beside the run-status reco
 # holds n . D = -s, n outward (2026-11-29) — so surface_charge, n . D = -sigma, takes sigma as femkit
 # states it, and normal_flux, n . D = q, takes -q; a section naming an interface alone leaves phi and
 # n . D continuous across it (2026-11-29, two materials in series). A kind with no row — every
-# source, not measured — Elmer cannot take: refused at prep by name.
+# source, not measured — femkit has no translation of for Elmer: refused at prep by name.
 [inputs.conditions]
 potential = { value = { keyword = "Potential", sign = 1, unit = "V" } }
 insulating = {}
