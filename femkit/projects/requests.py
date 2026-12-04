@@ -13,6 +13,7 @@ from femkit.core.view import Verb
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
 NAMES_SECTION = "2-start-a-project.md#names"
+PROJECT_SECTION = "1-install.md#every-day"     # where the manual explains naming a project, or the one you are in
 TEMPLATES_SECTION = "2-start-a-project.md#the-templates"
 DEMOS_SECTION = "2-start-a-project.md#femkits-demos"
 TRASH_SECTION = "2-start-a-project.md#rename-remove-restore"
@@ -34,7 +35,7 @@ class ProjectRequest(Model):
 
     project: str | None = Field(default=None, description="the project, by its path under the projects root; "
                                                           "default: the project you are in",
-                                json_schema_extra={"context": "project"})
+                                json_schema_extra={"context": "project", "manual": PROJECT_SECTION})
 
 
 class NewRequest(Model):
@@ -69,7 +70,7 @@ class RestoreRequest(Model):
     trashed: str = Field(description="the trash entry, as `project list --trash` shows it",
                          json_schema_extra={"manual": TRASH_SECTION})
     name: str | None = Field(default=None, description="the name it comes back under; default: the name it had",
-                             json_schema_extra={"cli": "--as"})
+                             json_schema_extra={"cli": "--as", "manual": TRASH_SECTION})
 
 
 class ArchiveRequest(ProjectRequest):

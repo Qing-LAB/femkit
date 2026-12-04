@@ -32,6 +32,7 @@ from femkit.core.errors import ConsentDeclined, PlanStale, Refusal, Refused, Usa
 from femkit.core.operations import Ask, Context, FileOutcome, Operation, Plan, PlanAnswer, Result, Step
 from femkit.core.schema import described, pointer
 from femkit.core.text import said
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.groups import Group
 from femkit.registry import offered, operations
@@ -152,6 +153,11 @@ def _request(op: Operation, values: dict, ctx: Context) -> Any:
 
 # ------------------------------------------------------------------- output
 
+def _tag(operation: str) -> str:
+    """An operation's tag as the command line writes it, `group verb` (api.md § 4.4)."""
+    return " ".join(commandline.verb_words(operation))
+
+
 def _tagged(tag: str, text: str) -> str:
     """The text with its first line tagged `[group verb]` (api.md § 4.4)."""
     first, _, rest = text.partition("\n")
@@ -250,7 +256,7 @@ class TerminalObserver:
         self._unwatch()  # the live line belongs to the innermost running step
         self.runs.append({"total": len(plan.steps)})
         if plan.steps:  # `[group verb]`, as a refusal reads; the log folder names what it acts on
-            self._say(f"[{plan.operation.replace('.', ' ')}] "
+            self._say(f"[{_tag(plan.operation)}] "
                       + said(declared().words.logs, steps=text.count(len(plan.steps), "step"), folder=text.path(where)))
 
     def step_start(self, step: Step, index: int, total: int) -> None:
@@ -306,7 +312,7 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> Any:
     is checked as it is given: one holding characters that are not text — an arrow or erase key
     the terminal passed through — or one the request refuses is said, visibly, and asked again."""
     is_list = commandline.spelling(ask.key, op.request.model_fields[ask.key]).many
-    words = declared().words
+    words, warning = declared().words, declared().marks.warning      # its mark, a finding's (api.md § 4.4)
     click.echo("", err=True)
     for line in ask.context:
         click.echo(f"  {line}", err=True)
@@ -316,13 +322,14 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> Any:
         if given is None:
             return None
         if bad := [v for v in (given if is_list else [given]) if not v.isprintable()]:
-            click.echo(f"  ! {said(words.not_text, answer=repr(bad[0]))}; {words.again}", err=True)
+            typed = quoted(bad[0].encode("unicode_escape").decode())     # the keys as their escapes
+            click.echo(f"  {warning} {said(words.not_text, answer=typed)}; {words.again}", err=True)
             continue
         try:
             _request(op, {**req.model_dump(), ask.key: given}, ctx)
             return given
         except UsageError as exc:
-            click.echo(f"  ! {exc}; {words.again}", err=True)
+            click.echo(f"  {warning} {exc}; {words.again}", err=True)
 
 
 def _asked(op: Operation, req: Any, plan: Plan, ctx: Context) -> tuple[Any, Plan]:
@@ -355,7 +362,7 @@ def _consent(plan: Plan, yes: bool, tag: str, again: str) -> None:
 
 
 def _execute(op: Operation, values: dict, handed: Context | None) -> int:
-    tag = op.name.replace(".", " ")
+    tag = _tag(op.name)
     as_json = values.pop("json_output", False)
     dry_run = values.pop("dry_run", False)
     yes = values.pop("yes", False)

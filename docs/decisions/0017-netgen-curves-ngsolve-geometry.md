@@ -18,7 +18,11 @@ its own: a route of NGSolve's plan, declared in its environment's
 definition ([`geometry.md`](../contracts/geometry.md) § 8;
 [`definitions.md`](../contracts/definitions.md) § 4.8), written with plan
 § 4, T, slice 2; each engine meshes its own way, so whether Elmer can take
-Netgen's mesh is no longer asked
+Netgen's mesh is no longer asked. Amended again by
+[ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
+the person's, decisions 10 and 11): Netgen meshes in a block of its own in
+NGSolve's plan, run in `ngsolve`, never inside the solve, and is built with
+plan § 4, checklist item 14g at order 1
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) § 8 owns the rules

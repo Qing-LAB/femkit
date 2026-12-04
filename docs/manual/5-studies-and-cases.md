@@ -84,7 +84,7 @@ potential_distribution: 3 cases to write, 0 kept
   57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02  mesh:uniform:size = 0.1 m    to write
   698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2  mesh:uniform:size = 0.05 m   to write
   0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6  mesh:uniform:size = 0.025 m  to write
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -110,7 +110,7 @@ $ femkit study prep potential_distribution --project square --engine elmer --yes
   57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02  mesh:uniform:size = 0.1 m    now
   698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2  mesh:uniform:size = 0.05 m   now
   0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ ls ~/femkit-projects/square/cases/potential_distribution
@@ -147,7 +147,7 @@ $ femkit study prep potential_distribution --project square --engine elmer --yes
   57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02  mesh:uniform:size = 0.1 m    before
   698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2  mesh:uniform:size = 0.05 m   before
   0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6  mesh:uniform:size = 0.025 m  before
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -226,7 +226,7 @@ $ femkit study prep potential_distribution --project square --engine elmer --yes
   778b5cbe2d59e14858aeb4a6ec019344e9bcf429a4e47c59b13b9fcbf81723e4  mesh:uniform:size = 0.1 m    now
   cfd3f86796bbad4814f278fa63a0c9ec97e8ee796bf5032fdd61463dc8369ed5  mesh:uniform:size = 0.05 m   now
   3dec02143bc653254fcf575d444d39fb71c1d41a329392b4df163b8ee52b6fb6  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project square
@@ -325,7 +325,7 @@ potential_distribution: 6 cases to write, 0 kept
   a0628572e3672c8a81a752c1a68e6e526f4e7169da2d1cdd06e6f411f38ed5cc  project:definitions.interface = 0.5 m, mesh:uniform:size = 0.125 m   to write
   dc05dd0a87330c6f9d8460a224e8641c221fdd95806a53a418072f74b412b049  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.25 m   to write
   d666bfb4112a10eb518be91f346e87b30cb6f646acc3867aeaacdb4422d6fd13  project:definitions.interface = 0.75 m, mesh:uniform:size = 0.125 m  to write
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -377,7 +377,8 @@ next -- instead:
 
 Checking one solver against the other — the same case solved by each, the
 two answers compared — is how you catch a mistake in either. It waits for
-NGSolve's plan ([plan](../plans/plan.md) § 4, T, slice 2).
+NGSolve's plan ([plan](../plans/plan.md) § 4, checklist item 14g) and the
+command that compares them (slice 2).
 
 ## What happens next
 

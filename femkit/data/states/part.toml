@@ -1,7 +1,8 @@
 # The states of a part of a project (projects.md § 8), observed from the facts
 # femkit/projects/state.py gathers and names: `loads`, its file loads; `errors`, an error on it —
-# a warning or a note changes no state, one predicate with what refuses prep. The first rule that
-# holds gives the state.
+# a warning or a note changes no state, one predicate with what refuses prep; `uses_errors`, for a
+# study, an error on a part it uses — the same predicate, on that part. The first rule that holds
+# gives the state.
 
 # The heading the next steps the parts' states allow stand under: each a study's prep.
 heading = "prep a study"
@@ -9,6 +10,7 @@ heading = "prep a study"
 [states]
 unloadable = "its file does not load"
 errors = "`project check` finds an error in it"
+uses_errors = "it is a study, and a part it uses does not load or has an error"
 complete = "checked, with no error"
 
 [[rules]]
@@ -20,23 +22,33 @@ state = "errors"
 when = "errors"
 
 [[rules]]
+state = "uses_errors"
+when = "uses_errors"
+
+[[rules]]
 state = "complete"
 when = "otherwise"
 
-# Each state's word, the one a part's block shows (web.md § 7.6): a part to fix needs attention.
+# Each state's word, the one a part's block shows (web.md § 7.6): a part to fix needs attention, and
+# so does a study that uses one; the error stays on the part that has it.
 [shows]
 unloadable = "needs attention"
 errors = "needs attention"
+uses_errors = "needs attention"
 complete = "up to date"
 
 # What each state allows (projects.md § 8): a study with no error whose cases `study prep` can
 # make, its prep — the part's `{study}`, which only such a study gives; a key the subject leaves
 # unset is left out, and an action whose operation then lacks a value it requires is no step for it
 # (core.md § 7) — asking the engine that solves it, one of those that can solve the study, which
-# prep requires (workflow.md § 7). The person changes a part in their own editor (projects.md § 7).
+# prep requires (workflow.md § 7). A study that uses a part with an error offers no prep until that
+# part is fixed. A state that stands on findings has no `[refuses]` row: prep is refused
+# `has-findings` by its check, carrying them (core.md § 7). The person changes a part in their own
+# editor (projects.md § 7).
 [actions]
 unloadable = {}
 errors = {}
+uses_errors = {}
 
 [actions.complete]
 prep = { describe = "make its cases, stages and jobs", operation = "study.prep", request = { project = "{project}", study = "{study}" }, fills = ["engine"] }

@@ -223,7 +223,7 @@ def test_a_request_is_refused_at_its_key_where_it_breaks_its_rule(tmp_path, chan
 # ------------------------------------------------------------------ prepare (jobs.md § 3)
 
 def test_the_first_prepare_takes_the_record_copy_and_a_later_one_keeps_it(here, tmp_path):
-    """Fails if a later prepare reads the record in `<config>/machines/` rather than the copy the
+    """Fails if a later prepare reads this machine's record, `<config>/machine.toml`, rather than the copy the
     first one took, or writes the copy again: what a calculation was prepared for never changes
     under it (jobs.md § 3, step 2)."""
     calc = calculation(tmp_path / "calc", "echo ran\n")
@@ -397,10 +397,29 @@ def test_prepare_copies_the_programs_and_the_monitor_and_a_launch_refuses_one_ch
         launched(calc)
 
 
+def test_a_run_takes_a_copy_of_each_file_prepared_json_records_and_of_that_record(here, tmp_path):
+    """Fails if a run lacks a copy of a file of femkit's code that the folder's `prepared.json`
+    records — the program, a module it imports, the monitor — or of `prepared.json` itself, which
+    says which version of each file the run ran; or `job status` lists a copy among the files the
+    run left (jobs.md § 1.1; § 3)."""
+    calc = calculation(tmp_path / "calc", "echo made > out.txt\n", outputs=["out.txt"],
+                       programs=["stages/check_geometry.py"])
+    prepared(calc)
+    held = folders.prepared(ctx(), calc).value
+    assert set(held.copied) == {"check_geometry.py", "documents.py", "process.py", files().name("monitor")}
+    out = launched(calc, foreground=True)
+    made = Path(out.runs[0].run)
+    assert out.ok()
+    for name in [*held.copied, files().name("prepared")]:
+        assert (made / name).read_bytes() == (calc / name).read_bytes(), name
+    (row,) = run("job.status", dir=str(calc)).runs
+    assert "out.txt" in row.files and not {*held.copied, files().name("prepared")} & set(row.files)
+
+
 def test_a_batch_is_prepared_whole_within_its_jobs_resources(here, tmp_path):
     """Fails if a batch's member is prepared apart from its launch folder, or one whose queue, wall
-    or memory is not the job's — or whose counts do not fit inside it — is prepared at all
-    (jobs.md §§ 1.2, 3)."""
+    or memory is not the job's — or whose counts do not fit inside it — is prepared at all; or the
+    launch folder takes a copy of femkit's code, which it does not run (jobs.md §§ 1.2, 3)."""
     a = calculation(tmp_path / "runs" / "a", "echo a\n")
     calculation(tmp_path / "runs" / "b", "echo b\n", resources={"ranks": 1, "threads": 4, "gpus": 0})
     batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a", "../../b"])
@@ -413,6 +432,10 @@ def test_a_batch_is_prepared_whole_within_its_jobs_resources(here, tmp_path):
     assert [Path(w["path"]) for w in out.plan.holds["folders"]] == [a, tmp_path / "runs" / "b", fits]
     assert folders.prepared(ctx(), a).value.launch == "../launch/batch-002"
     assert not (fits / files().name("script")).exists()
+    from femkit.jobs import prepare
+    held = folders.prepared(ctx(), fits).value
+    assert not held.copied and set(held.files) == {files().name("machine")}
+    assert not {f.name for f in fits.iterdir()} & set(prepare.sources(ctx(), ()))
 
 
 #: The job's resources a member runs within: every field a job and its members share stated (jobs.md § 2).
@@ -912,7 +935,7 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
     watched = subprocess.Popen(["sleep", "1.5"])
     (tmp_path / "run.log").write_text("")
     from femkit.jobs import prepare
-    monitor = prepare.beside(ctx())[files().name("monitor")]
+    monitor = prepare.sources(ctx(), ())[files().name("monitor")]
     shutil.copy(monitor, tmp_path / "monitor.py")
     child = subprocess.Popen([sys.executable, "monitor.py", "--watch-pid", str(watched.pid), "--cores", "1",
                               "--interval", "0.2", "--log", "run.log", "--writes", "monitor.log", "--util", "util.csv",
@@ -927,6 +950,42 @@ def test_the_monitor_says_what_the_log_gained_and_closes_when_the_watched_proces
     assert "the last: SCF iteration 3" in held
     assert f"[MONITOR] job ended (watched pid {watched.pid} gone)" in held
     assert "no ended.json; no checked.json" in held
+
+
+def test_a_stop_before_the_monitor_s_start_is_written_is_held_back_until_it_is(tmp_path):
+    """Fails if a stop that reaches the monitor while it writes its start — after its log is opened,
+    which is when the run script's exit trap sends it — leaves a log without `[MACHINE]` and
+    `[MONITOR] start` before its closing lines (jobs.md § 4.3). The stop is sent from inside the
+    monitor, at the moment it writes `[MACHINE]`, so the test does not depend on timing."""
+    from femkit.jobs import prepare
+    shutil.copy(prepare.sources(ctx(), ())[files().name("monitor")], tmp_path / "monitor.py")
+    (tmp_path / "run.log").write_text("")
+    (tmp_path / "drive.py").write_text(
+        "import importlib.util, os, signal, sys\n"
+        "spec = importlib.util.spec_from_file_location('monitor', 'monitor.py')\n"
+        "monitor = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(monitor)\n"
+        "said = monitor.Log.say\n"
+        "def say(log, tag, text):\n"
+        "    if tag == 'MACHINE':\n"
+        "        os.kill(os.getpid(), signal.SIGTERM)\n"
+        "    said(log, tag, text)\n"
+        "monitor.Log.say = say\n"
+        "sys.exit(monitor.main(sys.argv[1:]))\n")
+    watched = subprocess.Popen(["sleep", "30"])
+    try:
+        done = subprocess.run([sys.executable, "drive.py", "--watch-pid", str(watched.pid), "--cores", "1",
+                               "--interval", "5", "--log", "run.log", "--writes", "monitor.log", "--util", "util.csv",
+                               "--ended", "ended.json", "--checked", "checked.json"], cwd=tmp_path,
+                              capture_output=True, text=True, timeout=60)
+    finally:
+        watched.kill()
+        watched.wait()
+    assert done.returncode == 0, done.stderr
+    held = (tmp_path / "monitor.log").read_text()
+    tags = re.findall(r"\] \[([A-Z-]+)\] (\S+)", held)
+    assert tags[:3] == [("MACHINE", tags[0][1]), ("MONITOR", "start"), ("MONITOR", "job")], held
+    assert "job ended (stopped by SIGTERM)" in held
 
 
 # ------------------------------------------------------------------ launch (jobs.md § 5)

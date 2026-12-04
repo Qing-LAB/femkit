@@ -27,8 +27,8 @@ engine's definition says every input states and those none states, and what the 
 writes to what the definition declares a solve of the formulation may write. A failed check is
 femkit's defect, raised (`Defect`), exit 1.
 
-**The writer digest** (`digest`): the SHA-256 of the engine's parser, of `engines/form.py` — the
-form's schema and its markers — and of this module, the renderer, which a solve's identity holds.
+A solve is not made from its writer: the parser, the form's schema and this renderer are femkit's
+code, each file with its own serial beside the stage (workflow.md § 4; ADR 0036).
 """
 
 from __future__ import annotations
@@ -36,12 +36,11 @@ from __future__ import annotations
 import importlib
 from dataclasses import dataclass
 from fractions import Fraction
-from pathlib import Path
 from typing import Any
 
-from femkit.core import persist
 from femkit.core.errors import Refused
 from femkit.core.units import Quantity, UnitError, Units
+from femkit.core.words import quoted
 from femkit.engines import form
 from femkit.models import cases
 from femkit.projects.addresses import Address
@@ -163,7 +162,7 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
                            origin=f"{Address(component_address.kind, component_address.name, ('frame', 'unit'))}: "
                                   f"{frame_unit} to the engine's length unit, {eu['length']}"),
         mesh=form.Value(handle="mesh", value=mesh[0], unit="1",
-                        origin=f"the name the solve's run reads its mesh by: its share `{mesh[1]}`, placed"),
+                        origin=f"the name the solve's run reads its mesh by: its share {quoted(mesh[1])}, placed"),
         groups=tuple(groups), materials=materials, conditions=tuple(conditions), sources=tuple(sources),
         numerics=numerics, constants=stated, statements={}, **filled)
 
@@ -286,7 +285,7 @@ def writable(refused: dict[str, tuple[tuple[str, str], ...]], engine: str) -> No
     lines = list(dict.fromkeys(line for elements in refused.values() for line in elements))
     if lines:
         raise Refused(f"femkit cannot write these for {engine}, so nothing of the study was written:"
-                      + "".join(f"\n  - `{h}`: {why}" for h, why in lines), code=UNSUPPORTED, subject=lines[0][0])
+                      + "".join(f"\n  - {quoted(h)}: {why}" for h, why in lines), code=UNSUPPORTED, subject=lines[0][0])
 
 
 # ------------------------------------------------------------------ the renderer and the check
@@ -366,9 +365,3 @@ def parser(definition: Any):
     path = definition.parser.path
     return importlib.import_module("femkit.engines." + path[:-3].replace("/", "."))
 
-
-def digest(definition: Any) -> str:
-    """The writer digest (workflow.md § 4): the parser's, the form's schema's and the renderer's
-    SHA-256, together."""
-    files = [Path(parser(definition).__file__), Path(form.__file__), Path(__file__)]
-    return persist.canonical_sha256({f.name: persist.sha256(f) for f in files})

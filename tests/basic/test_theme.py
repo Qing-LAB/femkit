@@ -62,6 +62,7 @@ def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_fin
     unknown = found[("not-in-theme", "color.named.section-msh")]
     assert (unknown.severity, unknown.line) == ("error", 3) and "`section-mesh`" in unknown.message
     assert (found[("bad-value", "color.named.canvas.dark")].line, found[("bad-value", "space.3")].line) == (4, 8)
+    assert "`smoke`" in found[("bad-value", "color.named.canvas.dark")].message       # set apart, never 'smoke'
     low = found[("low-contrast", "color.named.text-faint")]
     assert (low.severity, low.line) == ("warning", 5)
     assert {v.key: v.value for v in result.values} == {"color.named.section-mesh.light": '"#0072b2"',

@@ -9,7 +9,8 @@ SHA-256 the file a node of the project's graph opens as (`file`). The references
 schemas' `ref` annotations. A project may be opened with one file's text in place of the file's,
 in memory (`open_project`'s `texts`): a save's impact (projects.md § 7). One part's file may be
 read on its own, never the project opened (`read_alone`): a reader that needs one table of it
-alone, through that table's schema — each project file's `[postprocess]` (projects.md § 6).
+alone, through that table's schema — each project file's tables of packages, each named after an
+environment (projects.md § 6).
 
 The door writes a file the person wrote only as they typed it in the page's text editor
 (`save_text`, projects.md § 7): exactly the text, refused, `Refused` · `file-changed`, when the
@@ -87,6 +88,7 @@ from femkit.core.operations import Context
 from femkit.core.schema import (DefinitionError, Model, Problem, key_path, load_text, parsed, references as cited,
                                 render)
 from femkit.core.view import Action
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.projects import layout as layouts
 from femkit.projects import addresses, names, placed, schemas
@@ -167,7 +169,7 @@ class Opened:
     def part(self, address: Address) -> Part:
         found = self.parts.get(str(address.part))
         if found is None:
-            raise UsageError(f"no {address.kind} {address.name!r} in the project {self.project.name}",
+            raise UsageError(f"no {address.kind} {quoted(address.name)} in the project {self.project.name}",
                              code="no-such-part", subject=str(address.part))
         return found
 
@@ -521,7 +523,7 @@ def _hold(opened: Opened, part: Part, kind: PartKind, others: list[str], home: H
             return Issue(severity="error", code=code, subject=str(at), file=path, message=message)
 
         if not names.FILE.fullmatch(name):
-            opened.issues.append(problem("outside-part", f"{name!r} is no file in the folder {part.folder}/: name it "
+            opened.issues.append(problem("outside-part", f"{quoted(name)} is no file in the folder {part.folder}/: name it "
                                                          "by its path in that folder, with letters, digits, `.`, `_` "
                                                          "and `-`, no step starting with `.` or `-`"))
             continue
@@ -551,7 +553,7 @@ def _output(opened: Opened, relative: str) -> Path:
     top = PurePosixPath(relative).parts[0] if relative else ""
     folder = opened.layout.folders.get(top)
     if folder is None or folder.writer != "femkit" or relative == top:
-        raise UsageError(f"{relative!r} is not in a folder femkit writes: "
+        raise UsageError(f"{quoted(relative)} is not in a folder femkit writes: "
                          f"{', '.join(f for f, v in opened.layout.folders.items() if v.writer == 'femkit')}",
                          code="not-femkits", subject=relative)
     return opened.project.path(relative)
@@ -605,7 +607,7 @@ def _named(opened: Opened, made: addresses.Made) -> None:
     """``made`` as its address reads back, whole: each of its steps keeps its grammar
     (projects.md § 5); refused, `UsageError` `bad-address`, otherwise."""
     if opened.layout.address(str(made), made=True) != made:
-        raise UsageError(f"{str(made)!r} reads back as another address: a step of it breaks its grammar",
+        raise UsageError(f"{quoted(made)} reads back as another address: a step of it breaks its grammar",
                          code="bad-address", subject=str(made))
 
 
@@ -649,7 +651,7 @@ def case_file(opened: Opened, study: str, id: str) -> str:
     — what `read_output` and `write_output` take."""
     names.check(study, what="a study's name")
     if not addresses.ID.fullmatch(id):
-        raise ValueError(f"{id!r} is no case's ID: a SHA-256, in 64 hexadecimal digits")
+        raise ValueError(f"{quoted(id)} is no case's ID: a SHA-256, in 64 hexadecimal digits")
     return _formed(opened, "case", study=study, id=id)
 
 
@@ -746,7 +748,7 @@ def read_alone(project: Project, layout: Layout, address: Address) -> str | None
     """The text of the one file ``address`` names in ``project`` — a part's own file — where
     ``layout`` puts it, read on its own, never the project opened (projects.md § 6): what a reader
     that needs one table of it alone, through that table's schema, takes it by — each project file's
-    `[postprocess]`, for `env install` (models.md § 2). None where it is not there; an `OSError`, or
+    tables of packages, for `env install` (models.md § 2). None where it is not there; an `OSError`, or
     a `UnicodeDecodeError` for a file that is not UTF-8 text, for the reader to say."""
     return persist.read_text(project.path(_where(layout.kinds[address.kind], address)))
 
@@ -792,7 +794,7 @@ def unloadable(opened: Opened, part: Part, why: str, next: Iterable[Action] = ()
     """The one refusal of a part that does not load, or cannot be read (projects.md § 6): `UsageError`
     `unloadable`, its subject the address asked for — the part's, by default — carrying the findings
     on the part that say why (core.md § 9), with ``next``."""
-    return UsageError(f"`{part.address}` {why}", tuple(next), code=schemas.UNLOADABLE, subject=str(subject or part.address),
+    return UsageError(f"{quoted(part.address)} {why}", tuple(next), code=schemas.UNLOADABLE, subject=str(subject or part.address),
                       issues=[i for i in opened.issues if opened.owner(i.subject) is part])
 
 

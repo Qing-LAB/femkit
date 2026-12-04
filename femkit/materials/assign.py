@@ -40,6 +40,7 @@ from typing import Any, Iterator
 from femkit.core import text
 from femkit.core.issues import Issue
 from femkit.core.schema import Model, as_reference, meant, nearest
+from femkit.core.words import quoted
 from femkit.materials import material as materials
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
@@ -87,12 +88,12 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
     for group, assignment in opened.layout.objects[ASSIGNMENT].entries(part.data).items():
         if group not in promised:
             yield checking.issue(part, TABLE, group, code="not-promised", choices=promised,
-                                 message=f"`{group}` is no group the component promises")
+                                 message=f"{quoted(group)} is no group the component promises")
         if (why := names.broken(assignment.material)) is not None:
             meant = names.mended(assignment.material)
             yield checking.issue(part, TABLE, group, "material", code="bad-name", label=assignment.material,
-                                 right=meant, message=f"`{assignment.material}` is not a material's name: {why}"
-                                                      + (f"; did you mean `{meant}`?" if meant else ""))
+                                 right=meant, message=f"{quoted(assignment.material)} is not a material's name: {why}"
+                                                      + (f"; did you mean {quoted(meant)}?" if meant else ""))
             continue
         found = door.named(opened, kind, assignment.material)
         if found is None:
@@ -123,7 +124,7 @@ def _nowhere(checking: Checking, part: Part, group: str, name: str, kind: str) -
             "makes it" if missing else "")
     return checking.issue(part, TABLE, group, "material", code="no-such-material", label=name, right=near,
                           choices=choices if near is None else (), next=(door.seeding(),) if missing else (),
-                          message=f"no material `{name}`" + (f" in {' or in '.join(looked)}" if looked else "") + none
+                          message=f"no material {quoted(name)}" + (f" in {' or in '.join(looked)}" if looked else "") + none
                                   + meant(names.bare(name), pool, names.whole_or_last))
 
 
@@ -136,18 +137,18 @@ def _datasets(checking: Checking, part: Part, group: str, assignment: Assignment
     for name, dataset in assignment.datasets.items():
         if name not in answered:
             of = [p for p, listed in checking.properties.items() if name in listed.equivalents and p in answered]
-            said = (f"`{name}` is a form of the {of[0]}: name the dataset under the {of[0]}"
-                    if of else f"the material `{assignment.material}` holds no property `{name}`")
+            said = (f"{quoted(name)} is a form of the {of[0]}: name the dataset under the {of[0]}"
+                    if of else f"the material {quoted(assignment.material)} holds no property {quoted(name)}")
             yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-property", choices=sorted(answered),
                                  message=said)
         elif dataset not in answered[name]:
             yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-dataset",
                                  choices=sorted(answered[name]),
-                                 message=f"the {name} of `{assignment.material}` holds no dataset `{dataset}`")
+                                 message=f"the {name} of {quoted(assignment.material)} holds no dataset {quoted(dataset)}")
     for name, datasets in answered.items():
         if len(datasets) > 1 and name not in assignment.datasets:
             yield checking.issue(part, TABLE, group, DATASETS, name, code="dataset-unchosen", choices=sorted(datasets),
-                                 message=f"the {name} of `{assignment.material}` has several datasets: name the one "
+                                 message=f"the {name} of {quoted(assignment.material)} has several datasets: name the one "
                                          "to use")
 
 

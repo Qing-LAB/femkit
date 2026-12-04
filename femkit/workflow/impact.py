@@ -18,9 +18,10 @@ this order, each its owner's, each reading only what its owner declares:
   made, `cases-no-longer-made`, and the new, `cases-new`; cases `study prep` can no longer make,
   `cases-not-made`; cases waiting on computed values not kept for them, `cases-wait`;
 - **each study's workflow** — the graph on both (§ 3), for each machine whose stages the study has,
-  by its record here: each stage made anew, `made-anew` — the stage it replaces, where one, and
-  whether that one's finished run is no longer used; each made impossible, its environment's input
-  written by no stage (§ 2.2), `made-impossible`; each no longer needed, `no-longer-needed`; a
+  by its record here: each stage made anew, `made-anew` — the stage it replaces, where one, each
+  entry of what they are made from that differs (`identity.differs`), and whether that one's
+  finished run is no longer used; each made impossible, its environment's input written by no stage
+  (§ 2.2), `made-impossible`; each no longer needed, `no-longer-needed`; a
   machine whose stages the study has and whose record is not here, `not-compared`;
 - **the jobs going** — the jobs domain's addresses (jobs.md § 5.4): a job still going that runs a
   stage the change replaces, `job-going` — it runs on with what it was given, and its result serves
@@ -40,6 +41,7 @@ from femkit.core import text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
+from femkit.core.words import listed, quoted
 from femkit.geometry import steps as geometry
 from femkit.jobs import addresses, prepare, record
 from femkit.jobs.addresses import How
@@ -157,7 +159,7 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
         return []
     kind, keys = after.opened.layout.project_kind, after.opened.layout.objects[DEFINITION].keys
     return [door.finding(after.opened, Address(kind, None, (*keys, now.order[0])), code=COMPUTED_AGAIN, severity="info",
-                         message=f"this changes what {', '.join(f'`{n}`' for n in now.order)} are computed from: "
+                         message=f"this changes what {', '.join(f'{quoted(n)}' for n in now.order)} are computed from: "
                                  "the next `study prep` of each study computes them again",
                          next=(view.command(PROJECT_CHECK, project=after.opened.project.name),))]
 
@@ -188,7 +190,7 @@ def _promise(ctx: Context, after: Side, address: Address) -> list[Issue]:
                 out.append(door.finding(
                     after.opened, Address(holder.address.kind, holder.address.name, (*keys, group)),
                     code=PROMISE_NOT_HELD, severity="warning",
-                    message=f"the geometry built for {name} ({cases.short(sid)}) holds no group `{group}` of dimension "
+                    message=f"the geometry built for {name} ({cases.short(sid)}) holds no group {quoted(group)} of dimension "
                             f"{k.groups[group]}: the next geometry built shows whether the script makes it",
                     next=(_prep(after, part),)))
     return out
@@ -271,9 +273,8 @@ def _machines(ctx: Context, after: Side, study: Part) -> tuple[list[prepare.Targ
 
 def _derived(ctx: Context, side: Side, study: Part, t: prepare.Target, engine: str) -> graph.Derived | None:
     """A study's workflow graph on one side for the machine ``t`` and the engine ``engine``
-    (workflow.md § 3); none where its cases cannot be made, or the graph refuses to form — a
-    stage's identity without its fingerprint, a job's resources unstated. A defect is never one of
-    these: it is raised, never a line left unsaid."""
+    (workflow.md § 3); none where its cases cannot be made, or the graph refuses to form — a job's
+    resources unstated. A defect is never one of these: it is raised, never a line left unsaid."""
     made = side.cases(ctx, study)
     if isinstance(made, Refusal) or study.data is None or engine not in side.c.plans:
         return None
@@ -333,8 +334,10 @@ def _workflow(ctx: Context, before: Side, after: Side, was: Part, now: Part) -> 
             gone = replaced_by(s)
             what = f"the {s.kind} {cases.short(s.id)} is made anew for {t.name}"
             if gone:
-                what += f", in place of {cases.short(gone[0].id)}" + (", whose finished run is no longer used"
-                                                                       if finished(gone[0]) else "")
+                why = identity.differs(gone[0].made, s.made, s.declared.documents)
+                what += f", in place of {cases.short(gone[0].id)}" \
+                    + (f": {listed(why)} changed" if why else "") \
+                    + ("; its finished run is no longer used" if finished(gone[0]) else "")
             out.append(_stage_line(gone[0].address if gone else address, MADE_ANEW, "info", what, prep))
         replacing = {o.address for s in stages.values() if s.address not in old.stages for o in replaced_by(s)}
         for address, o in old.stages.items():

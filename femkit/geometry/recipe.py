@@ -27,7 +27,7 @@ from typing import Iterator, Literal
 from pydantic import Field
 
 from femkit.core.issues import Issue
-from femkit.core.schema import LENGTH, Measured, as_quantity, as_reference, meant
+from femkit.core.schema import LENGTH, Measured, as_quantity, as_reference
 from femkit.core.units import Quantity
 from femkit.definitions.meshers import Order
 from femkit.projects.checking import Checking, Registration
@@ -47,7 +47,7 @@ class Recipe(PartFile):
     """`mesh/<name>.toml`: one mesh recipe, the mesh's engine-neutral description on named groups,
     naming no mesher (geometry.md § 6)."""
 
-    schema_: Literal[2] = Field(alias="schema", description=VERSION,
+    schema_: Literal[3] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
     size: Measured = as_quantity("the largest element size anywhere: a length above 0", "length")
     order: Order = Field(description="the geometry order: 2 bends elements to follow a curved surface",

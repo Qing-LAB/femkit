@@ -5,10 +5,9 @@ from __future__ import annotations
 
 from femkit.core.view import Verb
 
-from femkit.core.commandline import ARGUMENT, contradicting
+from femkit.core.commandline import ARGUMENT
 from femkit.core.schema import Model
-from pydantic import Field, ValidationError, model_validator
-from pydantic_core import InitErrorDetails
+from pydantic import Field
 
 #: An argument naming environments, by their names in the definitions (core.md § 2, `choices`).
 ENVIRONMENTS = {**ARGUMENT, "choices": "environments"}
@@ -37,27 +36,18 @@ class LogRequest(Model):
 
 
 class InstallRequest(Model):
-    """Environments to install; an environment already ready is left alone unless `clean`."""
+    """Environments to install, named or all of them (`either`); an environment already ready is
+    left alone unless `clean`."""
 
     names: list[str] = Field(default_factory=list, description="the environments to install",
-                             json_schema_extra=ENVIRONMENTS)
-    all: bool = Field(default=False, description="every default environment")
+                             json_schema_extra={**ENVIRONMENTS, "either": "all"})
+    all: bool = Field(default=False, description="every default environment",
+                      json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     clean: bool = Field(default=False, description="remove and rebuild it, discarding its saved package list",
                         json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install its developer tools, which a plain install "
                                  "leaves out",
                                  json_schema_extra={"doc": "envs.md § 4.1", "manual": DEV_TOOLS_SECTION})
-
-    @model_validator(mode="after")
-    def _named_or_all(self) -> "InstallRequest":
-        """The environments named, or every default one: never both, and without `all` the names
-        are required — refused by the request itself on every surface (api.md § 4.1)."""
-        if self.all and self.names:
-            raise ValueError(contradicting(type(self), "names", "all"))
-        if not self.all and not self.names:
-            raise ValidationError.from_exception_data(type(self).__name__, [
-                InitErrorDetails(type="missing", loc=("names",), input={})])
-        return self
 
 
 class ValidateRequest(Model):

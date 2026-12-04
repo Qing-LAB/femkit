@@ -67,6 +67,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import (SHA256, DeclaredKey, Measure, Measured, Model, NumberOrName, as_quantity,
                                 as_reference, field_extras, matching, written_keys)
 from femkit.core.units import Dimension, Quantity, UnitError, Units, decimal, number
+from femkit.core.words import listed, quoted, spoken, written
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
@@ -321,20 +322,6 @@ class Span(NamedTuple):
     bounds: tuple[Quantity, Quantity]
 
 
-def spoken(name: str) -> str:
-    """A declared name — a variable's, a property's — as a sentence says it: `photon energy`."""
-    return name.replace("_", " ")
-
-
-def written(value: Any) -> str:
-    """A value as its file writes it: a number as itself, a text in quotes, a quantity's
-    `{value, unit}` and a list as TOML."""
-    try:
-        return persist.inline_text(value.model_dump() if isinstance(value, BaseModel) else value)
-    except (TypeError, ValueError):
-        return repr(value)
-
-
 def quantity(value: Any, units: Units) -> Quantity:
     """A value as a material's file writes it, read exactly by the units' one reader (core.md
     § 11): `{value, unit}`, or a plain number where it has no unit — naming no definition, since a
@@ -362,12 +349,6 @@ def kind(dimension: Dimension, units: Units, dispersion: Dispersion) -> str:
     return "a quantity of " + " ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension)
 
 
-def _either(words: Sequence[str]) -> str:
-    """``words`` joined as a sentence offers a choice: `a, b or c`."""
-    words = list(dict.fromkeys(words))
-    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} or {words[-1]}"
-
-
 def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion) -> Quantity | Fault:
     """``value``, what the file writes as ``what``, read exactly and held to the dimensions of
     ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2, 3): the quantity, or
@@ -378,7 +359,7 @@ def measured(value: Any, what: str, allowed: Sequence[str], units: Units, disper
         return Fault((), "bad-quantity", f"{what}: {exc}", right=exc.right)
     dimensions = [units.unit(u).dimension for u in allowed]
     if found.dimension not in dimensions:
-        needs = _either([kind(d, units, dispersion) for d in dimensions])
+        needs = listed([kind(d, units, dispersion) for d in dimensions], "or")
         if not found.dimension and not isinstance(value, BaseModel):
             right = {"value": value, "unit": allowed[0]}
             said = f"a number with no unit; it needs {needs}, as {written(right)}"
@@ -386,7 +367,7 @@ def measured(value: Any, what: str, allowed: Sequence[str], units: Units, disper
         elif dimensions == [()]:
             said = f"{kind(found.dimension, units, dispersion)}; it needs a number with no unit"
         else:
-            said = f"{kind(found.dimension, units, dispersion)}; it needs {needs}, in {_either(allowed)}"
+            said = f"{kind(found.dimension, units, dispersion)}; it needs {needs}, in {listed(allowed, 'or')}"
         return Fault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
     return found
 
@@ -399,7 +380,7 @@ def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionMod
     if model is None or model.gives != prop:
         giving = tuple(sorted(n for n, m in dispersion.models.items() if m.gives == prop))
         said = f"gives the {spoken(model.gives)}, not the {spoken(prop)}" if model else "is not a dispersion model femkit has"
-        return Fault(("model",), "no-such-model", f"`{held.model}` {said}", choices=giving)
+        return Fault(("model",), "no-such-model", f"{quoted(held.model)} {said}", choices=giving)
     return model
 
 
@@ -413,16 +394,16 @@ def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any]
     within = f" in {where}" if where else ""
     for key, value in given.items():
         if key not in declared:
-            faults.append(Fault((key,), "no-such-parameter", f"`{name}` has no parameter `{key}`{within}",
+            faults.append(Fault((key,), "no-such-parameter", f"{quoted(name)} has no parameter {quoted(key)}{within}",
                                 choices=tuple(declared)))
             continue
         spec = declared[key]
-        found = measured(value, f"`{key}`{within}", spec.units, units, dispersion)
+        found = measured(value, f"{quoted(key)}{within}", spec.units, units, dispersion)
         if isinstance(found, Fault):
             faults.append(found._replace(keys=(key,)))
         else:
             read[key] = found
-    faults += [Fault((key,), "parameter-missing", f"`{name}` needs the parameter `{key}` "
+    faults += [Fault((key,), "parameter-missing", f"{quoted(name)} needs the parameter {quoted(key)} "
                                                   f"({declared[key].description}){within}; it is not given")
                for key in declared if key not in given]
     return read, faults
@@ -446,11 +427,11 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
         if key not in model.sums:
             continue
         if not isinstance(terms, list):
-            faults.append(Fault((key,), "bad-quantity", f"`{key}` is {written(terms)}; it is a list of tables, one "
+            faults.append(Fault((key,), "bad-quantity", f"{quoted(key)} is {written(terms)}; it is a list of tables, one "
                                                         "per term"))
             continue
         for i, term in enumerate(terms, start=1):
-            each, found = _walk(held.model, model.sums[key].parameters, term, units, dispersion, f"term {i} of `{key}`")
+            each, found = _walk(held.model, model.sums[key].parameters, term, units, dispersion, f"term {i} of {quoted(key)}")
             sums[key].append(each)
             faults += [f._replace(keys=(key,)) for f in found]
     order = list(held.parameters)
@@ -465,7 +446,7 @@ def column(held: Table, prop: str, listed: Property, units: Units, dispersion: D
     variable = held.variable
     if variable.name not in listed.depends_on or variable.name not in dispersion.variables:
         return [Fault(("variable", "name"), "no-such-variable", f"the {spoken(prop)} of a material varies with no "
-                                                                f"variable called `{variable.name}`",
+                                                                f"variable called {quoted(variable.name)}",
                       choices=tuple(listed.depends_on))]
     try:
         unit = units.unit(variable.unit)
@@ -476,7 +457,7 @@ def column(held: Table, prop: str, listed: Property, units: Units, dispersion: D
         return []
     other = next((v for v in listed.depends_on if v in dispersion.variables
                   and units.unit(dispersion.variables[v].unit).dimension == unit.dimension), None)
-    said = f"`{variable.unit}` is a unit of {kind(unit.dimension, units, dispersion)}, "
+    said = f"{quoted(variable.unit)} is a unit of {kind(unit.dimension, units, dispersion)}, "
     said += f"not of the {spoken(variable.name)}"
     said += (f'; a column written in it is of the {spoken(other)}: name = "{other}"' if other is not None
              else f"; the {spoken(variable.name)} is {kind(wanted, units, dispersion)}")
@@ -506,14 +487,14 @@ def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Unit
     variable = next((v for v in variables if all(dispersion.form(b, v, units) for b in span)), None)
     if variable is not None:
         return Span(variable, span)
-    names = _either([spoken(v) for v in variables])
+    names = listed([spoken(v) for v in variables], "or")
     if not low.dimension:
         example = {"value": held.range.value, "unit": unit} if unit else None
         return Fault(("range",), "wrong-dimension",
                      f"the range is {written(held.range)}, with no unit; it needs a unit of the {names}"
                      + (f", as {written(example)}" if example else ""), right=example)
     forms = [f for v in variables for f in dispersion.forms(v)]
-    needs = _either([kind(units.unit(dispersion.variables[f].unit).dimension, units, dispersion) for f in forms])
+    needs = listed([kind(units.unit(dispersion.variables[f].unit).dimension, units, dispersion) for f in forms], "or")
     given = kind(low.dimension, units, dispersion)
     return Fault(("range",), "wrong-dimension", f"the range is {written(held.range)}, {given}; its bounds are of the "
                                                 f"{names}: each {needs}")
@@ -540,7 +521,7 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
                                                        f"its second; {rows_said}")
         stated = sorted(dispersion.stated_as(b, span.variable, units).value for b in span.bounds)
     except ZeroDivisionError:
-        forms = _either([spoken(f) for f in dispersion.forms(span.variable)])
+        forms = listed([spoken(f) for f in dispersion.forms(span.variable)], "or")
         return Fault(("range",), "bad-quantity", f"the range is {written(held.range)}, and a spectral position of "
                                                  f"zero is no {forms}")
     scale = units.unit(unit).value
@@ -602,7 +583,7 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
             yield from (f._replace(keys=(PARAMETERS, *f.keys)) for f in parameters(held, model, units, dispersion)[1])
             if held.convention is not None and held.convention != model.convention:
                 yield Fault(("convention",), "wrong-convention",
-                            f"the convention is {written(held.convention)}, but `{held.model}` is written in "
+                            f"the convention is {written(held.convention)}, but {quoted(held.model)} is written in "
                             f"{model.convention}", right=model.convention)
             span = bounds(held, [model.variable], dispersion.variables[model.variable].unit, units, dispersion)
         if isinstance(span, Fault):
@@ -615,7 +596,7 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
                 yield found._replace(keys=(name,))
     for key in STATED:
         if getattr(held, key) is None:
-            yield Fault((key,), "not-stated", f"the dataset has no `{key}`, so no case can use it yet")
+            yield Fault((key,), "not-stated", f"the dataset has no {quoted(key)}, so no case can use it yet")
 
 
 # ------------------------------------------------------------------ the check
@@ -630,7 +611,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         listed = c.properties.get(name)
         if listed is None:
             yield c.issue(part, PROPERTIES, name, code="no-such-property", choices=sorted(c.properties),
-                          message=f"`{name}` is not a material property femkit has")
+                          message=f"{quoted(name)} is not a material property femkit has")
             continue
         for dataset, held in datasets.items():
             file = files.get(held.table) if isinstance(held, Table) else None
@@ -649,7 +630,7 @@ def _twice(c: Checking, part: Part, material: Material) -> Iterator[Issue]:
         for form in listed.equivalents if listed is not None else ():
             for dataset in sorted(set(sets) & set(material.properties.get(form, {}))):
                 yield c.issue(part, PROPERTIES, form, dataset, code="dataset-twice", label=dataset,
-                              message=f"the dataset `{dataset}` is under both {name} and {form}, an equivalent form: "
+                              message=f"the dataset {quoted(dataset)} is under both {name} and {form}, an equivalent form: "
                                       "rename one, as an assignment naming it could mean either")
 
 

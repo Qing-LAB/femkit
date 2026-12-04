@@ -50,7 +50,7 @@ observable over its case's loop, because a sweep that keeps the mesh runs
 inside one solve. A case's observe stages ride in the case's job, after its
 solve and its read. Decision 8's place handed with each group is withdrawn
 by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02): a group is handed
-with its dimension and its regions
+with its dimension and its regions. Decisions 4 and 5 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): an observable lists neither the definitions nor the groups it reads under `takes`; femkit reads them from its code, and its function reads them as `defs`. Decision 1's environments amended by the person (2026-12-03): a project file also gains `[gmsh] packages`, for its component scripts, installed into `gmsh` as `[postprocess] packages` is into `postprocess`; the project file's tables alone say which environments take a project's packages, and an environment's definition no longer says it ([`models.md`](../contracts/models.md) § 2). Its stored outputs' note that an observe stage's identity holds the install fingerprint and its project's packages is withdrawn by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md) (2026-12-03): no stage is made from how its environment is installed.
 
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)

@@ -27,6 +27,7 @@ from femkit.core import commandline, persist
 from femkit.core.issues import Issue
 from femkit.core.persist import Inline, Key, Shown, commented_text, key_comments, key_line
 from femkit.core.schema import DefinitionError, Model, key_path, meant, parse_text, pointer, problems, refuse, render
+from femkit.core.words import listed, quoted
 
 #: A design token's name within its namespace: lower case, words joined by `-`.
 TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -169,22 +170,22 @@ class Theme(Model):
             + [(("motion", part, n), n) for part in ("duration", "easing", "timing") for n in getattr(self.motion, part)]
         problems_ = [(at, "a token's name is lower case, its words joined by `-`") for at, n in names
                      if not TOKEN.fullmatch(n)]
-        problems_ += [(("color", "scale", n), f"{v!r} is no colour: a scale's colour is `#rrggbb`")
+        problems_ += [(("color", "scale", n), f"{quoted(v)} is no colour: a scale's colour is `#rrggbb`")
                       for n, v in c.scale.items() if not (HEX.fullmatch(v) and len(v) == 7)]
         problems_ += [(("color", "opacity", n), f"{v} is no opacity: one is from 0 to 1") for n, v in c.opacity.items()
                       if not 0 <= v <= 1]
         for n, shades in c.named.items():
             if set(shades) != set(self.schemes):
                 problems_.append((("color", "named", n), f"a colour is given for each scheme: {', '.join(self.schemes)}"))
-            problems_ += [(("color", "named", n, side), f"{v!r} is neither a colour of the scale nor `#rrggbb[aa]`")
+            problems_ += [(("color", "named", n, side), f"{quoted(v)} is neither a colour of the scale nor `#rrggbb[aa]`")
                           for side, v in shades.items() if not HEX.fullmatch(v) and v not in c.scale]
         for kind, pairs in (("text", c.contrast.text), ("graphic", c.contrast.graphic)):
             for fore, backs in pairs.items():
-                problems_ += [(("color", "contrast", kind, fore, i), f"{', '.join(map(repr, missing))} is no colour "
+                problems_ += [(("color", "contrast", kind, fore, i), f"{listed(map(quoted, missing))} is no colour "
                                                                      "the theme names")
                               for i, back in enumerate(backs) if (missing := [n for n in (fore, back) if n not in c.named])]
         problems_ += [(("space", n), f"{v} px is off the {GRID} px grid") for n, v in self.space.items() if v % GRID]
-        problems_ += [(("layer", n, "shadow", i, "color"), f"{s.color!r} is no colour of the theme")
+        problems_ += [(("layer", n, "shadow", i, "color"), f"{quoted(s.color)} is no colour of the theme")
                       for n, layer in self.layer.items() for i, s in enumerate(layer.shadow) if s.color not in c.named]
         refuse("Theme", problems_)
         return self
@@ -320,7 +321,7 @@ def _entries(data: Mapping[str, Any], shipped: Mapping[str, Any], at: Key = ()) 
         if name not in shipped:
             noun = "colour" if at[:2] in (NAMED, ("color", "scale")) and len(at) == 2 else "key"
             near = meant(name, list(shipped))
-            unknown.append((here, f"`{name}` is no {noun} here" + (near or ": femkit's theme holds no such key"),
+            unknown.append((here, f"{quoted(name)} is no {noun} here" + (near or ": femkit's theme holds no such key"),
                             None))
         elif isinstance(value, dict) and isinstance(shipped[name], dict):
             more, missed = _entries(value, shipped[name], here)

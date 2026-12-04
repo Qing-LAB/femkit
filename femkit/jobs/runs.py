@@ -27,6 +27,7 @@ from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, load_toml
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.engines.stages.documents import CHECKED, OUTPUTS, SHARED
@@ -107,7 +108,7 @@ def model(kind: str) -> type[Model]:
     § 4); the same model each time it is asked."""
     name = "".join(word.title() for word in kind.split("_"))
     return _shaped(name, {"schema": Literal[documents.schema(kind)], **documents.SHAPES[kind]},
-                   f"The stage programs' `{kind}` document, in the shape `femkit/engines/stages/documents.py` "
+                   f"The stage programs' {quoted(kind)} document, in the shape `femkit/engines/stages/documents.py` "
                    "declares, the one home of its fields.")
 
 
@@ -425,16 +426,4 @@ def output(run: Path, name: str) -> Path:
     return run / name
 
 
-def own_files(ctx: Context, run: Path) -> list[str]:
-    """The files a run left: everything in it but what its launch copied in."""
-    copied = set(layout.read_once(ctx).copied())
-    try:
-        req = request_of(ctx, run)
-        copied |= set(req.inputs) | set(req.programs)
-    except DefinitionError:
-        pass
-    if not run.is_dir():
-        return []
-    return sorted(p.relative_to(run).as_posix() for p in run.rglob("*")
-                  if p.is_file() and p.relative_to(run).parts[0] not in copied)
 

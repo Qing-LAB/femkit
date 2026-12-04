@@ -5,13 +5,15 @@
 # an install there was killed by SIGKILL, most often by a memory limit; and, where large builds belong
 # in an interactive allocation from it — on a machine whose scheduler kind declares its `interactive`
 # command — what to do instead, that command offered first, and what `env bootstrap` warns of before
-# any install, `{scheduler}` the scheduler kind. Read by femkit/definitions/catalogue.py (`where`).
+# any install, `{scheduler}` the scheduler kind. `socket`: the web server listens on a Unix socket
+# there unless TCP is asked (web.md § 4). Read by femkit/definitions/catalogue.py (`where`).
 
 [workstation]
 killed = "free memory, or lower build.jobs"
 
 ["login node"]
 killed = "run the install inside a job, not on a login node"
+socket = true
 
 ["login node".allocation]
 killed = "run the install inside an interactive allocation, not on a login node"

@@ -63,15 +63,15 @@ def checked(kind: str, value: Any, line: int | None, dims: Mapping[str, str] | N
     if kind in ("int", "float") and isinstance(value, real) and not isinstance(value, (bool, numpy.bool_)):
         whole = isinstance(value, (int, numpy.integer))
         if not whole and not math.isfinite(value):
-            raise Failed(line, f"returned {value!r}, which is no finite number")
+            raise Failed(line, f"returned {_said(value)}, which is no finite number")
         if kind == "float":
             return float(value)
         if whole or float(value).is_integer():          # an `int` holds a whole number, 4 and 4.0 alike
             return int(value)
-        raise Failed(line, f"returned {value!r}, which is no whole number, and an `int` is one")
+        raise Failed(line, f"returned {_said(value)}, which is no whole number, and an `int` is one")
     if kind == "complex" and isinstance(value, (complex, numpy.complexfloating)):
         if not cmath.isfinite(value):
-            raise Failed(line, f"returned {value!r}, which is no finite number")
+            raise Failed(line, f"returned {_said(value)}, which is no finite number")
         return complex(value)
     raise Failed(line, f"returned {_said(value)}, of type {type(value).__name__}, which is no {kind}")
 
@@ -104,9 +104,11 @@ def _array(kind: str, value: Any, line: int | None, dims: Mapping[str, str]) -> 
 
 
 def _said(value: Any) -> str:
-    """A returned value for a sentence: its text on one line, cut short."""
+    """A value a person's Python returned, for a sentence: as Python writes it, on one line, cut
+    short, set apart in backticks (api.md § 4.4). This layer reads no femkit module but the core's
+    process and clock, so it keeps this one line of its own."""
     text = " ".join(repr(value).split())
-    return text if len(text) <= 60 else text[:57] + "..."
+    return f"`{text if len(text) <= 60 else text[:59] + '…'}`"
 
 
 def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Mapping[str, Any]) -> None:

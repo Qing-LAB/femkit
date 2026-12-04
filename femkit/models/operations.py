@@ -27,6 +27,7 @@ from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.models import cases, definitions, graph, project, study
 from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest, StudyRequest
@@ -96,8 +97,8 @@ class CheckResult(Result):
             head = f"{self.project}: every part loads and checks" + (f"; {said}" if said else "")
         return view.Report(blocks=[view.Text(text=head), view.Table.of(
             PartRow, [{"section": p.section, "part": p.part, "file": text.path(p.file), "state": p.state,
-                       "engines": ", ".join(p.engines) if p.engines is not None else ""}
-                      for p in self.parts], "section", "part", "file", "state", "engines"),
+                       "shows": p.shows, "engines": ", ".join(p.engines) if p.engines is not None else ""}
+                      for p in self.parts], "section", "part", "file", "state", "shows", "engines"),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
@@ -234,12 +235,15 @@ def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
     """Each part's state, its word and its next steps, as its state's table gives them (projects.md
     § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
     one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
-    that reads a study's cases (``listed``, `studies`, where it is at hand) — and none while an
-    error stands anywhere in the project (`part_state.observe`)."""
+    that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
+    a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and
+    none while an error stands anywhere in the project (`part_state.observe`)."""
     listed = studies(ctx, opened, c, found) if listed is None else listed
     kind = opened.layout.kind_of(study.KEY)
+    broken = [str(p.address) for p in opened.parts.values()
+              if p.address.kind == kind and p.data is not None and cases.broken(c, p, found)]
     return part_state.observe(ctx, opened, found,
-                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes})
+                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes}, broken)
 
 
 
@@ -282,7 +286,7 @@ def named_study(opened: Opened, name: str) -> Part:
     asked = Address(opened.layout.kind_of(study.KEY), name)
     part = opened.parts.get(str(asked))
     if part is None:
-        raise UsageError(f"the project {opened.project.name} has no study `{name}`",
+        raise UsageError(f"the project {opened.project.name} has no study {quoted(name)}",
                          (view.command(STUDY_LIST, project=opened.project.name),), code="no-such-part",
                          subject=str(asked))
     return part

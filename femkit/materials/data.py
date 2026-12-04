@@ -38,6 +38,7 @@ from typing import Any, Callable, Mapping
 
 from femkit.core.errors import Refused, Unstated
 from femkit.core.units import Quantity, UnitError, Units, decimal
+from femkit.core.words import quoted
 from femkit.definitions.dispersion import REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
 from femkit.materials.material import (Fault, Modelled, Rows, Span, Table, Value, bounds, faults, measured, model_of,
@@ -112,7 +113,7 @@ def stated_as(value: Quantity, variable: str, dispersion: Dispersion, units: Uni
     Refused, `not-a-form`, for a value in none of its forms, or of a variable the list lacks;
     `no-value`, for a spectral position of zero."""
     if variable not in dispersion.variables:
-        raise Refused(f"`{variable}` is none of the variables: {', '.join(dispersion.variables)}", code="not-a-form",
+        raise Refused(f"{quoted(variable)} is none of the variables: {', '.join(dispersion.variables)}", code="not-a-form",
                       subject=subject)
     try:
         found = dispersion.stated_as(value, variable, units)
@@ -199,14 +200,14 @@ def evaluate(dataset: Modelled, held: str, at: Quantity, dispersion: Dispersion,
     if isinstance(model, Fault):
         raise _refused(model, subject)
     if dataset.model not in FORMULAS:
-        raise Refused(f"femkit has no formula for the model `{dataset.model}` yet", code="no-formula", subject=subject)
+        raise Refused(f"femkit has no formula for the model {quoted(dataset.model)} yet", code="no-formula", subject=subject)
     read, found = parameters(dataset, model, units, dispersion)
     if found:
         raise _refused(found[0], subject)
     try:
         return FORMULAS[dataset.model](read, at)
     except ZeroDivisionError:
-        raise Refused(f"`{dataset.model}` has no value at this {spoken(model.variable)}: it divides by zero there",
+        raise Refused(f"{quoted(dataset.model)} has no value at this {spoken(model.variable)}: it divides by zero there",
                       code="no-value", subject=subject) from None
 
 
@@ -249,7 +250,7 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
     docstring)."""
     listed = properties.get(held)
     if listed is None:
-        raise Refused(f"`{held}` is not a material property femkit has", code="no-such-property",
+        raise Refused(f"{quoted(held)} is not a material property femkit has", code="no-such-property",
                       subject=subject)
     for fault in faults(dataset, held, listed, file, units, dispersion):
         raise _refused(fault, subject)

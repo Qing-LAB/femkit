@@ -2,8 +2,8 @@
 # a face of the geometry, so every mesh has nodes along it, and first-order elements hold the
 # potential, linear in each layer, exactly.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""

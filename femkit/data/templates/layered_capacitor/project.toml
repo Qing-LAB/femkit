@@ -21,9 +21,14 @@ components = ["slab"]
 # the project's studies, by name: each in `studies/<name>.toml`
 studies = ["potential_distribution"]
 
+# what your geometry scripts need beyond the `gmsh` environment
+# [gmsh]
+# conda packages these scripts import, which femkit adds to the environment this table is named after
+# packages = ["scipy"]
+
 # what your observables scripts need beyond the `postprocess` environment
 # [postprocess]
-# conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
+# conda packages these scripts import, which femkit adds to the environment this table is named after
 # packages = ["pint"]
 
 # the project's definitions, by name: each a number with its unit, given as a value or computed in `definitions.py`

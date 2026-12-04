@@ -50,7 +50,7 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
                                "materials.material": material}):
         opened = kit.opened(slab)
         found = checking.run(opened, kit.ctx(), definitions.defined(opened, kit.ctx(), compute=False))
-    states = part_state.observe(kit.ctx(), opened, found)
+    states = part_state.observe(kit.ctx(), opened, found, {}, ())
     mine = [i for i in found if i.message == "m" or i.code in ("unloadable", "stray")]   # the test's own, the door's
     assert [(i.code, i.subject, i.file, i.key, i.right, i.choices, i.severity) for i in mine] == [
         ("wrong-kind", "physics:electrostatics:conditions.left.kind", "physics/electrostatics.toml",

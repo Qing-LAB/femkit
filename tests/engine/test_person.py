@@ -77,7 +77,9 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
     assert held.value.entries() == [
         {"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j, "half": 5e-9, "doubled": 2 + 1j, "count": 6},
         {"gap": 3e-8, "layers": 5, "amplitude": -1j, "half": 1.5e-8, "doubled": -2j, "count": 15}]
-    assert held.value.rests_on() == definitions.RestsOn(**ATTRIBUTES)
+    assert held.value.rests_on() == definitions.RestsOn.model_validate(
+        {k: ATTRIBUTES[k] for k in definitions.RestsOn.model_fields})
+    assert held.value.attributes.fingerprint == ATTRIBUTES["fingerprint"]          # provenance, kept
     assert {n: v.attributes for n, v in held.value.variables.items()} == {
         n: {"units": s["units"], "declared_unit": s["declared_unit"], "long_name": s["long_name"],
             "declared_type": s["type"]} for n, s in SPEC.items()}

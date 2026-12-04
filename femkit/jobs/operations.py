@@ -8,11 +8,13 @@ from pathlib import Path
 from pydantic import Field
 
 from femkit.config import settings
-from femkit.core import persist, text, view
+from femkit.core import dirs, persist, text, view
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
+from femkit.definitions import catalogue
+from femkit.core.words import quoted
 from femkit.jobs import addresses, folders, launch, layout, prepare, probe, record, runs
 from femkit.jobs.addresses import How
 from femkit.jobs.record import LOCAL, Record, shown
@@ -190,7 +192,7 @@ class JobProbe:
 
     def observe(self, req: ProbeRequest, ctx: Context) -> dict:
         """The record file as it is now: what a write replaces."""
-        return {"existing_sha256": record.sha256(record.path(_name(req)))}
+        return {"existing_sha256": persist.sha256(record.path(_name(req)))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ProbeOutcome:
         req = ProbeRequest.model_validate(plan.request)
@@ -229,7 +231,8 @@ class MachinesResult(Result):
     now: dict[str, tuple[str | None, str]] = Field(
         default_factory=dict, description="for this machine's record: each environment whose state now differs, "
                                           "with its state in the record and now")
-    directory: str = Field(default="", description="where the machine records are")
+    directory: str = Field(default="", description="where the machine records are: this machine's, and "
+                                                   "`machines/` with other machines'")
 
     @property
     def report(self) -> view.Report:
@@ -255,7 +258,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
     if req.name is not None:
         found = [f for f in found if f[0] == req.name]
         if not found:
-            raise UsageError(f"no machine record `{req.name}` in {text.path(record.machines_dir())}",
+            raise UsageError(f"no machine record {quoted(req.name)} at {text.path(record.path(req.name))}",
                              (view.command(JOB_MACHINES),), code="no-such-record", subject=req.name)
     m = record.machine(ctx)
     rows, issues, now = [], [], {}
@@ -283,7 +286,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
                                 message=f"the environments here differ from the record: {changed}",
                                 next=m.next(state, f)))     # its probe, as the record's table gives its state
     one = found[0][2] if req.name is not None else None
-    return MachinesResult(rows=rows, record=one, now=now, directory=str(record.machines_dir()), issues=issues)
+    return MachinesResult(rows=rows, record=one, now=now, directory=str(dirs.config_dir()), issues=issues)
 
 
 # ------------------------------------------------------------------ a folder's lock
@@ -343,10 +346,12 @@ class JobPrepare:
                     issues=p.issues)
 
     def observe(self, req: PrepareRequest, ctx: Context) -> dict:
-        """The folders it prepares, every machine record and every program it copies, as they are now."""
+        """The folders it prepares, every machine record and every file of femkit's code it may copy,
+        as they are now."""
         return {"folders": _basis(ctx, folders.tree(ctx, Path(req.dir).resolve())),
-                "records": {name: record.sha256(file) for name, file, *_ in record.listing()},
-                "programs": {str(s): persist.sha256(s) for s in prepare.beside(ctx).values()}}
+                "records": {str(file): persist.sha256(file) for _, file, *_ in record.listing()},
+                "programs": {name: persist.sha256(source) for name, source in
+                             prepare.sources(ctx, catalogue.stage_programs(ctx.definitions)).items()}}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> PrepareOutcome:
         held, files = plan.holds["folders"], layout.read_once(ctx)
@@ -560,7 +565,7 @@ def job_status(req: StatusRequest, ctx: Context) -> JobStatusResult:
     m = folders.machine(ctx)
     f, state = folders.observe(ctx, folder)
     rows = [FileRun(run=r.name, state=(x := runs.observe(ctx, r)).state.value, words=x.words,
-                    files=runs.own_files(ctx, r)) for r in runs.runs(ctx, folder)]
+                    files=folders.own_files(ctx, r)) for r in runs.runs(ctx, folder)]
     members = []
     for v in folders.walk(ctx, folder):
         if v.depth != 1:                  # its own members or parts
@@ -571,7 +576,7 @@ def job_status(req: StatusRequest, ctx: Context) -> JobStatusResult:
                                  words=mf.newest.words if mf.newest else (mf.holding.why if mf.holding else "")))
     unknown = folders.maker(ctx, folder).unknown
     said = [Issue(severity="warning", code="maker-unknown", subject=str(folder / layout.read_once(ctx).name(
-        "maker_action")), message=f"{req.dir} was written by `{unknown}`, a command femkit does not have: nothing "
+        "maker_action")), message=f"{req.dir} was written by {quoted(unknown)}, a command femkit does not have: nothing "
                                   "can write it again")] if unknown else []
     over = state is m.states.done or (state is m.states.launched and not folders.going(ctx, folder))
     given, refused = folders.after(ctx, folder) if over else ([], [])

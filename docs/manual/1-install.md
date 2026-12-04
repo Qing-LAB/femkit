@@ -56,7 +56,8 @@ femkit names each `femkit-…`:
   afterwards the solver must solve small problems with known answers to
   within their tolerances;
 - the `gmsh` environment, where your geometry scripts run and femkit meshes
-  them, proven the same way on a small geometry of known size;
+  them, proven the same way on a small geometry of known size, with the
+  packages your projects add for those scripts (below);
 - the `model_prep` environment, where the functions of your
   `definitions.py` run (chapter 3), and the `postprocess` environment, where
   your observables scripts run — numpy, scipy, matplotlib, netCDF4, xarray
@@ -72,10 +73,11 @@ bash scripts/install-env.sh bootstrap
 
 `bootstrap` asks what nothing on the machine can tell it:
 
-- the shell lines a job runs before it can use the package manager — on a
-  cluster, typically a `module load` line; on a workstation, often none;
-- how a shell enters an environment here: `source activate`,
-  `conda activate` or `mamba activate`;
+- the shell lines a job runs before it can use the package manager
+  (`activation.preamble`) — on a cluster, typically a `module load` line; on
+  a workstation, often none;
+- how a shell enters an environment here (`activation.command`):
+  `source activate`, `conda activate` or `mamba activate`;
 - your **projects root**: the one folder that holds all your projects and
   your global library (chapter 2).
 
@@ -103,10 +105,10 @@ Each environment records which of your settings it set aside.
 
 What it can find out on the machine it proposes instead of asking: the GPU
 architectures your graphics driver reports, which the GPU builds are compiled
-for, and how a program starts on several processors — each environment's own
-`mpirun`, which femkit proposes on a workstation and on a cluster whose
-scheduler it knows. Each proposal is a line of the plan, written only when you
-agree to the plan.
+for (`build.cuda_architectures`), and how a program starts on several
+processors (`launch.mpi`) — each environment's own `mpirun`, which femkit
+proposes on a workstation and on a cluster whose scheduler it knows. Each
+proposal is a line of the plan, written only when you agree to the plan.
 
 It shows its plan — every step it will take, including an install it would
 refuse and why — and asks before it starts. To answer everything on the
@@ -169,8 +171,11 @@ link's folder, `bootstrap` says so and prints the one line to add to your
 [femkit] or enter the control environment by the lines bootstrap ends with
 ```
 
-femkit finds conda the way your shell does: where conda is set up in your
-shell (`conda init`), or on a cluster once its module is loaded.
+`femkit` uses the conda the install script found, in any shell: conda need
+not be set up there (`conda init`). On a cluster, whether it works without
+conda's module loaded is not measured yet. To
+use another conda, give its full path in `FEMKIT_ENV_MANAGER` in your shell,
+or run the install script again and choose it.
 
 ```bash
 femkit doctor
@@ -188,6 +193,10 @@ cd ~/femkit-projects/square
 femkit project check                     # the project this folder is in
 femkit project check --project square    # the same, from any folder
 ```
+
+`material import` is the one exception: it never takes the project you are
+in. You always tell it where the new material goes, with `--library` or
+`--project` (chapter 6).
 
 ## Is the machine ready? — `doctor`
 
@@ -340,8 +349,13 @@ next -- instead:
 
 Giving no words never empties a list: `femkit config set activation.preamble
 --no-preamble` states that a job here runs no shell lines first, by the option
-`config init` takes too (below). Words beside `--no-preamble` are refused,
-and femkit offers each of the two on its own.
+`config init` takes too (below). Words beside `--no-preamble` contradict it:
+femkit refuses the two together, naming both, and you keep the one you meant:
+
+```console
+$ femkit config set activation.preamble 'module load conda' --no-preamble --yes
+[config set] refused: VALUE... and --no-preamble contradict each other: give one
+```
 
 `config show` now reads the file:
 
@@ -362,7 +376,9 @@ $ femkit config show
 from the web page (chapter 2). `build.jobs` is how many compile jobs an
 environment's build runs at once; while it is unset, as many as the CPUs
 femkit may use here — on a cluster, your allocation's. Set it lower to
-leave some for other work.
+leave some for other work. `build.cuda_architectures`, `launch.mpi` and
+`activation.command` are answers the install asks for or proposes: Install,
+above, says what each one is for.
 
 Two more `config` commands:
 
@@ -483,7 +499,8 @@ yours (`envs_dirs` in your conda settings):
 
 ```text
 ~/.local/share/femkit/       femkit's home
-├── config/                  your settings: config.toml, and machines/ with this machine's record
+├── config/                  your settings, config.toml; this machine's record, machine.toml; and
+│                            machines/, the records of other machines you copied here
 ├── locks/                   what keeps two commands from changing one thing at once, and the saved
 │                            package list of each environment, to rebuild it as it was
 ├── cache/                   downloads and build files: safe to empty at any time
@@ -595,7 +612,8 @@ femkit job probe              # measure this machine and show the record; --writ
 ```
 
 `job probe --write` writes the record after `activation.preamble` and
-`activation.command` are set. On a cluster, `--set` says where one of the
+`activation.command` are set. It writes it as `machine.toml` in femkit's
+settings folder, `~/.local/share/femkit/config/`. On a cluster, `--set` says where one of the
 scheduler's commands is, when femkit cannot find it — your site's own submit
 command, `--set scheduler.commands.submit=PATH`, is enough for femkit to know
 the scheduler — and `--scheduler` names the scheduler when femkit still
@@ -605,7 +623,9 @@ To prepare calculations on your workstation for a cluster, carry the
 cluster's record over: on the cluster, `femkit job probe --write --name
 cluster-a` writes it as `machines/cluster-a.toml` in femkit's settings
 folder; copy that file into the same folder on your workstation, and
-`femkit job machines` there lists it.
+`femkit job machines` there lists it. `local` always names the machine a
+command runs on, so `--name local` is refused: its record is
+`machine.toml`.
 
 ## Computed definitions — `model_prep`
 
@@ -620,25 +640,41 @@ femkit env install model_prep
 `project check` and `study prep` say so when a project needs it and it is
 not there.
 
-## Your observables scripts — `postprocess`
+## Your scripts' own packages
 
-The scripts that compute your observables (chapter 3, `observe.py`) run in
-femkit's `postprocess` environment — numpy, scipy, matplotlib, netCDF4,
-xarray and meshio. A project whose scripts need more says so in its project
-file, `[postprocess] packages` (chapter 3), so a copy of the project carries
-it; each machine installs them:
+Your scripts run in femkit's environments:
+
+- your geometry scripts (chapter 3, `geometry.py`) run in `gmsh`, which
+  holds Gmsh and numpy;
+- the scripts that compute your observables (chapter 3, `observe.py`) run
+  in `postprocess`, which holds numpy, scipy, matplotlib, netCDF4, xarray
+  and meshio.
+
+A project whose scripts need more says so in its project file, in the table
+named after the environment its scripts run in (chapter 3): `[gmsh]
+packages` or `[postprocess] packages`. A copy of the project carries them.
+Each machine installs them:
 
 ```bash
-femkit env install postprocess
+femkit env install gmsh postprocess
 ```
 
-installs femkit's set and every package any project under your projects root
-names, in one solve. Adding a package to a project later leaves `postprocess`
-as it is: `femkit env list` says it lacks a package your projects add, and
-`femkit doctor` names it after `to add:`; the same `femkit env install
-postprocess` installs it into the environment as it stands. A package femkit's own set already holds — numpy,
-say — is never installed again, nor held to another version: `project check`
-says so at its line of your project file.
+This installs each environment's own set, and every package any project
+under your projects root lists for it, in one solve. Each environment takes
+only the packages listed under its own name.
+
+`project check` checks what `observe.py` imports before anything runs. What a
+geometry script imports is not checked before it runs yet: a package
+missing from `[gmsh] packages` stops the script with Python's own message,
+in its run's log.
+
+Adding a package to a project later leaves the environment as it is.
+`femkit env list` says it lacks a package your projects add, and `femkit
+doctor` names it after `to add:`. The same `femkit env install` installs it
+into the environment as it stands. A package added makes no stage anew: a
+geometry that failed for want of it is launched again, in the same folder. A package femkit's own set already holds
+— numpy, say — is never installed again, nor held to another version:
+`project check` says so at its line of your project file.
 
 ## The web page — `serve`
 
@@ -659,7 +695,9 @@ femkit serve foreground   # run it in this terminal; Ctrl-C stops it
 On a workstation the page listens on `127.0.0.1`, port 8000 (`--port` to
 change). On a cluster's login node it listens on a socket only your account
 can open (`--socket`; `--tcp` for a port instead), which you reach from your
-own computer through `ssh -L`. The page shows your projects as cards; open
+own computer through `ssh -L`. `--socket` and `--port` name two different
+servers, so every `serve` command refuses them together, naming both. The
+page shows your projects as cards; open
 one to see it as a flowchart — a card for each file, its section told by the
 card's colour, shape and icon (the legend button shows each), its state in its
 badge, its findings counted; and a small card for each definition, with its
@@ -719,9 +757,10 @@ affects — the stages it would make anew — and writes the file only when you
 agree.
 
 Not built yet on the page ([plan](../plans/plan.md) § 4, G): saving your
-`definitions.py`, moving about by keyboard beyond Tab and Enter, a palette
-of each template's parts to copy into your project, and each job drawn as a
-box around its stages in Runs.
+`definitions.py`, moving about by keyboard beyond Tab and Enter, and a
+palette of each template's parts to copy into your project. Runs drawing one
+job at a time, chosen in its header, comes later too
+([plan](../plans/plan.md) § 3, checklist item 14b).
 
 ## Commands for changing femkit itself
 
@@ -775,7 +814,8 @@ for a workstation.
 ## What is not built yet
 
 Solving through a cluster's scheduler is not built yet ([plan](../plans/plan.md)
-§ 4, M4), nor solving in NGSolve ([plan](../plans/plan.md) § 4, T). Today
+§ 4, M4), nor solving in NGSolve ([plan](../plans/plan.md) § 4, checklist
+item 14g). Today
 femkit installs and proves the solvers; starts and checks your projects;
 preps a study for Elmer — its cases, and the three jobs that mesh, solve and
 observe each case — and runs them on a workstation: chapters 2 to 7.

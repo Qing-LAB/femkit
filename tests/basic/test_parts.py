@@ -10,7 +10,6 @@ import pytest
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- a fixture
 from femkit.core.schema import described
-from femkit.definitions import catalogue
 from femkit.models.study import Axis
 
 CONDITIONS = ('"potential"', '"insulating"', '"surface_charge"', '"normal_flux"', '"interface"')
@@ -137,7 +136,7 @@ def test_a_part_that_does_not_load_is_one_finding_at_each_key_its_file_writes(tm
     ("mesh/uniform.toml", SIZE, 'szie = {value = 0.1, unit = "m"}', "szie", None, ("size", "sizes")),
     ("studies/potential_distribution.toml", 'family = "lagrange"', 'family = "lagrnge"', "numerics.element.family", None,
      ('"lagrange"', '"nedelec"')),
-    ("mesh/uniform.toml", "schema = 2", "schema = 3", "schema", "2", ()),
+    ("mesh/uniform.toml", "schema = 3", "schema = 2", "schema", "3", ()),
     ("mesh/uniform.toml", "order = 1", "order = 3", "order", None, ("1", "2")),
     ("studies/potential_distribution.toml", 'family = "lagrange"', "", "numerics.element", None, ()),
 ], ids=["a misspelled key", "a misspelled value", "the one value that is right", "a value outside its list",

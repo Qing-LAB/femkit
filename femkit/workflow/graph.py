@@ -20,42 +20,41 @@ writes, and the run-status record its check writes, never its parser's write, wh
 the part it brings declares it takes (`forms`). An input `through` another is read through the runs
 that input's stage took from back to the stage that writes its type.
 
-Each stage's identity is the one rule's (`identity.made`): its kind, what it takes from, its
-documents — built by identity's builders (`identity.built`), the very documents folder writing
-hands it — its filler, the
-plan, what it brings, an engine-filled kind's extras (the case, a digest of what the engine's
-parser's write is handed, the writer digest), its engine, its programs, the target's machine and the
-fingerprint of its environment as its request resolves it — the `-cuda` twin where the GPUs it states
-ask one (`prepare.twin`).
+Each stage's identity is the one rule's (`identity.made`; ADR 0036): its kind, what it takes from,
+its documents — built by identity's builders (`identity.built`), the very documents folder writing
+hands it — its filler (`identity.filler`), what it brings, a solve's extras (the case, a digest of
+what its engine's writer is handed), its engine, the environment it runs in by its name — the
+`-cuda` twin where the GPUs it states ask one (`prepare.twin`) — and the target's machine; never
+femkit's code, whose versions its folder's prepare records with each copy (jobs.md § 3).
 
 Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
-its address, kind, typed ports, state, word and actions, `made_from`, the parts and stages it is made
-from, and, for a kind keyed by the engine, the engine; what a person reads of it, its facts — the
-environment it runs in and its folder, each by the label `stages.toml`'s `shown` gives it; each
-output port with the file the stage's newest finished run holds and the lines that open it
-(`outputs`, workflow.md § 8); a wire joins each output to the input it feeds; each case is a box of
-the stages it alone needs, and the stages several cases share lie in a box of their own, its tag
-`shown`'s too.
+its address, kind, typed ports, state, word and actions, `made_from`, the parts and stages its
+identity is made from and its study — a solve's physics and component among them, the parts what its
+engine's writer is handed is read from — and, for a kind keyed by the engine, the engine; what a
+person reads of it, its facts — the environment it runs in and its folder, each by the label
+`stages.toml`'s `shown` gives it; each output port with the file the stage's newest finished run
+holds and the lines that open it (`outputs`, workflow.md § 8); a wire joins each output to the input
+it feeds; each case is a box of the stages it alone needs, and the stages several cases share lie in
+a box of their own, its tag `shown`'s too.
 
 Whether the engine's plan realises the study's mesh at each geometry order of its cases is asked
 when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
 
 A step for another machine's target of an operation that acts on the machine it runs on — `job
-launch` of a job, a stage's missing fingerprint's `env install` and probe — and the line that opens
-an output carry that machine (`Action.on`, web.md § 7.2): `there` sets it, giving each field the
-request's model declares names a folder or a file, by its path from the project's folder
-(`located`); `study prep`, `study flow` and `job prepare` run here for any target, and stay
-operations (workflow.md § 7; jobs.md § 1).
+launch` of a job — and the line that opens an output carry that machine (`Action.on`, web.md § 7.2):
+`there` sets it, giving each field the request's model declares names a folder or a file, by its
+path from the project's folder (`located`); `study prep`, `study flow` and `job prepare` run here
+for any target, and stay operations (workflow.md § 7; jobs.md § 1).
 """
 
 from __future__ import annotations
 
 import shlex
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from femkit.core import persist, text, view
+from femkit.core import text, view
 from femkit.core.errors import Refusal, Unstated
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -173,21 +172,20 @@ role_of = parsing.role_of
 @dataclass(frozen=True)
 class Filling:
     """What fills a stage (workflow.md § 2.1): its filler type, by its name and its declaration in
-    `stages.toml`; the filler's name; its declaration, and the file that declares it."""
+    `stages.toml`; the filler's name, and its declaration."""
 
     type: str
     filler: Filler
     name: str
     declaration: Any
-    file: Path
 
 
 @dataclass
 class Context_:
     """What deriving a study's stages reads beside the project: the stage declarations; the engine,
     the environment it resolves to, its definition and its plan; the artifact types; the programs;
-    each type of shipped definition a filler type's declarations lie in, by its name; and the folder
-    of definitions all are read under (definitions.md § 2.2)."""
+    and each type of shipped definition a filler type's declarations lie in, by its name
+    (definitions.md § 2.2)."""
 
     stages: Stages
     engine: str
@@ -197,7 +195,6 @@ class Context_:
     artifacts: Mapping[str, Any]
     programs: Mapping[str, Any]
     declared: Callable[[str], Mapping[str, Any]]
-    root: Path
 
     def filling(self, kind: StageKind, block: str | None) -> Filling | None:
         """What fills a stage of ``kind`` — chosen by its filler type's rule, its declaration where
@@ -206,8 +203,7 @@ class Context_:
             return None
         f = self.stages.fillers[kind.filled_by]
         name, key = CHOSEN[f.rule](self, block)
-        return Filling(type=kind.filled_by, filler=f, name=name, declaration=self.declared(f.declarations)[key],
-                       file=catalogue.located(self.root, f.declarations, key))
+        return Filling(type=kind.filled_by, filler=f, name=name, declaration=self.declared(f.declarations)[key])
 
 
 #: How a filler is chosen, by each filler type's rule (workflow.md § 2.1), each by one generic
@@ -399,12 +395,11 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
     k = Context_(stages=catalogue.stages(ctx), engine=engine, environment=env_name,
                  definition=catalogue.environments(ctx)[env_name], plan=c.plans[engine],
                  artifacts=catalogue.artifacts(ctx), programs=catalogue.programs(ctx),
-                 declared=lambda kind: catalogue.declared(ctx, kind), root=ctx.definitions)
+                 declared=lambda kind: catalogue.declared(ctx, kind))
     units = catalogue.units(ctx)
     component = studies.cites(c, "component", study.data.component)
     recipe = studies.cites(c, "mesh", study.data.mesh)
     given = studies.given(component.data)
-    plan_sha = persist.canonical_sha256(k.plan.model_dump(mode="json"))
     physics = _physics(c, study)
     formulation = c.formulations[physics.data.formulation]
     origins = solving.Origins(study=study, physics=physics, component=component)
@@ -412,6 +407,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
                                status=k.stages.status, shared=layout.read_once(ctx).name("shared"),
                                formulation=formulation, parser=k.definition.parser.path, opened=opened)
     readers, read_after = _readers(opened, study), _read_after(k, given)
+    origin = [str(physics.address), str(component.address)]   # what a solve's writer is handed is read from
     jobs: dict[str, Resources] = {}
     stages: dict[str, Made] = {}
     order: list[tuple[str, list[str]]] = []
@@ -425,14 +421,12 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
               part: Part | None, realises: bool) -> Made:
         filling = k.filling(kind, block)
         takes = _inputs(k, kind_name, kind, filling, chain, part)
-        handed = extras = None
+        handed = None
         extra: dict = {}
         if kind.sourced("outputs") == "form":     # an engine fills it: what its parser's write is handed, unwritten
             role, mesh = next((r, i) for r, i in takes.items() if i.placed)
             handed = solving.handed(m.case, origins, formulation, k.definition, units, k.artifacts,
                                     mesh=(k.artifacts[mesh.type].file, role), kept=identity.mesh_keeps(mesh.source))
-            extras = {"case": m.id, "handed": persist.canonical_sha256(asdict(handed)),
-                      "units": k.definition.inputs.units, "writer": solving.digest(k.definition)}
         gives, asked = _outputs(k, kind_name, kind, filling, handed, part, read_after)
         environment = _environment(k, kind_name, kind, filling)
         gpus = 0 if kind.one_process else identity.within(kind, job(kind.job)).gpus   # a job's read where it counts
@@ -440,7 +434,9 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
             extra["ranks"] = job(k.stages.kinds[k.plan.solve.kind].job).ranks
         made_from = [*dict.fromkeys(i.source.address for i in takes.values()),
                      *([str(part.address)] if part is not None else []),
-                     *([str(recipe.address)] if realises else []), str(study.address)]
+                     *([str(recipe.address)] if realises else []), *(origin if handed is not None else []),
+                     str(study.address)]
+        made_from = list(dict.fromkeys(made_from))
         brings = {h.name: h.data for h in opened.held_by(part.address).values()} \
             if part is not None and kind.brings is not None else {}
         probe = Made(kind=kind_name, declared=kind, environment=environment, program=_program(kind_name, kind, filling),
@@ -450,14 +446,13 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
                      filler=filling.name if filling is not None else None, handed=handed, part=part,
                      study=study, declaration=filling.declaration if filling is not None else None, extra=extra)
         probe.documents = identity.built(probe, handing)
-        run = identity.programs_in([probe.program, probe.check, kind.before], k.programs)
-        made = identity.made(ctx, kind_name, run, t, prepare.twin(ctx, environment, gpus),
+        made = identity.made(kind_name, t, prepare.twin(ctx, environment, gpus),
                              {r: identity.Took(kind=i.source.kind, id=i.source.id) for r, i in takes.items()},
                              documents=probe.documents,
-                             filler=identity.Filler(type=filling.type, name=filling.name, sha256=persist.sha256(
-                                 filling.file)) if filling is not None else None,
-                             plan=plan_sha if kind_name in k.stages.planned() else None, brings=brings,
-                             extras=extras, engine=probe.engine)
+                             filler=identity.filler(filling.type, filling.name, filling.declaration,
+                                                    filling.filler.stage_parts) if filling is not None else None,
+                             brings=brings, case=m.id if handed is not None else None, handed=handed,
+                             engine=probe.engine)
         sid = identity.identity(made)
         address = str(StageAddress(study.address.name, kind_name, sid))
         if address not in stages:
@@ -466,20 +461,15 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: Part, made_now: lis
             stages[address] = probe
         return stages[address]
 
-    try:
-        for m in made_now:
-            chain: list[Made] = []               # this case's stages so far, in order
-            for name, step in k.stages.steps.items():
-                kinds, realises = _blocks(k, name, step, given)
-                for kind_name, block in kinds:
-                    kind = k.stages.kinds[kind_name]
-                    for part in _brought(c, study, kind, readers):
-                        chain.append(stage(m, chain, kind_name, kind, block, part, realises))
-            order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
-    except Unstated as exc:
-        if exc.code != identity.NO_FINGERPRINT:
-            raise
-        raise there_all(opened, t, exc) from None
+    for m in made_now:
+        chain: list[Made] = []               # this case's stages so far, in order
+        for name, step in k.stages.steps.items():
+            kinds, realises = _blocks(k, name, step, given)
+            for kind_name, block in kinds:
+                kind = k.stages.kinds[kind_name]
+                for part in _brought(c, study, kind, readers):
+                    chain.append(stage(m, chain, kind_name, kind, block, part, realises))
+        order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, target=t, engine=engine, stages=stages, cases=order, issues=[],
                    engines=studies.solvers(c, study))
 
@@ -551,12 +541,6 @@ def there(opened: Opened, t: prepare.Target, action: view.Action) -> view.Action
     """A next step as the target's machine takes it (workflow.md § 7; web.md § 7.2), by the core's
     one way (`view.at`)."""
     return view.at(action, None if t.here else view.Machine(t.name, opened.project.folder))
-
-
-def there_all(opened: Opened, t: prepare.Target, exc: Refusal) -> Refusal:
-    """A refusal whose next steps are each taken as the target's machine takes it (`there`)."""
-    exc.next = tuple(there(opened, t, a) for a in exc.next)
-    return exc
 
 
 # ------------------------------------------------------------------ the outputs, opened

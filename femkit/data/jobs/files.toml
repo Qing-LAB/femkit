@@ -102,8 +102,9 @@ says = "the scheduler header that starts run.sh, on a target with a scheduler (n
 name = "prepared.json"
 lies = ["calculation", "launch"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["job prepare", "job launch", "job status"]
-says = "what prepare resolved — written last (jobs.md § 3, step 7)"
+readers = ["job prepare", "job launch", "job status", "study prep", "case show"]
+copied = true
+says = "what prepare resolved, each file of femkit's it copied with its version among it — written last (jobs.md § 3, step 7); a run's copy says what the run ran"
 
 [files.run]
 name = "run-NNN"

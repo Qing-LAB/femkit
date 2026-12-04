@@ -17,7 +17,8 @@ It builds `case` — `case.run`, the solve's run, from the run's `shared.json`; 
 `case.study`, `case.engine`; `case.forms["<form>"]`, each standard form's file — imports the part's
 script once and calls each observable's function with `case`, each call within the time limit its
 entry in `programs.toml` states, held by the one check of a typed value (`values.checked`). With
-none refused it writes VALUES through the one store's writer; it writes RETURNED, a `returned`
+none refused it writes VALUES through the one store's writer, its attributes the provenance the
+document gives and the SHA-256 of the script it ran; it writes RETURNED, a `returned`
 document — each refusal, the observable and why — which the generic check of declared outputs reads.
 It exits 0 when it ran through, whatever its functions did; a malformed call exits 2.
 
@@ -110,7 +111,7 @@ def main(argv: list[str]) -> int:
             variables[name] = {"type": o["type"], "values": value, "dims": tuple(dims), "units": o["units"],
                                "declared_unit": o["declared_unit"],
                                "long_name": o["long_name"], "coordinates": dims}
-        values.write(values_file, variables, doc["attributes"])
+        values.write(values_file, variables, {**doc["attributes"], "script_sha256": documents.sha256(doc["script"])})
         for name in held:
             print(f"{name} = {held[name]!r}", flush=True)
     documents.write(returned, "returned", documents.make("returned", refused=refused))

@@ -14,9 +14,8 @@ dimensional meanings and derived quantities; how each is stated in a model is
 
 1. Terms and symbols
 2. The equation
-3. Conditions on an outer boundary —
-   `potential`, `insulating`, `surface_charge`, `normal_flux`, and the sign of
-   the normal
+3. Conditions on a face — `potential`, `insulating`, `surface_charge`,
+   `normal_flux`, on an outer face or between two bodies, and the sign of each
 4. Between two domains — `interface`
 5. Sources — `charge_density`
 6. What each dimension means
@@ -32,6 +31,8 @@ Every symbol below is used with this meaning, and in these units, throughout.
 |---|---|---|
 | domain, $\Omega$ | the part of space where the equation is solved: the union of the model's domain regions. A conductor is never part of it (§ 3) | — |
 | outer boundary, $\partial\Omega$ | the surface (in 2-D, the curve) that encloses $\Omega$ | — |
+| body | a domain region: one of the model's regions of the frame's own dimension | — |
+| face, $F$ | a group one dimension below the frame's: part of $\partial\Omega$ (an outer face), or a surface inside $\Omega$ shared by two bodies | — |
 | interface | a surface inside $\Omega$ shared by two domain regions | — |
 | conductor | a body of metal outside $\Omega$, whose surface is part of $\partial\Omega$; the field inside it is zero | — |
 | $\mathbf{n}$ | on $\partial\Omega$, the unit normal pointing **out of** $\Omega$ — on a conductor's surface, into the conductor | — |
@@ -41,8 +42,10 @@ Every symbol below is used with this meaning, and in these units, throughout.
 | $\epsilon_0$ | the vacuum permittivity, $8.8541878188\times10^{-12}$ (CODATA 2022) | F/m |
 | $\epsilon_r$ | a material's relative permittivity: real, positive, one number per material | 1 |
 | $\rho$ | the free charge density in $\Omega$, zero unless a source states it | C/m³ |
-| $\sigma$ | the free charge per unit area on a conductor's surface | C/m² |
-| $q$ | a prescribed normal flux, $\mathbf{n}\cdot\mathbf{D}$ | C/m² |
+| $\mathbf{n}_i$ | on a face $F$, the unit normal pointing out of body $i$, one of the bodies that touch $F$ | — |
+| $\Phi_F$ | the flux leaving the bodies that touch $F$, through $F$: $\sum_i \mathbf{n}_i\cdot\mathbf{D}_i$ (§ 3) | C/m² |
+| $\sigma$ | the free charge per unit area on a face: a conductor's surface, or a charged sheet between two bodies | C/m² |
+| $q$ | a prescribed flux leaving the bodies through a face, $\Phi_F$; on an outer face, $\mathbf{n}\cdot\mathbf{D}$ | C/m² |
 | $w=\tfrac12\,\mathbf{E}\cdot\mathbf{D}$ | the energy density | J/m³ |
 
 Coordinates are in metres.
@@ -59,29 +62,58 @@ One condition on each part of $\partial\Omega$ (§ 3) makes the solution unique;
 where only flux conditions are stated, at least one `potential` must be, or
 $\phi$ is fixed only up to a constant.
 
-## 3. Conditions on an outer boundary
+## 3. Conditions on a face
 
-Each condition on a boundary is one of these kinds, stated in the model:
+A condition stands on a face $F$: a group one dimension below the frame's.
+The face may lie on the outer boundary $\partial\Omega$, or between two
+domain regions, inside $\Omega$. Each kind means one thing on any face, so
+no kind needs a direction to be chosen.
 
-| kind | what it states | its parameter |
+**The flux leaving the bodies that touch the face.** For each body $i$ that
+touches $F$, let $\mathbf{n}_i$ be the unit normal on $F$ pointing out of
+that body, and $\mathbf{D}_i$ the displacement on that body's side of $F$.
+The flux leaving the bodies through $F$ is
+
+$$
+\Phi_F=\sum_i \mathbf{n}_i\cdot\mathbf{D}_i .
+$$
+
+- On an outer face, one body touches $F$, and $\mathbf{n}_1=\mathbf{n}$
+  (§ 1). So $\Phi_F=\mathbf{n}\cdot\mathbf{D}$.
+- On a face between two bodies, $\mathbf{n}_2=-\mathbf{n}_1$. So
+  $\Phi_F=\mathbf{n}_1\cdot(\mathbf{D}_1-\mathbf{D}_2)$: the jump of the
+  normal displacement across the face. Gauss's law over a thin pill-box
+  across $F$ gives $\Phi_F=-\sigma$, where $\sigma$ is the free charge per
+  unit area on $F$.
+
+$\Phi_F$ is the one quantity the weak form carries on a face. Multiply the
+equation of § 2 by a test function $v$, and integrate by parts over each
+body. Each face then contributes $\int_F \Phi_F\, v\,\mathrm{d}s$ once,
+whatever touches it. A flux condition states $\Phi_F$ there.
+
+Each condition is one of these kinds:
+
+| kind | what it states on a face $F$ | its parameter |
 |---|---|---|
-| `potential` | $\phi=\phi_D$: the boundary is held at a potential (a Dirichlet condition) | `value`: $\phi_D$, in V |
-| `insulating` | $\mathbf{n}\cdot\mathbf{D}=0$: no field line crosses the boundary (the natural condition) | — |
-| `surface_charge` | $\mathbf{n}\cdot\mathbf{D}=-\sigma$: the boundary is the surface of a conductor carrying free charge $\sigma$ | `value`: $\sigma$, in C/m² |
-| `normal_flux` | $\mathbf{n}\cdot\mathbf{D}=q$: a known flux crosses the boundary, which is no charged conductor — a cut through a larger problem, say (a Neumann condition) | `value`: $q$, in C/m² |
+| `potential` | $\phi=\phi_D$ on $F$: the face is held at a potential (a Dirichlet condition) | `value`: $\phi_D$, in V |
+| `insulating` | $\Phi_F=0$. On an outer face, $\mathbf{n}\cdot\mathbf{D}=0$: no field line crosses the boundary (the natural condition). On a face between two bodies, the normal displacement is continuous across $F$, as `interface` states (§ 4): the face does not cut the field | — |
+| `surface_charge` | $\Phi_F=-\sigma$. On an outer face, the boundary is the surface of a conductor carrying free charge $\sigma$. On a face between two bodies, $\sigma$ is a free charge sitting on the face, a charged sheet | `value`: $\sigma$, in C/m² |
+| `normal_flux` | $\Phi_F=q$: a known flux leaves the bodies through $F$. On an outer face, $\mathbf{n}\cdot\mathbf{D}=q$: a cut through a larger problem, say (a Neumann condition). On a face between two bodies, the normal displacement jumps by $q$ across $F$, as a sheet of charge $-q$ would make it | `value`: $q$, in C/m² |
 
 What each kind fixes, as this table states it — the quantity, the normal it
 is taken along and the sign its value takes — is declared once for femkit's
 code as the kind's `defines` in `femkit/data/formulations/electrostatics.toml`,
 the convention every engine's translation starts from
 ([`../contracts/models.md`](../contracts/models.md) § 9.1); the two say the
-same, and this section says why.
+same, and this section says why. Its normal, `outward`, is the normal out of
+each body that touches the face.
 
 **The sign of `surface_charge`.** On a conductor's surface, $\mathbf{n}$ points
 into the conductor (§ 1), and $\mathbf{D}=0$ inside it. Gauss's law over a thin
 pill-box across the surface then gives $-\mathbf{n}\cdot\mathbf{D}=\sigma$.
 So `surface_charge` takes the physical charge $\sigma$, and femkit writes
-$\mathbf{n}\cdot\mathbf{D}=-\sigma$ to the solver.
+$\Phi_F=\mathbf{n}\cdot\mathbf{D}=-\sigma$ to the solver. On a charged sheet
+between two bodies, the same pill-box gives $\Phi_F=-\sigma$ too.
 
 For example, take a parallel-plate capacitor. $\Omega$ is the gap, and the left
 plate carries $+\sigma$:
@@ -95,6 +127,13 @@ Stated instead as `normal_flux`, the same plate would need `value` $=-\sigma$.
 That is why the two are separate kinds: each takes the number a person has in
 hand, and neither leaves a sign to remember.
 
+Whether an engine applies a flux condition on a face between two bodies as
+this section states is not measured yet. It is to be measured on a charged
+sheet between two plates, whose answer is exact
+([`../plans/plan.md`](../plans/plan.md) § 4, T, slice 5). Until then, each
+engine's row for it is marked as not checked by a run, once the map is built
+([`../contracts/translation.md`](../contracts/translation.md) § 5).
+
 ## 4. Between two domains
 
 The potential is continuous across an interface by the function space. The
@@ -104,6 +143,12 @@ and by nothing where none is stated. A face between two domains is therefore
 continuous without being named. Named as an interface region, it carries
 `interface`, which states that continuity
 ([`../contracts/models.md`](../contracts/models.md) § 3).
+
+A condition of § 3 may stand on such a face too. `insulating` there states
+the same continuity as `interface`: no flux leaves the two bodies through the
+face. `surface_charge` and `normal_flux` there state a jump of the normal
+displacement across the face (§ 3), and `potential` holds the face at a
+potential.
 
 ## 5. Sources
 

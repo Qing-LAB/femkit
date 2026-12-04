@@ -103,18 +103,17 @@ EMPTY = {"key": "activation.preamble", "no_preamble": True}   # the step that st
     ({"key": "build.jobs", "value": ["8", "16"]}, [{"key": "build.jobs"}]),
     ({"key": "paths.projects"}, [{"key": "paths.projects"}]),
     ({"key": "activation.preamble"}, [SET, EMPTY]),
-    ({"key": "activation.preamble", "value": ["module load x"], "no_preamble": True}, [SET, EMPTY]),
     ({"key": "build.jobs", "no_preamble": True}, [{"key": "build.jobs"}]),
-], ids=["two words for one value", "no words", "no words for a list", "words and the flag stating it empty",
-        "the flag of another key"])
+], ids=["two words for one value", "no words", "no words for a list", "the flag of another key"])
 def test_a_value_in_a_form_its_key_does_not_take_is_refused_each_form_its_next_step(request_, steps):
     """Fails if config set writes, or guesses, a value given in a form its key does not take — two
     words for a key of one value, none at all, a list emptied by no words, the flag stating a list
-    empty beside words or for another key — or refuses it otherwise than about the key, with each form
-    of the command for the key as its next steps: its value to fill and, for a list whose field
-    declares a flag stating it empty, that flag (config.md § 3.2: "Giving no words never empties a
-    list … refused about the key (`invalid-value`), each form of the command for that key its next
-    steps")."""
+    empty for another key — or refuses it otherwise than about the key, with each form of the command
+    for the key as its next steps: its value to fill and, for a list whose field declares a flag
+    stating it empty, that flag (config.md § 3.2: "Giving no words never empties a list … refused
+    about the key (`invalid-value`), each form of the command for that key its next steps"). Words
+    beside that flag are two options that contradict each other, which the request refuses
+    (test_api.py)."""
     with refused(UsageError, "invalid-value", request_["key"]) as caught:
         planned("config.set", **request_)
     assert [(a.call.request, [f.field for f in a.fills]) for a in caught.value.next] == [

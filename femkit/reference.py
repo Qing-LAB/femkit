@@ -28,11 +28,13 @@ from femkit.core.operations import Context, Outcome, Plan, Result, Step, operati
 from femkit.core.persist import atomic_write_text, inline_text, json_text, read_text
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
 from femkit.jobs import addresses, folders, layout, runs
 from femkit.jobs.record import Record
 from femkit.jobs.request import JobRequest
+from femkit.models import project as project_file
 from femkit.models.cases import Case
 from femkit.projects import layout as layouts
 from femkit.projects import location
@@ -51,7 +53,8 @@ def pages() -> dict[str, tuple[str, str, list[type[Model]]]]:
                         [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
                         + [layouts.Layout, page.PageFile, themes.Theme]),
         "config": ("User configuration", "`<config>/config.toml`", [UserConfig]),
-        "machines": ("Machine records", "`<config>/machines/<name>.toml`", [Record]),
+        "machines": ("Machine records", "`<config>/machine.toml`, this machine's, and `<config>/machines/<name>.toml`, "
+                     "another machine's", [Record]),
         "jobs": ("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
                  "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
                  "records, and a job's address",
@@ -97,7 +100,7 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
         return SchemaCheckResult(issues=[i for err in exc.errors for i in _issues(err)])
     from femkit import registry               # here: the registry imports this module
     ops = registry.operations()
-    issues = _benchmark_issues(cat, ctx) + _template_issues(cat)
+    issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _package_issues(cat, root)
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
               lambda: layouts.read(root),
@@ -152,6 +155,26 @@ def _machine_issues(root: Path) -> list[Issue]:
             except DefinitionError as exc:
                 out += _issues(exc)
     return out
+
+
+def _package_issues(cat, root: Path) -> list[Issue]:
+    """The project file's tables of packages against the environments and the stage kinds
+    (models.md § 2; definitions.md § 4.7): each table is named after a tool environment, and the
+    environments with a table are exactly those a stage kind that brings a part runs in — where the
+    person's scripts run. Here, above both layers, as the definitions may not import `models`."""
+    tables, schema, stages = set(project_file.tables()), Path(project_file.__file__), catalogue.located(root, "stages")
+    running = {k.environment: name for name, k in cat.stages.kinds.items()
+               if k.brings is not None and isinstance(k.environment, str)}
+    said = [(schema, f"the project file's table `[{t}]` is named after no tool environment, so what it lists "
+                     "would reach none") for t in sorted(tables)
+            if t not in cat.environments or not cat.environments[t].tool]
+    said += [(stages, f"the stage kind {quoted(kind)} runs your scripts in {quoted(env)}, which has no table of packages in the "
+                      "project file, so what those scripts need could not be listed")
+             for env, kind in sorted(running.items()) if env not in tables]
+    said += [(schema, f"the project file's table `[{t}]`: no stage kind that runs your scripts runs in {quoted(t)}, so "
+                      "no script would import what it lists") for t in sorted(tables - set(running))]
+    return [Issue(severity="error", code="definition-invalid", subject=str(file), message=f"{file}: {m}")
+            for file, m in said]
 
 
 def _template_issues(cat) -> list[Issue]:
@@ -229,13 +252,13 @@ def _type_name(annotation: Any) -> str:
 
 def _one_type(annotation: Any) -> str:
     if values := allowed(annotation):                            # a Literal's values, text or not
-        return " \\| ".join(f"`{a}`" for a in values)
+        return " \\| ".join(quoted(a) for a in values)
     if (item := items_of(annotation)) is not None:
         return f"list of {_type_name(item)}"
     if (value := values_of(annotation)) is not None:
         return f"table of {_type_name(keys_of(annotation))} → {_type_name(value)}"
     if isinstance(annotation, type) and issubclass(annotation, enum.Enum):
-        return " \\| ".join(f"`{m.value}`" for m in annotation)
+        return " \\| ".join(quoted(m.value) for m in annotation)
     if isinstance(annotation, type) and issubclass(annotation, Model):
         return f"[{annotation.__name__}](#{annotation.__name__.lower()})"
     return {str: "text", int: "integer", float: "number", Decimal: "number", bool: "boolean", Path: "path"}.get(
@@ -253,7 +276,7 @@ def _default(field: FieldInfo) -> str:
         return "—"
     if isinstance(value, Model):
         return "see table"
-    return f"`{inline_text(value)}`" if value not in ([], {}) else "empty"   # as the file writes it
+    return quoted(inline_text(value)) if value not in ([], {}) else "empty"   # as the file writes it
 
 
 def _nested(annotation: Any) -> list[type[Model]]:
@@ -299,7 +322,7 @@ def render_model(model: type[Model], seen: set) -> list[str]:
             meaning += f". {QUANTITIES[extra['quantity']].sentence.capitalize()}"
         if "placeholders" in extra:
             meaning += ". Placeholders: " + ", ".join("`{%s}`" % p for p in extra["placeholders"])
-        lines.append(f"| `{field.alias or name}` | {_type_name(field.annotation)} | {_default(field)} | {meaning} |")  # the key as written
+        lines.append(f"| {quoted(field.alias or name)} | {_type_name(field.annotation)} | {_default(field)} | {meaning} |")  # the key as written
         nested += _nested(field.annotation)
     lines.append("")
     for sub in nested:

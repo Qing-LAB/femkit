@@ -256,18 +256,18 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
     projects.md § 6: "nothing for one using a parameter that does not resolve, whose own finding
     says why")."""
     kit.rewrite(slab / "project.toml", *DEF)
-    (slab / MESH).write_text('schema = 2\nsize = "length"\norder = 2\n'
+    (slab / MESH).write_text('schema = 3\nsize = "length"\norder = 2\n'
                              '[sizes]\nmiddle = 0.05\nleft = {value = 0.05, unit = "furlong"}\n'
                              'right = "broken"\nsides = "interface"\n')
     assert checked(slab) == [
         ("wrong-dimension", MESH, "sizes.middle", '{value = 0.05, unit = "m"}', ()),
         ("bad-quantity", MESH, "sizes.left", None, ()),
         ("growth-required", MESH, "growth", None, ())]
-    (slab / MESH).write_text('schema = 2\nsize = {value = 2, unit = "V"}\norder = 1\ngrowth = {value = 1, unit = "m"}\n'
+    (slab / MESH).write_text('schema = 3\nsize = {value = 2, unit = "V"}\norder = 1\ngrowth = {value = 1, unit = "m"}\n'
                              '[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     assert checked(slab) == [("wrong-dimension", MESH, "size", None, ()),
                              ("wrong-dimension", MESH, "growth", None, ())]
-    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\ngrowth = 0\n'
+    (slab / MESH).write_text('schema = 3\nsize = {value = 0.1, unit = "m"}\norder = 1\ngrowth = 0\n'
                              '[sizes]\nmiddle = {value = 0.05, unit = "m"}\n')
     assert checked(slab) == [("out-of-range", MESH, "growth", None, ())]
 
@@ -276,11 +276,11 @@ def test_a_recipes_sizes_out_of_their_range_are_findings_at_their_keys(slab):
     """Fails if a recipe's size or a size on a group not above 0 passes `project check` — to fail
     only once the mesh step runs — or is a finding at another key (geometry.md § 6: each rule of a
     recipe's values is the recipe's check's)."""
-    (slab / MESH).write_text('schema = 2\nsize = {value = 0, unit = "m"}\norder = 1\ngrowth = 0.5\n'
+    (slab / MESH).write_text('schema = 3\nsize = {value = 0, unit = "m"}\norder = 1\ngrowth = 0.5\n'
                              '[sizes]\nleft = {value = -0.02, unit = "m"}\nright = {value = 0.02, unit = "m"}\n')
     assert checked(slab) == [("out-of-range", MESH, "size", None, ()),
                              ("out-of-range", MESH, "sizes.left", None, ())]
-    (slab / MESH).write_text('schema = 2\nsize = {value = 0.1, unit = "m"}\norder = 1\n')
+    (slab / MESH).write_text('schema = 3\nsize = {value = 0.1, unit = "m"}\norder = 1\n')
     assert checked(slab) == []
 
 

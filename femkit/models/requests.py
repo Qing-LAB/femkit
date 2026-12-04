@@ -11,6 +11,7 @@ from femkit.core.commandline import ARGUMENT
 from femkit.core.errors import UsageError
 from femkit.core.schema import meant
 from femkit.core.view import Verb
+from femkit.core.words import quoted
 from femkit.projects.requests import ProjectRequest
 
 
@@ -52,7 +53,7 @@ def unknown(name: str, known: Sequence[str], steps: tuple) -> UsageError:
     """The refusal of `--engine` naming an engine no engine environment declares (models.md § 11.1),
     with the one closest it may mean; ``known``, the catalogue's engines, and ``steps``, the command
     again with each engine that can solve the study."""
-    return UsageError(f"`{name}` is not an engine; the engines: {', '.join(known)}" + meant(name, list(known)), steps,
+    return UsageError(f"{quoted(name)} is not an engine; the engines: {', '.join(known)}" + meant(name, list(known)), steps,
                       code=NO_SUCH_ENGINE, subject=name)
 
 

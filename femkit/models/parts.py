@@ -14,13 +14,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
-from typing import Any, Iterable, Iterator
+from typing import Any, Iterator
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from femkit.core.issues import Issue
 from femkit.core.schema import (Measured, Model, allowed, classes, field_extras, field_named, meant, nearest,
                                 references, values_of)
+from femkit.core.words import quoted
 from femkit.materials.assign import ASSIGNMENT, DATASETS, GROUP, PROPERTY
 from femkit.materials.material import Answer, answering
 from femkit.projects import door
@@ -132,14 +133,7 @@ def called(address: Address) -> str:
     kind named in the plural, as an observables part's is, never reads as many (projects.md § 5)."""
     if address.name is None:
         return "the project file"
-    return f"`{address}`"
-
-
-def listed(items: Iterable[str], form: str = "`{}`") -> str:
-    """Names as a person lists them: `` `a` ``, `` `a` and `b` ``, `` `a`, `b` and `c` `` — each
-    in ``form``."""
-    shown = [form.format(i) for i in items]
-    return " and ".join(shown) if len(shown) < 3 else ", ".join(shown[:-1]) + " and " + shown[-1]
+    return quoted(address)
 
 
 @dataclass(frozen=True)
@@ -183,7 +177,7 @@ def cited(c: Checking, part: Part) -> Iterator[Issue]:
             right = [m.near if n == m.name else n for n in _value(part.data, m.keys)]
         yield c.issue(part, *m.keys, code="no-such-part", label=m.name, right=right,
                       choices=() if right is not None else m.there,
-                      message=f"the project holds no {' or '.join(m.kinds)} `{m.name}`" + meant(m.name, m.there))
+                      message=f"the project holds no {' or '.join(m.kinds)} {quoted(m.name)}" + meant(m.name, m.there))
 
 
 def _value(data: Any, keys: tuple[str, ...]) -> Any:

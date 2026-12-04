@@ -14,7 +14,7 @@ an engine's input writer. Decisions 3–5 are amended by
 a line that the engine cannot take holds a solve back, with T; until then
 it refuses `study prep` ([`models.md`](../contracts/models.md) § 7). The decisions are
 withdrawn. An unproven line is said, and comparisons refuse nothing
-because of it
+because of it. Decisions 2 and 3 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): an engine's abilities are its map, and the match is that map applied to one case.
 
 **Authority:** the reasons and the alternatives only;
 [`models.md`](../contracts/models.md) owns the rules

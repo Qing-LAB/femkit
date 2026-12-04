@@ -12,7 +12,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Any, Callable, Iterator, Literal, Mapping, Protocol, TypeVar
+from typing import IO, Any, Callable, Iterable, Iterator, Literal, Mapping, Protocol, TypeVar
 
 from pydantic import Field, ValidationError, computed_field
 
@@ -23,7 +23,9 @@ from femkit.core.issues import Issue
 from femkit.core.locks import SUBJECT, subject_lock
 from femkit.core.process import identify
 from femkit.core.view import Verb
-from femkit.core.schema import SHA256, WANTED, Model, closed, described, field_extras, matching, problems
+from femkit.core.schema import (SHA256, WANTED, Model, closed, contradictions, described, either, field_extras, given,
+                                matching, problems)
+from femkit.core.words import quoted
 
 T = TypeVar("T")
 
@@ -436,12 +438,15 @@ class Operation:
     def request_from(self, data: dict, ctx: Context) -> Model:
         """The request from its values — the command line's words, the page's JSON — validated by
         the request model alone (api.md § 4.1); one that does not validate is refused as `refused`
-        says it: the one refusal of a bad request, on every surface, a field's choices named as
-        ``ctx``'s definitions hold them (definitions.md § 2.2)."""
+        says it, and one that does as `paired` says its declared pairs: the one refusal of a bad
+        request, on every surface, a field's choices named as ``ctx``'s definitions hold them
+        (definitions.md § 2.2)."""
         try:
-            return self.request.model_validate(data)
+            req = self.request.model_validate(data)
         except ValidationError as exc:
             raise refused(self.verb, data, exc.errors(), ctx) from None
+        paired(self.verb, req, data, ctx)
+        return req
 
     def run(self, req: Model, ctx: Context) -> Result:
         assert not self.changes, f"{self.name} changes things: plan, then apply"
@@ -534,10 +539,9 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
     the request does not take, or a problem of the whole request, in the plain words a file's problem
     is said in (`schema.problems`), never pydantic's; and, as the next step, the request again with
     what was given right, each field to give again still to fill, and, for a closed list, one request
-    for each of its choices — none for a problem of the whole request, options that contradict each
-    other, which names no field to give again: its refusal says why alone (api.md § 4.1). Such a
-    problem comes alone, its check run only once every field reads. A `UsageError`,
-    `invalid-request`, its subject the operation."""
+    for each of its choices — none for a problem of the whole request, which names no field to give
+    again: its refusal says why alone (api.md § 4.1). A `UsageError`, `invalid-request`, its subject
+    the operation."""
     request = verb.request
     fields = request.model_fields
     by_key = {field.alias or name: name for name, field in fields.items()}
@@ -556,21 +560,59 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
         if error["type"] == "missing":
             said.append(f"{typed} is missing: {described(field, ctx=ctx)}")
         elif choices(name):
-            said.append(f"{typed.split()[0]} is `{given}`, and it takes "
-                        + " or ".join(f"`{c}`" for c in choices(name)))
+            said.append(f"{typed.split()[0]} is {quoted(given)}, and it takes "
+                        + " or ".join(quoted(c) for c in choices(name)))
         elif error["type"] in WANTED:
-            said.append(f"{typed} is `{given}`, and it should be {WANTED[error['type']]}: {described(field, ctx=ctx)}")
+            said.append(f"{typed} is {quoted(given)}, and it should be {WANTED[error['type']]}: "
+                        f"{described(field, ctx=ctx)}")
         else:
-            said.append(f"{typed} is `{given}`: {error['msg'].removeprefix('Value error, ')}")
+            said.append(f"{typed} is {quoted(given)}: {error['msg'].removeprefix('Value error, ')}")
     wrong = list(dict.fromkeys(wrong))
-    given = {by_key[k]: v for k, v in data.items()
-             if k in by_key and by_key[k] not in wrong and v != fields[by_key[k]].default}
+    right = _right(verb, data, wrong)
     choosing = next((n for n in wrong if choices(n)), None)
     fills = [view.Fill(field=n, label=described(fields[n], ctx=ctx)) for n in wrong if n != choosing]
-    whole = any(not error["loc"] for error in errors)
-    again = [] if whole else [view.command(verb, fills=fills, **given, **({choosing: c} if choosing else {}))
-                              for c in (choices(choosing) if choosing else [None])]
+    again = [] if any(not error["loc"] for error in errors) else [
+        view.command(verb, fills=fills, **right, **({choosing: c} if choosing else {}))
+        for c in (choices(choosing) if choosing else [None])]
     return UsageError("\n  ".join(said), tuple(again), code="invalid-request", subject=verb.name)
+
+
+def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
+    """The one check of what a request's fields declare of each other (core.md § 2), at its one
+    door, `Operation.request_from`, once every field reads — so no request writes it, and its model
+    stays below the command line's words: two fields given together where one `contradicts` the
+    other, refused naming both (`commandline.contradicting`), with no next step, as the person keeps
+    one; none given of fields of which it takes exactly one (`either`), refused naming each
+    (`commandline.neither`), and the request offered again with each — a flag set, any other field
+    to fill — the field's help, with its choices, its note (api.md § 4.1). A `UsageError`,
+    `invalid-request`, its subject the operation."""
+    request = verb.request
+    for name, other in contradictions(request):
+        if given(req, name) and given(req, other):
+            raise UsageError(commandline.contradicting(request, name, other), (), code="invalid-request",
+                             subject=verb.name)
+    for fields in either(request):
+        if not any(given(req, name) for name in fields):
+            right = _right(verb, data, ())
+
+            def each(name: str) -> view.Action:
+                field = request.model_fields[name]
+                flag, help_ = commandline.spelling(name, field).kind == "flag", described(field, ctx=ctx)
+                return view.command(verb, note=help_, **right, **({name: True} if flag else {}),
+                                    fills=[] if flag else [view.Fill(field=name, label=help_)])
+
+            raise UsageError(commandline.neither(request, fields), tuple(each(name) for name in fields),
+                             code="invalid-request", subject=verb.name)
+
+
+def _right(verb: Verb, data: dict, wrong: Iterable[str]) -> dict:
+    """What a refused request gave right, to give again in its next steps: each field given, by its
+    name, none of ``wrong`` — given as `schema.given` says, a value other than its default, a
+    default made by its factory too."""
+    fields = verb.request.model_fields
+    by_key = {field.alias or name: name for name, field in fields.items()}
+    return {by_key[k]: v for k, v in data.items() if k in by_key and by_key[k] not in wrong
+            and v != fields[by_key[k]].get_default(call_default_factory=True)}
 
 
 def operation(

@@ -192,7 +192,7 @@ def _array(c, case_id: str, name: str, held: ObservedVariable, found: dict[str, 
         value: Any = held.values
         for i in index:
             value = value[i]
-        points.append({**{d: f"{axes[k][i]!r} {units[d]}".removesuffix(" 1")
+        points.append({**{d: f"{text.show(axes[k][i])} {units[d]}".removesuffix(" 1")
                           for k, (d, i) in enumerate(zip(held.dimensions, index))},
                        "value": _number(c, value, dimension, display)})
     return ResultArray(case=case_id, observable=name, units=units, points=points)

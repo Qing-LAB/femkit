@@ -6,9 +6,10 @@ and holds the lock of what it writes into — the library's or the project's (ma
 core.md § 5). The file is read through `core/persist.py`, and the new material written through
 the door, built apart and moved into place (projects.md § 6).
 
-Its refusals, besides the importer's (`importer.py`), the door's and those of finding the
-projects root and a project (`projects/location.py`), each with its code and subject, and what to
-do instead (core.md § 9; materials.md § 7):
+Its request takes exactly one of `--library` and `--project`, and refuses both or neither
+(api.md § 4.1). Its refusals, besides the importer's (`importer.py`), the door's and those of
+finding the projects root and a project (`projects/location.py`), each with its code and subject,
+and what to do instead (core.md § 9; materials.md § 7):
 - `no-such-source` (`UsageError`, subject the source given): no importer is declared for it — the
   import as each declared source's file its next steps;
 - `unreadable` (`UsageError`, subject the file given): the file is there and cannot be read;
@@ -29,7 +30,6 @@ from __future__ import annotations
 import builtins
 
 from pathlib import Path
-from typing import Callable
 
 from pydantic import Field
 
@@ -37,6 +37,7 @@ from femkit.core import persist, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.materials import importer, material
 from femkit.materials.importer import Imported
@@ -72,7 +73,7 @@ class ImportOutcome(Outcome):
             *([view.Next(label="check the project it is in", actions=self.next)] if self.next else [])])
 
 
-def _library(req: ImportRequest, ctx: Context, layout: Layout, kind: str) -> Home:
+def _library(ctx: Context, layout: Layout, kind: str) -> Home:
     """The global library of ``kind`` at the projects root; refused, `no-library`, where the root
     holds none yet."""
     library = Library(location.root(ctx), layout.libraries()[kind])
@@ -83,25 +84,19 @@ def _library(req: ImportRequest, ctx: Context, layout: Layout, kind: str) -> Hom
     return library
 
 
-def _project(req: ImportRequest, ctx: Context, layout: Layout, kind: str) -> Home:
-    """The project the request names, or the one the command runs in (projects.md § 1)."""
-    return location.locate(ctx, req.project, Path.cwd())
-
-
-#: Where each `--into` puts the new material.
-INTO: dict[str, Callable[[ImportRequest, Context, Layout, str], Home]] = {"library": _library, "project": _project}
-
-
 def _target(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str]:
-    """What the new material goes into, the layout, and the material's part kind in it."""
+    """What the new material goes into — the global library, or the project the request names
+    (projects.md § 1) — the layout, and the material's part kind in it."""
     layout = layouts.read_once(ctx)
     kind = layout.kind_of(material.KEY)
-    return INTO[req.into](req, ctx, layout, kind), layout, kind
+    if req.library:
+        return _library(ctx, layout, kind), layout, kind
+    return location.named(ctx, req.project), layout, kind     # the request names one (`either`)
 
 
 def _again(req: ImportRequest, note: str, fill: view.Fill | None = None, **changes) -> view.Action:
     """The import as ``req`` asks it but for ``changes``, and for the value ``fill`` asks for."""
-    values = {k: v for k, v in req.model_dump(mode="json").items() if v is not None} | changes
+    values = req.model_dump(mode="json", exclude_defaults=True) | changes
     if fill is not None:
         values.pop(fill.field, None)
     return view.command(MATERIAL_IMPORT, note=note, fills=[fill] if fill is not None else [], **values)
@@ -132,7 +127,7 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
     except Refused as exc:
         free = _free(home, layout, kind, req.name)
         fill = view.Fill(field="name", label="another name for the new material", example=free)
-        raise Refused(f"{exc}" + (f" (`{free}` is free)" if free else "") + "; to add the dataset to the material there, "
+        raise Refused(f"{exc}" + (f" ({quoted(free)} is free)" if free else "") + "; to add the dataset to the material there, "
                       "copy its lines and table into it",
                       (_again(req, "the import under another name", fill),), code=exc.code,
                       subject=exc.subject) from None
@@ -148,7 +143,7 @@ def _found_first(home: Home, kind: str, req: ImportRequest, ctx: Context) -> lis
     if listed is None or req.name not in listed.names:
         return []
     return [Issue(severity="warning", code="found-first", subject=str(Address(kind, req.name)),
-                  message=f"your global library has a material {req.name} too: from now on `{req.name}` names the "
+                  message=f"your global library has a material {req.name} too: from now on {quoted(req.name)} names the "
                           f"project's, and `{names.GLOBAL}{req.name}` the library's")]
 
 
@@ -166,7 +161,7 @@ def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path,
     be new — and what the file becomes."""
     importers = catalogue.importers(ctx)
     if req.source not in importers:
-        raise UsageError(f"no importer is named {req.source!r}; the importers: {', '.join(importers) or 'none'}",
+        raise UsageError(f"no importer is named {quoted(req.source)}; the importers: {', '.join(importers) or 'none'}",
                          tuple(_again(req, f"the file read as {s}'s", source=s) for s in importers),
                          code="no-such-source", subject=req.source)
     home, layout, kind = _target(req, ctx)
@@ -212,5 +207,5 @@ class MaterialImport:
         return ImportOutcome(plan=plan, status=status, log=str(log), name=held["name"], path=held["path"],
                              property=held["property"], dataset=held["dataset"],
                              files=list(held["files"]) if status == "done" else [],
-                             next=[view.command(PROJECT_CHECK, **({"project": req.project} if req.project else {}))]
-                             if status == "done" and req.into == "project" else [])
+                             next=[view.command(PROJECT_CHECK, project=req.project)]
+                             if status == "done" and req.project is not None else [])

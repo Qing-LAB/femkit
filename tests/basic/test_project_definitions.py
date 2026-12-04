@@ -219,8 +219,8 @@ def document(definitions_: dict, order: list[str], sets: list[dict]) -> dict:
 
 
 @pytest.mark.parametrize("kind, body, reason", [
-    ("int", "    return 2.5", "returned 2.5, which is no whole number, and an `int` is one"),
-    ("float", "    return float('nan')", "returned nan, which is no finite number"),
+    ("int", "    return 2.5", "returned `2.5`, which is no whole number, and an `int` is one"),
+    ("float", "    return float('nan')", "returned `nan`, which is no finite number"),
     ("float", "    return defs.gap / 0", "raised ZeroDivisionError"),
     ("float", "    return np.array([1.0])", "which is no float"),
 ], ids=["a float for an int", "not finite", "an exception", "an array"])
@@ -333,13 +333,20 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
 
 
 def test_kept_values_are_compared_by_their_values_and_what_they_rest_on_a_complex_one_too():
-    """Fails if the one digest of kept values — prep's basis, a solve's identity (models.md § 3) —
-    cannot be taken of a `complex` value, does not change with a value or with what they rest on,
-    or changes with anything else, such as when they were computed."""
-    rests = definitions.RestsOn(study="s", script_sha256="a" * 64, definitions_sha256="b" * 64,
-                                environment="model_prep", fingerprint="c" * 64)
+    """Fails if the one digest of kept values — prep's basis (models.md § 3) — cannot be taken of a
+    `complex` value, does not change with a value or with what they rest on, or changes with
+    anything else: when they were computed, or the install of `model_prep` that computed them, so a
+    rebuilt `model_prep` would compute every study's values again (models.md § 3: "None of it is
+    ever compared"; the person, 2026-12-04: "kept values recompute only when definitions change")."""
+    rests = definitions.RestsOn(study="s", script_sha256="a" * 64, definitions_sha256="b" * 64)
     values = [{"gap": 1e-8, "layers": 2, "amplitude": 1 + 0.5j}]
     digest = definitions.kept_digest(values, rests)
     assert definitions.kept_digest([dict(values[0])], rests.model_copy()) == digest
     assert definitions.kept_digest([values[0] | {"amplitude": 1 + 0.25j}], rests) != digest
+    kept = [definitions.KeptValues(attributes=definitions.KeptAttributes.model_validate(
+        {**rests.model_dump(), definitions.SCHEMA: definitions.program.SHAPE, definitions.program.CREATED: made,
+         "environment": "model_prep",
+         "fingerprint": fingerprint}), variables={}) for made, fingerprint in (
+        ("2026-12-01T00:00:00+00:00", "c" * 64), ("2026-12-04T00:00:00+00:00", "d" * 64))]
+    assert kept[0].rests_on() == kept[1].rests_on() == rests
     assert definitions.kept_digest(values, rests.model_copy(update={"script_sha256": "d" * 64})) != digest

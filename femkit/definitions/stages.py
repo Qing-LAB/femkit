@@ -193,6 +193,9 @@ class Filler(Model):
     programs: dict[str, str] = Field(default_factory=dict, description="each program it gives a kind's argument "
                                                                        "list, by the placeholder naming it there, with "
                                                                        "the field of its declaration naming its path")
+    stage_parts: list[str] = Field(description="the parts of its declaration a stage it fills is made from, each a "
+                                   "field of it; an empty list: none, the stage holding its filler by its name alone",
+                                   json_schema_extra={"doc": "workflow.md §§ 2.1, 4"})
 
     def slot(self, kind: str, slot: str) -> str | None:
         """The field of its declaration that fills ``slot`` of ``kind``; None where it fills none."""
@@ -314,14 +317,16 @@ class Stages(Model):
     the filler types; each stage kind by its name — the name its folders are formed by
     (projects.md § 2) — each job; the closing step; and the words its stages are said in. Its validation context may hold
     `environments`, `artifacts` (the artifact types' names), `programs` (femkit's programs a stage
-    runs, by their paths), `documents` (the kinds of document a stage may be handed), `parts`
-    (each part kind of the project layout with the files every part of it holds by a fixed name)
-    and `operations` (each registered operation's request model by its name, as `schema check`
-    gives them): given, what each kind names is one of them, and the closing step's operation one
-    whose request has each field it fills."""
+    runs, by their paths), `documents` (the kinds of document a stage may be handed), `types` (each
+    type of shipped definition with its model), `parts` (each part kind of the project layout with
+    the files every part of it holds by a fixed name) and `operations` (each registered operation's
+    request model by its name, as `schema check` gives them): given, what each kind names is one of
+    them, each filler type's declarations a type and each part a stage is made from a field of its
+    model, and the closing step's operation one whose request has each field it fills."""
 
-    made_from: str = Field(pattern=whole(FILE.pattern), description="the file where a stage's folder keeps what "
-                                                                    "it is made from; its SHA-256 is the stage's ID", json_schema_extra={"doc": "workflow.md § 4"})
+    stage_record: str = Field(pattern=whole(FILE.pattern), description="the file where a stage's folder keeps "
+                              "what it is made from, whose `made_from`'s SHA-256 is the stage's ID",
+                              json_schema_extra={"doc": "workflow.md § 4"})
     status: ArtifactType = Field(description="the file type of the run-status record a solve's check writes, one "
                                              "shape for every engine",
                                  json_schema_extra={"doc": "models.md § 9.1"})
@@ -352,6 +357,11 @@ class Stages(Model):
         problems += [(("fillers", name, "declarations"), f"{f.declarations!r} is no type of shipped definition (they "
                                                          f"are: {', '.join(sorted(types))})")
                      for name, f in self.fillers.items() if types is not None and f.declarations not in types]
+        for name, f in self.fillers.items():          # each part a stage is made from a field of its declarations
+            model = types.get(f.declarations) if types is not None else None
+            problems += [(("fillers", name, "stage_parts"), f"{p!r} is no field of an entry of "
+                                                            f"`{f.declarations}`")
+                         for p in f.stage_parts if model is not None and p not in model.model_fields]
         for name, step in self.steps.items():
             problems += [(("steps", name, "kinds"), f"{k!r} is no kind `stages.toml` declares")
                          for k in step.kinds or () if k not in self.kinds]

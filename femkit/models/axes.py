@@ -46,6 +46,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import (QUANTITIES, DefinitionError, Measure, Number, field_extras, key_path, nearest,
                                 validate)
 from femkit.core.units import Dimension, Quantity, UnitError, decimal
+from femkit.core.words import quoted
 from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantity_kind
 from femkit.projects import checking
 from femkit.projects.addresses import Address
@@ -103,7 +104,7 @@ def target(c: Checking, study: Part, key: str) -> Target | str | None:
     if address.kind == definitions.part and path[:-1] == definitions.keys and path[-1] in _table(c):
         held_now = _table(c)[path[-1]]
         if held_now.function is not None:
-            return (f"`{key}` is computed by `{held_now.function}`: an axis varies a definition given as a value; vary "
+            return (f"{quoted(key)} is computed by {quoted(held_now.function)}: an axis varies a definition given as a value; vary "
                     "one it is computed from")
         return Target(address, part, "definition", c.definitions.get(path[-1]), "any")
     if (address.part == Address(refs["mesh"], data.mesh) or (address.part == study.address and path[:1] == (NUMERICS,))) \
@@ -117,8 +118,8 @@ def target(c: Checking, study: Part, key: str) -> Target | str | None:
 
 
 def _none(key: str) -> str:
-    return (f"`{key}` cannot be varied: an axis varies a definition given as a value, a value of the mesh "
-            f"recipe or of `{NUMERICS}`, or a material's dataset")
+    return (f"{quoted(key)} cannot be varied: an axis varies a definition given as a value, a value of the mesh "
+            f"recipe or of {quoted(NUMERICS)}, or a material's dataset")
 
 
 def varied(c: Checking, study: Part) -> list[str]:
@@ -213,14 +214,14 @@ def check(c: Checking, study: Part) -> Iterator[Issue]:
         if isinstance(found, str):
             near = address_meant(c, study, key)
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, code="bad-axis", right=near,
-                          message=f"`{key}` is no address of what an axis may vary; did you mean `{near}`?" if near
+                          message=f"{quoted(key)} is no address of what an axis may vary; did you mean {quoted(near)}?" if near
                           else found)
             continue
         wrong = unit_refused(c, found, axis.unit)
         if wrong is not None:
             why, right = wrong
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "unit", code="bad-axis-unit", right=right,
-                          message=f"the axis `{key}` {why}")
+                          message=f"the axis {quoted(key)} {why}")
             continue
         for value in axis.values:
             why = refused(c, study, found, value, axis.unit)
@@ -228,7 +229,7 @@ def check(c: Checking, study: Part) -> Iterator[Issue]:
                 said = written(given(value, axis.unit))
                 yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "values", code="bad-axis-value", label=said,
                               choices=_held_datasets(c, found) if found.how == "dataset" else (),
-                              message=f"the axis `{key}` cannot take `{said}`: {why}")
+                              message=f"the axis {quoted(key)} cannot take {quoted(said)}: {why}")
     yield from _together(c, study)
 
 
@@ -282,7 +283,7 @@ def unit_refused(c: Checking, found: Target, unit: str | None) -> tuple[str, Any
     except UnitError as exc:
         return f"has a unit femkit cannot read: {exc}", right
     if one.dimension != wanted:
-        return f"has the unit `{unit}`, but what it varies is in {right}", right
+        return f"has the unit {quoted(unit)}, but what it varies is in {right}", right
     return None
 
 
@@ -379,19 +380,19 @@ def _together(c: Checking, study: Part) -> Iterator[Issue]:
         if unknown:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-unknown", label=unknown[0],
                           choices=[a for a in data.axes if a not in group.axes],
-                          message=f"the group `{name}` names `{unknown[0]}`, which is no axis of the study")
+                          message=f"the group {quoted(name)} names {quoted(unknown[0])}, which is no axis of the study")
         twice = [a for a in group.axes if a in seen]
         if twice:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-twice", label=twice[0],
-                          message=f"the axis `{twice[0]}` is in the group `{seen[twice[0]]}` already: an axis is in "
+                          message=f"the axis {quoted(twice[0])} is in the group {quoted(seen[twice[0]])} already: an axis is in "
                                   "one group only")
         seen.update({a: name for a in group.axes if a not in seen})
         known = [a for a in group.axes if a in data.axes]
         counts = {a: len(data.axes[a].values) for a in known}
         if len(set(counts.values())) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",
-                          message=f"the group `{name}` steps axes holding different numbers of values together ("
-                                  + ", ".join(f"`{a}` {n}" for a, n in counts.items())
+                          message=f"the group {quoted(name)} steps axes holding different numbers of values together ("
+                                  + ", ".join(f"{quoted(a)} {n}" for a, n in counts.items())
                                   + "): give each as many values")
 
 

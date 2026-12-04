@@ -201,9 +201,9 @@ def wall() -> tuple[float | None, str | None]:
     if not stated:
         return None, None
     if not stated.isdigit():
-        return None, f"{WALL} is {stated!r}, not a number of seconds"
+        return None, f"{WALL} is `{stated}`, not a number of seconds"
     if not (start or "").isdigit():
-        return None, f"{JOB_STARTED} is {start!r}, not the job's start in epoch seconds"
+        return None, f"{JOB_STARTED} is `{start}`, not the job's start in epoch seconds"
     return int(start) + int(stated), None
 
 
@@ -263,7 +263,6 @@ def main(argv: list[str]) -> int:
         first = _stat(args.watch_pid)
         watched = first[19] if first else None     # its start time: a later process given its ID is not it
         basis = Basis(args)
-        log = Log(args.writes)
         new = not os.path.exists(args.util)
         util = open(args.util, "a", encoding="utf-8")
         if new:
@@ -272,9 +271,15 @@ def main(argv: list[str]) -> int:
         last_row: list = []                  # its time, cpu %, memory
         position = os.path.getsize(args.log) if os.path.exists(args.log) else 0
         falls, why = wall()
-        log.say("MACHINE", machine(args))
+        held, memory = machine(args), basis.memory()
+        # The run script stops it once its log is there; a stop is held back until the log holds its
+        # start, so even a run that ends at once leaves the machine line and the start before the end.
+        signal.pthread_sigmask(signal.SIG_BLOCK, STOPS)
+        log = Log(args.writes)
+        log.say("MACHINE", held)
         log.say("MONITOR", f"start (interval={args.interval:g}s watch_pid={args.watch_pid}) "
-                           f"mem {basis.memory() / 2 ** 30:.3f} GB")
+                           f"mem {memory / 2 ** 30:.3f} GB")
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, STOPS)
         if why:
             log.say("WALL", f"the wall cannot be counted: {why}")
         previous = (time.monotonic(), basis.cpu())

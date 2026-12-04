@@ -27,6 +27,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context, Step
 from femkit.core.persist import atomic_write_text, read_record, write_json
 from femkit.core.schema import parsed, render
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.models import FRAMEWORK_OPTIONS, Build, EnvironmentDefinition
 from femkit.definitions.models import OptInStep
@@ -317,10 +318,10 @@ def dev_tools_steps(t: Target, conda: list[str], pip: list[str]) -> list[Step]:
     hooks = t.manager.kind.activate.hooks
     for n, step in enumerate(t.env.steps, 1):
         if step.hook and hooks is None:
-            raise Refused(f"{t.managed}'s developer-tool step `{shlex.join(step.argv)}` needs an activation hook, "
+            raise Refused(f"{t.managed}'s developer-tool step {quoted(shlex.join(step.argv))} needs an activation hook, "
                           f"which {t.manager.kind_name} has no place for", code="no-hooks", subject=t.name)
         sets = ", ".join(f"{k}={render(v, {'prefix': str(t.at)})}" for k, v in step.hook.items())
-        out.append(Step(id=f"{DEV_TOOLS_STEP}:{n}", describe=f"run `{shlex.join(step.argv)}` in {t.managed}" + (
+        out.append(Step(id=f"{DEV_TOOLS_STEP}:{n}", describe=f"run {quoted(shlex.join(step.argv))} in {t.managed}" + (
             f" with {sets}, its hook written into {text.path(layout.hook_file(t.at, hooks, n).parent)}" if step.hook
             else ""), argv=tuple(t.inside.argv(step.argv))))
     return out
@@ -331,16 +332,16 @@ def hook_text(step: OptInStep, active: str) -> str:
     `{prefix}` written as the variable the manager's activation sets to the prefix it enters, ``active``
     — so a moved or cloned environment stays right — and every other character as it stands inside
     double quotes (definitions.md § 4.1)."""
-    def quoted(literal: str) -> str:
+    def escaped(literal: str) -> str:
         return "".join("\\" + c if c in '\\"$`' else c for c in literal)
 
     lines = ["# femkit's activation hook for an opt-in step of this environment (definitions.md § 4.1)"]
     for name, value in step.hook.items():
         at, parts = 0, []
         for p in parsed(value):
-            parts += [quoted(value[at:p.span[0]]), "${%s}" % active]
+            parts += [escaped(value[at:p.span[0]]), "${%s}" % active]
             at = p.span[1]
-        lines.append(f'export {name}="{"".join(parts) + quoted(value[at:])}"')
+        lines.append(f'export {name}="{"".join(parts) + escaped(value[at:])}"')
     return "\n".join(lines) + "\n"
 
 
@@ -724,7 +725,7 @@ def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
         return KILLED
     version = engines.version_reader(t.env.engine)(result.stdout, result.stderr)
     if version != t.env.version:
-        _note(log, f"the version probe reported {version!r}; the definition requires {t.env.version!r}")
+        _note(log, f"the version probe reported {quoted(version)}; the definition requires {quoted(t.env.version)}")
         return "failed"
     manager_version, why = t.manager.version()
     if manager_version is None:   # the manifest holds the manager's version (envs.md § 4.3): never a guess

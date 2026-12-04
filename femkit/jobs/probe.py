@@ -21,6 +21,7 @@ from femkit.config import settings
 from femkit.core import clock, dirs, persist, view
 from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.operations import Context
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import inside
@@ -52,7 +53,7 @@ def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) ->
     kinds = catalogue.schedulers(ctx)
     if named is not None:
         if named not in kinds:
-            raise UsageError(f"no scheduler `{named}`; femkit knows {', '.join(sorted(kinds))}", code="no-such-kind",
+            raise UsageError(f"no scheduler {quoted(named)}; femkit knows {', '.join(sorted(kinds))}", code="no-such-kind",
                              subject=named)
         return named, kinds[named], "named by --scheduler"
     name, why = config_probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
@@ -133,9 +134,9 @@ def _run_enters(ctx: Context, m) -> Any:
     if not ran.ok:
         how = "did not end in time" if ran.timed_out else f"failed (exit {ran.returncode})"
         first = (ran.stderr or ran.stdout).strip().splitlines()
-        return unknown(f"`{shlex.join(argv[1:])}` {how}" + (f": {first[0][:200]}" if first else ""))
+        return unknown(f"{quoted(shlex.join(argv[1:]))} {how}" + (f": {first[0][:200]}" if first else ""))
     if not said:
-        return unknown(f"`{shlex.join(argv[1:])}` printed no prefix")
+        return unknown(f"{quoted(shlex.join(argv[1:]))} printed no prefix")
     return Path(said[-1]).resolve() == control.resolve()
 
 
@@ -158,7 +159,7 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Re
     for key in declared:                      # a role is the kind's: a mistyped one is never dropped silently
         _, part, role = key.split(".")
         if role not in getattr(kind, part):
-            raise UsageError(f"{key}: {kind_name} has no {part} command `{role}`; "
+            raise UsageError(f"{key}: {kind_name} has no {part} command {quoted(role)}; "
                              f"it has {', '.join(getattr(kind, part)) or 'none'}", code="no-such-role", subject=key)
     sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {config_probe.GPU_QUERY[0]}",
                                "manager": "the package manager's answers", "environments": "env list",

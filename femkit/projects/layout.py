@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, ValidationInfo, model_validator
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import Model, chapter_name, field_named, load_toml, parsed, refuse
+from femkit.core.words import quoted
 from femkit.projects import addresses, schemas
 from femkit.projects.addresses import Address
 from femkit.projects.names import FILE, STEP
@@ -335,7 +336,7 @@ class Layout(Model):
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
         if not made and not isinstance(found, Address):
-            raise UsageError(f"{text!r} names a stage, a job's folder or a job; name a part, a value in it, or a part's "
+            raise UsageError(f"{quoted(text)} names a stage, a job's folder or a job; name a part, a value in it, or a part's "
                              "file", code="bad-address", subject=text)
         return found
 

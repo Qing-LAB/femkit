@@ -168,7 +168,8 @@ def stand(prefix: Path, environment: bool, python: int | None, stamp: str | None
         (prefix / ".femkit" / "control.sha256").write_text(own if stamp == "its own" else stamp)
     if command is not None:
         (prefix / LAUNCHER).parent.mkdir(parents=True, exist_ok=True)
-        (prefix / LAUNCHER).write_text(control_env.launcher_text(kit.ctx(), command, prefix / "bin" / "python"))
+        (prefix / LAUNCHER).write_text(control_env.launcher_text(kit.ctx(), command, prefix / "bin" / "python",
+                                                                 os.environ["FEMKIT_ENV_MANAGER"]))
 
 
 #: The states in which femkit runs from the control environment, so the script forwards every verb
@@ -206,6 +207,21 @@ def test_the_script_and_femkit_observe_the_control_environment_by_the_one_declar
 
 def control_row():
     return next(r for r in run("doctor").rows if r.subject == "control environment")
+
+
+def test_a_shell_naming_another_manager_still_reads_the_femkit_command_as_written(manager, tmp_path, monkeypatch):
+    """Fails if doctor reads the `femkit` command the install script wrote, handing femkit the
+    manager it found, as missing or another checkout's once the shell names another manager in
+    `FEMKIT_ENV_MANAGER` — as the manual says a person may (envs.md § 7.1; manual chapter 1) — or
+    reads a command written from another checkout as this one's whatever manager it names."""
+    stand(control(), True, 0o755, "its own", REPO)
+    other = tmp_path / "another" / "conda"
+    other.parent.mkdir()
+    shutil.copy2(os.environ["FEMKIT_ENV_MANAGER"], other)
+    monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(other))
+    assert control_row().state == "current"
+    stand(control(), True, 0o755, "its own", tmp_path / "another-checkout")
+    assert control_row().state == "unlinked"
 
 
 def test_plain_bootstrap_rebuilds_an_outdated_or_broken_control(manager):
@@ -476,7 +492,8 @@ def test_the_script_writes_the_femkit_command_doctor_reads_as_this_checkouts(man
     assert install_env("list").returncode == 0
     written = control() / LAUNCHER
     assert os.access(written, os.X_OK)
-    assert written.read_text() == control_env.launcher_text(kit.ctx(), REPO, control() / "bin" / "python")
+    assert written.read_text() == control_env.launcher_text(kit.ctx(), REPO, control() / "bin" / "python",
+                                                            os.environ["FEMKIT_ENV_MANAGER"])
     row = control_row()
     assert (row.state, row.detail, row.ready, row.next) == (
         "current", f"femkit runs this checkout, linked at {text.path(link())}", True, [])
@@ -489,6 +506,31 @@ def test_the_script_writes_the_femkit_command_doctor_reads_as_this_checkouts(man
     link().write_text("a file of the person's\n")         # never replaced: the link is the script's alone
     ran = install_env("list")
     assert ran.returncode == 2 and link().read_text() == "a file of the person's\n" and str(link()) in ran.stderr
+
+
+def test_the_femkit_command_hands_femkit_the_manager_the_script_found_unless_the_shell_names_one(
+        manager, monkeypatch):
+    """Fails if the `femkit` command, typed in a shell where no manager is set up — no
+    FEMKIT_ENV_MANAGER, MAMBA_EXE or CONDA_EXE — hands femkit's process no manager, or another than
+    the one the install script found, by its full path; or if it puts that one in place of the one
+    the shell names itself (envs.md § 7.1; the person, 2026-12-03: "The launcher hands femkit the
+    manager the install script found")."""
+    found = os.environ["FEMKIT_ENV_MANAGER"]
+    assert install_env("bootstrap", "--yes").returncode == 0
+
+    def handed() -> str | None:
+        """The FEMKIT_ENV_MANAGER the control environment's Python ran with, as the stand-in's python
+        wrote its variables down."""
+        held = Path(f"{manager}.python.env").read_text().splitlines()
+        return next((line.split("=", 1)[1] for line in held if line.startswith("FEMKIT_ENV_MANAGER=")), None)
+
+    for variable in ("FEMKIT_ENV_MANAGER", "MAMBA_EXE", "CONDA_EXE"):
+        monkeypatch.delenv(variable, raising=False)
+    assert subprocess.run([str(link()), "env", "list"], timeout=60).returncode == 0
+    assert handed() == found
+    monkeypatch.setenv("FEMKIT_ENV_MANAGER", "/the/shells/own/conda")
+    assert subprocess.run([str(link()), "env", "list"], timeout=60).returncode == 0
+    assert handed() == "/the/shells/own/conda"
 
 
 def test_doctor_tells_an_older_form_of_this_checkouts_command_from_another_checkouts(manager):

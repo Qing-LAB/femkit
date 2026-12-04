@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 
 from femkit.core.errors import UsageError
+from femkit.core.words import quoted
 
 STEP = r"[a-z][a-z0-9_]*"
 NAME = re.compile(rf"{STEP}(?:/{STEP})*")
@@ -30,7 +31,7 @@ def valid(name: str) -> bool:
 def check(name: str, *, what: str = "a name") -> str:
     """``name``, or a refusal saying the rule."""
     if not isinstance(name, str) or not valid(name):
-        raise UsageError(f"{name!r} is not {what}: steps of lowercase letters, digits and `_`, each starting "
+        raise UsageError(f"{quoted(name)} is not {what}: steps of lowercase letters, digits and `_`, each starting "
                          "with a letter, joined by `/`", code="bad-name", subject=str(name))
     return name
 
@@ -85,14 +86,14 @@ def broken(name: str) -> str | None:
         if not step:
             return "it has an empty step: two `/` together, or one at an end"
         if i == 0 and step != GLOBAL[:-1] and step.upper() == GLOBAL[:-1]:
-            return (f"`{step}` is not `{GLOBAL[:-1]}`: a name is in lowercase, and `{GLOBAL}`, which names the "
+            return (f"{quoted(step)} is not {quoted(GLOBAL[:-1])}: a name is in lowercase, and {quoted(GLOBAL)}, which names the "
                     "global library's, alone is in capitals")
         if step != step.lower():
-            return f"`{step}` holds capital letters, and a name is in lowercase"
+            return f"{quoted(step)} holds capital letters, and a name is in lowercase"
         if not step[0].isalpha():
-            return f"`{step}` starts with `{step[0]}`, and each step starts with a lowercase letter"
+            return f"{quoted(step)} starts with {quoted(step[0])}, and each step starts with a lowercase letter"
         other = next(ch for ch in step if not re.fullmatch(r"[a-z0-9_]", ch))
-        return f"`{step}` holds `{other}`, and a step holds lowercase letters, digits and `_` alone"
+        return f"{quoted(step)} holds {quoted(other)}, and a step holds lowercase letters, digits and `_` alone"
     return None
 
 

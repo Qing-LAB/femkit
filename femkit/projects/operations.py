@@ -32,6 +32,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
 from femkit.core.schema import Model
+from femkit.core.words import quoted, spoken
 from femkit.definitions import catalogue
 from femkit.jobs import addresses, makers
 from femkit.projects import demos, door, location, names, state
@@ -97,11 +98,6 @@ class ProjectList(Result):
             *([view.Next(label="for the demos", actions=self.next)] if self.next else [])])
 
 
-def _words(state: Enum) -> str:
-    """A state as a person reads it: its name, in words."""
-    return state.value.replace("_", " ")
-
-
 def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], list[view.Action]]:
     """Each project under the root with its folder's state and actions — and each demo not placed
     yet — by name; and each demo's own `project demos` step: its state's `place` or `replace`
@@ -118,7 +114,7 @@ def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], li
         rows.append(ProjectRow(name=p.name, path=str(p.folder), there=p.folder.is_dir(), state=s.value,
                                actions=list(m.next(s, f)),
                                studies=(door.listing(p, layout).get(layout.listed, []) if layout.listed else [])
-                               if p.folder.is_dir() else [], demo=_words(demo) if demo is not None else None))
+                               if p.folder.is_dir() else [], demo=spoken(demo.value) if demo is not None else None))
         if demo is not None:
             allowed = dm.allowed(demo)
             own += [step for n in (demos.PLACE, demos.REPLACE) if n in allowed
@@ -211,12 +207,12 @@ def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
     project = project if project == Project(top, given) else None
     template = Project(templates[given].parent, given) if given in templates else None
     if project is not None and template is not None:
-        raise UsageError(f"{given!r} names both a template and your project {text.path(project.folder)}",
+        raise UsageError(f"{quoted(given)} names both a template and your project {text.path(project.folder)}",
                          (view.command(PROJECT_LIST, note="your projects' names, for --from"),
                           *_choose({t: p for t, p in templates.items() if t != given}, name)),
                          code="ambiguous-source", subject=given)
     if project is None and template is None:
-        raise UsageError(f"no template or project is named {given!r}; the templates: {', '.join(templates) or 'none'}",
+        raise UsageError(f"no template or project is named {quoted(given)}; the templates: {', '.join(templates) or 'none'}",
                          (view.command(PROJECT_LIST), *_choose(templates, name)), code="no-such-source", subject=given)
     return project or template
 
@@ -229,14 +225,14 @@ def _target(ctx: Context, top: Path, name: str, layout: Layout) -> Project:
     names.check(name, what="a project's name")
     steps = names.steps(name)
     if steps[0] in layout.libraries().values():
-        raise UsageError(f"{name!r} would lie in {steps[0]}/, a global library, which holds no project; choose "
+        raise UsageError(f"{quoted(name)} would lie in {steps[0]}/, a global library, which holds no project; choose "
                          "another name", code="in-library", subject=name)
     if steps[0] == layout.demos:
-        raise UsageError(f"{name!r} would lie in {steps[0]}/, which holds the demos: only `project demos` places "
+        raise UsageError(f"{quoted(name)} would lie in {steps[0]}/, which holds the demos: only `project demos` places "
                          "projects there", code="in-demos", subject=name)
     inner = location.along(ctx, top, tuple(steps[:-1])) if top.is_dir() else None
     if inner is not None:
-        raise UsageError(f"{name!r} would lie inside the project {inner.name}", code="inside-project", subject=name)
+        raise UsageError(f"{quoted(name)} would lie inside the project {inner.name}", code="inside-project", subject=name)
     target = Project(top, name)
     for i in range(1, len(steps) + 1):
         there = Project(top, "/".join(steps[:i])).folder
@@ -477,7 +473,7 @@ class ProjectDemos:
                 "libraries": {library.folder: {n: s.digest for n, s in copies.items()} for library, copies in seeds}}
 
     def _rows(self, chosen: list[_Demo], top: Path, layout: Layout) -> list[DemoRow]:
-        return [DemoRow(name=d.template, project=d.project.name, state=_words(d.state), task=d.task, does=d.does,
+        return [DemoRow(name=d.template, project=d.project.name, state=spoken(d.state.value), task=d.task, does=d.does,
                         aside=str(d.project.path(demos.replaced_folder(layout))) if d.aside is not None else None,
                         moved=[*(f"{t}/" for t in d.aside.folders), *d.aside.files] if d.aside is not None else [])
                 for d in chosen]
@@ -691,7 +687,7 @@ class ProjectRestore(_Move):
         entry = top / layout.trash / req.trashed
         found = TRASHED.fullmatch(req.trashed)
         if found is None or names.unflat(found["flat"]) is None or not entry.is_dir() or entry.is_symlink():
-            raise UsageError(f"the trash holds no entry {req.trashed!r}", (view.command(PROJECT_LIST, trash=True),),
+            raise UsageError(f"the trash holds no entry {quoted(req.trashed)}", (view.command(PROJECT_LIST, trash=True),),
                              code="no-such-trashed", subject=req.trashed)
         target = _target(ctx, top, req.name or names.unflat(found["flat"]), layout)
         persist.one_rename(entry, target.folder)
@@ -898,13 +894,13 @@ def _uploading(req: UploadRequest, ctx: Context) -> tuple[Project, Path, str, st
     folder = view.Fill.of(UploadRequest, "folder", choices=f.folders)
     yours = view.command(PROJECT_UPLOAD, project=project.name, fills=[folder, view.Fill(field="file", label="the file")])
     if req.folder not in f.folders or any(p.is_symlink() for p in _along(project, req.folder)):
-        raise UsageError(f"{req.folder!r} is not a folder you upload to in {project.name}; yours: {', '.join(f.folders)}",
+        raise UsageError(f"{quoted(req.folder)} is not a folder you upload to in {project.name}; yours: {', '.join(f.folders)}",
                          (yours,), code="not-a-folder-of-yours", subject=req.folder)
     name = req.file.name
     relative = name if req.folder == "." else f"{req.folder}/{name}"
     path = project.path(relative) if re.fullmatch(names.FILE_STEP, name) else None
     if path is None or path.is_symlink() or path.is_dir():
-        raise UsageError(f"{name!r} cannot be a file's name here: use letters, digits, `.`, `_` and `-`, not starting "
+        raise UsageError(f"{quoted(name)} cannot be a file's name here: use letters, digits, `.`, `_` and `-`, not starting "
                          "with `.` or `-`, and no folder's or link's name", (yours,), code="bad-file-name", subject=name)
     _limit(ctx, req.file.size)
     opened = door.open_project(project, ctx)

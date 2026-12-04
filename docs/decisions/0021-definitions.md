@@ -2,7 +2,13 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-25); built; decisions
+**Status:** accepted (2026-11-25); built; decision 6's comparison
+amended on 2026-12-04, by the person's "kept values recompute only when
+definitions change", following
+[ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md): the kept
+values rest on the study, `definitions.py` and the `[definitions]` table
+alone, and the environment's fingerprint is provenance, never compared;
+decisions
 5–6 amended by [ADR 0022](0022-one-prep-step.md) — the values kept per
 study by prep, the expansion now prep's. It amends
 [ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 1 for one
@@ -28,7 +34,7 @@ is amended by [ADR 0027](0027-the-translation.md) (decision 3) for one
 thing: a field of a part that varies in space may be a formula, in femkit's
 own small grammar of the coordinates, the definitions by name and a closed
 list of functions, never evaluated — a function of no arguments cannot vary
-in space
+in space. Decision 4 is amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): `project.definitions` is the one module every script of the person's imports, and in a stage it reads the values document prep writes into the stage's folder, never a file of the project's data.
 
 **Authority:** the reasons and the alternatives only;
 [`models.md`](../contracts/models.md) § 3 owns the definitions,

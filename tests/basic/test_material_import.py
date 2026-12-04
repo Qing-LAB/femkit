@@ -43,11 +43,16 @@ GOLD = ("metals/gold", "Johnson.yml", "refractive_index", "johnson")
 SILICA = ("silica", "Malitson.yml", "relative_permittivity", "malitson")
 
 
-def importing(project: Path, name: str, file: str | Path, into: str = "project"):
+def into(where: str, project: Path) -> dict:
+    """Where an import goes, as its request says it: ``where`` `project`, the project ``project``;
+    `library`, the global library of its root (materials.md § 7)."""
+    return {"library": True} if where == "library" else {"project": project.name}
+
+
+def importing(project: Path, name: str, file: str | Path, where: str = "project"):
     """`material import` of ``file`` — one of the two, or a test's own — as ``name``, into the
     project ``project`` or the global library of its root."""
-    return kit.apply("material.import", source=SOURCE, file=str(DATA / file), name=name, into=into,
-                     project=project.name)
+    return kit.apply("material.import", source=SOURCE, file=str(DATA / file), name=name, **into(where, project))
 
 
 def written(folder: Path) -> dict:
@@ -76,8 +81,8 @@ def taken(opened, address: str, prop: str, dataset: str, at: Quantity, conventio
 
 # ------------------------------------------------------------------ the acceptance
 
-@pytest.mark.parametrize("into", ["project", "library"])
-def test_gold_and_silica_imported_pass_project_check_and_give_the_science_documents_values(slab, into):
+@pytest.mark.parametrize("where", ["project", "library"])
+def test_gold_and_silica_imported_pass_project_check_and_give_the_science_documents_values(slab, where):
     """Fails if Johnson and Christy's gold or Malitson's silica, imported from refractiveindex.info's
     files into a project or into the global library — named there by `GLOBAL/<name>` — is other
     than a material `project check` finds nothing on, or, taken by `femkit.materials.data`, does
@@ -85,9 +90,9 @@ def test_gold_and_silica_imported_pass_project_check_and_give_the_science_docume
     exp(-iwt), exactly; silica n = 1.4585 at 0.5876 µm, to four decimals (materials.md § 7; plan
     § 4, E: "imported from their refractiveindex.info files into new materials that pass `project
     check`, and evaluated to the science document's check values"). Science: protected."""
-    prefix = "GLOBAL/" if into == "library" else ""
+    prefix = "GLOBAL/" if where == "library" else ""
     for name, file, _, _ in (GOLD, SILICA):
-        assert importing(slab, name, file, into).ok()
+        assert importing(slab, name, file, where).ok()
     component = slab / "components" / "slab" / "component.toml"
     kit.rewrite(component, 'material = "dielectric_1"', f'material = "{prefix}{GOLD[0]}"')
     kit.rewrite(component, 'material = "dielectric_2"', f'material = "{prefix}{SILICA[0]}"')
@@ -120,7 +125,7 @@ def test_a_material_imported_into_a_project_offers_its_check_and_one_into_the_li
     into_project = importing(laplace, name, file)
     assert [(a.call.operation, a.call.request) for a in into_project.next] == [
         ("project.check", {"project": laplace.name})]
-    assert importing(laplace, "kept", file, into="library").next == []
+    assert importing(laplace, "kept", file, "library").next == []
 
 
 def keys_of(value: dict, at: tuple = ()) -> set[tuple]:
@@ -271,16 +276,16 @@ def test_an_import_is_never_made_over_or_into_a_material_or_over_anything_there(
     importing(laplace, GOLD[0], GOLD[1])
     (laplace / "materials" / "notes").write_text("mine\n")
     before = kit.tree(root)
-    for name, into, code in [(GOLD[0], "project", "exists"), ("metals", "project", "exists"),
-                             ("metals/gold/inner", "project", "inside-part"), ("notes/x", "project", "exists"),
-                             ("vacuum", "library", "exists")]:
+    for name, where, code in [(GOLD[0], "project", "exists"), ("metals", "project", "exists"),
+                              ("metals/gold/inner", "project", "inside-part"), ("notes/x", "project", "exists"),
+                              ("vacuum", "library", "exists")]:
         with kit.refused(Refused, code, name):
-            importing(laplace, name, SILICA[1], into)
+            importing(laplace, name, SILICA[1], where)
         assert kit.tree(root) == before, name
 
 
-@pytest.mark.parametrize("name, into", [(GOLD[0], "project"), ("vacuum", "library")])
-def test_an_import_refused_over_a_material_offers_itself_under_a_free_name(laplace, name, into):
+@pytest.mark.parametrize("name, where", [(GOLD[0], "project"), ("vacuum", "library")])
+def test_an_import_refused_over_a_material_offers_itself_under_a_free_name(laplace, name, where):
     """Fails if an import refused because a material is there — the project's, or the library's
     seeded `vacuum` — offers no way forward: the same import, its source, file and destination
     kept, its name to give again, with a name free there as its example — or if that name is not
@@ -289,12 +294,11 @@ def test_an_import_refused_over_a_material_offers_itself_under_a_free_name(lapla
     § 9)."""
     importing(laplace, GOLD[0], GOLD[1])
     with kit.refused(Refused, "exists", name) as caught:
-        importing(laplace, name, SILICA[1], into)
+        importing(laplace, name, SILICA[1], where)
     (again,) = caught.value.next
     (fill,) = again.fills
     assert (again.call.operation, fill.field) == ("material.import", "name")
-    assert again.call.request == {"source": SOURCE, "file": str(DATA / SILICA[1]), "into": into,
-                                  "project": laplace.name}
+    assert again.call.request == {"source": SOURCE, "file": str(DATA / SILICA[1]), **into(where, laplace)}
     outcome = kit.apply("material.import", **again.call.request, name=fill.example)
     assert outcome.ok() and outcome.dataset == SILICA[3] and fill.example.startswith(name)
 
@@ -303,7 +307,7 @@ def test_a_material_made_between_plan_and_apply_is_never_written_over(laplace):
     """Fails if an import planned while its name was free writes over a material made there before
     it is applied, instead of refusing, naming it (materials.md § 7; api.md § 3)."""
     op, plan, c = kit.planned("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold",
-                              into="project", project=laplace.name)
+                              project=laplace.name)
     importing(laplace, "gold", SILICA[1])
     theirs = kit.tree(laplace / "materials" / "gold")
     with kit.refused(Refused, "exists", "gold"):
@@ -318,8 +322,7 @@ def test_a_file_changed_between_plan_and_apply_is_refused_as_stale_and_nothing_i
     the person would get other than what they agreed to (materials.md § 7; api.md § 3)."""
     file = tmp_path / "Johnson.yml"
     file.write_bytes((DATA / GOLD[1]).read_bytes())
-    op, plan, c = kit.planned("material.import", source=SOURCE, file=str(file), name="gold", into="project",
-                              project=laplace.name)
+    op, plan, c = kit.planned("material.import", source=SOURCE, file=str(file), name="gold", project=laplace.name)
     assert [s.id for s in plan.steps] == ["write"]
     kit.rewrite(file, "0.5821 0.29 2.863", "0.5821 0.30 2.863")
     with kit.refused(PlanStale, "basis-changed"):
@@ -327,17 +330,17 @@ def test_a_file_changed_between_plan_and_apply_is_refused_as_stale_and_nothing_i
     assert not (laplace / "materials" / "gold").exists()
 
 
-@pytest.mark.parametrize("into", ["library", "project"])
-def test_the_import_holds_the_lock_of_what_it_writes_into(laplace, into):
+@pytest.mark.parametrize("where", ["library", "project"])
+def test_the_import_holds_the_lock_of_what_it_writes_into(laplace, where):
     """Fails if an import's plan does not hold the lock of what it writes into — the global
     library's, or the project's — or it is applied while another process holds that lock,
     writing anything (materials.md § 4: "A write to the global library — … an import (§ 7) — holds
     the library's lock and is shown as its plan before it is applied"; projects.md § 7; core.md
     § 5)."""
     root = laplace.parent
-    subject = Library(root, LIBRARY).subject if into == "library" else Project(root, laplace.name).subject
-    op, plan, c = kit.planned("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold", into=into,
-                              project=laplace.name)
+    subject = Library(root, LIBRARY).subject if where == "library" else Project(root, laplace.name).subject
+    op, plan, c = kit.planned("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold",
+                              **into(where, laplace))
     assert plan.subjects == (subject,)
     before = kit.tree(root)
     holder = kit.hold(subject, "alone")
@@ -348,7 +351,7 @@ def test_the_import_holds_the_lock_of_what_it_writes_into(laplace, into):
         holder.stdin.close()
         holder.wait()
     assert kit.tree(root) == before
-    assert op.apply(plan, c).ok() and (root / ("" if into == "library" else laplace.name) / LIBRARY / "gold").is_dir()
+    assert op.apply(plan, c).ok() and (root / ("" if where == "library" else laplace.name) / LIBRARY / "gold").is_dir()
 
 
 def test_an_import_into_a_project_of_a_name_the_library_has_says_the_projects_is_found_first(slab):
@@ -360,7 +363,7 @@ def test_an_import_into_a_project_of_a_name_the_library_has_says_the_projects_is
     found = {}
     for name in ("vacuum", "silica"):
         _, plan, _ = kit.planned("material.import", source=SOURCE, file=str(DATA / SILICA[1]), name=name,
-                                 into="project", project=slab.name)
+                                 project=slab.name)
         found[name] = [(i.severity, i.code, i.subject) for i in plan.issues]
     assert found == {"vacuum": [("warning", "found-first", "material:vacuum")], "silica": []}
 
@@ -412,12 +415,29 @@ def test_a_file_that_cannot_become_one_dataset_with_its_source_is_refused_and_no
     assert kit.tree(laplace.parent) == before
 
 
+def test_an_import_naming_neither_the_library_nor_a_project_is_refused_offering_each(laplace, monkeypatch):
+    """Fails if an import that gives neither `--library` nor `--project` writes anything, guesses where
+    the new material goes — the project the command runs in — or is refused other than as the
+    request's own refusal, naming both options, with the import into the library and the import
+    into a project still to name as its next steps (materials.md § 7; framework.md § 4: a statement
+    missing is refused, never guessed; api.md § 4.1, `either`)."""
+    monkeypatch.chdir(laplace)
+    before = kit.tree(laplace.parent)
+    request = {"source": SOURCE, "file": str(DATA / GOLD[1]), "name": "gold"}
+    with kit.refused(UsageError, "invalid-request", "material.import") as caught:
+        kit.apply("material.import", **request)
+    assert "--library or --project PROJECT is missing" in str(caught.value)
+    assert [(a.call.request, [f.field for f in a.fills]) for a in caught.value.next] == [
+        ({**request, "library": True}, []), (request, ["project"])]
+    assert kit.tree(laplace.parent) == before
+
+
 def test_a_source_with_no_importer_is_refused_offering_each_declared_one(laplace):
     """Fails if `material import` reads a file for a source femkit declares no importer for, instead
     of refusing, naming it, and offering the import of the same file as each declared source's —
     and no other (materials.md § 7: "Each source is declared as data"; "Every refusal says what to
     do instead")."""
-    request = {"file": str(DATA / GOLD[1]), "name": "gold", "into": "project", "project": laplace.name}
+    request = {"file": str(DATA / GOLD[1]), "name": "gold", "project": laplace.name}
     with kit.refused(UsageError, "no-such-source", "elsewhere") as caught:
         kit.apply("material.import", source="elsewhere", **request)
     offered = [(a.call.operation, a.call.request) for a in caught.value.next]
@@ -459,7 +479,7 @@ def test_a_source_is_read_by_its_declaration_and_a_new_source_is_a_new_file(defi
                 'names = { refractiveindex_info = "nk", another_source = "nk" }')
     file = tmp_path / "Theirs.yml"
     file.write_text(JOHNSON.replace(RECORD, "POINTS:\n  - type: eps table\n"), encoding="utf-8")
-    outcome = kit.apply("material.import", source="another_source", file=str(file), name="gold", into="project",
+    outcome = kit.apply("material.import", source="another_source", file=str(file), name="gold",
                         project=laplace.name)
     assert (outcome.property, outcome.dataset) == ("relative_permittivity", "theirs")
     assert (laplace / "materials" / "gold" / "theirs.csv").read_text().splitlines()[0] == "wavelength,e1,e2"
@@ -504,6 +524,6 @@ def test_an_import_says_the_projects_is_found_first_when_applied_without_asking(
     never says it — rather than in its outcome too, where the runner carries a plan's findings (api.md
     § 4.4: "its findings come with the outcome — carried there by the runner, once"; materials.md
     § 7)."""
-    outcome = kit.apply("material.import", source=SOURCE, file=str(DATA / SILICA[1]), name="vacuum", into="project",
+    outcome = kit.apply("material.import", source=SOURCE, file=str(DATA / SILICA[1]), name="vacuum",
                         project=slab.name)
     assert outcome.ok() and [(i.code, i.subject) for i in outcome.issues] == [("found-first", "material:vacuum")]

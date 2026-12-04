@@ -2,17 +2,23 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** the property list and its names in each source;
-the variables a dataset may vary with; dispersion models; the material format;
-the global library and a project's own, and how a material is found; the
-material assignment of a component; working out a property's data for a case;
-importers. An engine's keyword for a property is a row of its translation
-table ([`models.md`](models.md) §§ 6.1, 9.1). Where a material folder sits in
-a project is [`projects.md`](projects.md) § 2; the physics a property enters
-is the formulation's ([`models.md`](models.md) § 4); what the data means — the
-conventions, the conversions, each model's formula — is
-[`../science/material-data.md`](../science/material-data.md). The reasons are
-[ADR 0014](../decisions/0014-materials.md).
+**Authority:** this contract decides the property list and each property's
+name in each source. It decides the variables a dataset may vary with, and
+the dispersion models. It decides the material format, the global library
+and a project's own, and how a material is found. It decides how a component
+assigns materials, how a property's data is worked out for a case, and the
+importers. Other documents own the rest:
+
+- An engine's keyword for a property is a row of that engine's translation
+  table ([`models.md`](models.md) §§ 6.1, 9.1).
+- Where a material's folder sits in a project is
+  [`projects.md`](projects.md) § 2.
+- The physics a property enters is the formulation's
+  ([`models.md`](models.md) § 4).
+- What the data means is
+  [`../science/material-data.md`](../science/material-data.md): the
+  conventions, the conversions, and each model's formula.
+- The reasons are in [ADR 0014](../decisions/0014-materials.md).
 
 ## The short version
 
@@ -20,16 +26,16 @@ conventions, the conversions, each model's formula — is
 |---|---|
 | One **property list** names every property once, with its unit, its form, and its name in each source | 1 |
 | The **variables** a dataset may vary with, and the **dispersion models**, are closed lists, declared as data | 2 |
-| A **material** is a folder: `material.toml` and its tables; each property holds datasets, each named by its source: a value, a table or a model | 3 |
-| A material is found in the **project first, then the global library**; `GLOBAL/` names the global one explicitly; where each came from is shown | 4 |
-| A component **assigns** a material, and a dataset per property, to groups its contract promises | 5 |
-| A case holds the **data it used**, never where it was found; a changed material makes new cases, and the old ones keep their runs | 6 |
-| **Importers**, one per source, declared as data, each writing a **new** material; a value without a source is refused | 7 |
-| An engine's input writer writes a property under **the keyword its engine's translation table gives it**; a property with no row is refused by name | 8 |
+| A **material** is a folder holding `material.toml` and its tables. Each property holds datasets, each named by its source. A dataset is a value, a table or a model | 3 |
+| A material is found in the **project first, then the global library**. `GLOBAL/` names the global one explicitly. Where each material came from is shown | 4 |
+| A component **assigns** a material, and a dataset for each property, to groups its contract promises | 5 |
+| A case holds the **data it used**, never where it was found. A changed material makes new cases, and the old ones keep their runs | 6 |
+| **Importers** are declared as data, one per source. Each writes a **new** material. A value without a source is refused | 7 |
+| An engine's input writer writes a property under **the keyword its engine's translation table gives it**. A property with no row is refused by name | 8 |
 
 ## 1. The property list — `femkit/data/properties.toml`
 
-Every material property femkit knows, named once:
+The list names every material property femkit knows, once:
 
 ```toml
 [relative_permittivity]
@@ -49,68 +55,91 @@ depends_on = ["wavelength", "frequency", "photon_energy", "temperature"]
 names = { refractiveindex_info = "nk" }  # its name in each source that has one
 ```
 
-- **A name** is the property's plain name with underscores; a symbol is never
-  a name.
-- **`names`** gives each source's name for the property, which an importer
-  reads to find it (§ 7). A new source is a key here, not code. Each key is
-  a declared source — an importer's, the stem of its file in `importers/`
-  (§ 7); a key naming none is refused when the list loads, naming the
-  sources there are. An engine's
-  keyword for a property is no name of the list's: it is a row of that
-  engine's translation table, beside its conditions (§ 8).
-- **A formulation** lists the property names it reads, and whether it needs
-  them real or allows them complex ([`models.md`](models.md) § 4); it never
-  defines a property of its own.
-- **An equivalent form** is a property a formulation never reads but a source
-  gives: `refractive_index`, listed under `relative_permittivity`'s
-  `equivalents`. A material may hold a dataset under either; a formulation
-  reading `relative_permittivity` takes a dataset held under an equivalent, and
-  femkit converts it when prep makes a case (§ 6) by
-  [`material-data.md`](../science/material-data.md) § 3 — never an input writer.
-  An assignment names the dataset by the property the formulation reads
-  (§ 5); one name held under both the property and an equivalent is a finding
-  on the material, naming both.
-- Every key of the list is in
+- **A name** is the property's plain name, written with underscores. A
+  symbol is never a name.
+- **`names`** gives each source's name for the property. An importer reads
+  it to find the property (§ 7). A new source is a key here, not code. Each
+  key is a declared source: an importer's, named by the stem of its file in
+  `importers/` (§ 7). A key that names no source is refused when the list
+  loads, and the refusal names the sources there are. An engine's keyword
+  for a property is not a name in the list. It is a row of that engine's
+  translation table, beside its conditions (§ 8).
+- **A formulation** lists the names of the properties it reads. For each, it
+  says whether it needs the property real or allows it complex
+  ([`models.md`](models.md) § 4). A formulation never defines a property of
+  its own.
+- **An equivalent form** is a property that no formulation reads but a
+  source gives. `refractive_index` is one: it is listed under
+  `relative_permittivity`'s `equivalents`.
+  - A material may hold a dataset under either property.
+  - A formulation that reads `relative_permittivity` takes a dataset held
+    under an equivalent. femkit converts it when prep makes a case (§ 6), by
+    [`material-data.md`](../science/material-data.md) § 3. An input writer
+    never converts it.
+  - An assignment names the dataset under the property the formulation
+    reads (§ 5).
+  - One dataset name held both under the property and under an equivalent
+    is a finding on the material, naming both.
+- Every key of the list is listed in
   [`../reference/definitions.md`](../reference/definitions.md).
-- **The entries**: `relative_permittivity`, the one property `electrostatics`
-  reads, and `refractive_index`, its equivalent, which the first importer
-  writes (§ 7); the others join with the formulations that read them. A
-  formulation names the properties it reads from the list — never their unit
-  or description — and one naming a property the list lacks is refused when
-  it loads.
+- **The entries** are two today. `relative_permittivity` is the one property
+  `electrostatics` reads. `refractive_index` is its equivalent, which the
+  first importer writes (§ 7). Other properties join with the formulations
+  that read them. A formulation names the properties it reads from the list,
+  and never states their unit or description. A formulation that names a
+  property the list lacks is refused when it loads.
 
 ## 2. Variables and dispersion models — `femkit/data/dispersion.toml`
 
-**The variables** a dataset may vary with, each named once with its dimension:
-`wavelength` (the vacuum wavelength, a length), `frequency` (1/time) and
-`photon_energy` (an energy) — one spectral position stated three ways,
-converted exactly among each other by
-[`material-data.md`](../science/material-data.md) § 4 — and `temperature`.
-The conditions a dataset states (`temperature`) are declared once, beside the
-conventions, and each must be a variable of the list: one that is not is
-refused when the list loads. A
-property's `depends_on` names the variables its datasets may vary with; a step
-kind names the variable it supplies ([`models.md`](models.md) § 4.2).
+**The variables** a dataset may vary with are each named once, with their
+dimension:
 
-**The dispersion models**, a closed list: each model's name, its sentence, the
-property it gives, the variable its formula is written in, its parameters
-with their dimensions — a list of terms where the model sums them — the
-convention its formula is written in, and the section of
-[`material-data.md`](../science/material-data.md) that states it; the list is
-the data file, its keys on [`../reference/definitions.md`](../reference/definitions.md).
-It holds `sellmeier` and `drude_lorentz`. A model not on the list is refused,
-naming the list. A model joins the list with its formula's code, its science
-section and its checks there, and a test holds the list and the code to each
-other: a model declared without a formula, or a formula of no declared model,
-fails it.
+- `wavelength`: the vacuum wavelength, a length;
+- `frequency`: 1/time;
+- `photon_energy`: an energy;
+- `temperature`.
+
+The first three are one spectral position stated three ways. They convert
+exactly into each other by
+[`material-data.md`](../science/material-data.md) § 4.
+
+The conditions a dataset states, today `temperature`, are declared once,
+beside the conventions. Each must be a variable of the list. A condition
+that is not is refused when the list loads. A property's `depends_on` names
+the variables its datasets may vary with. A step kind names the variable it
+supplies ([`models.md`](models.md) § 4.2).
+
+**The dispersion models** are a closed list. The list is the data file, and
+its keys are on [`../reference/definitions.md`](../reference/definitions.md).
+Each model states:
+
+- its name and its sentence;
+- the property it gives;
+- the variable its formula is written in;
+- its parameters with their dimensions, as a list of terms where the model
+  sums them;
+- the convention its formula is written in;
+- the section of [`material-data.md`](../science/material-data.md) that
+  states it.
+
+The list holds `sellmeier` and `drude_lorentz`. A model not on the list is
+refused, naming the list. A model joins the list together with its formula's
+code, its science section and its checks there. A test holds the list and
+the code to each other: a model declared without a formula fails it, and so
+does a formula of no declared model.
 
 ## 3. A material — `<name>/material.toml` and its tables
 
-A material's single values are written in the one quantity form ([`core.md`](core.md)
-§ 11): a plain number where it has no unit (`value = 4`), `{value, unit}`
-where it has one, its range `{value = [from, to], unit}`, naming no
-definition — a material cites nothing ([ADR 0021](../decisions/0021-definitions.md)); its tables and formulas keep
-their shape.
+A material's single values are written in the one quantity form
+([`core.md`](core.md) § 11):
+
+- a plain number where the value has no unit: `value = 4`;
+- `{value, unit}` where it has one;
+- a range as `{value = [from, to], unit}`.
+
+A value never names a definition, because a material cites nothing
+([ADR 0021](../decisions/0021-definitions.md)). Its tables and formulas keep
+their own shape.
 
 ```toml
 schema = 1
@@ -136,56 +165,67 @@ johnson = "Room temperature"
 
 - **The file states its shape**, `schema = 1`, as every part's file does
   ([`models.md`](models.md) § 2).
-- **`display`, `formula` and `aliases` are for a person**, each optional but
-  `display`: nothing refers to a material by them, since its name is its
-  folder's path.
-- **The material's name is its folder's path in its library** — `gold`,
-  `silicon_dioxide`, or grouped, `metals/gold` — under the one name rule of
-  [`projects.md`](projects.md) § 3.
+- **`display`, `formula` and `aliases` are for a person to read.** `display`
+  is required; the other two are optional. Nothing refers to a material by
+  them, since its name is its folder's path.
+- **The material's name is its folder's path in its library**, such as
+  `gold`, `silicon_dioxide`, or, in a group, `metals/gold`. It follows the
+  one name rule of [`projects.md`](projects.md) § 3.
 - **A property holds one or more datasets**, each named by its source
-  (`johnson`, `olmon_2012`). A dataset is exactly one of:
-  - **`value`**: a real constant, with its unit where it has one (a complex
-    constant is not built: plan § 4, M9);
-  - **`table`**: a file beside `material.toml`, with its `sha256`, its
-    `variable` — a name from the variables list and the unit its column is
-    written in, of that variable's dimension — and its `interpolation`,
-    `linear` ([`material-data.md`](../science/material-data.md) § 5). The file
-    is comma-separated text: a first row naming its columns — a first row of
-    numbers is a finding, since its point would be lost — then one row per
-    point, the variable increasing strictly, blank lines at its end ignored;
-    each row the variable, then the value — or, for data that is not `real`,
-    its real and imaginary parts in the dataset's convention (for
-    `refractive_index` under `exp(-iwt)`, $n$ and $\kappa$) — each a decimal
-    number, read exactly, in the property's unit;
+  (`johnson`, `olmon_2012`). A dataset is exactly one of three kinds:
+  - **`value`**: a real constant, with its unit where it has one. A complex
+    constant is not built yet (plan § 4, M9).
+  - **`table`**: a file beside `material.toml`. The dataset states the
+    file's `sha256`, its `variable` and its `interpolation`. The `variable`
+    gives a name from the variables list, and the unit its column is written
+    in, which is of that variable's dimension. The `interpolation` is
+    `linear` ([`material-data.md`](../science/material-data.md) § 5). The
+    file is comma-separated text:
+    - Its first row names its columns. A first row of numbers is a finding,
+      since that row's point would be lost.
+    - Then comes one row for each point, the variable strictly increasing.
+      Blank lines at the file's end are ignored.
+    - Each row holds the variable, then the value. For data that is not
+      `real`, it holds the value's real and imaginary parts, in the
+      dataset's convention: for `refractive_index` under `exp(-iwt)`, $n$
+      and $\kappa$.
+    - Each entry is a decimal number, read exactly. The values are in the
+      property's unit.
   - **`model`**: a dispersion model's name from the list (§ 2), and its
     `parameters`, each a quantity in its declared dimension.
-- **A table's digest is required**: a table without `sha256`, or whose file's
-  SHA-256 differs, is a finding of `project check` at `sha256`, its right
-  value the file's digest — so the person who writes a table by hand pastes
-  it, and a table changed under its material is seen. A table whose file is
-  missing, unreadable, or not of the shape above is a finding at `table`,
-  naming its line.
-- **Every dataset states** its `source` — a citation a reader can check, with
-  its DOI where there is one — its `convention` for complex data (`real`,
-  `exp(-iwt)`, `exp(+iwt)`), its `range` (`all`, or `{value = [from, to],
-  unit}` in any of its variable's forms), and its conditions where they matter — `temperature`,
-  for one; `uncertainty` where the source gives one. These are `stated` fields
-  ([`core.md`](core.md) § 2): a dataset being written may lack them, a finding
-  of `project check`; `study prep` refuses a case resting on one that does.
-  A model's dataset states the convention its model is written in, and
-  another is a finding naming the model's. A table's range is `{value =
-  [from, to], unit}`,
-  from below to, within its first and last rows — `all`, or a range beyond
-  them, is a finding at `range` naming the rows' extent.
-- **The values are the source's**: what is checked is their form — each
-  key, unit, dimension, table row and digest — never what they say of the
-  material; a loss of either sign, a parameter of any sign, is taken as
-  written ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
-- **Findings come in the order a person fixes them**: a table's shape before
-  its digest, so the digest offered is that of a table that reads.
+- **A table's digest is required.** A table without `sha256`, or whose file
+  has another SHA-256, is a finding of `project check` at `sha256`. Its right
+  value is the file's digest. So a person who writes a table by hand pastes
+  the digest in, and a table changed under its material is seen. A table
+  whose file is missing, unreadable, or not of the shape above is a finding
+  at `table`, naming the line.
+- **Every dataset states:**
+  - its `source`: a citation a reader can check, with its DOI where there
+    is one;
+  - its `convention` for complex data: `real`, `exp(-iwt)` or `exp(+iwt)`;
+  - its `range`: `all`, or `{value = [from, to], unit}` in any of its
+    variable's forms;
+  - its conditions where they matter, `temperature` for one;
+  - `uncertainty`, where the source gives one.
+
+  These are `stated` fields ([`core.md`](core.md) § 2). A dataset being
+  written may lack them; each one missing is a finding of `project check`.
+  `study prep` refuses a case that rests on a dataset lacking one. A model's
+  dataset states the convention its model is written in. Any other
+  convention is a finding that names the model's. A table's range is
+  `{value = [from, to], unit}`, with from below to, both within the table's
+  first and last rows. `all`, or a range beyond the rows, is a finding at
+  `range` that names the rows' extent.
+- **The values are the source's.** femkit checks their form: each key,
+  unit, dimension, table row and digest. It never checks what they say of
+  the material. A loss of either sign, or a parameter of any sign, is taken
+  as written ([ADR 0033](../decisions/0033-a-finding-is-a-fact.md)).
+- **Findings come in the order a person fixes them.** A table's shape comes
+  before its digest, so the digest offered is that of a table that reads.
 - A material file starts from one in femkit's project templates or in the
-  library ([`projects.md`](projects.md) § 7), or is written by an importer
-  (§ 7) — a fixed value as the layered capacitor template's `dielectric_2`:
+  library ([`projects.md`](projects.md) § 7), or an importer writes it
+  (§ 7). Here is a fixed value, the layered capacitor template's
+  `dielectric_2`:
 
   ```toml
   schema = 1
@@ -200,67 +240,77 @@ johnson = "Room temperature"
 
 ## 4. Where materials live, and how one is found
 
-- **The global library**: `<projects root>/materials/`, the person's, shared by
-  their projects — the folder of the one part kind the layout declares with a
-  library ([`projects.md`](projects.md) § 4).
-- **femkit's shipped materials** are `femkit/data/materials/`, starting with
-  `vacuum`, each written as a template is, the comment above each key its
-  help ([`projects.md`](projects.md) § 7). When `project new` or `project
-  demos` finds the root without `materials/`, it makes it and copies the
-  shipped materials into it, and records, in the library's own side file
-  `materials/.femkit/shipped.json`, each copied material's name, the digest
-  of femkit's files it was copied from and each copied file's SHA-256 — the
-  one record shape, and one reader, of a copy femkit placed from its shipped
-  data, which a demo's record shares ([`projects.md`](projects.md) § 7). They
-  are the person's from then on.
+- **The global library** is `<projects root>/materials/`. It is the
+  person's, and their projects share it. It is the folder of the one part
+  kind that the layout declares with a library
+  ([`projects.md`](projects.md) § 4).
+- **femkit's shipped materials** are in `femkit/data/materials/`, starting
+  with `vacuum`. Each is written as a template is, with the comment above
+  each key as its help ([`projects.md`](projects.md) § 7). When
+  `project new` or `project demos` finds the root without `materials/`, it
+  makes the folder and copies the shipped materials into it. It records, in the
+  library's own side file `materials/.femkit/shipped.json`:
+  - each copied material's name;
+  - the digest of femkit's files it was copied from;
+  - each copied file's SHA-256.
+
+  This is the one record shape, with one reader, of a copy femkit placed
+  from its shipped data. A demo's record shares it
+  ([`projects.md`](projects.md) § 7). The copied materials are the person's
+  from then on.
 - **A changed shipped material is offered, never applied.** When femkit's
   shipped material no longer has the digest its copy recorded, and the
-  person's copy differs from femkit's file as it is now, `project check` says
-  so for each library material the project uses, as an `info` finding
-  `shipped-changed` on that material: the keys at which the person's copy and
-  femkit's file differ — some may be the person's own edits — and where
-  femkit's file is. Once the copy matches femkit's file, nothing is said. femkit
-  never overwrites the person's copy; they copy what they want. A record
-  that does not read ([`projects.md`](projects.md) § 7) is a warning on it,
-  `unloadable`, and no change is offered.
-- **A project's own**: `<project>/materials/`.
-- **Finding a material by name**:
-  - `GLOBAL/metals/gold` names the global library's, explicitly — the prefix is
-    capitals, and a name never is ([`projects.md`](projects.md) § 3);
-  - any other name, `metals/gold`, is the project's own first, then the global
-    library's: a project's material takes priority, as the person's
-    customization;
-  - a name in neither is a finding of `project check` on the assignment's
-    `material` key, `no-such-material`, naming the name and both places it
-    looked in — "did you mean" the closest, by its whole name or its last
-    step, in either place, written as the choice would be, as its right
-    value; with none close, the materials each holds as its choices
-    ([`core.md`](core.md) § 10); where the root has no library yet, the
-    finding says so, and that the next `project new` or `project demos`
-    makes it. A name the
-    name rule refuses — `Global/gold` — is `bad-name` at the same key,
-    saying what in it breaks the rule, its right value the name it most
-    likely meant.
-- **Every load is checked**: each value's type and range rules; every
-  value's unit, read by the one unit grammar ([`core.md`](core.md) § 11), so it
-  converts to what each engine reads (§ 8); a dataset's missing source,
-  convention or range, as § 3 says. A library material is loaded and checked
-  when a project names it; its findings name its file by its full path, since
-  it lies outside the project. A shipped material is checked by the basic
-  tests as well.
-- **Where each material came from is always shown**: `case list` shows, for
-  each case's assignment, the material's name, where that name finds it now
-  — the project, the library, or nowhere — the dataset and its source:
-  `gold_left ← gold (GLOBAL/metals/gold), dataset johnson — P. B. Johnson and R. W. Christy, …`;
-  the page beside each assignment (plan § 4, G), and every run's log and
-  every result, the same (plan § 4, T).
-- **A moved project** — zipped and unpacked under another root — finds its
-  `GLOBAL/` materials in that root's library; one missing there is a finding
+  person's copy differs from femkit's file as it is now, `project check`
+  says so. It says it for each library material the project uses, as an
+  `info` finding `shipped-changed` on that material. The finding names the
+  keys at which the person's copy and femkit's file differ; some may be the
+  person's own edits. It also says where femkit's file is. Once the copy
+  matches femkit's file, nothing is said. femkit never overwrites the
+  person's copy; the person copies what they want. A record that does not
+  read ([`projects.md`](projects.md) § 7) is a warning on it, `unloadable`,
+  and no change is offered.
+- **A project's own materials** are in `<project>/materials/`.
+- **Finding a material by name:**
+  - `GLOBAL/metals/gold` names the global library's material explicitly.
+    The prefix is in capitals, and a name never is
+    ([`projects.md`](projects.md) § 3).
+  - Any other name, such as `metals/gold`, is looked up in the project's own
+    materials first, then in the global library. A project's material takes
+    priority, as the person's customization.
+  - A name found in neither place is a finding of `project check` on the
+    assignment's `material` key, `no-such-material`. It names the name and
+    both places femkit looked in. Its right value is "did you mean" the
+    closest name, by its whole name or its last step, in either place,
+    written as the choice would be. With none close, its choices are the
+    materials each place holds ([`core.md`](core.md) § 10). Where the root
+    has no library yet, the finding says so, and says that the next
+    `project new` or `project demos` makes it.
+  - A name the name rule refuses, such as `Global/gold`, is `bad-name` at
+    the same key. It says what in the name breaks the rule. Its right value
+    is the name the person most likely meant.
+- **Every load is checked.** The check covers:
+  - each value's type and range rules;
+  - every value's unit, read by the one unit grammar
+    ([`core.md`](core.md) § 11), so that it converts to what each engine
+    reads (§ 8);
+  - a dataset's missing source, convention or range, as § 3 says.
+
+  A library material is loaded and checked when a project names it. Its
+  findings name its file by its full path, since it lies outside the
+  project. The basic tests also check each shipped material.
+- **Where each material came from is always shown.** For each case's
+  assignment, `case list` shows the material's name, where that name finds
+  it now (the project, the library, or nowhere), the dataset and its source:
+  `gold_left ← gold (GLOBAL/metals/gold), dataset johnson — P. B. Johnson and R. W. Christy, …`.
+  The same is shown on the page beside each assignment (plan § 4, G), and in
+  every run's log and every result (plan § 4, T).
+- **A moved project**, zipped and unpacked under another root, finds its
+  `GLOBAL/` materials in that root's library. One missing there is a finding
   naming it.
-- **Writes** go through the door ([`projects.md`](projects.md) § 6). A write to
-  the global library — the seeding above, an import (§ 7) — holds the
-  library's lock and is shown as its plan before it is applied; this is the
-  rule's one home.
+- **Writes** go through the door ([`projects.md`](projects.md) § 6). A write
+  to the global library, such as the seeding above or an import (§ 7), holds
+  the library's lock. It is shown as its plan before it is applied. This
+  section is that rule's one home.
 
 ## 5. The assignment — a component's `[assign]`
 
@@ -270,150 +320,210 @@ material = "GLOBAL/metals/gold"
 datasets = { relative_permittivity = "johnson" }
 ```
 
-- **The table and its check are this package's**: the check is declared
-  beside the table for the component's schema key, as `REGISTERS =
-  Registration(checks={"geometry.component": check})` in
-  `femkit/materials/assign.py`, and
-  registered at femkit's start after the component's own check
-  ([`projects.md`](projects.md) § 6; [`api.md`](api.md) § 6); it reads the
-  component's groups through the layout's object types.
-- **A material fills any group the component promises**; femkit never judges
+- **The table and its check belong to this package.** The check is declared
+  beside the table, for the component's schema key, as
+  `REGISTERS = Registration(checks={"geometry.component": check})` in
+  `femkit/materials/assign.py`. It is registered at femkit's start, after
+  the component's own check ([`projects.md`](projects.md) § 6;
+  [`api.md`](api.md) § 6). It reads the component's groups through the
+  layout's object types.
+- **A material fills any group the component promises.** femkit never judges
   whether the group is a body ([`geometry.md`](geometry.md) § 7). A group the
   component does not promise is a finding at `assign.<group>`,
-  `not-promised`, the groups it promises its choices.
-- **A property with several datasets names one**, by the property the
-  formulation reads, among the datasets held under it and its equivalents
-  (§ 1); there is no default dataset.
-- A study may vary a dataset as an axis, a sweep across its sources
+  `not-promised`, with the groups it promises as its choices.
+- **A property with several datasets names one.** It names it under the
+  property the formulation reads, among the datasets held under that
+  property and its equivalents (§ 1). There is no default dataset.
+- A study may vary a dataset as an axis: a sweep across its sources
   ([`models.md`](models.md) § 5).
 
 ## 6. A property's data for a case
 
-When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), for every property
-the physics reads, in every assigned group:
+When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), it
+does the following for every property the physics reads, in every assigned
+group:
 
-- the dataset is read and checked against its SHA-256;
-- a dataset that varies with a variable the step does not supply is refused —
-  a table or a model for a `stationary` step, which supplies none
-  ([`models.md`](models.md) § 4.2): `project check` gives it as an error at
-  the assignment's `datasets.<property>`, `dataset-varies`, naming the
-  variable and the step, and saying what would be right — a dataset that
-  holds there: for a static step, a `value` of the property at zero
-  frequency, its range `all` — and that no step femkit has yet supplies a
-  wavelength (plan § 4, M9); `study prep` refuses a case resting on it. A
-  `value` whose range is not `all` holds only where its range says, never at
-  zero frequency, and is refused under a static step the same way
-  ([`material-data.md`](../science/material-data.md) § 7);
-- otherwise it is taken at the value the step's kind supplies — the vacuum
-  wavelength or the frequency, for a `frequency` step — converted exactly to
-  the dataset's variable; a case whose value lies outside the dataset's range
-  is refused;
-- an equivalent form is converted to the property the formulation reads (§ 1);
-- complex data is converted from its source's convention to the physics'
-  convention, and the conversion recorded
-  ([`material-data.md`](../science/material-data.md) § 2);
-- every quantity is read by the one unit grammar ([`core.md`](core.md) § 11).
+- The dataset is read and checked against its SHA-256.
+- A dataset that varies with a variable the step does not supply is
+  refused. An example is a table or a model under a `stationary` step, which
+  supplies no variable ([`models.md`](models.md) § 4.2).
+  - `project check` gives it as an error at the assignment's
+    `datasets.<property>`, `dataset-varies`. The error names the variable
+    and the step. It says what would be right: a dataset that holds there.
+    For a static step, that is a `value` of the property at zero frequency,
+    with its range `all`. It also says that no step femkit has yet supplies
+    a wavelength (plan § 4, M9).
+  - `study prep` refuses a case resting on such a dataset.
+  - A `value` whose range is not `all` holds only where its range says,
+    never at zero frequency. So it is refused under a static step the same
+    way ([`material-data.md`](../science/material-data.md) § 7).
+- Otherwise, the dataset is taken at the value the step's kind supplies,
+  such as the vacuum wavelength or the frequency for a `frequency` step.
+  That value is converted exactly to the dataset's variable. A case whose
+  value lies outside the dataset's range is refused.
+- An equivalent form is converted to the property the formulation reads
+  (§ 1).
+- Complex data is converted from its source's convention to the physics'
+  convention, and the conversion is recorded
+  ([`material-data.md`](../science/material-data.md) § 2).
+- Every quantity is read by the one unit grammar ([`core.md`](core.md)
+  § 11).
 
-Each of these is built as a function of a dataset and the variable's value,
-exact, with the checks of [`material-data.md`](../science/material-data.md)
-§ 8; a case uses them with the first step that supplies a variable, the
-`frequency` kind (plan § 4, M9). Until then a case takes a `value` held under
-the property the formulation reads; one held under an equivalent form is a
-finding of `project check` at the assignment's `datasets.<property>`,
-`form-unconverted`, saying what would be right — a dataset of the property
-the formulation reads — and `study prep` refuses a case resting on it.
+Each of these steps is built as an exact function of a dataset and the
+variable's value, with the checks of
+[`material-data.md`](../science/material-data.md) § 8. A case uses them once
+the first step kind that supplies a variable, `frequency`, is built (plan
+§ 4, M9). Until then, a case takes a `value` held under the property the
+formulation reads. A value held under an equivalent form is a finding of
+`project check` at the assignment's `datasets.<property>`,
+`form-unconverted`. The finding says what would be right: a dataset of the
+property the formulation reads. `study prep` refuses a case resting on it.
 
-The case holds the data it used — each material by its name in its library,
-never `GLOBAL/`, so one material written either way is one case, and each
-dataset's name and its content, its source, convention and range among it —
-and never where the material was found or what else its file holds: copying a
-library material into the project, or editing its `[notes]`, changes no
-case. Where each material was found, and its file's hash,
-are recorded in each preparation's manifest ([`models.md`](models.md) § 9.4).
-A dataset edited after the case was written is new content: prepping the
-study again makes new cases, and the old ones become `orphaned` and keep their
-runs ([`models.md`](models.md) § 9.5); until then `case list` flags each case
-whose data differs from what its materials now hold, naming the body, the
-material and dataset, and what differs — shown, never applied silently — and
-each step of the plan of `study prep` that writes a case because its
-materials' data changed names the case it renews.
+**The case holds the data it used.** It holds:
+
+- each material by its name in its library, never with `GLOBAL/`, so one
+  material written either way makes one case;
+- each dataset's name and its content, its source, convention and range
+  among it.
+
+It never holds where the material was found, or what else its file holds.
+So copying a library material into the project, or editing its `[notes]`,
+changes no case. Where each material was found, and its file's hash, are
+recorded in each preparation's manifest ([`models.md`](models.md) § 9.4).
+
+A dataset edited after the case was written is new content. Prepping the
+study again makes new cases, and the old ones become `orphaned` and keep
+their runs ([`models.md`](models.md) § 9.5). Until then, `case list` flags
+each case whose data differs from what its materials now hold. It names the
+body, the material and dataset, and what differs. This is shown, and never
+applied silently. Each step of `study prep`'s plan that writes a case
+because its materials' data changed names the case it renews.
 
 ## 7. Importers — `femkit/data/importers/<source>.toml`
 
-`material import SOURCE FILE --as NAME --into library|project [--project P]`
-reads one source's file and writes a **new** material, `NAME`'s folder — its
-`material.toml` and its table — in the global library or the project's
-`materials/`; never over one there, and never into one: femkit changes no
-file the person wrote ([`projects.md`](projects.md) § 7). To add a source to
-a material they have, the person copies the dataset's lines and its table
-from the imported folder into theirs, and `project check` checks them. The
-written file is one the person reads and edits as their own: each key under
-its help, as a template's — a model's parameters under the help the
-dispersion list gives them, its terms each a table of their own, and a key it
-cannot fill, such as a range, a temperature or an uncertainty the source does
-not state, shown commented out under its help. A condition the declaration
-maps must be a field a dataset states; one that is not is refused when the
-declaration loads. Every refusal
-says what to do instead: over a material there, to import it under another
-name and copy its lines; a file whose name gives no dataset's name, to
-rename the file; an unknown source, the sources there are. An import whose
-name a library material also has says, in its plan, as a warning
-`found-first`, that the project's will be found first.
+`material import SOURCE FILE --as NAME --library` and
+`material import SOURCE FILE --as NAME --project PROJECT` read one source's
+file. Each writes a **new** material: `NAME`'s folder, with its
+`material.toml` and its table.
 
-Each source is declared as data: its file format, how its records map onto
-the dataset forms of § 3, the units its data is in, and its names in the
-property list's `names`, and every key a file may hold. The dataset is named
-by the file's name, by the name rule (`Johnson.yml`, `johnson`). A key the
-declaration does not map, at the file's top or in a record, is refused,
-naming it, `unmapped-key`: nothing a file says is dropped; the declaration
-lists the keys it knows of but does not map, each with what it can state, so
-the refusal says it. A record that maps onto no form —
-a formula the dispersion list lacks — is refused, naming it; a record without
-a source is refused. A file holding several records is refused, naming them:
-one import is one dataset — a refractive index whose $n$ and $\kappa$ come as
-two tables on their own wavelengths is not imported, since joining them would
-resample the source's data. femkit never fetches a file itself: the person
-supplies it.
+- `--library` writes it into the global library.
+- `--project PROJECT` writes it into that project's `materials/`. The
+  project is named by its path under the projects root. It is never taken
+  from the folder the command runs in.
+- The command takes exactly one of the two options (`either`), refused
+  as every such request is: with neither, naming both, its next steps
+  the import into the library and the import into a project still to
+  name; with both, as two options that clash ([`api.md`](api.md) § 4.1).
 
-The first importer is for refractiveindex.info's files — one YAML file per
-material and source, its data in the public domain (CC0) — read with PyYAML's
-`BaseLoader`, so every number stays text and is read exactly. Its declaration,
-`femkit/data/importers/refractiveindex_info.toml`, maps `tabulated nk` and
-`tabulated n` to `refractive_index` tables and `formula 1` and `formula 2` to
-the `sellmeier` model, as [`material-data.md`](../science/material-data.md)
-§§ 3 and 6.1 say; any other record is refused, naming it. Its `SPECS` block,
-which can state that a file's wavelengths are in air or its index relative to
-air, is not mapped, so a file holding one is refused, naming it
+The import never writes over a material that is there, and never into one,
+because femkit changes no file the person wrote
+([`projects.md`](projects.md) § 7). To add a source to a material they have,
+the person copies the dataset's lines and its table from the imported folder
+into theirs, and `project check` checks them.
+
+The written file is one the person reads and edits as their own. Each key
+stands under its help, as in a template:
+
+- a model's parameters stand under the help the dispersion list gives them,
+  and its terms are each a table of their own;
+- a key the import cannot fill, such as a range, a temperature or an
+  uncertainty the source does not state, is shown commented out under its
+  help.
+
+A condition the declaration maps must be a field a dataset states. One that
+is not is refused when the declaration loads. Every refusal says what to do
+instead:
+
+- for an import over a material that is there: import it under another
+  name, and copy its lines;
+- for a file whose name gives no dataset's name: rename the file;
+- for an unknown source: the sources there are.
+
+An import whose name a library material also has says, in its plan, as a
+warning `found-first`, that the project's material will be found first.
+
+Each source is declared as data. Its declaration states:
+
+- its file format;
+- how its records map onto the dataset forms of § 3;
+- the units its data is in;
+- its names in the property list's `names`;
+- every key a file may hold.
+
+The dataset is named by the file's name, by the name rule: `Johnson.yml`
+gives `johnson`. A key the declaration does not map, at the file's top or in
+a record, is refused, naming it: `unmapped-key`. Nothing a file says is
+dropped. The declaration lists the keys it knows of but does not map, each
+with what it can state, so the refusal says it. A record that maps onto no
+form, such as a formula the dispersion list lacks, is refused, naming it. A
+record without a source is refused. A file holding several records is
+refused, naming them, because one import is one dataset. So a refractive
+index whose $n$ and $\kappa$ come as two tables, each on its own
+wavelengths, is not imported: joining them would resample the source's
+data. femkit never fetches a file itself; the person supplies it.
+
+The first importer is for refractiveindex.info's files. There is one YAML
+file for each material and source, and its data is in the public domain
+(CC0). A file is read with PyYAML's `BaseLoader`, so every number stays text
+and is read exactly. Its declaration,
+`femkit/data/importers/refractiveindex_info.toml`, maps these records, as
+[`material-data.md`](../science/material-data.md) §§ 3 and 6.1 say:
+
+- `tabulated nk` and `tabulated n` to `refractive_index` tables;
+- `formula 1` and `formula 2` to the `sellmeier` model.
+
+Any other record is refused, naming it. Its `SPECS` block can state that a
+file's wavelengths are in air, or that its index is relative to air. That
+block is not mapped, so a file holding one is refused, naming it
 ([`material-data.md`](../science/material-data.md) § 4).
 
-`REFERENCES` becomes the dataset's `source`, its links reduced to their text
-and their DOIs kept; `CONDITIONS`' `temperature` its `temperature`, in K, and
-any other condition is refused, naming it, never dropped; `wavelength_range`,
-or a table's first and last rows, its `range`, each number as the source wrote
-it — a formula without its range is written without one, which `project
-check` then asks for; `NOTES`, or `COMMENTS` as older files call it, the
-material's `[notes]`, under the dataset's name. An import into the library of
-a root that has none is refused, saying that the next `project new` or
-`project demos` makes it (§ 4).
+The file's other parts become these:
+
+- `REFERENCES` becomes the dataset's `source`. Its links are reduced to
+  their text, and their DOIs are kept.
+- `CONDITIONS`' `temperature` becomes its `temperature`, in K. Any other
+  condition is refused, naming it, and never dropped.
+- `wavelength_range`, or a table's first and last rows, becomes its `range`,
+  each number as the source wrote it. A formula without its range is written
+  without one, and `project check` then asks for it.
+- `NOTES`, or `COMMENTS` as older files call it, becomes the material's
+  `[notes]`, under the dataset's name.
+
+An import into the library of a root that has no library is refused. The
+refusal says that the next `project new` or `project demos` makes it (§ 4).
 
 ## 8. A property in an engine's input
 
 An engine's input writer ([`models.md`](models.md) § 9.1) writes each
 property of a case under the keyword its engine's **translation table**
-gives it — `[inputs.properties]` in the engine's definition, beside its
-conditions: for each property it takes, by its name in the property list,
-the keyword, the sign femkit's value takes there and the unit the keyword
-takes, every field written out and every row held by a measured run
-([`models.md`](models.md) § 6.1; [ADR 0027](../decisions/0027-the-translation.md)
-decision 25) — never from a material file or a library. The writer is
-handed each property in femkit's name, in the unit its row says, its origin
-naming the dataset, femkit's property and the engine's keyword —
-`relative_permittivity = value (femkit); Relative Permittivity = value
-(elmer)` — and applies the row as it applies a condition's. A property with
-no row is one the engine cannot take: its writer refuses it by name,
-`unsupported`, and prep does with it what [`models.md`](models.md) § 7 says.
-An engine whose input femkit writes as
-a script — NGSolve's — states its rows all the same, with its parser (plan
-§ 4, T). Which engines write one value as several keywords — a complex
-value's real and imaginary parts, a tensor's components — is not measured
-yet; such a row joins its engine's table when it is.
+gives it. That table is `[inputs.properties]` in the engine's definition,
+beside its conditions. For each property the engine takes, by its name in
+the property list, the table's row gives:
+
+- the keyword;
+- the sign femkit's value takes there;
+- the unit the keyword takes.
+
+Every field is written out, and a measured run holds every row
+([`models.md`](models.md) § 6.1;
+[ADR 0027](../decisions/0027-the-translation.md) decision 25). The keyword
+never comes from a material file or a library.
+
+The writer is handed each property under femkit's name, in the unit its row
+says. Its origin names the dataset, femkit's property and the engine's
+keyword:
+`relative_permittivity = value (femkit); Relative Permittivity = value (elmer)`.
+The writer applies the row as it applies a condition's row. A
+property with no row is one the engine cannot take. Its writer refuses it by
+name, `unsupported`, and prep does with it what [`models.md`](models.md) § 7
+says.
+
+An engine whose input femkit writes as a script, NGSolve's, states its rows
+all the same, with its parser (plan § 4, T). Which engines write one value
+as several keywords is not measured yet. Examples would be a complex value's
+real and imaginary parts, or a tensor's components. Such a row joins its
+engine's table once it is measured.
+
+With the map (plan § 4, T, "The map"), an engine's keyword for a property
+becomes a row of that engine's map, and a property with no row is femkit's
+defect, never a refusal ([`translation.md`](translation.md) §§ 6, 8).

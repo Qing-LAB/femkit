@@ -10,13 +10,14 @@ import functools
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Iterable, Literal
 
 from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveInt, RootModel, ValidationInfo,
                       field_validator, model_validator)
 
 from femkit.core.schema import (LINE, SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
                                  templated)
+from femkit.core.words import quoted
 from femkit.definitions.meshers import Plan
 from femkit.engines import GENERIC
 from femkit.engines.toolchain import LANGUAGES
@@ -93,8 +94,7 @@ class OptInPackage(Model):
     @property
     def name(self) -> str:
         """The package's name, as its installer records it in the prefix: the constraint's name."""
-        found = CONSTRAINT.match(self.spec)
-        return found.group("name") if found else self.spec
+        return package_name(self.spec)
 
 
 class Packages(Model):
@@ -358,7 +358,7 @@ class Check(Model):
         if not self.upstream_verdict and self.kind != "ctest":
             problems.append((("upstream_verdict",), "only a ctest has an upstream verdict to set aside"))
         problems += [(("expect", name), f"the runner compares the {name} the reader reports with the check's own "
-                                        f"`{name}`: `expect` does not name them") for name in RUN_QUANTITIES
+                                        f"{quoted(name)}: `expect` does not name them") for name in RUN_QUANTITIES
                      if name in self.expect]
         refuse(type(self).__name__, problems)
         return self
@@ -476,8 +476,6 @@ class EnvironmentDefinition(Model):
     description: str = Field(description="one line for `env list`")
     default: bool = Field(default=False, description="one of the default environments, which `env install` with "
                                                      "`all`, and `env bootstrap`, install")
-    projects: bool = Field(default=False, description="for a tool environment: whether it also takes the conda "
-                                                      "packages your projects list for scripts that run in it")
     thread_variables: list[str] = Field(
         default_factory=list, description="variables set to a run's threads per rank"
     )
@@ -573,9 +571,6 @@ class EnvironmentDefinition(Model):
         elif self.control_packages:
             problems.append((("control_packages",), "only a tool environment takes the control environment's "
                                                    "packages; an engine's are its own"))
-        if not self.tool and self.projects:
-            problems.append((("projects",), "only a tool environment takes the packages projects declare; a "
-                                            "solver's stay as femkit ships them (definitions.md § 4.7)"))
         for var in sorted(set(self.thread_variables) & set(self.fixed_variables)):
             problems.append((("fixed_variables", var), "also in thread_variables; a variable is in one or the other"))
         part = self.cuda_part
@@ -734,6 +729,21 @@ Launcher = Annotated[list[str], AfterValidator(_launcher),
 #: A conda constraint as femkit and a project write one: the package's name, then the version it is
 #: held to if any, as conda reads it — `numpy`, `netcdf4=1.7.4`, `scikit-image>=0.24`.
 CONSTRAINT = re.compile(r"(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)(?P<version>\s*[=<>!~][^\s]*)?")
+
+
+def package_name(constraint: str) -> str:
+    """The package a constraint names, as its installer records it in the prefix:
+    `scikit-image>=0.24` names `scikit-image`; one that does not read as a conda constraint, such
+    as pip's requirement, is its own name."""
+    found = CONSTRAINT.match(constraint)
+    return found.group("name") if found else constraint
+
+
+def taken(constraints: Iterable[str], held: frozenset[str]) -> list[str]:
+    """Those of a project's ``constraints`` an environment takes beside its recipe, in order: each
+    whose package the recipe ``held`` neither declares nor pins, under any version — what goes into
+    it is the recipe's alone (definitions.md § 4.7; envs.md § 4.4)."""
+    return [c for c in constraints if package_name(c) not in held]
 
 
 # ----------------------------------------------------------------------- kinds
@@ -1095,6 +1105,9 @@ class WhereWords(Model):
     allocation: Allocation | None = Field(default=None, description="where large builds belong in an interactive "
                                                                     "allocation from here: what it says then; none "
                                                                     "where they do not")
+    socket: bool = Field(default=False, description="whether the web server listens on a Unix socket here unless "
+                                                    "TCP is asked: on a machine others log in to, a port is open to "
+                                                    "every user of it", json_schema_extra={"doc": "web.md § 4"})
 
 
 class WhereTable(RootModel[dict[Where, WhereWords]]):
@@ -1105,6 +1118,6 @@ class WhereTable(RootModel[dict[Where, WhereWords]]):
 
     @model_validator(mode="after")
     def _every(self) -> "WhereTable":
-        refuse("WhereTable", [((), f"`{w}` is not said: every place a process runs is")
+        refuse("WhereTable", [((), f"{quoted(w)} is not said: every place a process runs is")
                               for w in closed(Where) if w not in self.root])
         return self

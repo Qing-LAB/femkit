@@ -17,11 +17,10 @@ any; it writes each new folder whole with the files its prepare writes (`files_o
 `folders.write`), and commits each existing one's as `job prepare` does (`commit`). What every job
 on a target needs of its record, whatever it runs — its activation stated, a manager kind femkit
 has — is `record_checked`, the step a maker checks the machine by before anything else. What writes
-this machine's record is said from one source, `record_steps`, which `doctor`, the target's
-refusals and a stage's missing fingerprint read — `config init` first while a key the person states
-is unset, by config's one builder of that step (`settings.steps`, config.md § 3.2). The codes of
-the target's refusals are exported here, where they are raised, so a maker tells them apart by kind
-and code (core.md § 9).
+this machine's record is said from one source, `record_steps`, which `doctor` and the target's
+refusals read — `config init` first while a key the person states is unset, by config's one builder
+of that step (`settings.steps`, config.md § 3.2). The codes of the target's refusals are exported
+here, where they are raised, so a maker tells them apart by kind and code (core.md § 9).
 """
 
 from __future__ import annotations
@@ -39,6 +38,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Measure, Number
 from femkit.core.units import MEMORY_LETTERS
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.programs import is_path
 from femkit.definitions.stages import file_of
@@ -47,7 +47,7 @@ from femkit.envs import start, state as env_state
 from femkit.envs.manager import entering
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, record, script
-from femkit.jobs.folders import Prepared
+from femkit.jobs.folders import Copied, Prepared
 from femkit.jobs.record import LOCAL, Record, Unknown
 from femkit.jobs.request import QUEUE, SCHEDULER, SHARED, JobRequest, Resources, wall_seconds
 from femkit.jobs.requests import JOB_MACHINES, JOB_PREPARE
@@ -128,10 +128,10 @@ def probe(ctx: Context, name: str) -> view.Action:
 
 def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
     """What writes this machine's record ``name`` (envs.md § 6.1; workflow.md § 7) — the one source
-    `doctor`'s row, the target's refusals and a stage's missing fingerprint read: `config init`
-    first, asking each key the person states that is unset, since the probe is refused until then
-    (jobs.md § 9.2); then the steps the record machine's table gives its state — a current
-    record's, measuring it again where its environments changed since (jobs.md § 9.3)."""
+    `doctor`'s row and the target's refusals read: `config init` first, asking each key the person
+    states that is unset, since the probe is refused until then (jobs.md § 9.2); then the steps the
+    record machine's table gives its state — a current record's, measuring it again where its
+    environments changed since (jobs.md § 9.3)."""
     config = settings.load(ctx).config
     state, _, f = record.status(ctx, record.path(name), config)
     return (*settings.steps(settings.unstated(config, record.COPIED)), *record.machine(ctx).next(state, f))
@@ -173,7 +173,7 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action])
                            "for", tuple(again(n) for n, *_ in found), code=TARGET_UNCHOSEN, subject=TARGET)
         file = record.path(LOCAL)
         if not file.is_file():
-            raise Unstated(f"there is no record of this machine in {text.path(record.machines_dir())}",
+            raise Unstated(f"there is no record of this machine at {text.path(file)}",
                            record_steps(ctx, LOCAL), code=NO_RECORD, subject=LOCAL)
         name = LOCAL
     else:
@@ -189,7 +189,7 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action])
 def _named_record(ctx: Context, asked: str) -> Path:
     file = record.path(asked)
     if not file.is_file():
-        raise UsageError(f"there is no record {asked!r} in {text.path(record.machines_dir())}",
+        raise UsageError(f"there is no record {quoted(asked)} at {text.path(file)}",
                          (view.command(JOB_MACHINES), probe(ctx, asked)), code=NO_RECORD, subject=TARGET)
     return file
 
@@ -212,7 +212,7 @@ def _member_target(ctx: Context, t: Target, folder: Path, named: str) -> Target:
 def _kind(ctx: Context, t: Target) -> SchedulerKind:
     kinds = catalogue.schedulers(ctx)
     if t.record.scheduler.kind not in kinds:
-        raise UsageError(f"the record {t.name} names the scheduler {t.record.scheduler.kind!r}, which femkit does not "
+        raise UsageError(f"the record {t.name} names the scheduler {quoted(t.record.scheduler.kind)}, which femkit does not "
                          f"know; it knows {', '.join(sorted(kinds))}", code="no-such-kind",
                          subject=t.record.scheduler.kind)
     return kinds[t.record.scheduler.kind]
@@ -385,10 +385,10 @@ def twin(ctx: Context, environment: str, gpus: int) -> str:
     return env
 
 
-def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[str, str | None, list[Issue]]:
-    """The environment the run enters — `<name>-cuda` with GPUs, as the catalogue resolves it
-    (`catalogue.with_gpus`, definitions.md § 4.5); refused where it has none — its install
-    fingerprint as the record lists it, and what the record says of it (jobs.md § 3, step 4), read
+def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[str, list[Issue]]:
+    """The environment the run enters, by its name — `<name>-cuda` with GPUs, as the catalogue
+    resolves it (`catalogue.with_gpus`, definitions.md § 4.5); refused where it has none — and what
+    the record says of it (jobs.md § 3, step 4), never a reason to stop, read
     through the record's one reader of its environments (`record.listed`): not listed — not
     installed there — or listed in a state that does not allow its use, or not GPU-qualified where
     GPUs are asked, each a warning with the next steps the environment's own table gives that state
@@ -398,7 +398,7 @@ def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[s
     env = twin(ctx, req.environment, req.resources.gpus)
     held = record.listed(ctx, r, env)
     if not held.known:
-        return env, None, []
+        return env, []
     m, there = env_state.machine(ctx), t.machine
     issues: list[Issue] = []
     if held.snapshot is None:
@@ -424,7 +424,7 @@ def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[s
                                 message=f"{env} is {now.value} here now; the record {name} has "
                                         f"{held.snapshot.state if held.snapshot else 'none'}",
                                 next=(probe(ctx, name),)))
-    return env, held.snapshot.install_fingerprint if held.snapshot else None, issues
+    return env, issues
 
 
 # ------------------------------------------------------------------ step 6: render
@@ -459,7 +459,7 @@ def target_environment(ctx: Context, name: str, r: Record, env: str) -> script.E
     entry = entering(kind_name, kind, exe, managed, r.settings.activation.preamble or (),
                      r.settings.activation.command)
     if entry.problem:
-        raise UsageError(f"the record {name}'s activation.command, `{r.settings.activation.command}`, cannot enter "
+        raise UsageError(f"the record {name}'s activation.command, {quoted(r.settings.activation.command)}, cannot enter "
                          f"an environment there: {entry.problem}", (probe(ctx, name),), code="activation-unusable",
                          subject="activation.command")
     kinds = catalogue.schedulers(ctx)
@@ -469,35 +469,55 @@ def target_environment(ctx: Context, name: str, r: Record, env: str) -> script.E
                                                       start.functions(held))))
 
 
-def sources(ctx: Context, named: Iterable[str]) -> dict[str, Path]:
-    """Each of femkit's programs ``named``, by its path in `programs.toml`, and every file a run has
-    beside them — the modules each program runs with, those every such program has and the monitor
-    — by its name in a calculation folder, its path's last step, with its source in femkit (jobs.md
-    § 1.1; workflow.md § 2.1): what a folder that runs them holds; refused, `no-such-program`, for a
-    program the registry does not hold."""
+def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
+    """Each file of femkit's a folder that runs the programs ``named`` holds and runs, by its path in
+    `programs.toml`: each program, the modules it runs with, and those every such program has — never
+    the monitor, which watches the run and makes nothing (jobs.md § 1.1; workflow.md §§ 2.1, 4);
+    refused, `no-such-program`, for a program the registry does not hold."""
     registry = catalogue.programs(ctx)
-    out: dict[str, Path] = {}
+    out: list[str] = []
     for path in named:
         entry = registry.get(path) if is_path(path) else None
         if entry is None:
-            raise UsageError(f"femkit has no program {path!r} in its registry of programs", code="no-such-program",
+            raise UsageError(f"femkit has no program {quoted(path)} in its registry of programs", code="no-such-program",
                              subject=path)
-        for p in (path, *entry.modules):
-            out[file_of(p)] = catalogue.program_source(p)
-    return {**out, **beside(ctx)}
+        out += [path, *entry.modules]
+    out += [p for p, e in registry.items() if is_path(p) and e.beside]
+    return list(dict.fromkeys(out))
 
 
-def beside(ctx: Context) -> dict[str, Path]:
-    """Every file copied beside every program a stage's job runs — the modules every such program
-    has, and the monitor — by its name in a calculation folder, with its source (workflow.md § 2.1)."""
-    return {file_of(p): catalogue.program_source(p) for p, e in catalogue.programs(ctx).items()
-            if is_path(p) and (e.beside or e.every_run)}
+def copied(ctx: Context, req: JobRequest) -> dict[str, Copied]:
+    """Each file of femkit's code a folder that runs ``req`` holds — those its programs run with
+    (`runs_with`) and the monitor — by its name in the folder, with its path, the serial and the date
+    its entry in `programs.toml` carries, and, for a program the request's command, `before` or
+    check names, the first of those that does (jobs.md § 3, step 7)."""
+    registry, words = catalogue.programs(ctx), {r: getattr(req, r) for r in folders.PROGRAM_ROLES}
+    out: dict[str, Copied] = {}
+    for path in femkit_code(ctx, req.programs):
+        role = next((r for r in folders.PROGRAM_ROLES if path in req.programs and file_of(path) in (words[r] or ())),
+                    None)
+        version = registry[path].version
+        out[file_of(path)] = Copied(path=path, serial=version.serial, date=version.date, role=role)
+    return out
 
 
-def watching(ctx: Context) -> frozenset[str]:
-    """The names, in a calculation folder, of the programs that watch a run and make nothing — the
-    monitor, `every_run` — outside every stage's identity (workflow.md § 4)."""
-    return frozenset(file_of(p) for p, e in catalogue.programs(ctx).items() if is_path(p) and e.every_run)
+def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
+    """Every file of femkit's code a folder that runs the programs ``named`` holds, by its path in
+    `programs.toml`: those it runs (`runs_with`), then the monitor (jobs.md § 1.1; workflow.md
+    § 2.1)."""
+    return [*runs_with(ctx, named), *watched(ctx)]
+
+
+def sources(ctx: Context, named: Iterable[str]) -> dict[str, Path]:
+    """Every file `femkit_code` names, by its name in a calculation folder, its path's last step,
+    with its source in femkit."""
+    return {file_of(p): catalogue.program_source(p) for p in femkit_code(ctx, named)}
+
+
+def watched(ctx: Context) -> list[str]:
+    """The program that watches every run and makes nothing — the monitor, `every_run` — by its path
+    in `programs.toml`: copied beside every run, run by no stage (workflow.md § 2.1)."""
+    return [p for p, e in catalogue.programs(ctx).items() if is_path(p) and e.every_run]
 
 
 # ------------------------------------------------------------------ the whole
@@ -517,7 +537,7 @@ def _job(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobReq
     """A calculation folder prepared: its run script and programs, for the target."""
     issues = statements(ctx, t, p.kind, req, named)
     issues += fit(ctx, t, p.kind, req.resources, named)
-    env, fingerprint, more = environment(ctx, t, req, named)
+    env, more = environment(ctx, t, req, named)
     issues += more
     job = script.Job(name=req.name, target=script_target(t.name, t.record, p.kind), files=layout.read_once(ctx),
                      resources=req.resources,
@@ -526,26 +546,26 @@ def _job(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobReq
                      command=tuple(req.command), check=tuple(req.check) if req.check else None,
                      outputs=tuple(req.outputs), shares=tuple(req.shares),
                      before=tuple(req.before) if req.before else None, inputs=tuple(req.inputs))
-    _written(ctx, p, t, folder, named, req, sources(ctx, req.programs), script.render(job), env, fingerprint, launch,
-             issues)
+    _written(ctx, p, t, folder, named, req, copied(ctx, req), script.render(job), env, launch, issues)
 
 
-def _written(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobRequest, sources: dict[str, Path],
-             text_: str | None, env: str | None, fingerprint: str | None, launch: Path | None,
+def _written(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobRequest,
+             copied_: dict[str, Copied], text_: str | None, env: str | None, launch: Path | None,
              issues: list[Issue]) -> None:
-    """A folder's writing, and what its prepared.json records: the SHA-256 of each file written."""
+    """A folder's writing, and what its prepared.json records: the SHA-256 of each file written, and
+    the version of each file of femkit's code copied."""
     files = layout.read_once(ctx)
-    hashes = {name: persist.sha256(source) for name, source in sources.items()}
-    hashes[files.name("machine")] = persist.sha256(t.copy or folder / files.name("machine"))
+    from_ = {name: catalogue.program_source(c.path) for name, c in copied_.items()}
+    held = {name: persist.sha256(source) for name, source in from_.items()}
+    held[files.name("machine")] = persist.sha256(t.copy or folder / files.name("machine"))
     request = (persist.digest(folders.request_text(ctx, p.given[folder])) if folder in p.given
                else persist.sha256(folder / files.name("request")))
     if text_ is not None:
-        hashes[files.name("script")] = persist.digest(text_)
+        held[files.name("script")] = persist.digest(text_)
     p.out.issues += issues
-    p.out.folders.append(Writing(folder=folder, named=named, copy=t.copy, sources=sources, script=text_,
+    p.out.folders.append(Writing(folder=folder, named=named, copy=t.copy, sources=from_, script=text_,
                                  prepared=Prepared(
-        target=t.name, request=request, environment=env,
-        install_fingerprint=fingerprint, resources=req.resources, files=hashes,
+        target=t.name, request=request, environment=env, resources=req.resources, files=held, copied=copied_,
         launch=folders.from_here(folder, launch) if launch else None)))
 
 
@@ -578,7 +598,7 @@ def _tree(ctx: Context, p: Plan, t: Target, folder: Path, named: str) -> None:
             _job(ctx, p, mine, v.folder, here, req, v.above)
             continue
         issues = statements(ctx, mine, p.kind, req, here) + fit(ctx, mine, p.kind, req.resources, here)
-        launches.append(partial(_written, ctx, p, mine, v.folder, here, req, {}, None, None, None, v.above, issues))
+        launches.append(partial(_written, ctx, p, mine, v.folder, here, req, {}, None, None, v.above, issues))
     for written in reversed(launches):
         written()
 

@@ -46,7 +46,7 @@ Its findings:
 from __future__ import annotations
 
 from fractions import Fraction
-from typing import Annotated, Any, Iterator, Literal, Mapping
+from typing import Annotated, Any, Iterator, Literal
 
 from pydantic import Field, model_validator
 
@@ -55,6 +55,7 @@ from femkit.core.issues import Issue
 from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_reference, closed, field_extras, meant,
                                 whole, written_keys)
 from femkit.core.units import UnitError
+from femkit.core.words import listed, quoted, spoken
 from femkit.definitions.formulations import FormulationDefinition
 from femkit.definitions.meshers import Plan, route
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
@@ -62,7 +63,7 @@ from femkit.geometry.recipe import ORDER
 from femkit.jobs.request import Resources
 from femkit.materials.material import Value, varies_with
 from femkit.models import axes
-from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets, listed,
+from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets,
                                  material, objects)
 from femkit.models.physics import TABLES, Physics
 from femkit.projects import door
@@ -175,7 +176,7 @@ class Study(PartFile):
     geometries and meshes (models.md § 5.1). It names no engine: the engine is chosen when it is
     solved."""
 
-    schema_: Literal[2] = Field(alias="schema", description=VERSION,
+    schema_: Literal[3] = Field(alias="schema", description=VERSION,
                                 json_schema_extra={"doc": "models.md § 2"})
     component: str = as_reference("the component it solves, by name", "component")
     mesh: str = as_reference("the mesh recipe it uses, by name; each engine meshes it its own way", "mesh")
@@ -260,7 +261,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         try:
             c.units.unit(unit)
         except UnitError as exc:
-            yield c.issue(part, "display", code="bad-unit", label=unit, message=f"the display unit `{unit}` does "
+            yield c.issue(part, "display", code="bad-unit", label=unit, message=f"the display unit {quoted(unit)} does "
                                                                                  f"not read: {exc}")
     yield from _kinds(c, part, data)
     yield from _takes(c, part, data)
@@ -282,13 +283,13 @@ def _kinds(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     first = next(iter(data.steps))
     for name in list(data.steps)[1:]:
         yield c.issue(part, *steps, name, code="not-built",
-                      message=f"`{name}` is a second step beside `{first}`: a study solves one step, as several "
+                      message=f"{quoted(name)} is a second step beside {quoted(first)}: a study solves one step, as several "
                               "steps in one study are not built yet")
     for name, step in data.steps.items():
         physics, f = formulation(c, step)
         if f is not None and step.kind not in f.kinds:
             yield c.issue(part, *c.opened.layout.objects[STEP_TYPE].keys, name, "kind", code="unsupported-kind",
-                          choices=f.kinds, message=f"{physics.formulation} does not support the `{step.kind}` kind of calculation")
+                          choices=f.kinds, message=f"{physics.formulation} does not support the {quoted(step.kind)} kind of calculation")
 
 
 def _takes(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
@@ -304,15 +305,15 @@ def _takes(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
                 others = [s for s in data.steps if s != name]
                 yield c.issue(part, *steps, name, "takes_from", what, code="no-such-step", label=source,
                               choices=[f"{s}.{quantity}" for s in others],
-                              message=f"`{source}` is no other step of this study: "
-                                      f"{listed(others) or 'it has none'}")
+                              message=f"{quoted(source)} is no other step of this study: "
+                                      f"{listed(map(quoted, others)) or 'it has none'}")
                 continue
             after[name].append(source)
             f = formulation(c, data.steps[source])[1]
             if f is not None and quantity not in f.derived:
                 yield c.issue(part, *steps, name, "takes_from", what, code="no-such-quantity",
                               choices=[f"{source}.{q}" for q in f.derived],
-                              message=f"the step {source} derives no `{quantity}`" + meant(quantity, f.derived))
+                              message=f"the step {source} derives no {quoted(quantity)}" + meant(quantity, f.derived))
     walking: list[str] = []
     done: set[str] = set()
 
@@ -343,7 +344,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
         return
-    pairs = f"the study `{part.address.name}` pairs"
+    pairs = f"the study {quoted(part.address.name)} pairs"
     read: list[FormulationDefinition] = []
     for step in data.steps.values():
         p = cites(c, "physics", step.physics, Step)
@@ -352,7 +353,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
             continue
         read.append(f)
         physics: Physics = p.data
-        here = f"{pairs} this physics with the component `{k.part.address.name}`"
+        here = f"{pairs} this physics with the component {quoted(k.part.address.name)}"
         dimension = str(k.dimension)
         if k.dimension is not None and dimension not in physics.meaning:
             yield c.issue(p, "meaning", dimension, code="no-meaning", choices=f.meanings.get(dimension, []),
@@ -361,7 +362,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
         elif physics.meaning.get(dimension) == AXISYMMETRIC and k.axis is None:
             yield c.issue(holder, "frame", "symmetry", "axis", code="no-axis",
                           choices=closed(Symmetry.model_fields["axis"].annotation),
-                          message=f"{pairs} this component with the physics `{step.physics}`, axisymmetric in "
+                          message=f"{pairs} this component with the physics {quoted(step.physics)}, axisymmetric in "
                                   f"{dimension}-D: name in the frame the axis the drawing turns about")
         for table in TABLES:
             for key, entry in getattr(physics, table).items():
@@ -370,7 +371,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     recipe = cites(c, "mesh", data.mesh)
     for group in objects(c.opened, recipe, SIZE) if recipe is not None else {}:
         yield from _promised(c, recipe, ("sizes", group), k, group,
-                             f"{pairs} this recipe with the component `{k.part.address.name}`")
+                             f"{pairs} this recipe with the component {quoted(k.part.address.name)}")
     yield from _filled(c, part, k, read)
     yield from _varies(c, part, data, k)
 
@@ -382,7 +383,7 @@ def _promised(c: Checking, holder: Part, at: tuple[str, ...], k: Contract, group
     if group not in k.groups:
         would = list(k.groups)
         yield c.issue(holder, *at, code="not-promised", label=group, choices=would,
-                      message=f"{here}, which promises no group `{group}`" + meant(group, would))
+                      message=f"{here}, which promises no group {quoted(group)}" + meant(group, would))
 
 
 def _filled(c: Checking, part: Part, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:
@@ -399,8 +400,8 @@ def _filled(c: Checking, part: Part, k: Contract, read: list[FormulationDefiniti
         for prop in needed:
             if not held.get(prop):
                 yield c.issue(m, "properties", prop, code="property-missing", label=prop,
-                              message=f"the study `{part.address.name}` reads the {prop} of this material, which "
-                                      f"fills `{group}` in `{k.part.address.name}`: it holds no {prop}, nor a form "
+                              message=f"the study {quoted(part.address.name)} reads the {prop} of this material, which "
+                                      f"fills {quoted(group)} in {quoted(k.part.address.name)}: it holds no {prop}, nor a form "
                                       "of it")
 
 
@@ -432,7 +433,7 @@ def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue
         if f is None or kind is None:
             continue
         supplied = _supplied(c, kind.supplies)
-        solves = (f"the step `{name}` of `{part.address.name}` is a {step.kind} calculation, which "
+        solves = (f"the step {quoted(name)} of {quoted(part.address.name)} is a {step.kind} calculation, which "
                   + (f"supplies {_variables(kind.supplies)}" if kind.supplies else "supplies no variable"))
         for group, assigned in k.assign.items():
             m = material(c.opened, assigned.material) if assigned.material is not None else None
@@ -443,19 +444,19 @@ def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue
                          *by_axes.get((group, prop), [])]
                 at = (*assign, group, DATASETS, prop)
                 for dataset in dict.fromkeys(d for d in taken if d in named):
-                    answer, of = named[dataset], f"the dataset `{dataset}` of `{assigned.material}`"
+                    answer, of = named[dataset], f"the dataset {quoted(dataset)} of {quoted(assigned.material)}"
                     if answer.form != prop and (group, prop, dataset) not in said:
                         said.add((group, prop, dataset))
                         yield c.issue(k.part, *at, code="form-unconverted", label=dataset,
                                       choices=[d for d, a in named.items() if a.form == prop],
-                                      message=f"{of} is held as the {_words(answer.form)}, which femkit does not convert "
-                                              f"yet to the {_words(prop)} the study `{part.address.name}` reads: use "
-                                              f"a dataset of the {_words(prop)} itself")
+                                      message=f"{of} is held as the {spoken(answer.form)}, which femkit does not convert "
+                                              f"yet to the {spoken(prop)} the study {quoted(part.address.name)} reads: use "
+                                              f"a dataset of the {spoken(prop)} itself")
                     variable = varies_with(answer.data, c.dispersion)
                     if variable is not None and variable not in supplied:
-                        why = f"{of} varies with the {_words(variable)}"
+                        why = f"{of} varies with the {spoken(variable)}"
                         yet = "" if variable in anywhere else \
-                            f"; no step femkit has yet supplies the {_words(variable)}"
+                            f"; no step femkit has yet supplies the {spoken(variable)}"
                     elif variable is None and not supplied and isinstance(answer.data, Value) \
                             and answer.data.range not in (None, "all"):
                         why = f"{of} is a value that holds only over its range, never at zero frequency"
@@ -471,8 +472,8 @@ def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue
 def _would(supplies: list[str], prop: str) -> str:
     """What would hold under a step supplying ``supplies`` (materials.md § 6)."""
     if not supplies:
-        return f"use a `value` of the {_words(prop)} at zero frequency, its range `all`"
-    return f"use a dataset of the {_words(prop)} that varies with {_variables(supplies)}, or with none"
+        return f"use a `value` of the {spoken(prop)} at zero frequency, its range `all`"
+    return f"use a dataset of the {spoken(prop)} that varies with {_variables(supplies)}, or with none"
 
 
 def _supplied(c: Checking, variables: list[str]) -> set[str]:
@@ -490,15 +491,9 @@ def _holds(c: Checking, dataset: Any, supplied: set[str]) -> bool:
     return bool(supplied) or not isinstance(dataset, Value) or dataset.range == "all"
 
 
-def _words(name: str) -> str:
-    """A declared name — a variable's, a property's — in a sentence, as words: `photon_energy`, the
-    photon energy."""
-    return name.replace("_", " ")
-
-
 def _variables(variables: list[str]) -> str:
     """Variables in a sentence: `the wavelength`, `the wavelength and the frequency`."""
-    return listed(map(_words, variables), "the {}")
+    return listed(f"the {spoken(v)}" for v in variables)
 
 
 # ------------------------------------------------------------------ the engines that can solve it

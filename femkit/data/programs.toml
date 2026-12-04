@@ -80,47 +80,82 @@ module = "femkit.web"
 
 ["stages/documents.py"]
 describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "49ef74b30656aaddf583bd9e1e2461ecee0177cc145b443aee9b6db3261a382d" }
 beside = true
 
 ["core/process.py"]
 describe = "the process runner every femkit program a stage's job runs starts a process through (framework.md § 1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "9b3a1467870a303d9e67ae0b62c065b4dff38b4364030189d7a1db13d440c78f" }
 beside = true
+
+# The modules the programs below name, each an entry of its own with its version (workflow.md § 2.1).
+
+["form.py"]
+describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "5628bbc608ed44e3a1c557c772251d458fa1699858fc748485d39c277960fc54" }
+
+["parsing.py"]
+describe = "the one API every engine's parser implements: what each of its functions takes and gives, and how a job runs them (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "e635ddd64ae0962a3fe96cd5c628a6d3b27d723f23f4e04e37959fda5992cc55" }
+
+["person/values.py"]
+describe = "the one check of a value a function of the person's returned, and the one writer of the one store (models.md § 3)"
+version = { serial = 1, date = 2026-12-04, sha256 = "9665d3f0bca5355cdf280bde11f072c97311c3ad4267658505a853b79cc95692" }
+
+["person/functions.py"]
+describe = "reads a file of the person's functions without running it: each function, its arguments and what it reads (models.md § 3)"
+version = { serial = 1, date = 2026-12-04, sha256 = "692a070e78f5864327f35bddffea40ec3e15d6908c2eacd54639a6d7ce2257e4" }
+
+["stages/report.py"]
+describe = "the one check of an engine's mesh report against the groups it was handed (geometry.md § 8)"
+version = { serial = 1, date = 2026-12-04, sha256 = "c13f08d9a03d5cfb1e56496c61785e05304af16c6fc3c3d5ae0bce03f6dd61a4" }
 
 ["stages/monitor.py"]
 describe = "the monitor started beside every run (jobs.md § 4.3)"
+version = { serial = 1, date = 2026-12-04, sha256 = "47f781c678f18e712158c582e43aadd744d08ea24033693029980869d0d51935" }
 every_run = true
 
 ["stages/check_geometry.py"]
 describe = "the geometry's check: the component's contract held to what its script wrote (geometry.md § 3)"
+version = { serial = 1, date = 2026-12-04, sha256 = "12ad8f19cf069ea604eeef8d6b959f01e0438668966f3b807cefb592868907ce" }
 
 ["stages/mesh.py"]
 describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
+version = { serial = 1, date = 2026-12-04, sha256 = "56589eea81fadb5dcdaa2beab269127ac7a2ff19d35234172cc94d1c1366c250" }
 
 ["stages/pass_mesh.py"]
 describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
+version = { serial = 1, date = 2026-12-04, sha256 = "d2404760cbd0a459d264b7b4b2fc69a24d24135e8bb9ad8651c53b6a7120412f" }
 
 ["stages/check_mesh.py"]
 describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)"
+version = { serial = 1, date = 2026-12-04, sha256 = "3883d5f88668e482106d16153b113023a686bf1aef44615d0400a9ee57dba5a7" }
 
 ["stages/check_report.py"]
 describe = "a converter's check: every handed group in its report (geometry.md § 8)"
+version = { serial = 1, date = 2026-12-04, sha256 = "47e79308a64846d247674f18bbceb425cfe15e595a39e66e6d4e59ca57803a91" }
 modules = ["stages/report.py"]
 
 ["stages/check_names.py"]
 describe = "the solve's names check: every group name its input uses among its mesh's (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "d44eefab6db8e8462ea9fb28dd4f0101793ab00b20322323f6461f75d0687f4b" }
 
 ["stages/check_outputs.py"]
 describe = "the generic check of declared outputs, reading its program's `returned` (workflow.md § 2.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "e1abb37a6082e0d2291b9390acb6b3da72c97dc8298673d64026de9893083706" }
 
 ["elmer/convert.py"]
 describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (geometry.md § 8)"
+version = { serial = 1, date = 2026-12-04, sha256 = "1ab1308b4c6fdefa84757a274f8d99f339641fa9754bf3c9d0c8116afa3fb544" }
 
 ["elmer/parser.py"]
 describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "6a551d7efc9ab7f45c1025b2232042ee9f648307fcab02246f235e3b5280bab0" }
 modules = ["form.py", "parsing.py", "person/values.py"]
 
 ["person/observing.py"]
 describe = "runs an observables part's observe.py on a case's finished solve (models.md § 10.1)"
+version = { serial = 1, date = 2026-12-04, sha256 = "3f1ac9d39cb8706ae02781b517afbcdc487c2ceb0222d7f7afb25a04fb67fe40" }
 modules = ["person/functions.py", "person/values.py"]
 # One call of a function of the person's on a small case's files: the limit femkit has kept for it,
 # not measured — a function past it fails its observe stage's run, naming the observable.

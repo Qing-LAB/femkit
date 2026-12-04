@@ -29,8 +29,9 @@ Its findings, each at its key, once per key and code however many values or stud
   before it, in the reading order (projects.md § 4), gives an observable too;
 - at `observe.py` and its line: `not-python`, `top-level`, `bad-import` (error), as the static
   reader says them — an import of anything the environment the observe stage runs in and the
-  project's packages do not give among them, said with what would be right: its package added to
-  the project file's `[postprocess] packages`, the line said whole (`project.adding`) — its subject
+  project's packages for it do not give among them, said with what would be right: its package
+  added to the project file's table named after that environment, `[postprocess] packages`, the
+  line said whole (`project.adding`) — its subject
   the file's address, so the part's state counts it (`checking.at_line`).
 An error on it holds back its own observe stages alone: it is no part a study uses (§ 5.3).
 """
@@ -45,9 +46,10 @@ from femkit.core import text
 from femkit.core.issues import Issue
 from femkit.core.schema import field_extras, Model, as_quantity, as_reference, meant, whole
 from femkit.core.units import UnitError
+from femkit.core.words import listed, quoted
 from femkit.engines.person import functions
 from femkit.models import project as projects
-from femkit.models.parts import Contract, cited, contract, listed, objects
+from femkit.models.parts import Contract, cited, contract, objects
 from femkit.models.study import cites
 from femkit.models.typed import Typed, unit_said
 from femkit.projects.checking import DEFINITION, Checking, Registration, at_line
@@ -143,7 +145,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
         missing = [d for d in o.takes.definitions if d not in known] if known is not None else []
         if missing:
             yield c.issue(part, *at, "takes", "definitions", code="no-such-definition", label=missing[0],
-                          choices=known, message=f"`{name}` takes {_the('definition', missing)}, which the project "
+                          choices=known, message=f"{quoted(name)} takes {_the('definition', missing)}, which the project "
                                                  "does not define" + (meant(missing[0], known) if len(missing) == 1
                                                                       else ""))
         said = unit_said(c.units, o, name)
@@ -154,7 +156,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
                 c.units.unit(unit)
             except UnitError as exc:
                 yield c.issue(part, *at, "dims", dim, code="bad-unit",
-                              message=f"the unit of `{name}`'s coordinate `{dim}` does not read: {exc}")
+                              message=f"the unit of {quoted(name)}'s coordinate {quoted(dim)} does not read: {exc}")
         if written is not None and o.function in written.functions:
             yield from _taken(c, part, at, name, o, written)
     yield from _groups(c, part, data, table)
@@ -164,7 +166,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
 def _the(noun: str, names: list[str]) -> str:
     """`the definition `a``, `the definitions `a` and `b``, `the studies …` — the plural every count
     a person reads takes (`text.count`)."""
-    return f"the {text.count(len(names), noun).partition(' ')[2]} {listed(names)}"
+    return f"the {text.count(len(names), noun).partition(' ')[2]} {listed(map(quoted, names))}"
 
 
 def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...]
@@ -172,17 +174,21 @@ def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
     """`observe.py`, read without running it by the one static reader (models.md § 5.2): each fault
     at its line; each observable's function there, taking one argument. What it may import is what
     the environment the stage that brings this part runs in provides (`Checking.running`; the
-    observe stage kind, workflow.md § 2.1) and the packages its project declares (models.md § 2).
-    It gives the file as read, none where it is not there or is not text."""
+    observe stage kind, workflow.md § 2.1) and the packages its project lists for that environment
+    (models.md § 2). It gives the file as read, none where it is not there or is not text."""
     script = c.opened.layout.script(part.address.kind)
     held = c.opened.held_by(part.address).get(script)
     if held is None:
         return None                                           # the door says it is missing
     project = c.opened.parts.get(c.opened.layout.project_kind)
-    own = projects.modules(project.data) if project is not None and project.data is not None else []
+    running = c.running.get(part.address.kind)
+    own = projects.modules(project.data, running.environment) \
+        if running is not None and project is not None and project.data is not None else []
     try:
-        written = functions.read(held.data.decode("utf-8"), name=script, handed=HANDED.values(),
-                                 modules=[*c.running.get(part.address.kind, ()), *own], beyond=projects.adding)
+        written = functions.read(
+            held.data.decode("utf-8"), name=script, handed=HANDED.values(),
+            modules=[*(running.modules if running is not None else ()), *own],
+            beyond=(lambda module: projects.adding(module, running.environment)) if running is not None else None)
     except UnicodeDecodeError as exc:
         yield at_line(c.opened, held, functions.Fault(None, "not-python",
                                                       f"{script} is not UTF-8 text, from byte {exc.start + 1}"))
@@ -194,12 +200,12 @@ def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
         found = written.functions.get(o.function)
         if found is None and not any(f.code == "not-python" for f in written.faults):
             yield c.issue(part, *table, name, "function", code="no-such-function", label=o.function, choices=there,
-                          message=f"{script} has no function `{o.function}`" + meant(o.function, there))
+                          message=f"{script} has no function {quoted(o.function)}" + meant(o.function, there))
         elif found is not None and found.arguments != ARGUMENTS:
             took = "other arguments" if found.arguments is None else \
                 f"{found.arguments} argument{'' if found.arguments == 1 else 's'}"
             yield c.issue(part, *table, name, "function", code="takes-arguments", label=o.function,
-                          message=f"`{o.function}` takes {took}; an observable's function takes one, `case`")
+                          message=f"{quoted(o.function)} takes {took}; an observable's function takes one, `case`")
     return written
 
 
@@ -217,22 +223,21 @@ def _taken(c: Checking, part: Part, at: tuple[str, ...], name: str, o: Observabl
                          key=lambda item: item[1])
         if outside:
             yield c.issue(part, *at, "takes", field, code="not-taken", label=outside[0][0],
-                          message=f"`{o.function}`" + (f", which computes `{name}`," if o.function != name else "")
+                          message=quoted(o.function) + (f", which computes {quoted(name)}," if o.function != name else "")
                                   + " reads "
-                                  + listed([f"`case.{handed}.{n}` ({script}, line {line})" for n, line in outside],
-                                           "{}")
+                                  + listed(f"`case.{handed}.{n}` ({script}, line {line})" for n, line in outside)
                                   + f", but its `takes.{field}` lists {_none(outside)}: list in `takes` what the "
                                     "function reads")
 
 
 def _none(outside: list[tuple[str, int]]) -> str:
     """`no `a``, `neither `a` nor `b``, `none of `a`, `b` and `c``."""
-    names = [f"`{n}`" for n, _ in outside]
+    names = [quoted(n) for n, _ in outside]
     if len(names) == 1:
         return f"no {names[0]}"
     if len(names) == 2:
         return f"neither {names[0]} nor {names[1]}"
-    return f"none of {', '.join(names[:-1])} and {names[-1]}"
+    return f"none of {listed(names)}"
 
 
 def reads(c: Checking, part: Part) -> list[Part]:
@@ -263,11 +268,11 @@ def _groups(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
             continue
         groups = list(dict.fromkeys(g for _, _, missing in lacking.values() for g in missing))
         promised = [g for g in held[0][0].groups if all(g in k.groups for k, _ in held)]
-        said = "; ".join(f"the component `{k.part.address.name}` {_the('study', studies)} "
+        said = "; ".join(f"the component {quoted(k.part.address.name)} {_the('study', studies)} "
                          f"{'solves' if len(studies) == 1 else 'solve'} promises {_none([(g, 0) for g in missing])}"
                          for k, studies, missing in lacking.values())
         yield c.issue(part, *table, name, "takes", "groups", code="not-promised", label=groups[0], choices=promised,
-                      message=f"`{name}` takes {_the('group', groups)}, and {said}"
+                      message=f"{quoted(name)} takes {_the('group', groups)}, and {said}"
                               + (meant(groups[0], promised) if len(groups) == 1 else ""))
 
 
@@ -284,8 +289,8 @@ def _twice(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...
         others = [(o, shared) for o, shared in others if shared]
         if others:
             yield c.issue(part, *table, name, code="observable-twice", label=name,
-                          message=f"`{name}` is an observable of " + "; and of ".join(
-                              f"`{o.address}` too, which reads {listed(shared)} as this part does" for o, shared in others)
+                          message=f"{quoted(name)} is an observable of " + "; and of ".join(
+                              f"{quoted(o.address)} too, which reads {listed(map(quoted, shared))} as this part does" for o, shared in others)
                                   + ": give each observable of a study its own name")
 
 

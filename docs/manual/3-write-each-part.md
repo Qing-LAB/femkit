@@ -57,9 +57,9 @@ and its unit — `{value = 1, unit = "m"}`, `{value = 500, unit = "nm"}`,
 `{value = 9.03, unit = "eV"}` — or the name of one of your definitions
 (`"bias"`); a plain number with no unit is written as itself (`4`). A
 comment followed by a blank line is just prose. Every part's file holds
-`schema`, the version of its format: `schema = 2` for a study, a mesh recipe
-and an observables part, `schema = 1` for every other. A file stating
-another version is told, at its `schema`, the one femkit reads.
+`schema`, the version of its format: `schema = 3` for a study and a mesh
+recipe, `schema = 2` for an observables part, `schema = 1` for every other. A
+file stating another version is told, at its `schema`, the one femkit reads.
 
 The full list of every key of every part, with its type and default, is the
 [parts reference](../reference/parts.md); each section below names its table
@@ -155,9 +155,14 @@ components = ["slab"]
 # the project's studies, by name: each in `studies/<name>.toml`
 studies = ["potential_distribution"]
 
+# what your geometry scripts need beyond the `gmsh` environment
+# [gmsh]
+# conda packages these scripts import, which femkit adds to the environment this table is named after
+# packages = ["scipy"]
+
 # what your observables scripts need beyond the `postprocess` environment
 # [postprocess]
-# conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
+# conda packages these scripts import, which femkit adds to the environment this table is named after
 # packages = ["pint"]
 
 # the project's definitions, by name: each a number with its unit, given as a value or computed in `definitions.py`
@@ -220,13 +225,18 @@ unit = "V"
 - `components` and `studies`: the names of the project's components and
   studies. A component or study the project file does not name is never
   used, and `project check` says so.
-- `[postprocess]`, shown commented out: the packages your observables
-  scripts need beyond what femkit's `postprocess` environment holds (numpy,
-  scipy, matplotlib, netCDF4, xarray and meshio), each by its conda name —
-  `packages = ["pint"]` — or, for one a script imports by another name,
-  `{ conda = "scikit-image", module = "skimage" }`. A copy of the project
-  carries them, and `femkit env install postprocess` installs them on each
-  machine (chapter 1).
+- `[gmsh]` and `[postprocess]`, shown commented out: the packages your
+  scripts need beyond what femkit's environment they run in holds. Each
+  table is named after its environment:
+  - `[gmsh]` is for your geometry scripts, beyond Gmsh and numpy;
+  - `[postprocess]` is for your observables scripts, beyond numpy, scipy,
+    matplotlib, netCDF4, xarray and meshio.
+
+  Each package is written by its conda name: `packages = ["pint"]`. A
+  package a script imports by another name is written as a small table:
+  `{ conda = "scikit-image", module = "skimage" }`. Each environment takes
+  only the packages its own table lists. A copy of the project carries them,
+  and `femkit env install` installs them on each machine (chapter 1).
 - `[definitions]`: the project's shared values, each by its name a small
   table — `type`, the number's kind (`int`, `float` or `complex`); `unit`,
   any unit femkit reads or a product of them (`nm`, `F/m`), `1` for a plain
@@ -246,24 +256,27 @@ A value written as text, its unit inside it, is a mistake:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   errors
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   errors       needs attention
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Component    component:slab                components/slab/component.toml                 complete     up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x `interface`'s value is "0.5 m", not a real number (`float`); write its unit apart, in `unit`
-      project.toml, line 63: definitions.interface.value
+      project.toml, line 68: definitions.interface.value
 ```
 
 `project check` lists each part with its state, then its **findings**: here
 an error, marked `x`, at the key of `project.toml` that holds the text — a
-value is a number, its unit written apart in `unit`. Chapter 4 reads this
-output line by line. Put the value back:
+value is a number, its unit written apart in `unit`. The study uses the
+project file, so its state is `uses_errors`, *needs attention*, until
+that error is fixed; the error itself stays on `project.toml`. Chapter 4
+reads this output line by
+line. Put the value back:
 
 <!-- edit ~/femkit-projects/layers/project.toml -->
 ```diff
@@ -271,7 +284,7 @@ output line by line. Put the value back:
 +value = 0.5
 ```
 
-Its keys: the `ProjectFile`, `Definition`, `Postprocess` and `Package`
+Its keys: the `ProjectFile`, `Definition`, `Packages` and `Package`
 tables of the [parts reference](../reference/parts.md).
 
 ### A value you calculate — `definitions.py`
@@ -385,16 +398,16 @@ A value in the wrong unit — a relative permittivity has none:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           errors
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           errors       needs attention
+  Component    component:slab                components/slab/component.toml                 complete     up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
       materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.demo_value.value
 ```
@@ -663,16 +676,16 @@ group the component does not promise:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x `top` is no group the component promises
       components/slab/component.toml, line 67: assign.top
       one of: "high", "left", "low", "middle", "right", "sides"
@@ -726,13 +739,13 @@ formulation = "electrostatics"
 [conditions.left]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "potential"
-# the potential the boundary is held at, in V
+# the potential the face is held at, in V
 value = {value = 0, unit = "V"}
 
 [conditions.right]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "potential"
-# the potential the boundary is held at, in V
+# the potential the face is held at, in V
 value = "bias"
 
 [conditions.sides]
@@ -783,16 +796,16 @@ A condition on a group the component does not promise:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    errors
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Component    component:slab                components/slab/component.toml                 complete     up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    errors       needs attention
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x the study `potential_distribution` pairs this physics with the component `slab`, which promises no group `top`
       physics/electrostatics.toml, line 34: conditions.top
       one of: "low", "high", "middle", "left", "right", "sides"
@@ -824,8 +837,8 @@ $ cat ~/femkit-projects/square/mesh/uniform.toml
 # group, so it works with any component; the study's axis varies its `size`, as
 # `mesh:uniform:size`.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
@@ -883,8 +896,12 @@ recipe's values it applies exactly:
   takes it on unchanged instead, then ElmerGrid's conversion.
 - **NGSolve** bends its elements using the shape behind the mesh, so its
   plan meshes your geometry with its own mesher, Netgen; it is not built
-  yet ([plan](../plans/plan.md) § 4, T, slice 2; the reasons:
+  yet ([plan](../plans/plan.md) § 4, checklist item 14g, and order 2 with
+  slice 2; the reasons:
   [ADR 0017](../decisions/0017-netgen-curves-ngsolve-geometry.md)).
+  Your geometry is made once; Netgen meshes the same shapes Gmsh does.
+  Until slice 2, NGSolve takes no mesh your component's script writes:
+  `study prep` with it says so, at the study's `mesh`.
 
 The engine's plan meshes with it (chapter 7); the recipe is checked first. A
 misspelled key:
@@ -899,14 +916,14 @@ misspelled key:
 ```console
 $ femkit project check --project square
 [project check] square: 1 error; the first is the next step
-  section      part                            file                                             state       engines that can solve it
-  Definitions  project                         project.toml                                     complete
-  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
-  Component    component:square                components/square/component.toml                 complete
-  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
-  Mesh         mesh:uniform                    mesh/uniform.toml                                unloadable
-  Study        study:potential_distribution    studies/potential_distribution.toml              complete
-  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
+  section      part                            file                                             state        shows            engines that can solve it
+  Definitions  project                         project.toml                                     complete     up to date
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete     up to date
+  Component    component:square                components/square/component.toml                 complete     up to date
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete     up to date
+  Mesh         mesh:uniform                    mesh/uniform.toml                                unloadable   needs attention
+  Study        study:potential_distribution    studies/potential_distribution.toml              uses_errors  needs attention
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete     up to date
   x `szie` is no key here; did you mean `size`?
       mesh/uniform.toml, line 13: szie
       one of: size, sizes, note, growth
@@ -941,8 +958,8 @@ $ cat ~/femkit-projects/square/studies/potential_distribution.toml
 # mesh, so `study prep` writes one case per size. Its three jobs (meshing, solving, observing)
 # each ask for one core, a short wall time and little memory, enough for these small 2-D meshes.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
@@ -1108,14 +1125,14 @@ A kind of calculation the physics does not have:
 ```console
 $ femkit project check --project square
 [project check] square: 1 error; the first is the next step
-  section      part                            file                                             state     engines that can solve it
-  Definitions  project                         project.toml                                     complete
-  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
-  Component    component:square                components/square/component.toml                 complete
-  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
-  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
-  Study        study:potential_distribution    studies/potential_distribution.toml              errors    elmer
-  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
+  section      part                            file                                             state     shows            engines that can solve it
+  Definitions  project                         project.toml                                     complete  up to date
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete  up to date
+  Component    component:square                components/square/component.toml                 complete  up to date
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete  up to date
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete  up to date
+  Study        study:potential_distribution    studies/potential_distribution.toml              errors    needs attention  elmer
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete  up to date
   x electrostatics does not support the `static` kind of calculation
       studies/potential_distribution.toml, line 29: steps.potential.kind
       one of: "stationary"
@@ -1148,14 +1165,14 @@ order its cases have:
 ```console
 $ femkit project check --project square
 [project check] square: every part loads and checks
-  section      part                            file                                             state     engines that can solve it
-  Definitions  project                         project.toml                                     complete
-  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
-  Component    component:square                components/square/component.toml                 complete
-  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
-  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
-  Study        study:potential_distribution    studies/potential_distribution.toml              complete  elmer
-  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
+  section      part                            file                                             state     shows       engines that can solve it
+  Definitions  project                         project.toml                                     complete  up to date
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete  up to date
+  Component    component:square                components/square/component.toml                 complete  up to date
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete  up to date
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete  up to date
+  Study        study:potential_distribution    studies/potential_distribution.toml              complete  up to date  elmer
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -1173,14 +1190,14 @@ A study names no engine: you choose the engine when you prepare the study
 ```console
 $ femkit project check --project square
 [project check] square: 1 error; the first is the next step
-  section      part                            file                                             state       engines that can solve it
-  Definitions  project                         project.toml                                     complete
-  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete
-  Component    component:square                components/square/component.toml                 complete
-  Physics      physics:electrostatics          physics/electrostatics.toml                      complete
-  Mesh         mesh:uniform                    mesh/uniform.toml                                complete
-  Study        study:potential_distribution    studies/potential_distribution.toml              unloadable
-  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete
+  section      part                            file                                             state       shows            engines that can solve it
+  Definitions  project                         project.toml                                     complete    up to date
+  Definitions  material:vacuum                 materials/vacuum/material.toml                   complete    up to date
+  Component    component:square                components/square/component.toml                 complete    up to date
+  Physics      physics:electrostatics          physics/electrostatics.toml                      complete    up to date
+  Mesh         mesh:uniform                    mesh/uniform.toml                                complete    up to date
+  Study        study:potential_distribution    studies/potential_distribution.toml              unloadable  needs attention
+  Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  complete    up to date
   x `engine` is no key here
       studies/potential_distribution.toml, line 15: engine
       one of: together, note
@@ -1443,7 +1460,7 @@ It returns a number of its type in SI units, or an xarray DataArray over its
 `dims`; femkit checks what it returns against what `observables.toml`
 declares. `observe.py` may hold only imports and functions, and may import what
 `postprocess` holds — numpy, scipy, matplotlib, netCDF4, xarray and meshio —
-and the packages its project names in `[postprocess]` (above). `project
+and the packages its project lists in `[postprocess]` (above). `project
 check` reads it without running it. Its functions run after each case's
 solve, in a stage of their own (chapter 7), and read what `takes` gives
 them — the definitions, the groups with their regions, and the standard
@@ -1468,16 +1485,16 @@ A function `observe.py` does not have:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors    needs attention
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
   x observe.py has no function `energy_lwo`; did you mean `energy_low`?
       observables/layer_energies/observables.toml, line 21: observables.energy_low.function
       one of: "energy_high", "energy_low"
@@ -1506,16 +1523,16 @@ where its height was meant:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors    needs attention
   x `potential_middle` reads `case.defs.length` (observe.py, line 17), but its `takes.definitions` lists no `length`: list in `takes` what the function reads
       observables/layer_potentials/observables.toml, line 52: observables.potential_middle.takes.definitions
 ```
@@ -1542,16 +1559,16 @@ An import of what `postprocess` does not hold, which no machine would have:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  errors    needs attention
   x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to `[postprocess] packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs
       observables/layer_potentials/observe.py, line 8
 ```
@@ -1565,7 +1582,7 @@ brings, and each machine installs it into `postprocess` (chapter 1):
  # what your observables scripts need beyond the `postprocess` environment
 -# [postprocess]
 +[postprocess]
- # conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
+ # conda packages these scripts import, which femkit adds to the environment this table is named after
 -# packages = ["pint"]
 +packages = [{ conda = "scikit-image", module = "skimage" }]
 ```
@@ -1573,16 +1590,16 @@ brings, and each machine installs it into `postprocess` (chapter 1):
 ```console
 $ femkit project check --project layers
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows       engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -1601,7 +1618,7 @@ Take both back out:
  # what your observables scripts need beyond the `postprocess` environment
 -[postprocess]
 +# [postprocess]
- # conda packages your scripts import, added to the `postprocess` environment; a table where the import's name differs
+ # conda packages these scripts import, which femkit adds to the environment this table is named after
 -packages = [{ conda = "scikit-image", module = "skimage" }]
 +# packages = ["pint"]
 ```

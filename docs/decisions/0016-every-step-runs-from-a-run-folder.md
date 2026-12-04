@@ -26,7 +26,15 @@ one prep writes every stage. Its jobs by kind are amended by
 [ADR 0032](0032-one-job-per-case.md) (2026-12-02). There is one job per
 case, and one for the study's geometries. The consequence that `project
 check` observes each group's place is withdrawn by
-[ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02)
+[ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02). Decision 3's install
+fingerprint is withdrawn by
+[ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md) (2026-12-03):
+what a step is made from never holds how its environment is installed, so a
+rebuilt environment makes no step anew. Decision 1's
+"femkit's own launcher exports no variable a run could inherit" is narrowed
+by the person's decision of 2026-12-03 ([`envs.md`](../contracts/envs.md)
+§ 7.1). The launcher exports one variable, `FEMKIT_ENV_MANAGER`, the package
+manager's path, and a run may inherit it. It names nothing of the checkout.
 
 **Authority:** the reasons and the alternatives only;
 [`jobs.md`](../contracts/jobs.md) §§ 1–6, [`workflow.md`](../contracts/workflow.md)

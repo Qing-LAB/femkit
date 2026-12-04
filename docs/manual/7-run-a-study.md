@@ -98,16 +98,20 @@ $ femkit study prep --project square potential_distribution --engine elmer --yes
   57da87ceddc0a3db846603395219dccb7c4e6468700367d5b7bf183881b95a02  mesh:uniform:size = 0.1 m    now
   698ef93242b059841167393535e4b6b9b96d429015ee95b7f7f24f19c864f0e2  mesh:uniform:size = 0.05 m   now
   0b8dd2b3491932a5a10cc9eee7391e60aa45c070242b6155afc55687dbe63db6  mesh:uniform:size = 0.025 m  now
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
 
 ## A record of this machine
 
-A stage is made for a machine: what femkit knows of it — which environments
-are installed there, and their exact builds — is part of what names each
-stage. That knowledge is the machine's **record**, which femkit writes when it
+A stage is made for a machine: the machine, and the environment the stage
+runs in, by its name, are part of what names it. How that environment is
+installed is not: installing it again, or adding a package to it, makes no
+stage anew. An environment the record finds not installed holds no prep
+back: prep writes the stages, and preparing their jobs warns that it is not
+installed, with the command that installs it. femkit knows a machine by its
+**record**, which it writes when it
 probes the machine — `env bootstrap` writes it (chapter 1). Where there is
 none — a machine never bootstrapped, or a record removed — prep writes what
 needs no machine, the cases, as above, and `study flow` says what is
@@ -115,7 +119,7 @@ missing:
 
 ```console
 $ femkit study flow --project square potential_distribution --engine elmer
-[study flow] refused: there is no record of this machine in ~/.local/share/femkit/config/machines
+[study flow] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -179,7 +183,7 @@ stands — the same words the page shows on each block:
 | *waiting* | it waits on something else: a stage it takes from, or its job | nothing; or look at what it waits on |
 | *running* | its job is running it | `job list` to follow it |
 | *up to date* | it is made, and checked | open what it made |
-| *failed* | its run ended without finishing — the program failed, its check did not pass, it was cancelled, or its job ended early | read its log; launch it again once the cause outside your files is fixed — a change to your files makes a new stage instead |
+| *failed* | its run ended without finishing — the program failed, its check did not pass, it was cancelled, or its job ended early | read its log; launch it again once the cause outside your files is fixed — a package installed, say, which makes no new stage; a change to your files makes a new stage instead |
 | *needs attention* | something must be fixed first | the line femkit names |
 
 Beside each word, `study flow` prints the stage's own state, more exactly:
@@ -385,13 +389,55 @@ any mesh: the difference is the last digits of a double.
 
 `case show` shows one case in full, named by the first digits of its ID:
 each of its stages with its state, its folder and what it was prepared
-with — its environment and fingerprint, its programs, a solve's input
-files with their SHA-256 — and each run with what it read from the stages
-before it and how it ended:
+with — its environment, each file of femkit's it runs with its serial
+number and date, a solve's input files with their SHA-256 — and each run
+with what it read from the stages before it and how it ended:
 
 ```bash
 femkit case show 365f3709 --project square
 ```
+
+After its stages comes the case's **line**: each stage in turn, with the
+serial number of each of femkit's programs in it — its program, then what
+runs before it and its check:
+
+```text
+geometry: check 1 → mesh: 1, check 1 → convert: 1, check 1 → solve: before 1, check 1 → read: 1, check 1 → observe: 1, check 1
+```
+
+Each file of femkit's code has a serial number of its own, raised whenever
+the file changes. Each stage's folder holds a copy of every file of
+femkit's it runs, and its `prepared.json` records the serial of each copy;
+each run keeps its own copy of that record. For a stage that finished, the
+line shows what its run ran; for any other, what its folder holds now.
+
+A change to femkit's code makes no stage anew, and changes nothing in a
+stage's folder: each stage runs what it was prepared with. After you update
+femkit, the line marks each file that has a newer serial now,
+`mesh: 1 (now 2)`. A file a program runs with is shown only where it is
+newer, by its name, `form.py 1 (now 2)`, and a file femkit no longer has is
+marked `(gone now)`. To run with the newer code, prepare again and launch:
+
+- a stage still in a job not launched yet: its job's folder,
+  `femkit job prepare JOBDIR` then `femkit job launch JOBDIR`, which
+  prepares every stage in the job again and keeps the job whole;
+- any other stage: its own folder, `femkit job prepare DIR` then
+  `femkit job launch DIR`; for a stage that finished, this makes a new run
+  beside the old one.
+
+A change to what a stage reads, such as the file formats a mesher reads and
+writes, does make it anew.
+
+The files in a stage's folder are femkit's. If you edit one of femkit's
+programs there, or its run script, the folder reads *needs update*
+(`stale`), and its launch is refused, naming the file; preparing it again
+puts femkit's file back in place of your edit. Leave a stage's files alone
+while a job has it.
+
+Once, after an update of femkit that changes how a stage's record is
+written, every stage is made anew. The folders the earlier femkit made stay
+where they are, with their runs and results; `case list` warns that each
+one's `stage.json` cannot be read. Remove them when you no longer need them.
 
 `--study` is needed only where those digits name cases of two studies;
 femkit then says so, with the command for each. `case list` (chapter 5)
@@ -459,7 +505,8 @@ project file's `studies`, before anything is written.
 
 ## What is not built yet
 
-NGSolve's plan, so solving in a second engine and checking one engine
+NGSolve's plan, so solving in a second engine
+([plan](../plans/plan.md) § 4, checklist item 14g), and checking one engine
 against the other; translators your project brings; the match of each
 solve's input to what the engine applied, and so each solve's fidelity
 ([plan](../plans/plan.md) § 4, T).

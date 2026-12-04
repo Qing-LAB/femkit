@@ -11,7 +11,6 @@ from __future__ import annotations
 import pytest
 
 from femkit.core.errors import Refused
-from femkit.models.study import Study
 from tests import kit
 from tests.kit import laplace, slab  # noqa: F401 -- fixtures
 
@@ -93,23 +92,26 @@ def test_the_prep_a_study_offers_asks_for_one_of_the_engines_that_can_solve_it(l
 
 # ------------------------------------------------------------------ the shapes
 
-@pytest.mark.parametrize("file", [STUDY, "mesh/uniform.toml", f"{PART}/observables.toml"])
-def test_a_part_file_stating_another_shape_is_one_finding_at_schema_naming_the_one_femkit_reads(laplace, file):
-    """Fails if a study's, a recipe's or an observables part's file stating another shape than its
-    kind's, `schema = 1`, loads, or is not one finding at `schema`, the finding of any value outside
-    its closed list, naming the shape femkit reads (models.md § 2: "A file stating another number
-    does not load: it is the finding every file that does not match its schema gets, at `schema`,
-    naming the number femkit reads")."""
-    kit.rewrite(laplace / file, "schema = 2", "schema = 1")
+@pytest.mark.parametrize("file, shape, older", [(STUDY, 3, 2), ("mesh/uniform.toml", 3, 2),
+                                                 (f"{PART}/observables.toml", 2, 1)])
+def test_a_part_file_stating_another_shape_is_one_finding_at_schema_naming_the_one_femkit_reads(laplace, file, shape,
+                                                                                                older):
+    """Fails if a study's, a recipe's or an observables part's file stating an earlier shape than its
+    kind's — a study or a recipe written as `schema = 2`, before their shape lost keys — loads, or is
+    not one finding at `schema`, the finding of any value outside its closed list, naming the shape
+    femkit reads (models.md § 2: "A file stating another number does not load: it is the finding
+    every file that does not match its schema gets, at `schema`, naming the number femkit
+    reads")."""
+    kit.rewrite(laplace / file, f"schema = {shape}", f"schema = {older}")
     (found,) = at(checked(), "unloadable", file, "schema")
-    assert "it should be `2`" in found.message
+    assert f"it should be `{shape}`" in found.message
 
 
 def test_a_recipe_writing_mesher_does_not_load_its_finding_at_the_key(laplace):
     """Fails if a recipe's file that writes `mesher` loads, or is not one finding at `mesher`, the
     finding of any unknown key (geometry.md § 6: "A file that writes `mesher` does not load: an
     unknown key, at it"; ADR 0027)."""
-    kit.rewrite(laplace / "mesh/uniform.toml", "schema = 2\n", 'schema = 2\nmesher = "gmsh"\n')
+    kit.rewrite(laplace / "mesh/uniform.toml", "schema = 3\n", 'schema = 3\nmesher = "gmsh"\n')
     (found,) = at(checked(), "unloadable", "mesh/uniform.toml", "mesher")
     assert "`mesher` is no key here" in found.message
     assert kit.opened(laplace).parts["mesh:uniform"].data is None
@@ -150,10 +152,15 @@ def test_an_observables_part_is_checked_before_anything_runs(laplace, file, old,
 
 
 def test_an_observables_part_may_import_what_its_project_declares(laplace):
-    """Fails if `observe.py` may not import a module its project's packages give, by the name the
-    project states it is imported by (models.md §§ 2, 5.2)."""
+    """Fails if `observe.py` may not import a module its project's packages for `postprocess` give,
+    by the name the project states it is imported by, or may import one its project lists for
+    another environment, `gmsh`, which never reaches `postprocess` (models.md §§ 2, 5.2; the person,
+    2026-12-03: each environment gets exactly what the project lists under its name)."""
     kit.rewrite(laplace / f"{PART}/observe.py", "def potential_centre(case):",
                 "import skimage\n\n\ndef potential_centre(case):")
+    assert at(checked(), "bad-import", f"{PART}/observe.py")
+    with (laplace / "project.toml").open("a") as f:
+        f.write('\n[gmsh]\npackages = [{ conda = "scikit-image", module = "skimage" }]\n')
     assert at(checked(), "bad-import", f"{PART}/observe.py")
     with (laplace / "project.toml").open("a") as f:
         f.write('\n[postprocess]\npackages = [{ conda = "scikit-image", module = "skimage" }]\n')

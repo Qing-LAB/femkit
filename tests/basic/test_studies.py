@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -176,22 +175,45 @@ def test_a_study_with_findings_or_not_named_is_refused_and_nothing_is_written(la
     assert not [s for s in said if "expand" in s]
 
 
-@pytest.mark.parametrize("file, old, new, why", [
-    ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "`physics:electrostatics` does not load"),
-    ("mesh/uniform.toml", SIZE, SIZE.replace("size", "sise", 1), "`mesh:uniform` does not load"),
-], ids=["a physics with an unclosed quote", "a recipe with a misspelled key"])
-def test_a_study_using_a_part_that_does_not_load_lists_as_making_no_case(laplace, file, old, new, why):
-    """Fails if `study list` or `case list` does not say that `study prep` cannot make the cases of
-    a study using a part that does not load, naming that part by its address — never by its kind's
-    name, which reads as many for a kind named in the plural — or the part that does not load is
-    not the one whose state says so, the study's own file holding nothing wrong (models.md §§ 5.1,
-    11.1: "A part the study uses that does not load says so on itself"; projects.md §§ 5, 8)."""
+@pytest.mark.parametrize("file, old, new, broken, why", [
+    ("physics/electrostatics.toml", LEFT, LEFT.removesuffix('"}'), "unloadable",
+     "`physics:electrostatics` does not load"),
+    ("mesh/uniform.toml", SIZE, SIZE.replace("size", "sise", 1), "unloadable", "`mesh:uniform` does not load"),
+    ("physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"', "errors",
+     "`study:potential_distribution` uses `physics:electrostatics`, which has a problem"),
+], ids=["a physics with an unclosed quote", "a recipe with a misspelled key", "a physics with an error"])
+def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_is_fixed(laplace, file, old, new,
+                                                                                         broken, why):
+    """Fails if a study using a part that does not load or has an error does not read *needs
+    attention*, in a state of its own, while that part keeps its own state and its error; if `study
+    list`, `case list` and the study's card in the graph do not say, in one line, that `study prep`
+    cannot make its cases, naming that part by its address — never by its kind's name, which reads
+    as many for a kind named in the plural; if the study's card carries the part's error, or its
+    state offers `study prep`; or if fixing the part does not give the study its own state back,
+    with its prep (the person, 2026-12-03: a study that uses a broken part reads "needs attention",
+    with one line naming the part, and offers no prep; the error stays on the part; models.md
+    §§ 5.1, 11.1: "A part the study uses that does not load says so on itself"; projects.md §§ 5,
+    8)."""
+    study, part = "study:potential_distribution", why.split("`")[-2]
+    text = (laplace / file).read_text()
     kit.rewrite(laplace / file, old, new)
     for verb in ("study.list", "case.list"):
         assert [(s.name, s.makes, s.why) for s in kit.run(verb, project="laplace_square").studies] == [
             ("potential_distribution", False, why)]
-    states = {p.part: p.state for p in kit.run("project.check", project="laplace_square").parts}
-    assert (states[why.split("`")[1]], states["study:potential_distribution"]) == ("unloadable", "complete")
+    rows = {p.part: (p.state, p.shows) for p in kit.run("project.check", project="laplace_square").parts}
+    assert (rows[part], rows[study]) == ((broken, "needs attention"), ("uses_errors", "needs attention"))
+    nodes = {n.address: n for n in kit.run("project.graph", project="laplace_square").graph.nodes}
+    assert [f.value for f in nodes[study].facts] == [why] and nodes[study].issues == []
+    assert any(i.severity == "error" for n in nodes.values() if n.address == part or n.part == part
+               for i in n.issues)
+    m = catalogue.machine(kit.ctx(), part_state.BINDING)
+    held = part_state.PartFacts(loads=True, errors=0, project="laplace_square", uses_errors=True,
+                                prepares="potential_distribution", engines=("elmer",))
+    assert m.next(m.observe(held), held) == () and nodes[study].actions == []
+    (laplace / file).write_text(text)
+    checked = kit.run("project.check", project="laplace_square")
+    assert {p.part: p.state for p in checked.parts}[study] == "complete"
+    assert [a.call.request["study"] for a in checked.next] == ["potential_distribution"]
 
 
 def test_case_list_shows_each_studys_cases_their_point_and_a_study_whose_cases_prep_cannot_make(laplace):

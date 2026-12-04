@@ -22,17 +22,19 @@ of the project's `definitions.py`.
   its time limit — run through the one door into it (envs.md § 4.4), where its state allows its
   use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
   once per distinct request: its values kept in femkit's cache by the SHA-256 of what they rest
-  on — `definitions.py`, the `[definitions]` table, `model_prep`'s install fingerprint and the
-  sets of constants, and the study they are kept for — so a plan's preview and its apply run it
-  once (api.md § 3). Each result is recorded as returned, by the one check of a typed value; a
-  case reads it exactly. The program writes them through the one store's writer, with their
-  metadata and their provenance — the study, the SHA-256 of `definitions.py` and of the
-  `[definitions]` table, the environment and its install fingerprint, and when they were computed
-  (`KeptValues`, read by the one reader, `persist.read_record`, core.md § 4).
+  on — `definitions.py`, the `[definitions]` table and the sets of constants, and the study they
+  are kept for — so a plan's preview and its apply run it once (api.md § 3). Each result is
+  recorded as returned, by the one check of a typed value; a case reads it exactly. The program
+  writes them through the one store's writer, with their metadata, what they rest on — the study,
+  the SHA-256 of `definitions.py` and of the `[definitions]` table — and their provenance, never
+  compared: the environment that computed them with its install fingerprint, and when (`KeptValues`,
+  read by the one reader, `persist.read_record`, core.md § 4).
 - **Kept** (`Keeping`): a study's values as `study prep` keeps them, `computed/<study>/definitions.nc`,
-  read where what they rest on — the study, the SHA-256s and the fingerprint, not when they were
-  computed — is that of now, and never otherwise: a computed value not kept in sync at a point is
-  not at hand there, and the point's case waits for `study prep`.
+  read where what they rest on — the study and the SHA-256s, never the install that computed them
+  nor when — is that of now, and never otherwise: a computed value not kept in sync at a point is
+  not at hand there, and the point's case waits for `study prep`. So a rebuilt `model_prep` leaves
+  them in sync, and only a change to the definitions computes them again (the person, 2026-12-04:
+  "kept values recompute only when definitions change").
 
 Its findings, each an `Issue` (core.md § 10):
 - at the definition's key, `definitions.<name>`: `bad-name`, a name a function cannot read as
@@ -73,6 +75,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model, meant
 from femkit.core.units import Dimension, Quantity, Units
+from femkit.core.words import quoted, written
 from femkit.definitions import catalogue
 from femkit.engines.person import definitions as program
 from femkit.engines.person import functions as reader
@@ -205,8 +208,8 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     def finding(name: str, *keys: str, code: str, message: str, right: Any = None, choices: Iterable[Any] = ()
                 ) -> None:
         found.append(door.finding(opened, at(name, *keys), code=code, message=message,
-                                  right=None if right is None else persist.inline_text(right),
-                                  choices=[persist.inline_text(c) for c in choices]))
+                                  right=None if right is None else written(right),
+                                  choices=[written(c) for c in choices]))
         broken.add(name)
 
     dimensions: dict[str, Dimension] = {}
@@ -214,11 +217,11 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     complexes: dict[str, tuple[Fraction, Fraction]] = {}
     for name, d in table.items():
         if not name.isidentifier() or keyword.iskeyword(name):
-            finding(name, code="bad-name", message=f"`{name}` cannot be read as `{ALIAS}.{name}`: use letters, "
+            finding(name, code="bad-name", message=f"{quoted(name)} cannot be read as `{ALIAS}.{name}`: use letters, "
                                                    "digits and `_`, not starting with a digit, and no Python keyword")
         if (d.value is None) == (d.function is None):
             finding(name, code="value-or-function",
-                    message=f"`{name}` sets {'both' if d.value is not None else 'neither'} of `value` and "
+                    message=f"{quoted(name)} sets {'both' if d.value is not None else 'neither'} of `value` and "
                             "`function`: set one of them")
         said = unit_said(units, d, name)
         if said.problem is not None:
@@ -232,7 +235,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
         held_value = _typed(d)
         if held_value is None:
             finding(name, "value", code="wrong-type",
-                    message=f"`{name}`'s value is {_shown(d.value)}, not {_TYPES[d.type]}; write its unit "
+                    message=f"{quoted(name)}'s value is {written(d.value)}, not {_TYPES[d.type]}; write its unit "
                             "apart, in `unit`")
         elif name not in broken:
             if d.type == "complex":
@@ -240,16 +243,16 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
             else:
                 exact[name] = Quantity(held_value * one.value, one.dimension)
     held_file = held(opened)
-    written = None
+    script = None
     if held_file is not None:
         try:
-            written = read(held_file.data.decode("utf-8"), provided(ctx))
+            script = read(held_file.data.decode("utf-8"), provided(ctx))
         except UnicodeDecodeError as exc:
-            written = Written({}, (Fault(None, "not-python", f"definitions.py is not UTF-8 text, from byte "
+            script = Written({}, (Fault(None, "not-python", f"definitions.py is not UTF-8 text, from byte "
                                                              f"{exc.start + 1}"),))
-        found += [at_line(opened, held_file, f) for f in written.faults]
-    functions = written.functions if written is not None else {}
-    runs = written is not None and not written.faults        # a file with a fault runs nothing
+        found += [at_line(opened, held_file, f) for f in script.faults]
+    functions = script.functions if script is not None else {}
+    runs = script is not None and not script.faults        # a file with a fault runs nothing
     for name, d in table.items():
         if d.function is None or d.value is not None:
             continue
@@ -257,10 +260,10 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
             broken.add(name)
         if d.function not in functions:
             finding(name, "function", code="no-such-function", choices=sorted(functions),
-                    message=f"definitions.py holds no function `{d.function}`" + meant(d.function, functions))
+                    message=f"definitions.py holds no function {quoted(d.function)}" + meant(d.function, functions))
         elif functions[d.function].takes:
             found.append(at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
-                                                          f"`{d.function}`, which computes `{name}`, takes no "
+                                                          f"{quoted(d.function)}, which computes {quoted(name)}, takes no "
                                                           f"arguments: it reads definitions as `{ALIAS}.<name>`")))
             broken.add(name)
     for fname, function in functions.items():
@@ -269,8 +272,8 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
                 found.append(at_line(opened, held_file, Fault(line, "no-such-definition",
                                                               f"`{ALIAS}.{read_}` names no definition"
                                                               + meant(read_, table, shown=lambda n: f"{ALIAS}.{n}"))))
-    reads = {n: list(written.reads(d.function)) for n, d in table.items()
-             if d.function is not None and d.value is None and written is not None and d.function in functions}
+    reads = {n: list(script.reads(d.function)) for n, d in table.items()
+             if d.function is not None and d.value is None and script is not None and d.function in functions}
     broken |= {n for n, r in reads.items() if set(r) - set(table)}     # it reads what no definition is
     order, circles = _ordered(reads)
     for circle in circles:
@@ -280,7 +283,7 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     return Declared(table=table, dimensions=dimensions, exact=exact, complexes=complexes,
                     order=tuple(n for n in order if n not in resting),
                     needs={n: tuple(r for r in _all(reads, n) if r in reads) for n in order},
-                    held=held_file, written=written, broken=frozenset(resting), issues=tuple(found))
+                    held=held_file, written=script, broken=frozenset(resting), issues=tuple(found))
 
 
 def _typed(d: Definition) -> Any:
@@ -302,14 +305,6 @@ def _typed(d: Definition) -> Any:
 #: What a value of each type is, as a finding says it (models.md § 3).
 _TYPES = {"int": "a whole number (`int`)", "float": "a real number (`float`)",
           "complex": "a pair `[real, imaginary]` (`complex`)"}
-
-
-def _shown(value: Any) -> str:
-    """A value as the project file writes it, for a sentence."""
-    try:
-        return persist.inline_text(value)
-    except (TypeError, ValueError):
-        return repr(value)
 
 
 def _all(reads: Mapping[str, list[str]], name: str) -> list[str]:
@@ -425,11 +420,16 @@ def fingerprint(ctx: Context) -> str | None:
 
 def attributes(ctx: Context, d: Declared, study: str | None) -> RestsOn:
     """What a study's values rest on now, as their file's attributes say it (models.md § 3): the
-    study they are kept for — none for `project check`'s, which keeps nothing — the SHA-256 of
-    `definitions.py`, the script that computes them, and of the `[definitions]` table, and the
-    environment it runs in with its install fingerprint."""
+    study they are kept for — none for `project check`'s, which keeps nothing — and the SHA-256 of
+    `definitions.py`, the script that computes them, and of the `[definitions]` table."""
     return RestsOn(study=study or "", script_sha256=d.held.sha256 if d.held is not None else "",
-                   definitions_sha256=digest(d), environment=environment(ctx), fingerprint=fingerprint(ctx) or "")
+                   definitions_sha256=digest(d))
+
+
+def provenance(ctx: Context) -> dict[str, str]:
+    """Where a run of the program computes values, as their file records it beside what they rest
+    on and never compares (models.md § 3): `model_prep` by its name, with its install fingerprint."""
+    return {"environment": environment(ctx), "fingerprint": fingerprint(ctx) or ""}
 
 
 def described(opened: Opened, name: str) -> str:
@@ -451,18 +451,20 @@ class KeptVariable(Model):
 
 class RestsOn(Model):
     """What a file of kept values rests on (models.md § 3): the values are in sync where all of it
-    is that of now."""
+    is that of now — the definitions alone, never the install that computed them."""
 
     study: str = Field(description="the study it is kept for; none for a run that keeps nothing")
     script_sha256: str = Field(description="the SHA-256 of `definitions.py`, the script that computed it")
     definitions_sha256: str = Field(description="the SHA-256 of the project file's `[definitions]` table")
-    environment: str = Field(description="the environment its script ran in")
-    fingerprint: str = Field(description="that environment's install fingerprint")
 
 
 class KeptAttributes(RestsOn):
     """What a file of kept values says of itself (models.md § 3): its shape, what it rests on, and
-    when its values were computed."""
+    its provenance — the environment that computed its values, with its install fingerprint, and
+    when — never compared."""
+
+    environment: str = Field(description="the environment its script ran in: provenance alone, never compared")
+    fingerprint: str = Field(description="that environment's install fingerprint: provenance alone, never compared")
 
     schema_: Literal[program.SHAPE] = Field(alias=SCHEMA, description="the shape of the file, raised when it changes",
                                             json_schema_extra={"doc": "models.md § 2"})
@@ -525,7 +527,7 @@ class Ran:
             out.append(door.finding(opened, Address(opened.layout.project_kind, None,
                                                     (*opened.layout.objects[DEFINITION].keys, name)),
                                     code="function-failed",
-                                    message=f"`{d.table[name].function}`, which computes `{name}`, {f['reason']}"
+                                    message=f"{quoted(d.table[name].function)}, which computes {quoted(name)}, {f['reason']}"
                                             f"{where} ({d.held.file if d.held else 'definitions.py'}{line})"))
         return out
 
@@ -571,13 +573,16 @@ class Computing:
         return self.ctx.cached(f"definitions run {key}", lambda: self._ran(document, kept))
 
     def _ran(self, document: dict, kept: Path) -> Ran:
+        """A run's values: as femkit's cache keeps them by what they rest on, or computed, the file
+        handed the run's provenance beside what they rest on (`provenance`)."""
         held = persist.read_record(kept, KeptValues)
         if held.reads:
             return Ran(values=held.value.entries(), file=kept)
         work = kept.with_suffix(".work")
         persist.remove(work)
+        handed = {**document, "attributes": {**document["attributes"], **provenance(self.ctx)}}
         persist.write_folder(work, {self.d.held.name: self.d.held.data,
-                                    "document.json": persist.json_text(document).encode("utf-8")})
+                                    "document.json": persist.json_text(handed).encode("utf-8")})
         declared = inside.program(self.ctx, DEFINITIONS)
         where = inside.entered(self.ctx, declared.environment)
         result = where.run(where.program(declared, "document.json", "values.nc"), declared=declared, cwd=work,
@@ -650,9 +655,9 @@ def _key(d: Declared, values: Mapping[str, Plain]) -> str:
 
 def _point(d: Declared, values: Mapping[str, Plain]) -> str:
     """A set of the constants as a person names it, each differing from its written value."""
-    written = d.constants()
-    differs = {n: v for n, v in values.items() if n in written and written[n] != v}
-    return ", ".join(f"{n} = {v!r} in SI" for n, v in differs.items()) or "the constants as written"
+    constants = d.constants()
+    differs = {n: v for n, v in values.items() if n in constants and constants[n] != v}
+    return ", ".join(f"{n} = {written(v)} in SI" for n, v in differs.items()) or "the constants as written"
 
 
 # ------------------------------------------------------------------ kept by `study prep`
@@ -660,8 +665,8 @@ def _point(d: Declared, values: Mapping[str, Plain]) -> str:
 @dataclass
 class Keeping:
     """A study's computed values as `study prep` keeps them (models.md § 3): each set's, where its
-    file's SHA-256s and fingerprint are those of now; none otherwise — never a value used
-    silently."""
+    file's SHA-256s are those of now — whatever install computed them; none otherwise — never a
+    value used silently."""
 
     ctx: Context
     opened: Opened
@@ -670,7 +675,7 @@ class Keeping:
 
     def entries(self) -> list[dict[str, Plain]] | None:
         """The kept values, each set's; None where there are none, they do not read, or they are not
-        in sync — kept for another study, or resting on another script, table or install."""
+        in sync — kept for another study, or resting on another script or table."""
         held = door.read_record(self.opened, door.definitions_file(self.opened, self.study), KeptValues)
         if not held.reads:
             return None

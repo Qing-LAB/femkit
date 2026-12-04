@@ -34,14 +34,16 @@ def shell_word(value: str) -> str:
     return "'" + value.replace("'", "'\\''") + "'"
 
 
-def launcher_text(ctx: Context, checkout: Path, python: Path) -> str:
-    """The `femkit` command that runs femkit from ``checkout`` on ``python`` (envs.md § 7):
-    femkit/data/launcher.sh with `{checkout}` and then `{python}` each replaced by a shell word, and
-    `{sheds}` by what femkit's own process sheds of the shell, from process.toml's `femkit_sheds`
-    (envs.md § 7) — as the install script fills it."""
+def launcher_text(ctx: Context, checkout: Path, python: Path, manager: str) -> str:
+    """The `femkit` command that runs femkit from ``checkout`` on ``python`` and hands it
+    ``manager``, the package manager the install script found (envs.md §§ 7, 7.1):
+    femkit/data/launcher.sh with `{checkout}`, `{python}` and `{manager}` each replaced by a shell
+    word, and `{sheds}` by what femkit's own process sheds of the shell, from process.toml's
+    `femkit_sheds` (envs.md § 7) — as the install script fills it."""
     source = catalogue.shipped(ctx.definitions / LAUNCHER_SOURCE)
     own = "\n".join(start.own_lines(catalogue.process(ctx)))
-    return render(source, {"checkout": shell_word(str(checkout)), "python": shell_word(str(python)), "sheds": own})
+    return render(source, {"checkout": shell_word(str(checkout)), "python": shell_word(str(python)),
+                           "manager": shell_word(manager), "sheds": own})
 
 
 @dataclass(frozen=True)
@@ -54,7 +56,7 @@ class ControlFacts:
     stamp: str | None      # the stamp's text; None: no stamp
     digest: str | None     # the SHA-256 of channels.txt then control.txt, read beside a stamp
     launcher: bytes | None   # its `femkit` command's bytes (envs.md § 7); None: there is none
-    ours: bytes            # the command the install script writes from this checkout for this prefix
+    written: bool          # that command is the one the install script writes from this checkout for this prefix
     linked: bool           # the link its record names is a link to its `femkit` command (§ 7)
     link: Path | None = None   # where the install script recorded it linked the command; None: no record
 
@@ -65,7 +67,7 @@ BINDING = states.Binding("control", {
     "python": lambda f: f.python,
     "stamp": lambda f: f.stamp is not None,
     "stamp_matches": lambda f: f.stamp is not None and f.stamp.strip() == f.digest,
-    "command": lambda f: f.launcher == f.ours,
+    "command": lambda f: f.written,
     "linked": lambda f: f.linked,
 }, values={"script": lambda f: shlex.quote(str(dirs.install_script()))}, reads=frozenset({"current"}))
 
@@ -91,20 +93,36 @@ def prefix(ctx: Context) -> Path | None:
 
 def facts(ctx: Context) -> ControlFacts:
     """The control environment's facts, read from the prefix the manager lists as the install script
-    reads them."""
+    reads them — its `femkit` command held to the one the script writes (`written`). No manager
+    named, `prefix` refuses first."""
     where = prefix(ctx)
     if where is None:
         return ControlFacts(prefix=False, environment=False, python=False, stamp=None, digest=None, launcher=None,
-                            ours=b"", linked=False)
+                            written=False, linked=False)
     stamp = persist.read_text(layout.records(where) / STAMP)   # None: there is none
-    held = link(where)
+    held, launcher = link(where), persist.read_bytes(where / LAUNCHER)
     return ControlFacts(prefix=where.exists(), environment=made(where, catalogue.managers(ctx)),
                         python=os.access(layout.python(where), os.X_OK), stamp=stamp,
                         digest=catalogue.control_digest(ctx.definitions) if stamp is not None else None,
-                        launcher=persist.read_bytes(where / LAUNCHER),
-                        ours=launcher_text(ctx, dirs.checkout(), layout.python(where)).encode("utf-8", "surrogateescape"),
+                        launcher=launcher, written=written(ctx, launcher, layout.python(where)),
                         linked=held is not None and held.is_symlink() and os.readlink(held) == str(where / LAUNCHER),
                         link=held)
+
+
+def written(ctx: Context, launcher: bytes | None, python: Path) -> bool:
+    """Whether ``launcher`` is the `femkit` command the install script writes from this checkout for
+    the control environment's ``python`` (envs.md § 7), whatever manager it hands femkit: the one the
+    script found, which only the script knows — femkit's Python never searches, and the shell may
+    name another (§ 7.1). Its text is the one `launcher_text` fills, its `{manager}` any one shell
+    word."""
+    if launcher is None:
+        return False
+    mark = "\x00"   # no shell word holds it: it stands for the manager's
+    before, after = (part.encode("utf-8", "surrogateescape") for part in
+                     launcher_text(ctx, dirs.checkout(), python, mark).split(shell_word(mark), 1))
+    held = launcher[len(before):len(launcher) - len(after)]
+    return (len(launcher) > len(before) + len(after) and launcher.startswith(before) and launcher.endswith(after)
+            and held.startswith(b"'") and held.endswith(b"'") and b"\n" not in held)
 
 
 def observe(ctx: Context) -> tuple[ControlFacts, Enum]:

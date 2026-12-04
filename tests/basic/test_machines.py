@@ -65,6 +65,31 @@ def test_job_machines_lists_every_record_marking_one_that_does_not_load():
     assert rows == {"cluster-a": "current", "cluster-b": "unloadable"}
 
 
+def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_machines(manager, workstation):
+    """Fails if `job probe --write` writes this machine's record anywhere but `<config>/machine.toml`,
+    or `--name NAME` anywhere but `<config>/machines/NAME.toml`; or if a file `machines/local.toml`
+    is read as a record by `job machines`, `doctor` or a prepare choosing its target, or is skipped
+    by `job machines` rather than listed as a record that does not load, saying why (jobs.md § 9; the
+    person, 2026-12-03: "This machine's record in a file of its own")."""
+    from femkit.jobs import prepare
+    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"],
+          mpi=["mpirun", "-np", "{ranks}"])
+    own, others = dirs.config_dir() / "machine.toml", dirs.config_dir() / "machines"
+    assert apply("job.probe", write=True).file == str(own) and own.is_file()
+    assert apply("job.probe", write=True, name="cluster-a").file == str(others / "cluster-a.toml")
+    assert {r.name: r.path for r in run("job.machines").rows} == {"local": str(own),
+                                                                    "cluster-a": str(others / "cluster-a.toml")}
+    (others / "cluster-a.toml").unlink()
+    own.rename(others / "local.toml")
+    (row,) = run("job.machines").rows
+    assert (row.name, row.path, row.state) == ("local", str(others / "local.toml"), "unloadable")
+    assert "never takes" in row.detail
+    row = next(r for r in run("doctor").rows if r.subject == record.machine(Context.from_process()).label)
+    assert row.state == "absent"
+    with refused(Unstated, prepare.NO_RECORD, "local"):
+        prepare.choose(Context.from_process(), None, lambda n: None)
+
+
 @pytest.mark.parametrize("identity", ["this-host", {"unknown": "the host name printed nothing"}],
                          ids=["known", "unknown"])
 def test_only_a_record_of_this_machine_is_compared_with_its_config(identity):

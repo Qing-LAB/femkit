@@ -44,6 +44,7 @@ from femkit.core.errors import Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in
 from femkit.core.units import Quantity, UnitError, Units, decimal
+from femkit.core.words import quoted
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
 from femkit.materials.material import FORMS
@@ -454,25 +455,33 @@ def readable(c: Checking, study: Part) -> Part:
 
 def _findings(c: Checking, study: Part, errors: list[Issue], again: tuple[view.Action, ...]) -> None:
     """Refused, `has-findings`, naming the part the first of ``errors`` counts for, while any stands —
-    every finding it rests on carried, shown before its sentence (core.md § 9)."""
+    every finding it rests on carried, shown before its sentence (core.md § 9). Its sentence is the
+    one line a study's card shows of why `study prep` cannot make its cases: where that part is one
+    the study uses, it names that part, whose own card holds the error (projects.md § 8)."""
     if errors:
         first = c.opened.owner(errors[0].subject)
-        raise Refused(f"the parts {called(study.address)} uses have errors to fix", again,
-                      code="has-findings", subject=str(first.address), issues=errors)
+        said = (f"{called(study.address)} has errors to fix" if first is study
+                else f"{called(study.address)} uses {called(first.address)}, which has a problem")
+        raise Refused(said, again, code="has-findings", subject=str(first.address), issues=errors)
+
+
+def broken(c: Checking, study: Part, issues: list[Issue]) -> list[Issue]:
+    """The errors on the parts ``study`` uses (`used`; models.md § 5.3), each part's by the one
+    predicate (`projects.state.errors`) — a file that does not load has one, the door's finding —
+    each once: what puts the study in its state `uses_errors` and refuses its prep (projects.md § 8)."""
+    found = {id(i): i for _, p in used(c, study) for i in part_state.errors(c.opened, p, issues)}
+    return list(found.values())
 
 
 def ready(c: Checking, study: Part, issues: list[Issue]) -> None:
-    """Refused, naming the part, while a part ``study`` uses does not load or has an error on it —
-    its state `errors`, by the one predicate (`projects.state.errors`); a warning or a note stops
-    nothing — and while the
-    project file does not name the study or its component: inert, never made into a case
-    (models.md § 5.3; projects.md §§ 3, 8)."""
+    """Refused, naming the part, while ``study`` has an error on it, or a part it uses does not load
+    or has one (`broken`) — by the one predicate (`projects.state.errors`); a warning or a note stops
+    nothing — and while the project file does not name the study or its component: inert, never
+    made into a case (models.md § 5.3; projects.md §§ 3, 8)."""
     again = (view.command(PROJECT_CHECK, project=c.opened.project.name),)
-    rests = [study, *(p for _, p in used(c, study))]
-    parts = {str(p.address): p for p in rests}
     for _, p in used(c, study):
         door.loaded(c.opened, p, again)
-    counted = {id(i) for p in parts.values() for i in part_state.errors(c.opened, p, issues)}
+    counted = {id(i) for i in (*part_state.errors(c.opened, study, issues), *broken(c, study, issues))}
     _findings(c, study, [i for i in issues if id(i) in counted], again)
     project = c.opened.parts[c.opened.layout.project_kind].data
     component = field_extras(Study.model_fields["component"])["ref"]
@@ -528,7 +537,7 @@ def waiting(c: Checking, study: Part, waits: list[Valued]) -> Issue | None:
     keys = c.opened.layout.objects[DEFINITION].keys
     return door.finding(c.opened, Address(kind, None, (*keys, names[0])), code="not-kept", severity="info",
                         message=f"the cases of {called(study.address)} at {text.count(len(waits), 'point')} rest on "
-                                f"{', '.join(f'`{n}`' for n in names)}, computed by definitions.py: their stages wait "
+                                f"{', '.join(f'{quoted(n)}' for n in names)}, computed by definitions.py: their stages wait "
                                 "until `study prep` computes them")
 
 
@@ -683,7 +692,7 @@ def _data_now(c: Checking, part: Part | None, prop: str, dataset: str) -> tuple[
         return None, "the material does not load now"
     answers = datasets(c, part).get(prop, {})
     if dataset not in answers:
-        return None, f"the material holds no dataset `{dataset}` of its {prop} now"
+        return None, f"the material holds no dataset {quoted(dataset)} of its {prop} now"
     try:
         return content(answers[dataset].data, {}, c.units, part.address), None
     except Refused as exc:

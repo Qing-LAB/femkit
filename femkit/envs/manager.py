@@ -1,7 +1,8 @@
 """The package manager in use, and the command lines its kind declares (definitions.md § 6).
 
-The install script finds the manager and passes it as FEMKIT_ENV_MANAGER
-(envs.md § 7.1); Python never searches. Every environment is one of the manager's own, named by
+The install script finds the manager and passes it as FEMKIT_ENV_MANAGER, and so does the
+`femkit` command it writes, unless the shell sets that already (envs.md § 7.1); Python never
+searches. Every environment is one of the manager's own, named by
 the catalogue's rule (`catalogue.managed`); its prefix is the one the manager names so
 (`Manager.prefix`), and every command on it names it (envs.md § 1). Every command the manager
 starts begins from the clean start (`envs/start.py`, envs.md § 4.4); what goes into an environment
@@ -22,6 +23,7 @@ from femkit.core import dirs, persist, process, view
 from femkit.core.errors import Refused, Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.models import JsonQuery, ManagerKind
 from femkit.envs import start
@@ -119,7 +121,7 @@ class Manager:
             return None, _failed(argv, result)
         found = re.search(self.kind.version_pattern, result.stdout)
         if found is None:
-            return None, f"`{shlex.join(argv[1:])}` printed nothing that {self.kind.version_pattern!r} matches"
+            return None, f"{quoted(shlex.join(argv[1:]))} printed nothing that {quoted(self.kind.version_pattern)} matches"
         return found.group(1), None
 
     def printing(self, template: list[str]) -> tuple[Any, str | None]:
@@ -135,7 +137,7 @@ class Manager:
         try:
             return persist.json_value(result.stdout), None
         except ValueError:
-            return None, f"`{shlex.join(argv[1:])}` printed no JSON"
+            return None, f"{quoted(shlex.join(argv[1:]))} printed no JSON"
 
     def query(self, q: JsonQuery) -> tuple[Any, str | None]:
         """(the answer, None), or (None, why there is none): one key of the JSON the
@@ -145,7 +147,7 @@ class Manager:
             return None, why
         keys = [q.key] if isinstance(q.key, str) else q.key
         found = next((k for k in keys if isinstance(data, dict) and k in data), None)
-        return (data[found], None) if found else (None, f"`{shlex.join(self.argv(q.argv)[1:])}` has no "
+        return (data[found], None) if found else (None, f"{quoted(shlex.join(self.argv(q.argv)[1:]))} has no "
                                                         f"{' or '.join(keys)}")
 
     def _answer(self, q: JsonQuery, what: str, shape: type) -> Any:
@@ -230,7 +232,7 @@ class Manager:
         with this manager — whose own hook the shell function needs — checked here; an activation that
         cannot enter as written says why after its line; none while unstated, the preamble alone."""
         entry = entering(self.kind_name, self.kind, str(self.path), name, preamble, command)
-        problem = entry.problem or (f"no manager at {entry.manager}: `{command}` needs its hook evaluated first"
+        problem = entry.problem or (f"no manager at {entry.manager}: {quoted(command)} needs its hook evaluated first"
                                     if entry.manager and not os.access(entry.manager, os.X_OK) else None)
         return [*entry.preamble, entry.activation[-1] + f"   # {problem}"] if problem else list(entry.lines)
 
@@ -304,10 +306,10 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     if which == "script":
         return Entry(preamble, (line,), None, kind.activate.script, None)
     if which is None:
-        return Entry(preamble, (line,), None, None, f"{kind_name} has no `{command}`")
+        return Entry(preamble, (line,), None, None, f"{kind_name} has no {quoted(command)}")
     if not exe:
         return Entry(preamble, (line,), None, None,
-                     f"the manager is not known: `{command}` needs its hook evaluated first")
+                     f"the manager is not known: {quoted(command)} needs its hook evaluated first")
     hook = shlex.join(render(a, {"exe": exe}) for a in kind.activate.hook)
     return Entry(preamble, (f'eval "$({hook})"', line), exe, None, None)
 
@@ -315,7 +317,7 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
 def _failed(argv: list[str], result: process.ProcessResult) -> str:
     """Why a manager command gave no answer: how it ended."""
     ended = "did not end in time" if result.timed_out else f"failed (exit {result.returncode})"
-    return f"`{shlex.join(argv[1:])}` {ended}"
+    return f"{quoted(shlex.join(argv[1:]))} {ended}"
 
 
 def kind_of(executable: str | Path) -> str:
@@ -324,7 +326,8 @@ def kind_of(executable: str | Path) -> str:
 
 
 def named(ctx: Context) -> str | None:
-    """The manager the invocation names: FEMKIT_ENV_MANAGER (set by the install script), else the
+    """The manager the invocation names: FEMKIT_ENV_MANAGER (set by the install script and by the
+    `femkit` command it writes, unless the shell sets it already), else the
     first variable a kind's activation sets to its executable (`activate.executable`), in the
     order of the kinds' names, that names one femkit has a kind file for — so a micromamba in
     one is passed over — else the first set (envs.md § 7.1); None when none is named."""
@@ -352,8 +355,8 @@ def resolve(ctx: Context) -> Manager:
     kinds = catalogue.managers(ctx)
     named_here = named(ctx)
     if not named_here:
-        raise Unstated("no package manager found: run femkit in a shell where conda or mamba is set up, or through "
-                      "the install script",
+        raise Unstated("no package manager named: run femkit by the `femkit` command, which names the one the "
+                      "install script found, or in a shell `conda init` or `mamba init` set up",
                       (view.shell(f"bash {shlex.quote(str(dirs.install_script()))} list"),),
                       code="manager-unnamed", subject=VARIABLE)
     path, kind = Path(named_here), kind_of(named_here)

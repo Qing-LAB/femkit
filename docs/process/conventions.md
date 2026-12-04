@@ -209,11 +209,12 @@ These hold for every change; a review checks each.
   job, which cannot import `core.persist`, holds to the same rule with the
   modules that lie beside it ([`framework.md`](../contracts/framework.md) § 1): it starts a
   process through the copied `process.run`, and writes its documents through
-  `documents.write`, a mesh through the library whose format it is.
+  `documents.write`, a run's messages through `reporting.py`, a mesh through
+  the library whose format it is.
 - **Refuse, do not guess.** A missing choice or a disallowed state is a
   `Refusal` with `next` commands, never a default chosen silently — none
-  where its schema refuses the request as a whole, as when it contradicts
-  itself, which only the person settles ([`core.md`](../contracts/core.md)
+  where the request is refused as a whole, as when two of its options
+  contradict each other, which only the person settles ([`core.md`](../contracts/core.md)
   § 9). What a
   machine record says, or does not say, follows
   [`framework.md`](../contracts/framework.md) § 4.

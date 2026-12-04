@@ -12,7 +12,7 @@ each group and the one
 measuring of a mesh, in [ADR 0027](0027-the-translation.md) decision 1; the
 axis classes of [ADR 0019](0019-section-order-block-states-axes-together.md);
 the loss sign of [`materials.md`](../contracts/materials.md); and the solve
-held back in [ADR 0027](0027-the-translation.md) decision 12.
+held back in [ADR 0027](0027-the-translation.md) decision 12. Decisions 2 and 3 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): a key femkit has no row for is femkit's defect, never a finding, and the map's rows for each level decide what is written on a body or a boundary.
 
 **Authority:** the reasons only. [`models.md`](../contracts/models.md),
 [`geometry.md`](../contracts/geometry.md),

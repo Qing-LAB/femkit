@@ -40,6 +40,7 @@ from pydantic import Field, ValidationInfo, model_validator
 from femkit.core import issues, view
 from femkit.core.errors import Busy, Refused
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, parsed, refuse, render
+from femkit.core.words import quoted
 
 F = TypeVar("F")
 S = TypeVar("S", bound=Enum)
@@ -217,7 +218,7 @@ class Machine(Generic[F, S]):
             about = self.says(row.subject, facts) if row.subject is not None else name
             return (Busy if row.kind == "busy" else Refused)(self.says(row.describe, facts), steps, code=row.code,
                                                              subject=about)
-        doing = f"`{action}` is not allowed" if action is not None else "nothing is done to it"
+        doing = f"{quoted(action)} is not allowed" if action is not None else "nothing is done to it"
         return Refused(f"{label or name} is {state.value}: {doing}", steps, code="not-allowed", subject=name)
 
     def require(self, state: Enum, action: str, facts: F, name: str, label: str | None = None) -> Allowed:
@@ -273,7 +274,7 @@ class RuleRow(Model):
 
     state: str = Field(description="the state it gives, one of `states`")
     when: str = Field(description=f"the condition on the machine's named facts that gives it — {GRAMMAR}; "
-                                  f"`{OTHERWISE}` for the last rule, and only for it")
+                                  f"{quoted(OTHERWISE)} for the last rule, and only for it")
 
 
 class ActionRow(Model):
@@ -419,13 +420,13 @@ class StateTable(Model):
                 problems.append(((*at, "state"), f"{rule.state!r} is none of the states"))
             if rule.when == OTHERWISE:
                 if self.past is not None:
-                    problems.append(((*at, "when"), f"a machine past {self.past} has no `{OTHERWISE}`: where no rule "
+                    problems.append(((*at, "when"), f"a machine past {self.past} has no {quoted(OTHERWISE)}: where no rule "
                                                     f"holds, the subject is in {self.past}'s state"))
                 elif i != last:
-                    problems.append(((*at, "when"), f"`{OTHERWISE}` is the last rule's alone"))
+                    problems.append(((*at, "when"), f"{quoted(OTHERWISE)} is the last rule's alone"))
                 continue
             if i == last and self.past is None:
-                problems.append(((*at, "when"), f"the last rule is `{OTHERWISE}`, so no observation falls through — "
+                problems.append(((*at, "when"), f"the last rule is {quoted(OTHERWISE)}, so no observation falls through — "
                                                 "or the machine is past another, `past`"))
             try:
                 used = condition_names(rule.when)

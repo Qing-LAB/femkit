@@ -23,6 +23,7 @@ from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.persist import TOMLDocument, document_set, plain_value, read_document, write_document
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
+from femkit.core.words import quoted
 from femkit.definitions.catalogue import shipped, templates_dir
 from femkit.definitions.models import Launcher
 
@@ -34,6 +35,10 @@ MANUAL = "1-install.md"
 #: The section of that chapter that explains each setting: where the page's help of a setting, and
 #: of `config set`'s words, links the manual (core.md § 2).
 SETTINGS_SECTION = f"{MANUAL}#your-settings--config"
+#: The section of that chapter on the install. It explains three settings the install asks for or
+#: proposes: the GPU architectures, the MPI launcher, and how a shell enters an environment. The
+#: page's help of each links it, and the settings section sends the reader there (core.md § 2).
+INSTALL_SECTION = f"{MANUAL}#install"
 #: The section that explains the projects root, in the chapter on starting a project: where the
 #: page's help of `paths.projects` links the manual (core.md § 2).
 PROJECTS_ROOT_SECTION = "2-start-a-project.md#your-projects-root"
@@ -90,7 +95,7 @@ class BuildChoices(Section):
         description="the GPU architectures the -cuda environments are built for",
         examples=[["80", "90"]],
         json_schema_extra=_unset("a -cuda environment cannot be installed",
-                                 propose="gpu-architectures", manual=SETTINGS_SECTION),
+                                 propose="gpu-architectures", manual=INSTALL_SECTION),
     )
     jobs: PositiveInt | None = Field(
         default=None,
@@ -107,7 +112,7 @@ class Launch(Section):
         description="how a program starts on several processes; must hold {ranks}",
         examples=[["mpirun", "-np", "{ranks}"]],
         json_schema_extra=_unset("checks and jobs on several processes, and installs with MPI, are refused",
-                                 propose="scheduler-launcher", manual=SETTINGS_SECTION),
+                                 propose="scheduler-launcher", manual=INSTALL_SECTION),
     )
 
 
@@ -129,7 +134,7 @@ class Activation(Section):
         examples=["source activate"],
         json_schema_extra=_unset("`job probe --write` is refused",
                                  ask="How does a shell here enter an environment, after those lines?",
-                                 cli="--activation", doc="config.md § 3.1", manual=SETTINGS_SECTION),
+                                 cli="--activation", doc="config.md § 3.1", manual=INSTALL_SECTION),
     )
 
 
@@ -256,7 +261,7 @@ def key(dotted: str) -> Key:
     for k in keys():
         if k.dotted == dotted:
             return k
-    raise UsageError(f"no key `{dotted}`; keys: {', '.join(k.dotted for k in keys())}", code="no-such-key",
+    raise UsageError(f"no key {quoted(dotted)}; keys: {', '.join(k.dotted for k in keys())}", code="no-such-key",
                      subject=dotted)
 
 

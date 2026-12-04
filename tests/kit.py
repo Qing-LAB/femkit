@@ -808,7 +808,7 @@ def program(source: Path, work: Path) -> str:
     stage's run holds the program it runs (jobs.md § 1.1; framework.md § 1): its name there."""
     import shutil
     from femkit.jobs import prepare
-    for file in (source, *prepare.beside(ctx()).values()):
+    for file in (source, *prepare.sources(ctx(), ()).values()):
         shutil.copyfile(file, work / file.name)
     return source.name
 

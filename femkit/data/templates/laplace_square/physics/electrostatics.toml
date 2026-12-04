@@ -22,13 +22,13 @@ formulation = "electrostatics"
 [conditions.left]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "potential"
-# the potential the boundary is held at, in V
+# the potential the face is held at, in V
 value = {value = 0, unit = "V"}
 
 [conditions.right]
 # which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
 kind = "potential"
-# the potential the boundary is held at, in V
+# the potential the face is held at, in V
 value = "bias"
 
 [conditions.sides]

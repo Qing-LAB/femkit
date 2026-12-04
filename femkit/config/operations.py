@@ -131,15 +131,14 @@ class SetOutcome(Outcome):
 
 def _wrong(req, k: settings.Key) -> str | None:
     """What is wrong with the form of `config set`'s value for the key ``k``, or None (config.md
-    § 3.2): no words, more than one for a key of one value, or a flag stating a list empty beside
-    words or for another key."""
+    § 3.2): no words, more than one for a key of one value, or a flag stating a list empty for
+    another key. Words beside that flag the request's door refuses: its `value` field declares it
+    contradicts the flag (`contradicts`, core.md § 2; `operations.paired`)."""
     given = [f for f in EMPTIES if getattr(req, f)]
     other = next((f for f in given if EMPTIES[f].dotted != k.dotted), None)
     if other is not None:
         return f"{commandline.spelling(other, type(req).model_fields[other]).flag} is for {EMPTIES[other].dotted}, " \
                f"not {k.dotted}"
-    if given and req.value:
-        return commandline.contradicting(type(req), "value", given[0])
     if given:
         return None
     if not req.value:

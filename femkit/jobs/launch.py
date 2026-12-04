@@ -3,7 +3,8 @@ scheduler; a scheduler's submission, query and cancel are plan § 4, M4.
 
 A launch opens the folder's next run — or fills again, emptied whole first, a run opened and never
 launched — and copies into it, from the calculation folder, its request, its inputs, its run
-script with the paths of what it shares written in, and the programs `job prepare` copied there;
+script with the paths of what it shares written in, each file of femkit's its `prepared.json`
+records, and that record — never femkit's files as they are now (jobs.md § 3);
 each shared file is found in the newest run of the folder that made it, which must be finished,
 and checked by its SHA-256. For a batch it opens a run for each member and writes the walk; for a
 sequence the walk alone. Then it starts the job — in the background, in a session of its own, or
@@ -24,14 +25,13 @@ from femkit.core import clock, dirs, persist, process, view
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.engines.stages.documents import OUTPUTS, SHARED
 from femkit.jobs import addresses, folders, layout, record, runs, script
 from femkit.jobs.addresses import How
 from femkit.jobs.folders import LaunchRecord, Listed, Prepared
-from femkit.definitions.stages import file_of
-from femkit.jobs import prepare as prepare_
 from femkit.jobs.prepare import record_steps, script_target, sends, target_environment
 from femkit.jobs.record import LOCAL
 from femkit.jobs.request import JobRequest
@@ -191,9 +191,10 @@ def opening(ctx: Context, folder: Path, named: str, f: folders.FolderFacts, insi
             raise UsageError(f"{named} lists the input {i}, which is not in it", code="no-such-input",
                              subject=str(folder / i))
         files[i] = folder / i
-    for name in [*prepare_.sources(ctx, req.programs), names.name("submit")]:   # each program, its modules, beside
-        if (folder / name).is_file():
-            files[name] = folder / name
+    for name in [*f.prepared.value.copied, names.name("prepared")]:   # femkit's files as prepared, and their record
+        files[name] = folder / name
+    if (folder / names.name("submit")).is_file():
+        files[names.name("submit")] = folder / names.name("submit")
     paths, shared, links = [], [], {}
     for share in req.shares:
         found = _share(ctx, folder, named, share, inside, frm)
@@ -323,7 +324,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
     copy = record.read(folder / files.name("machine"))
     kind = catalogue.schedulers(ctx).get(copy.scheduler.kind)
     if kind is None:
-        raise UsageError(f"{named} is prepared for {p.target}, whose scheduler {copy.scheduler.kind!r} femkit does not "
+        raise UsageError(f"{named} is prepared for {p.target}, whose scheduler {quoted(copy.scheduler.kind)} femkit does not "
                          "know", code="no-such-kind", subject=copy.scheduler.kind)
     if not sends(kind) and inside is None:
         if req.foreground:

@@ -37,10 +37,12 @@ from femkit.core.operations import Context
 from femkit.core.schema import DeclaredKey, names_in
 from femkit.core.units import Dimension, Quantity, UnitError, Units
 from femkit.core.view import Action, Field
+from femkit.core.words import quoted, written
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
 from femkit.definitions.meshers import Plan, plan as plan_of
+from femkit.envs.state import Declared
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.properties import Property
 from femkit.projects import door, schemas
@@ -71,7 +73,7 @@ class Registration:
     schemas: Mapping[str, type] = field(default_factory=dict)
     checks: Mapping[str, Check] = field(default_factory=dict)
     keys: Mapping[str, Stated] = field(default_factory=dict)
-    packages: Callable[[Context], Any] | None = None
+    packages: Callable[[Context], Declared] | None = None
 
 
 def provide(checks: Mapping[str, tuple[Check, ...]], keys: Mapping[str, tuple[Stated, ...]]) -> None:
@@ -127,6 +129,15 @@ class Defined:
 
 
 @dataclass(frozen=True)
+class Running:
+    """Where a part's script runs: the environment the stage kind that brings the part declares it
+    runs in, and the modules that environment provides (workflow.md § 2.1)."""
+
+    environment: str
+    modules: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Checking:
     """What each part kind's check is handed: the project as opened, the definitions its rules
     read, and the project's own definitions resolved once (projects.md § 6; models.md § 3)."""
@@ -145,13 +156,14 @@ class Checking:
     fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
                                           # block's meshers, a convert block's converters (workflow.md § 2.1)
     plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4.8)
-    running: Mapping[str, frozenset[str]]  # for each part kind a stage kind brings, the modules the environment
-                                           # that kind runs in provides: what its script may import beside the
-                                           # project's packages — `observe.py`'s, the observe kind's `postprocess`
-                                           # (workflow.md § 2.1; models.md § 5.2)
+    running: Mapping[str, Running]       # for each part kind a stage kind brings, the environment that kind runs
+                                         # in and the modules it provides: what its script may import beside
+                                         # its project's packages for that environment — `observe.py`'s, the
+                                         # observe kind's `postprocess` (workflow.md § 2.1; models.md § 5.2)
     stages: Mapping[str, stage_kinds.StageKind]   # the stage kinds (workflow.md § 2.1)
-    held: frozenset[str]                 # every package femkit's recipe declares or pins, by name, for the
-                                         # environment that takes the projects' packages (definitions.md § 4.7)
+    held: Mapping[str, frozenset[str]]   # for each environment, by its name, every package femkit's recipe
+                                         # declares or pins for it, by name: what a project's table of
+                                         # packages named after it never adds (definitions.md § 4.7)
     definitions: Mapping[str, Quantity]  # each real definition whose value is at hand, by name, in SI exactly
     dimensions: Mapping[str, Dimension]  # each definition whose unit reads, its unit's dimension
     unresolved: frozenset[str]           # each whose value is not: its own finding, or the run, says why
@@ -172,7 +184,7 @@ class Checking:
                    fillers={name: catalogue.declared(ctx, f.declarations)
                             for name, f in catalogue.stages(ctx).fillers.items()},
                    running=_running(ctx), stages=catalogue.stages(ctx).kinds,
-                   held=frozenset().union(*(e.held for e in catalogue.environments(ctx).values() if e.projects)),
+                   held={name: e.held for name, e in catalogue.environments(ctx).items()},
                    definitions=dict(defined.values),
                    dimensions=dict(defined.dimensions),
                    unresolved=frozenset(defined.unresolved), complex=frozenset(defined.complex),
@@ -199,13 +211,13 @@ class Checking:
         complex_ = next((n for n in names if n in self.complex), None)
         if complex_ is not None:
             return None, [self.issue(part, *keys, code="bad-quantity",
-                                     message=f"`{complex_}` is a complex definition, where a real number is needed")]
+                                     message=f"{quoted(complex_)} is a complex definition, where a real number is needed")]
         if any(n in self.unresolved for n in names) or names and not self.known:
             other = next((n for n in names if dimension is not None
                           and self.dimensions.get(n) not in (None, dimension)), None)
             if other is not None:
                 return None, [self.issue(part, *keys, code="wrong-dimension",
-                                         message=f"the definition `{other}` is not {what}")]
+                                         message=f"the definition {quoted(other)} is not {what}")]
             return None, []
         try:
             found = self.units.measure(value, self.definitions if definitions else None)
@@ -215,16 +227,16 @@ class Checking:
                                      choices=sorted(n for n, d in self.dimensions.items() if n not in self.complex
                                                     and (dimension is None or d == dimension)) if named else (),
                                      message=str(exc) if isinstance(value, str) else
-                                     f"{_written(value)} does not read: {exc}")]
+                                     f"{written(value)} does not read: {exc}")]
         if dimension is not None and any(q.dimension != dimension for q in _leaves(found)):
             plain = isinstance(value, (int, Decimal)) and not isinstance(value, bool)
             stated = unit or self.units.si(dimension)
             other = next((n for n in names if self.definitions[n].dimension != dimension), None)
-            said = f"the definition `{other}`" if other is not None else _written(value)
+            said = f"the definition {quoted(other)}" if other is not None else written(value)
             return None, [self.issue(part, *keys, code="wrong-dimension",
                                      right={"value": value, "unit": stated} if plain else None,
                                      message=f"{said} is not {what}"
-                                             + (f": a number with no unit; it is {{value = {_written(value)}, "
+                                             + (f": a number with no unit; it is {{value = {written(value)}, "
                                                 f'unit = "{stated}"}}' if plain else ""))]
         return found, []
 
@@ -247,12 +259,12 @@ def _plans(ctx: Context) -> dict[str, Plan]:
     return {engine: p for engine, p in planned.items() if p is not None}
 
 
-def _running(ctx: Context) -> dict[str, frozenset[str]]:
-    """For each part kind a stage kind brings, the modules the environment that kind declares it runs
-    in provides (workflow.md § 2.1): the one home of where a part's script runs, read from the stage
-    kinds, never from an environment's own name or flags."""
+def _running(ctx: Context) -> dict[str, Running]:
+    """For each part kind a stage kind brings, the environment that kind declares it runs in, with
+    the modules it provides (workflow.md § 2.1): the one home of where a part's script runs, read
+    from the stage kinds, never from an environment's own name or flags."""
     environments = catalogue.environments(ctx)
-    return {kind.brings: frozenset(environments[kind.environment].provides.modules)
+    return {kind.brings: Running(kind.environment, frozenset(environments[kind.environment].provides.modules))
             for kind in catalogue.stages(ctx).kinds.values()
             if kind.brings is not None and kind.environment in environments}
 
@@ -260,14 +272,6 @@ def _running(ctx: Context) -> dict[str, frozenset[str]]:
 def _leaves(found: Any) -> list[Quantity]:
     """Each quantity a value read gives: itself, or each of a range's."""
     return [q for item in found for q in _leaves(item)] if isinstance(found, list) else [found]
-
-
-def _written(value: Any) -> str:
-    """A value as its file writes it, for a sentence: `{value = 0.1, unit = "m"}`, `"bias"`, `4`."""
-    try:
-        return persist.inline_text(value.model_dump() if hasattr(value, "model_dump") else value)
-    except (TypeError, ValueError):
-        return repr(value)
 
 
 def at_line(opened: Opened, held: Held, fault: Fault) -> Issue:

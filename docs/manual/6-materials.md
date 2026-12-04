@@ -214,17 +214,17 @@ range = {value = [400, 700], unit = "nm"}
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   errors
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Definitions  material:film                 materials/film/material.toml                   errors    needs attention
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
   x the table ellipsometry.csv has no `sha256`, so no case can use it yet
       materials/film/material.toml, line 4: properties.refractive_index.ellipsometry.sha256
       right: "9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"
@@ -286,18 +286,18 @@ oscillators = [
 ```console
 $ femkit project check --project layers
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows       engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Definitions  material:film                 materials/film/material.toml                   complete  up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -317,18 +317,18 @@ findings:
 ```console
 $ femkit project check --project layers
 [project check] layers: 2 errors; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             errors
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Definitions  material:film                 materials/film/material.toml                   complete  up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             errors    needs attention
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
   x `drude_lorentz` has no parameter `gama0`
       materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gama0
       one of: "eps_inf", "plasma", "f0", "gamma0", "oscillators"
@@ -380,18 +380,18 @@ second layer with the film:
 ```console
 $ femkit project check --project layers
 [project check] layers: 2 errors; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Definitions  material:film                 materials/film/material.toml                   complete     up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x the dataset `ellipsometry` of `film` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `ellipsometry` of `film` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
@@ -431,25 +431,25 @@ range = "all"
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:glass                materials/glass/material.toml                  complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Definitions  material:film                 materials/film/material.toml                   complete     up to date
+  Definitions  material:glass                materials/glass/material.toml                  complete     up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
   x the dataset `handbook` of `glass` is held as the refractive index, which femkit does not convert yet to the relative permittivity the study `potential_distribution` reads: use a dataset of the relative permittivity itself
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
-[study prep] refused: the parts `study:potential_distribution` uses have errors to fix
+[study prep] refused: `study:potential_distribution` uses `component:slab`, which has a problem
 next -- instead:
     femkit project check --project layers
 ```
@@ -485,19 +485,19 @@ layer:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:glass                materials/glass/material.toml                  complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Definitions  material:film                 materials/film/material.toml                   complete     up to date
+  Definitions  material:glass                materials/glass/material.toml                  complete     up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x the relative_permittivity of `dielectric_2` has several datasets: name the one to use
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
       one of: "demo_value", "measured"
@@ -514,19 +514,19 @@ $ femkit project check --project layers
 ```console
 $ femkit project check --project layers
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:glass                materials/glass/material.toml                  complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows       engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Definitions  material:film                 materials/film/material.toml                   complete  up to date
+  Definitions  material:glass                materials/glass/material.toml                  complete  up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -549,19 +549,19 @@ with the library's vacuum, the prefix mistyped:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Definitions  material:film                 materials/film/material.toml                   complete
-  Definitions  material:glass                materials/glass/material.toml                  complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Definitions  material:film                 materials/film/material.toml                   complete     up to date
+  Definitions  material:glass                materials/glass/material.toml                  complete     up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml             complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x `Global/vacuum` is not a material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; did you mean `GLOBAL/vacuum`?
       components/slab/component.toml, line 63: assign.low.material
       right: "GLOBAL/vacuum"
@@ -576,20 +576,20 @@ $ femkit project check --project layers
 ```console
 $ femkit project check --project layers
 [project check] layers: every part loads and checks
-  section      part                          file                                              state     engines that can solve it
-  Definitions  project                       project.toml                                      complete
-  Definitions  material:GLOBAL/vacuum        ~/femkit-projects/materials/vacuum/material.toml  complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml              complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml              complete
-  Definitions  material:film                 materials/film/material.toml                      complete
-  Definitions  material:glass                materials/glass/material.toml                     complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml                complete
-  Component    component:slab                components/slab/component.toml                    complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                       complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                                 complete
-  Study        study:potential_distribution  studies/potential_distribution.toml               complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml       complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml     complete
+  section      part                          file                                              state     shows       engines that can solve it
+  Definitions  project                       project.toml                                      complete  up to date
+  Definitions  material:GLOBAL/vacuum        ~/femkit-projects/materials/vacuum/material.toml  complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml              complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml              complete  up to date
+  Definitions  material:film                 materials/film/material.toml                      complete  up to date
+  Definitions  material:glass                materials/glass/material.toml                     complete  up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml                complete  up to date
+  Component    component:slab                components/slab/component.toml                    complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                       complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                                 complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml               complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml       complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml     complete  up to date
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -602,12 +602,12 @@ dataset and source it used:
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
   1. write cases/potential_distribution/33548a74ceb1…/case.json: no axis
-[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170829.220995Z
+[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261203T211739.045727Z
 [1/1] write cases/potential_distribution/33548a74ceb1…/case.json: no axis
 [study prep] potential_distribution: 1 case written, 0 kept
   case                                                              point    written
   33548a74ceb1f5849582210c1fa0bb32ad451bd450b6e073c87fede85e83feb4  no axis  now
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project layers
@@ -640,7 +640,7 @@ $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] potential_distribution: 0 cases written, 1 kept
   case                                                              point    written
   33548a74ceb1f5849582210c1fa0bb32ad451bd450b6e073c87fede85e83feb4  no axis  before
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -684,12 +684,12 @@ next -- prep a study:
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] plan: 1 step
   1. write cases/potential_distribution/cba942574298…/case.json: no axis — in place of 33548a74ceb1…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
-[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170836.434740Z
+[study prep] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261203T211746.598054Z
 [1/1] write cases/potential_distribution/cba942574298…/case.json: no axis — in place of 33548a74ceb1…, its materials' data changed: high's dielectric_2, dataset measured: value 4.12 → 4.15
 [study prep] potential_distribution: 1 case written, 0 kept
   case                                                              point    written
   cba9425742987f60cf20429e97d1304207accabcb32c6aa4f2f240d7b6931888  no axis  now
-  ! its stages wait: there is no record of this machine in ~/.local/share/femkit/config/machines
+  ! its stages wait: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```
@@ -707,15 +707,17 @@ downloads anything itself. `material import` reads it and writes a **new**
 material — never over one you have, nor into it:
 
 ```bash
-femkit material import refractiveindex_info FILE --as NAME --into library
-femkit material import refractiveindex_info FILE --as NAME --into project --project PROJECT
+femkit material import refractiveindex_info FILE --as NAME --library
+femkit material import refractiveindex_info FILE --as NAME --project PROJECT
 ```
 
 `refractiveindex_info` names where the file comes from: it is the one
-source femkit reads today. `--into library` puts the new material in your
-library, which `project demos` or your first project made (chapter 2);
-`--into project` in one
-project's `materials/`. The new material holds the file's one dataset, named
+source femkit reads today. `--as` gives the new material its name.
+`--library` puts it in your library, which `project demos` or your first
+project made (chapter 2); `--project PROJECT` puts it in that project's
+`materials/`, the project named by its path under your projects root. Give
+exactly one of the two. The folder you are in never stands for either: a
+command run inside a project's folder still names `--project`. The new material holds the file's one dataset, named
 after the file, with its source, its convention, its range and its
 conditions, and each key under its help, as a template's. From then on it is
 yours.
@@ -756,22 +758,40 @@ DATA:
     coefficients: 0 0.6961663 0.0684043 0.4079426 0.1162414 0.8974794 9.896161
 ```
 
-Every option is needed; one left out is named as you would type it:
+`--as` is needed; left out, it is named as you would type it:
 
 ```console
-$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --into library --yes
+$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --library --yes
 [material import] refused: --as NAME is missing: the new material's name: its path in the library or the project's `materials/`
 next -- instead:
-    femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as NAME --into library
+    femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as NAME --library
+```
+
+So is where it goes. An import with neither `--library` nor `--project` is
+refused, and femkit offers each:
+
+```console
+$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --yes
+[material import] refused: --library or --project PROJECT is missing: give one
+next -- instead:
+    femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as fused_silica --library   # put the new material in your global library
+    femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as fused_silica --project PROJECT   # the project to put the new material in, by its path under the projects root
+```
+
+Both together are refused too, naming both; you keep the one you meant:
+
+```console
+$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --library --project layers --yes
+[material import] refused: --library and --project contradict each other: give one
 ```
 
 Into your library, for every project:
 
 ```console
-$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --into library --yes
+$ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --library --yes
 [material import] plan: 1 step
   1. write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
-[material import] 1 step; logs in ~/.local/share/femkit/state/operations/library-materials/20261130T170838.712844Z
+[material import] 1 step; logs in ~/.local/share/femkit/state/operations/library-materials/20261203T211751.360944Z
 [1/1] write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
 [material import] made the material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: its relative_permittivity, the dataset malitson
   files
@@ -932,10 +952,10 @@ DATA:
 Into the project's own materials this time:
 
 ```console
-$ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --into project --project layers --yes
+$ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --project layers --yes
 [material import] plan: 1 step
   1. write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
-[material import] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170839.927618Z
+[material import] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261203T211752.634146Z
 [1/1] write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
 [material import] made the material gold in ~/femkit-projects/layers/materials/gold: its refractive_index, the dataset johnson
   files
@@ -1012,10 +1032,10 @@ is refused; femkit offers a free name, and says how to add the dataset to
 the material you have instead:
 
 ```console
-$ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --into project --project layers --yes
+$ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --project layers --yes
 [material import] refused: ~/femkit-projects/layers/materials/gold already exists; choose another name (`gold_2` is free); to add the dataset to the material there, copy its lines and table into it
 next -- instead:
-    femkit material import refractiveindex_info /home/you/Downloads/Johnson.yml --as NAME --into project --project layers   # the import under another name; NAME e.g. gold_2
+    femkit material import refractiveindex_info /home/you/Downloads/Johnson.yml --as NAME --project layers   # the import under another name; NAME e.g. gold_2
 ```
 
 That is: import it under a new name, then copy its dataset's lines — and its
@@ -1037,21 +1057,21 @@ refuses them, as above:
 ```console
 $ femkit project check --project layers
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                                    state     engines that can solve it
-  Definitions  project                       project.toml                                            complete
-  Definitions  material:GLOBAL/fused_silica  ~/femkit-projects/materials/fused_silica/material.toml  complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml                    complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml                    complete
-  Definitions  material:film                 materials/film/material.toml                            complete
-  Definitions  material:glass                materials/glass/material.toml                           complete
-  Definitions  material:gold                 materials/gold/material.toml                            complete
-  Definitions  material:gold_drude           materials/gold_drude/material.toml                      complete
-  Component    component:slab                components/slab/component.toml                          errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                             complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                                       complete
-  Study        study:potential_distribution  studies/potential_distribution.toml                     complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml             complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml           complete
+  section      part                          file                                                    state        shows            engines that can solve it
+  Definitions  project                       project.toml                                            complete     up to date
+  Definitions  material:GLOBAL/fused_silica  ~/femkit-projects/materials/fused_silica/material.toml  complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml                    complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml                    complete     up to date
+  Definitions  material:film                 materials/film/material.toml                            complete     up to date
+  Definitions  material:glass                materials/glass/material.toml                           complete     up to date
+  Definitions  material:gold                 materials/gold/material.toml                            complete     up to date
+  Definitions  material:gold_drude           materials/gold_drude/material.toml                      complete     up to date
+  Component    component:slab                components/slab/component.toml                          errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                             complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                                       complete     up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml                     uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml             complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml           complete     up to date
   x the step `potential` of `potential_distribution` is a stationary calculation, which supplies no variable, and the dataset `malitson` of `GLOBAL/fused_silica` varies with the wavelength: use a `value` of the relative permittivity at zero frequency, its range `all`; no step femkit has yet supplies the wavelength
       components/slab/component.toml, line 61: assign.low.datasets.relative_permittivity
 ```

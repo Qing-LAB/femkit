@@ -7,8 +7,14 @@ by its path from `femkit/engines/` alone — the key is its one name, and a key 
 discriminator — and states the modules it runs with (`modules`), each by its path, and, for a
 runner of the person's Python, its time limit; it takes its environment from its stage. The
 modules every such program has are entries marked `beside`, copied with every program; the monitor
-is marked `every_run`, copied beside every run and outside every stage's identity. Every path is
-under `femkit/engines/` but `core/process.py`, which the path rule admits.
+is marked `every_run`, copied beside every run. Every path is under `femkit/engines/` but
+`core/process.py`, which the path rule admits.
+
+Every file a run holds of femkit's is an entry of its own, keyed by its path — each module a program
+names among them — and carries its `version`: a serial number that only goes up, the date it was
+raised, and the SHA-256 of its own file and of nothing else (workflow.md § 2.1; ADR 0036). A stage
+records the serial and date of each entry its folder runs beside what it is made from, never in it;
+a basic test holds each version to its file.
 
 Its entry is femkit's own Python program, a module of the checkout started the one way femkit
 starts its programs (`dirs.femkit_argv`, envs.md § 7), or a tool's command. Its variables are
@@ -22,11 +28,12 @@ The model lives here, beside the catalogue that loads it (definitions.md § 2.1)
 
 from __future__ import annotations
 
+import datetime
 from typing import Annotated
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
-from femkit.core.schema import Model, check_placeholders, refuse, whole
+from femkit.core.schema import SHA256, Model, check_placeholders, matching, refuse, whole
 
 #: A program's name: the key a caller reads it by.
 NAME = r"[a-z][a-z0-9_-]*"
@@ -46,10 +53,22 @@ def is_path(key: str) -> bool:
 PLACES = frozenset({"work"})
 
 
+class Version(Model):
+    """Which version of one file of femkit's code a run holds (workflow.md § 2.1): a serial number
+    that only goes up, the date it was raised, and the SHA-256 of that file alone."""
+
+    serial: int = Field(ge=1, description="a number that only goes up, raised with each change of the file")
+    date: datetime.date = Field(description="the date it was raised")
+    sha256: str = matching(SHA256, description="the SHA-256 of the file, and of nothing else")
+
+
 class Program(Model):
     """One femkit program that runs inside an environment (envs.md § 4.4)."""
 
     describe: str = Field(description="what it does, as a person reads it")
+    version: Version | None = Field(default=None, description="for a file a run holds, keyed by its path: its "
+                                                              "serial, date and SHA-256",
+                                    json_schema_extra={"doc": "workflow.md § 2.1"})
     modules: list[ProgramPath] = Field(default_factory=list, description="for a program a stage's job runs, the "
                                        "modules it runs with beyond those every such program has, each by its path")
     beside: bool = Field(default=False, description="a module every program a stage's job runs has, copied with each")
@@ -88,7 +107,8 @@ class Program(Model):
 
     def by_path(self) -> bool:
         """Whether it states nothing an operation's program states: one a stage's job runs, by its path."""
-        return self.module is None and self.command is None and self.environment is None and not self.sets
+        return self.module is None and self.command is None and self.environment is None and not self.sets \
+            and self.version is not None
 
 
 class ProgramList(RootModel[dict[ProgramName, Program]]):
@@ -106,14 +126,16 @@ class ProgramList(RootModel[dict[ProgramName, Program]]):
         for name, program in self.root.items():
             if is_path(name):
                 if not program.by_path():
-                    problems.append(((name,), "a program a stage's job runs is keyed by its path and states no "
-                                              "`module`, `command`, `environment` or `sets`: it runs in its stage's"))
-                for i, path in enumerate([name, *program.modules]):
-                    if held is not None and not held(path):
-                        problems.append(((name, *(("modules", i - 1) if i else ())), f"{path!r} is no file of "
-                                         f"femkit/engines/ nor {OUTSIDE}"))
-            elif program.modules or program.beside or program.every_run:
-                problems.append(((name,), "`modules`, `beside` and `every_run` are a program a stage's job runs, "
+                    problems.append(((name,), "a file a run holds is keyed by its path, states its `version`, and "
+                                              "states no `module`, `command`, `environment` or `sets`: it runs in "
+                                              "its stage's"))
+                if held is not None and not held(name):
+                    problems.append(((name,), f"{name!r} is no file of femkit/engines/ nor {OUTSIDE}"))
+                problems += [((name, "modules", i), f"{path!r} is no entry of its own: each module is one, keyed "
+                              "by its path, with its version") for i, path in enumerate(program.modules)
+                             if path not in self.root]
+            elif program.modules or program.beside or program.every_run or program.version is not None:
+                problems.append(((name,), "`modules`, `beside`, `every_run` and `version` are a file a run holds, "
                                           "keyed by its path"))
             if environments is not None and program.environment is not None \
                     and program.environment not in environments:

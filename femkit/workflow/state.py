@@ -57,8 +57,7 @@ class StageFacts:
     prep may name, where they are told; its folder and whether it is there; each stage it
     takes from that has no finished newest run; where its folder is there, the folder's facts,
     which the machine it is past observes; whether it is to be prepared; and, as `study prep`
-    observes them, whether its request states other resources than its job's and whether it waits
-    on a stage that prep places in no job."""
+    observes it, whether its request states other resources than its job's."""
 
     project: str
     study: str

@@ -222,7 +222,7 @@ Moving or merging a document is a review, not a file move:
   a project, a whole example and a mistake for each: the project file, a
   material, a component, the physics, a mesh recipe, observables, a study.
 - [`manual/4-check-it.md`](manual/4-check-it.md) — reading `project check`:
-  states, errors, warnings and notes, `right:` and the choices; the project
+  states and their words, errors, warnings and notes, `right:` and the choices; the project
   as a graph; a file edited on the page, what the change does shown before
   it is saved.
 - [`manual/5-studies-and-cases.md`](manual/5-studies-and-cases.md) — studies,
@@ -243,7 +243,9 @@ Moving or merging a document is a review, not a file move:
 ### Contracts
 
 - [`contracts/framework.md`](contracts/framework.md) — packages and layers,
-  which contract governs each concern, state machines, requests and outcomes.
+  which contract governs each concern, state machines, requests and outcomes,
+  and the map of every fingerprint, from where it is made to where it is
+  checked (§ 5.1).
 - [`contracts/core.md`](contracts/core.md) — the building blocks every package
   uses: schema, directories, persistence, locks, event logs, processes, errors.
 - [`contracts/api.md`](contracts/api.md) — how an operation is declared, and
@@ -291,6 +293,14 @@ Moving or merging a document is a review, not a file move:
   geometries, a sweep that keeps the mesh a loop in its solve; one prep step from a project to what its jobs run, writing
   every stage at once, each job ending with its next step; `study flow`,
   `case list`, `case show`, a change's impact and `project save`.
+- [`contracts/translation.md`](contracts/translation.md) — how `study match`
+  and `study prep` turn the person's engine-neutral files into one engine's
+  instructions: the keys, each engine's map, the engine's grammar and each
+  line's outcome — `exact`, `approximated`, `left_out`, `unsupported`; the
+  folders, file names and naming rules it follows; each map checked when it
+  loads and held complete by the tests; what the person's scripts read,
+  `defs`, and the names offered while editing; how a new engine,
+  formulation or key is added. Not built yet.
 - [`contracts/jobs.md`](contracts/jobs.md) — machine records and the probe;
   calculation folders, run scripts, runs, the jobs launched from a machine
   and the monitor — batches and sequences, several jobs as one submission,
@@ -355,7 +365,7 @@ Moving or merging a document is a review, not a file move:
   — one model, translated per engine through declared abilities, with every
   limitation shown, decided or customized; amended by 0033: only what an
   engine cannot take holds a solve back, with T, and decisions are
-  withdrawn.
+  withdrawn; by 0034: an engine's abilities are its map.
 - [`decisions/0009-web-front-end.md`](decisions/0009-web-front-end.md)
   — the web front end is a React application with React Flow, built and
   shipped in the package.
@@ -368,7 +378,9 @@ Moving or merging a document is a review, not a file move:
   — Gmsh makes every mesh, in an environment of its own; amended by 0016
   and 0017, and by 0027: each engine's plan realises the mesh its own way.
 - [`decisions/0013-geometry-scripts.md`](decisions/0013-geometry-scripts.md)
-  — geometry is the person's Gmsh script, wrapped by a contract.
+  — geometry is the person's Gmsh script, wrapped by a contract; amended by
+  0034: femkit reads it without running it, to find what it reads of
+  `defs`.
 - [`decisions/0014-materials.md`](decisions/0014-materials.md)
   — materials in femkit's own format, named once and per engine,
   global and local libraries.
@@ -382,11 +394,12 @@ Moving or merging a document is a review, not a file move:
   — every step runs from a run folder by one machinery, the earlier tool's:
   judged by its check, made once per content, a case's geometry and mesh a sequence,
   every run watched by a monitor; amended by 0026: a run starts clean; by
-  0033: `project check` observes no group's place.
+  0033: `project check` observes no group's place; by 0036: no install
+  fingerprint in what a step is made from.
 - [`decisions/0017-netgen-curves-ngsolve-geometry.md`](decisions/0017-netgen-curves-ngsolve-geometry.md)
   — curved geometry in NGSolve: Netgen meshes it, in a step of its own in
   `ngsolve`; amended by 0027: Netgen meshes for NGSolve at every order, as
-  its plan says, in a stage of its own or inside its solve.
+  its plan says; by 0035: in a block of its own, never inside the solve.
 - [`decisions/0018-one-graph-from-description-to-execution.md`](decisions/0018-one-graph-from-description-to-execution.md)
   — one graph from description to execution: a workflow layer of declared
   stages between the project and its jobs; a plain text editor on the page;
@@ -408,7 +421,10 @@ Moving or merging a document is a review, not a file move:
   definitions in place of parameters: each a typed number with its unit, or
   computed by a function in `definitions.py` reading `defs.<name>`, femkit
   converting units; no value written as text; amended by 0027: a field
-  varying in space may be a formula.
+  varying in space may be a formula; by 0034: `project.definitions` the one
+  module every script of the person's imports; by 0036: the kept values
+  rest on the definitions alone, `model_prep`'s install fingerprint their
+  provenance, never compared.
 - [`decisions/0022-one-prep-step.md`](decisions/0022-one-prep-step.md) —
   one prep step, `study prep`, from a written study to what its jobs run, as
   the earlier tool's `jobset prep`; one entry for the command line and the
@@ -436,12 +452,15 @@ Moving or merging a document is a review, not a file move:
   meshes its own and the geometry shared; no stage before an engine is
   chosen; and the observe stages ride no solve job; by 0032: a spectrum an
   observable over its case's loop, a case's observe stages riding its job;
-  by 0033: no place handed with a group.
+  by 0033: no place handed with a group; by 0034: an observable's
+  definitions and groups read from its code, not listed under `takes`; by
+  0036: an observe stage made from no install fingerprint and no project's
+  packages.
 - [`decisions/0027-the-translation.md`](decisions/0027-the-translation.md)
   — the translation: the person's files and the flowchart the calculation's
   structure, engine-neutral, and its stages, folders and jobs made only when
   it is consolidated for a chosen engine, by the plan that engine declares —
-  which building blocks realise each conceptual step, merged or split, and
+  which building blocks realise each conceptual step, split or not, and
   how each option maps onto its settings; the mesh recipe an engine-neutral
   description each engine's plan realises its own way, the hand-over stage
   withdrawn into it, the block that makes the engine's mesh writing the
@@ -465,7 +484,11 @@ Moving or merging a document is a review, not a file move:
   tolerances set from measurement, and benchmark projects under the
   projects root — amended by 0028: they are the demos; brought to what was measured on Gmsh 4.15.2, Elmer 26.2
   and NGSolve 6.2.2606, 2026-11-28; amended by 0033: no solve held back
-  on an approximated or unproven line, no measuring of a mesh, no places.
+  on an approximated or unproven line, no measuring of a mesh, no places;
+  by 0034: each engine's map decides what its input holds, the input
+  writer its grammar; by 0035: no step merged into another block, and for
+  an engine whose input is a program, the case's tables read by femkit's
+  main loop.
 - [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
   — environments under conda's management, named `femkit` and
   `femkit-<name>`, their prefix the one conda names so; the recipe decides
@@ -516,7 +539,8 @@ Moving or merging a document is a review, not a file move:
   geometry, written again by each prep, the study's geometries made once by
   a job of their own; a job asking what its stages ask together; several
   jobs sent as one submission, their only relation; Runs drawing one job,
-  chosen in its header; amends 0027, 0022 and 0025.
+  chosen in its header; amends 0027, 0022 and 0025; amended by 0035: an
+  engine's own loop run by femkit's main loop.
 - [`decisions/0033-a-finding-is-a-fact.md`](decisions/0033-a-finding-is-a-fact.md)
   — femkit sets up the room: it shows the person's parts and how they
   connect, lets them edit and run them; a finding is a fact about the
@@ -525,7 +549,41 @@ Moving or merging a document is a review, not a file move:
   physics, the material data or the design: the places, the "not checked
   yet" state, the loss sign, the axis classes and a solve held back on an
   approximated or unproven line withdrawn; amends 0008, 0016, 0019, 0025
-  and 0027.
+  and 0027; amended by 0034: a key with no row femkit's defect, never a
+  finding.
+- [`decisions/0034-the-translation-is-a-map.md`](decisions/0034-the-translation-is-a-map.md)
+  — the translation is a map: the keys the person writes, each engine's
+  complete map of them by level of group, checked when it loads, a grammar
+  that decides nothing, four outcomes, a row written before a run checks
+  it, and one namespace, `defs`, for the person's scripts, each stage handed
+  only the values its scripts read; amends 0008, 0013, 0021, 0025, 0027 and
+  0033; amended by 0035: for an engine whose input is a program, the
+  grammar spells the case's tables, and a row's section names how the
+  library applies its line.
+- [`decisions/0035-an-engine-script-is-a-library-and-tables.md`](decisions/0035-an-engine-script-is-a-library-and-tables.md)
+  — an engine whose input is a program, NGSolve: femkit's main loop,
+  running the case's steps in order, each by one call, and coupling their
+  fields; one module for each physics, never generated, given its step's
+  tables; femkit's library, one API, each function taking a table; the
+  case reaching it as tables, a file of the form with each value's origin
+  above it and each row's section naming how the library applies its
+  line; a physics of the
+  person's answering the same call; a block its own node, in its tool's
+  environment, and no step merged into another; NGSolve meshing the shared
+  geometry with Netgen; each engine's code carrying a version that only
+  goes up; amends 0017, 0027, 0032 and 0034; amended by 0036: a serial
+  number for each program, not a stamp for an engine's package.
+- [`decisions/0036-a-card-is-made-from-what-it-depends-on.md`](decisions/0036-a-card-is-made-from-what-it-depends-on.md)
+  — a card is made from what it depends on, and nothing else: its inputs,
+  the stages it takes from, the person's files, the engine and where it
+  runs, each part's fingerprint kept apart by its name; never femkit's
+  code, how its environment is installed, a whole plan or a part of a
+  declaration it does not read; a serial number for each file of femkit's
+  code, recorded with each copy in the folder's and each run's
+  `prepared.json`, printed as the case's line, a newer serial marked; a
+  femkit update changes no prepared folder, the person preparing again;
+  one way to compute a fingerprint; amends 0016, 0021, 0025, 0027 and
+  0035.
 
 ### Plan
 

@@ -2,8 +2,8 @@
 # group, so it works with any component; the study's axis varies its `size`, as
 # `mesh:uniform:size`.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""

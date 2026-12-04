@@ -19,11 +19,12 @@ from femkit.config import settings
 from femkit.config.operations import ConfigInit
 from femkit.config.probe import place
 from femkit.config.requests import CONFIG_INIT
-from femkit.core import dirs, text, view
+from femkit.core import dirs, persist, text, view
 from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, closed, render
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.envs import control
 from femkit.envs.manager import form, resolve
@@ -82,7 +83,7 @@ def _control_row(ctx: Context) -> DoctorRow:
               else (f"femkit runs this checkout, linked at {text.path(facts.link)}" if facts.linked else
                     "femkit runs this checkout, and no link of it is recorded" if facts.link is None else
                     f"femkit runs this checkout, and {text.path(facts.link)} does not link it")
-              if facts.launcher == facts.ours
+              if facts.written
               else "an older form of the femkit command" if control.names_this_checkout(facts.launcher)
               else "femkit runs another checkout")
     return DoctorRow(subject=m.label, state=state.value, detail=detail,
@@ -248,8 +249,8 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
     given = req.model_dump(exclude_defaults=True)
     instead = ([view.command(ENV_BOOTSTRAP, **{**given, "command": f}) for f in forms] if "command" in given else
                list(settings.setting_to(settings.COMMAND, forms)))
-    raise UsageError(f"{settings.COMMAND} `{command}` does not work with {m.kind_name}; it takes "
-                     f"{' or '.join(f'`{f}`' for f in forms)}", tuple(instead),
+    raise UsageError(f"{settings.COMMAND} {quoted(command)} does not work with {m.kind_name}; it takes "
+                     f"{' or '.join(f'{quoted(f)}' for f in forms)}", tuple(instead),
                      code="activation-unusable", subject=settings.COMMAND)
 
 
@@ -344,7 +345,7 @@ class EnvBootstrap:
         return {"present": sorted(settings.load(ctx, fresh=True).present()),
                 "environments": {name: env_state.observe(ctx, name)[1].value
                                  for name in bootstrapped(ctx, req.with_dev_tools)},
-                "record": record.sha256(record.path(LOCAL))}
+                "record": persist.sha256(record.path(LOCAL))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> BootstrapOutcome:
         config_plan = Plan.model_validate(plan.holds["config_plan"])

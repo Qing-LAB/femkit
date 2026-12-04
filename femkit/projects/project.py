@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from femkit.core import text
 from femkit.core.errors import UsageError
+from femkit.core.words import quoted
 from femkit.projects import names
 
 PROJECT_FILE = "project.toml"   # what makes a folder a project (projects.md § 2)
@@ -39,7 +40,7 @@ class Project:
         project holds is relative, and the project moves whole (projects.md § 1)."""
         rel = PurePosixPath(relative)
         if rel.is_absolute() or ".." in rel.parts or not rel.parts or relative != str(rel):
-            raise UsageError(f"{relative!r} is no path inside a project: relative, with no `..`",
+            raise UsageError(f"{quoted(relative)} is no path inside a project: relative, with no `..`",
                              code="outside-project", subject=relative)
         return self.folder.joinpath(*rel.parts)
 
@@ -77,7 +78,7 @@ class Library:
         the root, inside the library's folder — never absolute, never stepping out with `..`."""
         rel = PurePosixPath(relative)
         if rel.is_absolute() or ".." in rel.parts or rel.parts[:1] != (self.folder,) or relative != str(rel):
-            raise UsageError(f"{relative!r} is no path inside the library {text.path(self.place)}",
+            raise UsageError(f"{quoted(relative)} is no path inside the library {text.path(self.place)}",
                              code="outside-library", subject=relative)
         return self.root.joinpath(*rel.parts)
 

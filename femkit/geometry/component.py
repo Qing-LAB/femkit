@@ -31,6 +31,7 @@ from pydantic import Field
 
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, Model, as_quantity, as_reference
+from femkit.core.words import quoted
 from femkit.definitions.meshers import FRAMES, Order
 from femkit.geometry.recipe import CURVED_SECTION
 from femkit.materials import assign as assignments
@@ -124,7 +125,7 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
     if frame.unit not in lengths:
         yield checking.issue(part, "frame", "unit", code="not-a-length-unit",
                              choices=sorted(lengths, key=lambda u: (checking.units.unit(u).value, u)),
-                             message=f"the frame's unit `{frame.unit}` is not a length, such as `nm` or `m`")
+                             message=f"the frame's unit {quoted(frame.unit)} is not a length, such as `nm` or `m`")
     if frame.symmetry is not None and frame.dimension != 2:
         yield checking.issue(part, "frame", "symmetry", code="symmetry-not-2d",
                              message=f"only a 2-D frame has an axis of revolution; this frame is "
@@ -133,7 +134,7 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
         if not 0 <= dimension <= frame.dimension:
             yield checking.issue(part, "groups", group, code="impossible-dimension",
                                  choices=list(range(frame.dimension + 1)),
-                                 message=f"the group `{group}` has dimension {dimension}, which a "
+                                 message=f"the group {quoted(group)} has dimension {dimension}, which a "
                                          f"{frame.dimension}-D geometry does not have")
     yield from _definitions(checking, part, component.inputs)
     held = checking.opened.held_by(part.address)
@@ -155,16 +156,16 @@ def _definitions(checking: Checking, part: Part, inputs: Inputs) -> Iterator[Iss
     for name, kind in inputs.definitions.items():
         if name not in defined:
             yield checking.issue(part, "inputs", "definitions", name, code="no-such-definition", choices=defined,
-                                 message=f"the script reads the definition `{name}`, which the project does not "
+                                 message=f"the script reads the definition {quoted(name)}, which the project does not "
                                          "define")
         elif name in checking.complex:
             yield checking.issue(part, "inputs", "definitions", name, code="wrong-dimension",
-                                 message=f"the script reads `{name}`, a complex definition: a script reads a real "
+                                 message=f"the script reads {quoted(name)}, a complex definition: a script reads a real "
                                          "number")
         elif name in checking.dimensions and checking.dimensions[name] != INPUTS[kind]:
             right = next((k for k, dimension in INPUTS.items() if dimension == checking.dimensions[name]), None)
             yield checking.issue(part, "inputs", "definitions", name, code="wrong-dimension", right=right,
-                                 message=f"the script reads `{name}` as a {kind}, which the project's {name} is not")
+                                 message=f"the script reads {quoted(name)} as a {kind}, which the project's {name} is not")
 
 
 REGISTERS = Registration(schemas={KEY: Component}, checks={KEY: check})

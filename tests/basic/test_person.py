@@ -90,14 +90,15 @@ def test_a_number_returned_is_kept_as_its_declared_type(kind, returned, kept):
 @pytest.mark.parametrize("kind, returned, said", [
     ("int", 2.5, "no whole number"), ("float", float("nan"), "no finite number"),
     ("complex", complex("inf"), "no finite number"), ("float", True, "which is no float"),
-    ("float", "1.0", "which is no float"), ("float", [1.0], "which is no float"), ("complex", 1.0, "no complex"),
+    ("float", "1.0", "returned `'1.0'`, of type str, which is no float"), ("float", [1.0], "which is no float"),
+    ("complex", 1.0, "no complex"),
 ], ids=["an int not whole", "not finite", "a complex not finite", "a truth value", "a text", "a list",
         "a real for a complex"])
 def test_what_is_no_finite_number_of_its_type_is_refused_at_its_line(kind, returned, said):
     """Fails if a returned value that is no finite number of its declared type is kept, or refused
-    without its line and why (models.md § 3: "One check holds what a function returns to its
-    declaration — its type …, every value finite"; "a result not a finite number of its declared
-    type … each at the file and the line")."""
+    without its line and why, the value set apart as Python writes it (models.md § 3: "One check
+    holds what a function returns to its declaration — its type …, every value finite"; "a result
+    not a finite number of its declared type … each at the file and the line"; api.md § 4.4)."""
     with pytest.raises(values.Failed) as caught:
         values.checked(kind, returned, 7)
     assert caught.value.line == 7 and said in caught.value.reason

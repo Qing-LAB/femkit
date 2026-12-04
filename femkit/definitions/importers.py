@@ -29,6 +29,7 @@ from pydantic import Discriminator, Field, Tag, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, as_quantity, refuse
 from femkit.core.units import UnitError, Units
+from femkit.core.words import quoted
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
 
@@ -162,7 +163,7 @@ class Importer(Model):
             at = ("records", kind, next(tag for tag, form in MAPS.items() if isinstance(record, form)))
             if isinstance(record, TableRecord):
                 if (len(record.columns) == 1) != (record.convention == REAL):
-                    problems.append(((*at, "columns"), f"`{record.convention}` data has "
+                    problems.append(((*at, "columns"), f"{quoted(record.convention)} data has "
                                                        f"{'one column' if record.convention == REAL else 'two columns'} "
                                                        "after the variable"))
             elif dispersion is not None:
@@ -193,12 +194,12 @@ def _model(at: tuple, record: ModelRecord, units: Units | None, dispersion: Disp
     if model is None:
         return [((*at, "model"), f"{record.model!r} is no model of femkit's list: {', '.join(dispersion.models)}")]
     if record.sum not in model.sums:
-        return [((*at, "sum"), f"`{record.model}` sums no list `{record.sum}`: {', '.join(model.sums) or 'none'}")]
+        return [((*at, "sum"), f"{quoted(record.model)} sums no list {quoted(record.sum)}: {', '.join(model.sums) or 'none'}")]
     problems: list[tuple[tuple, str]] = []
     for key, declared, given in (("parameters", model.parameters, record.parameters),
                                  ("term", model.sums[record.sum].parameters, record.term)):
         if set(given) != set(declared):
-            problems.append(((*at, key), f"`{record.model}` takes {', '.join(declared) or 'none'} here, each once"))
+            problems.append(((*at, key), f"{quoted(record.model)} takes {', '.join(declared) or 'none'} here, each once"))
             continue
         for name, unit in given.items():
             if units is None:

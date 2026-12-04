@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tomllib
 from pathlib import Path
 
@@ -28,6 +29,8 @@ from femkit.core import persist, text, view
 from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
+from femkit.definitions import catalogue
+from femkit.definitions.stages import file_of
 from femkit.engines.stages import documents
 from femkit.jobs import folders, record, runs
 from femkit.jobs.request import JobRequest, Resources, context
@@ -121,6 +124,21 @@ def stage_file() -> str:
 def made_of(folder: Path) -> dict:
     """What a stage's folder keeps it is made from, `stage.json`."""
     return json.loads((folder / stage_file()).read_text())
+
+
+def prepared_of(folder: Path) -> dict:
+    """What a folder's prepare, or a run's copy of it, records: `prepared.json` (jobs.md § 3)."""
+    return json.loads((folder / files().name("prepared")).read_text())
+
+
+def serial_raised(programs: Path, path: str) -> int:
+    """The serial ``path``'s entry in the definitions' `programs.toml` carries, raised by one there,
+    as a newer femkit carries it; the serial it carried."""
+    serial = catalogue.programs(kit.ctx())[path].version.serial
+    held = programs.read_text()
+    at = held.index(f'["{path}"]')
+    programs.write_text(held[:at] + held[at:].replace(f"serial = {serial},", f"serial = {serial + 1},", 1))
+    return serial
 
 
 def tasks() -> dict[str, str]:
@@ -357,15 +375,88 @@ def test_a_stage_whose_folder_is_there_reads_its_folders_state_whatever_case_fir
 
 # ------------------------------------------------------------------ identity (workflow.md § 4)
 
-def test_a_stages_identity_is_its_machines_another_target_or_fingerprint_another_stage(laplace, here):
-    """Fails if the same study formed with another target's record, or with this machine's
-    record listing another install fingerprint of the stage's environment, keeps any stage's ID
-    (workflow.md § 4: "a rebuilt environment makes a stage anew, a second machine its own")."""
-    first = {n.address for n in flow().graph.nodes}
+def ids() -> set[str]:
+    """Every stage's address `study flow` forms for the Laplace demo in Elmer."""
+    return {n.address for n in flow().graph.nodes}
+
+
+def test_a_stages_identity_is_its_machines_and_another_target_another_stage(laplace, here):
+    """Fails if the same study formed with another target's record keeps any stage's ID (workflow.md
+    § 4: "A calculation is prepared for one machine and one environment, and a second is a second
+    calculation")."""
+    first = ids()
     write_record("other", identity="elsewhere", **SOLVED)
     assert first.isdisjoint(n.address for n in flow(target="other").graph.nodes)
+
+
+def test_how_an_environment_is_installed_makes_no_stage_anew(laplace, here):
+    """Fails if this machine's record listing another install fingerprint of an environment, one
+    unknown, or not listing the environment at all, changes any stage's ID or refuses to form one
+    (workflow.md § 4: "A stage is never made from … how its environment is installed (its install
+    fingerprint …)"; ADR 0036 decision 2)."""
+    first = ids()
     write_record("local", **{**SOLVED, "gmsh": "e" * 64})
-    assert first.isdisjoint(n.address for n in flow(target="local").graph.nodes)
+    assert ids() == first
+    write_record("local", **{**SOLVED, "gmsh": None})
+    assert ids() == first
+    write_record("local", postprocess=FINGERPRINT, absent=("gmsh",))
+    assert ids() == first
+
+
+def test_no_projects_package_makes_a_stage_anew(laplace, here):
+    """Fails if a package a project lists for an environment — the one a stage runs in, or another
+    — or one another project lists, changes any stage's ID (workflow.md § 4: "A stage is never made
+    from … the packages a project adds to it"; ADR 0036 decision 2)."""
+    def append(folder: Path, text_: str) -> None:
+        with open(folder / "project.toml", "a", encoding="utf-8") as f:
+            f.write(text_)
+
+    first = ids()
+    other = kit.copy_template(laplace.parent, "layered_capacitor", "slab")
+    append(other, '\n[gmsh]\npackages = ["shapely"]\n\n[postprocess]\npackages = ["pint"]\n')
+    assert ids() == first
+    append(laplace, '\n[gmsh]\npackages = ["shapely"]\n\n[postprocess]\npackages = ["pint"]\n')
+    assert ids() == first
+
+
+def test_an_edit_to_another_route_of_the_plan_makes_no_stage_anew(laplace, here, definitions):
+    """Fails if an edit to the route of Elmer's plan the study does not take — the mesh a
+    component's script writes — changes any stage's ID (workflow.md § 4: "A plan is never among
+    them"; ADR 0036 decision 2)."""
+    first = ids()
+    kit.rewrite(definitions / "environments" / "elmer.toml",
+                'size = { status = "unsupported", setting = "the script\'s own mesh: no size is applied" }',
+                'size = { status = "unsupported", setting = "the script\'s own mesh, its size its own" }')
+    assert ids() == first
+
+
+def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environment_does_not(laplace, here,
+                                                                                            definitions):
+    """Fails if a package added to the engine's environment's `[packages]` makes any stage anew; or
+    if a changed row of its `[inputs]` — the length unit every value is handed in — leaves the solve
+    as it was, or is said otherwise than as what its engine's writer is handed (workflow.md § 4: the
+    engine's extras, "everything its parser's write is handed that can change"; "The units the
+    engine takes reach the solve in each value it is handed"; § 2.1: the engine's `stage_parts`, an
+    empty list; ADR 0036 decision 2)."""
+    from femkit.workflow import identity
+    elmer = definitions / "environments" / "elmer.toml"
+    first = ids()
+    kit.rewrite(elmer, "[packages]\nconda = [", '[packages]\nconda = ["tqdm", ')
+    assert ids() == first
+
+    def solves() -> dict[str, identity.Made]:
+        folder = laplace / "runs" / "potential_distribution" / "solve"
+        return {f.name: identity.read(kit.ctx(), f).value.made_from for f in folder.iterdir()}
+
+    prepped()
+    before = solves()
+    kit.rewrite(elmer, 'units = { length = "m",', 'units = { length = "mm",')
+    prepped()
+    after = {k: v for k, v in solves().items() if k not in before}
+    paired = [(o, n) for o in before.values() for n in after.values() if o.extras.case == n.extras.case]
+    assert len(paired) == len(before) == 3
+    files = catalogue.stages(kit.ctx()).kinds["solve"].documents
+    assert {tuple(identity.differs(o, n, files)) for o, n in paired} == {("the values femkit hands the engine",)}
 
 
 def test_the_target_is_chosen_as_job_prepare_chooses_it(laplace, here):
@@ -401,41 +492,6 @@ def test_a_record_of_this_machine_by_another_name_is_this_machines_and_names_the
     assert {n.address for n in result.graph.nodes} == {n.address for n in flow(target="cluster-a").graph.nodes}
     assert {n.state for n in result.graph.nodes if n.kind in MESHING_KINDS} == {"in_launch"}
     assert {n.state for n in result.graph.nodes if n.kind not in MESHING_KINDS} == {"waiting"}
-
-
-#: What the environment's table gives an absent one, as next steps (envs.md § 3.3): its install, and its
-#: install discarding the saved lock.
-INSTALLS = [("env.install", ["gmsh"]), ("env.install", ["gmsh"])]
-
-
-@pytest.mark.parametrize("listed, steps", [
-    ({}, [*INSTALLS, ("job.probe", None)]),
-    ({"absent": ("gmsh",)}, [*INSTALLS, ("job.probe", None)]),
-    ({"gmsh": None}, [("job.probe", None)]),
-], ids=["not listed", "listed not installed", "listed, its fingerprint unknown"])
-def test_an_identity_is_refused_without_the_fingerprint_of_its_environment(laplace, here, listed, steps):
-    """Fails if a record that does not list the stage's environment, lists it not installed, or
-    lists its fingerprint unknown, forms an ID instead of refusing `no-fingerprint`, naming the
-    environment, its next steps first, where the record lists it not installed, what its table
-    gives an absent one — its install, never written by hand — then the probe that writes the
-    record (workflow.md §§ 4, 7; envs.md § 3.3)."""
-    write_record("local", **listed)
-    with kit.refused(Unstated, "no-fingerprint", "gmsh") as caught:
-        flow()
-    assert [(a.call.operation, a.call.request.get("names")) for a in caught.value.next] == steps
-    assert all(a.note is None for a in caught.value.next)
-
-
-def test_no_fingerprint_for_another_machines_target_says_its_steps_for_that_machine(laplace, here):
-    """Fails if, for another machine's target whose record lists the stage's environment not
-    installed, `no-fingerprint`'s next steps — `env install` of it, then the probe — do not carry
-    the machine they run on (workflow.md § 7: "next, on that machine"; "every step … carries the
-    machine it runs on (`Action.on`)"; web.md § 7.2)."""
-    write_record("other", identity="elsewhere")
-    with kit.refused(Unstated, "no-fingerprint", "gmsh") as caught:
-        flow(target="other")
-    assert [(a.call.operation, a.on) for a in caught.value.next] == \
-        [("env.install", "other"), ("env.install", "other"), ("job.probe", "other")]
 
 
 # ------------------------------------------------------------------ the engine and its plan (workflow.md §§ 2.2, 2.3, 7)
@@ -602,7 +658,7 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     check among its programs, one process, one rank with the job's cores as threads and no GPU,
     the queue, wall and memory of the study's meshing job — beside `stage.json`, what it is made from — the
     target's machine by its record's identity of the host, never the record's name, and nothing of an
-    engine — whose `made_from`'s SHA-256 is its ID; or the script is not handed each
+    engine — whose `made_from`'s SHA-256, with its shape number, is its ID; or the script is not handed each
     length in the frame's unit; or a mesh stage does not share the geometry it reads from the
     folder that made it (workflow.md §§ 2.1, 4, 5; geometry.md § 2; jobs.md §§ 1.1, 2)."""
     sweep_side(laplace)
@@ -614,9 +670,10 @@ def test_study_prep_writes_each_stage_through_the_one_writer_from_its_templates(
     assert len(geometries) == 3
     g = geometries[0]
     made = made_of(g)["made_from"]
-    assert persist.canonical_sha256(made) == g.name
-    assert made["target"] == record.host_identity() and made["fingerprint"] == FINGERPRINT
-    assert made["engine"] is None and "check_geometry.py" in made["programs"]
+    assert persist.canonical_sha256({"schema": made_of(g)["schema"], "made_from": made}) == g.name
+    assert made["target"] == record.host_identity() and made["environment"] == "gmsh"
+    assert made["engine"] is None and not {"fingerprint", "programs", "packages", "plan"} & set(made)
+    assert prepared_of(g)["copied"]["check_geometry.py"]["role"] == "check" and "versions" not in made_of(g)
     req = tomllib.loads((g / "job.toml").read_text())
     assert req["environment"] == "gmsh" and req["one_process"] is True
     assert req["command"] == ["{python}", "geometry.py", "inputs.json", "geometry.xao"]
@@ -665,23 +722,34 @@ def test_the_gmsh_environments_check_hands_the_stage_programs_what_the_plans_sta
         shares = {f"{{share:{s['file']}}}": str(work / check.GEOMETRY / s["file"]) for s in req.get("shares", [])}
         assert called[stage] == [[shares.get(a, a) for a in req["command"]], req["check"]], stage
         assert {p.name for p in files[stage]} | set(handed[stage]) == \
-            set(made_of(folder)["made_from"]["programs"]) | set(req["inputs"]), stage
+            set(prepared_of(folder)["copied"]) - {kit.files().name("monitor")} | set(req["inputs"]), stage
     for name, (_, document) in handed[check.GEOMETRY].items():   # the template's, as prep writes them
         assert document == json.loads((g / name).read_text()), name
 
 
-def test_a_stages_identity_hashes_its_programs_and_the_modules_they_run_with_never_the_monitor(laplace, here):
-    """Fails if what a stage is made from hashes the monitor beside its run — which watches it and
-    makes nothing, so a monitor changed would make every stage anew — or leaves out a program its
-    kind runs or a module those programs run with (workflow.md § 4: "the SHA-256 of each program its
-    folder runs — the stage's program and check and the modules they run with, never the monitor
-    that watches it")."""
+def test_a_stages_prepare_records_the_version_of_each_file_of_femkits_code_it_copies(laplace, here):
+    """Fails if a stage's `prepared.json` does not record each file of femkit's code its prepare
+    copied into the folder — its program, its check, the modules they run with and the monitor —
+    by its name there, with its path, the serial and date its entry in `programs.toml` carries, and
+    a program's role in the request; or `stage.json` holds any of it (jobs.md § 3, step 7: "`copied`:
+    each file of femkit's code it copied in"; workflow.md § 4: "Each file of femkit's code it runs
+    is recorded with its copy"; ADR 0036 decision 4)."""
+    registry = catalogue.programs(kit.ctx())
     prepped()
-    made = {made_of(f)["made_from"]["kind"]: sorted(made_of(f)["made_from"]["programs"]) for kind in ("geometry", "mesh")
-            for f in (laplace / "runs" / "potential_distribution" / kind).iterdir()}
-    modules = ["documents.py", "process.py"]
-    assert made == {"geometry": sorted(["check_geometry.py", *modules]),
-                    "mesh": sorted(["check_mesh.py", "mesh.py", *modules])}, made
+    runs_ = laplace / "runs" / "potential_distribution"
+    held = {made_of(f)["made_from"]["kind"]: prepared_of(f)["copied"] for kind in ("geometry", "mesh")
+            for f in (runs_ / kind).iterdir()}
+
+    def carried(role: dict[str, str | None]) -> dict:
+        return {file_of(p): {"path": p, "serial": registry[p].version.serial,
+                             "date": registry[p].version.date.isoformat(), "role": r} for p, r in role.items()}
+
+    every = {p: None for p, e in registry.items() if e.beside or e.every_run}
+    assert len(every) == 3 and files().name("monitor") in {file_of(p) for p in every}
+    assert held == {"geometry": carried({"stages/check_geometry.py": "check", **every}),
+                    "mesh": carried({"stages/mesh.py": "command", "stages/check_mesh.py": "check", **every})}
+    assert not any(set(made_of(f)) - {"schema", "made_from", "prepared"} for kind in ("geometry", "mesh")
+                   for f in (runs_ / kind).iterdir())
 
 
 def test_stage_json_carries_its_shape_and_names_each_field_for_what_it_is(laplace, here):
@@ -698,7 +766,8 @@ def test_stage_json_carries_its_shape_and_names_each_field_for_what_it_is(laplac
     (g, *_), (m, *_) = (sorted((runs_ / k).iterdir()) for k in ("geometry", "mesh"))
     for folder in (g, m):
         held = made_of(folder)
-        assert held["schema"] == identity.SHAPE and set(held) <= {"schema", "made_from", "prepared"}
+        assert held["schema"] == identity.SHAPE and {"schema", "made_from"} <= set(held) <= {
+            "schema", "made_from", "prepared"}
         assert not set(held["made_from"]) & kinds and "mesh" not in held["made_from"]
         assert identity.read(kit.ctx(), folder).value.model_dump(mode="json", by_alias=True) == held
     geometry = made_of(g)["made_from"]
@@ -987,7 +1056,8 @@ def test_study_prep_states_a_stages_resources_again_when_the_studys_statement_of
     assert ": " + ", ".join(row.describe) in step.describe and "threads 1 → 2" in step.describe
     request = tomllib.loads((folder / files().name("request")).read_text())
     assert request["resources"] == {"ranks": 1, "threads": 2, "gpus": 0, "wall": "00:20:00", "memory": "1G"}
-    assert made_of(folder) == made and folder.name == persist.canonical_sha256(made["made_from"])
+    assert made_of(folder) == made and folder.name == persist.canonical_sha256(
+        {"schema": made["schema"], "made_from": made["made_from"]})
     batch = laplace / "runs" / "potential_distribution" / "launch" / "geometries-potential_distribution-002"
     assert folders.at(folder, folders.prepared(ctx(), folder).value.launch) == batch
     assert run_state(folder) == "in_launch"
@@ -1086,7 +1156,8 @@ def finish(folder: Path, sequence: Path) -> Path:
     run = folder / files().run_name(1)
     run.mkdir()
     req = runs.request_of(ctx(), folder)
-    (run / files().name("request")).write_bytes((folder / files().name("request")).read_bytes())
+    for copied in (files().name("request"), files().name("prepared")):
+        (run / copied).write_bytes((folder / copied).read_bytes())
     for output in req.outputs:
         (run / output).parent.mkdir(parents=True, exist_ok=True)
         (run / output).write_text(output)
@@ -1618,7 +1689,7 @@ def test_the_file_a_stage_keeps_what_it_is_made_from_in_is_the_workflows_declara
     catalogue — which knows nothing of stages — rather than by the workflow's own declaration,
     `stages.toml`, which every reader of a stage reads it by (jobs.md § 1: "This contract runs any
     calculation folder and knows nothing of geometry, meshes or projects"; workflow.md § 4)."""
-    kit.rewrite(definitions / "stages.toml", 'made_from = "stage.json"', 'made_from = "made.json"')
+    kit.rewrite(definitions / "stages.toml", 'stage_record = "stage.json"', 'stage_record = "made.json"')
     prepped()
     for n in flow().graph.nodes:
         assert (folder_of(n) / "made.json").is_file() and not (folder_of(n) / "stage.json").exists()
@@ -1637,10 +1708,6 @@ def unchosen(laplace):
     write_record("other", identity="elsewhere", **SOLVED)
 
 
-def no_fingerprint(laplace):
-    write_record("local")
-
-
 def stale(laplace):
     kit.apply("config.set", key="activation.preamble", value=["module load y"])
 
@@ -1648,12 +1715,11 @@ def stale(laplace):
 @pytest.mark.parametrize("make, code, steps", [
     (no_record, "no-record", [("job.probe", None)]),
     (unchosen, "target-unchosen", [("study.prep", "local"), ("study.prep", "other")]),
-    (no_fingerprint, "no-fingerprint", [("env.install", None), ("env.install", None), ("job.probe", None)]),
     (stale, "stale", [("job.probe", None)]),
-], ids=["no record of this machine", "a target unchosen", "no fingerprint", "a stale record"])
+], ids=["no record of this machine", "a target unchosen", "a stale record"])
 def test_what_needs_no_machine_never_waits_for_one(laplace, here, make, code, steps):
     """Fails if, where the machine step cannot go on — no record of the target, a target unchosen
-    among several, a record that is stale, or one lacking a stage's environment's fingerprint —
+    among several, or a record that is stale —
     `study prep` refuses, or writes a stage or a job, instead of
     writing its cases and saying what the stages wait for as one finding — its code, subject,
     message and the steps that settle it — in its plan, so the preview shows those steps, and in
@@ -1678,25 +1744,24 @@ def test_what_needs_no_machine_never_waits_for_one(laplace, here, make, code, st
     assert all(said.count(str(a)) == 1 for a in finding.next)
 
 
-def test_a_conversion_runs_in_its_converters_environment_and_the_study_waits_on_its_install(laplace, here):
+def test_a_conversion_runs_in_its_converters_environment_and_its_missing_install_is_said_never_waited_on(
+        laplace, here):
     """Fails if a conversion runs in another environment than the one that provides its converter —
-    ElmerGrid's, `elmer` — so its identity is formed with another's fingerprint, rather than, where
-    the target's record lacks that environment's install, the study's stages waiting, named why —
-    `no-fingerprint`, the converter's environment, and the steps that settle it — prep writing its
-    cases alone and `study flow` refusing it, the stages having no identity (workflow.md § 2.1:
-    `environment` — "the filler's: its converter's `provided_by`"; § 7: "so it does where the record
-    lacks the install of an environment the study's stages run in, naming it"). The record lists
-    `gmsh` and `postprocess` alone."""
+    ElmerGrid's, `elmer` — or if, where the target's record lacks that environment's install, the
+    study's stages wait or `study flow` refuses, rather than prep writing them and the job's
+    preparation saying `elmer` is not installed there, with the steps that install it (workflow.md
+    § 2.1: `environment` — "the filler's: its converter's `provided_by`"; § 7; jobs.md § 3, step 4;
+    ADR 0036 decision 2: a run "records the build it entered as a fact of the run, never a reason to
+    stop"). The record lists `gmsh` and `postprocess` alone."""
     write_record("local", gmsh=FINGERPRINT, postprocess=FINGERPRINT)
-    _, plan, _ = kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    (waits,) = [i for i in plan.issues if i.code == "no-fingerprint"]
-    assert waits.subject == "elmer" and [a.call.operation for a in waits.next] == ["env.install", "env.install",
-                                                                                   "job.probe"]
-    with kit.refused(Unstated, "no-fingerprint", "elmer"):
-        flow()
+    assert flow().graph.nodes
     outcome = prepped()
-    assert outcome.ok() and outcome.target is None and len(outcome.added) == 3
-    assert outcome.stages == [] and sequences(outcome) == [] and not (laplace / "runs").exists()
+    assert outcome.ok() and outcome.stages
+    converts = list((laplace / "runs" / "potential_distribution" / "convert").iterdir())
+    assert converts and {made_of(c)["made_from"]["environment"] for c in converts} == {"elmer"}
+    said = [i for i in outcome.issues if i.code == "not-installed"]
+    assert said and all("elmer" in i.message and [a.call.operation for a in i.next][:1] == ["env.install"]
+                        for i in said)
 
 
 def test_result_show_names_its_engine_as_any_field_and_its_refusals_name_result_show_again(laplace, here):
@@ -1799,6 +1864,49 @@ def test_case_show_says_each_stages_folder(laplace, here):
     (table,) = [b for b in shown.report.blocks if isinstance(b, view.Table) and "prepared" in {c.key for c in b.columns}]
     assert "folder" in {c.key for c in table.columns}
     assert [row["folder"] for row in table.rows] == [text.path(s.folder) for s in shown.stages]
+
+
+def test_case_show_prints_the_cases_line_and_marks_a_program_whose_serial_went_up(laplace, here, definitions):
+    """Fails if `case show` does not end with the case's line — each stage in its chain, by its kind,
+    each of femkit's programs in it by its role with its serial — or does not mark a program, or a
+    module it runs with, by its file's name, whose serial in `programs.toml` has gone up since the
+    stage was made, or shows an unmarked module, or does not list each file of femkit's a stage ran
+    with its serial and date (workflow.md § 7: `geometry: check 1 → mesh: 1, check 1 → …`,
+    "marked, `mesh: 1 (now 2)`", "a file it runs with is shown only where it is marked"; ADR 0036
+    decision 4)."""
+    outcome = prepped()
+    case = outcome.added[0][:12]
+    (line,) = kit.run("case.show", project="laplace_square", case=case).lines
+    assert re.fullmatch(r"geometry: check \d+ → mesh: \d+, check \d+ → convert: \d+, check \d+ → "
+                        r"solve: before \d+, check \d+ → read: \d+, check \d+ → observe: \d+, check \d+", line), line
+    serial = serial_raised(definitions / "programs.toml", "stages/mesh.py")
+    form = serial_raised(definitions / "programs.toml", "form.py")
+    shown = kit.run("case.show", project="laplace_square", case=case)
+    assert f"mesh: {serial} (now {serial + 1}), check" in shown.lines[0]
+    for kind in ("solve: before \\d+, check \\d+", "read: \\d+, check \\d+"):     # the parser runs with form.py
+        assert re.search(rf"{kind}, form\.py {form} \(now {form + 1}\) → ", shown.lines[0]), shown.lines[0]
+    assert shown.lines[0].count("(now ") == 3 and "parsing.py" not in shown.lines[0]
+    (mesh,) = [s for s in shown.stages if s.stage.startswith("mesh ")]
+    assert f"mesh.py {serial} of " in mesh.prepared and "monitor.py" not in mesh.prepared
+
+
+def test_case_show_says_what_a_finished_stage_ran_and_what_a_stage_prepared_again_holds(laplace, here,
+                                                                                          definitions):
+    """Fails if `case show` says the serials of a finished stage by its folder's record, prepared
+    again since, rather than by what its run ran — so it names code its outputs were never made
+    with — or says a stage prepared again by the serials it was first prepared with, rather than
+    those its folder holds now (workflow.md § 7: "For a stage whose newest run finished, these are
+    what that run ran … for any other stage, its folder's, what its next run takes"; jobs.md § 3)."""
+    outcome = prepped()
+    (geometry,) = by_kind(flow())["geometry"]
+    finish(folder_of(geometry), Path(sequences(outcome)[0]))
+    check = serial_raised(definitions / "programs.toml", "stages/check_geometry.py")
+    mesh = serial_raised(definitions / "programs.toml", "stages/mesh.py")
+    for folder in (folder_of(geometry), *(folder_of(n) for n in by_kind(flow())["mesh"])):
+        assert kit.apply("job.prepare", dir=str(folder)).ok()
+    assert prepared_of(folder_of(geometry))["copied"]["check_geometry.py"]["serial"] == check + 1
+    (line,) = kit.run("case.show", project="laplace_square", case=outcome.added[0][:12]).lines
+    assert line.startswith(f"geometry: check {check} (now {check + 1}) → mesh: {mesh + 1}, check "), line
 
 
 def test_readers_of_a_studys_stages_write_no_input_and_prep_writes_each_once(laplace, here, monkeypatch):
@@ -1965,16 +2073,38 @@ def test_study_prep_and_flow_pass_the_cases_refusal_through_unchanged(laplace, h
     assert not (laplace / "cases").exists()
 
 
-@pytest.mark.parametrize("held", ["{", json.dumps({"schema": 0})], ids=["no JSON", "another shape"])
+@pytest.mark.parametrize("held", ["{", json.dumps({"schema": 999}), json.dumps({"schema": "7"})],
+                         ids=["no JSON", "a later shape", "no shape number"])
 def test_a_stage_whose_stage_json_does_not_read_is_a_finding_naming_it_wherever_it_is_listed(laplace, here, held):
-    """Fails if a stage whose `stage.json` does not read — no JSON, or a shape femkit does not write
-    — is dropped unsaid by `case list`, or passed over by `study flow`, rather than a finding naming
-    that file (workflow.md §§ 4, 7; models.md § 2: "a file stating another shape does not load")."""
+    """Fails if a stage whose `stage.json` does not read — no JSON, a shape femkit does not write,
+    no shape number — is dropped unsaid by `case list`, or passed over by `study flow`, rather than a
+    finding naming that file (workflow.md §§ 4, 7; models.md § 2: "a file stating another shape does
+    not load")."""
     prepped()
     file = folder_of(by_kind(flow())["geometry"][0]) / stage_file()
     file.write_text(held)
     for result in (kit.run("case.list", project="laplace_square"), flow()):
         assert [(i.code, i.subject) for i in result.issues if i.subject == str(file)] == [("unreadable", str(file))]
+
+
+def test_a_stage_folder_an_earlier_femkit_wrote_is_warned_of_by_case_list_and_kept(laplace, here):
+    """Fails if a stage folder whose `stage.json` an earlier femkit wrote, in an older shape and at
+    an ID no current stage has, is read, removed, or not warned of by `case list` as a record that
+    does not read (workflow.md § 4: it "lies at no current stage's ID, and `case list` warns of it
+    as of any folder whose `stage.json` does not read. femkit removes none of them"; conventions
+    § 2: no code for an earlier format)."""
+    import shutil
+    from femkit.workflow import identity
+    prepped()
+    folder = sorted((laplace / "runs" / "potential_distribution" / "geometry").iterdir())[0]
+    old = folder.with_name("0" * 64)
+    shutil.copytree(folder, old)
+    (old / stage_file()).write_text(json.dumps({**made_of(folder), "schema": identity.SHAPE - 1}))
+    listed = kit.run("case.list", project="laplace_square")
+    assert [(i.code, i.severity) for i in listed.issues if i.subject == str(old / stage_file())] == [
+        ("unreadable", "warning")]
+    assert not [i for i in listed.issues if i.subject == str(folder / stage_file())]
+    assert old.is_dir() and not [i for i in flow().issues if i.code == "unreadable"]
 
 
 def test_study_prep_refuses_an_unreadable_stage_with_its_folders_next_steps(laplace, here):
@@ -2350,10 +2480,11 @@ def test_a_saves_plan_shows_each_studys_cases_no_longer_made_and_new(laplace):
 
 def test_a_saves_plan_shows_each_stage_made_anew_in_place_of_the_one_it_replaces(laplace, here):
     """Fails if, for a study whose stages a machine has, a change to its mesh recipe does not show
-    each mesh stage made anew, by the stage it replaces, with `study prep` for that machine — or
-    shows a geometry, which the recipe does not reach, made anew (workflow.md § 10: each study's
-    workflow, "the stages whose identity changes — made anew, their finished runs no longer
-    used")."""
+    each mesh stage made anew, by the stage it replaces, with `study prep` for that machine, naming
+    what differs — a mesh's recipe, what follows it the stage it takes from — or shows a geometry,
+    which the recipe does not reach, made anew (workflow.md § 10: each study's workflow, "the stages
+    whose identity changes — made anew, their finished runs no longer used"; § 4: "it names each
+    entry of `made_from` that differs")."""
     prepped()
     after = {n.address for n in flow().graph.nodes if n.kind != "geometry"}      # each mesh and what follows it
     typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
@@ -2361,6 +2492,11 @@ def test_a_saves_plan_shows_each_stage_made_anew_in_place_of_the_one_it_replaces
     assert {i.subject for i in anew} == after and len(anew) == len(after)
     assert all(i.next[0].call.request == {"project": "laplace_square", "study": "potential_distribution", "target": "local",
                                           "engine": "elmer"} for i in anew)
+    meshes = {n.address for n in flow().graph.nodes if n.kind == "mesh"}
+    assert all(i.message.endswith(": the recipe.json femkit writes for it changed") for i in anew
+               if i.subject in meshes)
+    assert all(re.search(r": the \w+ stage it reads\b", i.message) and "recipe" not in i.message
+               for i in anew if i.subject not in meshes)
 
 
 def test_a_saves_plan_shows_each_stage_no_longer_needed(laplace, here):
@@ -2443,8 +2579,8 @@ def test_a_study_stating_no_solve_is_an_error_project_check_finds_and_prep_refus
 
 
 def test_a_solve_asking_gpus_is_made_from_its_environments_cuda_twin(laplace):
-    """Fails if a solve whose job asks GPUs is made from the fingerprint of its engine's environment
-    rather than of its `-cuda` twin, as the job it rides resolves it — or its request names the twin
+    """Fails if a solve whose job asks GPUs is made from its engine's environment rather than its
+    `-cuda` twin, by its name, as the job it rides resolves it — or its request names the twin
     rather than the environment it asks GPUs of (workflow.md § 4: "the environment it resolves to for
     the job it rides — its definition's, or its `-cuda` twin's where the study's `[solve]` resources
     ask GPUs"; framework.md § 5)."""
@@ -2454,8 +2590,7 @@ def test_a_solve_asking_gpus_is_made_from_its_environments_cuda_twin(laplace):
     _solve_table(laplace, "gpus = 0", "gpus = 1")
     assert prepped().ok()
     solves = sorted((laplace / "runs" / "potential_distribution" / "solve").iterdir())
-    assert solves and {(made_of(s)["made_from"]["environment"], made_of(s)["made_from"]["fingerprint"])
-                       for s in solves} == {("elmer-cuda", "c" * 64)}
+    assert solves and {made_of(s)["made_from"]["environment"] for s in solves} == {"elmer-cuda"}
     assert {tomllib.loads((s / "job.toml").read_text())["environment"] for s in solves} == {"elmer"}
 
 

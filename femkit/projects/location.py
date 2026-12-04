@@ -17,6 +17,7 @@ from femkit.config import settings
 from femkit.core import text, view
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
+from femkit.core.words import quoted
 from femkit.projects import layout as layouts
 from femkit.projects import names
 from femkit.projects.project import PROJECT_FILE, Project
@@ -120,19 +121,26 @@ def projects(ctx: Context) -> list[Project]:
     return sorted(found, key=lambda p: p.name)
 
 
-def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
-    """The project ``name`` names from the root; with none, the one ``cwd`` is or lies inside
-    (the nearest folder holding `project.toml`, below the root; a project inside another's folder
-    is not looked for). `UsageError` (code `no-such-project`, subject the name) for a name with no
-    project; (code `not-in-a-project`, subject ``cwd``) when none is named and ``cwd`` is in none."""
+def named(ctx: Context, name: str) -> Project:
+    """The project ``name`` names from the root. `UsageError` (code `no-such-project`, subject the
+    name) for a name with no project."""
     top = root(ctx)
+    wanted = Project(top, name)   # the name rule: `bad-name`
+    if along(ctx, top, tuple(names.steps(name))) != wanted:
+        raise UsageError(f"no project {quoted(name)} under the projects root {text.path(top)}",
+                         (view.command(PROJECT_LIST, note="the projects there"),), code="no-such-project",
+                         subject=name)
+    return wanted
+
+
+def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
+    """The project ``name`` names from the root (`named`); with none, the one ``cwd`` is or lies
+    inside (the nearest folder holding `project.toml`, below the root; a project inside another's
+    folder is not looked for). `UsageError` (code `not-in-a-project`, subject ``cwd``) when none is
+    named and ``cwd`` is in none."""
     if name is not None:
-        wanted = Project(top, name)   # the name rule: `bad-name`
-        if along(ctx, top, tuple(names.steps(name))) != wanted:
-            raise UsageError(f"no project {name!r} under the projects root {text.path(top)}",
-                             (view.command(PROJECT_LIST, note="the projects there"),), code="no-such-project",
-                             subject=name)
-        return wanted
+        return named(ctx, name)
+    top = root(ctx)
     # The root and the folder compared as the file system has them: a command runs in a real path,
     # and the root may be stated through a link.
     here, real = cwd.resolve(), top.resolve()

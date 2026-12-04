@@ -9,8 +9,7 @@ import pytest
 
 from tests import kit
 from tests.kit import apply, ctx, hold, installed, laplace, made, planned, refused, rewrite, run  # noqa: F401 -- a fixture
-from femkit import registry
-from femkit.core.errors import Busy, PlanStale, Refused, Unstated, UsageError
+from femkit.core.errors import Busy, PlanStale, Refused, Unstated
 from femkit.core.persist import write_json
 from femkit.definitions.models import Check
 from femkit.core import dirs
@@ -393,16 +392,6 @@ def test_an_environment_is_observed_though_a_definition_of_another_kind_does_not
     assert {r.name: r.state for r in run("env.list").rows}[NAME] == "absent"
 
 
-@pytest.mark.parametrize("request_", [{"names": [NAME], "all": True}, {}], ids=["both", "neither"])
-def test_an_install_names_its_environments_or_asks_for_the_defaults_never_both_nor_neither(request_):
-    """Fails if an install request naming environments and asking for every default one, or
-    doing neither, passes the request's own validation — every surface's — and is refused only
-    by the operation's code (api.md § 4.1)."""
-    op = registry.operations()["env.install"]
-    with refused(UsageError, "invalid-request", "env.install"):
-        op.request_from(request_, ctx())
-
-
 def test_an_environments_report_writes_a_path_under_home_from_tilde(manager, monkeypatch):
     """Fails if the report of `env log` prints a path under the home directory in full, instead of
     from `~` (api.md § 4.4)."""
@@ -612,18 +601,26 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
 # ------------------------------------------------------------------ a project's packages (definitions.md § 4.7)
 
 def test_a_project_package_femkits_recipe_holds_is_never_delivered_and_said_at_its_entry(manager, laplace):
-    """Fails if a project's `[postprocess]` entry naming a package femkit's recipe declares or pins for
-    the environment where observables run — numpy, with or without a version — is delivered, so a
-    project could change femkit's environment; or if it is not said at that entry of the project file,
-    an error for a version, which the recipe decides (definitions.md § 4.7; envs.md § 4.4)."""
+    """Fails if a project's entry naming a package femkit's recipe declares or pins for the
+    environment its table is named after — numpy, with or without a version, in `[postprocess]` or
+    in `[gmsh]` — is delivered, so a project could change femkit's environment; or if it is not said
+    at that entry of the project file, an error for a version, which the recipe decides; or if an
+    entry another environment's recipe holds — netCDF4, `postprocess`'s, listed for `gmsh` — is held
+    back from the environment it is listed for (definitions.md § 4.7; envs.md § 4.4; the person,
+    2026-12-03: each environment gets exactly what the project lists under its name)."""
     with open(laplace / "project.toml", "a") as f:
-        f.write('\n[postprocess]\npackages = ["numpy<2", "python", "scikit-image"]\n')
+        f.write('\n[postprocess]\npackages = ["numpy<2", "python", "scikit-image"]\n'
+                '\n[gmsh]\npackages = ["numpy", "netcdf4"]\n')
     installed("postprocess", outcomes=[])
-    found = {i.label: i for i in run("project.check", project=laplace.name).issues if i.code == "package-held"}
-    assert {k: v.severity for k, v in found.items()} == {"numpy<2": "error", "python": "warning"}
-    assert all(i.key == "postprocess.packages" and i.file.endswith("project.toml") for i in found.values())
-    (deliver,) = [s for s in planned("env.install", names=["postprocess"])[1].steps if s.id == "postprocess/deliver"]
-    assert deliver.argv[-1] == "scikit-image" and "numpy<2" not in deliver.argv and "python" not in deliver.argv
+    installed("gmsh", outcomes=[])
+    found = {(i.key, i.label): i.severity for i in run("project.check", project=laplace.name).issues
+             if i.code == "package-held" and i.file.endswith("project.toml")}
+    assert found == {("postprocess.packages", "numpy<2"): "error", ("postprocess.packages", "python"): "warning",
+                     ("gmsh.packages", "numpy"): "warning"}
+    steps = {s.id: s.argv for s in planned("env.install", names=["postprocess", "gmsh"])[1].steps}
+    assert [w for w in steps["postprocess/deliver"] if w in ("numpy<2", "python", "scikit-image", "netcdf4")] \
+        == ["scikit-image"]
+    assert [w for w in steps["gmsh/deliver"] if w in ("numpy", "netcdf4", "scikit-image")] == ["netcdf4"]
 
 
 def test_env_list_and_doctor_say_what_a_project_added_is_to_be_delivered(manager, laplace):

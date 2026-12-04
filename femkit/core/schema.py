@@ -27,6 +27,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from femkit.core import dirs, persist
 from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
+from femkit.core.words import listed, quoted, written
 
 if TYPE_CHECKING:
     from femkit.core.operations import Context
@@ -236,7 +237,7 @@ def meant(name: str, among: Iterable[str], forms: Callable[[str], Iterable[str]]
     writes it — `defs.x` for a definition a function reads — the end of a sentence a finding says;
     nothing where none is close."""
     near = nearest(name, among, forms)
-    return f"; did you mean `{shown(near)}`?" if near is not None else ""
+    return f"; did you mean {quoted(shown(near))}?" if near is not None else ""
 
 
 @dataclass(frozen=True)
@@ -280,7 +281,7 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
                 if not isinstance(written, dict) or k not in written]
         ranked = _closest(str(name), free)
         near = nearest(str(name), ranked)
-        return _Said(keys, f"`{name}` is no key here" + meant(str(name), ranked),
+        return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
                      values=tuple(key_path((k,)) for k in ranked), meant=(*table, near) if near else None)
     if kind == "missing" and name is not None:
         return _Said(keys[:-1], missing=keys)
@@ -289,12 +290,12 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
             if kind == "literal_error" else []
         if closed_keys:                                  # a table whose keys are a closed list: as a model's key
             ranked = _closest(str(name), closed_keys)
-            return _Said(keys, f"`{name}` is no key here" + meant(str(name), ranked),
+            return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
                          values=tuple(key_path((k,)) for k in ranked))
-        return _Said(keys, f"`{name}` cannot name an entry of this table: its help says how one is named")
+        return _Said(keys, f"{quoted(name)} cannot name an entry of this table: its help says how one is named")
     values = [v for m in members or () for v in allowed(m)] if kind == "literal_error" else []
     if values:
-        return _Said(keys, wanted=_either([f"`{v if isinstance(v, str) else _shown(v)}`" for v in values]),
+        return _Said(keys, wanted=listed([quoted(v) for v in values], "or"),
                      given=err["input"], values=tuple(values))         # each value as its help names it
     if kind in WANTED:
         return _Said(keys, wanted=WANTED[kind], given=err["input"])
@@ -308,9 +309,9 @@ def _joined(path: tuple, said: list[_Said]) -> Problem:
     each member of a union takes — with the closed values that would do, the one that is right
     when there is one."""
     reasons = list(dict.fromkeys(s.reason for s in said if s.reason is not None))
-    gone = list(dict.fromkeys(f"`{s.missing[-1]}`" for s in said if s.missing is not None))
+    gone = list(dict.fromkeys(quoted(s.missing[-1]) for s in said if s.missing is not None))
     if gone:
-        reasons.append(f"{_either(gone)} {'is' if len(gone) == 1 else 'are'} missing")
+        reasons.append(f"{listed(gone, 'or')} {'is' if len(gone) == 1 else 'are'} missing")
     wanted = [s for s in said if s.wanted is not None]
     choices: list[str] = next((list(s.values) for s in said if s.reason is not None and s.values), [])
     if wanted:
@@ -319,23 +320,19 @@ def _joined(path: tuple, said: list[_Said]) -> Problem:
         kinds = list(dict.fromkeys(s.wanted for s in wanted))
         ranked = _closest(given, values) if isinstance(given, str) else values
         near = nearest(given, [v for v in ranked if isinstance(v, str)]) if isinstance(given, str) else None
-        reasons.insert(0, f"{_named(path)} is {_shown(given)}; " + (f"did you mean {_shown(near)}?" if near is not None
-                                                                    else f"it should be {_either(kinds)}"))
+        reasons.insert(0, f"{_named(path)} is {written(given, short=True)}; "
+                       + (f"did you mean {written(near, short=True)}?" if near is not None
+                          else f"it should be {listed(kinds, 'or')}"))
         if len(values) == 1 and len(kinds) == 1:
-            return Problem(key_path(path), reasons[0], right=_shown(values[0]))
-        choices = [_shown(v) for v in ranked]
+            return Problem(key_path(path), reasons[0], right=written(values[0], short=True))
+        choices = [written(v, short=True) for v in ranked]
     return Problem(key_path(path), "; ".join(reasons), choices=choices)
 
 
 def _named(path: tuple) -> str:
     """How a reason names the key at ``path``: its last key, with the items after it — `values[0]`."""
     last = max((i for i, k in enumerate(path) if not isinstance(k, int)), default=None)
-    return f"`{key_path(path[last:])}`" if last is not None else "the file"
-
-
-def _either(options: list[str]) -> str:
-    """`a`, `a or b`, `a, b or c`."""
-    return options[0] if len(options) == 1 else ", ".join(options[:-1]) + " or " + options[-1]
+    return quoted(key_path(path[last:])) if last is not None else "the file"
 
 
 def _keys_of(members: list | None) -> list[str]:
@@ -364,15 +361,6 @@ def _closest(written: str, candidates: Iterable[Any]) -> list[Any]:
     """``candidates``, the most like ``written`` first, the rest in their own order."""
     listed = list(candidates)
     return sorted(listed, key=lambda c: -_alike(written, c) if isinstance(c, str) else 0)
-
-
-def _shown(value: Any) -> str:
-    """A value as the file writes it, on one line, cut short when long."""
-    try:
-        shown = persist.inline_text(value)
-    except (TypeError, ValueError):
-        shown = repr(value)
-    return shown if len(shown) <= 60 else shown[:57] + "…"
 
 
 def load_text(text: str, model: type[M], file: Path | str, context: dict | None = None) -> M:
@@ -431,7 +419,7 @@ def off_line(text: str, model: type[BaseModel], data: Any) -> list[tuple[str, st
         except tomllib.TOMLDecodeError:
             alone = None
         if alone != {key: value}:
-            out.append((key_path(at), f"write all of `{key}` on its one line: the install script reads that line alone"))
+            out.append((key_path(at), f"write all of {quoted(key)} on its one line: the install script reads that line alone"))
             return
         if isinstance(value, dict):
             order = [f.alias or n for n, f in of.model_fields.items() if (f.alias or n) in value] if of else list(value)
@@ -516,7 +504,7 @@ def not_toml(text: str, exc: tomllib.TOMLDecodeError) -> Problem:
     end = "" if line else "at the end of the file: "
     if twice := _TWICE.match(what):
         if twice["inline"] is not None:
-            return Problem("", f"{end}`{twice['inline']}` is set twice in one table", line=line)
+            return Problem("", f"{end}{quoted(twice['inline'])} is set twice in one table", line=line)
         written = [e for e in persist.key_comments(text) if not e.shown and (line is None or e.line <= line)]
         if written:
             last = written[-1]
@@ -525,7 +513,7 @@ def not_toml(text: str, exc: tomllib.TOMLDecodeError) -> Problem:
             if last.header and (first is None or first.header):
                 return Problem(key_path(last.path), f"the table `[{key_path(last.path)}]` is written twice{lines}",
                                line=last.line)
-            return Problem(key_path(last.path), f"`{key_path(last.path[-1:])}` is set twice{lines}", line=last.line)
+            return Problem(key_path(last.path), f"{quoted(key_path(last.path[-1:]))} is set twice{lines}", line=last.line)
         return Problem("", f"{end}a key or a table is set twice", line=line)
     plain = next((said for pattern, said in _PLAIN_TOML if pattern.match(what)), None)
     return Problem("", f"{end}{plain}" if plain else f"{end}this is not TOML ({what})", line=line)
@@ -835,6 +823,40 @@ def field_named(cls: type[BaseModel], key: str) -> tuple[str, FieldInfo] | None:
 
 # ---------------------------------------------------------------- field annotations
 
+#: The declarations by which a request's field names others of its request (core.md § 2): those it
+#: contradicts, and those of which, with it, the request takes exactly one.
+PAIRS = ("contradicts", "either")
+
+
+def naming(field: FieldInfo, key: str) -> list[str]:
+    """The fields a field's declaration ``key``, one of `PAIRS`, names: one field's name, or a list
+    of them."""
+    named = field_extras(field).get(key, ())
+    return [named] if isinstance(named, str) else list(named)
+
+
+@functools.cache
+def either(model: type[BaseModel]) -> tuple[tuple[str, ...], ...]:
+    """Each set of ``model``'s fields of which a request takes exactly one (`either`, declared on
+    the first: the other field's name, or a list of them), that field first."""
+    return tuple((name, *naming(f, "either")) for name, f in model.model_fields.items() if naming(f, "either"))
+
+
+@functools.cache
+def contradictions(model: type[BaseModel]) -> tuple[tuple[str, str], ...]:
+    """Each field of ``model`` that declares others it contradicts (`contradicts`: one field's name,
+    or a list of them), with each of those; and each two fields of a set of which a request takes
+    exactly one (`either`)."""
+    pairs = [(name, other) for name, f in model.model_fields.items() for other in naming(f, "contradicts")]
+    pairs += [(fields[i], other) for fields in either(model) for i in range(len(fields)) for other in fields[i + 1:]]
+    return tuple(dict.fromkeys(pairs))
+
+
+def given(m: BaseModel, name: str) -> bool:
+    """Whether ``m``'s field ``name`` is given: a value other than its default."""
+    return getattr(m, name) != type(m).model_fields[name].get_default(call_default_factory=True)
+
+
 def field_extras(field: FieldInfo) -> dict:
     """A field's json_schema_extra, merged with any inside its (Annotated, optional) type."""
     found: dict = {}
@@ -875,12 +897,12 @@ def help_text(sentence: str | None, values: Iterable[Any] = (), *, unit: str | N
     and each in backticks; then, for ``among`` — a declaration's name and the names it holds —
     `: one of` and each name in backticks, as a closed list is said. The one builder of a help:
     what `described` makes of a field, and what each `declared` makes of a declaration's key."""
-    shown = [f"`{v if isinstance(v, str) else persist.inline_text(v)}`" for v in values]
+    shown = [quoted(v if isinstance(v, str) else persist.inline_text(v)) for v in values]
     closed_list = shown and "one of " + ", ".join(shown)
     said = f"{sentence}, in {unit}" if sentence and unit else sentence
     text = ": ".join(part for part in (said, closed_list) if part)
     if among is not None:
-        text += (": " if text else "") + "one of " + (", ".join(f"`{name}`" for name in among[1]) or "none")
+        text += (": " if text else "") + "one of " + (", ".join(quoted(name) for name in among[1]) or "none")
     return text
 
 

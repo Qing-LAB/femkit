@@ -27,6 +27,7 @@ from typing import Literal
 from pydantic import Field, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, parsed, placeholders, refuse
+from femkit.core.words import quoted
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
@@ -69,9 +70,9 @@ class Block(Model):
             for role, typ in getattr(self, table).items():
                 if artifacts is not None and typ not in artifacts:
                     problems.append(((table, role), f"{typ!r} is no artifact type `artifacts.toml` declares"))
-        problems += [(("reads", role), f"`{role}` names a file it writes too: one name, one file")
+        problems += [(("reads", role), f"{quoted(role)} names a file it writes too: one name, one file")
                      for role in sorted(set(self.reads) & set(self.writes))]
-        problems += [((table, role), f"`{role}` names a document or a run's record: one placeholder, one file")
+        problems += [((table, role), f"{quoted(role)} names a document or a run's record: one placeholder, one file")
                      for table in ("reads", "writes")
                      for role in sorted(set(getattr(self, table)) & reserved(documents or ()))]
         roles = {*self.reads, *self.writes}

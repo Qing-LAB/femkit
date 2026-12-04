@@ -199,9 +199,6 @@ def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
             engines.setdefault(definition.engine, []).append(name)
     clash = {name: ("engine", f"{' and '.join(names)} both declare the engine {engine}: an engine names one "
                               "environment") for engine, names in engines.items() if len(names) > 1 for name in names}
-    projects = [name for name, d in found.items() if d.projects and name not in taken]
-    clash |= {name: ("projects", f"{' and '.join(projects)} both take the packages projects declare: a project's "
-                                 "scripts run in one environment") for name in projects if len(projects) > 1}
     if taken or clash:
         raise CatalogueError([DefinitionError(located(root, "environments", name), [("", why)])
                               for name, why in taken.items()]
@@ -393,7 +390,7 @@ def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
     return load_toml(located(root, "stages"), Stages,
                      {"environments": _environment_names(root), **_names("artifacts", lambda: load_artifacts(root)),
                       "programs": stage_programs(root), "documents": frozenset(documents.SHAPES),
-                      "types": frozenset(f.name for f in fields(Catalogue)),
+                      "types": {f.name: f.metadata["model"] for f in fields(Catalogue)},
                       **({"parts": parts} if parts is not None else {}),
                       **({"operations": operations} if operations is not None else {})})
 

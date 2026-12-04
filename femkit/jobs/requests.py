@@ -14,8 +14,8 @@ from typing import Annotated, Any
 
 from pydantic import Field, field_validator
 
-#: A machine record's name: a file name in machines/, nothing more, and a lock subject's name
-#: (`machine-<name>`, core.md § 5) — the subjects' own grammar (jobs.md § 9.2).
+#: A machine record's name: `local`, this machine's own, or a file name in machines/, nothing more,
+#: and a lock subject's name (`machine-<name>`, core.md § 5) — the subjects' own grammar (jobs.md § 9.2).
 MACHINE_NAME = f"^{SUBJECT.pattern}$"
 #: What `--set` may declare: where a scheduler command is, never a measured fact (jobs.md § 9.2).
 DECLARATION = r"^scheduler\.(commands|probe)\.[a-z_]+=.+$"
@@ -37,7 +37,7 @@ class ProbeRequest(Model):
                         json_schema_extra={"doc": "jobs.md § 9.2", "manual": PROBING_SECTION})
     name: str | None = Field(default=None, pattern=MACHINE_NAME,
                              description="save it as machines/NAME.toml, to copy to another machine; default: "
-                                         "machines/local.toml, this machine's own",
+                                         "machine.toml, this machine's own",
                              json_schema_extra={"manual": PROBING_SECTION})
     set: list[Annotated[str, Field(pattern=DECLARATION)]] = Field(
         default_factory=list, description="where a scheduler command is, if femkit cannot find it: "

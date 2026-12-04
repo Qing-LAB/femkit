@@ -69,16 +69,16 @@ $ cd ~/femkit-projects/layers
 ```console
 $ femkit project check
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows       engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -86,13 +86,15 @@ next -- prep a study:
 The first line sums up the project. Then each part, one line each, in the
 order they build on each other: what it is — `material:dielectric_1` is the
 material named `dielectric_1`, `study:potential_distribution` the study
-named `potential_distribution` — its file, and its **state**:
+named `potential_distribution` — its file, its **state**, and, under
+`shows`, the word its block on the page shows beside that state:
 
-| state | means |
-|---|---|
-| `complete` | the file reads, and nothing is wrong with it |
-| `errors` | the file reads, and `project check` found an error in it; a warning or a note leaves the state as it is |
-| `unloadable` | the file cannot be read; its findings say why |
+| state | shows | means |
+|---|---|---|
+| `complete` | *up to date* | the file reads, and nothing is wrong with it; a warning or a note leaves a part up to date |
+| `errors` | *needs attention* | the file reads, and `project check` found an error in it |
+| `unloadable` | *needs attention* | the file cannot be read; its findings say why |
+| `uses_errors` | *needs attention* | a study whose own file is fine, but a part it uses cannot be read or has an error; the error stays on that part, and the study is `complete` again once that part is fixed |
 
 For each study, the last column names the engines that can solve it: those
 whose plan makes the mesh its recipe asks for (chapter 3). The study names
@@ -169,17 +171,17 @@ the finer study: does degree 2 change the energies?
 ```console
 $ femkit project check
 [project check] layers: 3 errors, 2 warnings; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 errors
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:fine                    studies/fine.toml                              complete  elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Component    component:slab                components/slab/component.toml                 errors       needs attention
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
+  Study        study:fine                    studies/fine.toml                              uses_errors  needs attention  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors       needs attention
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
       components/slab/component.toml, line 69: assign.high.material
       right: "dielectric_2"
@@ -208,17 +210,17 @@ and gives the closest name it found as `right:`. Fix it:
 ```console
 $ femkit project check
 [project check] layers: 2 errors, 2 warnings; the first is the next step
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:fine                    studies/fine.toml                              complete  elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:fine                    studies/fine.toml                              complete  up to date       elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors    needs attention
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
   x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
@@ -258,17 +260,17 @@ $ mkdir custom
 $ mv notes.txt custom/
 $ femkit project check
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete
-  Study        study:fine                    studies/fine.toml                              complete  elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state     shows       engines that can solve it
+  Definitions  project                       project.toml                                   complete  up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
+  Component    component:slab                components/slab/component.toml                 complete  up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
+  Study        study:fine                    studies/fine.toml                              complete  up to date  elmer
+  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
 next -- prep a study:
     femkit study prep --project layers fine --engine ENGINE   # make its cases, stages and jobs
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
@@ -280,8 +282,9 @@ Nothing is left: every part checks, and the next step is a study's prep.
 
 A file that is not valid TOML — here a quantity whose closing `}` is missing —
 cannot be read at all. The finding gives its line, and the part's state says
-so — `mesh:uniform`, written as in the table, the mesh recipe `uniform`; what
-a study pairs with it is checked once it reads:
+so — `mesh:uniform`, written as in the table, the mesh recipe `uniform`. Each
+study that uses it is `uses_errors` until it reads again; what a study pairs
+with it is checked once it reads:
 
 <!-- edit ~/femkit-projects/layers/mesh/uniform.toml -->
 ```diff
@@ -293,17 +296,17 @@ a study pairs with it is checked once it reads:
 ```console
 $ femkit project check
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state       engines that can solve it
-  Definitions  project                       project.toml                                   complete
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete
-  Component    component:slab                components/slab/component.toml                 complete
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete
-  Mesh         mesh:uniform                  mesh/uniform.toml                              unloadable
-  Study        study:fine                    studies/fine.toml                              complete
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete
+  section      part                          file                                           state        shows            engines that can solve it
+  Definitions  project                       project.toml                                   complete     up to date
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
+  Component    component:slab                components/slab/component.toml                 complete     up to date
+  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
+  Mesh         mesh:uniform                  mesh/uniform.toml                              unloadable   needs attention
+  Study        study:fine                    studies/fine.toml                              uses_errors  needs attention
+  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
   x a table opened with `{` is not closed with `}`
       mesh/uniform.toml, line 13
 ```
@@ -389,8 +392,8 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
 ```
 
 Each line of the first table is one **node** — a part, or a thing inside
-it, named by its part and its key — with its kind, its state, and how many
-findings name it: `study:potential_distribution:steps.potential` is the step
+it, named by its part and its key — with its kind, its state, and, where
+some node has findings, how many name it: `study:potential_distribution:steps.potential` is the step
 `potential` of the study `potential_distribution`. The project's description heads the
 tables on a line of its own, as the page's banner heads the canvas; the last columns
 are what the page shows on each block: a definition's value, and the cases
@@ -545,8 +548,10 @@ check`'s, each on the diagram where it lands:
 - a group the component now promises that a geometry already built does
   not hold;
 - the cases a study no longer makes, and the new ones;
-- the stages made anew — their finished runs no longer used — those it makes
-  impossible, and those no longer needed;
+- the stages made anew, each saying why — `the recipe.json femkit writes for
+  it changed`, say, or `your file geometry.py changed` — and that its finished
+  run is no longer used; those it makes impossible, and those no longer
+  needed;
 - a job still running a stage the change makes anew: it runs on with what it
   was given, and `job cancel` stops it;
 - the computed definitions that will be computed again.

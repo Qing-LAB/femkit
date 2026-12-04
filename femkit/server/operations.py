@@ -42,9 +42,20 @@ STOP_WAIT = GRACE + 5.0
 
 # ------------------------------------------------------------------ requests
 
-def _target(req: TargetRequest | StatusRequest) -> Listen:
-    """The server a request names: on the socket, or on its port (its schema refuses both)."""
-    return Listen.unix() if req.socket else Listen(port=req.port or DEFAULT_PORT)
+def _socket_here(ctx: Context) -> bool:
+    """Whether the server listens on a Unix socket where neither is asked: what the place this
+    process runs declares, `socket` in femkit/data/where.toml — a cluster's login node (web.md § 4)."""
+    return catalogue.where(ctx)[place(catalogue.schedulers(ctx), ctx.env).where].socket
+
+
+def _target(req: TargetRequest | StatusRequest, ctx: Context) -> Listen:
+    """The server a request names: on the socket, or on its port (its schema refuses both); naming
+    neither, the one a start naming neither makes here (`_listen`, web.md § 4)."""
+    if req.socket:
+        return Listen.unix()
+    if req.port is not None:
+        return Listen(port=req.port)
+    return Listen.unix() if _socket_here(ctx) else Listen(port=DEFAULT_PORT)
 
 
 def _holds(listen: Listen) -> tuple[str, list[dict]]:
@@ -54,13 +65,15 @@ def _holds(listen: Listen) -> tuple[str, list[dict]]:
             [view.command(SERVE_STOP, **protocol.target(listen.name)).model_dump(mode="json")])
 
 
-def _listen(req: ServeRequest, ctx: Context) -> Listen:
-    """A Unix socket when asked, or on a cluster's login node unless TCP is asked (web.md § 4)."""
-    login = place(catalogue.schedulers(ctx), ctx.env).where == "login node"
-    if req.socket or (login and not req.tcp):
+def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
+    """Where ``verb``, `serve start` or `serve foreground`, listens: a Unix socket when asked, or,
+    unless TCP is asked, where the place this process runs declares it (`_socket_here`, web.md § 4).
+    A port stated beside `--socket` its schema refuses; one stated there without `--tcp` is refused
+    here, offering ``verb`` again over TCP."""
+    if req.socket or (_socket_here(ctx) and not req.tcp):
         if req.port is not None:  # a port stated is never dropped
             raise UsageError(f"the server would listen on a Unix socket here, not on port {req.port}",
-                             (view.command(SERVE_START, tcp=True, port=req.port), view.command(SERVE_START, socket=True)),
+                             (view.command(verb, tcp=True, port=req.port), view.command(verb, socket=True)),
                              code="port-without-tcp", subject="port")
         return Listen.unix()
     return Listen(port=req.port or DEFAULT_PORT)
@@ -275,17 +288,17 @@ def _outcome(plan: Plan, status: str, where: Path, listen: Listen, token: str | 
 
 # ------------------------------------------------------------------ start and foreground
 
-def _start_basis(req: ServeRequest, ctx: Context) -> dict:
-    """Where it would listen, that server's state, and the state of the environment it runs
+def _start_basis(req: ServeRequest, ctx: Context, verb: view.Verb) -> dict:
+    """Where ``verb`` would listen, that server's state, and the state of the environment it runs
     in: what a start rests on."""
     from femkit.envs.state import observe
-    listen, environment = _listen(req, ctx), _child(ctx).environment
+    listen, environment = _listen(req, ctx, verb), _child(ctx).environment
     return {"state": machine(ctx).observe(facts(listen.name)).value, "listen": listen.as_json(),
             environment: observe(ctx, environment)[1].value}
 
 
 def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
-    listen = _listen(req, ctx)
+    listen = _listen(req, ctx, SERVE_START if detached else SERVE_FOREGROUND)
     f = facts(listen.name)
     m = machine(ctx)
     state = m.observe(f)
@@ -328,7 +341,7 @@ class ServeStart:
         return _start_plan(req, ctx, detached=True)
 
     def observe(self, req: ServeRequest, ctx: Context) -> dict:
-        return _start_basis(req, ctx)
+        return _start_basis(req, ctx, SERVE_START)
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ServeOutcome:
         # the runner holds the server's lock (subject "plan")
@@ -382,7 +395,7 @@ class ServeForeground:
         return _start_plan(req, ctx, detached=False)
 
     def observe(self, req: ServeRequest, ctx: Context) -> dict:
-        return _start_basis(req, ctx)
+        return _start_basis(req, ctx, SERVE_FOREGROUND)
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ServeOutcome:
         req = ServeRequest.model_validate(plan.request)
@@ -459,7 +472,7 @@ class ServeRestart:
     effect then."""
 
     def plan(self, req: TargetRequest, ctx: Context) -> Plan:
-        name = _target(req).name
+        name = _target(req, ctx).name
         f = facts(name)
         m = machine(ctx)
         state = m.observe(f)
@@ -472,12 +485,12 @@ class ServeRestart:
 
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
         """The supervisor the pidfile names: the one a restart signals."""
-        f = facts(_target(req).name)
+        f = facts(_target(req, ctx).name)
         return {"supervisor": f.pidfile.supervisor.as_json() if f.pidfile else None}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ServeOutcome:
         req = TargetRequest.model_validate(plan.request)
-        f = facts(_target(req).name)
+        f = facts(_target(req, ctx).name)
         _child_locks(f, req.force, SERVE_RESTART)  # again: the page may have started one since the plan
         listen, token, held = f.pidfile.listen, _read_token(f.name), {}
 
@@ -499,7 +512,7 @@ class ServeStop:
     """Stop the server. Its token, and its socket if it has one, are removed."""
 
     def plan(self, req: TargetRequest, ctx: Context) -> Plan:
-        name = _target(req).name
+        name = _target(req, ctx).name
         f = facts(name)
         m = machine(ctx)
         state = m.observe(f)
@@ -517,11 +530,11 @@ class ServeStop:
     def observe(self, req: TargetRequest, ctx: Context) -> dict:
         """The server's state: what a stop does depends on it — read under the lock it holds on a
         stale server as under none (core.md § 5)."""
-        return {"state": machine(ctx).observe(facts(_target(req).name)).value}
+        return {"state": machine(ctx).observe(facts(_target(req, ctx).name)).value}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> ServeOutcome:
         req = TargetRequest.model_validate(plan.request)
-        name = _target(req).name
+        name = _target(req, ctx).name
         f = facts(name)
         listen = f.pidfile.listen if f.pidfile else Listen.named(name)
         if any(s.id == STOP for s in plan.steps):
@@ -629,7 +642,7 @@ def serve_status(req: StatusRequest, ctx: Context) -> StatusResult:
     """Show your servers here: is each up, and does it answer. Name one with --port or --socket
     to print its address, with its token, too."""
     if req.port is not None or req.socket:
-        name = _target(req).name
+        name = _target(req, ctx).name
         row = _row(ctx, name)
         token = _read_token(name) if row.answers else None
         p = protocol.read_pidfile(protocol.pidfile(name))

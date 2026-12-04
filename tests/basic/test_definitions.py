@@ -11,6 +11,7 @@ from tests import kit
 from tests.kit import ctx as kit_ctx, planned, refused, run
 from femkit.core import dirs
 from femkit.core.dirs import CONTROL
+from femkit.core import persist
 from femkit.core.persist import exact_number, write_toml
 from femkit.core.schema import DefinitionError, load_toml, validate
 from femkit.definitions import catalogue
@@ -25,6 +26,30 @@ def test_every_shipped_definition_loads():
     """Fails if any shipped file stops loading (definitions.md § 2.3: a test runs schema check)."""
     result = run("schema.check")
     assert result.ok(), result.text()
+
+
+def test_each_file_a_run_holds_carries_the_version_of_its_own_file():
+    """Fails if a file of femkit's code that a run holds — each entry of `programs.toml` keyed by its
+    path, a module among them — differs from the SHA-256 its version states, or states another
+    SHA-256 than the last commit's under the same serial: a changed file whose serial was not raised
+    (workflow.md § 2.1; ADR 0036 decision 4). It names each such entry, the next serial, today's
+    date and the SHA-256 to write."""
+    import datetime
+    import subprocess
+    today = datetime.date.today().isoformat()
+    shown = subprocess.run(["git", "show", "HEAD:femkit/data/programs.toml"], cwd=SHIPPED.parent.parent,
+                           capture_output=True, text=True, check=True).stdout
+    committed = {p: e.get("version") for p, e in tomllib.loads(shown).items()}
+    stale = []
+    for path, entry in catalogue.load_programs(SHIPPED).items():
+        if entry.version is None:
+            continue
+        was = committed.get(path) or {}
+        now = persist.sha256(catalogue.program_source(path))
+        if now != entry.version.sha256 or (was.get("sha256", now) != now and was["serial"] >= entry.version.serial):
+            stale.append(f'["{path}"]: version = {{ serial = {max(entry.version.serial, was.get("serial", 0)) + 1}, '
+                         f'date = {today}, sha256 = "{now}" }}')
+    assert not stale, "raise each changed file's version in femkit/data/programs.toml:\n" + "\n".join(stale)
 
 
 @pytest.mark.parametrize("written", ["across two lines", "change before when"])
@@ -438,7 +463,7 @@ def test_a_manager_command_names_exactly_the_values_femkit_renders_it_with(tmp_p
 
 
 DERIVED = {"description": "d", "section": "7-derived-quantities"}
-KIND = {"description": "d", "section": "3-conditions-on-an-outer-boundary",
+KIND = {"description": "d", "section": "3-conditions-on-a-face",
         "defines": {"quantity": "phi", "normal": "none", "sign": 1}, "parameters": {"value": {"unit": "V", "description": "d"}}}
 
 
@@ -743,16 +768,6 @@ def test_two_engine_definitions_declaring_one_engine_are_refused_each_in_its_fil
                                                           "environments/ngsolve.toml": ["engine"]}
 
 
-def test_two_environments_taking_the_projects_packages_are_refused_each_in_its_file(definitions):
-    """Fails if two tool environments' definitions may both take the packages projects declare —
-    a project's scripts run in one environment, where its packages are installed and against whose
-    modules `observe.py` is checked — or the refusal names but one, or not at its `projects`
-    (definitions.md §§ 2.2, 4.7; models.md § 5.2)."""
-    (definitions / "environments" / "again.toml").write_text(_shipped("postprocess"))
-    assert _refused_in(definitions, load_environments) == {"environments/again.toml": ["projects"],
-                                                          "environments/postprocess.toml": ["projects"]}
-
-
 def test_a_studys_engine_resolves_to_its_definitions_environment_or_its_cuda_twin_where_gpus_are_asked():
     """Fails if an engine is not resolved to the environment whose definition declares it, its
     `-cuda` twin where the study's solve asks GPUs, or a name no definition declares — a tool's — to
@@ -904,7 +919,7 @@ def test_a_property_that_misstates_itself_does_not_load(definitions, change, at)
     ("states/part.toml", "unloadable = {}", 'unloadable = { fix = { describe = "d", operation = "part.fix" } }',
      "actions.unloadable.fix.operation"),
     ("states/part.toml", 'state = "complete"\nwhen = "otherwise"', 'state = "complete"\nwhen = "loads"',
-     "rules[2].when"),
+     "rules[3].when"),
     ("project/layout.toml", 'folder = "physics"', 'folder = "studies"', "folders"),
     ("states/stage.toml", 'pending = ["restate", "place"]', 'pending = ["restate", "place"]\nmended = ["place"]',
      "does.mended"),
@@ -987,6 +1002,18 @@ def test_a_filler_type_whose_declarations_lie_in_no_type_of_definition_does_not_
     with pytest.raises(DefinitionError) as caught:
         catalogue.load_stages(kit.ctx().definitions)
     assert "fillers.mesher.declarations" in [path for path, _ in caught.value.problems], caught.value.problems
+
+
+def test_a_part_a_stage_is_made_from_that_no_declaration_has_does_not_load(definitions):
+    """Fails if a filler type of `stages.toml` may name, among the parts of its declaration a stage
+    is made from, one its declarations have not — the stage's identity would fail at `study flow`
+    instead of at load (workflow.md § 2.1; definitions.md § 2.3: a reference names something)."""
+    kit.rewrite(definitions / "stages.toml", 'stage_parts = ["reads", "writes"]\n\n[fillers.converter]',
+                'stage_parts = ["reads", "written"]\n\n[fillers.converter]')
+    with pytest.raises(DefinitionError) as caught:
+        catalogue.load_stages(kit.ctx().definitions)
+    assert caught.value.problems == [("fillers.mesher.stage_parts", "'written' is no field of an entry of "
+                                                                     "`meshers`")], caught.value.problems
 
 
 @pytest.mark.parametrize("field", ["keyword", "sign", "unit"])

@@ -181,21 +181,25 @@ def test_a_supervisor_killed_outright_leaves_a_stale_server_its_child_ends_with(
     assert machine(ctx()).observe(facts(name)) == "running"
 
 
-@pytest.mark.parametrize("request_", [{"port": 9000}, {"port": 9000, "socket": True}], ids=["login node", "--socket"])
-def test_a_port_stated_where_the_server_would_listen_on_a_socket_is_refused(request_):
-    """Fails if `start` drops a stated port and listens on a Unix socket — the default on a login
-    node, which these tests stand on, or asked with --socket — instead of refusing, offering
-    the port over TCP (web.md § 4)."""
+@pytest.mark.parametrize("verb", ["serve.start", "serve.foreground"])
+def test_a_port_stated_where_the_server_would_listen_on_a_socket_is_refused(verb):
+    """Fails if `start` or `foreground` drops a stated port and listens on a Unix socket — the
+    default on a login node, which these tests stand on — instead of refusing, offering the command
+    typed again with the port over TCP, never another command (web.md § 4)."""
     with refused(UsageError, "port-without-tcp", "port") as caught:
-        apply("serve.start", **request_)
-    assert caught.value.next[0].call.request == {"tcp": True, "port": 9000}
+        apply(verb, port=9000)
+    offered = caught.value.next[0].call
+    assert (offered.operation, offered.request) == (verb, {"tcp": True, "port": 9000})
 
 
-@pytest.mark.parametrize("verb", ["serve.stop", "serve.status"])
+@pytest.mark.parametrize("verb", ["serve.start", "serve.stop", "serve.status"])
 def test_a_port_stated_beside_the_socket_is_refused_not_dropped(verb):
-    """Fails if `--socket --port N` acts on the socket's server and drops the port stated (web.md § 4)."""
-    with refused(UsageError, "invalid-request", verb):
-        (apply if verb == "serve.stop" else run)(verb, socket=True, port=9000)
+    """Fails if `--socket --port N` acts on the socket's server and drops the port stated, or is
+    refused otherwise than as the request's own refusal, naming both, with no next step (web.md § 4;
+    api.md § 4.1)."""
+    with refused(UsageError, "invalid-request", verb) as caught:
+        (run if verb == "serve.status" else apply)(verb, socket=True, port=9000)
+    assert "--socket and --port" in str(caught.value) and caught.value.next == ()
 
 
 def test_a_plan_to_start_makes_nothing_not_even_the_runtime_folder():
@@ -989,6 +993,17 @@ def test_a_socket_file_left_by_an_ended_server_is_cleared_and_a_live_one_refused
         live.listen(1)
         with refused(Refused, "address-held", str(path)):
             apply("serve.start", socket=True)
+    assert not protocol.pidfile(protocol.SOCKET_NAME).exists()
+
+
+def test_a_stop_naming_no_server_stops_the_one_a_start_naming_none_made_here(short_home):
+    """Fails if, on a cluster's login node, which these tests stand on, a bare `serve stop` looks for
+    a server on port 8000 while the bare `serve start` before it listens on the Unix socket — the
+    manual's own pair of lines — so the server runs on (web.md § 4)."""
+    started = apply("serve.start")
+    assert started.ok(), started.text()
+    assert protocol.pidfile(protocol.SOCKET_NAME).exists()
+    assert apply("serve.stop").ok()
     assert not protocol.pidfile(protocol.SOCKET_NAME).exists()
 
 

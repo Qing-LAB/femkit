@@ -29,10 +29,11 @@ from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
-from femkit.definitions.models import CONSTRAINT, EnvironmentDefinition, ManagerKind
+from femkit.definitions.models import EnvironmentDefinition, ManagerKind, taken
 from femkit.envs import checks, fingerprints, layout, manager
 
 from femkit.core.persist import read_record
+from femkit.core.words import quoted
 from femkit.envs.records import ChecksRecord, Manifest
 from femkit.envs.requests import ENV_LIST
 
@@ -59,7 +60,7 @@ class OptIn:
     @property
     def said(self) -> str:
         """It as a sentence names it: a package by its name, a step by its words as code."""
-        return f"`{self.name}`" if self.by == "step" else self.name
+        return quoted(self.name) if self.by == "step" else self.name
 
 
 def _pip_name(name: str) -> str:
@@ -277,12 +278,14 @@ def usable(ctx: Context, name: str, by: str) -> EnvFacts:
 
 @dataclass(frozen=True)
 class Declared:
-    """What the projects under the projects root declare for an environment that takes their
-    packages (definitions.md § 4.7): each package as a project writes it, and a note at each project
-    file whose packages could not be read — it adds none."""
+    """What the projects under the projects root declare for each environment that takes their
+    packages, by the environment's name (definitions.md § 4.7): each package as a project writes
+    it, and a note at each project file whose packages for it could not be read — it adds none
+    there. Its keys are those environments, each with a table of its name in the project file
+    (models.md § 2), whether any project lists a package or none."""
 
-    packages: list[str] = field(default_factory=list)
-    notes: list[Issue] = field(default_factory=list)
+    packages: dict[str, list[str]] = field(default_factory=dict)
+    notes: dict[str, list[Issue]] = field(default_factory=dict)
 
 
 #: What gives, for a context, what the projects under the projects root declare (definitions.md
@@ -298,10 +301,11 @@ def provide(declared: Callable[[Context], Declared]) -> None:
 
 
 def projects(ctx: Context) -> Declared:
-    """What the projects under the projects root declare — each package once, in order — read once
-    per invocation (definitions.md § 4.7): what an environment that takes them is installed with
-    beside its own, and delivered into as it stands (envs.md §§ 3.3, 4.1). Observing an environment
-    never reads it: no package a project declares changes an environment's state (envs.md § 3.1)."""
+    """What the projects under the projects root declare for each environment — each package once,
+    in order — read once per invocation (definitions.md § 4.7): what an environment that takes them
+    is installed with beside its own, and delivered into as it stands (envs.md §§ 3.3, 4.1).
+    Observing an environment never reads it: no package a project declares changes an environment's
+    state (envs.md § 3.1)."""
     if not _DECLARED:
         raise RuntimeError("no one has handed the envs domain what the projects declare: femkit's start does "
                            "(registry.operations)")
@@ -309,7 +313,8 @@ def projects(ctx: Context) -> Declared:
 
 
 def _once(declared: Declared) -> Declared:
-    return Declared(packages=list(dict.fromkeys(sorted(declared.packages))), notes=declared.notes)
+    return Declared(packages={name: list(dict.fromkeys(sorted(found))) for name, found in declared.packages.items()},
+                    notes=declared.notes)
 
 
 def definition(ctx: Context, name: str) -> EnvironmentDefinition:
@@ -318,20 +323,17 @@ def definition(ctx: Context, name: str) -> EnvironmentDefinition:
     of."""
     envs = catalogue.environments(ctx)
     if name not in envs:
-        raise UsageError(f"no environment {name!r}; environments: {', '.join(sorted(envs))}",
+        raise UsageError(f"no environment {quoted(name)}; environments: {', '.join(sorted(envs))}",
                          (view.command(ENV_LIST),), code="no-such-environment", subject=name)
     return envs[name]
 
 
 def added(ctx: Context, name: str) -> list[str]:
-    """The packages the projects under the projects root declare that ``name`` is installed with
-    beside its own (envs.md § 4.3; definitions.md § 4.7): none for an environment that takes no
-    project's packages, and only new ones — none femkit's recipe declares or pins for it, under any
-    version, since what goes into it is the recipe's alone (envs.md § 4.4)."""
-    env = definition(ctx, name)
-    held = env.held
-    return [p for p in projects(ctx).packages
-            if (found := CONSTRAINT.match(p)) is None or found.group("name") not in held] if env.projects else []
+    """The packages the projects under the projects root list for ``name``, under its name, that it is
+    installed with beside its own (envs.md § 4.3; definitions.md § 4.7): none for an environment
+    that takes no project's packages, and only new ones — none femkit's recipe declares or pins for
+    it, under any version, since what goes into it is the recipe's alone (envs.md § 4.4)."""
+    return taken(projects(ctx).packages.get(name, []), definition(ctx, name).held)
 
 
 def lacking(ctx: Context, name: str, manifest: Manifest | None) -> list[str]:

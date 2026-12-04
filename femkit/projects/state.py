@@ -1,13 +1,15 @@
 """A part's state (projects.md § 8): observed, never stored, by the rules
 `femkit/data/states/part.toml` declares over the facts gathered and named here — whether the
-part's file loads and the errors `project check` has on it; a warning or a note changes no state
-— and its next steps, the rows its state's table gives it: a study whose cases `study prep` can
-make, its prep, asking the engine of those that can solve it, which a layer above the door says,
-since only it reads a study's cases — none of them while an error stands anywhere in the project,
-the first error being the project's next step: the one filter every reader of the parts' steps
-reads through (`observe`). The errors on a part are one predicate, `errors`: its state reads it, and so
-does what refuses the prep of a study that uses the part (models.md § 5.3) — the findings on it, by
-their subject (`on`). A project's state is a count over its parts, never a machine of its own.
+part's file loads, the errors `project check` has on it, and, for a study, whether a part it uses
+has one, the parts a study uses told by a layer above the door, since only it reads a study; a
+warning or a note changes no state — and its next steps, the rows its state's table gives it: a
+study whose cases `study prep` can make, its prep, asking the engine of those that can solve it,
+which that layer says too, since only it reads a study's cases — none of them while an error stands
+anywhere in the project, the first error being the project's next step: the one filter every reader
+of the parts' steps reads through (`observe`). The errors on a part are one predicate, `errors`: its
+state reads it, a study's state reads it on each part the study uses, and so does what refuses the
+prep of a study that uses the part (models.md § 5.3) — the findings on it, by their subject (`on`).
+A project's state is a count over its parts, never a machine of its own.
 
 A project folder — the folder a project is, under the projects root — is another subject: what may
 be done to it, by the rules `femkit/data/states/project_folder.toml` declares over the facts gathered
@@ -40,6 +42,7 @@ class PartFacts:
     loads: bool          # its file loads
     errors: int          # the errors on it
     project: str         # its project, by its name: what its steps name
+    uses_errors: bool             # for a study, a part it uses has an error on it; false for any other
     prepares: str | None = None   # for a study whose cases `study prep` can make, its name; none for any other
     engines: tuple[str, ...] | None = None   # for such a study, the engines that can solve it: what its prep's
                                              # engine may be; none where that cannot be told, or for any other
@@ -48,6 +51,7 @@ class PartFacts:
 BINDING = states.Binding("part", {
     "loads": lambda f: f.loads,
     "errors": lambda f: f.errors > 0,
+    "uses_errors": lambda f: f.uses_errors,
 }, values={"project": lambda f: f.project, "study": lambda f: f.prepares},
    choices={"engine": lambda f: f.engines}, drawn=True)
 
@@ -65,16 +69,16 @@ def errors(opened: Opened, part: Part, issues: Iterable[Issue]) -> list[Issue]:
     return [i for i in on(opened, part, issues) if i.severity == "error"]
 
 
-def facts(opened: Opened, part: Part, issues: Iterable[Issue],
-          prepares: Mapping[str, Sequence[str] | None] | None = None) -> PartFacts:
-    """The part's facts, from the project as opened, the findings on its parts, and the studies
-    whose cases `study prep` can make, by their addresses, each with the engines that can solve it —
-    none where that cannot be told."""
+def facts(opened: Opened, part: Part, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
+          broken: Iterable[str]) -> PartFacts:
+    """The part's facts, from the project as opened, the findings on its parts, the studies whose
+    cases `study prep` can make, by their addresses, each with the engines that can solve it — none
+    where that cannot be told — and the studies a part they use has an error on, ``broken``, by
+    their addresses: what the models domain, which reads a study, tells (models.md § 5.3)."""
     mine = on(opened, part, issues)
-    prepares = prepares or {}
     held = prepares.get(str(part.address))
     return PartFacts(loads=part.data is not None, errors=sum(i.severity == "error" for i in mine),
-                     project=opened.project.name,
+                     project=opened.project.name, uses_errors=str(part.address) in broken,
                      prepares=part.address.name if str(part.address) in prepares else None,
                      engines=tuple(held) if held is not None else None)
 
@@ -95,19 +99,20 @@ def erred(issues: Iterable[Issue]) -> bool:
     return any(i.severity == "error" for i in issues)
 
 
-def observe(ctx: Context, opened: Opened, issues: Iterable[Issue],
-            prepares: Mapping[str, Sequence[str] | None] | None = None) -> dict[str, Seen]:
+def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
+            broken: Iterable[str]) -> dict[str, Seen]:
     """Each part's state, its word and its next steps, by its address, from the project's findings
-    ``issues`` and the studies whose cases `study prep` can make, ``prepares``, by their addresses,
-    each with the engines that can solve it, which its prep asks of — every part's next steps none while an error stands among ``issues`` (`erred`): the one filter of
-    every reader of the parts' steps, `project check`, `project graph`, `study list` and `case list`
-    (projects.md § 8)."""
+    ``issues``, the studies whose cases `study prep` can make, ``prepares``, by their addresses,
+    each with the engines that can solve it, which its prep asks of, and the studies a part they use
+    has an error on, ``broken``, by their addresses — every part's next steps none while an error stands among ``issues``
+    (`erred`): the one filter of every reader of the parts' steps, `project check`, `project graph`,
+    `study list` and `case list` (projects.md § 8)."""
     machine = catalogue.machine(ctx, BINDING)
-    issues, prepares = list(issues), dict(prepares or {})
+    issues, broken = list(issues), frozenset(broken)
     offered = not erred(issues)
     out = {}
     for address, part in opened.parts.items():
-        f = facts(opened, part, issues, prepares)
+        f = facts(opened, part, issues, prepares, broken)
         state = machine.observe(f)
         out[address] = Seen(state.value, machine.word(state), machine.next(state, f) if offered else ())
     return out

@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from femkit.core.view import Verb
 
-from femkit.core.commandline import ARGUMENT, WORDS, contradicting
+from femkit.core.commandline import ARGUMENT, WORDS
 from femkit.config import settings
 from femkit.core.schema import Model
 from typing import Literal
 
-from pydantic import Field, create_model, model_validator
+from pydantic import Field, create_model
 
 
 class PathRequest(Model):
@@ -51,29 +51,22 @@ SetRequest = create_model(
     key=(Literal[tuple(k.dotted for k in settings.keys())],    # the keys config.toml has, and no other
          Field(description="a dotted key, e.g. build.jobs",
                json_schema_extra={**ARGUMENT, "manual": settings.SETTINGS_SECTION})),
+    # its words and a flag stating a list empty contradict each other (config.md § 3.2)
     value=(list[str], Field(default_factory=list, description="its value: one word, or one for each item of a list",
-                            json_schema_extra={**WORDS, "manual": settings.SETTINGS_SECTION})),
+                            json_schema_extra={**WORDS, "manual": settings.SETTINGS_SECTION,
+                                               "contradicts": list(EMPTIES)})),
     **_empty_flags(),
 )
-
-
-def _one_form(req):
-    """A key's values and the flag stating it empty — `--preamble` and `--no-preamble` — contradict
-    each other: a request naming both is refused by its schema, never one of them dropped
-    (config.md § 3.2)."""
-    both = [(k.name, flag) for flag, k in EMPTIES.items() if getattr(req, flag) and getattr(req, k.name) is not None]
-    if both:
-        raise ValueError(contradicting(type(req), *both[0]))
-    return req
 
 
 InitRequest = create_model(
     "InitRequest",
     __base__=Model,
-    __validators__={"_one_form": model_validator(mode="after")(_one_form)},
     __doc__="Values for the keys config.toml lacks; a key not given may be proposed from what is measured here.",
+    # a key's values and the flag stating it empty contradict each other (config.md § 3.2)
     **{name: (k.annotation, Field(default=None, description=f"{k.dotted}: {k.description}",
-                                  json_schema_extra={a: k.extras[a] for a in ("cli", "manual") if a in k.extras}
+                                  json_schema_extra={**{a: k.extras[a] for a in ("cli", "manual") if a in k.extras},
+                                                     **({"contradicts": k.empty[0]} if k.empty else {})}
                                   or None))
        for name, k in OPTION_KEYS.items()},
     **_empty_flags(),

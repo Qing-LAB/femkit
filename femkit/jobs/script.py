@@ -45,6 +45,8 @@ STOP_SIGNALS = ("HUP", "INT", "QUIT", "ALRM", "TERM", "XCPU", "XFSZ", "VTALRM", 
 GOING_ON = ("USR1", "USR2")
 #: How long the exit trap waits for the monitor's closing lines, in seconds (jobs.md § 4, block 6).
 MONITOR_CLOSE = 10
+#: How often, in seconds, the exit trap looks whether the monitor opened its log, or closed.
+MONITOR_POLL = 0.1
 #: A line of a run script that holds the path of a file the run shares, written in by `job launch`.
 SHARED = re.compile(r"^share_(\d+)=('[^']*'|\S*)(  # .*)$", re.M)
 
@@ -356,10 +358,10 @@ def traps(s: Script) -> list[str]:
                   '  if [ -n "$monitor" ]; then       # once it opened its log it answers SIGTERM with its closing lines',
                   "    local n=0",
                   f'    while [ ! -e {q(s.files.name("monitor_log"))} ] && kill -0 "$monitor" 2>/dev/null && '
-                  f'[ "$n" -lt {MONITOR_CLOSE * 10} ]; do sleep 0.1; n=$((n + 1)); done',
+                  f'[ "$n" -lt {round(MONITOR_CLOSE / MONITOR_POLL)} ]; do sleep {MONITOR_POLL}; n=$((n + 1)); done',
                   '    kill -TERM "$monitor" 2>/dev/null',
-                  f'    while kill -0 "$monitor" 2>/dev/null && [ "$n" -lt {MONITOR_CLOSE * 10} ]; do '
-                  'sleep 0.1; n=$((n + 1)); done',
+                  f'    while kill -0 "$monitor" 2>/dev/null && [ "$n" -lt {round(MONITOR_CLOSE / MONITOR_POLL)} ]; do '
+                  f'sleep {MONITOR_POLL}; n=$((n + 1)); done',
                   "  fi"]
     lines += ["  exec >&- 2>&-",
               '  wait "$tee_pid" 2>/dev/null',

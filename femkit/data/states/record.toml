@@ -50,15 +50,14 @@ current = ["renew"]
 
 # What each state allows (jobs.md §§ 9.2, 9.3): measuring this machine again, written under the
 # record's name — `local`, this machine's own, is the probe's default and is not named. A current
-# record is measured again by its own probe where it lacks an environment's install fingerprint a
-# stage's identity needs, its environments changed since (workflow.md §§ 4, 7), and beside one
-# `env bootstrap` keeps (envs.md § 6.2); `doctor` and `job machines` name no step for a record that
-# is current.
+# record is measured again by its own probe where a prepare says an environment is not installed
+# there, its environments changed since (jobs.md § 3, step 4), and beside one `env bootstrap` keeps
+# (envs.md § 6.2); `doctor` and `job machines` name no step for a record that is current.
 [actions.absent]
 probe = { describe = "measure this machine, and write its record", operation = "job.probe", request = { write = true, name = "{name}" } }
 
 [actions.unloadable]
-probe = { describe = "measure this machine again, and write its record over the file", operation = "job.probe", request = { write = true, name = "{name}" } }
+probe = { describe = "measure this machine again, and write its record", operation = "job.probe", request = { write = true, name = "{name}" } }
 
 [actions.stale]
 probe = { describe = "measure this machine again, and write its record", operation = "job.probe", request = { write = true, name = "{name}" } }

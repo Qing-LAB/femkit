@@ -7,7 +7,6 @@ stage programs run as a job runs them."""
 from __future__ import annotations
 
 import dataclasses
-import importlib
 import json
 import os
 import subprocess
@@ -505,12 +504,15 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
 
 # ------------------------------------------------------------------ a stage's identity
 
-def test_a_stage_s_id_holds_no_shape_number_of_its_record():
-    """Fails if a stage's ID changes with `stage.json`'s shape number, or is not the SHA-256 of what
-    it is made from alone (workflow.md § 4: "`stage.json`'s shape number is no part of what a stage
-    is made from")."""
-    made = identity.Made(kind="mesh", takes_from={}, documents={}, filler=None, plan=None, brings={}, extras={},
-                         engine="elmer", environment="gmsh", programs={}, target="h", fingerprint="f")
+def test_a_stages_id_holds_its_records_shape_and_its_record_no_version_of_femkits_code():
+    """Fails if a stage's ID is not the SHA-256 of what it is made from with `stage.json`'s shape
+    number — a record of an older shape would lie in a current stage's folder — or `stage.json`
+    holds anything of femkit's code, whose versions lie with its copies in `prepared.json`
+    (workflow.md § 4: "shape number is part of a stage's ID"; "Each file of femkit's code it runs
+    is recorded with its copy"; conventions § 2)."""
+    made = identity.Made(kind="mesh", takes_from={}, documents={}, filler=None, brings={}, extras={},
+                         engine="elmer", environment="gmsh", target="h")
     kept = json.loads(identity.kept(kit.ctx(), made)["stage.json"])
-    assert kept["schema"] == identity.SHAPE
-    assert identity.identity(made) == identity.persist.canonical_sha256(kept["made_from"])
+    assert set(kept) == {"schema", "made_from", "prepared"} and kept["schema"] == identity.SHAPE
+    assert identity.identity(made) == identity.persist.canonical_sha256(
+        {"schema": identity.SHAPE, "made_from": kept["made_from"]})

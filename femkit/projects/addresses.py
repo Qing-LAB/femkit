@@ -25,6 +25,7 @@ from typing import Collection, Mapping
 from femkit.core.errors import UsageError
 from femkit.core.persist import BARE, plain_value
 from femkit.core.schema import key_path
+from femkit.core.words import quoted
 from femkit.projects import names
 
 #: A stage's ID: the SHA-256 of what it is made from, in hexadecimal (workflow.md § 4).
@@ -34,7 +35,7 @@ FILE_STEP = re.compile(names.FILE_STEP)
 
 
 def _refuse(text: str, why: str) -> UsageError:
-    return UsageError(f"{text!r} is not an address: {why}; an address is <kind>:<name>[:<dotted path>], "
+    return UsageError(f"{quoted(text)} is not an address: {why}; an address is <kind>:<name>[:<dotted path>], "
                       f"<kind>:<name>@<file>, or one of {', '.join(f'{form}:…' for form in MADE)}",
                       code="bad-address", subject=text)
 
@@ -58,12 +59,12 @@ def split_path(text: str, whole: str | None = None) -> tuple[str, ...]:
         else:
             match = BARE.match(text, i)
             if not match:
-                raise _refuse(whole or text, f"a key must be bare or quoted, at {text[i:]!r}")
+                raise _refuse(whole or text, f"a key must be bare or quoted, at {quoted(text[i:])}")
             keys.append(match.group())
             i = match.end()
         if i < len(text):
             if text[i] != ".":
-                raise _refuse(whole or text, f"keys are joined by `.`, at {text[i:]!r}")
+                raise _refuse(whole or text, f"keys are joined by `.`, at {quoted(text[i:])}")
             i += 1
             if i == len(text):
                 raise _refuse(whole or text, "a dotted path does not end with `.`")
@@ -131,9 +132,9 @@ def _stage(text: str, rest: str) -> Stage:
         raise _refuse(text, "a stage is named by its study's name, then its kind and its ID")
     kind, id_ = steps[-2:]
     if not re.fullmatch(names.STEP, kind):
-        raise _refuse(text, f"{kind!r} is no stage kind's name: one step of the name rule")
+        raise _refuse(text, f"{quoted(kind)} is no stage kind's name: one step of the name rule")
     if not ID.fullmatch(id_):
-        raise _refuse(text, f"{id_!r} is no stage's ID: a SHA-256, in 64 hexadecimal digits")
+        raise _refuse(text, f"{quoted(id_)} is no stage's ID: a SHA-256, in 64 hexadecimal digits")
     return Stage(study, kind, id_)
 
 
@@ -142,14 +143,14 @@ def _launch(text: str, rest: str) -> Launch:
     if not names.valid(study):
         raise _refuse(text, "a launch folder is named by its study's name, then its own")
     if not FILE_STEP.fullmatch(name):
-        raise _refuse(text, f"{name!r} is no launch folder's name: letters, digits, `.`, `_` and `-`, not starting "
+        raise _refuse(text, f"{quoted(name)} is no launch folder's name: letters, digits, `.`, `_` and `-`, not starting "
                             "with `.` or `-`")
     return Launch(study, name)
 
 
 def _job(text: str, rest: str) -> Job:
     if not FILE_STEP.fullmatch(rest):
-        raise _refuse(text, f"{rest!r} is no job's ID: letters, digits, `.`, `_` and `-`, not starting with `.` or "
+        raise _refuse(text, f"{quoted(rest)} is no job's ID: letters, digits, `.`, `_` and `-`, not starting with `.` or "
                             "`-`")
     return Job(rest)
 
@@ -168,7 +169,7 @@ def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),
     if kind in MADE:
         return MADE[kind](text, rest)
     if kind not in kinds:
-        raise _refuse(text, f"no kind {kind!r}; kinds: {', '.join(sorted(kinds))}")
+        raise _refuse(text, f"no kind {quoted(kind)}; kinds: {', '.join(sorted(kinds))}")
     if not kinds[kind]:
         return Address(kind, None, split_path(rest, text) if sep and rest else ())
     if not sep or not rest:
@@ -177,10 +178,10 @@ def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),
     name, sep, path = head.partition(":")
     bare = name.removeprefix(names.GLOBAL)
     if bare != name and kind not in libraries:
-        raise _refuse(text, f"only a name of a kind with a global library opens with {names.GLOBAL!r}: "
+        raise _refuse(text, f"only a name of a kind with a global library opens with {quoted(names.GLOBAL)}: "
                             f"{', '.join(sorted(libraries)) or 'none'}")
     if not names.valid(bare):
-        raise _refuse(text, f"{name!r} breaks the name rule: lowercase steps joined by `/`")
+        raise _refuse(text, f"{quoted(name)} breaks the name rule: lowercase steps joined by `/`")
     if not at:
         return Address(kind, name, split_path(path, text) if sep and path else ())
     own = (folders or {}).get(kind)
@@ -188,7 +189,7 @@ def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),
         raise _refuse(text, f"only a part that is a folder holds files, each named after the part's name: "
                             f"{', '.join(sorted(folders or {})) or 'none'}")
     if not names.FILE.fullmatch(file):
-        raise _refuse(text, f"{file!r} is no file of a part's folder: steps of letters, digits, `.`, `_` and `-`, "
+        raise _refuse(text, f"{quoted(file)} is no file of a part's folder: steps of letters, digits, `.`, `_` and `-`, "
                             "none starting with `.` or `-`")
     if file == own:
         raise _refuse(text, f"{own} is the {kind}'s own file, which `{kind}:{name}` names")

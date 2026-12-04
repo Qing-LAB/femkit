@@ -17,7 +17,8 @@ How a chapter marks what runs — nothing of it shows on GitHub but the blocks t
   line what it prints. A typed line is `femkit …`, run from the folder the session is in through
   the `femkit` command the install script writes — made from the same source,
   `femkit/data/launcher.sh`, in the session's home, running femkit from this checkout on this
-  Python, the session's own variables in place of its clean start; `cd FOLDER`, which moves the session; or one of the shell commands `SHELL` names, run
+  Python, the session's own variables in place of its clean start, and no manager: a session
+  names none (`unset`), as on a machine where nothing else is set; `cd FOLDER`, which moves the session; or one of the shell commands `SHELL` names, run
   by bash. A session starts in its home folder, `~`, as a person's shell does.
 - A file the story writes or changes is the block after an HTML comment:
   `<!-- write PATH -->` before a block that is the file's whole text, and `<!-- edit PATH -->`
@@ -82,6 +83,12 @@ LAUNCHER = REPO / "femkit" / "data" / "launcher.sh"
 #: femkit's home rule (config.md § 2), read here as a file: its variable, which a session's commands
 #: never inherit.
 HOME_RULE = REPO / "femkit" / "data" / "home.toml"
+#: The package managers' kinds, read here as files: each names the variable its shell hook sets to
+#: the manager's path (`activate.executable`, envs.md § 7.1), which a session's commands never inherit.
+MANAGERS = REPO / "femkit" / "data" / "managers"
+#: The launcher's line that hands femkit the manager the install script found, which a session's
+#: `femkit` command leaves out: the variable it exports.
+HANDED = re.compile(r"export (\w+)=\{manager\}")
 #: The folder of the session's home that stands for `~/.local/bin`, where the install script links the
 #: `femkit` command: it holds the session's `femkit` command.
 ON_PATH = ".control-bin"
@@ -294,12 +301,13 @@ def shell_word(value: str) -> str:
 def launcher(path: Path, python: str, checkout: Path) -> Path:
     """The `femkit` command the install script writes, made at ``path`` from its one source as the
     script fills it — `{checkout}`, then `{python}`, each a shell word — running femkit from
-    ``checkout`` on ``python``; what femkit's own process sheds of the shell, `{sheds}`, left out: a
-    session's variables are the ones `environment` sets for it, a terminal's, its output unbuffered and
-    in order as a terminal shows it."""
+    ``checkout`` on ``python``. Two of its lines are left out: what femkit's own process sheds of the
+    shell, `{sheds}`, and the line that hands femkit the manager the script found, `{manager}`'s. A
+    session's variables are the ones `environment` sets for it, a terminal's, its output unbuffered
+    and in order as a terminal shows it, and the manager they name, if any, is the session's."""
     text = LAUNCHER.read_bytes().decode("utf-8")
     text = text.replace("{checkout}", shell_word(str(checkout))).replace("{python}", shell_word(python))
-    text = text.replace("{sheds}\n", "")
+    text = "".join(line for line in text.replace("{sheds}\n", "").splitlines(keepends=True) if "{manager}" not in line)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
     path.chmod(0o755)
@@ -335,10 +343,16 @@ UNSET = frozenset({"PYTHONPATH", "PYTHONHOME"})
 
 def unset() -> frozenset[str]:
     """What a session's commands never inherit: femkit's home, so femkit's is the session's home
-    folder's default place; and `UNSET`'s (config.md § 2)."""
+    folder's default place (config.md § 2); every variable that names a package manager — the one
+    the launcher hands femkit, and each manager's shell hook's — so a session finds none, as on a
+    machine where nothing else is set (envs.md § 7.1); and `UNSET`'s."""
     with open(HOME_RULE, "rb") as f:
         rule = tomllib.load(f)
-    return frozenset({rule["variable"], *UNSET})
+    hooks = set()
+    for kind in sorted(MANAGERS.glob("*.toml")):
+        with open(kind, "rb") as f:
+            hooks.add(tomllib.load(f)["activate"]["executable"])
+    return frozenset({rule["variable"], *hooks, *HANDED.findall(LAUNCHER.read_text(encoding="utf-8")), *UNSET})
 
 
 def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
@@ -498,8 +512,7 @@ def run(path: Path, base: dict[str, str]) -> list[Example]:
 def rewrite(path: Path) -> int:
     """Run ``path`` and write back each example whose printed lines differ from what it shows;
     the number written."""
-    base = {k: v for k, v in os.environ.items() if k not in ("FEMKIT_ENV_MANAGER", "CONDA_EXE", "MAMBA_EXE")}
-    ran = run(path, base)
+    ran = run(path, dict(os.environ))
     lines = path.read_text(encoding="utf-8").splitlines()
     changed = 0
     for example in reversed(ran):

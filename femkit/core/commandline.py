@@ -15,7 +15,7 @@ import functools
 import shlex
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, Mapping
+from typing import Any, Iterable, Literal, Mapping
 
 from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
@@ -196,7 +196,7 @@ def spelling(name: str, field: FieldInfo) -> Spelling:
 def written(name: str, field: FieldInfo) -> str:
     """A request field as a person types it (api.md § 4.1): an argument by its name in capitals,
     `STUDY`, `NAMES...`; a flag as itself; an option with its value — its choices, each as the shell
-    takes it, `--into library|project`, `--activation 'source activate'|…`, or its name in
+    takes it, `--activation 'source activate'|…`, or its name in
     capitals, `--as NAME` — and `...` after an option given once for each value, `--mpi MPI...`:
     what a refusal of a request names it by, on every surface."""
     s = spelling(name, field)
@@ -207,15 +207,25 @@ def written(name: str, field: FieldInfo) -> str:
     return f"{s.flag} {'|'.join(word(c) for c in closed(s.element)) or name.upper()}{'...' if s.many else ''}"
 
 
+def _named(model: type[BaseModel], name: str) -> str:
+    """A field of ``model`` as a refusal of two fields names it: an argument by its name in
+    capitals, `NAMES...`, a flag or an option by its flag alone, `--port`."""
+    field = model.model_fields[name]
+    return written(name, field) if spelling(name, field).kind == "argument" else spelling(name, field).flag
+
+
 def contradicting(model: type[BaseModel], first: str, second: str) -> str:
     """What a request refused for two of ``model``'s fields given together says, on every surface
-    (core.md § 9): each as a person types it — an argument by its name in capitals, `NAMES...`, a
-    flag or an option by its flag alone, `--port` — and no next step, as the person keeps one of
-    them."""
-    def named(name: str) -> str:
-        field = model.model_fields[name]
-        return written(name, field) if spelling(name, field).kind == "argument" else spelling(name, field).flag
-    return f"{named(first)} and {named(second)} contradict each other: give one"
+    (core.md § 9): each as the person gave it (`_named`), and no next step, as the person keeps one
+    of them (`operations.paired`)."""
+    return f"{_named(model, first)} and {_named(model, second)} contradict each other: give one"
+
+
+def neither(model: type[BaseModel], fields: Iterable[str]) -> str:
+    """What a request refused for giving none of ``model``'s ``fields``, of which it takes exactly
+    one (`either`), says, on every surface (core.md § 9): each as a person types it, with its value
+    (`written`); its next steps, the request again with each, are `operations.paired`'s."""
+    return f"{' or '.join(written(name, model.model_fields[name]) for name in fields)} is missing: give one"
 
 
 def word(value: Any) -> str:
@@ -237,12 +247,18 @@ def as_words(value: Any) -> list[str]:
     return [str(v) for v in value] if isinstance(value, (list, tuple)) else [str(value)]
 
 
+def verb_words(operation: str) -> list[str]:
+    """An operation's words after `femkit`, its group's and its verb's: `study.prep` → `study prep`
+    (api.md § 4)."""
+    return operation.split(".")
+
+
 def words(operation: str, request: type[BaseModel], values: Mapping[str, Any],
           fills: Mapping[str, str] = {}) -> list[str]:
     """The command for ``operation`` with ``values``, as its words after `femkit`: the
     verb, each argument, each flag and option a value differs from its default for, and each
     value still to fill as its placeholder (``fills``: field → what stands in its place)."""
-    out = operation.split(".")
+    out = verb_words(operation)
     for name, field in request.model_fields.items():
         s = spelling(name, field)
         if name in fills:

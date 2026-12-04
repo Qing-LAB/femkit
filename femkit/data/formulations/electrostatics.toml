@@ -24,29 +24,31 @@ complex = false
 # quantity, the normal it is taken along, and the sign its value takes (quantity = sign × value,
 # zero for a kind with no parameter) — the one statement every engine's translation starts from
 # (each engine's `[inputs.conditions]`, models.md § 9.1); its science document's section says why.
+# A face kind's `n.D`, taken `outward`, is the flux leaving the bodies that touch the face: on an
+# outer face one body touches it; on a face between two bodies, the sum over both (science § 3).
 
 [conditions.potential]
-description = "the boundary is held at a potential (a Dirichlet condition)"
-section = "3-conditions-on-an-outer-boundary"
+description = "the face is held at a potential (a Dirichlet condition)"
+section = "3-conditions-on-a-face"
 defines = { quantity = "phi", normal = "none", sign = 1 }            # phi = value
-parameters.value = { unit = "V", description = "the potential the boundary is held at" }
+parameters.value = { unit = "V", description = "the potential the face is held at" }
 
 [conditions.insulating]
-description = "no field line crosses the boundary: n . D = 0 (the natural condition)"
-section = "3-conditions-on-an-outer-boundary"
+description = "no flux leaves the bodies through the face: on an outer face, n . D = 0 (the natural condition)"
+section = "3-conditions-on-a-face"
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = 0
 
 [conditions.surface_charge]
-description = "the boundary is the surface of a conductor carrying a free charge; femkit writes n . D = -sigma"
-section = "3-conditions-on-an-outer-boundary"
+description = "a free charge sits on the face (a conductor's surface, or a charged sheet); femkit writes the outgoing flux as -sigma"
+section = "3-conditions-on-a-face"
 defines = { quantity = "n.D", normal = "outward", sign = -1 }        # n . D = -sigma
-parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the conductor's surface" }
+parameters.value = { unit = "C/m^2", description = "sigma, the free charge per unit area on the face" }
 
 [conditions.normal_flux]
-description = "a known flux crosses the boundary, which is no charged conductor (a cut through a larger problem)"
-section = "3-conditions-on-an-outer-boundary"
+description = "a known flux leaves the bodies through the face (on an outer face, a cut through a larger problem)"
+section = "3-conditions-on-a-face"
 defines = { quantity = "n.D", normal = "outward", sign = 1 }         # n . D = q
-parameters.value = { unit = "C/m^2", description = "q = n . D, with n pointing out of the domain" }
+parameters.value = { unit = "C/m^2", description = "q, the flux leaving the bodies through the face: n . D on an outer face" }
 
 [conditions.interface]
 description = "the two domains meet with phi and n . D continuous: no free charge on the face"

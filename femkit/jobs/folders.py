@@ -15,11 +15,12 @@ folder (framework.md § 1, rule 2).
 
 from __future__ import annotations
 
+import datetime
 import os
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Iterator, Mapping
+from typing import Iterator, Literal, Mapping
 
 from pydantic import Field
 
@@ -36,18 +37,40 @@ from femkit.jobs.runs import Job
 
 # ------------------------------------------------------------------ what a folder holds
 
+#: A copy's roles: the fields of a request whose words may name a program of femkit's, in the order
+#: the case's line says them (jobs.md § 3, step 7; workflow.md § 7) — the command first, whose
+#: serial the line says bare.
+COMMAND = "command"
+PROGRAM_ROLES = (COMMAND, "before", "check")
+
+
+class Copied(Model):
+    """One file of femkit's code a prepare copied into the folder, as `programs.toml` carried it then
+    (jobs.md § 3, step 7): its path there, its serial and date, and, for a program the request's
+    command, `before` or check names, that role."""
+
+    path: str = Field(description="its path in `programs.toml`")
+    serial: int = Field(ge=1, description="its serial number, which only goes up")
+    date: datetime.date = Field(description="the date its serial was raised")
+    role: Literal[PROGRAM_ROLES] | None = Field(default=None, description="for a program the request's command, `before` or "
+                                        "check names, which: `command`, `before` or `check`; none for a module or "
+                                        "the monitor")
+
+
 class Prepared(Model):
-    """`prepared.json`, written last by `job prepare` (jobs.md § 3, step 7)."""
+    """`prepared.json`, written last by `job prepare` (jobs.md § 3, step 7): the one record of what a
+    folder holds of femkit's, and, in a run's copy, of what the run ran."""
 
     target: str = Field(description="the machine record it was prepared for, by name")
     request: str = Field(description="the SHA-256 of job.toml as prepared: a launch refuses one changed since")
     environment: str | None = Field(default=None, description="the environment its run enters; none for a job's "
                                                               "folder")
-    install_fingerprint: str | None = Field(default=None, description="that environment's install fingerprint, as "
-                                                                      "the record lists it")
     resources: Resources = Field(description="the resources resolved")
-    files: dict[str, str] = Field(description="each script, program and module it wrote, and machine.toml, with its "
-                                              "SHA-256: a launch refuses any changed since")
+    files: dict[str, str] = Field(description="each script, program, module and the monitor it wrote, and "
+                                              "machine.toml, with its SHA-256: a launch refuses any changed since")
+    copied: dict[str, Copied] = Field(description="each file of femkit's code it copied, by its name in the folder, "
+                                                  "with its path, serial and date in `programs.toml` and its role: "
+                                                  "what a launch copies into each run")
     launch: str | None = Field(default=None, description="for a job's stage, the job's folder it is prepared with, by "
                                                          "its path from here")
 
@@ -151,7 +174,36 @@ def restate(ctx: Context, folder: Path, resources: Resources) -> Path:
 
 
 def prepared(ctx: Context, folder: Path) -> persist.Read:
+    """``folder``'s `prepared.json`, or a run's copy of it (jobs.md § 3, step 7): there or not, and,
+    where it does not read, why."""
     return persist.read_record(folder / layout.read_once(ctx).name("prepared"), Prepared)
+
+
+def made_with(ctx: Context, f: "FolderFacts") -> Prepared | None:
+    """What a folder's outputs were made with, or will be (jobs.md § 3; workflow.md § 7): the copy of
+    `prepared.json` its newest run holds where that run finished — a folder prepared again since
+    changes nothing of what its outputs were made with — its own otherwise, what its next run
+    takes; none where that does not read."""
+    finished = f.newest is not None and f.newest.state is runs.machine(ctx).states.finished
+    held = prepared(ctx, f.newest.run) if finished else f.prepared
+    return held.value if held.reads else None
+
+
+def own_files(ctx: Context, run: Path) -> list[str]:
+    """The files a run left (jobs.md § 5.1): everything in it but what its launch copied in — the
+    catalogue's own files, the request's inputs, and each file of femkit's its copy of
+    `prepared.json` records."""
+    copied = set(layout.read_once(ctx).copied())
+    try:
+        copied |= set(runs.request_of(ctx, run).inputs)
+    except DefinitionError:
+        pass
+    held = prepared(ctx, run)
+    copied |= set(held.value.copied) if held.reads else set()
+    if not run.is_dir():
+        return []
+    return sorted(p.relative_to(run).as_posix() for p in run.rglob("*")
+                  if p.is_file() and p.relative_to(run).parts[0] not in copied)
 
 
 def maker_file(folder: Path, name: str) -> Path:

@@ -4,7 +4,7 @@ study's kept values through the one store's writer, by xarray, which only `model
 these run in the engine tier, on the person's word, in the person's own named environments. Each
 test keeps its own six directories, and a record of this machine of its own listing the environments
 the study's stages run in — `gmsh`, the engine's, `postprocess` — each with a fingerprint of the
-test's: forming a stage's identity reads it, no stage runs. A run of the program is told by femkit's cache, where each run's values
+test's, as a probe writes it; no stage runs. A run of the program is told by femkit's cache, where each run's values
 are kept by the SHA-256 of what they rest on (models.md § 3): a file there not written again is a
 run not made again."""
 
@@ -104,9 +104,10 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
 def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(laplace):
     """Fails if `study flow`, `case list` or `study list` runs a function, takes a computed value
     whose kept SHA-256s are not those of now, or makes a case resting on one not kept without a
-    finding saying its stages wait for `study prep` — never a value used silently (models.md § 3:
-    "Every other reader ... takes a computed value from the kept values where they are in sync";
-    workflow.md § 3)."""
+    finding saying its stages wait for `study prep` — never a value used silently; or if a second
+    `study prep`, the definitions unchanged, computes them again (models.md § 3: "Every other reader
+    ... takes a computed value from the kept values where they are in sync"; workflow.md § 3; the
+    person, 2026-12-04: "kept values recompute only when definitions change")."""
     def flow():
         return kit.run("study.flow", project="laplace_square", study="potential_distribution", engine=ENGINE)
 
@@ -121,6 +122,8 @@ def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(
     assert len([b for b in after.graph.boxes if b.kind == "case"]) == 3
     listed = {s.name: s for s in kit.run("case.list", project="laplace_square").studies}["potential_distribution"]
     assert len(listed.written) == 3
+    again = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)[1]
+    assert not [s for s in again.steps if s.id.startswith("definitions:")] and runs_kept() == ran
     kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return defs.side * 0.5")
     assert [i.code for i in flow().issues if i.code == "not-kept"] == ["not-kept"]
     assert runs_kept() == ran

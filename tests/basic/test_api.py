@@ -12,12 +12,12 @@ from click.testing import CliRunner
 from pydantic import Field
 
 from femkit.cli import build
-from femkit.core import persist, text
+from femkit.core import dirs, persist, text, words
 from femkit.core import view
-from femkit.core.errors import PlanStale, Refused, UsageError
+from femkit.core.errors import PlanStale, Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from tests import kit
-from tests.kit import refused, workstation  # noqa: F401 -- a fixture
+from tests.kit import laplace, refused, workstation  # noqa: F401 -- fixtures
 from femkit.core.eventlog import EventLog, fold
 from femkit.core.operations import (Ask, Context, Operation, Outcome, Plan, Result, SilentObserver, Step, operation,
                                     operations_root, run_steps)
@@ -328,14 +328,16 @@ def test_a_missing_option_or_a_wrong_choice_is_said_as_typed_with_the_command_ag
         assert (out.exit_code, answer["refused"], answer["code"]) == (2, "UsageError", "invalid-request")
         return answer
 
+    from femkit.config import settings
     answer = refused("material", "import")
     assert [(a["call"]["request"], [f["field"] for f in a["fills"]], a["label"]) for a in answer["next"]] == [
-        ({"into": into}, ["source", "file", "name"], f"material import SOURCE FILE --as NAME --into {into}")
-        for into in ("library", "project")]
-    answer = refused("material", "import", "refractiveindex_info", "x.yml", "--as", "gold", "--into", "lib")
-    assert [(a["call"]["request"], a["fills"]) for a in answer["next"]] == [
-        ({"source": "refractiveindex_info", "file": "x.yml", "name": "gold", "into": into}, [])
-        for into in ("library", "project")]
+        ({}, ["source", "file", "name"], "material import SOURCE FILE --as NAME")]
+    keys = [k.dotted for k in settings.keys()]
+    answer = refused("config", "set")
+    assert [(a["call"]["request"], a["fills"], a["label"]) for a in answer["next"]] == [
+        ({"key": k}, [], f"config set {k}") for k in keys]
+    answer = refused("config", "set", "build.job", "8")
+    assert [(a["call"]["request"], a["fills"]) for a in answer["next"]] == [({"key": k, "value": ["8"]}, []) for k in keys]
     (again,) = refused("study", "prep")["next"]
     assert (again["call"], [f["field"] for f in again["fills"]], again["label"]) == (
         {"operation": "study.prep", "request": {}}, ["study"], "study prep STUDY")
@@ -565,14 +567,16 @@ def test_a_plans_question_is_asked_on_a_terminal_and_never_under_yes():
     assert on_a_terminal("toy", "sign", "--yes", typed="Ada\n")[:2] == (0, [None])
 
 
-@pytest.mark.parametrize("first", ["\x1b[A", "ada"], ids=["an arrow key's code", "a value the request refuses"])
-def test_an_answer_that_is_not_text_or_is_refused_is_said_and_asked_again(first):
+@pytest.mark.parametrize("first, shown", [("\x1b[A", "`\\x1b[A`"), ("ada", "`ada`")],
+                         ids=["an arrow key's code", "a value the request refuses"])
+def test_an_answer_that_is_not_text_or_is_refused_is_said_and_asked_again(first, shown):
     """Fails if an answer holding a terminal's control characters, or one the request refuses,
     ends the command instead of being said and asked again — a bootstrap lost to one keystroke
-    (api.md § 3.1)."""
+    (api.md § 3.1) — or is said otherwise than set apart, the keys as their escapes, never as
+    Python prints a text (api.md § 4.4)."""
     code, written, said = on_a_terminal("toy", "sign", typed=f"{first}\nAda\ny\n")
     assert code == 0 and written == ["Ada"] and said.count("Who signs?") == 2
-    assert said.count("  ! ") == 1                         # said, visibly, once, before it is asked again
+    assert said.count("  ! ") == 1 and shown in said      # said, visibly, once, before it is asked again
 
 
 def test_a_command_line_is_shown_as_typed_its_placeholders_bare_and_its_shell_words_quoted():
@@ -582,6 +586,41 @@ def test_a_command_line_is_shown_as_typed_its_placeholders_bare_and_its_shell_wo
     assert text.show(["mpirun", "-np", "{ranks}"]) == "mpirun -np {ranks}"
     assert text.show(["srun", "--ntasks={ranks}", "{prefix}/bin/x"]) == "srun --ntasks={ranks} {prefix}/bin/x"
     assert text.show(["a b", "$HOME", "{a,b}", "{ranks} x", ""]) == "'a b' '$HOME' '{a,b}' '{ranks} x' ''"
+
+
+def _bad_unit(laplace: Path) -> list[str]:
+    kit.rewrite(laplace / "mesh" / "uniform.toml", 'size = {value = 0.1, unit = "m"}',
+                'size = {value = 0.1, unit = "m + s"}')
+    return [i.message for i in kit.run("project.check", project="laplace_square").issues]
+
+
+@pytest.mark.parametrize("meet, given", [
+    (lambda laplace: kit.planned("project.save", project="laplace_square", address="studdy:sweep", text="",
+                                 sha256="0" * 64), "studdy:sweep"),
+    (lambda laplace: kit.apply("project.new", name="Bowtie", source="laplace_square"), "Bowtie"),
+    (_bad_unit, "m + s"),
+], ids=["an address", "a name", "a unit in a file"])
+def test_a_value_a_refusal_or_a_finding_names_is_set_apart_never_as_python_prints_it(laplace, meet, given):
+    """Fails if a refusal or a finding a person meets names the value they gave as Python prints
+    it, `'Bowtie'`, rather than set apart as femkit sets a value apart in a sentence,
+    `` `Bowtie` `` (api.md § 4.4: "never in Python's quotes")."""
+    try:
+        said = " ".join(meet(laplace))
+    except Refusal as exc:
+        said = str(exc)
+    assert f"`{given}`" in said and f"'{given}'" not in said, said
+
+
+def test_a_value_inside_a_sentence_is_set_apart_as_typed_or_as_its_file_writes_it():
+    """Fails if the one home of a value inside a sentence says one in Python's form — a text in
+    Python's quotes, `None`, a model or a mapping as Python prints it — rather than a text as it is
+    and any other value as its file writes it, `unset` for none, between backticks; or if values
+    listed repeat one or lose the word before the last (api.md § 4.4)."""
+    assert words.quoted("Bowtie") == "`Bowtie`"
+    assert words.quoted({"value": 0.1, "unit": "m"}) == '`{value = 0.1, unit = "m"}`'
+    assert words.quoted(["a", 1]) == '`["a", 1]`' and words.quoted(None) == "`unset`"
+    assert words.written("x" * 80, short=True) == '"' + "x" * 58 + "…"
+    assert words.listed(["`a`", "`b`", "`a`", "`c`"], "or") == "`a`, `b` or `c`" and words.listed([]) == ""
 
 
 def test_a_value_still_to_fill_is_written_as_what_it_asks_for_and_its_example_only_as_help():
@@ -953,8 +992,7 @@ def test_steps_stand_under_their_heading_said_once_in_the_plan_and_as_they_run(t
 
 @pytest.mark.parametrize("args, data", [
     (("material", "import"), {}),
-    (("material", "import", "refractiveindex_info", "x.yml", "--as", "gold", "--into", "lib"),
-     {"source": "refractiveindex_info", "file": "x.yml", "name": "gold", "into": "lib"}),
+    (("config", "set", "build.job", "8"), {"key": "build.job", "value": ["8"]}),
 ], ids=["what is missing", "a value outside its choices"])
 def test_a_bad_request_is_refused_alike_from_the_page_and_the_command_line(args, data):
     """Fails if a request its model refuses is said otherwise from the page's JSON — which the
@@ -963,8 +1001,9 @@ def test_a_bad_request_is_refused_alike_from_the_page_and_the_command_line(args,
     choices and the request offered again (core.md § 2: "a problem's reason is a sentence for a
     person, never pydantic's words"; § 9: "its next steps say what to do"; api.md § 4.1)."""
     out = CliRunner().invoke(build(), [*args, "--json"])
-    with refused(UsageError, "invalid-request", "material.import") as caught:
-        operations()["material.import"].request_from(data, kit.ctx())
+    name = ".".join(args[:2])
+    with refused(UsageError, "invalid-request", name) as caught:
+        operations()[name].request_from(data, kit.ctx())
     assert view.RefusalAnswer.of(caught.value).model_dump(mode="json") == json.loads(out.stdout)
     assert caught.value.next and not {"Field required", "Input should"} & set(str(caught.value).split(": "))
 
@@ -981,19 +1020,65 @@ def test_a_key_the_request_does_not_take_is_said_in_the_persons_words_with_the_r
 
 @pytest.mark.parametrize("args, why", [
     (("config", "init", "--preamble", "module load x", "--no-preamble"), "--preamble and --no-preamble contradict"),
+    (("config", "set", "activation.preamble", "module load x", "--no-preamble"), "VALUE... and --no-preamble contradict"),
     (("serve", "start", "--socket", "--tcp"), "--socket and --tcp contradict"),
+    (("serve", "start", "--socket", "--port", "8800"), "--socket and --port contradict"),
     (("serve", "stop", "--socket", "--port", "8800"), "--socket and --port contradict"),
     (("env", "install", "model_prep", "--all"), "NAMES... and --all contradict"),
-], ids=["config init", "serve start", "serve stop", "env install"])
+    (("material", "import", "refractiveindex_info", "x.yml", "--as", "gold", "--library", "--project", "p"),
+     "--library and --project contradict"),
+], ids=["config init", "config set", "serve start --tcp", "serve start --port", "serve stop", "env install",
+        "material import"])
 def test_options_that_contradict_each_other_are_refused_saying_why_with_no_next_step(args, why):
     """Fails if a request refused as a whole — two options that contradict each other — is refused
-    otherwise than as the request's own refusal, without saying why, or with a next step: the very
-    command refused, offered again (api.md § 4.1: "a problem of the whole request ... says why and
-    offers no next step")."""
+    otherwise than as the request's own refusal, without saying why, or with a next step — the very
+    command refused, offered again, or each option on its own — in any command (api.md § 4.1: "a
+    problem of the whole request ... says why and offers no next step")."""
     out = CliRunner().invoke(build(), [*args, "--json"])
     answer = json.loads(out.stdout)
     assert (out.exit_code, answer["refused"], answer["code"]) == (2, "UsageError", "invalid-request")
     assert why in answer["message"] and answer["next"] == []
+
+
+@pytest.mark.parametrize("args, said, offered", [
+    (("env", "install"), "NAMES... or --all is missing", ["femkit env install NAMES", "femkit env install --all"]),
+    (("material", "import", "refractiveindex_info", "/x.yml", "--as", "gold"),
+     "--library or --project PROJECT is missing",
+     ["femkit material import refractiveindex_info /x.yml --as gold --library",
+      "femkit material import refractiveindex_info /x.yml --as gold --project PROJECT"]),
+], ids=["env install", "material import"])
+def test_a_request_giving_neither_of_two_options_it_takes_one_of_is_refused_offering_each(args, said, offered):
+    """Fails if a request that takes exactly one of two options (`either`) and is given neither is
+    refused otherwise than as the request's own refusal, without naming both as typed, or without
+    the command again with each as its next step — one command refused one way and another
+    another (api.md § 4.1; core.md § 2, `either`)."""
+    out = CliRunner().invoke(build(), [*args, "--json"])
+    answer = json.loads(out.stdout)
+    assert (out.exit_code, answer["refused"], answer["code"]) == (2, "UsageError", "invalid-request")
+    assert said in answer["message"] and [a["command"] for a in answer["next"]] == offered
+
+
+def test_a_request_offered_again_carries_no_field_left_at_its_default_as_the_page_sends_it():
+    """Fails if a request refused for giving none of two options, sent as the page sends one —
+    every field, an empty list among them — is offered again carrying that empty list as if it
+    were given, a field's default made by its factory taken for a value (api.md § 4.1: "the
+    request offered again, with the fields given right kept"; `schema.given`)."""
+    with refused(UsageError, "invalid-request", "env.install") as caught:
+        operations()["env.install"].request_from({"names": [], "all": False}, kit.ctx())
+    assert [a.call.request for a in caught.value.next] == [{}, {"all": True}]
+
+
+@pytest.mark.parametrize("key", ["contradicts", "either"])
+def test_a_verb_whose_request_pairs_a_field_with_no_such_field_is_refused_where_it_is_declared(key):
+    """Fails if a request field may name, among those it contradicts or those of which the request
+    takes one, a field its request has none of — a misspelt name — and the verb is declared all
+    the same, so the first request that gives the field fails on the missing name instead of being
+    refused (core.md § 2, `contradicts`, `either`)."""
+    class Pairing(Model):
+        one: bool = Field(False, json_schema_extra={key: "nothing"})
+
+    with pytest.raises(ValueError, match=f"names 'nothing' in `{key}`, which its request Pairing has no field of"):
+        view.Verb(f"toy.{key}", Pairing, **READS)
 
 
 def test_a_plan_whose_facts_changed_is_refused_before_any_step_and_offered_again():
@@ -1120,6 +1205,10 @@ def test_a_fills_help_links_the_section_its_field_states_and_nothing_else():
     assert sum(m is not None for m in stated.values()) > 20
     assert said[("env.validate", "gpu")] == ("docs/manual/1-install.md", "the-gpu-checks----gpu")
     assert said[("study.prep", "engine")] is not None and said[("job.launch", "in_job")] is None
+    # Every option the manual explains links its section: serving's `--port` and `--socket`, on every verb.
+    serving = {said[(f"serve.{verb}", option)] for verb in ("start", "stop", "restart", "status")
+               for option in ("port", "socket")}
+    assert serving == {("docs/manual/1-install.md", "the-web-page--serve")}
 
 
 def test_every_place_in_the_manual_a_field_states_is_a_section_the_manual_holds():
@@ -1316,7 +1405,8 @@ def test_a_value_a_declaration_holds_is_named_in_its_help_and_its_refusal_as_dec
         return " ".join(CliRunner().invoke(cli, list(args)).output.split())
 
     def refusal(*args: str) -> str:
-        return json.loads(CliRunner().invoke(cli, [*args, "--json"]).output)["message"]
+        answer = json.loads(CliRunner().invoke(cli, [*args, "--json"]).output)
+        return " ".join([answer["message"], *(a["note"] or "" for a in answer["next"])])
 
     from femkit.materials.requests import ImportRequest
     from femkit.projects.requests import NewRequest
@@ -1510,7 +1600,7 @@ PLANNED_ON = {
     "job.prepare": lambda w: {"dir": w["launch"]["dir"]},
     "job.launch": lambda w: w["launch"],
     "job.cancel": "it needs a job of this machine still running, which only a launch starts",
-    "material.import": lambda w: {"source": "refractiveindex_info", "name": "gold", "into": "library",
+    "material.import": lambda w: {"source": "refractiveindex_info", "name": "gold", "library": True,
                                   "file": str(Path(__file__).parent / "data" / "refractiveindex_info" / "Johnson.yml")},
     "project.save": lambda w: {"project": "first", "address": "project", "text": w["file"].read_text() + "# mine\n",
                                "sha256": persist.sha256(w["file"])},

@@ -650,9 +650,9 @@ def plain_value(text: str) -> Any:
     try:
         doc = tomlkit.parse(f"value = {text}")
     except tomlkit.exceptions.TOMLKitError as exc:
-        raise ValueError(f"{text!r} is not a TOML value: {exc}") from None
+        raise ValueError(f"`{text}` is not a TOML value: {exc}") from None
     if list(doc) != ["value"]:
-        raise ValueError(f"{text!r} is not one TOML value")
+        raise ValueError(f"`{text}` is not one TOML value")
     return doc.unwrap()["value"]
 
 

@@ -17,6 +17,7 @@ from femkit.core.eventlog import EventLog, StepState, fold
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.envs import checks, install, layout, manager
 from femkit.envs.records import CheckOutcome
@@ -197,7 +198,7 @@ def default_environments(ctx: Context) -> list[str]:
 
 def _requested(req: InstallRequest, ctx: Context) -> list[str]:
     """The environments the request names — every default one, for `all` — each once, in order;
-    the request itself refuses both and neither (api.md § 4.1)."""
+    the request's door refuses both and neither (`operations.paired`, api.md § 4.1)."""
     return default_environments(ctx) if req.all else list(dict.fromkeys(req.names))
 
 
@@ -326,7 +327,7 @@ def left_out_of(ctx: Context, name: str) -> Issue:
     named with its reason, and the flag that puts it back (envs.md § 4.1)."""
     env = definition(ctx, name)
     items = [f"{r.name} ({r.opt_in})" for _, r in env.packages.opted] + \
-        [f"`{' '.join(s.argv)}` ({s.opt_in})" for s in env.steps]
+        [f"{quoted(' '.join(s.argv))} ({s.opt_in})" for s in env.steps]
     return Issue(severity="info", code="opt-in-left-out", subject=name,
                  message=f"{name} is built without its developer tools: {'; '.join(items)}",
                  next=(with_dev_tools(name),))
@@ -379,7 +380,9 @@ class EnvInstall:
         validated = {s.id.split("/", 1)[0] for s in steps if s.id.endswith(f"/{install.VALIDATE}")}
         held = {name: [s.model_dump(mode="json") for s in checks.steps(
             checks.runner(ctx, name), checks.selected(definition(ctx, name), gpu=False))] for name in sorted(validated)}
-        unread = projects(ctx).notes if any(definition(ctx, n).projects for n in names) else []
+        taking = [n for n in names if n in projects(ctx).packages]
+        found = [i for n in taking for i in projects(ctx).notes.get(n, [])] if taking else []
+        unread = [i for k, i in enumerate(found) if i not in found[:k]]   # a file that does not load: said once
         left_out = [i for name in names for i in planned[name].issues]
         said = [Issue.of(none, "info")] if none is not None else []   # `--all`: what the flag takes nothing for
         return Plan(subjects=tuple(layout.subject(n) for n in names),

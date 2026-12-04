@@ -230,8 +230,12 @@ def command_status() -> int:
     return int(held) if held.lstrip("-").isdigit() else 0
 
 
-def sha256(path: str) -> str:
-    """A file's SHA-256, read in blocks: a mesh may be large."""
+def sha256(path: str) -> str | None:
+    """A file's SHA-256, read in blocks — a mesh may be large — or None where no file is there: the
+    core's one digest of a file (`persist.sha256`, core.md § 4), copied for a program inside a job,
+    which cannot import the core."""
+    if not os.path.isfile(path):
+        return None
     digest = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):

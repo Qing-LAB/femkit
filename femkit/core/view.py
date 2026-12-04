@@ -18,9 +18,9 @@ from pydantic.fields import FieldInfo
 
 from femkit.core import commandline, persist
 from femkit.core.errors import Refusal
-from femkit.core.schema import (MANUAL_DIR, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
-                                described, field_extras, field_named, fragment, key_path, may_hold, narrowed, parse_text,
-                                path_fields, render, section, written_keys)
+from femkit.core.schema import (MANUAL_DIR, PAIRS, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
+                                described, field_extras, field_named, fragment, key_path, may_hold, naming, narrowed,
+                                parse_text, path_fields, render, section, written_keys)
 from femkit.core.units import Dimension, UnitError, Units
 
 
@@ -63,6 +63,11 @@ class Verb:
         if self.manual is not None and not chapter_name(self.manual):
             raise ValueError(f"the verb {self.name!r} names {self.manual!r}: a chapter of the manual is a file's "
                              f"name in {MANUAL_DIR}/, ending in .md")
+        for key in PAIRS:
+            for name, f in self.request.model_fields.items():
+                for other in (o for o in naming(f, key) if o not in self.request.model_fields):
+                    raise ValueError(f"the verb {self.name!r}: its field {name!r} names {other!r} in `{key}`, which "
+                                     f"its request {self.request.__name__} has no field of")
         held = _DECLARED.get(self.name)
         if held is not None and held.request is not self.request:
             raise TypeError(f"the verb {self.name!r} is declared twice: with {held.request.__name__} "

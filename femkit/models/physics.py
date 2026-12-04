@@ -27,6 +27,7 @@ from pydantic import Field
 from femkit.core import view
 from femkit.core.issues import Issue
 from femkit.core.schema import DeclaredKey, as_reference, help_text, written_keys
+from femkit.core.words import quoted
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
@@ -127,7 +128,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     f = c.formulations.get(data.formulation)
     if f is None:
         yield c.issue(part, "formulation", code="no-such-formulation", choices=sorted(c.formulations),
-                      message=f"`{data.formulation}` is not a formulation femkit has")
+                      message=f"{quoted(data.formulation)} is not a formulation femkit has")
         return
     for dimension, meaning in data.meaning.items():
         if dimension not in f.meanings:
@@ -136,7 +137,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
                                   f"mean, not {dimension}")
         elif meaning not in f.meanings[dimension]:
             yield c.issue(part, "meaning", dimension, code="no-such-meaning", choices=f.meanings[dimension],
-                          message=f"`{meaning}` is not what {dimension}-D can mean for {data.formulation}")
+                          message=f"{quoted(meaning)} is not what {dimension}-D can mean for {data.formulation}")
     for table, (noun, _) in TABLES.items():
         allowed = kinds(f, table)
         for name, entry in getattr(data, table).items():
@@ -149,7 +150,7 @@ def _entry(c: Checking, part: Part, at: tuple[str, str], noun: str, entry: Param
     spec = allowed.get(entry.kind)
     if spec is None:
         yield c.issue(part, *at, "kind", code="no-such-kind", choices=list(allowed),
-                      message=f"`{entry.kind}` is no {noun} kind of {formulation}")
+                      message=f"{quoted(entry.kind)} is no {noun} kind of {formulation}")
         return
     for key in sorted(set(entry.parameters) - set(spec.parameters)):
         yield c.issue(part, *at, key, code="unknown-parameter",

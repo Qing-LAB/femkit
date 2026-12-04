@@ -9,9 +9,9 @@
 # after its arguments. Each kind's `per` says how many stages it makes and what each is one of;
 # `job` and `batch`, the job it rides and its batch there.
 
-# The file a stage's folder keeps what the stage is made from in, whose SHA-256 as canonical JSON
-# is its ID, and by which every reader finds a case's stages (workflow.md § 4).
-made_from = "stage.json"
+# The file a stage's folder keeps what the stage is made from in, whose `made_from`'s SHA-256 as
+# canonical JSON is its ID, and by which every reader finds a case's stages (workflow.md § 4).
+stage_record = "stage.json"
 
 # The run-status record (models.md § 9.1): one shape for every engine, what a solve's check — its
 # engine's parser's status — writes among the solve's outputs, beside the files its form says it
@@ -37,15 +37,20 @@ kinds = ["read", "observe"]
 # per kind where one filler type fills more than one — the kinds whose stages run in the environment
 # its declaration is (`own`), the programs it gives a kind's argument list by a placeholder
 # (`programs`), and whether an engine fills it (workflow.md § 2.1).
+# A mesher's or a converter's stage is made from the formats it reads and writes: its programs are
+# femkit's code, its environment is held by its name, and its description and basis are notes no
+# stage reads (workflow.md § 4; ADR 0036).
 [fillers.mesher]
 rule = "plan"
 declarations = "meshers"
 slots = { environment = "provided_by", inputs = "reads", outputs = "writes", program = "program", check = "check" }
+stage_parts = ["reads", "writes"]
 
 [fillers.converter]
 rule = "plan"
 declarations = "converters"
 slots = { environment = "provided_by", inputs = "reads", outputs = "writes", program = "program", check = "check" }
+stage_parts = ["reads", "writes"]
 
 [fillers.engine]
 rule = "request"
@@ -53,6 +58,9 @@ declarations = "environments"
 engine = true
 own = ["solve"]                         # the engine's own environment, as the catalogue resolves it
 programs = { parser = "parser.path" }
+# None of its definition: what a solve reads of it — its rows, its units — reaches the solve in what
+# its writer is handed, held there once, and a read reads none of it (workflow.md § 4; ADR 0036).
+stage_parts = []
 
 [fillers.engine.kinds.read]
 environment = "parser.read"

@@ -273,11 +273,11 @@ femkit never makes a project over anything that is there — and one in
 
 ```console
 $ femkit project new Square_2 --from laplace_square --yes
-[project new] refused: 'Square_2' is not a project's name: steps of lowercase letters, digits and `_`, each starting with a letter, joined by `/`
+[project new] refused: `Square_2` is not a project's name: steps of lowercase letters, digits and `_`, each starting with a letter, joined by `/`
 $ femkit project new square --from laplace_square --yes
 [project new] refused: ~/femkit-projects/square already exists; choose another name
 $ femkit project new demos/square --from laplace_square --yes
-[project new] refused: 'demos/square' would lie in demos/, which holds the demos: only `project demos` places projects there
+[project new] refused: `demos/square` would lie in demos/, which holds the demos: only `project demos` places projects there
 ```
 
 ## From one of your own projects

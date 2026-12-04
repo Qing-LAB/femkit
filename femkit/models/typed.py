@@ -19,6 +19,7 @@ from pydantic import Field
 
 from femkit.core.schema import Model, as_quantity
 from femkit.core.units import Dimension, UnitError, Units
+from femkit.core.words import quoted
 
 #: The types a typed value's numbers may be.
 Type = Literal["int", "float", "complex"]
@@ -47,7 +48,7 @@ def unit_said(units: Units, typed: Typed, name: str) -> UnitSaid:
     try:
         one = units.unit(typed.unit)
     except UnitError as exc:
-        return UnitSaid(None, f"`{name}`'s unit does not read: {exc}")
+        return UnitSaid(None, f"{quoted(name)}'s unit does not read: {exc}")
     if typed.type == "int" and typed.unit != ONE:
-        return UnitSaid(one.dimension, f"`{name}` is an `int`, a count, so its unit is `{ONE}`", ONE)
+        return UnitSaid(one.dimension, f"{quoted(name)} is an `int`, a count, so its unit is {quoted(ONE)}", ONE)
     return UnitSaid(one.dimension)

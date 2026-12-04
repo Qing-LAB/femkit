@@ -55,7 +55,7 @@ class Described(Model):
     plain sentence, and the section of the science document that defines it."""
     description: str = Field(description="one plain sentence: what it is or states")
     section: str = Field(description="the science document's section that defines it, as its link anchor "
-                                     "(`3-conditions-on-an-outer-boundary`)")
+                                     "(`3-conditions-on-a-face`)")
 
 
 class PropertySpec(Model):
@@ -85,8 +85,9 @@ class Defines(Model):
     quantity: str = Field(description="the quantity it fixes, in its science document's symbols: `phi`, `n.D`, "
                                       "`[n.D]` (its jump across a face), `rho`")
     normal: Literal["outward", "across", "none"] = Field(description="the normal the quantity is taken along: "
-                                                                     "`outward` of the domain, `across` a face "
-                                                                     "between two, or `none`")
+                                                                     "`outward` of each body that touches "
+                                                                     "the face, `across` a face between two, "
+                                                                     "or `none`")
     sign: Literal[1, -1] = Field(description="the sign its parameter's value takes: the quantity is the sign times "
                                              "the value, written out, `1` or `-1`")
 

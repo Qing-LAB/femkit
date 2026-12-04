@@ -3,7 +3,11 @@
 **Role:** ADR
 
 **Status:** accepted (2026-12-02), the person's. It is not built yet: plan
-§ 4, checklist item 14b. It amends three earlier decisions:
+§ 4, checklist item 14b. Decision 3 is amended by
+[ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
+the person's): an engine's own loop over a case's sets is run by
+femkit's main loop for the engine, which femkit ships, never by a script femkit writes. It
+amends three earlier decisions:
 
 - [ADR 0027](0027-the-translation.md) decisions 2, 5 and 6. A study's
   stages no longer ride in three jobs by kind, one for its meshing, one for

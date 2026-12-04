@@ -18,13 +18,14 @@ from pydantic import AfterValidator, Field, ValidationInfo, field_validator, mod
 
 from femkit.core.schema import Model, check_arguments, field_extras, matching, parsed, refuse
 from femkit.core.units import MEMORY_LETTERS
+from femkit.core.words import listed, quoted
 
 WALL = re.compile(r"(\d+-)?\d{1,2}:\d{2}:\d{2}")   # [D-]HH:MM:SS: never two parts, which a scheduler reads as MM:SS
 #: A request's memory: a whole number with its letter, the unit table's binary multiple of the byte
 #: it means, as a scheduler counts memory (`MEMORY_LETTERS`; jobs.md § 2) — a bare one is megabytes to
 #: SLURM.
 MEMORY = re.compile(rf"[1-9]\d*[{''.join(MEMORY_LETTERS)}]")
-LETTERS = ", ".join(f"`{letter}`" for letter in list(MEMORY_LETTERS)[:-1]) + f" or `{list(MEMORY_LETTERS)[-1]}`"
+LETTERS = listed(map(quoted, MEMORY_LETTERS), "or")
 
 # A path's step: letters, digits and `_ + = , . -`. Nothing a shell, a JSON text or a scheduler's
 # header would have to quote, so a run script names it as written.
@@ -60,13 +61,13 @@ def wall_seconds(wall: str) -> int | None:
 
 def _inside(text: str) -> str:
     if any(p in (".", "..") for p in text.split("/")):
-        raise ValueError(f"{text!r} leaves the folder: a file is named by its path inside it, with no `.` or `..`")
+        raise ValueError(f"{quoted(text)} leaves the folder: a file is named by its path inside it, with no `.` or `..`")
     return text
 
 
 def _folder(text: str) -> str:
     if "." in text.split("/"):
-        raise ValueError(f"{text!r} holds a `.` step: name the folder by its path, `../geometry/<id>`")
+        raise ValueError(f"{quoted(text)} holds a `.` step: name the folder by its path, `../geometry/<id>`")
     return text
 
 
@@ -117,7 +118,7 @@ class Resources(Model):
     @classmethod
     def _wall(cls, value: str | None) -> str | None:
         if value is not None and not WALL.fullmatch(value):
-            raise ValueError(f"{value!r} is not [D-]HH:MM:SS (at least three parts: `04:30` would be four minutes "
+            raise ValueError(f"{quoted(value)} is not [D-]HH:MM:SS (at least three parts: `04:30` would be four minutes "
                              "and thirty seconds)")
         return value
 
@@ -125,7 +126,7 @@ class Resources(Model):
     @classmethod
     def _memory(cls, value: str | None) -> str | None:
         if value is not None and not MEMORY.fullmatch(value):
-            raise ValueError(f"{value!r} is not a whole number with {LETTERS} (`16G`)")
+            raise ValueError(f"{quoted(value)} is not a whole number with {LETTERS} (`16G`)")
         return value
 
     @property
@@ -198,7 +199,7 @@ class JobRequest(Model):
         if len(walks) == 2:
             problems.append((("sequence",), "a job's folder holds `members` or `sequence`, not both"))
         if walks:
-            problems += [((key,), f"a job's folder runs its stages' own scripts and states no `{key}`")
+            problems += [((key,), f"a job's folder runs its stages' own scripts and states no {quoted(key)}")
                          for key in ("environment", "command", "inputs", "programs", "outputs", "before", "check",
                                      "shares")
                          if getattr(self, key)]
@@ -208,7 +209,7 @@ class JobRequest(Model):
             problems += [((walks[0], i), f"{folder} is listed twice")
                          for i, folder in enumerate(listed) if folder in listed[:i]]
         else:
-            problems += [((key,), f"`{key}` is missing: a stage's folder states its environment and its command")
+            problems += [((key,), f"{quoted(key)} is missing: a stage's folder states its environment and its command")
                          for key in ("environment", "command") if getattr(self, key) is None]
         problems += self._names((info.context or {}).get(RESERVED, frozenset()))
         problems += self._placeholders()
@@ -231,7 +232,7 @@ class JobRequest(Model):
                     where = (key, i, "file") if key == "shares" else (key, i)
                     top = PurePosixPath(value).parts[0]
                     if top in reserved:
-                        problems.append((where, f"{value!r} takes a name femkit keeps for itself: "
+                        problems.append((where, f"{quoted(value)} takes a name femkit keeps for itself: "
                                                 f"{', '.join(sorted(reserved))}"))
                     elif value in named and not (key == "outputs" and named[value] == "inputs"):
                         problems.append((where, f"{value} is named by {named[value]} too: a run holds one file of "
@@ -250,7 +251,7 @@ class JobRequest(Model):
                         problems.append(((key, i), f"{{share:{p.argument or ''}}} names no file the request shares "
                                                     f"({', '.join(sorted(shared)) or 'it shares none'})"))
                     elif p.name == PYTHON and p.argument is not None:
-                        problems.append(((key, i), f"{{python}} takes no argument, not {p.argument!r}"))
+                        problems.append(((key, i), f"{{python}} takes no argument, not {quoted(p.argument)}"))
         return problems
 
     @property

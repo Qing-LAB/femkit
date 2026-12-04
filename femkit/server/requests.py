@@ -5,9 +5,8 @@ from __future__ import annotations
 
 from femkit.core.view import Verb
 
-from femkit.core.commandline import contradicting
 from femkit.core.schema import Model
-from pydantic import Field, model_validator
+from pydantic import Field
 
 
 DEFAULT_PORT = 8000
@@ -22,36 +21,27 @@ class ServeRequest(Model):
     """Where the server listens, and how its log is kept."""
 
     port: int | None = Field(None, ge=1, le=65535,
-                             description=f"the port to listen on, at 127.0.0.1; default: {DEFAULT_PORT}")
+                             description=f"the port to listen on, at 127.0.0.1; default: {DEFAULT_PORT}",
+                             json_schema_extra={"manual": SERVE_SECTION})
     socket: bool = Field(False, description="listen on a Unix socket only you can open; the default on a "
-                                            "cluster's login node")
-    tcp: bool = Field(False, description="listen on TCP, even on a cluster's login node")
+                                            "cluster's login node",
+                         json_schema_extra={"manual": SERVE_SECTION, "contradicts": ["port", "tcp"]})
+    tcp: bool = Field(False, description="listen on TCP, even on a cluster's login node",
+                      json_schema_extra={"manual": SERVE_SECTION})
     log_max_mb: int = Field(20, ge=1, description="the log's size in MB past which it is compressed and a new one "
                                                   "started")
     log_keep: int = Field(5, ge=0, description="how many compressed logs are kept")
-
-    @model_validator(mode="after")
-    def _one_way(self) -> "ServeRequest":
-        if self.socket and self.tcp:
-            raise ValueError(contradicting(type(self), "socket", "tcp"))
-        return self
-
-
-def _one_server(req):
-    """`--socket` names the server on the Unix socket, `--port` one on TCP: a request naming both
-    is refused by its schema, never one of them dropped (web.md § 4)."""
-    if req.socket and req.port is not None:
-        raise ValueError(contradicting(type(req), "socket", "port"))
-    return req
 
 
 class TargetRequest(Model):
     """Which server."""
 
-    port: int | None = Field(None, ge=1, le=65535, description=f"the server on this port; default: {DEFAULT_PORT}")
-    socket: bool = Field(False, description="the server on the Unix socket")
+    port: int | None = Field(None, ge=1, le=65535, description=f"the server on this port; default: {DEFAULT_PORT}, "
+                                                              "or the socket on a cluster's login node",
+                             json_schema_extra={"manual": SERVE_SECTION})
+    socket: bool = Field(False, description="the server on the Unix socket",
+                         json_schema_extra={"manual": SERVE_SECTION, "contradicts": "port"})
     force: bool = Field(False, description="even while a command started from the page runs; that command stops too")
-    _one = model_validator(mode="after")(_one_server)
 
 
 class StatusRequest(Model):
@@ -60,8 +50,7 @@ class StatusRequest(Model):
     port: int | None = Field(None, ge=1, le=65535, description="only the server on this TCP port",
                              json_schema_extra={"manual": SERVE_SECTION})
     socket: bool = Field(False, description="only the server on the Unix socket",
-                         json_schema_extra={"manual": SERVE_SECTION})
-    _one = model_validator(mode="after")(_one_server)
+                         json_schema_extra={"manual": SERVE_SECTION, "contradicts": "port"})
 
 
 class BuildRequest(Model):

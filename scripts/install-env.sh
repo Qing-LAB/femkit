@@ -666,9 +666,9 @@ shell_word() {  # $1 as one single-quoted shell word, each ' in it written '\'' 
     printf "'%s'" "${1//\'/$closed}"
 }
 
-# The `femkit` command: femkit/data/launcher.sh, its one source, with {checkout} and then {python}
-# each replaced by a shell word, and {sheds} by what femkit's own process sheds of the shell (own_lines)
-# -- as doctor fills it
+# The `femkit` command: femkit/data/launcher.sh, its one source, with {checkout}, then {python}, then
+# {manager} -- the manager found (require_conda) -- each replaced by a shell word, and {sheds} by what
+# femkit's own process sheds of the shell (own_lines) -- as doctor fills it
 # to see whether the command there names this checkout (femkit/envs/control.py). Held whole, its last
 # newline kept, so control_state compares the file with it as doctor does; made once the control
 # environment's prefix is known.
@@ -679,6 +679,7 @@ launcher_text() {
     IFS= read -r -d '' LAUNCHER_TEXT < "$LAUNCHER_TXT" || true
     LAUNCHER_TEXT="${LAUNCHER_TEXT//\{checkout\}/$(shell_word "$REPO_ROOT")}"
     LAUNCHER_TEXT="${LAUNCHER_TEXT//\{python\}/$(shell_word "$CONTROL/bin/python")}"
+    LAUNCHER_TEXT="${LAUNCHER_TEXT//\{manager\}/$(shell_word "$ENV_MGR")}"
     LAUNCHER_TEXT="${LAUNCHER_TEXT//\{sheds\}/$(own_lines)}"
 }
 

@@ -1,7 +1,9 @@
-"""Machine records — `<config>/machines/<name>.toml` (jobs.md § 9).
+"""Machine records — this machine's, `<config>/machine.toml`, and another machine's,
+`<config>/machines/<name>.toml` (jobs.md § 9).
 
-The one model of a record, its one reader and writer, and its state against this machine's
-config.toml, by the rules `femkit/data/states/record.toml` declares. Reading a record never probes.
+The one model of a record, its one reader and writer, the one rule of where each lies (`path`), and
+its state against this machine's config.toml, by the rules `femkit/data/states/record.toml` declares.
+Reading a record never probes.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from femkit.core import clock, dirs, persist, states, text
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse
+from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.envs import state as env_state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
@@ -192,15 +195,29 @@ def made(held: dict, moment: datetime) -> Record:
 
 # ------------------------------------------------------------------ files
 
+#: This machine's own record, `local`, in the settings folder: a file of its own (jobs.md § 9).
+OWN = "machine.toml"
+
+
 def machines_dir() -> Path:
+    """`<config>/machines/`: the records of other machines, each copied here from the machine it
+    describes (jobs.md § 9.3)."""
     return dirs.config_dir() / "machines"
 
 
 def path(name: str) -> Path:
+    """Where the record ``name`` lies — the one rule of it (jobs.md § 9): `local`, this machine's own,
+    `<config>/machine.toml`; any other, `<config>/machines/<name>.toml`."""
     if not NAME.fullmatch(name):
-        raise UsageError(f"`{name}` is not a machine name: letters, digits, `.`, `_` and `-`", code="bad-name",
+        raise UsageError(f"{quoted(name)} is not a machine name: letters, digits, `.`, `_` and `-`", code="bad-name",
                          subject=name)
-    return machines_dir() / f"{name}.toml"
+    return dirs.config_dir() / OWN if name == LOCAL else machines_dir() / f"{name}.toml"
+
+
+def name_of(file: Path) -> str:
+    """The name of the record at ``file``, as `path` places it: `local` for this machine's own,
+    else its file's name in `machines/`."""
+    return LOCAL if file == path(LOCAL) else file.stem
 
 
 FILE = "file"   # the validation context of a record read from its file, which states its schema version
@@ -208,7 +225,13 @@ FILE = "file"   # the validation context of a record read from its file, which s
 
 def read(file: Path) -> Record:
     """The record, or DefinitionError naming what is wrong, by the one TOML reader (core.md § 2) —
-    a record of another schema version names that version and the probe that rewrites it."""
+    a record of another schema version names that version and the probe that rewrites it. Another
+    machine's record is never named `local`, this machine's own name, as the probe never writes one
+    so: a file of that name in `machines/` is no record, said as every record that does not load is
+    (jobs.md § 9)."""
+    if file == machines_dir() / f"{LOCAL}.toml":
+        raise DefinitionError(file, [("", f"{quoted(LOCAL)} is this machine's own name, which another machine's "
+                                         "record never takes")])
     return load_toml(file, Record, {FILE: True})
 
 
@@ -216,18 +239,19 @@ def write(file: Path, record: Record) -> Path:
     return persist.write_toml(file, record.data())
 
 
-def sha256(file: Path) -> str | None:
-    return persist.sha256(file)
-
-
 def listing() -> list[tuple[str, Path, Record | None, str]]:
-    """Every record: (name, path, the record or None, why it does not load)."""
+    """Every record, by its name: (name, path, the record or None, why it does not load) — this
+    machine's own, `local`, where it is there, and each other machine's in `machines/`, by its file's
+    name."""
+    mine = path(LOCAL)
+    files = [(LOCAL, mine)] if mine.exists() else []
+    files += [(f.stem, f) for f in machines_dir().glob("*.toml")] if machines_dir().is_dir() else []
     out = []
-    for file in sorted(machines_dir().glob("*.toml")) if machines_dir().is_dir() else []:
+    for name, file in sorted(files):
         try:
-            out.append((file.stem, file, read(file), ""))
+            out.append((name, file, read(file), ""))
         except DefinitionError as exc:
-            out.append((file.stem, file, None, exc.summary()))
+            out.append((name, file, None, exc.summary()))
     return out
 
 
@@ -258,8 +282,8 @@ def of_this_machine(r: Record | str) -> bool:
     this machine's own (`own`) does, and any naming its identity — so on a cluster its own record
     `cluster-a` is this machine's, as `local` is, though its identity is the scheduler's cluster
     name and no host's, and a calculation's copy of a `local` measured on another machine is not;
-    two identities neither probe could read name no machine. A record of `<config>/machines/`, by
-    its name: `local`, always the machine a command runs on, whatever its file holds; any other by
+    two identities neither probe could read name no machine. A record by its name: `local`, always
+    the machine a command runs on, whatever its file holds; any other, in `<config>/machines/`, by
     what its file holds — one not there, or that does not load, another machine's, whose machine
     cannot be told."""
     if isinstance(r, str):
@@ -311,8 +335,8 @@ class Listing:
 
 def listed(ctx: Context, r: Record, name: str) -> Listing:
     """Whether the record ``r`` lists the environment ``name``, and as what (jobs.md § 9.1): the one
-    reader of a record's environments, for a stage's identity and a prepare's warning alike — each
-    comparing the state it lists by the environment machine's member, never by its name."""
+    reader of a record's environments, for a prepare's warning — comparing the state it lists by the
+    environment machine's member, never by its name."""
     if not isinstance(r.environments, dict):
         return Listing(known=False, why=r.environments.unknown, snapshot=None, state=None, qualified=False)
     snap = r.environments.get(name)
@@ -384,7 +408,7 @@ def facts(file: Path, config: settings.UserConfig | None) -> RecordFacts:
     """What is observed of the record ``file``: a record of this machine, against this config.toml;
     with no ``config``, a record not compared — another machine's, or one only probed again — whose
     settings never drift (jobs.md § 9.3)."""
-    name = file.stem
+    name = name_of(file)
     if not file.exists():
         return RecordFacts(name=name, there=False, problem=None, drift=[])
     try:

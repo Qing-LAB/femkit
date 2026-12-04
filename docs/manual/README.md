@@ -71,7 +71,9 @@ The dashed steps are not built yet.
 - `femkit` is the command the install writes; it works in any folder of any
   shell that has `~/.local/bin` on its path, with nothing activated first
   (chapter 1). Inside a project's folder, a command works on that project;
-  elsewhere, `--project NAME` names it.
+  elsewhere, `--project PROJECT` names it. `material import` is the one
+  exception: it never takes the folder you are in, and you always say where
+  the new material goes (chapter 6).
 - Every `--help` ends by naming the chapter here that explains it,
   `(manual: 4 · Check it)`, and every file femkit starts you with names its
   chapter once, in its first comment.
@@ -137,6 +139,8 @@ of the files it gives you — uses these words, each for one thing alone.
 | run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
 | run script | `run.sh`, which `job prepare` writes in a folder for its machine, and a run executes | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
+| serial | the number of one file of femkit's code, raised whenever the file changes; a stage's folder and each of its runs record the serial of each copy they hold | 7 |
+| line | a case's stages in order, each with the serial of each of femkit's programs in it — what a finished stage ran, or what any other stage's folder holds now; `case show` prints it | 7 |
 
 **What the commands do**
 
@@ -144,7 +148,7 @@ of the files it gives you — uses these words, each for one thing alone.
 |---|---|---|
 | check | read every file of a project and say what is wrong; changes nothing — `project check` | 4 |
 | prep | turn a study into its cases, its stages' folders and its three jobs, for one engine — `study prep` | 5, 7 |
-| prepare | write a folder's run script for its machine — `job prepare` | 7 |
+| prepare | write a folder's run script for its machine, and copy femkit's programs into it — `job prepare` | 7 |
 | launch | start a job, or one stage, from its folder — `job launch` | 7 |
 | probe | measure a machine and write its record — `job probe` | 1 |
 | install, validate, clean | build an environment, prove it with its checks, remove it — `env install`, `env validate`, `env clean` | 1 |

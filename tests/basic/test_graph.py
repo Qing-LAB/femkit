@@ -447,7 +447,7 @@ def test_each_part_node_carries_a_field_for_every_key_its_part_may_hold_from_the
         "docs/manual/3-write-each-part.md", "the-physics--physicsnametoml")
     value = held["conditions.left.value"]
     assert value.required and value.value == '{value = 0, unit = "V"}' and value.help.manual is None
-    assert value.help.sentence == "the potential the boundary is held at, in V"
+    assert value.help.sentence == "the potential the face is held at, in V"
     assert value.json_schema["unit"] == "V" and {"V", "mV", "kV"} <= set(value.json_schema["units"])
     assert value.json_schema["dimension"] == {"current": -1, "length": 2, "mass": 1, "time": -3}
     assert held["conditions.right.value"].value == '"bias"' and held["sources.charge.value"].value is None

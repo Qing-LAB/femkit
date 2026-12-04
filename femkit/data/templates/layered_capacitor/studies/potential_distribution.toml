@@ -5,8 +5,8 @@
 # femkit checks that the engine can make the recipe's mesh. Its three jobs (meshing, solving,
 # observing) each ask for one core, a short wall time and little memory, enough for this mesh.
 
-# the version of this file's format: one of `2`
-schema = 2
+# the version of this file's format: one of `3`
+schema = 3
 
 # your note about it, shown on its card on the page
 # note = ""
