@@ -1,9 +1,9 @@
 """The install step machine (envs.md § 4).
 
 `TASKS` maps each task `env install` does — as the environment's table gives its state the tasks
-(envs.md § 3.3) — to the one function that builds its steps, and `planned` composes them; `plan_steps`
+(envs.md § 2.2) — to the one function that builds its steps, and `planned` composes them; `plan_steps`
 lists every step of a build with its command; `STEP_KINDS` runs one step of each kind. The CMake
-framework options are femkit's own (definitions.md § 4.2: not declarable).
+framework options are femkit's own (envs.md § 3.4: not declarable).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from femkit.definitions.models import OptInStep
 from femkit.definitions.programs import Program
 from femkit import engines
 from femkit.engines import audit
-from femkit.envs import checks, layout, toolchain
+from femkit.envs import layout, toolchain
 from femkit.envs import state as states_of
 from femkit.envs.inside import Inside
 from femkit.envs.manager import Manager, resolve
@@ -45,7 +45,7 @@ from femkit.envs.records import Manifest
 VERSION_TIMEOUT = 120
 
 Say = Callable[[str], None]  # hears what a step reports while it runs
-#: femkit's programs an install runs inside the prefix, by their names in programs.toml (envs.md § 4.4):
+#: femkit's programs an install runs inside the prefix, by their names in programs.toml (envs.md § 5):
 #: the audit, the toolchain proof, and the environment's own pip, which installs its opt-in pip packages.
 AUDIT, TOOLCHAIN, PIP = "audit", "toolchain", "pip"
 
@@ -58,24 +58,23 @@ class Target:
     """Everything a step of one environment's install reads."""
 
     name: str
-    managed: str                              # its name with the manager, by which every command names it (envs.md § 1)
+    managed: str                              # its name with the manager, by which every command names it (envs.md § 3.1)
     env: EnvironmentDefinition
-    prefix: Path | None                       # as the manager lists it (envs.md § 1); none before its create
+    prefix: Path | None                       # as the manager lists it (envs.md § 3.1); none before its create
     manager: Manager
     channels: list[str]
     python_minor: str
     cuda_architectures: list[str] | None
     jobs: int
     install_fingerprint: str
-    programs: Mapping[str, Program]           # femkit's programs an install runs inside the prefix (envs.md § 4.4)
-    launcher: list[str] | None = None        # launch.mpi: the toolchain check's MPI runs with it
+    programs: Mapping[str, Program]           # femkit's programs an install runs inside the prefix (envs.md § 5)
     now: Callable[[], datetime] = clock.now   # the invocation's clock (core.md § 6): what the manifest is stamped with
     projects: list[str] = field(default_factory=list)   # the packages the projects declare, beside its own (envs.md § 4.3)
     lacking: list[str] = field(default_factory=list)    # of them, those its manifest does not record (envs.md § 4.1)
     settings: dict[str, list[str]] | None = None        # the person's settings its commands set aside, each with where
-                                                        # the manager read it; none where they cannot be read (§ 4.4)
+                                                        # the manager read it; none where they cannot be read (§ 5)
     step_variables: Mapping[str, str] = field(default_factory=dict)   # what every step inside the prefix runs with,
-                                                        # `{prefix}` its prefix: process.toml's (envs.md § 4.4)
+                                                        # `{prefix}` its prefix: process.toml's (envs.md § 5)
 
     @property
     def at(self) -> Path:
@@ -86,11 +85,11 @@ class Target:
 
     @property
     def inside(self) -> Inside:
-        """The environment, entered through the one door (envs.md § 4.4): every step that runs in it."""
+        """The environment, entered through the one door (envs.md § 5): every step that runs in it."""
         return Inside(self.name, self.managed, self.prefix, self.manager)
 
     def in_prefix(self) -> dict[str, str]:
-        """What a step run inside the prefix is handed beyond the start (envs.md § 4.4): process.toml's
+        """What a step run inside the prefix is handed beyond the start (envs.md § 5): process.toml's
         step variables, each a folder inside the prefix the manager lists now, made where it is not
         there — its temporary folder, pip's cache, npm's — so removing the environment removes them."""
         out = {k: render(v, {"prefix": str(self.prefix)}) for k, v in self.step_variables.items()}
@@ -111,7 +110,7 @@ class Target:
 
 def target(ctx: Context, name: str) -> Target:
     """An install of ``name`` by the manager the invocation names, fingerprinted as that manager
-    builds it — what its manifest records — at the prefix the manager lists for it now (envs.md § 1)."""
+    builds it — what its manifest records — at the prefix the manager lists for it now (envs.md § 3.1)."""
     control = catalogue.control(ctx)
     config = settings.load(ctx).config
     m = resolve(ctx)
@@ -123,7 +122,7 @@ def target(ctx: Context, name: str) -> Target:
         channels=control.channels, python_minor=control.python_minor,
         cuda_architectures=config.build.cuda_architectures, jobs=settings.build_jobs(config),
         install_fingerprint=states_of.install_fingerprint(ctx, name, m.kind_name), programs=catalogue.programs(ctx),
-        launcher=config.launch.mpi, now=ctx.now, projects=states_of.added(ctx, name),
+        now=ctx.now, projects=states_of.added(ctx, name),
         lacking=states_of.lacking(ctx, name, read_record(layout.manifest_file(where), Manifest).value
                                   if where else None),
         settings=found.neutralised if found.read else None, step_variables=catalogue.process(ctx).step_variables,
@@ -132,7 +131,7 @@ def target(ctx: Context, name: str) -> Target:
 
 def refuse_settings(t: Target) -> None:
     """Refused before any create or delivery, while a setting of the person's that nothing the
-    manager's commands carry sets aside is set so (envs.md § 4.4): each named, with the file the
+    manager's commands carry sets aside is set so (envs.md § 5): each named, with the file the
     manager read it from and what to change there."""
     refused = t.manager.settings().refused
     if not refused:
@@ -148,7 +147,7 @@ def refuse_settings(t: Target) -> None:
 # ------------------------------------------------------------------ CMake
 
 def cmake_options(t: Target, build: Build) -> list[tuple[str, str, str]]:
-    """(key, type, value): the framework's options, then the declared ones (definitions.md § 4.2)."""
+    """(key, type, value): the framework's options, then the declared ones (envs.md § 3.4)."""
     p = str(t.at)
     framework = {"prefix": p, "rpath": ";".join(str(t.at / r) for r in build.rpath),
                  "cuda_architectures": ";".join(t.cuda_architectures or [])}
@@ -209,8 +208,8 @@ def _order_builds(builds: list[Build]) -> list[Build]:
 
 def remove_step(t: Target, describe: str) -> Step:
     """The step that removes the environment ``t`` with the manager's own `remove`, saying ``describe``,
-    the `remove` task's sentence (envs.md § 3.3): a build's first where there is a prefix, and `env
-    clean`'s one step (envs.md §§ 4.1, 6)."""
+    the `remove` task's sentence (envs.md § 2.2): a build's first where there is a prefix, and `env
+    clean`'s one step (envs.md §§ 4.1, 7)."""
     return Step(id=REMOVE, describe=describe, argv=tuple(t.manager.remove(t.managed, t.channels)))
 
 
@@ -228,8 +227,8 @@ def plan_steps(t: Target, *, remove_first: str | None = None, discard_lock: bool
         # every environment that holds Python holds the minor control.txt names: femkit's own programs
         # run in an engine's prefix and in the mesh step's alike. One that takes the control
         # environment's packages has that line already; a tool that provides no Python gets none
-        # (definitions.md §§ 3, 4.7). The install fingerprint holds both facts (envs.md § 2); the
-        # packages the projects declare are solved with its own, outside it (definitions.md § 4.7).
+        # (definitions.md § 3; envs.md § 3.6). The install fingerprint holds both facts (envs.md § 6.1); the
+        # packages the projects declare are solved with its own, outside it (envs.md § 3.6).
         python = [f"python={t.python_minor}"] if t.env.holds_python and not t.env.control_packages else []
         create = m.create(t.managed, t.channels, [*t.env.packages.solved, *t.projects, *python])
         how = "from femkit's package list"
@@ -283,7 +282,7 @@ def _lock(t: Target) -> Step:
 
 def deliver_steps(t: Target) -> list[Step]:
     """What delivers into an installed environment, as it stands, the packages the projects declare
-    that its manifest does not record (envs.md §§ 3.3, 4.1): installed into its prefix, its lock
+    that its manifest does not record (envs.md §§ 2.2, 4.1): installed into its prefix, its lock
     saved again, its manifest written again recording them — never a removal or a create."""
     return [_deliver(t, t.lacking), _lock(t), _manifest()]
 
@@ -331,11 +330,11 @@ def hook_text(step: OptInStep, active: str) -> str:
     """An opt-in step's activation hook, as a POSIX shell sources it: each of its variables exported,
     `{prefix}` written as the variable the manager's activation sets to the prefix it enters, ``active``
     — so a moved or cloned environment stays right — and every other character as it stands inside
-    double quotes (definitions.md § 4.1)."""
+    double quotes (envs.md § 3.7)."""
     def escaped(literal: str) -> str:
         return "".join("\\" + c if c in '\\"$`' else c for c in literal)
 
-    lines = ["# femkit's activation hook for an opt-in step of this environment (definitions.md § 4.1)"]
+    lines = ["# femkit's activation hook for an opt-in step of this environment (envs.md § 3.7)"]
     for name, value in step.hook.items():
         at, parts = 0, []
         for p in parsed(value):
@@ -368,24 +367,18 @@ class Planning:
     def target(self) -> Target:
         return target(self.ctx, self.name)
 
-    @cached_property
-    def cpu(self) -> list:
-        """The checks its validate runs: those without `device = true` (envs.md § 5)."""
-        return checks.selected(states_of.definition(self.ctx, self.name), gpu=False)
-
     def said(self, task: str) -> str:
         """The task's sentence, its table's (core.md § 7)."""
         return self.machine.said(task, self.f)
 
     def validate(self) -> Step:
         """The validate a task ends with, run as its own operation: the `validate` task's own step,
-        its sentence the task's; refused first where a check it runs cannot (envs.md §§ 4.1, 5)."""
-        checks.refusals(self.ctx, self.cpu)
+        its sentence the task's (envs.md §§ 4.1, 6.5)."""
         return Step(id=VALIDATE, describe=self.said(states_of.VALIDATE))
 
     def creates(self) -> None:
         """Refused before a create or a delivery while a setting of the person's that nothing sets
-        aside holds: the recipe decides what goes in (envs.md § 4.4)."""
+        aside holds: the recipe decides what goes in (envs.md § 5)."""
         refuse_settings(self.target)
 
 
@@ -398,14 +391,11 @@ def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
     """`build`, `restart`, `rebuild` — and, ``resumed``, `resume`: every step of a build from its
     create, the prefix removed first where there is one, created from the saved lock unless
     `discard` is done too, then validated; resumed, nothing removed, each step the last attempt
-    finished left out but the toolchain's, which proves the machine a resume may not be on (§ 4.2).
-    Refused first where a setting of the person's would change what goes in, where its toolchain
-    runs MPI with `launch.mpi` unset, or where a build of it uses CUDA with `build.cuda_architectures`
-    unset."""
+    finished left out but the toolchain's, which proves the machine a resume may not be on (§ 2.3).
+    Refused first where a setting of the person's would change what goes in, or where a build of it
+    uses CUDA with `build.cuda_architectures` unset."""
     t = p.target
     p.creates()
-    if t.env.proven_toolchain and t.env.proven_toolchain.mpi:
-        settings.launcher(p.ctx, f"{p.name}'s toolchain check runs MPI on {toolchain.RANKS} ranks")
     cuda_builds = [b.id for b in t.env.builds if b.cuda_architectures]
     if cuda_builds and not t.cuda_architectures:
         raise settings.unset_refusal(["build.cuda_architectures"], f"{p.name} builds {', '.join(cuda_builds)} with "
@@ -418,20 +408,20 @@ def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
 
 def _delivered(p: Planning) -> list[Step]:
     """`deliver`: the packages the projects declare that it lacks, into the prefix as it stands, its
-    lock and manifest written again, then validated — never a removal or a create (§ 4.1)."""
+    lock and manifest written again, then validated — never a removal or a create (§ 4.2)."""
     p.creates()
     return [*deliver_steps(p.target), p.validate()]
 
 
 def _validated(p: Planning) -> list[Step]:
-    """`validate`: its CPU checks run, as their own operation (§ 5)."""
+    """`validate`: its CPU checks run, as their own operation (§ 6.5)."""
     return [p.validate()]
 
 
 def _tooled(p: Planning) -> list[Step]:
     """`dev-tools`: its opt-in test tooling missing from the prefix the install leaves — each opt-in
     package, where it is made anew, else each the prefix does not hold — and every opt-in step
-    (§ 4.1); refused first, where it installs a conda package, as a delivery is."""
+    (§ 3.7); refused first, where it installs a conda package, as a delivery is."""
     env = p.target.env
     anew = any(task in p.does for task in states_of.BUILDS)    # its prefix made anew: no opt-in item in it
     missing = {(o.by, o.name) for o in (p.f.opt_in_present if anew else p.f.opt_in_absent)}
@@ -442,7 +432,7 @@ def _tooled(p: Planning) -> list[Step]:
 
 
 #: Each task `env install` does, by its name in the environment's table, with the one function that
-#: builds its steps (envs.md §§ 3.3, 4.1): which task is done in a state, and which keeps out which,
+#: builds its steps (envs.md §§ 2.2, 4.1): which task is done in a state, and which keeps out which,
 #: is the table's `[does]` and its guards, never code. `remove` is `env clean`'s (`remove_step`), and
 #: `use` a program's: neither is an install's.
 TASKS: dict[str, Callable[[Planning], list[Step]]] = {
@@ -473,7 +463,7 @@ SIGKILL_CODES = (-9, 137)  # killed by SIGKILL: directly, or as a shell reports 
 
 
 #: What a compiler driver prints when a compiler it started is ended by SIGKILL, each as measured on
-#: a cluster (envs.md § 6.2): GCC's — `x86_64-conda-linux-gnu-gfortran: fatal error: Killed signal
+#: a cluster (envs.md § 7.3): GCC's — `x86_64-conda-linux-gnu-gfortran: fatal error: Killed signal
 #: terminated program f951` — and NVCC's — `nvcc error   : 'cudafe++' died due to signal 9 (Kill
 #: signal)`. The build tool then exits with its own code; only the log tells.
 COMPILER_KILLED = ("Killed signal terminated program", "died due to signal 9 (Kill signal)")
@@ -487,7 +477,7 @@ def _compiler_killed(log: Path) -> str | None:
 
 def _ended(result: process.ProcessResult, log: Path) -> str:
     """What a step's command ending means: done, failed, or `killed` — it, or a compiler under
-    it, ended by SIGKILL, on a cluster most often a login node's limits (envs.md § 6.2)."""
+    it, ended by SIGKILL, on a cluster most often a login node's limits (envs.md § 7.3)."""
     if result.ok:
         return "done"
     if result.returncode in SIGKILL_CODES:
@@ -501,7 +491,7 @@ def _ended(result: process.ProcessResult, log: Path) -> str:
 
 def _run(t: Target, step: Step, log: Path, *, inside: bool = False) -> str:
     """A step's command. ``inside``: it runs inside the environment, through the one door, with what
-    every step inside the prefix runs with (envs.md § 4.4); the manager's own commands from the same
+    every step inside the prefix runs with (envs.md § 5); the manager's own commands from the same
     clean start."""
     ran = t.inside.run(step.argv, log=log, more=t.in_prefix()) if inside else \
         process.run(step.argv, log=log, env=t.manager.environment)
@@ -587,7 +577,7 @@ def step_toolchain(t: Target, step: Step, log: Path, say: Say) -> str:
     """Prove the toolchain inside the prefix before any source is fetched (envs.md § 4.1): the
     program measures, `envs/toolchain.py` judges, and each finding is said and logged."""
     work = persist.empty_folder(layout.toolchain_dir(t.prefix))
-    spec = write_json(work / "spec.json", toolchain.spec(t.env.proven_toolchain, t.launcher))
+    spec = write_json(work / "spec.json", toolchain.spec(t.env))
     report, result = toolchain.run(t.inside, t.programs[TOOLCHAIN], "check", str(spec), str(work), more=t.in_prefix())
     _note(log, result.stdout + result.stderr)
     if report is None:
@@ -718,7 +708,7 @@ def step_audit(t: Target, step: Step, log: Path, say: Say) -> str:
 
 def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
     """The version its declared command states — read by its last line, or by its engine's reader
-    where that output is irregular (definitions.md § 4) — the pinned one; then the manifest."""
+    where that output is irregular (envs.md § 3.2) — the pinned one; then the manifest."""
     result = t.inside.run(t.inside.argv(t.env.version_command), timeout=VERSION_TIMEOUT, more=t.in_prefix())
     _note(log, result.stdout + result.stderr)
     if _ended(result, log) == KILLED:

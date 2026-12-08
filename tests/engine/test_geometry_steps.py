@@ -201,7 +201,7 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
 def test_the_gmsh_environments_own_check_passes(tmp_path):
     """Fails if the `gmsh` environment's declared check — the Laplace square built from its
     template's script, checked, meshed and its mesh checked — does not
-    pass as `env validate` would run it (definitions.md § 4.7)."""
+    pass as `env validate` would run it (envs.md § 3.6)."""
     from femkit.envs import checks
     r = checks.runner(ctx(), "gmsh")
     (declared,) = r.env.checks

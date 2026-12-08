@@ -1,4 +1,4 @@
-"""The `gmsh` environment's check (definitions.md § 4.7), a command check run inside it:
+"""The `gmsh` environment's check (envs.md § 3.6), a command check run inside it:
 
     python -m femkit.engines.stages.environment_check WORK
 
@@ -11,7 +11,7 @@ its program and its check called in that order with the arguments the stage's fo
 kind's schema — with its programs and the modules they run with beside them (`beside`; framework.md
 § 1), the mesh reading the geometry from the geometry's folder, as its share is read. A basic test
 holds all three to what femkit's own folder writing writes for those stages, so the check moves with
-them. It writes the common summary, read by the generic `summary` reader (definitions.md § 5.3):
+them. It writes the common summary, read by the generic `summary` reader (envs.md § 6.4):
 
 - `regions`: the groups the mesh holds.
 

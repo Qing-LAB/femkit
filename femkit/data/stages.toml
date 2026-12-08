@@ -19,7 +19,7 @@ stage_record = "stage.json"
 status = "solve/status"
 
 # The conceptual steps, in their order (workflow.md § 2.1): each realised by the kinds it names for
-# every engine, or left to the engine's plan (definitions.md § 4.8).
+# every engine, or left to the engine's plan (definitions.md § 4).
 [steps.geometry]
 kinds = ["geometry"]
 

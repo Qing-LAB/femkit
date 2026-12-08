@@ -96,7 +96,7 @@ from decision 7, the geometry writing each group's place into `groups.json`. Dec
 [`api.md`](../contracts/api.md) § 4,
 [`jobs.md`](../contracts/jobs.md) §§ 1, 2, 4, 5,
 [`projects.md`](../contracts/projects.md) §§ 1–4,
-[`definitions.md`](../contracts/definitions.md) §§ 1, 2.2, 4.7, 4.8,
+[`definitions.md`](../contracts/definitions.md) §§ 1, 2.2, 4; [`envs.md`](../contracts/envs.md) § 3.6,
 [`envs.md`](../contracts/envs.md) § 4,
 [`testing.md`](../contracts/testing.md) § 3 and
 [`framework.md`](../contracts/framework.md) §§ 1, 4–6 own what it decides

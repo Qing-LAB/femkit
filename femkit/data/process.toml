@@ -1,4 +1,4 @@
-# How every process femkit starts for an environment begins (envs.md § 4.4): a clean start, read
+# How every process femkit starts for an environment begins (envs.md § 5): a clean start, read
 # by its one owner, femkit/envs/start.py — for a manager command, a command inside an environment,
 # femkit's own programs on an environment's Python, and the shell of a run script (jobs.md § 4,
 # block 8) — and by scripts/install-env.sh, which reads each list here as one line, for its own
@@ -8,7 +8,7 @@
 # of them none `removes` names; `PATH` is `path`, the system's own; then `sets`. After that the
 # manager's own `run`, or the activation, enters the environment by its name, and nothing is
 # filtered: the environment's activation and its declared variables set the run time. A name is a
-# pattern: `*` stands for any text. This file is the one home of these lists (envs.md § 4.4).
+# pattern: `*` stands for any text. This file is the one home of these lists (envs.md § 5).
 
 # The system's own folders, where the manager's wrapper finds its shell; the activation puts the
 # environment's `bin` first.
@@ -26,7 +26,7 @@ passes = ["HOME", "USER", "LOGNAME", "HOSTNAME", "LANG", "LC_*", "TERM", "TZ", "
 
 # Removed, even where a pattern above passes it — each entry one a pattern above would keep: another
 # active environment; a platform forced on the manager, and its virtual packages overridden (the
-# recipe decides what goes in, envs.md § 4.4); a package root an outside toolchain names — so a
+# recipe decides what goes in, envs.md § 5); a package root an outside toolchain names — so a
 # build or a run sees only its own environment's compilers and libraries. Every other outside
 # setting — Python's, library injection, an outside compiler and its flags — no pattern passes.
 removes = ["CONDA_PREFIX", "CONDA_PREFIX_*", "CONDA_DEFAULT_ENV", "CONDA_SHLVL", "CONDA_PROMPT_MODIFIER", "CONDA_SUBDIR", "CONDA_OVERRIDE_*", "*_ROOT"]
@@ -47,7 +47,7 @@ function = "BASH_FUNC_{name}%%"
 
 # What every step of an install run inside a prefix runs with beyond the start — a build's configure,
 # compile and install, the toolchain proof, the audit, the version command, and the dev-tools task's
-# pip and steps (envs.md § 4.4) — `{prefix}` the environment's prefix: its temporary folder, pip's
+# pip and steps (envs.md § 5) — `{prefix}` the environment's prefix: its temporary folder, pip's
 # cache and npm's, each a folder inside the prefix, so removing the environment removes them and a
 # small /tmp cannot fail a step. Declared here once, for every such step, never by a step.
 step_variables = { TMPDIR = "{prefix}/var/tmp", PIP_CACHE_DIR = "{prefix}/var/cache/pip", npm_config_cache = "{prefix}/var/cache/npm" }

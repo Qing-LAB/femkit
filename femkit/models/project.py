@@ -7,7 +7,7 @@ definitions (`femkit/models/definitions.py`), and handed to the check frame
 Its findings, each at the project file's key:
 - `package-held` (`<environment>.packages`): in the table named after an environment that takes a
   project's packages, a package femkit's recipe declares or pins for that environment — what goes
-  into it is the recipe's alone, so the entry is never delivered (definitions.md § 4.7): a warning
+  into it is the recipe's alone, so the entry is never delivered (envs.md § 3.6): a warning
   for its name alone, which that environment holds already; an error for a version it is held to,
   which the recipe decides;
 - `no-such-part` (error): a component or study it names has no file; its right value the list
@@ -88,7 +88,7 @@ class ProjectFile(PartFile):
                                                json_schema_extra={"doc": "models.md § 3", "manual": PROJECT_SECTION})
     # A table for each environment that takes a project's packages, named after it: the key is the
     # environment's name. These tables are the one place that says which environments take them
-    # (models.md § 2; definitions.md § 4.7).
+    # (models.md § 2; envs.md § 3.6).
     gmsh: Packages | None = Field(default=None, description="what your geometry scripts need beyond the `gmsh` "
                                   "environment", json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
     postprocess: Packages | None = Field(default=None, description="what your observables scripts need beyond the "
@@ -144,7 +144,7 @@ PACKAGES = Packages.model_fields["packages"].alias or "packages"
 
 def tables() -> dict[str, str]:
     """The project file's tables of packages, each by its key — the name of the environment its
-    packages go into (definitions.md § 4.7) — with its field's name in the schema."""
+    packages go into (envs.md § 3.6) — with its field's name in the schema."""
     return {field.alias or name: name for name, field in ProjectFile.model_fields.items()
             if Packages in classes(field.annotation)}
 
@@ -177,7 +177,7 @@ def adding(module: str, environment: str) -> str:
 def own(data: Any, environment: str, held: frozenset[str]) -> list[str]:
     """The packages a project's own file lists for ``environment`` that it takes beside its recipe,
     each once, sorted: every entry's conda constraint but those naming a package the recipe
-    ``held`` declares or pins, which are never delivered (definitions.md § 4.7) — what a stage
+    ``held`` declares or pins, which are never delivered (envs.md § 3.6) — what a stage
     that runs in it holds of its own project (workflow.md § 4)."""
     return sorted(set(taken((_name(e) for e in listed(data, environment)), held)))
 
@@ -185,14 +185,14 @@ def own(data: Any, environment: str, held: frozenset[str]) -> list[str]:
 def declared(ctx: Context) -> env_state.Declared:
     """Every conda package the projects under the projects root list for each environment that takes
     a project's packages, by the environment's name — the table each project file names after it,
-    as each writes it (definitions.md § 4.7): what that environment is installed with on this
+    as each writes it (envs.md § 3.6): what that environment is installed with on this
     machine beside femkit's own set. Each project file is read alone, by the door's read of one
     part's file on its own (`door.read_alone`, projects.md § 6), and each table through the project
     file's schema (`Packages`), never by opening the project, so a project whose other parts or keys
     do not load still declares its packages. None where no projects root is stated or made. A table
     that does not load adds nothing to its environment, and a project file that is no TOML adds
     nothing to any: a note at it says why, under each environment it adds nothing to (envs.md
-    § 3.1). Every environment with a table of its name is a key, whether any project lists a
+    § 2.1). Every environment with a table of its name is a key, whether any project lists a
     package or none: the tables say which environments take a project's packages (models.md § 2)."""
     taking = sorted(tables())
     packages: dict[str, list[str]] = {name: [] for name in taking}

@@ -15,11 +15,6 @@
 # how many compile jobs an install runs at once
 # jobs = 8
 
-# how programs start on several processes
-[launch]
-# how a program starts on several processes; must hold {ranks}
-# mpi = ["mpirun", "-np", "{ranks}"]
-
 # how a job enters an environment
 [activation]
 # the shell lines a job runs here first, if any, such as a `module load`

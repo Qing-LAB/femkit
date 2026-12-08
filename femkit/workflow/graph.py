@@ -274,7 +274,7 @@ def _blocks(k: Context_, name: str, step: ConceptualStep,
             given: bool) -> tuple[list[tuple[str, str | None]], bool]:
     """The blocks that realise the conceptual step ``name``, each a kind with the block's name of
     its filler: its own kinds for every engine; or those the engine's plan composes for it — and
-    whether they realise the study's mesh recipe (`meshers.blocks`; definitions.md § 4.8)."""
+    whether they realise the study's mesh recipe (`meshers.blocks`; definitions.md § 4)."""
     return blocks(k.plan, name, given) if step.plan else ([(kind, None) for kind in step.kinds], False)
 
 

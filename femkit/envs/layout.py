@@ -1,5 +1,5 @@
 """Where an environment's files live, within the prefix the manager lists for it and in femkit's
-own folders (envs.md § 1, § 4.3; config.md § 4): never where the prefix itself lies, which is the
+own folders (envs.md §§ 3.1, 4.3; config.md § 4): never where the prefix itself lies, which is the
 manager's (`manager.Manager.prefix`)."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from femkit.core.operations import operations_root
 
 #: An environment's own python, by its path from the prefix: what runs femkit's own Python there —
 #: the web server's child, the control environment's femkit — and what a run script verifies it
-#: entered (web.md § 4; envs.md § 7; jobs.md § 4, block 9). The one home of that place.
+#: entered (web.md § 4; envs.md § 8; jobs.md § 4, block 9). The one home of that place.
 PYTHON = Path("bin") / "python"
 
 
@@ -64,13 +64,13 @@ def toolchain_dir(prefix_dir: Path) -> Path:
 
 def site_packages(prefix_dir: Path) -> list[Path]:
     """Where the environment's Python keeps the packages installed into it, `lib/python*/site-packages`:
-    where a pip package's `*.dist-info` lies (envs.md § 3.1)."""
+    where a pip package's `*.dist-info` lies (envs.md § 2.1)."""
     return sorted(p for p in prefix_dir.glob("lib/python*/site-packages") if p.is_dir())
 
 
 def hook_file(prefix_dir: Path, folder: str, step: int) -> Path:
     """The activation hook femkit writes for an environment's opt-in step, numbered from 1 in its
-    definition's order, in the folder the manager kind runs hooks from (definitions.md §§ 4.1, 6)."""
+    definition's order, in the folder the manager kind runs hooks from (envs.md §§ 3.7, 3.8)."""
     return prefix_dir / folder / f"femkit-step-{step}.sh"
 
 

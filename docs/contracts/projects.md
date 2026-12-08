@@ -834,7 +834,7 @@ finding then.
   - **Who places them.** `project demos` alone.
     - `env bootstrap` lies below the `projects` domain and places none. Its
       outcome ends with `project demos` as its next step, handed down by the
-      registry as a maker's next steps are ([`envs.md`](envs.md) § 6.2).
+      registry as a maker's next steps are ([`envs.md`](envs.md) § 7.3).
     - `formulation verify` places none. It refuses a benchmark's demo that
       is `missing`, `out_of_date`, `changed` or `not_a_demo`, and names
       `project demos <template>` for it, since a proof rests on femkit's

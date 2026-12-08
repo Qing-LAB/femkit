@@ -72,8 +72,7 @@ def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_
     by `job machines` rather than listed as a record that does not load, saying why (jobs.md § 9; the
     person, 2026-12-03: "This machine's record in a file of its own")."""
     from femkit.jobs import prepare
-    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"],
-          mpi=["mpirun", "-np", "{ranks}"])
+    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
     own, others = dirs.config_dir() / "machine.toml", dirs.config_dir() / "machines"
     assert apply("job.probe", write=True).file == str(own) and own.is_file()
     assert apply("job.probe", write=True, name="cluster-a").file == str(others / "cluster-a.toml")
@@ -96,7 +95,7 @@ def test_only_a_record_of_this_machine_is_compared_with_its_config(identity):
     """Fails if `local` is not marked stale when this machine's settings changed, or if
     another machine's record is compared with this machine's config.toml — two identities
     neither probe could read name no machine (jobs.md § 9.3)."""
-    apply("config.init", no_preamble=True, cuda_architectures=["80"], mpi=["mpirun", "-np", "{ranks}"])
+    apply("config.init", no_preamble=True, cuda_architectures=["80"])
     ctx = Context.from_process()
     here = record.settings_now(settings.load(ctx, fresh=True).config)
     record.write(record.path("local"), a_record(identity=identity, settings=here.model_dump(exclude_none=True)))
@@ -113,7 +112,7 @@ def test_a_stale_record_of_this_machine_offers_the_probe_that_writes_it_again_un
     """Fails if `job machines` offers, for a stale record of this machine, a probe that would write
     another record than it: `local` is the probe's own default, any other name is given with
     `--name` (jobs.md § 9.3)."""
-    apply("config.init", no_preamble=True, cuda_architectures=["80"], mpi=["mpirun", "-np", "{ranks}"])
+    apply("config.init", no_preamble=True, cuda_architectures=["80"])
     here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
     for name in ("local", "workstation"):                          # both this machine's, by its identity
         record.write(record.path(name), a_record(identity="this-host", settings=here.model_dump(exclude_none=True)))
@@ -140,8 +139,7 @@ def test_the_probe_refuses_before_it_measures(fields, refusal):
 
 
 @pytest.mark.parametrize("name, text, where", [
-    ("pbs", 'mpi_launch = ["mpirun", "-np", "{ranks}"]\n[commands]\nsubmit = "qsub"\n'
-            '[job_variables]\nid = "PBS_JOBID"\n', ""),                                      # commands no reader reads
+    ("pbs", '[commands]\nsubmit = "qsub"\n[job_variables]\nid = "PBS_JOBID"\n', ""),         # commands no reader reads
     ("slurm", None, "probe"),                                                               # a role its reader does not read
 ])
 def test_a_scheduler_kind_its_reader_cannot_read_does_not_load(definitions, name, text, where):
@@ -160,10 +158,10 @@ def test_a_scheduler_kind_its_reader_cannot_read_does_not_load(definitions, name
 
 
 @pytest.mark.parametrize("data", [
-    {"mpi_launch": ["mpirun", "-np", "{ranks}"], "commands": {"submit": "s", "launch": "x"}, "job_variables": {"id": "J"}},
-    {"mpi_launch": ["mpirun", "-np", "{ranks}"], "commands": {"query": "q"}, "job_variables": {"id": "J"}},
-    {"mpi_launch": ["mpirun", "-np", "{ranks}"], "commands": {"submit": "s"}},
-    {"mpi_launch": ["mpirun", "-np", "{ranks}"], "commands": {"submit": "s"}, "job_variables": {"id": "J", "cpus": "C"}},
+    {"commands": {"submit": "s", "launch": "x"}, "job_variables": {"id": "J"}},
+    {"commands": {"query": "q"}, "job_variables": {"id": "J"}},
+    {"commands": {"submit": "s"}},
+    {"commands": {"submit": "s"}, "job_variables": {"id": "J", "cpus": "C"}},
 ])
 def test_a_scheduler_kind_names_only_femkits_roles_and_its_submit_and_job_id(data):
     """Fails if a kind file loads with a role femkit does not know, or with commands but no
@@ -174,7 +172,7 @@ def test_a_scheduler_kind_names_only_femkits_roles_and_its_submit_and_job_id(dat
 
 def answering(executable, answer: dict, monkeypatch):
     """The manager femkit resolves when FEMKIT_ENV_MANAGER names ``executable``: a stand-in of that
-    kind that prints ``answer`` to whatever it is asked (envs.md § 7.1)."""
+    kind that prints ``answer`` to whatever it is asked (envs.md § 8.1)."""
     import json
     import shlex
     from femkit.envs import manager
@@ -190,7 +188,7 @@ def answering(executable, answer: dict, monkeypatch):
                          ids=["mamba 1", "mamba 2"])
 def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_path, monkeypatch):
     """Fails if the mamba kind finds its root under one version's key only: 1.x answers
-    `root_prefix`, 2.x `base environment` (definitions.md § 6; both measured)."""
+    `root_prefix`, 2.x `base environment` (envs.md § 3.8; both measured)."""
     m = answering(tmp_path / "bin" / "mamba", answer, monkeypatch)
     assert m.query(m.kind.root) == ("/r", None)
 
@@ -205,10 +203,10 @@ def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_p
 def test_the_entry_is_the_activation_the_person_stated(command, manager_there, expected, tmp_path, monkeypatch):
     """Fails if the entry line follows what is on disk instead of the activation stated for this
     machine: a cluster's module may ship a hook file while its batch shells enter with
-    `source activate` (config.md § 3.1; envs.md § 6.2); if the shell function's form loads its hook
+    `source activate` (config.md § 3.1; envs.md § 7.3); if the shell function's form loads its hook
     otherwise than from the manager it knows, by the manager's own way — never a file guessed from
-    where the manager lies (definitions.md § 6); or if it enters the environment other than by its
-    name with the manager (envs.md § 1)."""
+    where the manager lies (envs.md § 3.8); or if it enters the environment other than by its
+    name with the manager (envs.md § 3.1)."""
     prefix = "femkit-gmsh"
     m = answering(tmp_path / "root" / "bin" / "conda", {"root_prefix": str(tmp_path / "root")}, monkeypatch)
     if not manager_there:
@@ -263,8 +261,7 @@ def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now()
     environment that `env list` reports it otherwise now, naming `job probe --write`, or calls the
     record stale for it (jobs.md § 9.3: "When only its environments differ … it is not stale;
     preparation and `job machines NAME` say so beside the environment")."""
-    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"],
-          mpi=["mpirun", "-np", "{ranks}"])
+    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
     here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
     record.write(record.path("local"), a_record(settings=here.model_dump(exclude_none=True)))   # ngsolve ready there
     result = run("job.machines", name="local")

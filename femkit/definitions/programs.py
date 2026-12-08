@@ -1,8 +1,8 @@
-"""`femkit/data/programs.toml` (envs.md § 4.4; workflow.md § 2.1): every femkit program that runs
+"""`femkit/data/programs.toml` (envs.md § 5; workflow.md § 2.1): every femkit program that runs
 inside an environment, declared once, in one shape. One an operation starts is keyed by its name
 and states its entry — femkit's own `module` or a tool's `command` — the environment it runs in, its
 time limit and the variables it is given beyond the clean start every command inside an
-environment begins from (`femkit/data/process.toml`, envs.md § 4.4). One a stage's job runs is keyed
+environment begins from (`femkit/data/process.toml`, envs.md § 5). One a stage's job runs is keyed
 by its path from `femkit/engines/` alone — the key is its one name, and a key that is a path is the
 discriminator — and states the modules it runs with (`modules`), each by its path, and, for a
 runner of the person's Python, its time limit; it takes its environment from its stage. The
@@ -17,11 +17,11 @@ records the serial and date of each entry its folder runs beside what it is made
 a basic test holds each version to its file.
 
 Its entry is femkit's own Python program, a module of the checkout started the one way femkit
-starts its programs (`dirs.femkit_argv`, envs.md § 7), or a tool's command. Its variables are
+starts its programs (`dirs.femkit_argv`, envs.md § 8), or a tool's command. Its variables are
 those it is given set (`sets`), each value in the core's one grammar (core.md § 2.1), `{work}` the folder the operation that runs
 it works in; a file one of them names that the program reads is made empty where there is none
 (`files`), so it reads no file of the person's in its place. The checks are declared with their environment
-(definitions.md § 5), the server's child with this one: its environment and its module.
+(envs.md § 6.2), the server's child with this one: its environment and its module.
 
 The model lives here, beside the catalogue that loads it (definitions.md § 2.1).
 """
@@ -63,7 +63,7 @@ class Version(Model):
 
 
 class Program(Model):
-    """One femkit program that runs inside an environment (envs.md § 4.4)."""
+    """One femkit program that runs inside an environment (envs.md § 5)."""
 
     describe: str = Field(description="what it does, as a person reads it")
     version: Version | None = Field(default=None, description="for a file a run holds, keyed by its path: its "

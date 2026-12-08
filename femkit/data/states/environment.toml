@@ -1,6 +1,6 @@
-# The states of an environment, an engine's or a tool's (envs.md § 3), observed from the facts
+# The states of an environment, an engine's or a tool's (envs.md § 2), observed from the facts
 # femkit/envs/state.py gathers and names: `locked`, another process holds its lock alone;
-# `listed`, the manager lists an environment it names so (envs.md § 1); `orphan`, a folder of its
+# `listed`, the manager lists an environment it names so (envs.md § 3.1); `orphan`, a folder of its
 # name lies where the manager keeps environments by their names, which it does not list as one;
 # `folder`, the prefix it lists is there; `environment`, that prefix is a manager environment
 # (`conda-meta/`); `manifest`, its manifest reads; `built_as_now`, the manifest's install
@@ -65,26 +65,26 @@ when = "cpu_failed"
 state = "ready"
 when = "otherwise"
 
-# What femkit's code does to an environment (envs.md § 3.3), each task with the sentence its plan
+# What femkit's code does to an environment (envs.md § 2.2), each task with the sentence its plan
 # says and its guard: the facts `env install` observes beside the state — `clean`, it is asked to
 # discard the saved lock (`--clean`); `resumable`, the last install, a validate being none, had the
-# current install fingerprint and did not end done (§ 4.2); `lacking`, the projects under the
-# projects root declare a package for it that its manifest does not record (definitions.md § 4.7);
+# current install fingerprint and did not end done (§ 2.3); `lacking`, the projects under the
+# projects root declare a package for it that its manifest does not record (envs.md § 3.6);
 # `with_dev_tools`, it is asked to take its opt-in test tooling (`--with-dev-tools`); `opt_in_missing`,
 # its definition declares opt-in records and one is missing from the prefix the install leaves — each
 # opt-in package where the prefix is made anew, else one its prefix does not hold, as read off disk
-# (envs.md §§ 3.1, 4.1). `use` is what a program run in it asks — a stage, a check, `web build`, `serve`, the definitions:
+# (envs.md §§ 2.1, 4.1). `use` is what a program run in it asks — a stage, a check, `web build`, `serve`, the definitions:
 # a state that lists it allows the environment to be used, and only such a state; it has no guard,
 # so a state another machine's record lists is read alike. The rest are what `install` does:
 # validate it — where it delivers nothing, since a delivery validates; deliver into it, as it
 # stands, the packages the projects declare that it lacks; resume it; build it,
 # its prefix removed first where there is one — from nothing or an old build (`build`), past an
 # install that cannot resume (`restart`), or anew over a working one (`rebuild`); discard the
-# saved lock first. Each validates it after its manifest (§ 4.1). `dev-tools` takes its opt-in test
+# saved lock first. Each validates it after its manifest (§ 4.2). `dev-tools` takes its opt-in test
 # tooling, before its manifest where one is written, as it stands where none is: never a removal or a
 # create. `remove` is what `clean` does, and what a build does first to a prefix there.
 #
-# Each sentence is what a plan says of its task (core.md § 7; envs.md § 3.3), each `{name}` the
+# Each sentence is what a plan says of its task (core.md § 7; envs.md § 2.2), each `{name}` the
 # environment's value: `name`; `managed`, its name with the manager; `folder`, its prefix; `checks`,
 # how many CPU checks it has. The sentences of the tasks done head what `env install` and `env
 # bootstrap` say of the environment, its steps beneath them; a task done in one step — validate,
@@ -146,7 +146,7 @@ unchecked = ["deliver", "validate", "discard", "rebuild", "dev-tools", "remove"]
 failing = ["discard", "rebuild", "dev-tools", "remove"]
 ready = ["use", "deliver", "discard", "rebuild", "dev-tools", "remove"]
 
-# What each state allows (envs.md § 3.3), by the command a person types; any other is refused,
+# What each state allows (envs.md § 2.2), by the command a person types; any other is refused,
 # offering these — in `busy`, by the lock, naming what holds it. What `install` and `clean` do where
 # a row allows them is the tasks above, never the row. `install` never discards a working build on
 # its own: in `failing` it is not allowed.

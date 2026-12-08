@@ -7,7 +7,7 @@ graph and the translation — folder writing since ADR 0025 decision 10 —
 consolidated by
 [ADR 0018](0018-one-graph-from-description-to-execution.md) into
 [`workflow.md`](../contracts/workflow.md); it widens
-[`definitions.md`](../contracts/definitions.md) § 4.7's tool environment, which
+[`envs.md`](../contracts/envs.md) § 3.6's tool environment, which
 may now be installed by default and carry checks; what is left of it in plan § 4, T and J.
 Decision 11 and the consequences that have a study state its resources and
 its mesher per environment, one meshing job each, amended by
@@ -18,7 +18,7 @@ which [ADR 0027](0027-the-translation.md) (decision 1) withdraws: the
 recipe names no mesher, each engine's plan realising the mesh; a study's
 solves in one engine are one job, as decision 4 has its meshing.
 Decision 5's "the run keeps the shell it is started in" amended by
-[ADR 0026](0026-environments-under-condas-management.md) (decision 4): a run
+the person's decision of 2026-11-27 ([`envs.md`](../contracts/envs.md) § 5.1): a run
 starts clean, as every call into an environment does, its shell's undeclared
 functions no longer exported, never removed. Decision 4's stage written by
 a later prep amended by [ADR 0027](0027-the-translation.md) (decision 5):
@@ -33,7 +33,7 @@ what a step is made from never holds how its environment is installed, so a
 rebuilt environment makes no step anew. Decision 1's
 "femkit's own launcher exports no variable a run could inherit" is narrowed
 by the person's decision of 2026-12-03 ([`envs.md`](../contracts/envs.md)
-§ 7.1). The launcher exports one variable, `FEMKIT_ENV_MANAGER`, the package
+§ 8.1). The launcher exports one variable, `FEMKIT_ENV_MANAGER`, the package
 manager's path, and a run may inherit it. It names nothing of the checkout.
 
 **Authority:** the reasons and the alternatives only;
@@ -253,7 +253,7 @@ directed that its design be copied (2026-11-25).
 - A study states, per engine environment, its jobs' resources — every stage
   inside a job running with what the job holds (ADR 0018) — and, where it
   wants another than the default, the mesher.
-- `definitions.md` § 4.7: a tool environment may be `default` and declare
+- `envs.md` § 3.6: a tool environment may be `default` and declare
   command checks read by the generic readers; `gmsh` is the first.
 - `project check` reads a built geometry's groups to observe each group's
   place, replacing the note that said it was not checked yet.

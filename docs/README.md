@@ -253,15 +253,19 @@ Moving or merging a document is a review, not a file move:
 - [`contracts/web.md`](contracts/web.md) — the web surface: its routes,
   access and serving, and the page — its vocabulary, declaration, layers,
   elements and styles, and the theme the person chooses.
-- [`contracts/definitions.md`](contracts/definitions.md) — what femkit ships:
-  the control environment, engine environments and each engine's plan —
-  how the calculation's conceptual steps become its stages — manager and
+- [`contracts/definitions.md`](contracts/definitions.md) — what femkit ships,
+  and how it loads: the control environment's two lists, each engine's plan
+  — how the calculation's conceptual steps become its stages — and the
   scheduler kinds.
 - [`contracts/config.md`](contracts/config.md) — where configuration lives —
   femkit's one root, `FEMKIT_HOME`, and the two places outside it — what a
   machine record is, and the page's theme the person chooses.
-- [`contracts/envs.md`](contracts/envs.md) — how an environment is installed,
-  validated and entered, and the install script.
+- [`contracts/envs.md`](contracts/envs.md) — the one contract for femkit's
+  environments and their deployment: what an environment is and its
+  definition, the toolchain and its MPI, the manager kinds, the state
+  machines, the install, the checks, `env`, `doctor` and `env bootstrap`,
+  the install script and the control environment, and how every process,
+  a run script's among them, enters an environment.
 - [`contracts/projects.md`](contracts/projects.md) — the projects root and
   femkit's demos in it, a project's tree and parts, addresses, the one door
   every read and write passes through, and the check frame.
@@ -354,11 +358,6 @@ Moving or merging a document is a review, not a file move:
   — the NGSolve release and toolchain pinned, and why.
 - [`decisions/0004-elmer-stability-first-baseline.md`](decisions/0004-elmer-stability-first-baseline.md)
   — the Elmer release and toolchain pinned, and why.
-- [`decisions/0005-cuda-environments.md`](decisions/0005-cuda-environments.md)
-  — GPU builds are separate `-cuda` environments, built on request.
-- [`decisions/0006-toolchain-first.md`](decisions/0006-toolchain-first.md)
-  — each environment declares its toolchain, proven before any source is
-  fetched.
 - [`decisions/0007-cmake-default-generator.md`](decisions/0007-cmake-default-generator.md)
   — femkit names no CMake generator; each project's default applies.
 - [`decisions/0008-one-model-declared-abilities.md`](decisions/0008-one-model-declared-abilities.md)
@@ -393,7 +392,8 @@ Moving or merging a document is a review, not a file move:
 - [`decisions/0016-every-step-runs-from-a-run-folder.md`](decisions/0016-every-step-runs-from-a-run-folder.md)
   — every step runs from a run folder by one machinery, the earlier tool's:
   judged by its check, made once per content, a case's geometry and mesh a sequence,
-  every run watched by a monitor; amended by 0026: a run starts clean; by
+  every run watched by a monitor; amended: a run starts clean
+  ([`contracts/envs.md`](contracts/envs.md) § 5.1); by
   0033: `project check` observes no group's place; by 0036: no install
   fingerprint in what a step is made from.
 - [`decisions/0017-netgen-curves-ngsolve-geometry.md`](decisions/0017-netgen-curves-ngsolve-geometry.md)
@@ -489,13 +489,6 @@ Moving or merging a document is a review, not a file move:
   writer its grammar; by 0035: no step merged into another block, and for
   an engine whose input is a program, the case's tables read by femkit's
   main loop.
-- [`decisions/0026-environments-under-condas-management.md`](decisions/0026-environments-under-condas-management.md)
-  — environments under conda's management, named `femkit` and
-  `femkit-<name>`, their prefix the one conda names so; the recipe decides
-  what goes in, the person's settings set aside or refused — pip's and npm's
-  too — and a recipe change rebuilds; one clean-start
-  door for every call, run scripts included, femkit's own process isolated
-  and keeping the shell but library injection; amends 0016.
 - [`decisions/0028-one-root-demos-no-test-switches.md`](decisions/0028-one-root-demos-no-test-switches.md)
   — one root for femkit's files, `FEMKIT_HOME`, every folder derived from it,
   only the projects root and the `femkit` link outside it; a test, a check
@@ -512,14 +505,6 @@ Moving or merging a document is a review, not a file move:
   checked and applied when the page loads; femkit's theme, a colour-blind
   preset and the settings file's template written at every install as files
   to copy, never read.
-- [`decisions/0030-developer-tools-opt-in.md`](decisions/0030-developer-tools-opt-in.md)
-  — test tooling as opt-in records of any kind — conda, pip, step — of the
-  environment the tests run in, the person's earlier tool's shape copied:
-  `web`'s Playwright and pytest-playwright, by its own pip, and a step
-  putting chromium inside the prefix, taken only with `--with-dev-tools`,
-  bootstrap's too installing the web environment; presence read off disk;
-  doctor's `opt-in:` row; the web tier run through the environment's own
-  activation; a browser test skipping, naming the command.
 - [`decisions/0031-managing-projects.md`](decisions/0031-managing-projects.md)
   — managing projects from the page and the command line, the earlier
   tool's shapes copied: a breadcrumb back to the projects list; `project

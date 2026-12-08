@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/install-env.sh -- thin bootstrap shim for `femkit env ...`
-# (docs/contracts/envs.md § 7).
+# (docs/contracts/envs.md § 8).
 #
 # It does ONE thing: solve "you cannot run `femkit env ...` until the control
 # environment exists". So it
@@ -14,7 +14,7 @@
 #      records where it linked it, beside the command;
 #   3. forwards "$@" verbatim to its own `python -m femkit env ...`.
 # Every command it starts -- the manager's, femkit's -- begins from the clean start
-# femkit/data/process.toml declares (envs.md § 4.4), as femkit/envs/start.py writes it.
+# femkit/data/process.toml declares (envs.md § 5), as femkit/envs/start.py writes it.
 # Every flag after the verb is Python's: `bash scripts/install-env.sh <verb> --help`.
 #
 # Day to day you type `femkit ...` in any shell and any folder; `conda env list` lists
@@ -57,8 +57,8 @@ folder_from() {  # folder_from VALUE WHAT: a folder a variable or an option name
 
 # femkit's home and the control environment's lock in it, by the one rule femkit/data/home.toml
 # declares, as femkit/core/dirs.py reads it (resolve_home); tests/basic/test_entry.py holds the two
-# together. The control environment's place is the manager's: asked of it by its name (envs.md § 1).
-NAMING_TOML="$REPO_ROOT/femkit/data/naming.toml"   # every environment's name with the manager (envs.md § 1)
+# together. The control environment's place is the manager's: asked of it by its name (envs.md § 3.1).
+NAMING_TOML="$REPO_ROOT/femkit/data/naming.toml"   # every environment's name with the manager (envs.md § 3.1)
 CONTROL_NAME=""   # the control environment's name with the manager, read from NAMING_TOML (main)
 CONTROL=""        # its prefix, as the manager lists it (locate_control); none while it lists none
 STAMP=""
@@ -67,7 +67,7 @@ HOME_DIR=""       # femkit's home (resolve_home)
 # The control environment's lock, the file femkit/core/locks.py takes for the subject `control`
 # (core.md § 5): held alone to create or remove the environment, shared while femkit runs from it.
 CONTROL_LOCK=""
-# The `femkit` link (envs.md § 7), the script's alone: <bin>/femkit, <bin> the folder --bin names, else
+# The `femkit` link (envs.md § 8), the script's alone: <bin>/femkit, <bin> the folder --bin names, else
 # the one the record beside the command names, else --bin's default (resolve_link); the record, the
 # one home of where the link lies, is written beside the command each time the link is.
 BIN_DEFAULT="~/.local/bin"   # --bin's default, as the usage states it
@@ -123,7 +123,7 @@ quoted() {  # $1 as one shell word, as Python's shlex.quote writes it: as it sta
     else local q="'\"'\"'"; printf "'%s'" "${1//\'/$q}"; fi
 }
 # This script, by its absolute path in the checkout, as every line it prints names it, so the line
-# pastes from any folder (envs.md § 7) -- as femkit's own steps name it (femkit/core/dirs.py).
+# pastes from any folder (envs.md § 8) -- as femkit's own steps name it (femkit/core/dirs.py).
 SELF="bash $(quoted "$SCRIPT_DIR/install-env.sh")"
 
 say()     { echo "[femkit] $*" >&2; }
@@ -134,14 +134,14 @@ refuse()  {  # refuse REASON NEXT...: exit 2 with the commands to run instead
     exit 2
 }
 
-# ------------------------------------------------------------------ the manager (§ 7.1)
+# ------------------------------------------------------------------ the manager (§ 8.1)
 
 ENV_MGR=""
 FOUND_BY=""
 FOUND=()      # every manager found, once each: "path|how"
 LOOKED=""     # where the search looked, for a refusal
 
-has_kind() {  # femkit has a kind file for this manager (definitions.md § 6)
+has_kind() {  # femkit has a kind file for this manager (envs.md § 3.8)
     [[ -f "$REPO_ROOT/femkit/data/managers/$(basename "$1").toml" ]]
 }
 
@@ -163,7 +163,7 @@ add_found() {  # add_found PATH HOW
 }
 
 find_env_mgrs() {
-    # Every manager in reach, in the order of envs.md § 7.1: PATH first -- the manager
+    # Every manager in reach, in the order of envs.md § 8.1: PATH first -- the manager
     # loaded in this shell (a cluster's module) is the one meant; MAMBA_EXE/CONDA_EXE may
     # be left over from an old `conda init`. `type -P` finds files, never shell functions.
     local path name root
@@ -223,7 +223,7 @@ verb_changes_envs() {  # the verbs whose run creates or removes an environment
 }
 
 require_conda() {
-    # One manager for everything after (envs.md § 7.1). Every manager found is listed, the one
+    # One manager for everything after (envs.md § 8.1). Every manager found is listed, the one
     # FEMKIT_ENV_MANAGER names first, and the first femkit can drive is proposed: a verb that
     # creates or removes an environment asks on a terminal, --yes takes the proposal. One named
     # that femkit cannot drive is never replaced silently.
@@ -271,14 +271,14 @@ require_conda() {
     say "env manager: $ENV_MGR   # found by $FOUND_BY"
 }
 
-# ------------------------------------------------------------------ the control environment (§ 7.2)
+# ------------------------------------------------------------------ the control environment (§ 2.4)
 
 control_digest() {  # the SHA-256 of channels.txt then control.txt, as femkit's catalogue.control_digest
     if command -v sha256sum >/dev/null 2>&1; then cat "$CHANNELS_TXT" "$CONTROL_TXT" | sha256sum | cut -d' ' -f1
     else cat "$CHANNELS_TXT" "$CONTROL_TXT" | shasum -a 256 | cut -d' ' -f1; fi
 }
 
-# The clean start every command this script starts begins from (envs.md § 4.4), read from
+# The clean start every command this script starts begins from (envs.md § 5), read from
 # process.toml and the scheduler kinds as femkit/envs/start.py reads them: of this shell's
 # variables, only those its `passes` -- with each kind's `passes` -- name and none its `removes`
 # name; of its exported functions, only those a kind names in its `functions` stay exported;
@@ -352,7 +352,7 @@ clean() {  # clean COMMAND...: COMMAND run from the clean start, in a shell of i
     ( eval "$START"; exec "$@" )
 }
 
-# The chosen manager's kind file, the one home of its commands and queries (definitions.md § 6).
+# The chosen manager's kind file, the one home of its commands and queries (envs.md § 3.8).
 kind_file() { printf '%s\n' "$REPO_ROOT/femkit/data/managers/$(basename "$ENV_MGR").toml"; }
 
 kind_query() {  # kind_query KEY: the command of the kind's one-line query KEY, its {exe} filled, into ARGV
@@ -380,7 +380,7 @@ json_strings() {  # json_strings JSON KEY: each text of the list the object's KE
     grep -oE '"[^"]*"' <<< "${BASH_REMATCH[1]}" | tr -d '"'
 }
 
-# Where the manager keeps the control environment, by the manager's own name for it (envs.md § 1),
+# Where the manager keeps the control environment, by the manager's own name for it (envs.md § 3.1),
 # asked as femkit/envs/manager.py asks it: of the prefixes its `environments` query lists, the one it
 # names `femkit` in its `names` answer -- or, where it says no name, a listed one in one of the
 # folders where it keeps environments (its `envs_dirs`), under that name there -- never any listed
@@ -429,7 +429,7 @@ locate_control() {
 }
 
 # The person's own settings that nothing a create carries sets aside, refused before the control
-# environment is created (envs.md § 4.4): each the kind's `[settings.refused]` names, set -- to the
+# environment is created (envs.md § 5): each the kind's `[settings.refused]` names, set -- to the
 # value it refuses, where it names one -- in a place the manager says it read it, `[settings]`'s
 # query. A kind that declares no way to read them refuses nothing.
 settings_refused() {
@@ -487,7 +487,7 @@ setting_source() {  # setting_source JSON KEY WHEN: the first place whose settin
 # The rules femkit/data/states/control.toml declares, in its order, written here in bash since
 # the script runs before femkit can; tests/basic/test_entry.py holds the two equal on every way
 # the prefix can stand, and the next step a refusal below names to the one that table gives.
-# `conda-meta` is the script's own copy of the manager kinds' `environment` (envs.md § 7): it runs
+# `conda-meta` is the script's own copy of the manager kinds' `environment` (envs.md § 8): it runs
 # before Python, and reads no kind file but its one-line command lists.
 control_state() {
     if [[ -z "$CONTROL" || ! -e "$CONTROL" ]]; then echo absent
@@ -510,7 +510,7 @@ linked() {  # linked PATH: PATH is a link to the control environment's `femkit` 
     [[ -n "$1" && -L "$1" && "$(readlink "$1")" == "$LAUNCHER" ]]
 }
 
-# ------------------------------------------------------------------ the control environment's lock (§ 7.3)
+# ------------------------------------------------------------------ the control environment's lock (§ 8.2)
 
 identity() {  # identity PID: "PID START BOOT", the process as femkit/core/process.py identifies one
     # (core.md § 8) -- its start in clock ticks since boot, the boot's ID; nothing when no process
@@ -587,7 +587,7 @@ hold_control() {  # hold_control alone|shared: the lock, on fd 9; refused, never
 
 ARGV=()
 kind_argv() {  # kind_argv KEY: the chosen manager's kind-file command KEY, its {exe} and {name} filled
-    # The kind file is the one home of the manager's commands (definitions.md § 6); each is a
+    # The kind file is the one home of the manager's commands (envs.md § 3.8); each is a
     # one-line list of plain strings, read here without a TOML parser.
     local file line rest arg
     file="$(kind_file)"
@@ -600,9 +600,9 @@ kind_argv() {  # kind_argv KEY: the chosen manager's kind-file command KEY, its 
 }
 
 create_control() {
-    settings_refused   # before any create: what nothing it carries sets aside (envs.md § 4.4)
+    settings_refused   # before any create: what nothing it carries sets aside (envs.md § 5)
     say "creating the control environment $CONTROL_NAME, where $(basename "$ENV_MGR") keeps environments, from femkit/data/control.txt"
-    # The kind's `create`: the declared channels only (envs.md § 4.4), then control.txt.
+    # The kind's `create`: the declared channels only (envs.md § 5), then control.txt.
     # channels.txt holds one bare name a line, so each line is a channel as it stands.
     local channels=() cmd=() channel arg
     mapfile -t channels < "$CHANNELS_TXT"
@@ -631,7 +631,7 @@ rebuild_failed() {  # on exit after the remove and before the create finished
 }
 
 recreate_control() {
-    settings_refused   # before the removal: what nothing the create carries sets aside (envs.md § 4.4)
+    settings_refused   # before the removal: what nothing the create carries sets aside (envs.md § 5)
     AGAIN="$SELF bootstrap"
     if ((CLEAN)); then AGAIN+=" --clean"; fi
     say "rebuilding the control environment at $CONTROL; if the create after the removal fails, run:"
@@ -644,7 +644,7 @@ recreate_control() {
     fi
     trap rebuild_failed EXIT
     kind_argv remove; local rm=("${ARGV[@]}") channel arg channels=()
-    # Where the kind's removal names the declared channels, as its create does (envs.md § 4.4).
+    # Where the kind's removal names the declared channels, as its create does (envs.md § 5).
     if grep -qE '^channels_named = \[.*"remove"' "$(kind_file)"; then
         mapfile -t channels < "$CHANNELS_TXT"
         for channel in "${channels[@]}"; do
@@ -659,7 +659,7 @@ recreate_control() {
     trap - EXIT
 }
 
-# ------------------------------------------------------------------ the `femkit` command (§ 7)
+# ------------------------------------------------------------------ the `femkit` command (§ 8.3)
 
 shell_word() {  # $1 as one single-quoted shell word, each ' in it written '\'' -- as femkit/envs/control.py quotes it
     local closed="'\\''"
@@ -685,7 +685,7 @@ launcher_text() {
 
 # Written whole, then moved into place, in the control prefix and nowhere else, and linked from
 # <bin>/femkit -- a link of this script's alone: a file of the person's there is refused, never
-# overwritten; each said when it changed (envs.md § 7.3).
+# overwritten; each said when it changed (envs.md § 8.2).
 write_launcher() {
     [[ -n "$LAUNCHER_TEXT" ]] || { say "$LAUNCHER_TXT is not there; the femkit command is not written"; exit 1; }
     if ! [[ -f "$LAUNCHER" && "$(cat "$LAUNCHER"; printf x)" == "${LAUNCHER_TEXT}x" ]]; then
@@ -719,7 +719,7 @@ write_launcher() {
 
 # Whether a new shell finds `femkit`: <bin> on this shell's PATH; else the one line that puts it there, or
 # the lines `env bootstrap` ends with, which enter the control environment by the activation you stated
-# -- written by femkit's one writer of an environment's entry lines, never here (envs.md § 7).
+# -- written by femkit's one writer of an environment's entry lines, never here (envs.md § 8).
 on_path() {
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;
@@ -756,7 +756,7 @@ resolve_home() {  # femkit's home, by home.toml's rule, and the control environm
     CONTROL_LOCK="$HOME_DIR/$(home_folder locks)/control.lock"
 }
 
-# Where the `femkit` link goes (envs.md § 7): the folder --bin names, else the one the record beside
+# Where the `femkit` link goes (envs.md § 8): the folder --bin names, else the one the record beside
 # the command names -- read before anything is removed, so a rebuilt control environment is linked where
 # it was -- else --bin's default.
 resolve_link() {
@@ -771,7 +771,7 @@ resolve_link() {
 
 # The control environment's own python, never `<manager> run`: `run` would stand between
 # Python and the terminal it asks on, and femkit needs no activation to run -- it is pure
-# Python, from this checkout (envs.md § 7.3). Run as the `femkit` command runs it: isolated, the
+# Python, from this checkout (envs.md § 8.2). Run as the `femkit` command runs it: isolated, the
 # shell kept but what process.toml's `femkit_sheds` names, so femkit sees the machine it probes as
 # you do and every process it starts begins clean; the manager this script found handed to it by
 # its full path.
@@ -780,7 +780,7 @@ dispatch() {
       exec "$CONTROL/bin/python" -I "$REPO_ROOT/femkit/__main__.py" env "$@" )
 }
 
-# ------------------------------------------------------------------ main (§ 7.3)
+# ------------------------------------------------------------------ main (§ 8.2)
 
 FORWARD=()   # every argument but --bin and its folder, which are the script's alone
 while (($#)); do

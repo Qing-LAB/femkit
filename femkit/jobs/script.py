@@ -8,7 +8,7 @@ every count is the request's, written in here. It reads only what the scheduler 
 run directory, which `job launch` has filled, and the files its request shares, by the paths
 `job launch` writes into the run's copy of it (`with_shares`). It creates no directory, copies no
 file and changes directory nowhere. Before it enters its environment it starts clean, by the lines
-the one owner of the clean start writes (`envs/start.py`, envs.md § 4.4), then runs the target's
+the one owner of the clean start writes (`envs/start.py`, envs.md § 5), then runs the target's
 preamble and its activation of the environment by its name, as the target's record says.
 
 The records it writes — `started.json`, `ended.json`, `checked.json`, `outputs.json` — are written
@@ -24,13 +24,13 @@ from pathlib import Path
 from typing import Callable
 
 from femkit.config.probe import GPU_QUERY
-from femkit.core import schema, text
+from femkit.core import text
 from femkit.core.schema import parsed
 from femkit.definitions.models import JOB_ROLES, EnvironmentDefinition, SchedulerKind
 from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.engines.stages.monitor import JOB_STARTED, WALL
-from femkit.envs import layout as env_layout
+from femkit.envs import layout as env_layout, toolchain
 from femkit.envs.manager import Entry
 from femkit.jobs.layout import Catalogue
 from femkit.jobs.request import PYTHON, Resources, Share, wall_seconds
@@ -85,19 +85,18 @@ class Target:
 
     name: str                    # the record's name
     kind: SchedulerKind          # its scheduler kind's declaration
-    mpi: tuple[str, ...] | None  # launch.mpi, as the record copied it
 
 
 @dataclass(frozen=True)
 class Environment:
     """An environment a script enters, and how: by its name with the manager on the target, which
-    keeps it where it keeps its environments (envs.md § 1)."""
+    keeps it where it keeps its environments (envs.md § 3.1)."""
 
     name: str
     managed: str                 # its name with the manager (`catalogue.managed`)
     entry: Entry                 # the lines that enter it: the target's preamble, its activation (`manager.entering`)
     active: str                  # the variable the manager's activation sets to the prefix it entered
-    start: tuple[str, ...]       # the clean start, as shell (`envs/start.py`, envs.md § 4.4)
+    start: tuple[str, ...]       # the clean start, as shell (`envs/start.py`, envs.md § 5)
 
 
 @dataclass(frozen=True)
@@ -109,7 +108,7 @@ class Job:
     files: Catalogue                     # what each file of the folder and its runs is named (jobs.md § 1.1)
     resources: Resources
     environment: Environment
-    definition: EnvironmentDefinition    # its thread and fixed variables (definitions.md § 4.4)
+    definition: EnvironmentDefinition    # its thread and fixed variables, and its launch line (envs.md §§ 3.3, 3.4)
     command: tuple[str, ...]
     check: tuple[str, ...] | None
     outputs: tuple[str, ...]
@@ -168,11 +167,16 @@ def words(argv: tuple[str, ...] | list[str], shares: tuple[Share, ...]) -> str:
 
 
 def launched(argv: tuple[str, ...], s: Job) -> tuple[str, ...]:
-    """The command through the target's MPI launcher when it runs more than one rank."""
-    if s.resources.ranks == 1:
-        return argv
-    assert s.target.mpi, "preparation refuses a multi-rank job for a target with no launch.mpi"
-    return (*(schema.render(w, {"ranks": str(s.resources.ranks)}) for w in s.target.mpi), *argv)
+    """The command through its environment's launch line when it runs more than one rank."""
+    return argv if s.resources.ranks == 1 else (*launch_line(s), *argv)
+
+
+def launch_line(s: Job) -> list[str]:
+    """What starts the job's command on its ranks: its environment's launch line (definitions.md
+    § 4.6). Preparation refuses more than one rank in an environment on no MPI."""
+    line = toolchain.launch(s.definition, s.resources.ranks)
+    assert line, "preparation refuses more than one rank in an environment on no MPI"
+    return line
 
 
 # ------------------------------------------------------------------ blocks every script has
@@ -216,9 +220,9 @@ def arguments(s: Script) -> list[str]:
 def dry_run(s: Script) -> list[str]:
     """What `--dry-run` says, as shell lines: for a calculation folder's script, run at the end of
     block 9, once the environment is entered and verified (jobs.md § 4, blocks 1 and 9) — what runs
-    before the command, the command as it would start it, through `launch.mpi` where it would, and
-    the check, each on the environment's own python, `$python`, every share by the path its launch
-    wrote in — and, whole, each input of the folder the words of what runs before it name: a solve's
+    before the command, the command as it would start it, through its environment's launch line
+    where it would, and the check, each on the environment's own python, `$python`, every share by
+    the path its launch wrote in — and, whole, each input of the folder the words of what runs before it name: a solve's
     names check its `names.json`, the names it holds to the mesh's (jobs.md § 4, block 9); each count
     and its source; the environment it entered and its python; each input femkit rendered, each
     entry under the origin femkit wrote directly above it, and its parameters block, read by their
@@ -448,9 +452,9 @@ def enter(s: Job) -> list[str]:
 
 def verify(s: Job) -> list[str]:
     """9 — verify the environment entered, its own python — `{python}` from here on — and that the
-    command's program, and with ranks > 1 the MPI launcher, resolves inside its prefix; a dry run
+    command's program, and with ranks > 1 its launch line's, resolves inside its prefix; a dry run
     then says what it would run and exits 0 (`dry_run`)."""
-    programs = [w for w in (s.command[0], *(s.target.mpi[:1] if s.resources.ranks > 1 and s.target.mpi else ()))
+    programs = [w for w in (s.command[0], *(launch_line(s)[:1] if s.resources.ranks > 1 else ()))
                 if not parsed(w)]
     program, prefix = Expanded("$1"), Expanded("$prefix")
     return [*verifying(s.environment, f"the environment {s.environment.name}", s.files),
@@ -497,8 +501,8 @@ def monitor(s: Job) -> list[str]:
 def command(s: Job) -> list[str]:
     """12 — where the request states `before`, it first, on `{python}`, its output to the run's log:
     where it does not exit 0, its status and reason kept, and the command not run, *stopped before
-    the command* (jobs.md § 2); then the command, as a child — through `launch.mpi` when it runs
-    more than one rank — its output to the run's log, its exit status kept."""
+    the command* (jobs.md § 2); then the command, as a child — through its environment's launch
+    line when it runs more than one rank — its output to the run's log, its exit status kept."""
     argv = launched(s.command, s)
     lines = ['doing=""', 'reason=""', "status=0"]
     if s.before:

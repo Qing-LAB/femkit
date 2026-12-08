@@ -10,7 +10,7 @@ stage wears its section's colour)
 **Authority:** the reasons and the alternatives only;
 [`web.md`](../contracts/web.md) §§ 10.1, 10.3, 12,
 [`config.md`](../contracts/config.md) §§ 1–2, 3.2, 3.3,
-[`envs.md`](../contracts/envs.md) § 6.2,
+[`envs.md`](../contracts/envs.md) § 7.3,
 [`definitions.md`](../contracts/definitions.md) § 2.2 and
 [`testing.md`](../contracts/testing.md) § 3 own the rules
 

@@ -11,7 +11,7 @@ fixed_variables = { OMP_NUM_THREADS = "1" }
 [packages]
 conda = [
   "curl", "zlib",
-  "openmpi", "mpi4py", "numpy", "scipy", "meshio", "pytest", "pybind11",
+  "mpi4py", "numpy", "scipy", "meshio", "pytest", "pybind11",
   "libblas=*=*openblas", "liblapack=*=*openblas",
   "suitesparse", "metis", "parmetis", "mumps-mpi", "hypre",
   # OpenCASCADE, so Netgen reads the geometry step's shapes and curves NGSolve's meshes from them
@@ -19,16 +19,13 @@ conda = [
   # (`OCC_VERSION_MAJOR>=7 && OCC_VERSION_MINOR>=6`), so OpenCASCADE 8.0 would take its oldest paths.
   "occt=7.9",
 ]
+mpi = ["hdf5", "libnetcdf", "netcdf4"]   # what meshio brings, each taken as the MPI's build
 forbid = ["rocm", "metal", "elmer", "amgx"]
 
-[provides]                            # beyond its toolchain's tools, which the toolchain step proves
-executables = ["python", "mpirun"]
-modules = ["ngsolve", "ngsolve.ngslib", "netgen", "netgen.libngpy", "netgen.occ", "pyngcore.pyngcore", "pytest"]
-
-[toolchain]                           # its own compilers and build tools, proven before any source is fetched (definitions.md § 4.6)
+[toolchain]                           # its own compilers, build tools and MPI, proven before any source is fetched (envs.md § 3.3)
 packages = [
-  # gcc 14: ADR 0003.
-  "gcc_linux-64=14", "gxx_linux-64=14", "gfortran_linux-64=14",
+  # gcc 14.4: ADR 0003. The Fortran libraries' limit follows from gfortran's pin (envs.md § 3.3).
+  "gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4",
   # The C library the builds link against: unpinned, the compilers take the newest sysroot (2.39),
   # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline (ADR 0006).
   "sysroot_linux-64=2.28",
@@ -39,9 +36,21 @@ packages = [
 ]
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
-mpi = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its MPI's compiler wrappers: two ranks are run
 
-[cuda]                                # the CUDA environment, ngsolve-cuda (definitions.md § 4.5)
+[toolchain.mpi]                       # the MPI it runs on
+packages = ["openmpi"]
+# Each library of `[packages] mpi` is taken as OpenMPI's build: its serial build beside OpenMPI runs serially.
+build = "mpi_openmpi_*"
+wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its compiler wrappers: two ranks are run
+# Its own mpirun, never srun, on a workstation and under a scheduler alike: the environment's MPI
+# and a cluster's process manager need not agree (jobs.md § 7).
+launch = ["mpirun", "-np", "{ranks}"]
+
+[provides]                            # beyond its toolchain's tools, which the toolchain step proves
+executables = ["python", "mpirun"]
+modules = ["h5py", "ngsolve", "ngsolve.ngslib", "netgen", "netgen.libngpy", "netgen.occ", "pyngcore.pyngcore", "pytest"]
+
+[cuda]                                # the CUDA environment, ngsolve-cuda (envs.md § 3.5)
 description = "CUDA: device matrices and preconditioners for iterative solves"
 # CUDA 12.9 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
 # profilers pin a krb5 the toolchain's CMake cannot share (ADR 0003). The Python bindings the
@@ -132,11 +141,11 @@ FAST_COMPILE = false
 [builds.cuda_options]
 USE_CUDA = true
 
-# ---- checks (envs.md § 5).
+# ---- checks (envs.md § 6.5).
 # Serial, threaded and MPI runs of one H(curl) solve must agree; MUMPS and Hypre
 # each solve over two ranks; NGSolve's own tests run; a CUDA solve matches the CPU.
 # Each program is given its threads ({threads}); the runner holds the ranks and threads
-# each reports to the check's own (definitions.md § 5.2).
+# each reports to the check's own (envs.md § 6.3).
 
 [[checks]]
 id = "hcurl-serial"

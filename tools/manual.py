@@ -71,20 +71,20 @@ MANUAL = REPO / "docs" / "manual"
 COMMAND = "femkit"                 # what the person types, the command the install script writes
 PROG = ("python", "-m", "femkit")  # the form the install script forwards by: checked in a bash block, never run
 #: The install script's own option it never forwards to `femkit env`, each with the value it takes
-#: (envs.md § 7): left out of the command a line of the script names, as the script leaves it out.
+#: (envs.md § 8): left out of the command a line of the script names, as the script leaves it out.
 SCRIPT_OWN = frozenset({"--bin"})
 #: The shell commands a console block may run besides femkit, each a file operation a person does
 #: by hand in the story: show a file, copy, move or remove one, make a folder, list one.
 SHELL = frozenset({"cat", "cp", "ls", "mkdir", "mv", "rm"})
 SHOWN_HOME = "/home/you"
-#: The `femkit` command's one source, which the install script fills (envs.md § 7): read here as a
+#: The `femkit` command's one source, which the install script fills (envs.md § 8): read here as a
 #: file — this tool imports nothing from femkit — and filled as the script fills it.
 LAUNCHER = REPO / "femkit" / "data" / "launcher.sh"
 #: femkit's home rule (config.md § 2), read here as a file: its variable, which a session's commands
 #: never inherit.
 HOME_RULE = REPO / "femkit" / "data" / "home.toml"
 #: The package managers' kinds, read here as files: each names the variable its shell hook sets to
-#: the manager's path (`activate.executable`, envs.md § 7.1), which a session's commands never inherit.
+#: the manager's path (`activate.executable`, envs.md § 8.1), which a session's commands never inherit.
 MANAGERS = REPO / "femkit" / "data" / "managers"
 #: The launcher's line that hands femkit the manager the install script found, which a session's
 #: `femkit` command leaves out: the variable it exports.
@@ -230,7 +230,7 @@ def expand(line: str, home: Path) -> str:
 def commands(line: str) -> list[list[str]]:
     """Each femkit command a shell line holds, as its words after `femkit` — `femkit` where a
     command starts, `python -m femkit` anywhere, and the install script's verb as the `env`
-    command it forwards to (envs.md § 7) — up to the end of the command: a comment, `&&`, `||`,
+    command it forwards to (envs.md § 8) — up to the end of the command: a comment, `&&`, `||`,
     `;`, `|` or `&`."""
     lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
@@ -345,7 +345,7 @@ def unset() -> frozenset[str]:
     """What a session's commands never inherit: femkit's home, so femkit's is the session's home
     folder's default place (config.md § 2); every variable that names a package manager — the one
     the launcher hands femkit, and each manager's shell hook's — so a session finds none, as on a
-    machine where nothing else is set (envs.md § 7.1); and `UNSET`'s."""
+    machine where nothing else is set (envs.md § 8.1); and `UNSET`'s."""
     with open(HOME_RULE, "rb") as f:
         rule = tomllib.load(f)
     hooks = set()
@@ -359,7 +359,7 @@ def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
     """The variables a session's commands run with: ``base`` without `unset`'s, the session's
     home, a terminal 80 columns wide — what click wraps a help text to — and UTF-8. The Python
     settings reach a session's Python commands other than `femkit`, which runs isolated and reads
-    none of them (envs.md § 7); click writes each line as it prints it."""
+    none of them (envs.md § 8); click writes each line as it prints it."""
     gone = unset()
     env = {k: v for k, v in base.items() if k not in gone}
     env.update(HOME=str(home_folder), COLUMNS="80", LC_ALL="C.UTF-8", PYTHONNOUSERSITE="1",

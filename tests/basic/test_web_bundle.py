@@ -55,10 +55,10 @@ def test_npm_runs_in_the_web_environment_with_the_variables_its_declaration_give
     """Fails if `web build`'s npm is started other than through the one door into the web
     environment — the manager's `run`, the clean start, and those its declaration names: a proxy the
     person set, passed as the start passes it, and npm's cache and configuration in femkit's cache — so
-    that a variable of the person's shell reaches it, or a proxy does not (envs.md § 4.4: "the
+    that a variable of the person's shell reaches it, or a proxy does not (envs.md § 5: "the
     program's declared extra variables"; web.md § 3); or if a registry of the person's — a mirror
     their shell or their `~/.npmrc` names — can send it elsewhere than npm's own, which its
-    declaration names (envs.md § 4.4: the recipe decides what goes in)."""
+    declaration names (envs.md § 5: the recipe decides what goes in)."""
     seen = tmp_path / "npm.env"
     manager_doing(f'  "run --no-capture-output") env > {shlex.quote(str(seen))}; exit 1 ;;')   # npm ci fails
     installed(WEB, outcomes=[])

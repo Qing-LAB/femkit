@@ -376,7 +376,7 @@ def load_text(text: str, model: type[M], file: Path | str, context: dict | None 
 
 
 #: The extra that marks a key of a shipped file the install script reads without a TOML parser, its
-#: value from its one line (core.md § 2; envs.md § 7).
+#: value from its one line (core.md § 2; envs.md § 8).
 LINE = "line"
 
 
@@ -390,7 +390,7 @@ def _lined(model: type[BaseModel], seen: frozenset = frozenset()) -> bool:
 
 def off_line(text: str, model: type[BaseModel], data: Any) -> list[tuple[str, str]]:
     """Each key ``model`` marks `line` that ``text`` does not write as the install script reads it
-    (core.md § 2; envs.md § 7): at the start of a line of its table, `key = value`, that line alone
+    (core.md § 2; envs.md § 8): at the start of a line of its table, `key = value`, that line alone
     holding its whole value, each inline table on it writing its keys `k = v` in the order its
     model declares them — and, for a key the file writes as a table under a header of its own,
     each of that table's keys so. None for a model that marks none."""

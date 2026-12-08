@@ -56,7 +56,7 @@ with its dimension and its regions. Decisions 4 and 5 are amended by [ADR 0034](
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)
 §§ 2–4 and 6, [`workflow.md`](../contracts/workflow.md) §§ 2, 4–7,
 [`geometry.md`](../contracts/geometry.md) § 6, [`core.md`](../contracts/core.md)
-§ 4, [`envs.md`](../contracts/envs.md) §§ 1–2 and
+§ 4, [`envs.md`](../contracts/envs.md) §§ 3.1, 6.1 and
 [`web.md`](../contracts/web.md) § 2.2 own what it decides
 
 ## Context

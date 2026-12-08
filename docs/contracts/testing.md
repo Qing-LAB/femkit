@@ -34,7 +34,7 @@ and the states it reports
 | tier | answers | needs | directory |
 |---|---|---|---|
 | **basic** | does femkit decide and write what its contracts say? | the control environment only | `tests/basic/` |
-| **web** | does the web surface serve, check and refuse what its contract says? And does the page, in a browser, draw and do what it says? | the `web` environment's Python, `femkit-web`'s, its prefix the one the manager names so ([`envs.md`](envs.md) § 1). It holds flask (`env install web`; [`web.md`](web.md)). Its browser tests need its opt-in test tooling too (`env install web --with-dev-tools`) | `tests/web/` |
+| **web** | does the web surface serve, check and refuse what its contract says? And does the page, in a browser, draw and do what it says? | the `web` environment's Python, `femkit-web`'s, its prefix the one the manager names so ([`envs.md`](envs.md) § 3.1). It holds flask (`env install web`; [`web.md`](web.md)). Its browser tests need its opt-in test tooling too (`env install web --with-dev-tools`) | `tests/web/` |
 | **field** | does it work with **this** machine: its manager, its scheduler, its records? | this machine's manager, and network for a small package solve. On a cluster, its scheduler | `tests/field/` |
 | **engine** | do the installed solvers give the right numbers, and does a real job run end to end? | installed engine environments, and their CPUs and GPUs | `tests/engine/` |
 
@@ -47,7 +47,7 @@ and the states it reports
   environment's packages are solved by the install's own `create` step, and
   put through its own `toolchain` step
   (`tests/field/test_toolchain_on_this_machine.py`;
-  [`envs.md`](envs.md) § 4.5). It then probes the machine
+  [`envs.md`](envs.md) § 3.3). It then probes the machine
   (`tests/field/test_job_probe.py`). Not built yet:
   - a tiny environment from a test definition in `tests/field/data/`,
     walked through its states: `absent → ready`; a changed definition →
@@ -171,7 +171,7 @@ own, `HOME`.
 No test reads or writes the person's home, link, records or projects. Only
 the engine tier reaches the person's environments. It does so on the
 person's word, through their own manager, which names each environment by
-its name, `femkit-<name>` ([`envs.md`](envs.md) § 1). The manager runs with
+its name, `femkit-<name>` ([`envs.md`](envs.md) § 3.1). The manager runs with
 its `HOME` a folder of the test's own. `env validate` writes each prefix's
 check results there, exactly as it does for the person. That is the one
 thing a test writes into the person's environments. No test installs into,
@@ -217,10 +217,10 @@ run, naming what changed:
 | canary | what it measures | catches |
 |---|---|---|
 | home | the person's real home, as the run's own processes reach it. The home is `FEMKIT_HOME` as the shell the run starts from sets it, else its default ([`config.md`](config.md) § 2). The canary sees every file or folder inside it that a test's process makes, writes, moves or removes, or whose times or mode it changes, as the interpreter's audit events report it in that process. It also sees every process a test starts whose environment gives femkit a home inside it (`FEMKIT_HOME`, else its default under `HOME`), since such a process could write there. Told by the writer, never guessed from the home's contents. What the person's own processes write there while the run goes, such as their server's log, or an operation they start from the page, is no process of the run's, and is never counted | a test writing past its own home: a setting, a record, a run's log, a download, a server's files or a lock. Or a test starting a femkit whose home is the person's |
-| link | the person's `femkit` link and its folder, where its record says it lies. That record is the one [`envs.md`](envs.md) § 7 owns. It is read in the person's control environment, whose prefix is asked of the person's manager before the isolation, as the environments canary's is. Without a record, the place is the install script's default. The canary reads the folder's entries, with their modification times | a test that ran the install script without a link folder of its own |
-| environments | each environment femkit manages here: `femkit` and each `femkit-<name>`. Its prefix is the one the person's own manager names so, asked once before the run's isolation ([`envs.md`](envs.md) § 1). The canary reads the entry count and modification time of its `conda-meta/` and `.femkit/` | a test that reached the real manager and installed into, or removed, an environment |
+| link | the person's `femkit` link and its folder, where its record says it lies. That record is the one [`envs.md`](envs.md) § 8 owns. It is read in the person's control environment, whose prefix is asked of the person's manager before the isolation, as the environments canary's is. Without a record, the place is the install script's default. The canary reads the folder's entries, with their modification times | a test that ran the install script without a link folder of its own |
+| environments | each environment femkit manages here: `femkit` and each `femkit-<name>`. Its prefix is the one the person's own manager names so, asked once before the run's isolation ([`envs.md`](envs.md) § 3.1). The canary reads the entry count and modification time of its `conda-meta/` and `.femkit/` | a test that reached the real manager and installed into, or removed, an environment |
 | checkout | the code digest of § 4.5 | a test writing into the repository, or a person editing it while a run is going |
-| manager | the person's own package manager: the modification times of its list of environments (`~/.conda/environments.txt`) and of the package caches it names (its `pkgs_dirs`). They are asked of it once, before the run's isolation, never formed from where its executable lies | a test that reached the person's manager: their cache filled, or a test's prefix registered as theirs (`envs.md` § 4.4) |
+| manager | the person's own package manager: the modification times of its list of environments (`~/.conda/environments.txt`) and of the package caches it names (its `pkgs_dirs`). They are asked of it once, before the run's isolation, never formed from where its executable lies | a test that reached the person's manager: their cache filled, or a test's prefix registered as theirs (`envs.md` § 5) |
 
 - The person's real home and link are resolved once, before the run's own
   isolation is set. No test can move them.
@@ -383,7 +383,7 @@ is started in the background.
 - So the environment's activation, and the hook the browser step leaves,
   apply to the tests. The web environment is another than the control one
   the suite otherwise runs on, and nothing is activated in the person's
-  shell (§ 1; ADR 0030, a departure from activating it there).
+  shell (§ 1; [`envs.md`](envs.md) § 3.7).
 - The runner itself never enters an environment. It runs where it is
   started, and its docstring names this section for this.
 - A pytest plugin, `tools/progress_plugin.py`, writes the log.

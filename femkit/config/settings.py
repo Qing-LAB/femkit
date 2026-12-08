@@ -25,7 +25,6 @@ from femkit.core.persist import TOMLDocument, document_set, plain_value, read_do
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
 from femkit.core.words import quoted
 from femkit.definitions.catalogue import shipped, templates_dir
-from femkit.definitions.models import Launcher
 
 FILE_NAME = "config.toml"
 
@@ -35,9 +34,9 @@ MANUAL = "1-install.md"
 #: The section of that chapter that explains each setting: where the page's help of a setting, and
 #: of `config set`'s words, links the manual (core.md § 2).
 SETTINGS_SECTION = f"{MANUAL}#your-settings--config"
-#: The section of that chapter on the install. It explains three settings the install asks for or
-#: proposes: the GPU architectures, the MPI launcher, and how a shell enters an environment. The
-#: page's help of each links it, and the settings section sends the reader there (core.md § 2).
+#: The section of that chapter on the install. It explains two settings the install asks for or
+#: proposes: the GPU architectures, and how a shell enters an environment. The page's help of each
+#: links it, and the settings section sends the reader there (core.md § 2).
 INSTALL_SECTION = f"{MANUAL}#install"
 #: The section that explains the projects root, in the chapter on starting a project: where the
 #: page's help of `paths.projects` links the manual (core.md § 2).
@@ -106,16 +105,6 @@ class BuildChoices(Section):
     )
 
 
-class Launch(Section):
-    mpi: Launcher | None = Field(
-        default=None,
-        description="how a program starts on several processes; must hold {ranks}",
-        examples=[["mpirun", "-np", "{ranks}"]],
-        json_schema_extra=_unset("checks and jobs on several processes, and installs with MPI, are refused",
-                                 propose="scheduler-launcher", manual=INSTALL_SECTION),
-    )
-
-
 class Activation(Section):
     preamble: list[str] | None = Field(
         default=None,
@@ -153,7 +142,6 @@ class UserConfig(Model):
 
     paths: Paths = Field(default_factory=Paths, description="folders")
     build: BuildChoices = Field(default_factory=BuildChoices, description="how environments are built")
-    launch: Launch = Field(default_factory=Launch, description="how programs start on several processes")
     activation: Activation = Field(default_factory=Activation, description="how a job enters an environment")
     web: Web = Field(default_factory=Web, description="the web page")
 
@@ -431,14 +419,6 @@ def load(ctx: Context, *, fresh: bool = False) -> Loaded:
     return _read() if fresh else ctx.cached("config", _read)
 
 
-def launcher(ctx: Context, needed_by: str) -> list[str]:
-    """launch.mpi, or a refusal saying what needs it and how to set it (config.md § 3.1)."""
-    mpi = load(ctx).config.launch.mpi
-    if mpi is None:
-        raise unset_refusal(["launch.mpi"], f"{needed_by}, and launch.mpi is unset")
-    return mpi
-
-
 def upload_limit(ctx: Context) -> int | None:
     """The largest file one upload may send, in bytes: `web.upload_max_mb`, counted in `MB` — the
     one reader of it, for the operation's refusal and the web adapter's cap on an upload's body
@@ -470,7 +450,7 @@ def as_planned(ctx: Context, values: dict[str, Any]) -> Context:
 
 def template_text(root: Path) -> str:
     """The settings file's template, `templates/config.toml` under ``root``, the folder of
-    definitions read, where the catalogue's one list places the templates (definitions.md §§ 2.1,
+    definitions read, where the catalogue's one list places the templates (definitions.md § 2.1,
     2.2)."""
     return shipped(templates_dir(root) / FILE_NAME)
 

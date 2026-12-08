@@ -1,5 +1,5 @@
 # Developer-tool configuration only: femkit runs from its checkout and is
-# never installed (docs/contracts/envs.md § 7).
+# never installed (docs/contracts/envs.md § 8).
 
 [tool.pytest.ini_options]
 testpaths = ["tests/basic"]   # tools/testrun.py runs every tier; pytest started any other way is refused (testing.md § 4.1)

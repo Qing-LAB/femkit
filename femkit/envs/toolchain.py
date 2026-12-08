@@ -1,4 +1,4 @@
-"""Judging the toolchain (envs.md § 4.1, § 4.5).
+"""Judging the toolchain (envs.md §§ 3.3, 4.1).
 
 `femkit/engines/toolchain.py` runs inside the environment and measures; this module decides
 whether the toolchain is proven and says what a person reads. No source is fetched before it is.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from femkit.core import paths, process
 from femkit.core.schema import render
-from femkit.definitions.models import Toolchain
+from femkit.definitions.models import EnvironmentDefinition, Toolchain
 from femkit.definitions.programs import Program
 from femkit.engines import toolchain as program
 from femkit.engines.toolchain import LANGUAGES
@@ -24,7 +24,7 @@ RANKS = 2  # the MPI program's run: two ranks prove the launcher starts more tha
 def run(inside: Inside, declared: Program, *args: str,
         more: Mapping[str, str] | None = None) -> tuple[dict | None, process.ProcessResult]:
     """The toolchain program, as `programs.toml` declares it, inside the environment through the
-    one door (§ 4.4), with ``more`` — what every step of an install inside a prefix runs with: (its
+    one door (§ 5), with ``more`` — what every step of an install inside a prefix runs with: (its
     report, read as the program defines it, or None when it gave none; what ran)."""
     result = inside.run(inside.program(declared, *args), declared=declared, more=more)
     return program.read(result.stdout), result
@@ -43,11 +43,22 @@ def describe(toolchain: Toolchain) -> str:
         " — a small program built and run inside the environment"
 
 
-def spec(toolchain: Toolchain, launcher: list[str] | None) -> dict:
-    """What the program is asked to measure, in the shape it defines: the launcher's ranks filled in."""
-    return program.spec(toolchain.compilers, toolchain.mpi,
-                        [render(a, {"ranks": str(RANKS)}) for a in launcher] if toolchain.mpi and launcher else None,
-                        toolchain.tools)
+def launch(env: EnvironmentDefinition, ranks: int) -> list[str] | None:
+    """What starts a program of ``env`` on ``ranks`` ranks (envs.md § 3.3): the launch line
+    of the MPI its toolchain has, `{ranks}` filled in; None for an environment on no MPI.
+    The one reader of it: a check, the toolchain check and a job's run script start a program on
+    several ranks with it."""
+    if not env.on_mpi:
+        return None
+    return [render(word, {"ranks": str(ranks)}) for word in env.toolchain.mpi.launch]
+
+
+def spec(env: EnvironmentDefinition) -> dict:
+    """What the program is asked to measure of ``env``'s toolchain, in the shape it defines: with
+    an MPI, its wrappers and the launch line, on `RANKS` ranks."""
+    toolchain = env.proven_toolchain
+    return program.spec(toolchain.compilers, toolchain.mpi.wrappers if toolchain.mpi else {},
+                        launch(env, RANKS), toolchain.tools)
 
 
 def judge(report: dict, prefix: Path) -> Verdict:

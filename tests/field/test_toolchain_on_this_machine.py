@@ -1,5 +1,5 @@
-"""Each engine environment's toolchain on this machine, with its real manager (envs.md § 4.1,
-§ 4.5; testing.md § 1).
+"""Each engine environment's toolchain on this machine, with its real manager (envs.md §§ 4.1,
+3.3; testing.md § 1).
 
 For each, the environment's packages are solved by the install's own `create` step — into an
 environment the manager keeps by a name of the test's own, never one of the person's femkit
@@ -16,9 +16,7 @@ from femkit.core import dirs, process
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.envs import install
-from tests.kit import apply, rewrite
-
-LAUNCHER = ["mpirun", "-np", "{ranks}"]   # as `config set` takes it: a word each
+from tests.kit import rewrite
 
 
 @pytest.mark.parametrize("name", sorted(n for n, e in catalogue.load_environments(dirs.definitions()).items()
@@ -28,7 +26,6 @@ def test_each_environments_toolchain_is_proven_on_this_machine(name, tmp_path, d
     in each language its toolchain names, or build and run an MPI program on two ranks: that
     engine's build here would then fail later, deep inside a configure."""
     rewrite(definitions / "naming.toml", 'other = "femkit-{name}"', 'other = "femkit-fieldtest-{name}"')
-    apply("config.set", key="launch.mpi", value=LAUNCHER)
     c = Context.from_process(definitions)               # the test's context, its own definitions
     t = install.target(c, name)
     steps = {s.id: s for s in install.plan_steps(t, discard_lock=True)}

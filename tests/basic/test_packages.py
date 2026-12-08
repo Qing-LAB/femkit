@@ -1,5 +1,5 @@
-"""The packages a project's scripts need travel with it (models.md § 2; definitions.md § 4.7; envs.md
-§§ 1–4): its project file's table named after each environment that takes a project's packages —
+"""The packages a project's scripts need travel with it (models.md § 2; envs.md
+§§ 3.6, 4): its project file's table named after each environment that takes a project's packages —
 `[gmsh] packages` for its geometry scripts, `[postprocess] packages` for its observables scripts —
 each a conda package and, where a script imports it by another name, that name; read from each
 project file alone, through its schema, never by opening the project; each such environment
@@ -98,7 +98,7 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     lacks, once each, into its prefix as it stands — the manager's install from the declared
     channels, the lock saved again, the manifest written with them, then the validate — or removes
     or creates it to do so; or if a package listed for one environment reaches another (envs.md
-    §§ 2, 3.3, 4.1, 4.3; definitions.md § 4.7: "delivered into the existing environment")."""
+    §§ 6.1, 2.2, 4.1, 4.3; envs.md § 3.6: "delivered into the existing environment")."""
     registry.operations()
     alone = {name: facts(kit.ctx(), name).install_fingerprint for name in ("postprocess", "model_prep", "gmsh")}
     kit.installed("postprocess", outcomes=[])
@@ -130,7 +130,7 @@ def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace
     """Fails if `postprocess` built from its constraints does not take each package the projects
     list under its name in its one create, or, built from its saved lock, does not deliver them
     after it; or if another environment takes them — `gmsh`, which takes its own table's, among
-    them (envs.md § 4.1; definitions.md § 4.7)."""
+    them (envs.md §§ 3.6, 4.1)."""
     registry.operations()
     declare(laplace)
     steps = _steps()
@@ -149,7 +149,7 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
     package, makes `postprocess` anything but what it was, or goes unsaid in `env install`'s plan —
     a note naming the file; or if a project file whose other keys do not load loses the packages its
     `[postprocess]` declares: each is read alone, through the project file's schema, never by
-    opening the project (envs.md § 3.1; definitions.md § 4.7)."""
+    opening the project (envs.md §§ 2.1, 3.6)."""
     registry.operations()
     kit.installed("postprocess", outcomes=[])
     declare(laplace, '\n[postprocess]\npackages = ["mesh io"]\n')
@@ -171,8 +171,7 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
 
 def test_model_prep_and_postprocess_are_installed_by_default(manager):
     """Fails if `env install --all` does not install `model_prep` and `postprocess`, where every
-    project's definitions and observables scripts run (envs.md § 1: "a default"; definitions.md
-    § 4.7: "It is `default` when every project needs it")."""
-    kit.apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])   # the engines' toolchain runs MPI
+    project's definitions and observables scripts run (envs.md § 3.1: "a default"; envs.md
+    § 3.6: "It is `default` when every project needs it")."""
     steps = kit.planned("env.install", all=True)[1].steps
     assert {s.id.split("/", 1)[0] for s in steps} >= {"model_prep", "postprocess"}

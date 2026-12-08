@@ -134,7 +134,7 @@ class BootstrapRequest(InitRequest):
                         json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install every environment that has developer tools "
                                  "(`web` among them), with its tools",
-                                 json_schema_extra={"doc": "envs.md § 6.2", "manual": DEV_TOOLS_SECTION})
+                                 json_schema_extra={"doc": "envs.md § 7.3", "manual": DEV_TOOLS_SECTION})
 
 
 # ------------------------------------------------------------------ the operations these requests are for

@@ -17,7 +17,7 @@ through a plan that names each, on the person's yes
 § 3, [`testing.md`](../contracts/testing.md) § 2,
 [`definitions.md`](../contracts/definitions.md) § 2.2,
 [`projects.md`](../contracts/projects.md) §§ 1, 4, 7,
-[`envs.md`](../contracts/envs.md) §§ 4.4, 6.2, 7,
+[`envs.md`](../contracts/envs.md) §§ 5, 7.3, 8,
 [`models.md`](../contracts/models.md) §§ 2, 6.3 and
 [`web.md`](../contracts/web.md) §§ 4, 8.6 own the rules
 
@@ -69,7 +69,7 @@ loader" — and a demo replaced when femkit's template changes.
    option names, else `~/.local/bin`, recording where beside the `femkit`
    command it links, in the control environment's prefix
    (`<prefix of femkit>/.femkit/control.link`, [`envs.md`](../contracts/envs.md)
-   § 7) — never in the home, since the link is the account's, one per
+   § 8) — never in the home, since the link is the account's, one per
    machine, as the control environment is, and every home reads the same
    record — `FEMKIT_BIN_DIR` read by nothing. The home's rule is one
    shipped file both femkit and the install script read. `FEMKIT_HOME`

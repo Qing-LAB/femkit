@@ -1,5 +1,5 @@
 """scripts/install-env.sh, the control environment's states, and the `femkit` command the
-script writes into it, links from `<bin>` and records the link of (envs.md § 7).
+script writes into it, links from `<bin>` and records the link of (envs.md § 8).
 
 The `manager` fixture (tests/basic/conftest.py) is a stand-in that records each call and keeps
 its environments where a manager does, the control environment `femkit` among them; the real
@@ -49,7 +49,7 @@ def install_env(*args: str, script: Path = SCRIPT, at: Path | None = None, linke
 
 
 #: How each query of the manager opens: where its environments are, where it keeps them, which of the
-#: person's settings it read (envs.md §§ 1, 4.4).
+#: person's settings it read (envs.md §§ 3.1, 5).
 QUERIES = ("env list", "info --json", "config --show-sources")
 
 
@@ -60,17 +60,17 @@ def calls(log: Path) -> list[list[str]]:
 
 
 def control() -> Path:
-    """Where the stand-in manager keeps the control environment, `femkit` (envs.md § 1)."""
+    """Where the stand-in manager keeps the control environment, `femkit` (envs.md § 3.1)."""
     return kit.manager_root() / "envs" / "femkit"
 
 
 def link() -> Path:
-    """The link that puts `femkit` on a shell's path, in the test's own `<bin>` (envs.md § 7)."""
+    """The link that puts `femkit` on a shell's path, in the test's own `<bin>` (envs.md § 8)."""
     return bin_folder() / "femkit"
 
 
 def record() -> Path:
-    """Where the script records the link, beside the `femkit` command in the control prefix (envs.md § 7)."""
+    """Where the script records the link, beside the `femkit` command in the control prefix (envs.md § 8)."""
     return control() / ".femkit" / "control.link"
 
 
@@ -96,7 +96,7 @@ def forwarded(call: list[str]) -> list[str]:
     """The femkit arguments of the control environment's `python -I <checkout>/femkit/__main__.py
     env ...` (only the stand-in control's python writes a `python` line) — the `femkit` command's
     own form, isolated, so the folder the script runs in is never on Python's import path
-    (envs.md §§ 7, 7.3)."""
+    (envs.md §§ 8, 8.2)."""
     assert call[:4] == ["python", "-I", str(REPO / "femkit" / "__main__.py"), "env"]
     return call[4:]
 
@@ -115,7 +115,7 @@ def test_bootstrap_creates_control_by_its_name_where_the_manager_keeps_it_and_fo
     name, `femkit`, where the manager keeps environments — so the manager would not list it, and
     femkit, asking the manager, would not find it — the script's create differs from the conda
     kind's, the stamp is not written, `femkit` is not linked from `<bin>`, or a verb is not
-    forwarded to `python -m femkit env` (envs.md §§ 1, 7)."""
+    forwarded to `python -m femkit env` (envs.md §§ 3.1, 8)."""
     assert install_env("bootstrap", "--yes").returncode == 0
     assert calls(manager)[0] == declared("create")[0] and calls(manager)[0][:4] == ["create", "-y", "-n", "femkit"]
     assert (control() / ".femkit" / "control.sha256").read_text().strip() == control_digest(kit.ctx().definitions)
@@ -128,7 +128,7 @@ def test_bootstrap_creates_control_by_its_name_where_the_manager_keeps_it_and_fo
 @pytest.mark.parametrize("state", ["absent", "broken", "outdated"])
 def test_a_verb_is_refused_until_control_is_current(manager, state):
     """Fails if a verb is forwarded while the control environment is absent, broken or
-    outdated (envs.md § 7.3)."""
+    outdated (envs.md § 8.2)."""
     prefix = control()
     if state == "broken":
         (prefix / "conda-meta").mkdir(parents=True)
@@ -173,7 +173,7 @@ def stand(prefix: Path, environment: bool, python: int | None, stamp: str | None
 
 
 #: The states in which femkit runs from the control environment, so the script forwards every verb
-#: to it — writing its `femkit` command where it is missing or another checkout's (envs.md § 7.3).
+#: to it — writing its `femkit` command where it is missing or another checkout's (envs.md § 8.2).
 USABLE = {"current", "unlinked"}
 
 
@@ -181,8 +181,8 @@ def test_the_script_and_femkit_observe_the_control_environment_by_the_one_declar
     """Fails if the install script, which runs before femkit can, reads the control environment
     in another state than femkit/data/states/control.toml gives — the rules doctor reads it by —
     on any way its prefix can stand, its `femkit` command among them, or names another next step
-    than that state allows; or if these ways leave a state of the table unseen (envs.md § 7.2,
-    § 7.3)."""
+    than that state allows; or if these ways leave a state of the table unseen (envs.md § 2.4,
+    § 8.2)."""
     prefix, seen = control(), set()
     commands = (None, REPO, tmp_path / "another-checkout")
     ways = [None, *itertools.product((False, True), (None, 0o644, 0o755), (None, "another hash\n", "its own"),
@@ -212,7 +212,7 @@ def control_row():
 def test_a_shell_naming_another_manager_still_reads_the_femkit_command_as_written(manager, tmp_path, monkeypatch):
     """Fails if doctor reads the `femkit` command the install script wrote, handing femkit the
     manager it found, as missing or another checkout's once the shell names another manager in
-    `FEMKIT_ENV_MANAGER` — as the manual says a person may (envs.md § 7.1; manual chapter 1) — or
+    `FEMKIT_ENV_MANAGER` — as the manual says a person may (envs.md § 8.1; manual chapter 1) — or
     reads a command written from another checkout as this one's whatever manager it names."""
     stand(control(), True, 0o755, "its own", REPO)
     other = tmp_path / "another" / "conda"
@@ -227,7 +227,7 @@ def test_a_shell_naming_another_manager_still_reads_the_femkit_command_as_writte
 def test_plain_bootstrap_rebuilds_an_outdated_or_broken_control(manager):
     """Fails if a changed control.txt or a broken control environment is not rebuilt by
     plain `bootstrap`: the repair must never need --clean, which also rebuilds every engine
-    environment (envs.md § 7.3)."""
+    environment (envs.md § 8.2)."""
     make_outdated(control())
     assert install_env("bootstrap", "--yes").returncode == 0
     assert calls(manager)[:2] == declared("remove", "create")
@@ -241,7 +241,7 @@ def test_plain_bootstrap_rebuilds_an_outdated_or_broken_control(manager):
 
 def test_nothing_is_created_without_consent_or_on_a_dry_run(manager):
     """Fails if the script creates without a terminal and without --yes, or creates the
-    control environment to answer --dry-run (envs.md § 7.3)."""
+    control environment to answer --dry-run (envs.md § 8.2)."""
     assert install_env("bootstrap").returncode == 2
     assert install_env("bootstrap", "--dry-run").returncode == 2
     assert calls(manager) == [] and not control().exists() and not link().is_symlink()
@@ -253,7 +253,7 @@ def test_the_script_and_femkit_resolve_the_home_alike(manager, monkeypatch, tmp_
     the control environment's lock in another home than femkit's, and rebuild it under a femkit
     running from it — when the home is the default under the home folder, `FEMKIT_HOME` is empty,
     holds `~`, or is written with a `/` at its end or a `./` step, as Python's paths never write one
-    (config.md § 2; envs.md §§ 7, 7.3)."""
+    (config.md § 2; envs.md §§ 8, 8.2)."""
     at, prefix = bin_folder(), control()                      # the test's own, before its home moves
     monkeypatch.setenv("HOME", str(tmp_path / "account"))
     if how in ("default", "home's trailing slash"):
@@ -297,7 +297,7 @@ def make_current(manager: Path) -> None:
 def test_on_a_current_control_bootstrap_only_forwards_and_looking_never_rebuilds(manager):
     """Fails if bootstrap rebuilds a current control environment unasked, or
     `bootstrap --clean --dry-run` removes anything instead of only forwarding the look
-    (envs.md § 7.3)."""
+    (envs.md § 8.2)."""
     make_current(manager)
     assert install_env("bootstrap", "--yes").returncode == 0
     assert [forwarded(c) for c in calls(manager)] == [["bootstrap", "--yes"]]
@@ -308,7 +308,7 @@ def test_on_a_current_control_bootstrap_only_forwards_and_looking_never_rebuilds
 
 def test_a_verb_that_changes_nothing_needs_no_confirmation(manager):
     """Fails if a read-only verb is refused for want of a terminal to confirm the manager on,
-    while a verb that installs still asks (envs.md § 7.3)."""
+    while a verb that installs still asks (envs.md § 8.2)."""
     make_current(manager)
     assert install_env("list").returncode == 0
     assert [forwarded(c) for c in calls(manager)] == [["list"]]
@@ -317,7 +317,7 @@ def test_a_verb_that_changes_nothing_needs_no_confirmation(manager):
 
 
 def test_a_manager_femkit_has_no_kind_file_for_is_refused_before_it_runs(manager, monkeypatch):
-    """Fails if the script drives a manager Python has no kind file for (envs.md § 7.1):
+    """Fails if the script drives a manager Python has no kind file for (envs.md § 8.1):
     it would build control with one manager's syntax and Python would then refuse it."""
     other = manager.parent / "no-kind" / "micromamba"
     other.parent.mkdir()
@@ -329,7 +329,7 @@ def test_a_manager_femkit_has_no_kind_file_for_is_refused_before_it_runs(manager
 
 
 def test_the_manager_on_path_wins_over_a_leftover_conda_exe(manager, monkeypatch, tmp_path):
-    """Fails if MAMBA_EXE/CONDA_EXE are looked at before PATH (envs.md § 7.1): a variable
+    """Fails if MAMBA_EXE/CONDA_EXE are looked at before PATH (envs.md § 8.1): a variable
     left by an old `conda init` would beat the manager loaded in this shell."""
     stale = tmp_path / "old-install" / "conda"
     stale.parent.mkdir()
@@ -346,7 +346,7 @@ def test_the_manager_on_path_wins_over_a_leftover_conda_exe(manager, monkeypatch
 
 def test_a_manager_named_without_a_path_is_found_on_path(manager, monkeypatch):
     """Fails if FEMKIT_ENV_MANAGER=conda, a name rather than a path, is refused instead of
-    being looked up on PATH and used by its full path (envs.md § 7.1)."""
+    being looked up on PATH and used by its full path (envs.md § 8.1)."""
     on_path = manager.parent / "stand-in"
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", "conda")
     monkeypatch.setenv("PATH", f"{on_path}:/usr/bin:/bin")
@@ -357,7 +357,7 @@ def test_a_manager_named_without_a_path_is_found_on_path(manager, monkeypatch):
 
 def test_a_manager_femkit_cannot_drive_is_listed_and_one_it_can_is_proposed(manager, monkeypatch):
     """Fails if a manager femkit cannot drive is chosen, or goes unmentioned, when one it can
-    drive is in reach too (envs.md § 7.1)."""
+    drive is in reach too (envs.md § 8.1)."""
     on_path = manager.parent / "stand-in"
     (on_path / "micromamba").write_text("#!/bin/sh\nexit 97\n")
     (on_path / "micromamba").chmod(0o755)
@@ -371,7 +371,7 @@ def test_a_manager_femkit_cannot_drive_is_listed_and_one_it_can_is_proposed(mana
 
 def test_control_is_created_and_removed_with_the_chosen_managers_own_commands(manager, monkeypatch):
     """Fails if the script spells conda's commands whatever the manager: mamba 2 refuses conda's
-    --no-default-packages, so its control environment would never be created (definitions.md § 6)."""
+    --no-default-packages, so its control environment would never be created (envs.md § 3.8)."""
     mamba = manager.parent / "stand-in" / "mamba"
     mamba.write_text((manager.parent / "stand-in" / "conda").read_text())  # the same stand-in, as mamba
     mamba.chmod(0o755)
@@ -391,7 +391,7 @@ def test_the_control_environment_is_never_rebuilt_while_femkit_runs_from_it(mana
     """Fails if the install script removes the control environment while another process uses
     it — holding its lock, `control`, shared, as a running web server's supervisor does — or runs
     femkit from it while another holds it alone, as a rebuild does; or if its refusal does not
-    name the holder and what ends its hold (envs.md § 7.3; core.md § 5: "a second is refused,
+    name the holder and what ends its hold (envs.md § 8.2; core.md § 5: "a second is refused,
     never queued")."""
     make_outdated(control())
     holder = hold(dirs.CONTROL, held)
@@ -410,7 +410,7 @@ def test_the_control_environment_is_never_rebuilt_while_femkit_runs_from_it(mana
 
 def test_no_manager_femkit_can_drive_says_where_a_cluster_loads_one(manager, monkeypatch, tmp_path):
     """Fails if the script, finding only managers femkit cannot drive, refuses without saying
-    that on a cluster the manager's module is loaded in this shell first (envs.md § 7.1)."""
+    that on a cluster the manager's module is loaded in this shell first (envs.md § 8.1)."""
     other = tmp_path / "only" / "micromamba"
     other.parent.mkdir()
     other.write_text("#!/bin/sh\nexit 97\n")
@@ -426,7 +426,7 @@ def test_no_manager_femkit_can_drive_says_where_a_cluster_loads_one(manager, mon
 
 def test_help_before_control_exists_is_the_scripts_own_and_creates_nothing(manager):
     """Fails if `bootstrap --help` on a fresh machine refuses, or creates control to
-    answer (envs.md § 7.3)."""
+    answer (envs.md § 8.2)."""
     assert install_env("bootstrap", "--help").returncode == 0
     assert calls(manager) == [] and not control().exists()
 
@@ -437,7 +437,7 @@ def test_the_scripts_manager_commands_start_clean_as_the_declared_start_and_the_
     are sees another active environment, outside Python, injected libraries or an outside toolchain,
     any `PATH` but the system's, or runs anywhere but as the person set the manager up — their home,
     their `.condarc`, their package cache, a proxy — reading the clean start otherwise than
-    process.toml declares it, as femkit does (envs.md §§ 4.4, 7.1)."""
+    process.toml declares it, as femkit does (envs.md §§ 5, 8.1)."""
     kit.polluted(monkeypatch)
     monkeypatch.setenv("PATH", f"/outside/env/bin:{manager.parent / 'stand-in'}:/usr/bin:/bin")
     assert install_env("bootstrap", "--yes").returncode == 0
@@ -454,7 +454,7 @@ def test_the_scripts_manager_commands_start_clean_as_the_declared_start_and_the_
 def test_the_control_python_is_run_isolated(manager, tmp_path, monkeypatch):
     """Fails if the script's forward runs femkit otherwise than isolated (`-I`) — the person's own
     PYTHONPATH or user site-packages would reach it, and femkit would import what they installed for
-    themselves instead of its own control environment's packages (envs.md § 7.3: the `femkit`
+    themselves instead of its own control environment's packages (envs.md § 8.2: the `femkit`
     command's form)."""
     persons = str(tmp_path / "the-persons-packages")
     monkeypatch.setenv("PYTHONPATH", persons)
@@ -463,10 +463,10 @@ def test_the_control_python_is_run_isolated(manager, tmp_path, monkeypatch):
     assert "-I" in calls(manager)[-1]
 
 
-# ------------------------------------------------------------------ the `femkit` command (envs.md § 7)
+# ------------------------------------------------------------------ the `femkit` command (envs.md § 8)
 
 LAUNCHER = Path("bin") / "femkit"   # in the control prefix: the `femkit` command, which `<bin>/femkit` links
-#: The script's bootstrap, by the script's absolute path in this checkout, so it pastes from any folder (envs.md § 7).
+#: The script's bootstrap, by the script's absolute path in this checkout, so it pastes from any folder (envs.md § 8).
 BOOTSTRAP = [f"bash {shlex.quote(str(SCRIPT))} bootstrap"]
 
 
@@ -484,7 +484,7 @@ def test_the_script_writes_the_femkit_command_doctor_reads_as_this_checkouts(man
     command, or writes one that cannot be run or differs from femkit/data/launcher.sh filled for
     this checkout, the control environment's own Python and the clean start — as doctor fills it;
     or if doctor calls a control environment ready while that command is missing, or names anything
-    but the script's bootstrap, by its path in this checkout, for it (envs.md §§ 4.4, 6.1, 7)."""
+    but the script's bootstrap, by its path in this checkout, for it (envs.md §§ 5, 7.2, 8)."""
     stand(control(), True, 0o755, "its own", linked=False)   # made, as a script before the command left it
     row = control_row()
     assert (row.state, row.detail, row.ready, [n.command for n in row.next]) == (
@@ -513,7 +513,7 @@ def test_the_femkit_command_hands_femkit_the_manager_the_script_found_unless_the
     """Fails if the `femkit` command, typed in a shell where no manager is set up — no
     FEMKIT_ENV_MANAGER, MAMBA_EXE or CONDA_EXE — hands femkit's process no manager, or another than
     the one the install script found, by its full path; or if it puts that one in place of the one
-    the shell names itself (envs.md § 7.1; the person, 2026-12-03: "The launcher hands femkit the
+    the shell names itself (envs.md § 8.1; the person, 2026-12-03: "The launcher hands femkit the
     manager the install script found")."""
     found = os.environ["FEMKIT_ENV_MANAGER"]
     assert install_env("bootstrap", "--yes").returncode == 0
@@ -537,7 +537,7 @@ def test_doctor_tells_an_older_form_of_this_checkouts_command_from_another_check
     """Fails if doctor tells a person whose `femkit` command names this checkout, in a form the
     script has since changed, that it runs another checkout — a false thing to tell every install
     when the command's form changes — or offers anything but the script's bootstrap that writes it
-    again (envs.md § 7.2: "is not the one the script writes from this checkout")."""
+    again (envs.md § 2.4: "is not the one the script writes from this checkout")."""
     stand(control(), True, 0o755, "its own")
     assert install_env("list").returncode == 0
     written = control() / LAUNCHER
@@ -554,7 +554,7 @@ def test_the_femkit_command_runs_femkit_from_its_checkout_in_the_folder_it_is_ty
     in — so a file of the person's named like a module femkit imports would be loaded in its place
     — other than in the folder it is typed in — `femkit project check` typed inside a project would
     not name that project — if it changes the environment a process femkit starts inherits — a run
-    would read femkit's checkout — or does not hand femkit its arguments as typed (envs.md § 7;
+    would read femkit's checkout — or does not hand femkit its arguments as typed (envs.md § 8;
     projects.md § 1)."""
     assert install_env("bootstrap", "--yes").returncode == 0
     femkit, python = link(), control() / "bin" / "python"           # typed in a new shell: the link on its path
@@ -580,7 +580,7 @@ def test_the_femkit_command_names_the_checkout_the_script_ran_from_and_refuses_o
     """Fails if a `femkit` command whose checkout is gone runs anything, or says other than one
     plain line naming that checkout and the script's bootstrap, run from the new place; if the
     script run from the checkout's new place leaves the command naming the old one; or if doctor
-    calls another checkout's command this one's (envs.md § 6.1, § 7)."""
+    calls another checkout's command this one's (envs.md §§ 7.2, 8)."""
     old, moved = tmp_path / "old", tmp_path / "moved"
     assert install_env("bootstrap", "--yes", script=a_checkout(old)).returncode == 0
     femkit = control() / LAUNCHER
@@ -598,7 +598,7 @@ def test_the_femkit_command_names_the_checkout_the_script_ran_from_and_refuses_o
     assert calls(manager)[-1][:3] == ["python", "-I", str(moved.resolve() / "femkit" / "__main__.py")]
 
 
-# ------------------------------------------------------------------ the one door, from the install script (envs.md §§ 4.4, 7)
+# ------------------------------------------------------------------ the one door, from the install script (envs.md §§ 5, 8)
 
 def started(log: Path) -> dict[str, str]:
     """Every variable the stand-in control environment's python began with, its last start."""
@@ -609,7 +609,7 @@ def test_femkit_started_by_its_command_keeps_the_shell_but_what_changes_its_own_
     """Fails if the `femkit` command starts femkit's own Python with an injected library, or if it
     takes from femkit the shell it was typed in — its `PATH`, the module system's `module` — so
     femkit could not see the machine it probes as the person does: a scheduler's commands, the GPUs'
-    tools, the loaded modules (envs.md § 7; process.toml's `femkit_sheds`). Every process femkit
+    tools, the loaded modules (envs.md § 8; process.toml's `femkit_sheds`). Every process femkit
     starts for an environment begins clean, which the one door's own tests hold."""
     assert install_env("bootstrap", "--yes").returncode == 0
     kit.polluted(monkeypatch)
@@ -623,7 +623,7 @@ def test_femkit_started_by_its_command_keeps_the_shell_but_what_changes_its_own_
 def test_the_scripts_clean_start_passes_what_a_job_of_each_scheduler_kind_sees(manager, monkeypatch):
     """Fails if the install script's own manager commands start from another clean start than
     femkit's — leaving out what a job of a scheduler kind sees, its job variables and the shell
-    functions it declares, or keeping one no kind declares (envs.md §§ 4.4, 7.1: "each from the same
+    functions it declares, or keeping one no kind declares (envs.md §§ 5, 8.1: "each from the same
     clean start"; one reading of the same data). Its forward to femkit keeps the shell as the
     `femkit` command does, which that command's own test holds."""
     monkeypatch.setenv("SLURM_JOB_ID", "77")
@@ -641,7 +641,7 @@ def test_the_control_environment_is_the_one_the_manager_names_femkit(manager, sa
     """Fails if the install script takes for the control environment a listed folder the manager
     does not name `femkit` — one made by its path elsewhere, whose last step only happens to be the
     name — whether the manager says its own name for each or only where it keeps them, instead of
-    making the control environment by its name (envs.md § 1)."""
+    making the control environment by its name (envs.md § 3.1)."""
     if not says_names:
         kit.manager_root().mkdir(parents=True, exist_ok=True)
         (kit.manager_root() / "no-names").touch()
@@ -657,7 +657,7 @@ def test_a_setting_nothing_sets_aside_is_refused_before_the_control_environment_
     """Fails if the install script creates the control environment while a setting of the person's
     that nothing its create carries sets aside holds — conda then refusing `--override-channels`,
     by which femkit names its own channels — instead of refusing first, naming the setting and the
-    file the manager read it from (envs.md § 4.4)."""
+    file the manager read it from (envs.md § 5)."""
     kit.manager_root().mkdir(parents=True, exist_ok=True)
     rc = kit.manager_root() / "condarc.json"
     rc.write_text('{"channels": ["defaults"], "override_channels_enabled": false}')
@@ -674,7 +674,7 @@ def test_bootstrap_says_how_a_new_shell_finds_femkit_where_its_folder_is_not_on_
     that puts the folder there; or if the script writes an activation of its own beside it — the
     manager's shell function, whatever activation the person stated — rather than leaving the lines
     that enter the control environment to `env bootstrap`, which writes them by the one writer of an
-    environment's entry lines (envs.md § 7; framework.md § 5, `manager.entering`)."""
+    environment's entry lines (envs.md § 8; framework.md § 5, `manager.entering`)."""
     monkeypatch.setenv("PATH", f"{manager.parent / 'stand-in'}:/usr/bin:/bin")
     ran = install_env("bootstrap", "--yes")
     assert ran.returncode == 0
@@ -684,7 +684,7 @@ def test_bootstrap_says_how_a_new_shell_finds_femkit_where_its_folder_is_not_on_
     assert "export PATH=" not in install_env("bootstrap", "--yes").stderr
 
 
-# ------------------------------------------------------------------ the `femkit` link and its record (envs.md § 7)
+# ------------------------------------------------------------------ the `femkit` link and its record (envs.md § 8)
 
 def test_the_link_goes_where_bin_says_is_recorded_beside_the_command_and_moves_only_its_own(
         manager, tmp_path, monkeypatch):
@@ -692,7 +692,7 @@ def test_the_link_goes_where_bin_says_is_recorded_beside_the_command_and_moves_o
     place is not recorded beside the `femkit` command — the one home doctor reads it from — if a run
     without `--bin` links anywhere but where the record says, if a `--bin` naming another folder
     leaves the old link behind, or removes a link there that is no longer the script's (envs.md
-    §§ 6.1, 7)."""
+    §§ 7.2, 8)."""
     monkeypatch.setenv("HOME", str(tmp_path / "account"))     # a run without --bin: never the person's link
     first, second, third = tmp_path / "first", tmp_path / "second", tmp_path / "third"
     assert install_env("bootstrap", "--yes", at=first).returncode == 0
@@ -716,7 +716,7 @@ def test_the_link_goes_where_bin_says_is_recorded_beside_the_command_and_moves_o
 def test_a_rebuilt_control_environment_is_linked_where_it_was(manager, tmp_path, monkeypatch):
     """Fails if a rebuild — which removes the control prefix, the record with it — links the new
     command in the default folder rather than where the record said before the removal (envs.md
-    § 7: "reading the old record before a rebuild removes the prefix")."""
+    § 8: "reading the old record before a rebuild removes the prefix")."""
     monkeypatch.setenv("HOME", str(tmp_path / "account"))     # a run without --bin: never the person's link
     at = tmp_path / "chosen"
     assert install_env("bootstrap", "--yes", at=at).returncode == 0
@@ -730,7 +730,7 @@ def test_a_rebuilt_control_environment_is_linked_where_it_was(manager, tmp_path,
 def test_with_no_bin_and_no_record_the_link_goes_to_the_scripts_default(manager, tmp_path, monkeypatch):
     """Fails if the script, given no `--bin` and finding no record, links `femkit` anywhere but its
     default under the home folder, `~/.local/bin` — the folder the link canary watches where the
-    person's control environment records none (envs.md § 7; testing.md § 2.2)."""
+    person's control environment records none (envs.md § 8; testing.md § 2.2)."""
     account = tmp_path / "account"
     monkeypatch.setenv("HOME", str(account))
     assert install_env("bootstrap", "--yes", linked=False).returncode == 0
@@ -740,7 +740,7 @@ def test_with_no_bin_and_no_record_the_link_goes_to_the_scripts_default(manager,
 
 def test_a_relative_bin_is_refused_before_anything_is_made(manager):
     """Fails if `--bin` naming a relative folder is taken from where the script runs, so the link
-    would land wherever it was typed (envs.md § 7: a path as femkit/core/dirs.py reads one)."""
+    would land wherever it was typed (envs.md § 8: a path as femkit/core/dirs.py reads one)."""
     ran = install_env("bootstrap", "--yes", at=Path("relative/bin"))
     assert ran.returncode == 2 and "--bin's folder must be an absolute path" in ran.stderr
     assert calls(manager) == [] and not control().exists()

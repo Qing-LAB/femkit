@@ -5,7 +5,7 @@
 **Status:** accepted (2026-11-22)
 
 **Authority:** the reasons and the evidence only;
-[`definitions.md`](../contracts/definitions.md) § 4.2 owns the rule
+[`envs.md`](../contracts/envs.md) § 3.4 owns the rule
 
 ## Decision
 
@@ -13,7 +13,7 @@ femkit names no CMake generator. Each build is configured as its project
 configures itself, so CMake's default applies — Unix Makefiles on Linux — and
 the environment's `make` runs it (`cmake --build --parallel`). The generator
 stays framework-owned: a definition cannot set it. Commands inside a prefix are
-confined ([`envs.md`](../contracts/envs.md) § 4.4), so a `CMAKE_GENERATOR` in
+confined ([`envs.md`](../contracts/envs.md) § 5), so a `CMAKE_GENERATOR` in
 the person's shell cannot change it.
 
 ## Evidence

@@ -43,7 +43,7 @@ from femkit.definitions import catalogue
 from femkit.definitions.programs import is_path
 from femkit.definitions.stages import file_of
 from femkit.definitions.models import SchedulerKind
-from femkit.envs import start, state as env_state
+from femkit.envs import start, state as env_state, toolchain
 from femkit.envs.manager import entering
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, record, script
@@ -127,7 +127,7 @@ def probe(ctx: Context, name: str) -> view.Action:
 
 
 def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
-    """What writes this machine's record ``name`` (envs.md § 6.1; workflow.md § 7) — the one source
+    """What writes this machine's record ``name`` (envs.md § 7.2; workflow.md § 7) — the one source
     `doctor`'s row and the target's refusals read: `config init` first, asking each key the person
     states that is unset, since the probe is refused until then (jobs.md § 9.2); then the steps the
     record machine's table gives its state — a current record's, measuring it again where its
@@ -249,13 +249,10 @@ def record_checked(ctx: Context, t: Target) -> None:
 
 def statements(ctx: Context, t: Target, kind: SchedulerKind, req: JobRequest, where: str) -> list[Issue]:
     """Refused: a resource the target needs stated nowhere, a queue the record does not list, a
-    record whose activation is unset, more than one rank with no `launch.mpi`, or one process
-    with more than one rank (jobs.md § 3, step 3). What is not read is said."""
+    record whose activation is unset, or one process with more than one rank (jobs.md § 3, step
+    3). What is not read is said."""
     r, res = t.record, req.resources
     _activation(ctx, t)
-    if res.ranks > 1 and req.walk is None and not r.settings.launch.mpi:   # a walk's members are what run ranks
-        raise settings.unset_refusal(["launch.mpi"], f"{res.ranks} ranks are asked for, and the record {t.name} "
-                                                     "holds no launch.mpi", t.machine, (probe(ctx, t.name),))
     if req.one_process and res.ranks != 1:
         raise Refused(f"{where} runs one process but asks for {res.ranks} ranks: set `ranks = 1`", code="one-process",
                       subject="resources.ranks")
@@ -376,7 +373,7 @@ def fit(ctx: Context, t: Target, kind: SchedulerKind, res: Resources, where: str
 def twin(ctx: Context, environment: str, gpus: int) -> str:
     """The environment a request naming ``environment`` and asking ``gpus`` runs in: itself with
     none; with any, its `-cuda` twin, as the catalogue resolves it (`catalogue.with_gpus`,
-    definitions.md § 4.5) — refused where it has none. The one resolution, a job's and a stage's
+    envs.md § 3.5) — refused where it has none. The one resolution, a job's and a stage's
     identity's (workflow.md § 4)."""
     env = catalogue.with_gpus(ctx, environment, gpus)
     if env is None:
@@ -387,12 +384,12 @@ def twin(ctx: Context, environment: str, gpus: int) -> str:
 
 def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[str, list[Issue]]:
     """The environment the run enters, by its name — `<name>-cuda` with GPUs, as the catalogue
-    resolves it (`catalogue.with_gpus`, definitions.md § 4.5); refused where it has none — and what
+    resolves it (`catalogue.with_gpus`, envs.md § 3.5); refused where it has none — and what
     the record says of it (jobs.md § 3, step 4), never a reason to stop, read
     through the record's one reader of its environments (`record.listed`): not listed — not
     installed there — or listed in a state that does not allow its use, or not GPU-qualified where
     GPUs are asked, each a warning with the next steps the environment's own table gives that state
-    — the last, its row that validates the GPU checks — on that machine (envs.md § 3.3)."""
+    — the last, its row that validates the GPU checks — on that machine (envs.md § 2.2)."""
     r, name = t.record, t.name
     env_state.definition(ctx, req.environment)     # refused when femkit has no such environment
     env = twin(ctx, req.environment, req.resources.gpus)
@@ -414,7 +411,7 @@ def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[s
         issues.append(Issue(severity="warning", code="not-gpu-qualified", subject=where,
                             message=f"{env}'s GPU checks are {held.snapshot.gpu or 'not run'} on {name}",
                             next=env_state.step(ctx, env, held.state, env_state.VALIDATE_GPU, there)))
-    try:   # where no manager is named here, there is no place to look: the record alone is shown (envs.md § 3.1)
+    try:   # where no manager is named here, there is no place to look: the record alone is shown (envs.md § 2.1)
         now = env_state.observe(ctx, env)[1] if t.here else None
     except Unstated:
         now = None
@@ -429,10 +426,9 @@ def environment(ctx: Context, t: Target, req: JobRequest, where: str) -> tuple[s
 
 # ------------------------------------------------------------------ step 6: render
 
-def script_target(name: str, r: Record, kind: SchedulerKind) -> script.Target:
+def script_target(name: str, kind: SchedulerKind) -> script.Target:
     """What a script needs of the target ``name``'s record."""
-    return script.Target(name=name, kind=kind,
-                         mpi=tuple(r.settings.launch.mpi) if r.settings.launch.mpi else None)
+    return script.Target(name=name, kind=kind)
 
 
 def _manager(ctx: Context, name: str, r: Record):
@@ -450,8 +446,8 @@ def _manager(ctx: Context, name: str, r: Record):
 def target_environment(ctx: Context, name: str, r: Record, env: str) -> script.Environment:
     """How a job on the target ``name`` enters the environment ``env`` — an engine's or a tool's, or
     femkit's control one (`dirs.CONTROL`): its record's preamble, then its activation of the
-    environment by its name with the manager there (envs.md § 1), by its manager's kind
-    (definitions.md § 6; jobs.md § 4, block 8), the lines `entering` writes; where it lies there is
+    environment by its name with the manager there (envs.md § 3.1), by its manager's kind
+    (envs.md § 3.8; jobs.md § 4, block 8), the lines `entering` writes; where it lies there is
     the manager's, asked by the activation."""
     kind_name, kind = _manager(ctx, name, r)
     exe = r.manager.path if isinstance(r.manager.path, str) else None
@@ -539,10 +535,14 @@ def _job(ctx: Context, p: Plan, t: Target, folder: Path, named: str, req: JobReq
     issues += fit(ctx, t, p.kind, req.resources, named)
     env, more = environment(ctx, t, req, named)
     issues += more
-    job = script.Job(name=req.name, target=script_target(t.name, t.record, p.kind), files=layout.read_once(ctx),
+    definition = env_state.definition(ctx, env)
+    if req.resources.ranks > 1 and toolchain.launch(definition, req.resources.ranks) is None:
+        raise Refused(f"{named} asks for {req.resources.ranks} ranks, and {env} runs on no MPI, so nothing starts "
+                      "them: set `ranks = 1`", code="no-mpi", subject="resources.ranks")
+    job = script.Job(name=req.name, target=script_target(t.name, p.kind), files=layout.read_once(ctx),
                      resources=req.resources,
                      environment=target_environment(ctx, t.name, t.record, env),
-                     definition=env_state.definition(ctx, env),
+                     definition=definition,
                      command=tuple(req.command), check=tuple(req.check) if req.check else None,
                      outputs=tuple(req.outputs), shares=tuple(req.shares),
                      before=tuple(req.before) if req.before else None, inputs=tuple(req.inputs))

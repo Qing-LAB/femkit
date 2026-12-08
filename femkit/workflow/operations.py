@@ -671,7 +671,7 @@ def _step_definitions(p: Prep, ctx: Context) -> None:
     its sweep, its computed definitions computed in `model_prep` at each distinct set of the
     constants, once per plan (models.md § 3): refused, `has-findings`, at a definition that does
     not compute, its file and line said; where `model_prep`'s state does not allow its use, by its
-    one check, with that state's own next steps (envs.md § 3.3)."""
+    one check, with that state's own next steps (envs.md § 2.2)."""
     cases.ready(p.c, p.part, p.found)
     p.computing = definitions.Computing(ctx, p.opened, definitions.declared(p.opened, ctx), study=p.req.study)
     p.valued = cases.values(p.c, p.part, p.computing)

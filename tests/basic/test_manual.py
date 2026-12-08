@@ -105,7 +105,7 @@ def test_a_typed_femkit_line_runs_through_the_femkit_command_in_any_folder(tmp_p
     through a `femkit` command — the one the install script writes, from the same source — that
     runs femkit from the checkout in whatever folder the session is in, even one holding a
     `femkit` folder of the person's own, as the person's does (docs/README.md § 3.1, M4; envs.md
-    § 7)."""
+    § 8)."""
     chapter = tmp_path / "1-story.md"
     chapter.write_text("```console\n$ femkit --help\n```\n\n"
                        "<!-- write ~/elsewhere/femkit/__main__.py -->\n```python\nprint('not femkit')\n```\n\n"

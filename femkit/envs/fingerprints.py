@@ -1,4 +1,4 @@
-"""The two fingerprints (envs.md § 2): what was built, and what was checked."""
+"""The two fingerprints (envs.md § 6.1): what was built, and what was checked."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
             manager_kind: str) -> str:
     """Packages, sources and builds; the channels, and the Python minor when it provides Python —
     every fact its create's constraints are made of; CUDA targets when a build needs them; the
-    manager kind. Never an opt-in record, which a plain install leaves out (definitions.md § 4.1):
+    manager kind. Never an opt-in record, which a plain install leaves out (envs.md § 3.7):
     the packages are the plain install's, so an environment declaring none is fingerprinted as it
-    was before records could be opt-in."""
+    was before records could be opt-in. The libraries taken as its MPI's build are among its
+    `conda` constraints, as the catalogue builds it (envs.md § 3.3), so their own list is
+    left out, and an environment on no MPI is fingerprinted as before it could name one."""
     needs_cuda = any(b.cuda_architectures for b in env.builds)
     return persist.canonical_sha256({
-        "packages": env.packages.plain.model_dump(mode="json"),
+        "packages": env.packages.plain.model_dump(mode="json", exclude={"mpi"}),
         "sources": [s.model_dump(mode="json") for s in env.sources],
         "builds": [b.model_dump(mode="json") for b in env.builds],
         "python": control.python_minor if env.holds_python else None,

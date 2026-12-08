@@ -273,12 +273,12 @@ def wait_until(check, timeout: float = 15.0) -> bool:
 
 def manager_root() -> Path:
     """The stand-in manager's root, in the test's own folder beside its home: where it keeps its
-    environments, each `<root>/envs/<its name>` with `conda-meta/`, and lists them (envs.md § 1)."""
+    environments, each `<root>/envs/<its name>` with `conda-meta/`, and lists them (envs.md § 3.1)."""
     return Path(os.environ["FEMKIT_HOME"]).parent / "manager"
 
 
 #: The install script's default folder for the `femkit` link, under the home folder, as its usage
-#: states `--bin`'s default (envs.md § 7) — the link canary's place where the person's control
+#: states `--bin`'s default (envs.md § 8) — the link canary's place where the person's control
 #: environment records none; tests/basic/test_entry.py holds it to where the script links.
 LINK_DEFAULT = Path(".local/bin")
 
@@ -458,7 +458,7 @@ STAND_IN_HOOK = """conda() {
 }
 """
 # The stand-in `femkit` command of the control environment: this checkout on the test's python, as
-# the launcher the install script writes runs it (envs.md § 7).
+# the launcher the install script writes runs it (envs.md § 8).
 STAND_IN_FEMKIT = f'#!/bin/sh\nexec {sys.executable} -I {CHECKOUT}/femkit/__main__.py "$@"\n'
 
 
@@ -480,8 +480,7 @@ def stand_in_machine(tmp_path: Path, tripwire_dir: Path, environments: dict[str,
         for name, text in programs.items():
             (bin_ / name).write_text(text)
             (bin_ / name).chmod(0o755)
-    apply("config.init", no_preamble=True, command="conda activate", mpi=["mpirun", "-np", "{ranks}"],
-          cuda_architectures=["80"])
+    apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     return root
 
 
@@ -526,7 +525,7 @@ def rewrite(path: Path, old: str, new: str) -> None:
 # Programs the tests' own process needs; never tripwired.
 NEEDED_BY_THE_TEST_PROCESS = frozenset({"python", "bash", "git"})
 # Named by testing.md § 2.1 or started by code, but listed in no definition file:
-# the GPU query, and CTest (the `ctest` check kind, definitions.md § 5.1).
+# the GPU query, and CTest (the `ctest` check kind, envs.md § 6.2).
 NAMED_IN_CODE = frozenset({GPU_QUERY[0], "ctest"})
 
 
@@ -535,9 +534,10 @@ def tripwire_names() -> frozenset[str]:
     shipped = dirs.definitions()
     names = set(load_managers(shipped)) | NAMED_IN_CODE
     for kind in load_schedulers(shipped).values():
-        names |= set(kind.commands.values()) | set(kind.probe.values()) | {kind.mpi_launch[0]}
+        names |= set(kind.commands.values()) | set(kind.probe.values())
     for env in load_environments(shipped).values():
-        names |= set(env.provides.executables) | set(env.toolchain.mpi.values() if env.toolchain else ())
+        mpi = env.toolchain.mpi if env.on_mpi else None
+        names |= set(env.provides.executables) | (set(mpi.wrappers.values()) | {mpi.launch[0]} if mpi else set())
     return frozenset(names - NEEDED_BY_THE_TEST_PROCESS)
 
 
@@ -551,7 +551,7 @@ REACHED = "reached.log"  # in the tripwire directory: every call a tripwire took
 
 def tripwire_text(log: Path) -> str:
     """A tripwire's text. The log's path is written into it, not passed in a variable: a command
-    run in an environment starts clean (envs.md § 4.4)."""
+    run in an environment starts clean (envs.md § 5)."""
     return f'#!/bin/sh\necho "$0 $*" >> {shlex.quote(str(log))}\nexit 97\n'
 
 
@@ -608,14 +608,14 @@ def calls_env(log: Path) -> list[dict[str, str]]:
 
 #: What the shell femkit is typed in holds besides the person's own: another environment active,
 #: outside Python, library injection and an outside toolchain; a platform forced on the manager and
-#: its virtual packages overridden; a shell function no scheduler kind declares (envs.md § 4.4).
+#: its virtual packages overridden; a shell function no scheduler kind declares (envs.md § 5).
 POLLUTED = {"PYTHONPATH": "/outside/python", "PYTHONHOME": "/outside", "LD_LIBRARY_PATH": "/outside/lib",
             "LD_PRELOAD": "/outside/lib/inject.so", "CONDA_PREFIX": "/outside/env", "CONDA_SHLVL": "2",
             "CONDA_DEFAULT_ENV": "outside", "VIRTUAL_ENV": "/outside/venv", "CC": "/outside/bin/gcc",
             "CFLAGS": "-O0 -outside", "CMAKE_PREFIX_PATH": "/outside", "BOOST_ROOT": "/outside/boost",
             "CONDA_SUBDIR": "osx-arm64", "CONDA_OVERRIDE_CUDA": "11.8", "BASH_FUNC_outside%%": "() {  :\n}",
             "SITE_SETTING": "from the shell"}
-#: The person's own, which every process femkit starts for an environment keeps (envs.md § 4.4) — the
+#: The person's own, which every process femkit starts for an environment keeps (envs.md § 5) — the
 #: module system's `module` among them, which a scheduler kind declares.
 PERSONS = {"HOME": "/home/someone", "LANG": "C.UTF-8", "TZ": "Europe/Vienna", "CONDARC": "/home/someone/.condarc",
            "CONDA_PKGS_DIRS": "/home/someone/pkgs", "HTTPS_PROXY": "http://proxy:3128",
@@ -623,7 +623,7 @@ PERSONS = {"HOME": "/home/someone", "LANG": "C.UTF-8", "TZ": "Europe/Vienna", "C
 
 
 def polluted(monkeypatch) -> None:
-    """The shell femkit is typed in: the person's own settings, and what must never leak (envs.md § 4.4)."""
+    """The shell femkit is typed in: the person's own settings, and what must never leak (envs.md § 5)."""
     for k, v in {**POLLUTED, **PERSONS}.items():
         monkeypatch.setenv(k, v)
     monkeypatch.setenv("PATH", f"/outside/env/bin{os.pathsep}{os.environ['PATH']}")
@@ -639,12 +639,12 @@ def leaked(env: dict[str, str]) -> list[str]:
 def kept(env: dict[str, str], shell: bool = True) -> bool:
     """Whether ``env`` holds every one of the person's own as the shell held it — a function by its
     name alone, as a shell writes its body again; without ``shell``, every one but the functions,
-    for what a job of a scheduler kind that declares none starts with (envs.md § 4.4)."""
+    for what a job of a scheduler kind that declares none starts with (envs.md § 5)."""
     return all(k in env and (env[k] == v or k.startswith("BASH_FUNC_")) for k, v in PERSONS.items()
                if shell or not k.startswith("BASH_FUNC_"))
 
 
-#: How a stand-in manager answers what it is asked of its environments (envs.md § 1), as conda 26
+#: How a stand-in manager answers what it is asked of its environments (envs.md § 3.1), as conda 26
 #: does: `env list --json`, each folder under its root's `envs/` that holds `conda-meta/` — and under
 #: its root's `elsewhere/`, an environment made by its path in no folder where it keeps environments —
 #: and each prefix its root's file `listed` names, whatever is there (`listed`), by its prefix, under
@@ -652,7 +652,7 @@ def kept(env: dict[str, str], shell: bool = True) -> bool:
 #: elsewhere; with a file `no-names` in its root, without `envs_details`, as a manager that says no
 #: name. `info --json`, the folders where it keeps environments, `envs_dirs`:
 #: its root's `envs/`. `config --show-sources --json`, each setting of the person's it read: those of
-#: its root's `condarc.json`, under that file's name, as the file holds them (envs.md § 4.4).
+#: its root's `condarc.json`, under that file's name, as the file holds them (envs.md § 5).
 LISTS = r"""all=''
     for d in @ROOT@/envs/*/ @ROOT@/elsewhere/*/; do [ -d "$d/conda-meta" ] && all="$all ${d%/}"; done
     [ -f @ROOT@/listed ] && all="$all $(cat @ROOT@/listed)"
@@ -671,7 +671,7 @@ LISTS = r"""all=''
     fi"""
 FOLDERS = r"""printf '{"envs_dirs": ["%s"]}
 ' @ROOT@/envs"""
-#: How a stand-in manager prints its shell hook for bash, `shell.bash hook` (definitions.md § 6): the
+#: How a stand-in manager prints its shell hook for bash, `shell.bash hook` (envs.md § 3.8): the
 #: stand-in hook a machine of stand-ins holds in its root (`stand_in_machine`), none elsewhere.
 HOOK = r"""cat @ROOT@/hook.sh"""
 SETTINGS = r"""if [ -f @ROOT@/condarc.json ]; then printf '{"%s": ' @ROOT@/condarc.json; cat @ROOT@/condarc.json; printf '}
@@ -688,7 +688,7 @@ def answering(script: str) -> str:
 
 
 # The manager every test of the tier stands on: it answers what it is asked of its environments —
-# looking at an environment asks it where one is (envs.md § 3.1) — and is a tripwire for anything
+# looking at an environment asks it where one is (envs.md § 2.1) — and is a tripwire for anything
 # else; a test that installs or removes one takes the stand-in that does (tests/basic/conftest.py).
 LISTER = """#!/bin/bash
 case "$*" in
@@ -777,12 +777,12 @@ def stop(servers: list[Serving]) -> None:
 #
 # femkit's programs run inside the person's own environments — `femkit-<name>`, where the person's
 # manager keeps them — as femkit runs a check there: through the manager's own `run`, by the name,
-# from the clean start, `HOME` a folder of the test's own (envs.md § 4.4). Nothing is written into a
+# from the clean start, `HOME` a folder of the test's own (envs.md § 5). Nothing is written into a
 # prefix.
 
 def inside(environment: str, argv: list, work: Path, *, checkout: bool = False):
     """``argv`` run in the folder ``work`` inside ``environment``, through the one door into it, as a
-    one-thread check runs there (definitions.md § 4.4; envs.md § 4.4); with ``checkout``, femkit's
+    one-thread check runs there (envs.md §§ 3.4, 5); with ``checkout``, femkit's
     checkout on `PYTHONPATH`, as a check program has it. Its output goes to `<work>/<the program's
     name>.log`, and the result's `stdout` holds its last lines."""
     from femkit.envs import checks

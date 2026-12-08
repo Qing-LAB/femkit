@@ -11,7 +11,7 @@ of the registry's `HANDING` declares its `HANDS`, filled only with what it has �
   project — the project it lies in, found through the door (`Place`), the `projects` domain's — so a
   project renamed, removed and restored, or a demo replaced, keeps its jobs' next steps;
 - `setup`: the step a machine's setup ends with, `project demos`, the `projects` domain's, which
-  `env bootstrap` ends with (envs.md § 6.2).
+  `env bootstrap` ends with (envs.md § 7.3).
 
 The registry hands every module's at once (`provide`), each time one is registered; this module
 holds them, the jobs domain's one place for what it is handed.
@@ -94,5 +94,5 @@ def place() -> Place | None:
 
 def setup() -> list[view.Action]:
     """The step a machine's setup ends with — `project demos` — as femkit's start handed it
-    (envs.md § 6.2); none before it."""
+    (envs.md § 7.3); none before it."""
     return list(_HANDED[0].setup)

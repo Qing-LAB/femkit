@@ -48,7 +48,7 @@ DOMAINS = (
 #: part schemas by the key a layout names each by, the check of each schema it checks (projects/checking.py), what
 #: states the keys a declaration gives beside a schema (web.md § 8.3) — a physics' formulation and its
 #: kinds, a step's kind, a material's properties — and, for the project file, what gives the packages
-#: the projects declare (definitions.md § 4.7). A component's assignment is the materials package's,
+#: the projects declare (envs.md § 3.6). A component's assignment is the materials package's,
 #: checked after the component's own; a global library's material is offered what changed in
 #: femkit's shipped one, after the material's own check.
 PARTS: tuple[str, ...] = (
@@ -211,7 +211,7 @@ def register_verbs(name: str, verbs: Iterable[view.Verb]) -> None:
 
 
 def _packages() -> Callable:
-    """What gives the packages the projects under the projects root declare (definitions.md § 4.7):
+    """What gives the packages the projects under the projects root declare (envs.md § 3.6):
     what the one module of ``PARTS`` that registers it declares — none or two, a defect."""
     given = [(name, r.packages) for name, r in registrations() if r.packages is not None]
     if len(given) != 1:
@@ -228,10 +228,10 @@ def operations() -> dict[str, Operation]:
     refused; and the server is handed what it loads before it starts — the page's declaration,
     against these operations (web.md §§ 4, 8.1); and the envs domain is handed what gives the packages
     the projects under the projects root declare, as the module of PARTS that registers it declares
-    it (definitions.md § 4.7); and the jobs domain is handed what each module of HANDING declares in
+    it (envs.md § 3.6); and the jobs domain is handed what each module of HANDING declares in
     its `HANDS`, by `register_hands` — its makers of launch folders, what a launch folder's place
     gives its maker's action, the step a machine's setup ends with — a maker or a step naming no
-    registered operation refused (`jobs.makers.provide`; jobs.md § 1.1; envs.md § 6.2); and the
+    registered operation refused (`jobs.makers.provide`; jobs.md § 1.1; envs.md § 7.3); and the
     vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
     every binding the modules of ``MACHINES`` declare (`states.provide`), so neither is ever looked
     up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the

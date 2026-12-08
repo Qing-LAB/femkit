@@ -159,7 +159,7 @@ def _machine_issues(root: Path) -> list[Issue]:
 
 def _package_issues(cat, root: Path) -> list[Issue]:
     """The project file's tables of packages against the environments and the stage kinds
-    (models.md § 2; definitions.md § 4.7): each table is named after a tool environment, and the
+    (models.md § 2; envs.md § 3.6): each table is named after a tool environment, and the
     environments with a table are exactly those a stage kind that brings a part runs in — where the
     person's scripts run. Here, above both layers, as the definitions may not import `models`."""
     tables, schema, stages = set(project_file.tables()), Path(project_file.__file__), catalogue.located(root, "stages")

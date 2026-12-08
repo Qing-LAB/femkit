@@ -27,7 +27,7 @@ def tripwire_script(tripwire_dir) -> str:
 # `running_manager`'s also runs what it is asked to run in an environment. Apart from its list of
 # environments it prints nothing, so no manager output is typed in; the real managers run the same
 # forms in the field tier. Its own settings are written into it, as a real manager's are its
-# installation: femkit hands each command a clean start (envs.md § 4.4), and a stand-in that read
+# installation: femkit hands each command a clean start (envs.md § 5), and a stand-in that read
 # its log path from the variables would lose it. It is bash, as its python is, so the shell functions
 # it is handed reach what it records — another shell drops them.
 STAND_IN = r"""#!/bin/bash

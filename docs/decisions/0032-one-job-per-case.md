@@ -23,7 +23,7 @@ amends three earlier decisions:
 the rules: [`models.md`](../contracts/models.md) §§ 3, 5.1–5.3, 9.1 and 10;
 [`workflow.md`](../contracts/workflow.md) §§ 1–7 and 9;
 [`jobs.md`](../contracts/jobs.md) §§ 1.2, 4.2 and 5.6;
-[`definitions.md`](../contracts/definitions.md) § 4.8;
+[`definitions.md`](../contracts/definitions.md) § 4;
 [`web.md`](../contracts/web.md) §§ 2.2, 2.4, 7.6 and 8.1;
 [`framework.md`](../contracts/framework.md) § 5;
 [`geometry.md`](../contracts/geometry.md);

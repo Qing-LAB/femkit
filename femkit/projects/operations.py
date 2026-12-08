@@ -358,7 +358,7 @@ def _place(ctx: Context, folder: Path) -> dict[str, Any]:
 
 #: What this module hands the jobs domain at femkit's start, in the one shape (api.md § 6): what a
 #: launch folder's own place gives its maker's action (jobs.md § 1.1), and the step a machine's setup
-#: ends with, which `env bootstrap`, below this domain, ends with (envs.md § 6.2).
+#: ends with, which `env bootstrap`, below this domain, ends with (envs.md § 7.3).
 HANDS = makers.HandDown(places=(makers.Place(_place),),
                         setup=(view.command(PROJECT_DEMOS, note="place the demos in your projects root"),))
 

@@ -530,7 +530,7 @@ def takes(c: Checking, p: Plan, contract: Component, order: int) -> bool:
     """Whether the plan ``p`` makes a mesh at geometry ``order`` for ``contract``'s component: its
     route for the case's mesh has blocks, and each makes that order, its filler found among the
     declarations of its kind's filler type — never by its name alone; an empty route makes none
-    until its plan declares the orders its solve meshes at (definitions.md § 4.8) — the one rule
+    until its plan declares the orders its solve meshes at (definitions.md § 4) — the one rule
     `solvers` and the workflow's prep read."""
     r = route(p, given(contract))
 

@@ -305,7 +305,7 @@ def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(la
     """Fails if an engine whose route for the study's mesh makes no mesh at its order is among the
     engines that can solve it: a route with no block, which makes none until its plan declares the
     orders its solve meshes at; or a mesh block whose mesher makes order 1 alone, found instead
-    among the converters by a converter of the same name that makes order 2 (definitions.md § 4.8:
+    among the converters by a converter of the same name that makes order 2 (definitions.md § 4:
     "each block's filler found among the declarations of its kind's filler type … never by its name
     alone … an empty route makes no geometry order")."""
     elmer = definitions / "environments" / "elmer.toml"

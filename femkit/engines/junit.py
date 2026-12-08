@@ -1,4 +1,4 @@
-"""The JUnit report pytest writes for an upstream suite's named tests (definitions.md § 5.3), read
+"""The JUnit report pytest writes for an upstream suite's named tests (envs.md § 6.4), read
 by the check runner as a generic reader, on what the runner read. Standard library only, as
 everything under `engines/`."""
 

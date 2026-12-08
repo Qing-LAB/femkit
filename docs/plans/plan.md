@@ -532,7 +532,7 @@ $ femkit result compare --study potential_distribution --engine elmer --engine n
 
 **Needs** M1's exact-answer check (beside the road); and every environment
 rebuilt as a named one and validated, by the person
-([ADR 0026](../decisions/0026-environments-under-condas-management.md)), so
+([`envs.md`](../contracts/envs.md) § 5.3), so
 the proof runs in them.
 
 **The design** is ADR 0027 and the contracts it writes: `design.md`'s two
@@ -557,7 +557,7 @@ effective parameters, each engine's input as measured, a solve that did not
 converge, a solve's `stage.json`), 10.1, 11.1 (`--engine`, `result show`,
 `result compare`, the flowchart naming no engine) and 13; `geometry.md`
 §§ 3, 5–8 (the recipe naming no mesher, each engine's plan for the mesh,
-the converters, the report); `definitions.md` § 4.8 (an engine's plan);
+the converters, the report); `definitions.md` § 4 (an engine's plan);
 `web.md` §§ 2, 7.6 (what the flowchart never shows); `core.md` §§ 4, 11, 11.1;
 `api.md` §§ 3–4; `jobs.md` §§ 1.1, 1.2, 2, 4, 5, 5.1, 5.5 — a program's
 entry, a job whole the first time, a launch taking the members whose inputs
@@ -566,7 +566,7 @@ its maker's next steps, the run each share was read in, `--from`, a share
 `placed` and `through`, `before`, a check's warnings, the dry run, the check
 after a failure, `unready`; `projects.md` §§ 1–4, 7 (benchmark projects and
 verify's record, `data/`, `held_back.json`, the person's translators, a part kind's `reads`, the third
-template); `definitions.md` §§ 1, 2.2, 4.7, 4.8; `envs.md` § 4.4; `testing.md`
+template); `definitions.md` §§ 1, 2.2, 4; `envs.md` §§ 3.6, 5; `testing.md`
 § 3; and ADRs 0016–0018, 0020, 0022, 0025 and 0027. **Before any code**, a
 review reads each of these contracts' rules against the code and lists, for
 each, its module and function and whether it is built, differs or is
@@ -622,7 +622,7 @@ functions taking tables under a fifteen-line script.
 - *NGSolve's plan, parser and rows* in its environment file, as Elmer's
   are, until the map moves them (14e): the route from the geometry, one
   block, `netgen`, and no route for a component's own mesh until slice 2,
-  so the plan's `given` route becomes optional (`definitions.md` § 4.8);
+  so the plan's `given` route becomes optional (`definitions.md` § 4);
   `[parser]` naming its parser and its main loop, `solve`; the closed list
   of its sections with the level each lies at, `[inputs] sections`, each
   row's `section` checked against it when the definition loads
@@ -1183,7 +1183,7 @@ $ femkit study flow potential_distribution --engine elmer   # each case's stages
 
 **The design** is `jobs.md` (the execution), with `workflow.md` § 5's
 resources and § 7's jobs step, `core.md` §§ 5, 8, `api.md` §§ 2–4,
-`config.md` § 2 and `envs.md` § 7, and ADRs 0016, 0022 and 0026. **Before
+`config.md` § 2 and `envs.md` § 8, and ADRs 0016 and 0022. **Before
 any code**, a review reads each of these contracts' rules — each parked fix
 among them — against the code and the folders T made, and lists, for each,
 its module and function and whether it is built, differs or is missing, and
@@ -1304,8 +1304,7 @@ and the build goes by it, each module's tests first.
   environments' records stating their `schema`; one with none or another
   does not read (`core.md` § 4).
 - **The environments under conda's management** (the person, 2026-11-27;
-  [ADR 0026](../decisions/0026-environments-under-condas-management.md);
-  `envs.md` §§ 1, 3, 4.4, 7), left — every environment's rebuild as a named
+  `envs.md` §§ 3.1, 2, 5, 8), left — every environment's rebuild as a named
   one, by the person, is T's need: the field tier run on conda and mamba for what is read in a manager's source or
   documentation but not measured — each kind's commands by `-n <name>`; its
   `env list --json` with conda's `envs_details` names, and its `info --json`
@@ -1372,7 +1371,7 @@ and the build goes by it, each module's tests first.
   opening — the machine record in TOML, one consent question, `--set`
   declaring command paths alone, the run script taking no count,
   `started.json` written before the log and the traps — each stated with its
-  measured reason, or the earlier design restored; ADR 0026's femkit
+  measured reason, or the earlier design restored; `envs.md` § 5.4's femkit
   evaluating the manager's shell hook itself, with no measurement or decision
   quoted for it; a run's words in three homes — `run.toml`'s `[states]`,
   `files.toml`'s `[stops]`, `jobs/runs.py` — made one, and `in_launch`,
@@ -1514,7 +1513,7 @@ run, naming it; the decision's record written and ADR 0002 amended by it.
 **Purpose.** Jobs submitted to the cluster's scheduler: what `jobs.md` § 7
 marks not built — header, submission, query, cancel, `launch --check` — with
 the fit of a request against the record worded by `framework.md` § 4; and
-`env validate --gpu` as a job (`envs.md` § 5), its request and run script, so
+`env validate --gpu` as a job (`envs.md` § 6.5), its request and run script, so
 a GPU node validates an environment — moved here by the person
 (2026-11-25): on a machine without a scheduler it adds nothing to running the
 check directly. Its cluster run is the person's (M1). Open, from F's
@@ -1633,8 +1632,8 @@ effective-tunneling study.
 Each runs on its own, mostly as the person's cluster runs.
 
 - **M1 — the installer on the cluster, and an exact-answer check.**
-  - A check of each CPU environment with an exact answer (`definitions.md`
-    § 5): Laplace on the unit square, 0 V left, 1 V right, insulated top and
+  - A check of each CPU environment with an exact answer (`envs.md`
+    § 6.2): Laplace on the unit square, 0 V left, 1 V right, insulated top and
     bottom, φ = x; Elmer runs Gmsh, ElmerGrid and ElmerSolver to a VTU field,
     NGSolve solves the same case. Proposed expectations: every nodal
     |φ − x| ≤ 1e-7, at least 200 cells and 50 interior points, area 1 ± 1e-8 —
@@ -1655,7 +1654,7 @@ Each runs on its own, mostly as the person's cluster runs.
     `ngsolve-cuda`, and for `elmer-cuda` only once Elmer's `FindAMGX.cmake`
     stops requiring the removed NVTX version 2.
   - Entering through the activate hook where the manager kind's `run` cannot
-    start a command, that failure's text in the kind (`envs.md` § 4.4).
+    start a command, that failure's text in the kind (`envs.md` § 5).
   - The person's runs: `env bootstrap` with the cluster's mamba module inside
     an allocation; `ngsolve-cuda` and `elmer-cuda` built and validated with
     `--gpu` on a GPU node — whether nvcc's host compiler and CMake's CUDA
@@ -1819,7 +1818,7 @@ step that first needs it starts, or sooner if cheap.
   (`--project`), `models/requests.py` (`--engine`) — beside the one mapping
   that writes it, `commandline.written`.
 - **The GPU stack is CUDA by name**: the `[cuda]` part and `<name>-cuda`
-  environments (ADR 0005), the `nvidia-smi` query, the CUDA architecture
+  environments (`envs.md` § 3.5), the `nvidia-smi` query, the CUDA architecture
   setting. A second stack (ROCm) would need a small declared GPU-stack kind —
   its CMake variable, architecture query, visibility and model queries.
 - **Check kinds are dispatched in seven places** (`checks.py`, the `Check`
@@ -1840,7 +1839,7 @@ step that first needs it starts, or sooner if cheap.
   the same need.
 - **The engine adapter is a set of module attributes** (`engines/__init__.py`);
   a missing one raises `AttributeError` (exit 1), not `DefinitionError`.
-- **The engine-version rule is looser in code than in `definitions.md` § 5.3**:
+- **The engine-version rule is looser in code than in `envs.md` § 6.4**:
   `engines/summary.py` accepts a summary without the engine's version entry, and
   Elmer's mesh check writes none.
 - **The web's plan digest covers human text** (a step's `describe` carries the

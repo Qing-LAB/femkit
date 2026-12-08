@@ -2,7 +2,7 @@
 
 They report the device a check ran on and prove its data lived there. They
 decide nothing about whether a check runs: that is the user's request
-(envs.md § 5). The bindings are imported inside functions only.
+(envs.md § 6.5). The bindings are imported inside functions only.
 """
 
 from __future__ import annotations

@@ -57,7 +57,7 @@ def test_a_key_the_install_script_reads_off_its_one_line_does_not_load(definitio
     """Fails if a manager kind loads while it writes a key the install script reads otherwise than on
     its one line, `key = value` — a command across two lines, a refused setting's `change` before its
     `when` — which the script, reading it without a TOML parser, would read wrong or skip while
-    femkit's Python reads it right (envs.md § 7; core.md § 2, `line`)."""
+    femkit's Python reads it right (envs.md § 8; core.md § 2, `line`)."""
     kind = definitions / "managers" / "conda.toml"
     refused = ('override_channels_enabled = { when = false, change = "conda then refuses --override-channels, by '
                'which femkit names the channels an environment is made from: remove it, or set it true" }')
@@ -156,12 +156,14 @@ def test_a_fields_row_on_a_reference_page_says_its_help_and_never_its_doc():
     assert "| `schema` | integer | required | the shape |" in reference.render_model(Shaped, set())
 
 
-def _load_problems(tmp_path, text: str) -> dict[str, str]:
-    """An environment definition's problems, as the catalogue loads it."""
-    path = tmp_path / "environment.toml"
+def _load_problems(tmp_path, text: str, model=EnvironmentDefinition) -> dict[str, str]:
+    """A definition's problems, as the catalogue loads it: an environment's; or, given its
+    ``model``, another type's."""
+    path = tmp_path / "definition.toml"
     path.write_text(text)
+    context = catalogue.environment_context()
     try:
-        load_toml(path, EnvironmentDefinition, catalogue.environment_context())
+        load_toml(path, model, context if model is EnvironmentDefinition else None)
     except DefinitionError as exc:
         return dict(exc.problems)
     return {}
@@ -183,7 +185,7 @@ def _shipped(name: str) -> str:
 
 def test_field_problems_are_reported_together_by_key_path(tmp_path):
     """Fails if a typo or a framework-owned option loads, is reported without its key
-    path, or one hides the other (definitions.md § 2.2, § 4.2; core.md § 2)."""
+    path, or one hides the other (definitions.md § 2.2; envs.md § 3.4; core.md § 2)."""
     src = _shipped("ngsolve")
     n = len(tomllib.loads(src)["builds"])
     text = (src.replace('default = true\n', 'default = true\ndefualt = "x"\n', 1)
@@ -213,7 +215,7 @@ def test_a_repeated_id_is_refused_at_the_entry_that_repeats(tmp_path):
 def test_a_check_may_name_only_its_own_engines_readers_and_the_runners(tmp_path):
     """Fails if an environment loads naming a reader its engine does not register — another
     engine's, or none at all — instead of being refused at the check's key path
-    (definitions.md § 5.3)."""
+    (envs.md § 6.4)."""
     src = _shipped("ngsolve")
     n = len(tomllib.loads(src)["checks"])
     problems = _load_problems(tmp_path, src + '\n[[checks]]\nid = "x"\nkind = "ctest"\nbuild = "ngsolve"\n'
@@ -225,7 +227,7 @@ def test_a_definition_with_a_cuda_part_is_two_environments_and_only_one_has_cuda
     """Fails if the CPU environment still solves a CUDA package, builds AmgX, sets a CUDA
     option or runs a GPU check, or loses a CPU part such as the bundled Zoltan source no build
     names; or if the CUDA environment lacks its CUDA part — packages, nvcc, AmgX, its CUDA
-    options switched on — or is a default (definitions.md § 4.5)."""
+    options switched on — or is a default (envs.md § 3.5)."""
     declared = load_toml(SHIPPED / "environments" / "elmer.toml", EnvironmentDefinition)
     envs = load_environments(kit.ctx().definitions)
     cpu, gpu = envs["elmer"], envs["elmer-cuda"]
@@ -259,7 +261,7 @@ def _without_cuda(src: str) -> str:
 ])
 def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
     """Fails if an environment with a GPU check or a build compiled for CUDA loads without the
-    [cuda] part that says what the CUDA environment adds (definitions.md § 4.5)."""
+    [cuda] part that says what the CUDA environment adds (envs.md § 3.5)."""
     src = _without_cuda(_shipped("ngsolve"))
     assert _load_problems(tmp_path, src) == {}  # what is left loads: only the addition can be the problem
     assert "cuda" in _load_problems(tmp_path, src + addition)
@@ -268,8 +270,6 @@ def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
 @pytest.mark.parametrize("name, text, at", [
     ("elmer", lambda s: s + "\n[cuda.builds.cuda_options]\nX = true\n", "cuda.builds[0].cuda_options"),
     ("ngsolve", lambda s: _without_cuda(s) + '\n[cuda]\ndescription = "x"\n', "cuda"),
-    ("ngsolve", lambda s: s.replace('compilers = { c = "CC", cxx = "CXX", fortran = "FC" }', "compilers = {}"),
-     "toolchain.compilers"),
     ("ngsolve", lambda s: s + '\n[[checks]]\nid = "x"\nkind = "command"\nrun = ["true"]\nread = "summary"\n'
                           'expect = { error = { max = inf } }\n',
      f"checks[{len(tomllib.loads(_shipped('ngsolve'))['checks'])}].expect.error.max"),
@@ -281,10 +281,9 @@ def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
 def test_a_declaration_that_would_be_ignored_guessed_or_prove_nothing_is_refused(tmp_path, name, text, at):
     """Fails if a definition loads with options on a [cuda] build, which would never reach CMake;
     a [cuda] part that adds nothing, whose environment would be the CPU one under another name;
-    a toolchain naming no compiler, whose check would prove nothing; one cache entry in both a
-    build's options and its cuda_options, whose CUDA value would be a guess; an upstream verdict
-    set aside on a check that has none; or an infinite bound, which bounds nothing (definitions.md
-    § 4.5, § 4.6, § 5.1, § 5.2)."""
+    one cache entry in both a build's options and its cuda_options, whose CUDA value would be a
+    guess; an upstream verdict set aside on a check that has none; or an infinite bound, which
+    bounds nothing (envs.md §§ 3.5, 6.2, 6.3)."""
     assert _load_problems(tmp_path, _shipped(name)) == {}
     assert at in _load_problems(tmp_path, text(_shipped(name)))
 
@@ -302,7 +301,7 @@ _ELMER_CHECKS = len(tomllib.loads(_shipped("elmer"))["checks"])
 def test_what_the_cpu_environment_runs_may_not_name_what_only_cuda_declares(tmp_path, text, at):
     """Fails if a check without `device`, or a build's plain option, loads naming AmgX, which only
     elmer-cuda has: elmer would then fail deep in an install or a validate instead of the file
-    being refused (definitions.md § 4.5)."""
+    being refused (envs.md § 3.5)."""
     assert _load_problems(tmp_path, _shipped("elmer")) == {}
     assert at in _load_problems(tmp_path, text(_shipped("elmer")))
 
@@ -312,7 +311,7 @@ def test_a_definition_may_not_take_another_environments_name(definitions, name):
     """Fails if a definition named `control` or `<name>-cuda` loads — installing it would remove
     femkit's own control environment, or take a definition's CUDA environment's place — or one
     whose name no lock subject can hold, which would fail as a defect at its install
-    (definitions.md § 4.5, core.md § 5)."""
+    (envs.md § 3.5, core.md § 5)."""
     (definitions / "environments" / f"{name}.toml").write_text(_shipped("ngsolve"))
     with pytest.raises(CatalogueError) as refused:
         load_environments(kit.ctx().definitions)
@@ -335,13 +334,48 @@ def test_channels_hold_one_bare_name_a_line(definitions, line):
         load_control(definitions)
 
 
+def _without(text: str, table: str) -> str:
+    """``text``, a recipe, without its table ``table`` and the tables beneath it, up to `[provides]`."""
+    return text[:text.index(f"[{table}]")] + text[text.index("[provides]"):]
+
+
 def test_an_environment_with_builds_declares_its_toolchain(tmp_path):
-    """Fails if an environment with builds loads without its own [toolchain]: its compilers and
-    build tools would come from wherever the solver or the host chose (definitions.md § 4.6)."""
-    src = _shipped("ngsolve")
-    start = src.index("[toolchain]")
-    without = src[:start] + src[src.index("\n[", start + 1) + 1:]
-    assert "toolchain" in _load_problems(tmp_path, without)
+    """Fails if an environment with builds loads without its toolchain: its compilers and build
+    tools would come from wherever the solver or the host chose (envs.md § 3.3)."""
+    assert "toolchain" in _load_problems(tmp_path, _without(_shipped("ngsolve"), "toolchain"))
+
+
+@pytest.mark.parametrize("text, at", [
+    (lambda s: s.replace('compilers = { c = "CC", cxx = "CXX", fortran = "FC" }', "compilers = {}"), "toolchain.compilers"),
+    (lambda s: s.replace('"gfortran_linux-64=14.4"', '"gfortran_linux-64"'), "toolchain"),
+    (lambda s: s.replace('wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }', "wrappers = {}"),
+     "toolchain.mpi.wrappers"),
+    (lambda s: s.replace('launch = ["mpirun", "-np", "{ranks}"]', 'launch = ["mpirun", "-np", "4"]'), "toolchain.mpi.launch"),
+], ids=["no compiler", "gfortran unpinned", "no wrapper", "a launch line without its ranks"])
+def test_a_toolchain_that_would_prove_or_start_nothing_right_is_refused(tmp_path, text, at):
+    """Fails if a toolchain loads naming no compiler, or with an MPI naming no wrapper, whose
+    check would prove nothing; with gfortran's version open, whose libraries' limit would follow
+    from nothing; or with a launch line that does not pass the ranks, which would start every
+    program of its environment on the wrong number of processes (envs.md § 3.3)."""
+    assert _load_problems(tmp_path, _shipped("ngsolve")) == {}
+    assert at in _load_problems(tmp_path, text(_shipped("ngsolve")))
+
+
+_GMSH_CHECKS = len(tomllib.loads(_shipped("gmsh"))["checks"])
+
+
+@pytest.mark.parametrize("name, text, at", [
+    ("ngsolve", lambda s: _without(s, "toolchain.mpi"), "packages.mpi"),
+    ("ngsolve", lambda s: s.replace('"curl", "zlib",', '"curl", "zlib", "hdf5",'), "packages.mpi[0]"),
+    ("gmsh", lambda s: s + '\n[[checks]]\nid = "x"\nkind = "command"\nrun = ["true"]\nread = "summary"\nranks = 2\n',
+     f"checks[{_GMSH_CHECKS}].ranks"),
+], ids=["MPI libraries with no MPI", "an MPI library listed twice", "ranks with no launch line"])
+def test_an_environment_runs_on_an_mpi_only_where_its_toolchain_has_one(tmp_path, name, text, at):
+    """Fails if an environment loads listing libraries to take as an MPI's build while its
+    toolchain has no MPI, or one of them in `conda` too, where it would be solved twice under two
+    builds; or a command check on several ranks where nothing starts them (envs.md § 3.3)."""
+    assert _load_problems(tmp_path, _shipped(name)) == {}
+    assert at in _load_problems(tmp_path, text(_shipped(name)))
 
 
 
@@ -356,8 +390,8 @@ TOOL = {"description": "a tool", "version": "v1", "version_command": ["tool", "-
 ])
 def test_a_tool_environment_runs_no_engine(change, at):
     """Fails if a definition states no command that states its version — every environment's,
-    an engine's too (definitions.md § 4) — or a tool environment carries variables for an
-    engine's runs (definitions.md § 4.7)."""
+    an engine's too (envs.md § 3.2) — or a tool environment carries variables for an
+    engine's runs (envs.md § 3.6)."""
     from femkit.core.schema import validate
     data = {**TOOL, **change}
     if data.get("version_command") is None:
@@ -378,7 +412,7 @@ TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "-m", "a.check", "
 def test_a_tool_environment_may_be_a_default_checked_by_commands_the_generic_readers_read(change, at):
     """Fails if a tool environment every project needs cannot be installed by default with a
     check of its own — the mesh step's `gmsh` — or loads with a check no generic reader reads, or
-    of a kind that tests a build it does not have (definitions.md § 4.7)."""
+    of a kind that tests a build it does not have (envs.md § 3.6)."""
     from femkit.core.schema import validate
     data = {**TOOL, "default": True, "checks": [{**TOOL_CHECK, **change}]}
     if at is None:
@@ -393,7 +427,7 @@ def test_a_tool_environment_may_be_a_default_checked_by_commands_the_generic_rea
 def test_the_web_environment_takes_the_control_environments_packages_by_reference(manager):
     """Fails if the web environment does not hold femkit's own libraries exactly as control.txt
     lists them — its server would run femkit on other versions — or the control environment
-    holds the web's flask or Node.js (definitions.md § 4.7, ADR 0009)."""
+    holds the web's flask or Node.js (envs.md § 3.6, ADR 0009)."""
     from femkit.definitions.catalogue import load_control
     plan = planned("env.install", names=["web"])[1]
     create = list(next(s for s in plan.steps if s.id.endswith("/create")).argv)
@@ -404,7 +438,7 @@ def test_the_web_environment_takes_the_control_environments_packages_by_referenc
 
 def test_a_tool_environment_without_control_packages_holds_only_its_own(manager, definitions):
     """Fails if the create planned for a tool environment that neither asks for femkit's libraries
-    nor provides Python installs them, or a Python (definitions.md § 4.7)."""
+    nor provides Python installs them, or a Python (envs.md § 3.6)."""
     data = definitions
     (data / "environments" / "tool.toml").write_text(
         'description = "a tool"\nversion = "v1"\nversion_command = ["tool", "--version"]\n'
@@ -418,7 +452,7 @@ def test_a_tool_environment_without_control_packages_holds_only_its_own(manager,
 def test_a_tool_environment_that_provides_python_holds_the_python_every_environment_shares(manager, definitions):
     """Fails if a tool environment that provides Python — the mesh step's, which runs femkit's own
     programs — is solved to whatever Python the solver picks: measured 2026-11-25, `gmsh` unpinned
-    took Python 3.15.2 beside 3.12.16 everywhere else (definitions.md § 4.7)."""
+    took Python 3.15.2 beside 3.12.16 everywhere else (envs.md § 3.6)."""
     (definitions / "environments" / "pytool.toml").write_text(
         'description = "a tool with Python"\nversion = "v1"\nversion_command = ["tool", "--version"]\n'
         '[packages]\nconda = ["tool=1"]\n[provides]\nexecutables = ["python", "tool"]\n')
@@ -430,7 +464,7 @@ def test_a_tool_environment_that_provides_python_holds_the_python_every_environm
 def test_conda_names_the_declared_channels_on_a_create_from_a_lock_and_a_removal_and_mamba_on_neither():
     """Fails if conda's create from a saved lock or its removal leaves out the declared channels —
     it would stop on the terms of the base configuration's `defaults`, channels femkit never uses —
-    or mamba's names them, which mamba 2.9.0 refuses on a removal (envs.md § 4.4; measured forms)."""
+    or mamba's names them, which mamba 2.9.0 refuses on a removal (envs.md § 5; measured forms)."""
     from femkit.definitions.catalogue import load_control, load_managers
     from femkit.envs.manager import Manager
     kinds, channels = load_managers(kit.ctx().definitions), load_control(kit.ctx().definitions).channels
@@ -452,7 +486,7 @@ def test_conda_names_the_declared_channels_on_a_create_from_a_lock_and_a_removal
 def test_a_manager_command_names_exactly_the_values_femkit_renders_it_with(tmp_path, key, value, at):
     """Fails if a manager kind loads with a command naming a placeholder femkit never renders it
     with — it would stop an install, not the load — or leaving out the prefix or the lock it acts
-    on (definitions.md § 6)."""
+    on (envs.md § 3.8)."""
     from femkit.core.persist import write_toml
     from femkit.definitions.models import ManagerKind
     path = tmp_path / "conda.toml"
@@ -591,7 +625,7 @@ def test_a_mesher_that_misstates_itself_does_not_load(change, at):
     file it neither reads nor writes, leaves one
     it writes unnamed, or names one as optional or by an argument; takes its mesh's geometry order
     from neither the recipe nor the contract; or states routes, which an engine's plan holds, or a
-    list of shape kinds, which no model of it has (definitions.md §§ 2.2, 4.8; workflow.md § 2.3;
+    list of shape kinds, which no model of it has (definitions.md §§ 2.2, 4; workflow.md § 2.3;
     ADR 0013)."""
     from femkit.definitions.meshers import MesherDefinition
     data = _shipped_toml("meshers/gmsh.toml") | change
@@ -852,7 +886,7 @@ def test_a_benchmark_that_misstates_itself_does_not_load(change, at):
 
 def test_an_environment_listing_a_pip_package_does_not_load():
     """Fails if an environment listing a pip package loads, though femkit installs nothing with
-    pip: the package would be missing from the environment it builds (definitions.md § 4.1)."""
+    pip: the package would be missing from the environment it builds (envs.md § 3.7)."""
     data = tomllib.loads(_shipped("ngsolve"))
     data["packages"]["pip"] = ["requests"]
     with pytest.raises(DefinitionError) as caught:
@@ -860,25 +894,24 @@ def test_an_environment_listing_a_pip_package_does_not_load():
     assert "packages.pip" in [path for path, _ in caught.value.problems]
 
 
-@pytest.mark.parametrize("part", ["compilers", "mpi"])
+@pytest.mark.parametrize("part", ["compilers", "mpi.wrappers"])
 def test_a_toolchain_naming_a_language_femkit_cannot_check_is_refused_when_it_loads(definitions, part):
-    """Fails if a definition whose toolchain names a language the toolchain check has no program
-    for loads — its install would pass a check that never compiled that language (definitions.md § 4.6)
-    — or is refused elsewhere than at the key naming it."""
+    """Fails if a toolchain naming a language the toolchain check has no program for loads — its
+    install would pass a check that never compiled that language (envs.md § 3.3) — or is
+    refused elsewhere than at the key naming it."""
     file = definitions / "environments" / "ngsolve.toml"
-    old = {"compilers": 'compilers = { c = "CC",', "mpi": 'mpi = { c = "mpicc",'}[part]
-    file.write_text(file.read_text().replace(old, old.replace("{ c", "{ cobol = \"COB\", c", 1) if part == "compilers"
-                                             else old.replace("{ c", "{ cobol = \"mpicob\", c", 1), 1))
+    old = {"compilers": 'compilers = { c = "CC",', "mpi.wrappers": 'wrappers = { c = "mpicc",'}[part]
+    file.write_text(file.read_text().replace(old, old.replace("{ c", "{ cobol = \"COB\", c", 1), 1))
     with pytest.raises(CatalogueError) as caught:
-        load_environments(kit.ctx().definitions)
-    assert [(Path(e.file).name, e.problems[0][0]) for e in caught.value.errors] == [
-        ("ngsolve.toml", f"toolchain.{part}.cobol")]
+        catalogue.load_environments(kit.ctx().definitions)
+    assert [(Path(e.file).name, e.problems[0][0]) for e in caught.value.errors] == \
+        [("ngsolve.toml", f"toolchain.{part}.cobol")]
 
 
 def test_a_mesher_is_checked_against_the_environments_as_loaded_and_a_broken_one_said_once(definitions):
     """Fails if a mesher may not name a CUDA environment — one no file is named after — or if a
     broken environment file leaves every mesher unchecked, or is reported again under the
-    meshers (definitions.md § 4.5, models.md § 6.5)."""
+    meshers (envs.md § 3.5, models.md § 6.5)."""
     from femkit.definitions.catalogue import load_meshers
     mesher = definitions / "meshers" / "gmsh.toml"
     shipped = mesher.read_text()
@@ -985,7 +1018,7 @@ def test_femkits_own_data_writes_each_quantity_in_the_one_form_read_exactly():
 def test_a_clean_start_that_removes_what_no_pattern_passes_is_refused_when_it_loads(definitions):
     """Fails if process.toml loads with a `removes` entry no pattern of its `passes` takes — a variable
     no pattern passes is never kept, so the entry removes nothing and reads as a protection it is not
-    (envs.md § 4.4; definitions.md § 2.2)."""
+    (envs.md § 5; definitions.md § 2.2)."""
     from femkit.definitions.models import ProcessStart
     kit.rewrite(definitions / "process.toml", 'removes = [', 'removes = ["LD_PRELOAD", ')
     with pytest.raises(DefinitionError) as caught:
@@ -1034,7 +1067,7 @@ def test_an_engines_translation_row_missing_a_field_does_not_load(definitions, f
 def test_elmers_log_reader_refuses_a_log_holding_no_norm_naming_it():
     """Fails if Elmer's reader of a CTest case's log, handed a log of the pinned version that holds
     no `Norm / RefNorm` line, does anything but refuse it naming the log — a reader turns a check's
-    output into quantities or refuses it with the reason (definitions.md § 5.3). Elmer's two logs
+    output into quantities or refuses it with the reason (envs.md § 6.4). Elmer's two logs
     keep two homes, each its own format: a CTest case's harness log here, in the readers; a solve's
     run log in its parser (models.md § 9.1)."""
     from femkit.engines import Output

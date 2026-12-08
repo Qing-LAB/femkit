@@ -105,10 +105,13 @@ Each environment records which of your settings it set aside.
 
 What it can find out on the machine it proposes instead of asking: the GPU
 architectures your graphics driver reports, which the GPU builds are compiled
-for (`build.cuda_architectures`), and how a program starts on several
-processors (`launch.mpi`) — each environment's own `mpirun`, which femkit
-proposes on a workstation and on a cluster whose scheduler it knows. Each
-proposal is a line of the plan, written only when you agree to the plan.
+for (`build.cuda_architectures`). The proposal is a line of the plan, written
+only when you agree to the plan.
+
+How a program starts on several processors is no setting of yours: each
+engine's environment brings its own compilers and its own MPI (today both
+take gcc 14.4 and OpenMPI), and starts a program on several processors with
+its own `mpirun`, on a workstation and on a cluster alike.
 
 It shows its plan — every step it will take, including an install it would
 refuse and why — and asks before it starts. To answer everything on the
@@ -300,7 +303,6 @@ $ femkit config show
   paths.projects            unset  no project can be listed, made or opened
   build.cuda_architectures  unset  a -cuda environment cannot be installed
   build.jobs                unset  as many as the CPUs femkit may use here; on a cluster, your allocation's
-  launch.mpi                unset  checks and jobs on several processes, and installs with MPI, are refused
   activation.preamble       unset  `job probe --write` is refused
   activation.command        unset  `job probe --write` is refused
   web.upload_max_mb         unset  uploads from the page are refused
@@ -333,10 +335,9 @@ the first of one — and the last line is the outcome. The folder need not
 exist yet: `project demos` or your first project makes it (chapter 2).
 
 A setting that holds a list takes one word for each item, as
-`build.cuda_architectures 80 90`; a word may begin with `-`, as in `launch.mpi
-mpirun -np {ranks}`. A setting that holds one value takes one word, so a
-value with spaces goes in quotes. femkit refuses anything else rather than
-guess what you meant. A **refused** command changes nothing, and where there
+`build.cuda_architectures 80 90`. A setting that holds one value takes one
+word, so a value with spaces goes in quotes. femkit refuses anything else
+rather than guess what you meant. A **refused** command changes nothing, and where there
 is something to type instead, femkit prints it under `next -- instead:`, ready
 to copy:
 
@@ -366,7 +367,6 @@ $ femkit config show
   paths.projects            ~/femkit-projects
   build.cuda_architectures  unset              a -cuda environment cannot be installed
   build.jobs                unset              as many as the CPUs femkit may use here; on a cluster, your allocation's
-  launch.mpi                unset              checks and jobs on several processes, and installs with MPI, are refused
   activation.preamble       unset              `job probe --write` is refused
   activation.command        unset              `job probe --write` is refused
   web.upload_max_mb         unset              uploads from the page are refused
@@ -376,9 +376,9 @@ $ femkit config show
 from the web page (chapter 2). `build.jobs` is how many compile jobs an
 environment's build runs at once; while it is unset, as many as the CPUs
 femkit may use here — on a cluster, your allocation's. Set it lower to
-leave some for other work. `build.cuda_architectures`, `launch.mpi` and
-`activation.command` are answers the install asks for or proposes: Install,
-above, says what each one is for.
+leave some for other work. `build.cuda_architectures` and `activation.command`
+are answers the install asks for or proposes: Install, above, says what each
+one is for.
 
 Two more `config` commands:
 
@@ -409,8 +409,6 @@ Options:
                                   built for
   --jobs JOBS                     build.jobs: how many compile jobs an install
                                   runs at once
-  --mpi MPI...                    launch.mpi: how a program starts on several
-                                  processes; must hold {ranks}
   --preamble PREAMBLE...          activation.preamble: the shell lines a job
                                   runs here first, if any, such as a `module
                                   load`
@@ -595,14 +593,16 @@ in the way: `env list` says so, naming the folder, and femkit never makes an
 environment over it nor removes it; remove it or move it aside yourself, and
 install again.
 
-Whatever femkit starts — femkit itself, from the `femkit` command; an
-install's build, a check, your `definitions.py`, the web page's server, a
-job — starts clean: it keeps your home, your locale and your conda settings,
-and none of what your own shell has set for other work — another active
-environment, your own Python's settings, compilers and library paths, shell
-functions of your own — so nothing of your shell reaches femkit or a solver
-but what the environment itself sets. Then conda enters the environment, by
-its name, as it enters any of yours.
+Whatever femkit starts in an environment — an install's build, a check, your
+`definitions.py`, the web page's server, a job — starts clean: it keeps your
+home, your locale and your conda settings, and none of what your own shell
+has set for other work — another active environment, your own Python's
+settings, compilers and library paths, shell functions of your own — so
+nothing of your shell reaches a solver but what the environment itself sets.
+Then conda enters the environment, by its name, as it enters any of yours.
+femkit itself, from the `femkit` command, keeps your shell, so it sees your
+machine as you do — its modules, its scheduler, its GPUs — but never your
+own Python's settings or packages.
 
 ## This machine's record — `job`
 

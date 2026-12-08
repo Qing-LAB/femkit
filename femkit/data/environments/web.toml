@@ -1,9 +1,9 @@
 # The web surface (web.md): femkit's server and the tool its page is built with — a tool
-# environment (definitions.md § 4.7), installed when a machine serves the page or a person
+# environment (envs.md § 3.6), installed when a machine serves the page or a person
 # changes it: `env install web`. The control environment holds neither (ADR 0009). It is the
 # environment the web tier runs in (testing.md § 1), so it holds that tier's test tooling, opt-in:
 # Playwright, pytest-playwright and a headless chromium inside its prefix, taken only with
-# `env install web --with-dev-tools` (definitions.md § 4.1; ADR 0030).
+# `env install web --with-dev-tools` (envs.md § 3.7).
 description = "the web page: femkit's server, and Node.js to build the page"
 version = "v22.23.5"
 version_command = ["node", "--version"]

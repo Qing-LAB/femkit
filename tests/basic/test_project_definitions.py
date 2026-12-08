@@ -253,7 +253,7 @@ COMPUTED = ('[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n
 def test_a_computed_definition_checked_where_model_prep_is_not_installed_names_its_install(laplace):
     """Fails if `project check` of a project with a computed definition, where `model_prep` is not
     installed, does not say so in a finding naming its install, as the environment's table gives
-    an absent one's next steps — or tries to run it (models.md § 3; envs.md § 3.3: "one `envs`
+    an absent one's next steps — or tries to run it (models.md § 3; envs.md § 2.2: "one `envs`
     check refuses any other state with that state's own next steps")."""
     define(laplace, *COMPUTED)
     (found,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "not-allowed"]

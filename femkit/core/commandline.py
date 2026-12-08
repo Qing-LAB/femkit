@@ -26,7 +26,7 @@ from femkit.core.schema import Model, alternatives, closed, field_extras, items_
 #: A request field's annotation that makes it a positional argument (api.md § 4.1).
 ARGUMENT = {"cli": "argument"}
 #: A request field's annotation that makes it a positional argument whose words are taken as typed,
-#: one that begins with `-` among them — `config set`'s value, `mpirun -np {ranks}` (api.md § 4.1).
+#: one that begins with `-` among them — `config set`'s value (api.md § 4.1).
 WORDS = {"cli": "words"}
 #: A request field's annotation that leaves it out of every help and form: one femkit itself fills
 #: (api.md § 4.1; core.md § 2).
@@ -280,7 +280,7 @@ def words(operation: str, request: type[BaseModel], values: Mapping[str, Any],
 
 def typed(args: list[str]) -> str:
     """A femkit command as a person types it: `femkit ARGS`, each word quoted only when it
-    needs it — the command the declaration names, the one the install script links (envs.md § 7)."""
+    needs it — the command the declaration names, the one the install script links (envs.md § 8)."""
     return " ".join([dirs.COMMAND, *(word(a) for a in args)])
 
 

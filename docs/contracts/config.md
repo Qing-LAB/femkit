@@ -15,7 +15,7 @@ theme the person chooses among it
 | Nothing a person sets, and nothing a machine reports, is in the repository. It lives under femkit's home, in the person's own account | 1, 2 |
 | **One root**, femkit's home: `FEMKIT_HOME`, else `~/.local/share/femkit`. Every folder femkit writes on its own account derives from it. Outside it lie only the projects root and the `femkit` link. A file is read from its one place only. Files are never merged, with one exception: the person's theme, the one declared overlay over femkit's (§ 3.3). `config path` says what chose the home | 2 |
 | A test and a check by hand each give femkit a home of its own by `FEMKIT_HOME`. The manual's tool gives each session a home folder of its own, with `FEMKIT_HOME` unset. Nothing else differs | 2 |
-| `config.toml` holds **how femkit itself behaves on this machine**. These are the person's choices: the projects root, the CUDA targets, the build jobs, the MPI launcher, the activation preamble and command, and the largest upload. It never holds what a project, a study or a job needs, which lives with it. It never holds where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 1) | 3.1 |
+| `config.toml` holds **how femkit itself behaves on this machine**. These are the person's choices: the projects root, the CUDA targets, the build jobs, the activation preamble and command, and the largest upload. It never holds what a project, a study or a job needs, which lives with it. It never holds where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 3.1) | 3.1 |
 | Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the reference page read them there | 3.1, 3.2 |
 | How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**. `config init` asks for both on a terminal and proposes nothing. No record is written and no job is prepared until both are stated | 3.1, 3.2 |
 | A **default is never written**. `build.jobs` unset means the CPUs this process may use, never a number fixed into the file | 3.2 |
@@ -67,11 +67,11 @@ or fetches again. So the logs live apart from it, in `<state>`.
   [`projects.md`](projects.md) § 1). It holds the person's research data,
   femkit's demos among them, wherever the person keeps it.
 - The **`femkit` link**, which puts the command on the account's shell path.
-  Only the install script writes it. [`envs.md`](envs.md) § 7 states where it
+  Only the install script writes it. [`envs.md`](envs.md) § 8 states where it
   lies, its default and its record.
 
 Where an environment lies is the package manager's choice
-([`envs.md`](envs.md) § 1). No folder of femkit's holds an environment.
+([`envs.md`](envs.md) § 3.1). No folder of femkit's holds an environment.
 
 - **One file, two readers.** The home's rule is data, in
   `femkit/data/home.toml`. It holds:
@@ -94,7 +94,7 @@ Where an environment lies is the package manager's choice
     ([`core.md`](core.md) § 3).
   - `scripts/install-env.sh` reads it, because it needs the home before
     Python runs, for the control environment's lock in `<locks>`
-    ([`envs.md`](envs.md) § 7).
+    ([`envs.md`](envs.md) § 8).
   - `tools/manual.py` reads the data file, importing nothing of femkit's, to
     unset the home's variable in a session.
 
@@ -110,7 +110,7 @@ Where an environment lies is the package manager's choice
 - **`FEMKIT_HOME` crosses every clean start.** So every program femkit starts
   writes into the home it was started with: the web server's supervisor and
   child, a check, a run script, and what the run script starts
-  (`process.toml`, [`envs.md`](envs.md) § 4.4).
+  (`process.toml`, [`envs.md`](envs.md) § 5).
 - **One logic for every run.** A test and a check by hand each give femkit a
   home of its own by setting `FEMKIT_HOME`. The manual's tool gives each
   session a home folder of its own, `HOME`, with `FEMKIT_HOME` unset, so
@@ -127,10 +127,10 @@ Where an environment lies is the package manager's choice
   - the projects root, as `config.toml` states it.
 
   So which file is in effect is never a guess. The `femkit` link belongs to
-  the environments, and `doctor` reports it ([`envs.md`](envs.md) § 6.1).
+  the environments, and `doctor` reports it ([`envs.md`](envs.md) § 7.2).
 
 `FEMKIT_ENV_MANAGER`, the package manager femkit uses, is not a setting.
-[`envs.md`](envs.md) § 7.1 states where it comes from.
+[`envs.md`](envs.md) § 8.1 states where it comes from.
 
 ## 3. User configuration — `config.toml`
 
@@ -160,7 +160,7 @@ that field ([`core.md`](core.md) § 2):
 - its option's spelling, where the option is not spelled as the key's name
   (`cli`: `activation.command` is `--activation`);
 - its place in the manual (`manual`), where the manual explains the key
-  beyond its help. `activation.command`, `launch.mpi` and
+  beyond its help. `activation.command` and
   `build.cuda_architectures` point to chapter 1's install section, which
   explains them. The manual's settings section links there and holds no
   second copy of that text.
@@ -176,11 +176,10 @@ key, not its help.
 | key | what reads it |
 |---|---|
 | `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1). It is the person's decision ([ADR 0011](../decisions/0011-project-structure.md)) |
-| `build.cuda_architectures` | a build compiled for CUDA ([`definitions.md`](definitions.md) § 4.5). Both CUDA environments have one. The default environments never read it |
+| `build.cuda_architectures` | a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both CUDA environments have one. The default environments never read it |
 | `build.jobs` | every build's compile |
-| `launch.mpi` | a multi-rank check or job, which runs the environment's own `mpirun` ([`jobs.md`](jobs.md) § 7). An MPI environment's toolchain check reads it too; that check runs two ranks ([`envs.md`](envs.md) § 4.1). The value must pass `{ranks}` and may not be empty: a launcher without it would run every job on the wrong number of processes. The same rule holds for a scheduler kind's `mpi_launch` |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record ([`jobs.md`](jobs.md) § 9.1). A run script runs it from the record before it enters an environment ([`jobs.md`](jobs.md) § 4) |
-| `activation.command` | The same readers, and a run script enters an environment by it. For `conda activate` and `mamba activate`, the manager's shell function exists only once its hook is evaluated. So femkit evaluates the hook first, as the manager prints it: `<manager> shell.bash hook`, the kind's `activate.hook`, from the manager the record names ([`definitions.md`](definitions.md) § 6). For `source activate`, the activate script is found on `PATH`. After the clean start, only the preamble puts it there ([`envs.md`](envs.md) § 4.4). `env bootstrap` refuses a form that the named manager's kind does not have, before anything runs, naming the kind's forms ([`envs.md`](envs.md) § 6.2) |
+| `activation.command` | The same readers. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
 | `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). A megabyte is 1 000 000 bytes, `settings.MB`. One function, `settings.upload_limit`, reads it, in bytes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
 
 The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
@@ -193,10 +192,10 @@ its field states. Unknown keys are refused at load.
 `activation.preamble` and `activation.command` have no default, because
 nothing on the machine can reveal them. A login shell may have the manager
 on `PATH` through a module that a batch job does not load. A manager that
-answers here does not show that a batch job's shell can use it. On a
-cluster whose module puts `activate` on `PATH`, `source activate` is the
-form that works. Unset and `[]` are different answers for the preamble:
+answers here does not show that a batch job's shell can use it. Unset and
+`[]` are different answers for the preamble:
 unset means nobody has said, and `[]` means someone said nothing is needed.
+Which form works on a machine is [`envs.md`](envs.md) § 5.4.
 
 ### 3.2 How it is made
 
@@ -217,9 +216,7 @@ unset means nobody has said, and `[]` means someone said nothing is needed.
     spelling. A key whose field declares the flag that states it empty may
     be given by that flag (`InitRequest`, `config/requests.py`).
   - Proposed from what is found here, as the key's field says (§ 3.1). The
-    GPU architectures the driver reports are measured. For `launch.mpi`,
-    the proposal is the launcher the detected scheduler kind declares
-    ([`jobs.md`](jobs.md) § 7): the kind's launcher, not the machine's.
+    GPU architectures the driver reports are measured.
 
   The person consents to the plan, and `--yes` is that consent. Or the
   person runs it again with an option to change a value.
@@ -231,7 +228,7 @@ unset means nobody has said, and `[]` means someone said nothing is needed.
   nothing applies. A proposal is written only when the person consents to
   the plan that shows it. Where an environment lies is not a setting. The
   package manager keeps femkit's environments where it keeps every other
-  ([`envs.md`](envs.md) § 1). So a cluster's small home quota is met by the
+  ([`envs.md`](envs.md) § 3.1). So a cluster's small home quota is met by the
   manager's own configuration (`envs_dirs`, `pkgs_dirs`), never by femkit's.
 - `paths.projects` has no default: it is the person's decision
   ([ADR 0011](../decisions/0011-project-structure.md)). While it is unset,
@@ -261,8 +258,7 @@ unset means nobody has said, and `[]` means someone said nothing is needed.
     in words (`settings.asking`).
   - For a key `config init` proposes but cannot propose here, it is
     `config set`, one step for each form of it (`settings.setting`).
-    Examples are `launch.mpi` on a workstation, and
-    `build.cuda_architectures`.
+    An example is `build.cuda_architectures`.
 
   `config init`'s own report names each form of its options
   (`settings.options`). Each form is read from the field's declaration. The
@@ -294,7 +290,7 @@ unset means nobody has said, and `[]` means someone said nothing is needed.
   gives. Each is reported `created`, `kept` or `rewritten`. So a
   `config init` with nothing to change has an empty plan
   ([`api.md`](api.md) § 3). `env bootstrap` runs `config init` first
-  ([`envs.md`](envs.md) § 6.2). So every bootstrap after femkit is updated
+  ([`envs.md`](envs.md) § 7.3). So every bootstrap after femkit is updated
   brings the three files to the checkout's declarations. `config init` never
   writes `theme.toml`, and changes `config.toml` only as this section says.
   `config.toml.default`, copied over `config.toml`, restores every setting
@@ -311,8 +307,7 @@ unset means nobody has said, and `[]` means someone said nothing is needed.
     `config set paths.projects /data/projects`.
   - A list takes one word for each item:
     `config set build.cuda_architectures 80 90`.
-  - A word may begin with `-`: `config set launch.mpi mpirun -np {ranks}`
-    ([`api.md`](api.md) § 4.1).
+  - A word may begin with `-` ([`api.md`](api.md) § 4.1).
 
   Giving no words never empties a list. A key whose field declares the flag
   that states it empty takes that flag, as `config init` does:

@@ -1,4 +1,4 @@
-"""The generic check runner and `env validate` (definitions.md § 5; envs.md § 4.1, § 5).
+"""The generic check runner and `env validate` (envs.md §§ 4.1, 6.2, 6.5).
 
 The checks here are real programs run through the stand-in manager, which runs
 what it is given (`running_manager`); a GPU check program stands in for a CUDA one. The engines' own
@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tomllib
 
 import pytest
 from pydantic import ValidationError
@@ -17,14 +18,14 @@ from pydantic import ValidationError
 from pathlib import Path
 
 from tests.kit import apply, ctx, installed, planned, refused
-from femkit.core.errors import Refused, Unstated, UsageError
+from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.definitions.models import Agreement, Check, Expectation
 from femkit.engines import Output, junit
 from femkit.core.schema import render
 from femkit.definitions.catalogue import CUDA_SUFFIX, load_environments, load_managers
 from femkit.envs import checks, layout, state as state_module
-from femkit.core.persist import read_record
+from femkit.core.persist import read_record, write_toml
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.state import facts, observe
 
@@ -32,7 +33,7 @@ DEFINITION = "ngsolve"  # thread_variables NGS_NUM_THREADS, fixed_variables OMP_
 NAME = DEFINITION + CUDA_SUFFIX  # its CUDA environment: it runs CPU and device checks alike
 
 # A check program for femkit: reports what it was started with, the value it is given, and the
-# engine it ran — the version the environment pins (definitions.md § 5.3).
+# engine it ran — the version the environment pins (envs.md § 6.4).
 PROGRAM = ("import os, sys; from femkit.engines import summary; summary.write(sys.argv[1], dict("
            "threads=int(os.environ['NGS_NUM_THREADS']), omp=int(os.environ['OMP_NUM_THREADS']), "
            "ranks=int(os.environ.get('RANKS', '1')), nousersite=int(os.environ.get('PYTHONNOUSERSITE', '0')), "
@@ -52,19 +53,17 @@ def program(id_: str, value: float = 1.0, **fields) -> Check:
                                               str(value)], read="summary", **fields)
 
 
-def set_key(key: str, value: list[str]) -> None:
-    c = ctx()
-    apply("config.set", key=key, value=value)
-
-
 @pytest.fixture
-def declared(give_checks, running_manager):
+def declared(definitions, give_checks, running_manager):
     """Give the definition these checks, in the test's own copy, and its environment installed
-    and unchecked."""
-    def declare(*declared_checks: Check, agreements: dict | None = None, launcher: bool = True, name: str = NAME):
+    and unchecked; its toolchain's launch line, in that copy, one that starts nothing else."""
+    recipe = definitions / "environments" / f"{DEFINITION}.toml"
+    data = tomllib.loads(recipe.read_text())
+    chain = data["toolchain"]
+    write_toml(recipe, {**data, "toolchain": {**chain, "mpi": {**chain["mpi"], "launch": ["env", "RANKS={ranks}"]}}})
+
+    def declare(*declared_checks: Check, agreements: dict | None = None, name: str = NAME):
         give_checks(DEFINITION, list(declared_checks), agreements)
-        if launcher:
-            set_key("launch.mpi", ["env", "RANKS={ranks}"])  # a launcher that starts nothing else
         return installed(name)
     return declare
 
@@ -81,7 +80,7 @@ def recorded() -> dict[str, CheckOutcome]:
 def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variables(declared, running_manager):
     """Fails if a check does not run through the manager in its environment, by its name, or misses its thread
     variables, the fixed ones, the launcher for several ranks, or runs with the user's own
-    site-packages on (definitions.md § 5.1)."""
+    site-packages on (envs.md § 6.2)."""
     f = declared(program("serial"), program("threaded", threads=2), program("mpi", ranks=2))
     outcome = validate()
     assert outcome.ok() and outcome.state == "ready"
@@ -106,7 +105,7 @@ def stating(id_: str, stated: str, quantities: str = "dict(value=1.0)", **fields
 def test_the_runner_holds_the_ranks_and_threads_a_check_reports_to_its_own(declared):
     """Fails if a check whose reader reports other ranks or threads than the check's own passes,
     or one on several ranks passes with none reported — its outcome would not prove that what
-    was asked ran — or if `expect` may state them beside the check's own (definitions.md § 5.2;
+    was asked ran — or if `expect` may state them beside the check's own (envs.md § 6.3;
     framework.md § 4)."""
     declared(program("as-asked", ranks=2, threads=2),
              stating("other-threads", versions(), "dict(threads=1)", threads=2),
@@ -122,7 +121,7 @@ def test_the_runner_holds_the_ranks_and_threads_a_check_reports_to_its_own(decla
 def test_every_check_runs_and_a_failed_one_makes_the_environment_failing(declared):
     """Fails if a failed check stops the rest — leaving the environment unchecked instead of
     failing — a missing quantity counts as met, or a check that ran another version of the
-    engine than the pinned one, or states none, passes (envs.md § 5; definitions.md § 5.2, § 5.3)."""
+    engine than the pinned one, or states none, passes (envs.md §§ 6.3, 6.4, 6.5)."""
     declared(program("too-big", value=2.0, expect={"value": Expectation(max=1.0)}),
              program("missing", expect={"absent": Expectation(min=0)}),
              stating("other-version", versions(ngsolve="0.0")),
@@ -137,7 +136,7 @@ def test_every_check_runs_and_a_failed_one_makes_the_environment_failing(declare
 def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(give_checks, running_manager):
     """Fails if a tool environment's check — which runs no engine — passes stating no version of
     its tool, or another than the one the environment pins: the version is keyed by the
-    environment's own name (definitions.md § 4.7, § 5.3)."""
+    environment's own name (envs.md §§ 3.6, 6.4)."""
     pinned = load_environments(ctx().definitions)["web"].version
     give_checks("web", [stating("right", versions(web=pinned)), stating("wrong", versions(web="v0")),
                         stating("none", versions(node=pinned))])
@@ -161,7 +160,7 @@ def gpu_program(id_: str, **fields) -> Check:
 def test_validate_runs_the_gpu_checks_only_when_asked_and_reports_what_the_machine_did(declared, monkeypatch):
     """Fails if a plain validate runs a GPU check the user did not ask for, if a GPU check that
     was asked for is skipped rather than run, or if its failure where no GPU is allocated is
-    not its own failure in the result — or makes a CPU environment unusable (envs.md § 5)."""
+    not its own failure in the result — or makes a CPU environment unusable (envs.md § 6.5)."""
     declared(program("cpu"), gpu_program("gpu"))
     monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
     outcome = validate()
@@ -177,7 +176,7 @@ def test_validate_runs_the_gpu_checks_only_when_asked_and_reports_what_the_machi
 def test_each_validate_keeps_the_outcomes_of_the_checks_it_did_not_run(declared, monkeypatch):
     """Fails if `validate --gpu` drops the CPU outcomes it did not rerun — the environment then
     unchecked — or judges an agreement against a stale reference; or if a plain validate drops
-    the GPU outcomes (envs.md § 5)."""
+    the GPU outcomes (envs.md § 6.5)."""
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     declared(program("cpu-only"), program("reference", agree="pair"), gpu_program("gpu", agree="pair"),
              agreements={"pair": Agreement(quantity="value", rtol=1e-9)})
@@ -194,8 +193,8 @@ def test_each_validate_keeps_the_outcomes_of_the_checks_it_did_not_run(declared,
 def test_a_reference_that_fails_later_fails_the_gpu_result_kept_with_it(declared, monkeypatch, tmp_path):
     """Fails if a GPU outcome kept from an earlier `validate --gpu` stays passed after its CPU
     reference fails, or if `validate --gpu` that leaves the environment failing — through a
-    reference it ran again — says only that the GPU path failed (definitions.md § 5.2; envs.md § 5)."""
-    broken = tmp_path / "reference-broken"  # a flag file: a check sees no variable of the invocation (envs.md § 4.4)
+    reference it ran again — says only that the GPU path failed (envs.md §§ 6.3, 6.5)."""
+    broken = tmp_path / "reference-broken"  # a flag file: a check sees no variable of the invocation (envs.md § 5)
     reference = Check(id="reference", kind="command", read="summary", agree="pair", run=[
         "python", "-c", "import os, sys; from femkit.engines import summary\n"
         f"if os.path.exists({str(broken)!r}): sys.exit('broken')\n"
@@ -222,7 +221,7 @@ def test_a_reference_that_fails_later_fails_the_gpu_result_kept_with_it(declared
 ], ids=["cpu-group", "device-group", "lost-reference", "list-lengths", "agree", "every-pair"])
 def test_a_disagreement_fails_the_members_the_contract_charges(members, results, failed):
     """Fails if an agreement group misjudges values, or charges a disagreement to the wrong
-    members (definitions.md § 5.2). A result of None is a check that failed on its own."""
+    members (envs.md § 6.3). A result of None is a check that failed on its own."""
     env = state_module.definition(ctx(), NAME).model_copy(update={
         "checks": [Check(id=i, kind="command", run=["x"], read="summary", agree="g1", device=d) for i, d in members.items()],
         "agreements": {"g1": Agreement(quantity="q", rtol=1e-9)}})
@@ -234,7 +233,7 @@ def test_a_disagreement_fails_the_members_the_contract_charges(members, results,
 
 def test_validate_gpu_is_refused_without_current_cpu_results(declared):
     """Fails if `validate --gpu` runs on an unchecked environment, recording GPU results that
-    cannot qualify it and reporting no GPU qualification at all (envs.md § 5)."""
+    cannot qualify it and reporting no GPU qualification at all (envs.md § 6.5)."""
     declared(program("cpu"), gpu_program("gpu"))
     with refused(Refused, "not-allowed", NAME):
         validate(gpu=True)
@@ -244,7 +243,7 @@ def test_validate_gpu_is_refused_where_no_gpu_check_is_declared(declared):
     """Fails if `validate --gpu` on an environment that declares no GPU check runs and reports
     success, as if its GPU path were qualified, or on a CPU environment does not name its CUDA
     environment — before its first validate too, not after sending the person through a CPU
-    one (envs.md § 5; definitions.md § 4.5)."""
+    one (envs.md §§ 3.5, 6.5)."""
     declared(program("cpu"), name=DEFINITION)
     for when in ("before its first validate", "once validated"):
         with refused(UsageError, "no-gpu-check", DEFINITION) as caught:
@@ -258,7 +257,7 @@ def test_an_unchecked_environment_installs_by_validating(declared, value, ready)
     """Fails if `install` on an installed, unchecked environment does anything but validate,
     does not run it, runs a GPU check nobody asked for, or succeeds when it leaves the
     environment failing — without one finding for the check that failed, its log the file the
-    person opens (envs.md § 3.3, § 4.1, § 5; core.md § 10)."""
+    person opens (envs.md §§ 2.2, 4.1, 6.5; core.md § 10)."""
     declared(program("cpu", value=value, expect={"value": Expectation(max=1.0)}), gpu_program("gpu"))
     op, plan, c = planned("env.install", names=[NAME])
     assert [s.id for s in plan.steps] == [f"{NAME}/validate"]
@@ -304,16 +303,6 @@ def test_install_numbers_its_validate_as_its_last_step_with_the_checks_run_under
     assert result.environments[0].state == "failing" and not result.ok()  # done, not ready
 
 
-def test_a_check_on_several_ranks_is_refused_before_anything_runs_without_a_launcher(declared):
-    """Fails if validate or install starts with launch.mpi unset and an MPI check to run,
-    finding out only when that check fails (envs.md § 5)."""
-    declared(program("mpi", ranks=2), launcher=False)
-    with refused(Unstated, "setting-unset", "launch.mpi"):
-        planned("env.validate", name=NAME)
-    with refused(Unstated, "setting-unset", "launch.mpi"):
-        planned("env.install", names=[NAME])
-
-
 def report(folder: Path, nodes: list[str]) -> Output:
     """What the runner hands the JUnit reader of a check naming ``nodes``: the report in ``folder``."""
     return Output(written=lambda pattern: {p.name: p.read_bytes() for p in folder.glob(pattern)}, ranks=1, threads=1,
@@ -333,7 +322,7 @@ def _junit(tmp_path, body: str, nodes: list[str]) -> dict:
 
 
 def test_the_junit_reader_passes_only_exactly_the_named_tests_all_passing(tmp_path):
-    """Fails if a skipped, missing or extra upstream test counts as passed (definitions.md § 5.3)."""
+    """Fails if a skipped, missing or extra upstream test counts as passed (envs.md § 6.4)."""
     body = "import pytest\ndef test_a(): pass\ndef test_b(): pass\n@pytest.mark.skip\ndef test_s(): pass\n"
     named = ["tests/test_x.py::test_a", "tests/test_x.py::test_b"]
     assert _junit(tmp_path / "1", body, named) == {"tests": 2, "passed": 2}
@@ -345,7 +334,7 @@ def test_the_junit_reader_passes_only_exactly_the_named_tests_all_passing(tmp_pa
 
 def test_a_passing_test_inside_a_class_counts_as_passed(tmp_path):
     """Fails if an upstream test written inside a class is judged failed though it passed: pytest's
-    report names it `module.Class::test`, as the reader must (definitions.md § 5.3)."""
+    report names it `module.Class::test`, as the reader must (envs.md § 6.4)."""
     body = "class TestC:\n    def test_m(self): pass\n"
     assert _junit(tmp_path, body, ["tests/test_x.py::TestC::test_m"]) == {"tests": 1, "passed": 1}
 
@@ -354,7 +343,7 @@ def test_a_passing_test_inside_a_class_counts_as_passed(tmp_path):
 def test_validate_runs_the_commands_its_plan_shows(declared, running_manager):
     """Fails if `env validate` runs a check's command other than its plan's — built again when
     it runs — beyond the check's own folder, known only then; or if the plan shows the command
-    without the launcher a check on several ranks runs under (api.md § 3, definitions.md § 5.1)."""
+    without the launcher a check on several ranks runs under (api.md § 3, envs.md § 6.2)."""
     import re
     declared(program("serial"), program("spread", ranks=2))
     op, shown, c = planned("env.validate", name=NAME)

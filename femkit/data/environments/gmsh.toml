@@ -1,6 +1,6 @@
 # Gmsh with its Python module: the environment the person's geometry scripts and Gmsh's meshing
 # run in (geometry.md § 4; ADR 0016). Conda-forge packages alone, nothing built, no engine
-# (definitions.md § 4.7). A project adds packages to it in its project file's `[gmsh]` table
+# (envs.md § 3.6). A project adds packages to it in its project file's `[gmsh]` table
 # (models.md § 2). What a geometry script may import is what this file lists under `modules`, with
 # the modules its own project's `[gmsh]` packages declare (geometry.md § 2). Every project's
 # geometries run here, so it is installed by default.
@@ -16,7 +16,7 @@ conda = ["python", "gmsh=4.15.2", "python-gmsh=4.15.2", "numpy"]
 executables = ["python", "gmsh"]
 modules = ["gmsh", "numpy"]
 
-# ---- its check (envs.md § 5): the Laplace square built from its template's script, checked by the
+# ---- its check (envs.md § 6.5): the Laplace square built from its template's script, checked by the
 # geometry's check, meshed by Gmsh's meshing and judged by the mesh's check
 # (femkit/engines/stages/environment_check.py). Four regions: the four groups the template's
 # contract promises — `domain`, `left`, `right`, `sides`.

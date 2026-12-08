@@ -7,8 +7,8 @@
 **Authority:** the reasons only; the pins, options and checks live in
 [`femkit/data/environments/elmer.toml`](../../femkit/data/environments/elmer.toml),
 the install and validation rules in
-[`definitions.md`](../contracts/definitions.md) § 4 and
-[`envs.md`](../contracts/envs.md) § 4–5
+[`envs.md`](../contracts/envs.md) § 3.2 and
+[`envs.md`](../contracts/envs.md) §§ 4, 6
 
 ## Decision
 
@@ -17,7 +17,7 @@ enabled explicitly alongside MUMPS, rather than patching the upstream source or
 switching to an older release to get past the observed preprocessing failure.
 Bundled Zoltan is compiled with one C diagnostic demoted from an error to a
 warning. The CUDA environment, `elmer-cuda`
-([ADR 0005](0005-cuda-environments.md)), adds AmgX 2.5.0 on CUDA 12.8
+([`envs.md`](../contracts/envs.md) § 3.5), adds AmgX 2.5.0 on CUDA 12.8
 Update 1. The source commits and archive digests live in `elmer.toml` only.
 
 ## Deployment evidence and limits
@@ -65,7 +65,7 @@ So the Elmer build declares `WITH_UMFPACK = true` and
 `EXTERNAL_UMFPACK = false`: the UMFPACK bundled with Elmer, with no external
 UMFPACK package. These are typed CMake cache entries like any other option,
 and each must be one the project reads
-([`definitions.md`](../contracts/definitions.md) § 4.2).
+([`envs.md`](../contracts/envs.md) § 3.4).
 
 ## Zoltan: one C diagnostic demoted
 
@@ -95,7 +95,7 @@ replace it.
 
 No source patch, no source-text check and no Elmer-specific install path: each
 choice here is data in `elmer.toml`, and changing it changes the install
-fingerprint ([`envs.md`](../contracts/envs.md) § 2).
+fingerprint ([`envs.md`](../contracts/envs.md) § 6.1).
 
 ## Toolchain selection
 
@@ -114,8 +114,8 @@ fingerprint ([`envs.md`](../contracts/envs.md) § 2).
   permits GCC major versions 6 through 14 on x86_64, including newer minor
   versions within those majors. It does not permit GCC 15.
 
-`[toolchain]` pins the C, C++ and Fortran compilers to gcc 14 — each
-environment declares and proves its own ([ADR 0006](0006-toolchain-first.md)).
+Its own toolchain pins the C, C++ and Fortran compilers to gcc 14.4 and
+brings OpenMPI, proven inside its prefix ([`envs.md`](../contracts/envs.md) § 3.3).
 gcc 14 is a compatible choice, not an exact Elmer requirement, and the NVCC
 policy does not itself qualify GNU Fortran or the complete Elmer/AmgX build.
 NGSolve's toolkit (CUDA 12.9, [ADR 0003](0003-ngsolve-stability-first-baseline.md))
@@ -127,8 +127,7 @@ test, or bypass NVCC's compatibility checks.
 ## CUDA 12.8 and NVTX: the `elmer-cuda` environment
 
 The CUDA build is a separate environment, `elmer-cuda`, installed only on
-request ([ADR 0005](0005-cuda-environments.md);
-[`definitions.md`](../contracts/definitions.md) § 4.5). It adds the AmgX
+request ([`envs.md`](../contracts/envs.md) § 3.5). It adds the AmgX
 source and build, compiled for the architectures `build.cuda_architectures`
 names ([`config.md`](../contracts/config.md) § 3.1), and Elmer's `WITH_AMGX`.
 
@@ -167,7 +166,7 @@ AmgX compile stopped at `curand.h: No such file or directory`. `cuda-tools` is
 left out because, measured with mamba 2.9.0 on 2026-11-22 on a cluster and on a
 workstation alike, it brings `cuda-visual-tools`, whose
 `nsight-compute 2025.1.1.2` pins `krb5 < 1.22`, while the toolchain's CMake 4.5
-([ADR 0006](0006-toolchain-first.md)) needs `libcurl >= 8.23` and with it
+([`envs.md`](../contracts/envs.md) § 3.3) needs `libcurl >= 8.23` and with it
 `krb5 >= 1.22.2`, so the environment does not solve. A build never runs the
 profilers.
 
@@ -216,7 +215,7 @@ elmer: the selected Elmer release
 ├── Python scientific/validation support
 │   ├── Python + numpy / meshio
 │   └── mpi4py → same prefix MPI provider
-└── Toolchain ([toolchain], proven before any source is fetched)
+└── Toolchain (its own, proven before any source is fetched)
     ├── gcc 14 C/C++/Fortran compilers and runtimes; sysroot 2.28
     ├── CMake / CTest 4.5 + make
     └── pkg-config, git, bash and the shell utilities
@@ -257,7 +256,7 @@ interfaces, their dependencies and their toolchain requirements as a whole.
 Upstream requirements, our candidate choices and what has actually passed are
 recorded apart, in this ADR. A changed definition changes the install
 fingerprint, so the environment is rebuilt and its lock solved again
-([`envs.md`](../contracts/envs.md) § 2). Two rules hold on every change:
+([`envs.md`](../contracts/envs.md) § 6.1). Two rules hold on every change:
 
 - **Review the whole changed package set in the new lock**, not only the
   package you moved: a request for one change can move several packages, and a
@@ -265,13 +264,13 @@ fingerprint, so the environment is rebuilt and its lock solved again
 - **Never `all` or `native` as CUDA architectures**: their meaning is decided
   at build time, by the toolkit and the build host's GPU, not by the GPUs the
   environment is for. `build.cuda_architectures` names them explicitly, never
-  from a device query ([`definitions.md`](../contracts/definitions.md) § 4.2).
+  from a device query ([`envs.md`](../contracts/envs.md) § 3.4).
 
 ## Check tolerances
 
 The checks are Elmer's own CTest cases, judged from each solver's `Norm` and
 stored `RefNorm`; the reference error is the largest relative difference
-between the two ([`definitions.md`](../contracts/definitions.md) § 5).
+between the two ([`envs.md`](../contracts/envs.md) § 6.2).
 
 - `VectorHelmholtzWaveguide` with one and with two threads: reference error at
   most 1e-3 each, and the two runs' norms agree within 1e-4.

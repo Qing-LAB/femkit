@@ -38,8 +38,7 @@ def laplace(tmp_path) -> Path:
     """A copy of the Laplace template given a computed definition its script reads, `half`, its study
     swept over the side it is computed from; this machine's configuration and a record of it of
     the test's own."""
-    kit.apply("config.init", no_preamble=True, command="conda activate",
-              mpi=["mpirun", "-np", "{ranks}"], cuda_architectures=["80"])
+    kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     config = settings.load(kit.ctx(), fresh=True).config
     r = kit.a_record(identity=record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
                      manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": "/x",

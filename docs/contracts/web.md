@@ -30,7 +30,7 @@ styles and help
 The web surface has two parts. One is a flask application built from the
 same registry as the command line ([`api.md`](api.md) § 6). The other is a
 page that runs in the browser. Both live in the `web` environment
-([`envs.md`](envs.md) § 1). The server runs on that environment's Python,
+([`envs.md`](envs.md) § 3.1). The server runs on that environment's Python,
 and the page is built with its Node.js. The control environment holds
 neither.
 
@@ -578,7 +578,7 @@ flowchart LR
   under `femkit.sources`, the files the bundle is built from, its lock file
   included.
 - **Built by `web build`**, an operation like any other, with the Node.js of
-  the `web` environment ([`definitions.md`](definitions.md) § 4.7;
+  the `web` environment ([`envs.md`](envs.md) § 3.6;
   `env install web`). It never uses the control environment, and never a
   Node.js of the person's own. It takes these steps:
   - It copies the declared sources into `<cache>/frontend/work/`.
@@ -586,7 +586,7 @@ flowchart LR
   - Then it runs `npm run build`.
 
   Each step runs inside the environment through the manager
-  ([`envs.md`](envs.md) § 4.4), with npm's cache and configuration under
+  ([`envs.md`](envs.md) § 5), with npm's cache and configuration under
   `<cache>/frontend/`. Nothing is read from or written to the person's
   `~/.npm` or `~/.npmrc`, and no `node_modules` lands in the checkout.
   `web build --relock` first solves `package-lock.json` again from
@@ -622,12 +622,12 @@ The supervisor runs, as a child process, the `server` program that
 `programs.toml` declares. That program is femkit's module `femkit.web`,
 handed to it as `--module`. The child runs on the `web` environment's
 Python, as femkit starts its own programs (`dirs.femkit_argv`,
-`dirs.femkit_env`; [`envs.md`](envs.md) § 7), with the checkout as its
+`dirs.femkit_env`; [`envs.md`](envs.md) § 8), with the checkout as its
 working folder. The supervisor is started the same way, on the control
 environment's Python.
 
 Both go through the one door that every process femkit starts for an
-environment goes through ([`envs.md`](envs.md) § 4.4):
+environment goes through ([`envs.md`](envs.md) § 5):
 
 - `start` begins the supervisor from the clean start, with femkit's checkout
   as its one addition.
@@ -637,7 +637,7 @@ environment goes through ([`envs.md`](envs.md) § 4.4):
   the start passes.
 - `start` and `foreground` refuse while that environment's state does not
   allow its use, with that state's own next steps ([`envs.md`](envs.md)
-  § 3.3).
+  § 2.2).
 
 The supervisor itself runs in the control environment. The `server` domain
 never imports the web package, as no domain imports a surface. The
@@ -766,7 +766,7 @@ server of this home runs, these are refused, naming each server and its
 - `env install web`, `env clean web` and `env validate web` under this home,
   which need the first subject alone;
 - the install script's rebuild of the control environment, which needs the
-  second alone ([`envs.md`](envs.md) § 7.3).
+  second alone ([`envs.md`](envs.md) § 8.2).
 
 No server starts while anything of this home holds either subject alone.
 Each promise holds within one home. A server started under another home
@@ -1129,7 +1129,7 @@ something a person may do.
     folder there";
   - the example of each value still to fill, said as an example. It is
     written as words of a shell line, one for each of its words, so it runs
-    as typed (`NAME e.g. gold_2`, `VALUE e.g. mpirun -np {ranks}`).
+    as typed (`NAME e.g. gold_2`, `VALUE e.g. conda activate`).
 
   A value to fill is written as what it asks for, never as its example.
 

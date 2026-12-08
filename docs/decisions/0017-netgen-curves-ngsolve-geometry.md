@@ -16,7 +16,7 @@ above 1 in NGSolve. The `ngsolve` environment was rebuilt with OpenCASCADE
 that day (decision 5). The route is no hand-over and no mesher's data of
 its own: a route of NGSolve's plan, declared in its environment's
 definition ([`geometry.md`](../contracts/geometry.md) § 8;
-[`definitions.md`](../contracts/definitions.md) § 4.8), written with plan
+[`definitions.md`](../contracts/definitions.md) § 4), written with plan
 § 4, T, slice 2; each engine meshes its own way, so whether Elmer can take
 Netgen's mesh is no longer asked. Amended again by
 [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,

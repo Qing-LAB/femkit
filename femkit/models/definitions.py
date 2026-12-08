@@ -19,7 +19,7 @@ of the project's `definitions.py`.
   hand by name, the computed ones computed where the operation computes them (`defined`).
 - **Computed** (`Computing`): femkit's program in `model_prep`,
   `femkit/engines/person/definitions.py`, as `programs.toml` declares it — its environment and
-  its time limit — run through the one door into it (envs.md § 4.4), where its state allows its
+  its time limit — run through the one door into it (envs.md § 5), where its state allows its
   use (§ 3.3), handed the document the program defines and its JSON lines read through `persist`,
   once per distinct request: its values kept in femkit's cache by the SHA-256 of what they rest
   on — `definitions.py`, the `[definitions]` table and the sets of constants, and the study they
@@ -55,7 +55,7 @@ Its findings, each an `Issue` (core.md § 10):
 - the refusal of the one door into `model_prep`, its code and subject (error): a project with a
   computed definition, checked where `model_prep`'s state does not allow its use — `not-allowed`,
   with that state's own next steps, or the lock's `held` while another command holds it (envs.md
-  § 3.3).
+  § 2.2).
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ from femkit.models.typed import Typed, unit_said
 
 #: femkit's program that runs a project's `definitions.py`, by its name in `programs.toml`, which
 #: declares the environment it runs in — `model_prep` — and its time limit (models.md § 3; envs.md
-#: § 4.4).
+#: § 5).
 DEFINITIONS = "definitions"
 #: How `definitions.py` imports `project.definitions`, and the modules it may import beside it and
 #: those `model_prep` declares (models.md § 3).
@@ -412,7 +412,7 @@ def digest(d: Declared) -> str:
 
 def fingerprint(ctx: Context) -> str | None:
     """`model_prep`'s install fingerprint, as its manifest records the install — None where it has
-    none (envs.md §§ 2, 4.3): never read from its state, so one another command holds — a validate
+    none (envs.md §§ 6.1, 4.3): never read from its state, so one another command holds — a validate
     — is the install it is."""
     f = env_state.facts(ctx, environment(ctx))
     return f.manifest.install_fingerprint if f.manifest is not None else None
@@ -564,8 +564,8 @@ class Computing:
     def run(self, sets: list[dict[str, Plain]]) -> Ran:
         """The values at each of ``sets`` (models.md § 3): from femkit's cache where a run of the
         same request kept them, else from a run of the program in `model_prep`, through the one
-        door into it, within its declared time limit (envs.md § 4.4). Refused where `model_prep`'s
-        state does not allow its use, with that state's own next steps (envs.md § 3.3)."""
+        door into it, within its declared time limit (envs.md § 5). Refused where `model_prep`'s
+        state does not allow its use, with that state's own next steps (envs.md § 2.2)."""
         env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
         document = self.document(sets)
         key = persist.canonical_sha256(document)

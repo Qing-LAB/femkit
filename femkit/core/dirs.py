@@ -107,13 +107,13 @@ def runtime_dir() -> Path:
     return folders()["run"] / host()
 
 
-CONTROL = "control"  # the control environment's name (envs.md § 1)
-COMMAND = "femkit"   # the command a person types, as the install script writes it and links it (envs.md § 7):
+CONTROL = "control"  # the control environment's name (envs.md § 3.1)
+COMMAND = "femkit"   # the command a person types, as the install script writes it and links it (envs.md § 8):
                      # every printed command starts with it (api.md § 4.4)
 
 
 def checkout() -> Path:
-    """The checkout femkit runs from; it is never installed (envs.md § 7)."""
+    """The checkout femkit runs from; it is never installed (envs.md § 8)."""
     return Path(__file__).resolve().parents[2]
 
 
@@ -124,24 +124,24 @@ def definitions() -> Path:
     return checkout() / "femkit" / "data"
 
 
-INSTALL_SCRIPT = Path("scripts") / "install-env.sh"   # in the checkout: the install script (envs.md § 7)
+INSTALL_SCRIPT = Path("scripts") / "install-env.sh"   # in the checkout: the install script (envs.md § 8)
 
 
 def install_script() -> Path:
     """The install script, by its absolute path in the checkout femkit runs from: what every step
-    that names it prints, so the line pastes from any folder (envs.md § 7)."""
+    that names it prints, so the line pastes from any folder (envs.md § 8)."""
     return checkout() / INSTALL_SCRIPT
 
 
 def femkit_argv(python: str | Path, module: str, *arguments: str) -> list[str]:
     """How femkit starts one of its own Python programs, on any environment's Python — the web
-    server's supervisor and its child, a check program inside a prefix (envs.md § 7): the module
+    server's supervisor and its child, a check program inside a prefix (envs.md § 8): the module
     run with `-P`, so no folder it runs in is on its import path, with ``femkit_env``."""
     return [str(python), "-P", "-m", module, *arguments]
 
 
 def femkit_env(start: Mapping[str, str]) -> dict[str, str]:
-    """The environment of femkit's own Python program (envs.md § 7): ``start``, the clean start
+    """The environment of femkit's own Python program (envs.md § 8): ``start``, the clean start
     every process femkit starts for an environment begins from (envs/start.py, process.toml) — no
     Python setting of the person's in it, no user site-packages — with femkit's checkout alone as its
     import path, the door's one addition, so no module of the person's stands in for one femkit

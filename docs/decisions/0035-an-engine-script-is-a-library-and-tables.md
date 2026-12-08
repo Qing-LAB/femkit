@@ -34,7 +34,7 @@ amends:
 **Authority:** the reasons only. [`models.md`](../contracts/models.md)
 §§ 4.5 and 9.1, [`geometry.md`](../contracts/geometry.md) § 8,
 [`translation.md`](../contracts/translation.md) and
-[`definitions.md`](../contracts/definitions.md) § 4.8 own the rules.
+[`definitions.md`](../contracts/definitions.md) § 4 own the rules.
 
 ## Context
 

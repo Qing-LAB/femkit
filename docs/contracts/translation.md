@@ -85,7 +85,7 @@ What `study prep --engine E` does for each case:
    and the materials at the case. Each is converted into SI by femkit's one
    converter of units ([`core.md`](core.md) § 11).
 2. It derives the case's stages from `E`'s plan
-   ([`definitions.md`](definitions.md) § 4.8).
+   ([`definitions.md`](definitions.md) § 4).
 3. It finds the row of `E`'s map for each line of the case. It finds it by
    the line's map key, the level of the group the line stands on, its
    choice, and the form its value is written in (§ 6.2).
@@ -388,7 +388,7 @@ has a row for each choice. Any other key has one row, its own table.
   ([`models.md`](models.md) § 9.1);
 - `formulations`: the formulations it solves;
 - `[plan]`: the routes that make its mesh and the stage kinds of each, in
-  order ([`definitions.md`](definitions.md) § 4.8);
+  order ([`definitions.md`](definitions.md) § 4);
 - `fixed` and `[defaults]`: the fixed lines and defaults of every
   formulation;
 - the rows of femkit's own values, `femkit.*`: the mesh's folder, the
@@ -718,5 +718,5 @@ formulation or one key.
   rendering in the grammar.
 - **A new mesher or converter**: `femkit/data/meshers/<mesher>.toml` or
   `femkit/data/converters/<converter>.toml`, as
-  [`definitions.md`](definitions.md) § 4 says, with the levels it keeps
+  [`envs.md`](envs.md) § 3.2 says, with the levels it keeps
   and, for a mesher, a row for each setting of the mesh recipe.

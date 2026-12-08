@@ -1,4 +1,4 @@
-"""`env bootstrap`, `doctor`'s record row, and what `config init` asks (envs.md § 6; config.md § 3.2).
+"""`env bootstrap`, `doctor`'s record row, and what `config init` asks (envs.md § 7; config.md § 3.2).
 
 Installs and the probe are replaced by stand-ins that record their order: what is tested
 here is the orchestration — the installs themselves are tests/basic/test_install.py's, the
@@ -7,6 +7,7 @@ probe tests/field/test_job_probe.py's.
 
 from __future__ import annotations
 
+import json
 import shlex
 
 import pytest
@@ -19,7 +20,7 @@ from femkit.core.errors import PlanStale, Unstated, UsageError
 from femkit.definitions.catalogue import load_catalogue
 from femkit.envs import layout
 
-GIVEN = {"cuda_architectures": ["80"], "mpi": ["mpirun", "-np", "{ranks}"]}  # nothing measured (basic tier)
+GIVEN = {"cuda_architectures": ["80"]}  # nothing measured (basic tier)
 STATED = {"no_preamble": True, "command": "source activate"}  # what only a person can state (config.md § 3.1)
 #: The same stated by `config set`, one key each: no preamble, and `source activate`.
 ACTIVATION = ({"key": "activation.preamble", "no_preamble": True},
@@ -34,7 +35,7 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
     the lines that enter femkit's control environment are other than the preamble, the stated
     activation of the control environment by its name with the manager, `femkit`, and `femkit
     doctor` — with a `cd` to the checkout among them, which the `femkit` command makes needless
-    (envs.md §§ 1, 6.2, 7)."""
+    (envs.md §§ 3.1, 7.3, 8)."""
     from femkit.jobs import record
     apply("config.set", key="build.jobs", value=["4"])           # a value bootstrap keeps, written earlier
     op, plan, c = planned("env.bootstrap", **GIVEN, **STATED)
@@ -52,7 +53,7 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
 def test_bootstrap_ends_with_project_demos_after_the_projects_root_where_it_is_unset(manager, workstation, tmp_path):
     """Fails if bootstrap's outcome does not end with `project demos` as its next step — handed down
     from the projects domain above it — preceded by `config set paths.projects` while the projects
-    root is unset in the config.toml it wrote (envs.md § 6.2: "Bootstrap's own outcome says whether
+    root is unset in the config.toml it wrote (envs.md § 7.3: "Bootstrap's own outcome says whether
     it is ready to be taken")."""
     outcome = apply("env.bootstrap", **GIVEN, **STATED)
     assert [a.call.operation for a in outcome.next] == ["config.set", "project.demos"]
@@ -65,7 +66,7 @@ def test_bootstrap_shows_what_the_probe_could_not_measure_and_each_difference_fr
     """Fails if bootstrap's plan, before the one consent, or its outcome leaves out what this
     machine's probe could not measure and why, or a difference from the record there it will
     replace (jobs.md § 9.2: the probe prints "any facts it could not measure and why", and
-    "Every difference from the existing record is shown"; envs.md § 6.2)."""
+    "Every difference from the existing record is shown"; envs.md § 7.3)."""
     from femkit.jobs import record
     record.write(record.path(record.LOCAL), a_record())       # another measurement: what changes is shown
     op, plan, c = planned("env.bootstrap", **GIVEN, **STATED)
@@ -80,7 +81,7 @@ def test_bootstrap_refuses_an_activation_the_named_managers_kind_has_no_form_of(
     """Fails if bootstrap goes on with an `activation.command` the named manager's kind cannot
     enter an environment by — `mamba activate` with conda — so the entry lines it ends with, and
     every run script here, could never work, instead of refusing before anything runs and naming
-    the forms the kind has (config.md § 3.1; envs.md § 6.2)."""
+    the forms the kind has (config.md § 3.1; envs.md § 7.3)."""
     with refused(UsageError, "activation-unusable", settings.COMMAND) as caught:
         planned("env.bootstrap", **GIVEN, no_preamble=True, command="mamba activate")
     assert [n.call.request["command"] for n in caught.value.next] == ["source activate", "conda activate"]
@@ -89,7 +90,7 @@ def test_bootstrap_refuses_an_activation_the_named_managers_kind_has_no_form_of(
 
 def test_bootstrap_with_no_manager_named_is_refused_naming_the_install_script(monkeypatch):
     """Fails if bootstrap plans anything while no package manager is named: no environment can be
-    found, nor made, but by the manager (envs.md §§ 1, 6.2, 7.1)."""
+    found, nor made, but by the manager (envs.md §§ 3.1, 7.3, 8.1)."""
     for variable in ("FEMKIT_ENV_MANAGER", "MAMBA_EXE", "CONDA_EXE"):
         monkeypatch.delenv(variable, raising=False)
     with refused(Unstated, "manager-unnamed") as caught:
@@ -98,18 +99,18 @@ def test_bootstrap_with_no_manager_named_is_refused_naming_the_install_script(mo
     assert not settings.config_file().exists()
 
 
-def test_bootstrap_plans_each_install_against_the_configuration_it_will_write(manager, workstation, definitions):
-    """Fails if an install is planned against config.toml as it is rather than as bootstrap
-    will write it — a launcher given to bootstrap then reads as unset — or if an install
-    that will be refused is not said before anything runs, or does not count against the
-    exit (envs.md § 6.2)."""
-    kinds = definitions / "schedulers"                       # two kinds without commands: which applies cannot be
-    (kinds / "second.toml").write_text((kinds / "local.toml").read_text())   # told, and no launcher is proposed
-    op, without, c = planned("env.bootstrap", cuda_architectures=GIVEN["cuda_architectures"])
-    refused = set(without.holds["refused"])          # ngsolve: its checks run mpirun, and launch.mpi is unset
-    assert refused and refused.isdisjoint(s.id.removeprefix("install:") for s in without.steps)
-    kept = [i for i in without.issues if (i.code, i.subject) == ("setting-unset", "launch.mpi")]
+def test_bootstrap_says_each_install_it_will_refuse_before_anything_runs(manager, workstation):
+    """Fails if an install that will be refused is not said before anything runs, as the refusal
+    it is, or does not count against the exit (envs.md § 7.3)."""
+    rc = manager_root() / "condarc.json"            # the person's own settings, as the stand-in reads them:
+    rc.parent.mkdir(parents=True, exist_ok=True)    # conda refusing the channels femkit names, so every create
+    rc.write_text(json.dumps({"override_channels_enabled": False}))
+    op, without, c = planned("env.bootstrap", **GIVEN)
+    refused = set(without.holds["refused"])
+    assert refused == set(DEFAULT) and refused.isdisjoint(s.id.removeprefix("install:") for s in without.steps)
+    kept = [i for i in without.issues if (i.code, i.subject) == ("setting-refused", str(rc))]
     assert len(kept) == len(refused)                 # each said as the refusal it is (core.md § 10, `Issue.of`)
+    rc.write_text(json.dumps({"override_channels_enabled": True}))
     given = planned("env.bootstrap", **GIVEN)[1]
     assert [s.id for s in given.steps if s.id.startswith("install:")] == [f"install:{n}" for n in DEFAULT]
     assert not settings.config_file().exists()  # planning wrote nothing
@@ -119,7 +120,7 @@ def test_bootstrap_plans_each_install_against_the_configuration_it_will_write(ma
 def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definitions):
     """Fails if bootstrap's plan says what an environment's install does otherwise than by the
     sentences of its tasks, its table's — `build`, for one not installed — so its words would be
-    written in code (envs.md § 3.3: a task's sentence "heads that environment's part of a plan …
+    written in code (envs.md § 2.2: a task's sentence "heads that environment's part of a plan …
     and `env bootstrap`'s step for it"; core.md § 7)."""
     rewrite(definitions / "states" / "environment.toml",
             'describe = "build it from its definition, removing any old one first, then validate it"',
@@ -131,7 +132,7 @@ def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definition
 def test_every_bootstrap_writes_the_files_to_copy_and_a_second_leaves_them(manager):
     """Fails if bootstrap's config init leaves out the three files the person copies femkit's defaults
     from — the settings file's template, femkit's theme and the colour-blind preset — or writes them
-    again when they already hold what the checkout gives (envs.md § 6.2: "It writes the three templates
+    again when they already hold what the checkout gives (envs.md § 7.3: "It writes the three templates
     where one is absent or differs from what the checkout gives … so every bootstrap, the first and each
     after femkit is updated, leaves them as the checkout declares them")."""
     names = ("config.toml.default", "theme.toml.default", "theme-colorblind.toml.default")
@@ -145,7 +146,7 @@ def test_every_bootstrap_writes_the_files_to_copy_and_a_second_leaves_them(manag
 def test_a_part_refused_while_bootstrap_runs_is_said_and_the_next_still_runs(manager_doing):
     """Fails if an install refused at its turn — its environment changed since the plan, as
     another shell would change it — ends bootstrap as a defect, or stops the installs after
-    it (envs.md § 6.2, core.md § 6)."""
+    it (envs.md § 7.3, core.md § 6)."""
     first, second, *rest = DEFAULT
     envs = manager_root() / "envs"
     manager_doing(f'  "create -y") [ "$4" = femkit-{first} ] && mkdir -p {shlex.quote(str(envs / f"femkit-{second}"))}'
@@ -170,7 +171,7 @@ def test_bootstrap_refuses_its_plan_when_an_environment_changed_since(manager):
 @pytest.mark.parametrize("in_job", [False, True], ids=["login node", "inside a job"])
 def test_bootstrap_warns_on_a_login_node_and_only_there(in_job, monkeypatch):
     """Fails if bootstrap plans installs on a login node without naming the scheduler's
-    interactive allocation, or warns inside an allocation already (envs.md § 6.2)."""
+    interactive allocation, or warns inside an allocation already (envs.md § 7.3)."""
     from femkit.definitions.catalogue import load_schedulers
     slurm = load_schedulers(ctx().definitions)["slurm"]
     if in_job:
@@ -182,7 +183,7 @@ def test_bootstrap_warns_on_a_login_node_and_only_there(in_job, monkeypatch):
 
 def test_bootstrap_names_its_own_command_for_config_init_s_options():
     """Fails if bootstrap's plan sends the person to `config init` for a value bootstrap itself
-    takes, such as the activation (envs.md § 6.2)."""
+    takes, such as the activation (envs.md § 7.3)."""
     plan = planned("env.bootstrap", **GIVEN)[1]
     named = [n.call.operation for i in plan.issues for n in i.next if n.call]
     assert "env.bootstrap" in named and "config.init" not in named
@@ -191,7 +192,7 @@ def test_bootstrap_names_its_own_command_for_config_init_s_options():
 def test_init_asks_for_what_nothing_reveals_and_never_writes_a_default():
     """Fails if config init writes a default — `build.jobs`, measured on this machine, fixed into
     the file for good — asks for where environments go, which is the package manager's (envs.md
-    § 1), or does not ask for the projects root, the preamble and the activation while they are
+    § 3.1), or does not ask for the projects root, the preamble and the activation while they are
     unset, each beside its help and what its absence blocks (config.md § 3.2)."""
     op, plan, c = planned("config.init", **GIVEN)
     asks = {a.key: a for a in plan.asks}
@@ -212,7 +213,7 @@ def _row(subject: str):
 def test_doctor_names_the_probe_while_this_machine_has_no_record_and_states_the_activation_first():
     """Fails if doctor counts a machine ready that has no record of itself, or names a probe
     that would be refused: `job probe --write` needs the preamble and the activation command
-    stated first (envs.md § 6.1) — by `config init`, which asks each unset key in words, never a
+    stated first (envs.md § 7.2) — by `config init`, which asks each unset key in words, never a
     key's example written as if it were the person's, nor each of its alternatives a step of its
     own (workflow.md § 7: "the command that asks for it in words (`config init`)"); or if a way to
     state one is a note's text rather than a step of its own (web.md § 7.2: "Every next step is an
@@ -233,7 +234,7 @@ def test_doctor_names_the_probe_while_this_machine_has_no_record_and_states_the_
 def test_doctors_rows_are_named_as_their_tables_name_their_subjects(definitions):
     """Fails if doctor names the row of a machine's subject — the control environment, this
     machine's record — in words written in code rather than its table's `label`, so a table that
-    names it otherwise changes nothing (envs.md § 6.1; core.md § 7)."""
+    names it otherwise changes nothing (envs.md § 7.2; core.md § 7)."""
     rewrite(definitions / "states" / "control.toml", 'label = "control environment"', 'label = "femkit itself"')
     rewrite(definitions / "states" / "record.toml", "label = \"this machine's record\"", 'label = "the record"')
     subjects = [r.subject for r in run("doctor").rows]
@@ -245,7 +246,7 @@ def test_doctors_rows_are_named_as_their_tables_name_their_subjects(definitions)
 def test_doctor_reports_every_row_when_it_cannot_observe_one(breaks, monkeypatch):
     """Fails if doctor stops with an error instead of reporting, when config.toml does not load
     or no package manager is named: a person asking whether the machine is ready gets no
-    answer (envs.md § 6.1)."""
+    answer (envs.md § 7.2)."""
     if breaks == "config.toml does not load":
         settings.config_file().parent.mkdir(parents=True, exist_ok=True)
         settings.config_file().write_text("[paths]\nenvironments = 7\n")
@@ -258,7 +259,7 @@ def test_doctor_reports_every_row_when_it_cannot_observe_one(breaks, monkeypatch
 
 def test_doctor_holds_only_a_default_environment_against_the_machine():
     """Fails if doctor calls a machine not ready for a CUDA environment nobody asked for,
-    or stops counting a default environment that is absent (envs.md § 6.1)."""
+    or stops counting a default environment that is absent (envs.md § 7.2)."""
     rows = {r.subject: r.ready for r in run("doctor").rows}
     on_request = [n for n, e in load_catalogue(ctx().definitions).environments.items() if not e.default]
     assert on_request and all(rows[n] for n in on_request) and not any(rows[n] for n in DEFAULT)
@@ -273,11 +274,10 @@ LISTED = "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz
 def test_a_step_ended_by_sigkill_is_killed(step, name, ends, manager_doing):
     """Fails if an install step whose command the system killed — the manager's own, or one run
     in the prefix — reads as an ordinary failure: the advice on where to run it again would never
-    show (envs.md § 6.2)."""
+    show (envs.md § 7.3)."""
     kills = {"create": [f'  "create -y") {ends} ;;'], "lock": [f'  "list --explicit") {ends} ;;'],
              "toolchain": [f'  "list --explicit") {LISTED} ;;', f'  "run --no-capture-output") {ends} ;;']}
     manager_doing("\n".join(kills.get(step, kills["toolchain"])))       # the audit: web's first command in its prefix
-    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])
     apply("env.install", names=[name])
     assert [(s.id, s.outcome) for s in run("env.log", name=name).steps][-1] == (step, "killed")
 
@@ -290,7 +290,7 @@ def test_a_step_ended_by_sigkill_is_killed(step, name, ends, manager_doing):
 def test_a_compiler_killed_under_the_build_tool_makes_its_step_killed(log_line, expected, manager_doing):
     """Fails if a step whose compiler the system killed reads as an ordinary failure, so the
     login-node advice never shows, or if a real compile error reads as killed: make exits 2 either
-    way, and only the log tells (envs.md § 6.2; the line as measured on a cluster's login node).
+    way, and only the log tells (envs.md § 7.3; the line as measured on a cluster's login node).
     Every step that runs a command reads its log alike: here the first one."""
     lines = ["[ 63%] Built target CoilSolver", log_line, "gmake: *** [Makefile:166: all] Error 2"]
     manager_doing(f'  "create -y") printf "%s\\n" {" ".join(shlex.quote(x) for x in lines)}; exit 2 ;;')
@@ -303,9 +303,9 @@ def test_an_install_the_system_killed_says_where_to_run_it_again(inside_a_job, m
     """Fails if an install whose command the system killed does not report it killed, or tells a
     login node anything but the scheduler kind's interactive allocation and then the install, each
     a next step of its own, or a step already inside an allocation — whose own memory limit
-    killed it — to start another (envs.md § 6.2; web.md § 7.2); or if that install is a step
+    killed it — to start another (envs.md § 7.3; web.md § 7.2); or if that install is a step
     written by hand rather than the environment table's row for the state the killed step left it
-    in, its words among them (framework.md § 3: "One source of next"; envs.md § 3.3)."""
+    in, its words among them (framework.md § 3: "One source of next"; envs.md § 2.2)."""
     from femkit.definitions.catalogue import load_schedulers
     slurm = load_schedulers(ctx().definitions)["slurm"]                   # sbatch is on PATH: a SLURM machine
     if inside_a_job:
@@ -325,7 +325,7 @@ def test_an_install_the_system_killed_says_where_to_run_it_again(inside_a_job, m
 def test_what_a_place_says_is_its_row_of_where_toml(definitions, manager_doing):
     """Fails if what a killed install step's finding says to do, or bootstrap's warning on a login
     node, is written in code — or the place compared by its name — rather than read from that place's
-    row of `where.toml`, so a row that words it otherwise changes nothing (envs.md § 6.2)."""
+    row of `where.toml`, so a row that words it otherwise changes nothing (envs.md § 7.3)."""
     where = definitions / "where.toml"                                    # sbatch is on PATH: a SLURM machine
     rewrite(where, 'killed = "run the install inside an interactive allocation, not on a login node"',
             'killed = "move to a compute node"')
@@ -338,18 +338,18 @@ def test_what_a_place_says_is_its_row_of_where_toml(definitions, manager_doing):
     assert warned.message == "a slurm login node: allocate first"
 
 
-@pytest.mark.parametrize("mpi_set, installs, measured", [
-    (False, False, True),  # bootstrap writes launch.mpi, which the record lacks: stale once it does
+@pytest.mark.parametrize("activation_set, installs, measured", [
+    (False, False, True),  # bootstrap writes the activation, which the record lacks: stale once it does
     (True, True, True),    # current, but environments are installed: the record's would be the old ones
     (True, False, False),  # current, and nothing is installed: kept
 ], ids=["made-stale", "installs", "kept"])
 def test_bootstrap_measures_the_record_again_unless_it_stays_current_and_nothing_is_installed(
-        mpi_set, installs, measured, manager, workstation):   # a workstation: its probe reaches no scheduler
+        activation_set, installs, measured, manager, workstation):   # a workstation: its probe reaches no scheduler
     """Fails if bootstrap keeps this machine's record although the config.toml it writes makes
     the record stale, or although it installs environments the record would then list as they
-    were before; or if it measures again a record nothing changes (envs.md § 6.2; jobs.md § 9.3)."""
+    were before; or if it measures again a record nothing changes (envs.md § 7.3; jobs.md § 9.3)."""
     from femkit.jobs import record
-    for request in (*ACTIVATION, *([{"key": "launch.mpi", "value": GIVEN["mpi"]}] if mpi_set else [])):
+    for request in ACTIVATION if activation_set else ():
         apply("config.set", **request)
     now = record.settings_now(settings.load(ctx()).config).model_dump(exclude_none=True)
     record.write(record.path(record.LOCAL), a_record(settings=now))      # measured under these settings
@@ -367,9 +367,9 @@ def test_what_bootstrap_does_to_this_machines_record_is_the_tasks_its_table_give
     """Fails if whether bootstrap measures this machine's current record again is decided by its own
     code instead of the tasks the record's table gives that state, each where its guard holds —
     measured again where bootstrap installs environments, which the record would list as they were
-    (core.md § 7: `[tasks]`, `[does]`; jobs.md § 9.3; envs.md § 6.2)."""
+    (core.md § 7: `[tasks]`, `[does]`; jobs.md § 9.3; envs.md § 7.3)."""
     from femkit.jobs import record
-    for request in (*ACTIVATION, {"key": "launch.mpi", "value": GIVEN["mpi"]}):
+    for request in ACTIVATION:
         apply("config.set", **request)
     now = record.settings_now(settings.load(ctx()).config).model_dump(exclude_none=True)
     record.write(record.path(record.LOCAL), a_record(settings=now))      # current; the environments to install
@@ -386,7 +386,7 @@ def test_the_probe_a_kept_record_offers_is_the_record_tables_action_never_one_wr
     `job probe --write` … declared in each state's row"; core.md § 7: "One source of 'next' … no
     message writes a remedy by hand")."""
     from femkit.jobs import record
-    for request in (*ACTIVATION, {"key": "launch.mpi", "value": GIVEN["mpi"]}):
+    for request in ACTIVATION:
         apply("config.set", **request)
     now = record.settings_now(settings.load(ctx()).config).model_dump(exclude_none=True)
     record.write(record.path(record.LOCAL), a_record(settings=now))      # current

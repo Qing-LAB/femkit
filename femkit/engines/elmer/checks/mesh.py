@@ -2,7 +2,7 @@
 
 Summary quantities, from ElmerGrid's `mesh.header`: nodes, elements, boundary_elements; its
 version entry, Elmer's, as `ElmerSolver -v` states it — the Elmer this check ran
-(definitions.md § 5.3).
+(envs.md § 6.4).
 """
 
 from __future__ import annotations

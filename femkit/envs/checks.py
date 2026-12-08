@@ -1,4 +1,4 @@
-"""The generic check runner (definitions.md § 5; envs.md § 5).
+"""The generic check runner (envs.md §§ 6.2, 6.5).
 
 It runs a check inside its environment, hands the output to the check's
 reader, compares the quantities with what the check expects, and judges the
@@ -14,7 +14,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from femkit.config import settings
 from femkit.core import clock, dirs, paths, text
 from femkit.core.operations import Context, Plan, Step, run_steps
 from femkit.core import persist
@@ -22,7 +21,7 @@ from femkit.core.persist import write_json
 from femkit.core.schema import render
 from femkit.definitions.models import RUN_QUANTITIES, Check, EnvironmentDefinition, Expectation
 from femkit.engines import Output, junit, reader
-from femkit.envs import layout
+from femkit.envs import layout, toolchain
 from femkit.envs.inside import Inside, entered
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.requests import ENV_VALIDATE, ValidateRequest
@@ -33,12 +32,11 @@ START_MARKER = ".femkit-check-start"
 @dataclass(frozen=True)
 class Runner:
     """Everything a check needs that is not in the check itself: the environment it runs in,
-    entered through the one door (envs.md § 4.4)."""
+    entered through the one door (envs.md § 5)."""
 
     name: str
     env: EnvironmentDefinition
     inside: Inside
-    launcher: list[str] | None
 
     @property
     def prefix(self) -> Path:
@@ -49,15 +47,14 @@ class Runner:
 
 def runner(ctx: Context, name: str) -> Runner:
     from femkit.envs.state import definition
-    return Runner(name=name, env=definition(ctx, name), inside=entered(ctx, name),
-                  launcher=settings.load(ctx).config.launch.mpi)
+    return Runner(name=name, env=definition(ctx, name), inside=entered(ctx, name))
 
 
 # ------------------------------------------------------------------ what decides a verdict
 
 def code(env: EnvironmentDefinition) -> dict[str, str]:
     """Every file of the code that decides the checks' verdicts, by its path from the checkout,
-    with its SHA-256 (envs.md § 2): this runner, which runs and judges them; what each check
+    with its SHA-256 (envs.md § 6.1): this runner, which runs and judges them; what each check
     runs — for `python -m <module>`, every file of that module's package, as the checkout holds
     it; and the module of each reader they name. Nothing else: no other file changes a verdict."""
     root = dirs.checkout()
@@ -71,7 +68,7 @@ def code(env: EnvironmentDefinition) -> dict[str, str]:
 
 def _package(root: Path, module: str) -> set[Path]:
     """Every file of the package that holds ``module``, as the checkout holds it — the one place a
-    check program is imported from inside an environment (definitions.md § 5.1); none for a
+    check program is imported from inside an environment (envs.md § 6.2); none for a
     module the checkout does not hold."""
     where = root.joinpath(*module.split("."))
     folder = where if (where / "__init__.py").is_file() else where.parent if where.with_suffix(".py").is_file() else None
@@ -83,7 +80,7 @@ def _package(root: Path, module: str) -> set[Path]:
 # ------------------------------------------------------------------ which checks
 
 def selected(env: EnvironmentDefinition, gpu: bool) -> list[Check]:
-    """What the user asked for (envs.md § 5): without ``gpu``, the checks without device = true;
+    """What the user asked for (envs.md § 6.5): without ``gpu``, the checks without device = true;
     with it, the device checks and every check sharing an agreement group with one, so each
     group can be judged. Nothing here asks what the machine has."""
     if not gpu:
@@ -92,23 +89,17 @@ def selected(env: EnvironmentDefinition, gpu: bool) -> list[Check]:
     return [c for c in env.checks if c.device or c.agree in groups]
 
 
-def refusals(ctx: Context, checks: list[Check]) -> None:
-    """What makes the checks impossible to run, said before anything starts."""
-    if any(c.kind == "command" and c.ranks > 1 for c in checks):
-        settings.launcher(ctx, "a check runs on several processes")
-
-
 WORK = "{work}"  # a check's own folder in its operation's: known when it runs, filled in then
 
 
 def command(r: Runner, check: Check) -> tuple[str, ...]:
-    """What a check runs — inside the environment, with the launcher when on several ranks — its
-    own folder `{work}`, filled in when it runs."""
+    """What a check runs — inside the environment, through its launch line when on several ranks —
+    its own folder `{work}`, filled in when it runs."""
     return tuple(r.inside.argv(_argv(r, check, Path(WORK))))
 
 
 def steps(r: Runner, checks: list[Check]) -> list[Step]:
-    """Each check with the command it runs and the step that records the verdicts (envs.md § 5)."""
+    """Each check with the command it runs and the step that records the verdicts (envs.md § 6.5)."""
     out = [Step(id=f"check:{c.id}", describe=_describe(c), argv=command(r, c)) for c in checks]
     out.append(Step(id="record", describe="compare the checks that must agree, and record the results"))
     return out
@@ -124,7 +115,7 @@ def _describe(c: Check) -> str:
 # ------------------------------------------------------------------ running one check
 
 def _declared(r: Runner, check: Check) -> dict[str, str]:
-    """What a check runs with beside the clean start and the checkout (envs.md § 4.4): its
+    """What a check runs with beside the clean start and the checkout (envs.md § 5): its
     environment's declared thread and fixed variables."""
     return {**{v: str(check.threads) for v in r.env.thread_variables}, **r.env.fixed_variables}
 
@@ -160,8 +151,8 @@ def _argv(r: Runner, check: Check, work: Path) -> list[str]:
     if check.kind == "command":
         values = {"prefix": str(r.prefix), "work": str(work), "ranks": str(check.ranks), "threads": str(check.threads)}
         argv = [render(a, values) for a in check.run]
-        if check.ranks > 1:
-            argv = [render(a, {"ranks": str(check.ranks)}) for a in r.launcher] + argv
+        if check.ranks > 1:   # an environment on MPI alone loads with such a check (envs.md § 3.3)
+            argv = [*toolchain.launch(r.env, check.ranks), *argv]
         return argv
     if check.kind == "ctest":
         build = layout.build_dir(r.prefix, check.build)
@@ -177,7 +168,7 @@ def _argv(r: Runner, check: Check, work: Path) -> list[str]:
 def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> CheckOutcome:
     """Run one check — the command its step carries, in its folder ``work`` — and judge it:
     passed, or failed with the reason. A device check where no GPU is allocated runs too, and
-    its own failure says so (envs.md § 5)."""
+    its own failure says so (envs.md § 6.5)."""
     persist.make_folder(work)
     log = work / "check.log"
 
@@ -203,7 +194,7 @@ def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> Che
 
     def written(pattern: str) -> dict[str, bytes]:
         """What the check wrote in this run, read here for its reader: each file matching
-        ``pattern`` where it writes, no older than its start (definitions.md § 5.3)."""
+        ``pattern`` where it writes, no older than its start (envs.md § 6.4)."""
         found = sorted(p for p in outputs.glob(pattern) if p.is_file() and p.name != START_MARKER
                        and p.stat().st_mtime >= started)
         return {p.name: held for p in found if (held := persist.read_bytes(p)) is not None}
@@ -227,7 +218,7 @@ def _is_number(v) -> bool:
 
 def ran_as_asked(check: Check, quantities: dict) -> list[str]:
     """Every way the run the reader reports differs from the one the check asks for, in words
-    (definitions.md § 5.2): the ranks and threads it reports must be the check's own, and a check
+    (envs.md § 6.3): the ranks and threads it reports must be the check's own, and a check
     on more than one must have them reported — its outcome proves what was asked ran
     (framework.md § 4)."""
     problems = []
@@ -241,7 +232,7 @@ def ran_as_asked(check: Check, quantities: dict) -> list[str]:
 
 
 def judge(expect: dict[str, Expectation], quantities: dict) -> list[str]:
-    """Every expectation the quantities break, in words; a missing quantity breaks it (definitions.md § 5.2)."""
+    """Every expectation the quantities break, in words; a missing quantity breaks it (envs.md § 6.3)."""
     problems = []
     for name, e in expect.items():
         if name not in quantities:
@@ -266,7 +257,7 @@ def _difference(a, b) -> float | None:
 
 
 def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict[str, CheckOutcome]:
-    """Judge each agreement group among the checks in ``outcomes`` (definitions.md § 5.2).
+    """Judge each agreement group among the checks in ``outcomes`` (envs.md § 6.3).
 
     A group is judged when every member passed. A disagreement fails the group's device
     members when it has any — the CPU path is the reference — and every member otherwise.
@@ -309,7 +300,7 @@ def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict
 def run_validation(ctx: Context, name: str, gpu: bool, plan_steps: tuple[Step, ...], observer
                    ) -> tuple[str, Path, list[CheckOutcome]]:
     """Run the planned checks as their own operation (its own event log), then judge the
-    agreement groups and write the check results (envs.md § 4.3, § 5).
+    agreement groups and write the check results (envs.md §§ 4.3, 6.5).
 
     Every check runs, whatever the one before it gave, so the record covers them all: a
     check that fails is a finished step, its verdict in the results. The outcomes of the

@@ -72,7 +72,7 @@ def control_files(root: Path) -> tuple[Path, Path]:
 
 
 def control_digest(root: Path) -> str:
-    """What the install script's stamp holds: the SHA-256 of both files, channels first (envs.md § 7.2)."""
+    """What the install script's stamp holds: the SHA-256 of both files, channels first (envs.md § 2.4)."""
     return persist.digest(b"".join(shipped(file, persist.read_bytes) for file in control_files(root)))
 
 
@@ -99,7 +99,7 @@ def load_managers(root: Path) -> dict[str, ManagerKind]:
 
 
 def load_process(root: Path) -> ProcessStart:
-    """How every process femkit starts for an environment begins (envs.md § 4.4)."""
+    """How every process femkit starts for an environment begins (envs.md § 5)."""
     return load_toml(located(root, "process"), ProcessStart)
 
 
@@ -109,7 +109,7 @@ def process(ctx: Context) -> ProcessStart:
 
 
 def load_naming(root: Path) -> Naming:
-    """Every environment's name with the package manager (envs.md § 1)."""
+    """Every environment's name with the package manager (envs.md § 3.1)."""
     return load_toml(located(root, "naming"), Naming)
 
 
@@ -120,12 +120,12 @@ def naming(ctx: Context) -> Naming:
 
 def managed_by(rule: Naming, name: str) -> str:
     """The name the package manager knows the environment ``name`` by, under ``rule``: the control
-    environment's, `femkit`, or every other's, `femkit-<name>` (envs.md § 1)."""
+    environment's, `femkit`, or every other's, `femkit-<name>` (envs.md § 3.1)."""
     return rule.control if name == CONTROL else render(rule.other, {"name": name})
 
 
 def managed(ctx: Context, name: str) -> str:
-    """The name the package manager knows the environment ``name`` by (envs.md § 1) — the one rule,
+    """The name the package manager knows the environment ``name`` by (envs.md § 3.1) — the one rule,
     `naming.toml`'s, which every command that creates, asks for or enters an environment reads."""
     return managed_by(naming(ctx), name)
 
@@ -175,7 +175,7 @@ def _loaded(key: str, load: Callable[[], Any]) -> dict[str, Any]:
         return {}
 
 
-CUDA_SUFFIX = "-cuda"  # a definition's CUDA environment is named after it with this (definitions.md § 4.5)
+CUDA_SUFFIX = "-cuda"  # a definition's CUDA environment is named after it with this (envs.md § 3.5)
 
 
 def environment_context() -> dict:
@@ -186,7 +186,7 @@ def environment_context() -> dict:
 
 def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
     """Every environment: one per definition, built without CUDA, and a second, `<name>-cuda`,
-    for a definition with a [cuda] part (definitions.md § 4.5)."""
+    for a definition with a [cuda] part (envs.md § 3.5)."""
     found = _load_dir(root, "environments", EnvironmentDefinition, environment_context())
     taken = {name: f"{CONTROL!r} names the control environment (control.txt)" for name in found if name == CONTROL}
     taken |= {name: f"{name!r} is no environment name: a letter or digit, then letters, digits, '.', '_' or '-' — "
@@ -208,7 +208,7 @@ def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
     control = load_control(root).dependencies if any(d.control_packages for d in found.values()) else []
     for name, definition in found.items():
         out[name] = definition.built(cuda=False)
-        if definition.control_packages:  # femkit's own libraries, by reference (definitions.md § 4.7)
+        if definition.control_packages:  # femkit's own libraries, by reference (envs.md § 3.6)
             built = out[name]
             out[name] = built.model_copy(update={"packages": built.packages.model_copy(
                 update={"conda": [*control, *built.packages.conda]})})
@@ -244,10 +244,10 @@ def engines(ctx: Context) -> dict[str, str]:
 
 
 def with_gpus(ctx: Context, name: str, gpus: int) -> str | None:
-    """The environment ``name`` runs as where ``gpus`` are asked (definitions.md § 4.5): itself
+    """The environment ``name`` runs as where ``gpus`` are asked (envs.md § 3.5): itself
     with none; with any, its CUDA environment, `<name>-cuda` — None where its definition has no
     CUDA part. The one home of the twin by GPUs: a job's (jobs.md § 3, step 4), the one a GPU
-    validate names (envs.md § 5)."""
+    validate names (envs.md § 6.5)."""
     if gpus <= 0:
         return name
     twin = name + CUDA_SUFFIX
@@ -313,13 +313,13 @@ def schedulers(ctx: Context) -> dict[str, SchedulerKind]:
 
 
 def load_where(root: Path) -> dict[str, WhereWords]:
-    """What each place a process runs says, by its name (envs.md § 6.2)."""
+    """What each place a process runs says, by its name (envs.md § 7.3)."""
     return dict(load_toml(located(root, "where"), WhereTable).root)
 
 
 def where(ctx: Context) -> dict[str, WhereWords]:
     """What each place a process runs says, loaded once per invocation: what to do after a killed
-    install step there, and bootstrap's warning (envs.md § 6.2)."""
+    install step there, and bootstrap's warning (envs.md § 7.3)."""
     return _cached(ctx, "where")
 
 
@@ -339,7 +339,7 @@ def _of_the_checkout(module: str) -> bool:
 
 
 def load_programs(root: Path) -> dict[str, Program]:
-    """Every femkit program that runs inside an environment (envs.md § 4.4; workflow.md § 2.1):
+    """Every femkit program that runs inside an environment (envs.md § 5; workflow.md § 2.1):
     each in an environment that exists, its module one of the checkout; each a stage's job runs,
     and each module it runs with, a file of `femkit/engines/` but the one path outside it the rule
     admits."""
@@ -662,7 +662,7 @@ class Catalogue:
     § 7)."""
 
     control: ControlDefinition = _type("channels.txt, control.txt", ControlDefinition, load_control)
-    environments: dict[str, EnvironmentDefinition] = _type("environments/<name>.toml", EnvironmentDefinition,
+    environments:dict[str, EnvironmentDefinition] = _type("environments/<name>.toml", EnvironmentDefinition,
                                                            load_environments)
     managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, load_managers)
     process: ProcessStart = _type("process.toml", ProcessStart, load_process)

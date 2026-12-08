@@ -1,5 +1,5 @@
 """Measurements of this machine: what `config init` proposes from (config.md § 3.2), which
-scheduler kind it is, and where this process runs on it (jobs.md § 9.1; envs.md § 6.2).
+scheduler kind it is, and where this process runs on it (jobs.md § 9.1; envs.md § 7.3).
 
 The machine probe itself is `femkit/jobs/probe.py` (jobs.md § 9); it uses these too.
 """
@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 from femkit.core import process
 from femkit.core.operations import Context
-from femkit.definitions import catalogue
 from femkit.definitions.models import SchedulerKind, Where
 
 GPU_QUERY = ("nvidia-smi", "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits")
@@ -76,7 +75,7 @@ def where(kind: SchedulerKind, env: Mapping[str, str]) -> Where:
 
 @dataclass(frozen=True)
 class Place:
-    """Where this process runs, with the scheduler kind detected here (envs.md § 6.2)."""
+    """Where this process runs, with the scheduler kind detected here (envs.md § 7.3)."""
 
     where: Where
     scheduler: str | None = None
@@ -96,12 +95,6 @@ def _gpu_architectures(ctx: Context) -> tuple[list[str] | None, str]:
     return archs, f"measured by {source}"
 
 
-def _scheduler_launcher(ctx: Context) -> tuple[list[str] | None, str]:
-    kinds = catalogue.schedulers(ctx)
-    kind, why = detect_scheduler(kinds)
-    return (kinds[kind].mpi_launch, f"the launcher for the {kind} scheduler ({why})") if kind else (None, why)
-
-
 #: What `config init` proposes a key from, by the name the key's field gives it (`propose`,
 #: config.md § 3.1): the value, or None and why not, and where it came from.
-PROPOSALS = {"gpu-architectures": _gpu_architectures, "scheduler-launcher": _scheduler_launcher}
+PROPOSALS = {"gpu-architectures": _gpu_architectures}

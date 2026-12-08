@@ -28,7 +28,7 @@ from femkit.definitions import catalogue
 from femkit.envs import state as env_state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
 
-SCHEMA = 4
+SCHEMA = 5
 #: The unit a record keeps memory in, whole, as the scheduler reports it (jobs.md § 9.1), as the unit
 #: table names it.
 MEBIBYTE = "MiB"
@@ -118,14 +118,14 @@ class Queue(Model):
 
 
 class EnvSnapshot(Model):
-    state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 3.2"})
+    state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 2.1"})
     gpu: str | None = Field(default=None, description="whether its GPU checks passed, when ready or failing")
     install_fingerprint: str | None = Field(default=None, description="from its manifest")
     solver_version: str | None = Field(default=None, description="from its manifest")
 
 
 #: The keys of this machine's config.toml a job run here needs, copied into its record (jobs.md § 9.1).
-COPIED = ("launch.mpi", "activation.preamble", "activation.command")
+COPIED = ("activation.preamble", "activation.command")
 
 
 def _copied() -> type[Model]:
@@ -349,7 +349,7 @@ def environments_now(ctx: Context, r: Record) -> dict[str, tuple[str | None, str
     """Each environment whose state here now differs from what a record of this machine holds of
     it: (its state in the record, or None for one it lists not; its state now) — `env list` now
     against the record's snapshot (jobs.md § 9.3), which never makes the record stale; none where no
-    manager is named here to ask where they are (envs.md § 3.1)."""
+    manager is named here to ask where they are (envs.md § 2.1)."""
     held = r.environments if isinstance(r.environments, dict) else {}
     m = env_state.machine(ctx)
     out = {}
@@ -385,7 +385,7 @@ def probe_name(name: str) -> str | None:
 #: The action of a record's state that writes it, measuring the machine it describes (jobs.md § 9.3).
 PROBE = "probe"
 #: What `env bootstrap` does to this machine's record, by the names its table's `[tasks]` gives them
-#: (envs.md § 6.2): measure the machine and write it; measure a current one again where it installs
+#: (envs.md § 7.3): measure the machine and write it; measure a current one again where it installs
 #: environments.
 WRITE, RENEW = "write", "renew"
 

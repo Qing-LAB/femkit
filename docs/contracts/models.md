@@ -171,7 +171,7 @@ project. This contract adds the following.
     `env install postprocess` installs femkit's set and every package that
     any project under the projects root lists under `[postprocess]`.
     `env install gmsh` does the same with `[gmsh]`
-    ([`envs.md`](envs.md) §§ 1–2).
+    ([`envs.md`](envs.md) §§ 3.1, 6.1).
   - `observe.py`'s imports are checked against the environment's modules
     and its own project's packages, before any solve (§ 5.2).
   - A stage's identity holds no project's packages: they are how its
@@ -182,7 +182,7 @@ project. This contract adds the following.
 
   No other environment takes a project's packages. A solver's environment,
   and `model_prep`, where `definitions.py` runs, stay as femkit ships them.
-  How they are installed is [`definitions.md`](definitions.md) § 4.7.
+  How they are installed is [`envs.md`](envs.md) § 3.6.
 - **A case is named by its content**, its ID (§ 5.3), within its study.
   `{value = 500, unit = "nm"}` and `{value = 0.5, unit = "µm"}` give the
   same ID. Renaming a group or a material changes the case and its ID. The
@@ -274,7 +274,7 @@ def half_gap():
   - an import of anything but `project.definitions`, `math`, `cmath` and
     the modules `model_prep`'s definition declares it provides: numpy,
     scipy, netCDF4, and xarray, for a definition that is an array
-    ([`definitions.md`](definitions.md) § 4). That definition is the one
+    ([`envs.md`](envs.md) § 3.2). That definition is the one
     list of them;
   - anything at the file's top level but imports and functions.
 
@@ -1065,7 +1065,7 @@ run in an environment of their own, whatever the engine.
     case.
   - Each case runs every **set** of its loop inside its one solve, on its
     one mesh, as the engine's plan says
-    ([`definitions.md`](definitions.md) § 4.8, `[plan.solve] loop`). The
+    ([`definitions.md`](definitions.md) § 4, `[plan.solve] loop`). The
     sets are every combination of the loop's axes, or their values stepped
     together, by the rules above that form the cases.
   - An axis that steps together with one that makes cases makes cases too:
@@ -1163,7 +1163,7 @@ it ranks after them ([`projects.md`](projects.md) § 4). Each observable is
 a typed value, declared as a definition is (§ 3): what it takes and what it
 gives. Its function in `observe.py` computes it. There is no observable
 without its function. Every part's `observe.py` runs in one environment,
-femkit's `postprocess` ([`envs.md`](envs.md) § 1), which the part does not
+femkit's `postprocess` ([`envs.md`](envs.md) § 3.1), which the part does not
 name. `observables.toml` holds:
 
 | key | holds |
@@ -1435,8 +1435,8 @@ T, "The map"), an engine's abilities become its map
 
 ### 6.1 Abilities are declared per environment
 
-Each engine environment's definition ([`definitions.md`](definitions.md)
-§ 4) declares what it can do, per formulation it can solve. A `-cuda`
+Each engine environment's definition ([`envs.md`](envs.md)
+§ 3.2) declares what it can do, per formulation it can solve. A `-cuda`
 environment's `[cuda]` part adds what only it can do, such as AmgX. It is
 declared as data, and read by generic code:
 
@@ -1608,7 +1608,7 @@ declared as data, and read by generic code:
 Each declared ability has a digest, the hash of its declaration, so a proof
 names exactly what it answered. How an engine realises the mesh is no
 ability of its definition. It is the engine's plan
-([`definitions.md`](definitions.md) § 4.8): the routes that make its mesh,
+([`definitions.md`](definitions.md) § 4): the routes that make its mesh,
 the geometry orders they make, the dimensions whose groups each conversion
 hands, and each recipe key's status, which the match reads as a line
 ([`geometry.md`](geometry.md) §§ 6, 8).
@@ -1798,7 +1798,7 @@ Every mesh is made for the engine that solves, by that engine's plan, from
 the case's geometry and its study's mesh recipe. The plan names its
 meshers and conversions, each in its own environment
 ([`geometry.md`](geometry.md) §§ 5, 6, 8;
-[`definitions.md`](definitions.md) § 4.8;
+[`definitions.md`](definitions.md) § 4;
 [ADR 0027](../decisions/0027-the-translation.md) decision 1):
 
 - Elmer's: Gmsh's meshing in `gmsh`, then ElmerGrid's conversion in
@@ -2030,7 +2030,7 @@ defined once, in the standard library only, with a `schema` number, in
 - what `write` is handed, and the form it returns, with the markers femkit
   renders: in `femkit/engines/form.py`, the one home of the form's schema,
   as the check summary is in `femkit/engines/summary.py`
-  ([`definitions.md`](definitions.md) § 5.3);
+  ([`envs.md`](envs.md) § 6.4);
 - the run-status record and every stage program's documents: in
   `femkit/engines/stages/documents.py`. That module builds and checks each,
   and lies beside every femkit program that runs in a job;
@@ -2338,7 +2338,7 @@ framework:
 | the engine's syntax | Its syntax table for a field's formula, from its definition (§ 6.1). The one speller of a formula, in `femkit/engines/form.py`, writes a tree by it. The writer calls that speller, and never spells an operator in code |
 
 **A case's loop is run as the engine's plan says**
-([`definitions.md`](definitions.md) § 4.8, `[plan.solve] loop`;
+([`definitions.md`](definitions.md) § 4, `[plan.solve] loop`;
 [ADR 0032](../decisions/0032-one-job-per-case.md) decision 3). This is not
 built yet (plan § 4, checklist item 14b).
 
@@ -3171,7 +3171,7 @@ text editor ([`web.md`](web.md)).
 | `formulation verify`, `result show`, `result compare`, analyses | `femkit/results/`, a domain after `models`, since it reads runs |
 | formulations, the property list, dispersion models, the meshers and converters, the project layout | `femkit/data/`, under schema ([`definitions.md`](definitions.md) § 1) |
 | units: the grammar, exact values, the unit table | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11) |
-| abilities, extension points, engine-only options, the engine's plan | Each environment definition, its `[cuda]` part adding to its CUDA environment ([`definitions.md`](definitions.md) § 4). With the map (plan § 4, T, "The map"), an engine's map and its plan lie in `femkit/data/engines/<engine>/` ([`translation.md`](translation.md) § 3) |
+| abilities, extension points, engine-only options, the engine's plan | Each environment definition, its `[cuda]` part adding to its CUDA environment ([`envs.md`](envs.md) § 3.2). With the map (plan § 4, T, "The map"), an engine's map and its plan lie in `femkit/data/engines/<engine>/` ([`translation.md`](translation.md) § 3) |
 | the documents crossing into an environment | `femkit/engines/`, standard library only. The stages' documents are in `femkit/engines/stages/documents.py` (§ 9.1) |
 | each engine's parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/engines/parsing.py`, with, for an engine whose input is a program, femkit's main loop, library, tables' layout and formulation modules, entries and modules of `programs.toml`. Its `write` returns its form, and runs in femkit's own process at prep. Its `status`, the solve's check, and its `read`, the read stage's program, run inside an environment. It is an entry of `programs.toml` by its path, which its environment's definition names (`[parser]`). Also the fixtures it declares, and finalizers (M8) | `femkit/engines/<engine>/` (§ 9.1) |
 | the form's schema (what an input writer is handed, and what it returns), and the markers of the blocks femkit renders into an input, once | `femkit/engines/form.py` (§ 9.1) |

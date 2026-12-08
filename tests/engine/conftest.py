@@ -5,8 +5,8 @@ run inside the person's installed environments, on the person's word
 
 Each test keeps its own six directories (§ 2.1). The environments are the person's own, named
 `femkit-<name>` where their package manager keeps them, found by asking the manager the invocation
-names (envs.md § 1), and only read: no install, no validate, nothing written into a prefix. Every
-program it starts there begins from the clean start (envs.md § 4.4), which passes `HOME`: the test's
+names (envs.md § 3.1), and only read: no install, no validate, nothing written into a prefix. Every
+program it starts there begins from the clean start (envs.md § 5), which passes `HOME`: the test's
 own, here, since Gmsh writes its preferences under `HOME` (measured: Gmsh 4.15.2 writes
 `~/.fltk/fltk.org/fltk.prefs` with no window open).
 """

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -356,28 +357,35 @@ def test_what_the_record_lists_of_the_environment_is_shown_with_the_step_on_that
 
 
 def test_prepare_refuses_an_unstated_setting_and_one_process_with_ranks(here, tmp_path):
-    """Fails if a job is prepared for a record whose activation is unset, more than one rank asked
-    of a record with no `launch.mpi`, or one process asked with more than one rank; or a setting's
-    refusal names another next step than its one builder's — `config init`, which asks, for the
-    activation; `config set launch.mpi`, which no workstation's `config init` proposes — then the
-    probe, each on the machine the record describes — or under another code than every unset
-    setting's, about its first key (jobs.md § 3's table: "next: `config init`, which asks for the
-    activation; `config set launch.mpi`"; config.md § 3.2: "`Unstated` · `setting-unset`, about the
-    first key unset")."""
+    """Fails if a job is prepared for a record whose activation is unset, or one process asked with
+    more than one rank; or a setting's refusal names another next step than its one builder's —
+    `config init`, which asks, for the activation — then the probe, each on the machine the record
+    describes — or under another code than every unset setting's, about its first key (jobs.md
+    § 3's table: "next: `config init`, which asks for the activation"; config.md § 3.2:
+    "`Unstated` · `setting-unset`, about the first key unset")."""
     machine("bare", here, identity="bare", settings={})
     calc = calculation(tmp_path / "calc", "")
     with refused(Unstated, "setting-unset", "activation.preamble") as caught:
         apply("job.prepare", dir=str(calc), target="bare")
     assert [(a.call.operation, a.on) for a in caught.value.next] == [("config.init", "bare"), ("job.probe", "bare")]
-    machine("no-mpi", here, identity="no-mpi", settings={"activation": {"preamble": [], "command": "conda activate"}})
-    many = calculation(tmp_path / "many", "", resources={"ranks": 2, "threads": 1, "gpus": 0})
-    with refused(Unstated, "setting-unset", "launch.mpi") as caught:
-        apply("job.prepare", dir=str(many), target="no-mpi")
-    assert [(a.call.operation, a.on) for a in caught.value.next] == [("config.set", "no-mpi"),
-                                                                     ("job.probe", "no-mpi")]
     one = calculation(tmp_path / "one", "", one_process=True, resources={"ranks": 2, "threads": 1, "gpus": 0})
     with refused(Refused, "one-process", "resources.ranks"):
         apply("job.prepare", dir=str(one), target="local")
+
+
+def test_several_ranks_start_by_the_environments_launch_line_and_none_without_an_mpi(here, tmp_path):
+    """Fails if a stage asking more than one rank in an environment on no MPI is prepared — nothing
+    would start its ranks — rather than refused at its ranks; or if one in an environment on MPI is
+    not run through the launch line of that MPI, its ranks filled in (envs.md § 3.3; jobs.md
+    § 4, block 12)."""
+    ranks = {"ranks": 2, "threads": 1, "gpus": 0}
+    alone = calculation(tmp_path / "alone", "", environment="gmsh", command=["gmsh", "-version"], resources=ranks)
+    with refused(Refused, "no-mpi", "resources.ranks"):
+        apply("job.prepare", dir=str(alone))
+    many = calculation(tmp_path / "many", "", resources=ranks)
+    prepared(many)
+    line = [w.replace("{ranks}", "2") for w in env_state.definition(ctx(), "elmer").toolchain.mpi.launch]
+    assert shlex.join([*line, "ElmerSolver", "case.sif"]) in (many / files().name("script")).read_text()
 
 
 def test_prepare_copies_the_programs_and_the_monitor_and_a_launch_refuses_one_changed(here, tmp_path):
@@ -571,7 +579,7 @@ def test_a_run_starts_clean_enters_its_environment_by_name_and_runs_on_its_pytho
     """Fails if anything of the shell a job is launched from reaches the run's command or its check —
     a stage's program — but what the clean start passes: another active environment, outside Python,
     injected libraries, an outside toolchain, a setting of the shell's own (jobs.md § 4, block 8;
-    envs.md § 4.4); if the run enters its environment other than by its name with the manager; if
+    envs.md § 5); if the run enters its environment other than by its name with the manager; if
     `{python}` is any python but the entered environment's own, though the preamble put a site's
     first; if the environment's thread variable is not the request's threads; or if the run is not
     told its wall and its job's start (jobs.md § 4, blocks 4, 9, 10)."""
@@ -601,8 +609,8 @@ def test_a_run_enters_by_the_shell_hook_its_manager_prints_never_a_file_guessed_
     """Fails if a run whose activation is the manager's shell function loads that function otherwise
     than from the manager its target's record names, by the manager's own command — a hook file formed
     from the manager's root, which on a cluster may be a module's wrapper's — so it enters no
-    environment; or goes on where that manager is not there (jobs.md § 4, block 8; definitions.md
-    § 6)."""
+    environment; or goes on where that manager is not there (jobs.md § 4, block 8; envs.md
+    § 3.8)."""
     calc = calculation(tmp_path / "calc", "true\n")
     prepared(calc)
     launched(calc)
@@ -620,7 +628,7 @@ def test_source_activate_after_the_clean_start_stops_saying_nothing_put_activate
     """Fails if a run whose activation is the manager's activate script, `source activate`, fails
     after its clean start — `PATH` the system's — without saying that nothing put `activate` on PATH,
     which a site's preamble does by loading the manager, so the person reads a bare shell error
-    (jobs.md § 4, block 8; envs.md § 4.4)."""
+    (jobs.md § 4, block 8; envs.md § 5)."""
     apply("config.set", key="activation.command", value=["source activate"])
     machine("local", here)
     calc = calculation(tmp_path / "calc", "true\n")
@@ -1661,7 +1669,7 @@ def test_what_a_module_hands_the_jobs_domain_is_one_shape_by_name_replaced_when_
     declared shape, by the module's name, the same name registered again replacing what it handed
     and touching no other name's; or a second place is taken rather than refused (api.md § 6: each
     module of `HANDING` declares `HANDS`, "the same name registered again replaces what it
-    registered"; framework.md § 5; envs.md § 6.2; testing.md § 2.1)."""
+    registered"; framework.md § 5; envs.md § 7.3; testing.md § 2.1)."""
     from femkit import registry
     from femkit.core import view
     from femkit.jobs import makers

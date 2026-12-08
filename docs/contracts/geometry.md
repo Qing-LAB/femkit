@@ -113,7 +113,7 @@ engine's plan starts from it.
   anything else stops with Python's own message, in its run's log. The
   package is then added to the project's `[gmsh] packages`, or to the
   environment's definition. It is never installed into the environment by
-  hand or with pip ([`definitions.md`](definitions.md) § 4.1).
+  hand or with pip ([`envs.md`](envs.md) § 3.7).
 - **Where a script starts.** A new component starts from one in femkit's
   project templates ([`projects.md`](projects.md) § 7): the Laplace
   square's rectangle, or the layered capacitor's two layers. A test runs
@@ -373,7 +373,7 @@ gold_right = {value = 2, unit = "nm"}
   `definitions.py` ([ADR 0021](../decisions/0021-definitions.md)).
 - **Each engine's plan maps each key onto its settings**, as data. For each
   key it gives a status, and the setting the key becomes, in words
-  ([`definitions.md`](definitions.md) § 4.8). The status is `exact`,
+  ([`definitions.md`](definitions.md) § 4). The status is `exact`,
   `approximated` with its basis, or `unsupported`.
   - **In Gmsh's terms**, which are Elmer's plan's:
     - Gmsh's meshing reads `size` as the largest element size
@@ -467,12 +467,12 @@ states two things:
 A plan has a route for a mesh from the geometry, and may have one for a
 mesh the component's script writes (§ 3). An engine whose plan has no such
 route takes no component's own mesh
-([`definitions.md`](definitions.md) § 4.8). Each route makes the geometry
+([`definitions.md`](definitions.md) § 4). Each route makes the geometry
 orders its blocks make. Every block of a route is that engine's, and keyed
 by it. There is one block for each case's mesh content and engine, in its
 case's job ([`workflow.md`](workflow.md) §§ 2, 4, 5). The plan is declared
 with the engine's other declarations, in its environment's definition
-([`definitions.md`](definitions.md) § 4.8). A mesher and a converter name
+([`definitions.md`](definitions.md) § 4). A mesher and a converter name
 no engine. With the map (plan § 4, T, "The map"), the plan lies in the
 engine's `engine.toml`, and the recipe's rows lie on each mesher
 ([`translation.md`](translation.md) §§ 6.4, 6.5).

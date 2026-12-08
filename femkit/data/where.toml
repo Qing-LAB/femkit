@@ -1,4 +1,4 @@
-# Where a process runs on a machine (jobs.md § 9.1; envs.md § 6.2), each place by the name a machine
+# Where a process runs on a machine (jobs.md § 9.1; envs.md § 7.3), each place by the name a machine
 # record's `measured.where` holds, told apart by femkit/config/probe.py: inside one of a scheduler's
 # jobs, its kind's job-ID variable set; on a machine with a scheduler outside any job, most likely a
 # login node; on one whose kind has no commands, a workstation. Each says what to do where a step of

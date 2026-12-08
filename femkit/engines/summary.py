@@ -1,4 +1,4 @@
-"""The common summary a check program writes and the `summary` reader reads (definitions.md § 5.3).
+"""The common summary a check program writes and the `summary` reader reads (envs.md § 6.4).
 
 `{work}/summary.json`: ``{"quantities": {name: number | [numbers]}, "versions": {name: text}}``.
 `write` runs inside an environment, `read` in the control process, on what the runner read.

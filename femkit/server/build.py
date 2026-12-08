@@ -1,8 +1,8 @@
 """`web build`: the web page's bundle, built with the Node.js of the `web` environment (web.md § 3).
 
 npm, as `programs.toml` declares it — its environment, and the variables it is set beyond the
-clean start — runs inside that environment through the one door into it (envs.md § 4.4), where
-its state allows its use (§ 3.3), in a work folder under femkit's cache, with its cache and
+clean start — runs inside that environment through the one door into it (envs.md § 5), where
+its state allows its use (§ 2.2), in a work folder under femkit's cache, with its cache and
 configuration there too: nothing reaches the person's home or the checkout but the bundle it
 ships.
 """
@@ -26,7 +26,7 @@ from femkit.definitions.requests import DOCS_SUBJECT
 from femkit.server.requests import BuildRequest
 from femkit.server.requests import WEB_BUILD
 
-NPM = "npm"     # the program that builds the page, by its name in programs.toml (envs.md § 4.4)
+NPM = "npm"     # the program that builds the page, by its name in programs.toml (envs.md § 5)
 
 
 def source_dir() -> Path:

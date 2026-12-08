@@ -106,7 +106,7 @@ def test_a_running_server_holds_its_environments_until_it_stops(server, subject)
     """Fails if the web environment, which runs the server's child, or the control environment,
     which runs its supervisor, can be changed under a running server — its supervisor not holding
     `env-web` and `control` shared — or the refusal does not offer this server's stop, or the hold
-    outlives the server (web.md § 4, envs.md § 7.3, core.md § 5)."""
+    outlives the server (web.md § 4, envs.md § 8.2, core.md § 5)."""
     with refused(Busy, "held", subject) as caught:
         locks.require_free(subject)
     assert f"the web server on 127.0.0.1:{server}" in str(caught.value)      # the holder named, as the person reads it
@@ -421,7 +421,7 @@ def test_a_server_another_command_is_starting_is_refused_naming_that_command(ver
 def test_serving_and_building_refuse_a_web_environment_not_ready_alike(web_environment, verb):
     """Fails if `serve start` or `web build` plans while the web environment is not ready, or
     the two refuse it differently: one check, offering what its state allows, as its table gives
-    it (web.md §§ 3–4; envs.md § 3.3)."""
+    it (web.md §§ 3–4; envs.md § 2.2)."""
     from femkit.envs import layout
     from femkit.envs.state import observe, steps
     layout.manifest_file(web_environment.prefix).unlink()                 # no longer as an install leaves it
@@ -609,7 +609,7 @@ def test_apply_answers_with_the_run_address_first_and_refuses_a_stale_digest(cli
     request planned again (web.md § 1; api.md § 3, step 3: "refuses with `PlanStale`, offering the
     same request planned again")."""
     headers = {**AUTH, "Content-Type": "application/json"}
-    request = {"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}   # written in the test's own config
+    request = {"key": "build.cuda_architectures", "value": ["80", "90"]}   # written in the test's own config
     plan = client.post("/api/config/set/plan", headers=headers, data=json.dumps(request)).get_json()
     stale = client.post("/api/config/set/apply", headers=headers,
                         data=json.dumps({"request": request, "digest": "0" * 64}))
@@ -630,7 +630,7 @@ def test_the_event_stream_gives_the_logs_fold_each_time_it_changes_ending_with_t
     § 1)."""
     from femkit.core.eventlog import LogState
     headers = {**AUTH, "Content-Type": "application/json"}
-    request = {"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}
+    request = {"key": "build.cuda_architectures", "value": ["80", "90"]}
     plan = client.post("/api/config/set/plan", headers=headers, data=json.dumps(request)).get_json()
     first = json.loads(client.post("/api/config/set/apply", headers=headers, data=json.dumps(
         {"request": request, "digest": plan["digest"]})).get_data(as_text=True).splitlines()[0])

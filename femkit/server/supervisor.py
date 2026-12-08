@@ -35,7 +35,7 @@ TICK = 0.2   # seconds between two looks for a stop or a restart a signal asked 
 def argv(python: str, web_python: str, module: str, listen: Listen, fds: dict, hold: str, log_max_bytes: int,
          log_keep: int) -> list[str]:
     """The supervisor's command, as `serve start` runs it and its plan shows it: ``module`` its
-    child's, as its declaration names it (envs.md § 4.4); ``fds`` the descriptors it inherits — the
+    child's, as its declaration names it (envs.md § 5); ``fds`` the descriptors it inherits — the
     listening socket, the server's lock, and each environment it uses, held shared: the web
     environment, which runs its child, and the control environment, which runs it."""
     uses = [word for fd in fds["use"] for word in ("--use-fd", str(fd))]
@@ -47,7 +47,7 @@ def argv(python: str, web_python: str, module: str, listen: Listen, fds: dict, h
 
 def child_env(start: Mapping[str, str]) -> dict[str, str]:
     """The child's environment: femkit's own program on the web environment's Python, from the clean
-    start ``start`` (envs.md §§ 4.4, 7)."""
+    start ``start`` (envs.md §§ 5, 8)."""
     return dirs.femkit_env(start)
 
 
@@ -71,7 +71,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, start: Mapping[
               log_keep: int, echo: BinaryIO | None = None, on_child: Callable[[Identity], None] | None = None) -> int:
     """Run the child until a stop, a child that exits by itself, or two deaths by a signal
     within the flap window. Returns the supervisor's exit code. ``start``: the clean start each
-    child begins from (envs.md § 4.4) — `serve foreground`'s, or the detached supervisor's own
+    child begins from (envs.md § 5) — `serve foreground`'s, or the detached supervisor's own
     environment, which `serve start` began so; ``echo``: a terminal the child's output also goes to
     (`serve foreground`); ``on_child``: told each child started."""
     roll = LogRoll(protocol.log_file(listen.name), max_bytes=log_max_bytes, keep=log_keep)
@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     by, next = persist.json_value(args.hold)
     for fd in (args.lock_fd, *args.use_fd):  # held from here for as long as this process runs
         locks.adopt(fd, by, next)
-    # started by `serve start` from the clean start, femkit's checkout its import path (envs.md § 4.4)
+    # started by `serve start` from the clean start, femkit's checkout its import path (envs.md § 5)
     begun = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     return supervise(listen, args.fd, args.python, args.module, begun,
                      log_max_bytes=args.log_max_bytes, log_keep=args.log_keep)

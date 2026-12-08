@@ -68,7 +68,7 @@ class Registration:
     of each schema it checks, another module's possibly (`checks`); what states the keys a
     declaration gives beside a schema (`keys`, web.md § 8.3); and what gives the conda packages the
     projects under the projects root declare for their scripts, which femkit's start hands the envs
-    domain below it (`packages`, definitions.md § 4.7) — the project file's, one module's alone."""
+    domain below it (`packages`, envs.md § 3.6) — the project file's, one module's alone."""
 
     schemas: Mapping[str, type] = field(default_factory=dict)
     checks: Mapping[str, Check] = field(default_factory=dict)
@@ -155,7 +155,7 @@ class Checking:
                                           # resolves to (models.md § 5.1; framework.md § 5)
     fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
                                           # block's meshers, a convert block's converters (workflow.md § 2.1)
-    plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4.8)
+    plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4)
     running: Mapping[str, Running]       # for each part kind a stage kind brings, the environment that kind runs
                                          # in and the modules it provides: what its script may import beside
                                          # its project's packages for that environment — `observe.py`'s, the
@@ -163,7 +163,7 @@ class Checking:
     stages: Mapping[str, stage_kinds.StageKind]   # the stage kinds (workflow.md § 2.1)
     held: Mapping[str, frozenset[str]]   # for each environment, by its name, every package femkit's recipe
                                          # declares or pins for it, by name: what a project's table of
-                                         # packages named after it never adds (definitions.md § 4.7)
+                                         # packages named after it never adds (envs.md § 3.6)
     definitions: Mapping[str, Quantity]  # each real definition whose value is at hand, by name, in SI exactly
     dimensions: Mapping[str, Dimension]  # each definition whose unit reads, its unit's dimension
     unresolved: frozenset[str]           # each whose value is not: its own finding, or the run, says why
@@ -253,7 +253,7 @@ class Checking:
 
 def _plans(ctx: Context) -> dict[str, Plan]:
     """Each engine's plan, by the engine, as its environment's definition declares it — one with no
-    plan yet left out (definitions.md § 4.8)."""
+    plan yet left out (definitions.md § 4)."""
     environments = catalogue.environments(ctx)
     planned = {engine: plan_of(environments[env]) for engine, env in catalogue.engines(ctx).items()}
     return {engine: p for engine, p in planned.items() if p is not None}

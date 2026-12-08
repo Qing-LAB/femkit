@@ -221,7 +221,7 @@ These hold for every change; a review checks each.
 - **Environments through their manager.** A command femkit runs inside an
   environment — an install step, a check — goes through the manager's own
   mechanism, confined to the declared variables
-  ([`envs.md`](../contracts/envs.md) § 4.4); a job enters it as its run script
+  ([`envs.md`](../contracts/envs.md) § 5); a job enters it as its run script
   does, through the target's preamble and the environment's activation
   ([`jobs.md`](../contracts/jobs.md) § 4). Code
   never sets `PATH` or `LD_LIBRARY_PATH` by hand, and never derives a prefix

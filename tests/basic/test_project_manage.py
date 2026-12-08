@@ -587,6 +587,6 @@ def test_upload_is_the_pages_alone_and_its_apply_takes_the_stream_beside_its_req
 
 def test_the_setup_ends_with_project_demos_handed_down_at_femkits_start():
     """Fails if femkit's start does not hand the jobs domain `project demos` as the step a machine's
-    setup ends with (envs.md § 6.2; api.md § 6)."""
+    setup ends with (envs.md § 7.3; api.md § 6)."""
     registry.operations()
     assert [a.command for a in makers.setup()] == ["femkit project demos"]

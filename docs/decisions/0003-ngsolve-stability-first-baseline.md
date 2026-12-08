@@ -10,8 +10,8 @@ one another engine uses
 **Authority:** the reasons only; the pins, options and checks live in
 [`femkit/data/environments/ngsolve.toml`](../../femkit/data/environments/ngsolve.toml),
 the install and validation rules in
-[`definitions.md`](../contracts/definitions.md) § 4 and
-[`envs.md`](../contracts/envs.md) § 4–5
+[`envs.md`](../contracts/envs.md) § 3.2 and
+[`envs.md`](../contracts/envs.md) §§ 4, 6
 
 ## Decision
 
@@ -54,7 +54,7 @@ The build keeps MPI, TaskManager threads, LAPACK, UMFPACK, MUMPS and Hypre.
 Options the pinned source does not have — `NG_FP_CONTRACT`, `USE_METAL`,
 `USE_ACCELERATE_SPARSE` — are not declared as invented disable switches: a
 declared option the project never reads fails its `configure` step
-([`definitions.md`](../contracts/definitions.md) § 4.2). Metal is not a
+([`envs.md`](../contracts/envs.md) § 3.4). Metal is not a
 compiled interface of this release; ROCm, Metal and AmgX packages are forbidden
 in the lock (`forbid`).
 
@@ -98,8 +98,7 @@ NGSolve's own pytest tests keep their own tolerances.
 ## CUDA: the `ngsolve-cuda` environment
 
 The CUDA build is a separate environment, `ngsolve-cuda`, installed only on
-request ([ADR 0005](0005-cuda-environments.md);
-[`definitions.md`](../contracts/definitions.md) § 4.5). This release's CUDA
+request ([`envs.md`](../contracts/envs.md) § 3.5). This release's CUDA
 implementation is compiled ahead of time with NVCC and exposes the older
 `ngsolve.ngscuda` API; the newer NVRTC-based interface is a different one, and
 checks written for it do not apply. `ngsolve-cuda` builds NGSolve with
@@ -110,7 +109,7 @@ Its device check solves with the release's device sparse matrix, vector and CG
 solver APIs, requires the device vectors to live in CUDA memory, and compares
 the result with the same solve on the CPU. GPU qualification is separate from
 the CPU checks: a missing GPU or a failed device check is never reported as a
-GPU solve ([`envs.md`](../contracts/envs.md) § 5). Supporting this interface
+GPU solve ([`envs.md`](../contracts/envs.md) § 6.5). Supporting this interface
 is not a reason to move to a newer source release.
 
 ## Toolchain selection
@@ -132,9 +131,9 @@ CMake ([ADR 0004](0004-elmer-stability-first-baseline.md) has the measurement,
 and shows a pinned build using a library its CMake never names, which is why
 the toolkit is installed whole rather than as the libraries the pinned
 [`ngscuda` build](https://github.com/NGSolve/ngsolve/blob/b42211d28ab7a030e4e669ddfc204152aa5674a0/ngscuda/CMakeLists.txt)
-names), plus the CUDA Python bindings — and `[toolchain]` pins the C, C++ and
-Fortran compilers to gcc 14 — each environment declares and proves its own
-([ADR 0006](0006-toolchain-first.md)). gcc 14 is our compatible choice, not a
+names), plus the CUDA Python bindings — and its own toolchain pins the C,
+C++ and Fortran compilers to gcc 14.4 and brings OpenMPI, proven inside its
+prefix ([`envs.md`](../contracts/envs.md) § 3.3). gcc 14 is our compatible choice, not a
 compiler NGSolve mandates; NVIDIA's NVCC policy covers the host C++ compiler
 and does not itself qualify Fortran or the engine's numerics. Exact package
 builds are in the saved lock ([`envs.md`](../contracts/envs.md) § 4.1).
@@ -172,7 +171,7 @@ ngsolve: the selected NGSolve release
 │   ├── mpi4py → the same MPI implementation
 │   ├── meshio → reading the exported field
 │   └── pytest → the selected upstream NGSolve tests
-└── Toolchain ([toolchain], proven before any source is fetched)
+└── Toolchain (its own, proven before any source is fetched)
     ├── gcc 14 C/C++/Fortran compilers and runtimes; sysroot 2.28
     ├── CMake 4.5 + make
     └── pkg-config, git, bash and the shell utilities
@@ -211,7 +210,7 @@ its enabled interfaces, their dependencies and their toolchain requirements,
 as a whole. Upstream requirements, our candidate choices and what has actually
 passed are recorded apart, in this ADR. A changed definition changes the
 install fingerprint, so the environment is rebuilt and its lock solved again
-([`envs.md`](../contracts/envs.md) § 2). Two rules hold on every change:
+([`envs.md`](../contracts/envs.md) § 6.1). Two rules hold on every change:
 
 - **Review the whole changed package set in the new lock**, not only the
   package you moved: a request for one change can move several packages, and a
@@ -219,7 +218,7 @@ install fingerprint, so the environment is rebuilt and its lock solved again
 - **Never `all` or `native` as CUDA architectures**: their meaning is decided
   at build time, by the toolkit and the build host's GPU, not by the GPUs the
   environment is for. `build.cuda_architectures` names them explicitly, never
-  from a device query ([`definitions.md`](../contracts/definitions.md) § 4.2).
+  from a device query ([`envs.md`](../contracts/envs.md) § 3.4).
 
 ## Acceptance still open
 

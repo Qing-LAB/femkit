@@ -1,8 +1,8 @@
 """Engine adapters, one package per engine (definitions.md § 1).
 
 An engine package registers its ID as ``ENGINE`` and its output readers as ``READERS``
-(definitions.md § 5.3), and, only where its version command prints the version irregularly,
-``read_version`` (definitions.md § 4); ``GENERIC`` holds the readers every engine has.
+(envs.md § 6.4), and, only where its version command prints the version irregularly,
+``read_version`` (envs.md § 3.2); ``GENERIC`` holds the readers every engine has.
 Discovery imports the packages only when asked; importing them probes and starts nothing.
 Everything under this package imports only what framework.md § 1 admits for programs: check
 programs run from it inside engine environments, which hold no femkit dependency.
@@ -21,7 +21,7 @@ from femkit.engines import junit, summary
 
 @dataclass(frozen=True)
 class Output:
-    """What a reader is given about one finished check (definitions.md § 5.3): what the check
+    """What a reader is given about one finished check (envs.md § 6.4): what the check
     wrote in this run, read for the reader by the runner — a reader opens no file — and what the
     check was run with."""
 
@@ -32,12 +32,12 @@ class Output:
     product: str            # what the pinned version is a version of: the engine, or a tool environment
     version: str            # the version the environment's definition pins
     tests: tuple[str, ...] = ()    # pytest: the test node IDs the check names
-    upstream_verdict: bool = True  # ctest: whether the test's own pass or fail counts (definitions.md § 5.1)
+    upstream_verdict: bool = True  # ctest: whether the test's own pass or fail counts (envs.md § 6.2)
 
 
 Reader = Callable[[Output], dict]
 
-#: The readers every engine has, run by the check runner itself (definitions.md § 5.3).
+#: The readers every engine has, run by the check runner itself (envs.md § 6.4).
 GENERIC: dict[str, Reader] = {"summary": summary.read, "junit": junit.read}
 
 
@@ -67,13 +67,13 @@ def registered() -> dict[str, frozenset[str]]:
 
 def reader(engine: str | None, read: str) -> Reader:
     """The reader ``read`` names: a generic one, or its engine's; a tool environment has no
-    engine, and its checks name generic readers only (definitions.md § 4.7)."""
+    engine, and its checks name generic readers only (envs.md § 3.6)."""
     return GENERIC[read] if read in GENERIC else module(engine).READERS[read]
 
 
 def last_line(stdout: str, stderr: str) -> str | None:
     """The version a version command printed, as most print it: the last non-empty line of its
-    standard output — its standard error may carry MPI or library warnings (definitions.md § 4)."""
+    standard output — its standard error may carry MPI or library warnings (envs.md § 3.2)."""
     lines = [line.strip() for line in stdout.splitlines() if line.strip()]
     return lines[-1] if lines else None
 

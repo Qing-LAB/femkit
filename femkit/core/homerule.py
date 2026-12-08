@@ -5,7 +5,7 @@ asked, and by the catalogue under a context's definitions, for `schema check` an
 `dirs` imports this module where it first reads the rule, never at its top: the web server's
 supervisor imports `dirs` (web.md § 4). Each key's value stays on its one line, since the install
 script reads them without a TOML parser: each key is marked so, and a file that writes one otherwise
-does not load (`schema.LINE`; core.md § 2; envs.md § 7)."""
+does not load (`schema.LINE`; core.md § 2; envs.md § 8)."""
 
 from __future__ import annotations
 

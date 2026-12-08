@@ -1,11 +1,11 @@
-"""The package manager in use, and the command lines its kind declares (definitions.md § 6).
+"""The package manager in use, and the command lines its kind declares (envs.md § 3.8).
 
 The install script finds the manager and passes it as FEMKIT_ENV_MANAGER, and so does the
-`femkit` command it writes, unless the shell sets that already (envs.md § 7.1); Python never
+`femkit` command it writes, unless the shell sets that already (envs.md § 8.1); Python never
 searches. Every environment is one of the manager's own, named by
 the catalogue's rule (`catalogue.managed`); its prefix is the one the manager names so
-(`Manager.prefix`), and every command on it names it (envs.md § 1). Every command the manager
-starts begins from the clean start (`envs/start.py`, envs.md § 4.4); what goes into an environment
+(`Manager.prefix`), and every command on it names it (envs.md § 3.1). Every command the manager
+starts begins from the clean start (`envs/start.py`, envs.md § 5); what goes into an environment
 is the recipe's, the person's settings that would change it set aside or refused (`Manager.settings`).
 """
 
@@ -33,7 +33,7 @@ VARIABLE = "FEMKIT_ENV_MANAGER"
 
 @dataclass(frozen=True)
 class Refusing:
-    """A setting of the person's nothing sets aside, refused before any create (envs.md § 4.4)."""
+    """A setting of the person's nothing sets aside, refused before any create (envs.md § 5)."""
 
     key: str          # the setting, as the manager names it
     source: str       # where the manager read it: a file, or its variables
@@ -44,7 +44,7 @@ class Refusing:
 @dataclass(frozen=True)
 class Found:
     """The person's own settings a manager read that would change what goes into an environment
-    (envs.md § 4.4): whether they could be read at all, those set aside — each with where it was read
+    (envs.md § 5): whether they could be read at all, those set aside — each with where it was read
     — and those refused."""
 
     read: bool
@@ -62,7 +62,7 @@ class Manager:
     path: Path
     kind_name: str
     kind: ManagerKind
-    # The clean start every command it starts begins from (envs.md § 4.4): the invocation's variables
+    # The clean start every command it starts begins from (envs.md § 5): the invocation's variables
     # as `envs/start.py` keeps them, `PATH` the system's.
     begins: Mapping[str, str] = field(compare=False, repr=False)
     printed: dict = field(default_factory=dict, compare=False, repr=False)  # a query's command -> what it printed
@@ -70,7 +70,7 @@ class Manager:
     @property
     def environment(self) -> dict[str, str]:
         """The variables its own commands run with: the clean start, nothing of the manager's set by
-        femkit — it runs as the person set it up (envs.md § 4.4)."""
+        femkit — it runs as the person set it up (envs.md § 5)."""
         return dict(self.begins)
 
     def argv(self, template: list[str], **values: str) -> list[str]:
@@ -83,21 +83,21 @@ class Manager:
 
     def create(self, name: str, channels: list[str], packages: list[str]) -> list[str]:
         """The kind's `create` of the environment ``name``, where the manager keeps environments, from
-        the declared channels alone (envs.md §§ 1, 4.4)."""
+        the declared channels alone (envs.md §§ 3.1, 5)."""
         return self._channels(self.argv(self.kind.create, name=name), channels) + list(packages)
 
     def install(self, name: str, channels: list[str], packages: list[str]) -> list[str]:
         """The kind's `install` of ``packages`` into the environment ``name`` as it stands, from the
-        declared channels alone (envs.md §§ 4.1, 4.4)."""
+        declared channels alone (envs.md §§ 4.1, 5)."""
         return self._channels(self.argv(self.kind.install, name=name), channels) + list(packages)
 
     def create_from_lock(self, name: str, lock: Path, channels: list[str]) -> list[str]:
-        """The kind's `create_from_lock`, naming the declared channels where the kind does (envs.md § 4.4)."""
+        """The kind's `create_from_lock`, naming the declared channels where the kind does (envs.md § 5)."""
         return self._named(self.argv(self.kind.create_from_lock, name=name, file=str(lock)), "create_from_lock",
                            channels)
 
     def remove(self, name: str, channels: list[str]) -> list[str]:
-        """The kind's `remove`, naming the declared channels where the kind does (envs.md § 4.4)."""
+        """The kind's `remove`, naming the declared channels where the kind does (envs.md § 5)."""
         return self._named(self.argv(self.kind.remove, name=name), "remove", channels)
 
     def export_lock(self, name: str) -> list[str]:
@@ -109,7 +109,7 @@ class Manager:
 
     def in_environment(self, name: str, command: list[str]) -> list[str]:
         """``command`` run inside the environment ``name`` through the manager's own `run`, by the
-        name (envs.md § 4.4)."""
+        name (envs.md § 5)."""
         return self.argv(self.kind.run, name=name) + list(command)
 
     def version(self) -> tuple[str | None, str | None]:
@@ -161,7 +161,7 @@ class Manager:
 
     def folders(self) -> list[Path]:
         """The folders where the manager keeps environments by their names, in its order (its
-        `envs_dirs`): where it makes one, and where a listed one is named (envs.md § 1)."""
+        `envs_dirs`): where it makes one, and where a listed one is named (envs.md § 3.1)."""
         return [Path(p) for p in self._answer(self.kind.envs_dirs, "where it keeps environments", list)
                 if isinstance(p, str)]
 
@@ -170,7 +170,7 @@ class Manager:
         `environments` query lists, the one it names so — its own name for it (`names`), or, where it
         says none, a listed one in one of the folders where it keeps environments, under its name
         there — asked once until the environments change (`forget`), never formed, and never a listed
-        prefix elsewhere whose last step happens to be the name (envs.md § 1); None where it names
+        prefix elsewhere whose last step happens to be the name (envs.md § 3.1); None where it names
         none so. Refused where the manager gives no list, or names two so."""
         listed = [Path(p) for p in self._answer(self.kind.environments, "where its environments are", list)
                   if isinstance(p, str)]
@@ -191,7 +191,7 @@ class Manager:
         """A folder of the name ``name`` in one of the folders where the manager keeps environments
         by their names — where its create would make the environment, and where its `run` and its
         activation would find it — that it does not list as an environment of that name: an ORPHAN,
-        which femkit never creates over nor removes (envs.md § 3); None where there is none, or where
+        which femkit never creates over nor removes (envs.md § 2); None where there is none, or where
         the manager lists one so."""
         if self.prefix(name) is not None:
             return None
@@ -207,7 +207,7 @@ class Manager:
     def settings(self) -> Found:
         """The person's own settings of this manager that would change what a create, a delivery or a
         create from a lock puts into an environment, by where the manager says it read each (envs.md
-        § 4.4): those its kind's commands set aside, and those it refuses; nothing read where the kind
+        § 5): those its kind's commands set aside, and those it refuses; nothing read where the kind
         declares no way to read them. Refused where the manager does not answer."""
         declared = self.kind.settings
         if declared is None:
@@ -228,7 +228,7 @@ class Manager:
 
     def activation(self, name: str, preamble: Sequence[str], command: str | None) -> list[str]:
         """The shell lines that enter the environment ``name`` on this machine, its ``preamble``
-        before the activation the person stated for it (config.md § 3.1; envs.md § 6.2): `entering`'s,
+        before the activation the person stated for it (config.md § 3.1; envs.md § 7.3): `entering`'s,
         with this manager — whose own hook the shell function needs — checked here; an activation that
         cannot enter as written says why after its line; none while unstated, the preamble alone."""
         entry = entering(self.kind_name, self.kind, str(self.path), name, preamble, command)
@@ -289,10 +289,10 @@ def form(kind: ManagerKind, command: str) -> str | None:
 def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, preamble: Sequence[str],
              command: str | None) -> Entry:
     """The one writer of the lines that enter the environment the manager knows as ``name`` on a
-    machine (envs.md § 1): its ``preamble``, its `activation.preamble` verbatim, then ``command``,
+    machine (envs.md § 3.1): its ``preamble``, its `activation.preamble` verbatim, then ``command``,
     its `activation.command`, with a manager of ``kind`` at ``exe`` — this machine's, or another's
     as its record holds it — so the day-to-day entry lines, a run script prepared for any machine and
-    the line that opens a stage's output are written alike (definitions.md § 6; jobs.md § 4, block 8;
+    the line that opens a stage's output are written alike (envs.md § 3.8; jobs.md § 4, block 8;
     workflow.md § 8). The script form is one line, its script found on PATH; the shell function's
     needs the manager's own hook evaluated first — `<exe> shell.bash hook` for conda, the kind's
     `activate.hook` — never a file guessed from where the manager lies, and the manager there, which
@@ -321,7 +321,7 @@ def _failed(argv: list[str], result: process.ProcessResult) -> str:
 
 
 def kind_of(executable: str | Path) -> str:
-    """The manager kind an executable is: its file's name, the kind file's stem (definitions.md § 6)."""
+    """The manager kind an executable is: its file's name, the kind file's stem (envs.md § 3.8)."""
     return Path(executable).name
 
 
@@ -330,7 +330,7 @@ def named(ctx: Context) -> str | None:
     `femkit` command it writes, unless the shell sets it already), else the
     first variable a kind's activation sets to its executable (`activate.executable`), in the
     order of the kinds' names, that names one femkit has a kind file for — so a micromamba in
-    one is passed over — else the first set (envs.md § 7.1); None when none is named."""
+    one is passed over — else the first set (envs.md § 8.1); None when none is named."""
     kinds = catalogue.managers(ctx)
     activated = [ctx.env[v] for v in dict.fromkeys(k.activate.executable for k in kinds.values()) if ctx.env.get(v)]
     return ctx.env.get(VARIABLE) or next((v for v in activated if kind_of(v) in kinds), None) \
@@ -345,7 +345,7 @@ def named_kind(ctx: Context) -> str | None:
 
 def made(prefix: Path, kinds: Mapping[str, ManagerKind]) -> bool:
     """Whether ``prefix`` is an environment a package manager made: it holds the folder a kind
-    marks every environment it makes with (`environment`) — any kind's (envs.md § 3.1)."""
+    marks every environment it makes with (`environment`) — any kind's (envs.md § 2.1)."""
     return any((prefix / kind.environment).is_dir() for kind in kinds.values())
 
 

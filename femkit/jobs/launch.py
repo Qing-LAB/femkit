@@ -390,7 +390,7 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
                       + "; ".join(f"{x.named}: {x.why}" for x in waiting),
                       tuple({str(x.source): view.command(JOB_STATUS, dir=str(x.source)) for x in waiting}.values()),
                       code="shares-unfinished", subject=named)
-    target = script_target(p.target, copy, kind)
+    target = script_target(p.target, kind)
     if request.members is not None:
         out.walk = script.render(script.Batch(name=request.name, target=target, files=files,
                                               resources=request.resources,

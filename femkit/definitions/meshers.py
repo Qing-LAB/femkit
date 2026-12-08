@@ -1,5 +1,5 @@
 """`femkit/data/meshers/<id>.toml`, `femkit/data/converters/<id>.toml` and an engine's `[plan]`
-(workflow.md § 2.3; geometry.md § 8; definitions.md § 4.8): the fillers of the meshing blocks, and
+(workflow.md § 2.3; geometry.md § 8; definitions.md § 4): the fillers of the meshing blocks, and
 the plan that composes them.
 
 A mesher fills a mesh block and a converter a convert block: the environment that provides it,
@@ -124,7 +124,7 @@ class ConverterDefinition(Block):
 
 
 class Status(Model):
-    """A recipe key's status on a route (definitions.md § 4.8): how exactly the route honours it."""
+    """A recipe key's status on a route (definitions.md § 4): how exactly the route honours it."""
 
     status: Literal["exact", "approximated", "unsupported"] = Field(description="how the route honours the key")
     setting: str = Field(description="the setting it becomes, in words")
@@ -158,7 +158,7 @@ class Solving(Model):
 
 
 class Plan(Model):
-    """An engine's plan (definitions.md § 4.8): its routes for the mesh, and its solve."""
+    """An engine's plan (definitions.md § 4): its routes for the mesh, and its solve."""
 
     mesh: Routes = Field(description="how this engine realises the mesh")
     solve: Solving = Field(description="the solve, and any step merged into it")
@@ -166,7 +166,7 @@ class Plan(Model):
 
 def plan(definition) -> Plan | None:
     """The plan an engine's environment definition declares — the one reader of a plan
-    (definitions.md § 4.8); None for a definition that declares none, an engine with no plan yet."""
+    (definitions.md § 4); None for a definition that declares none, an engine with no plan yet."""
     return getattr(definition, "plan", None)
 
 
@@ -178,7 +178,7 @@ def route(p: Plan, given: bool) -> Route:
 
 def blocks(p: Plan, step: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
     """The blocks ``p`` composes for the conceptual step ``step`` — the plan's table of that name
-    (definitions.md § 4.8) — and whether they realise the study's mesh recipe: for the mesh, the
+    (definitions.md § 4) — and whether they realise the study's mesh recipe: for the mesh, the
     route the case's mesh takes, each block a kind with its filler, which realises the recipe; for
     the solve, its kind, filled by the request."""
     held = getattr(p, step)

@@ -25,7 +25,7 @@ def _root() -> Path:
 
 
 #: Every key `config init` measures, given, so no measurement runs (basic tier).
-GIVEN = {"cuda_architectures": ["80"], "mpi": ["mpirun", "-np", "{ranks}"]}
+GIVEN = {"cuda_architectures": ["80"]}
 
 
 def _theme(text: str) -> Path:

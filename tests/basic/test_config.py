@@ -18,7 +18,7 @@ from femkit.core.schema import DefinitionError
 from femkit.definitions.catalogue import load_schedulers
 
 # Every measured key given, so no measurement runs (basic tier).
-GIVEN = {"cuda_architectures": ["80"], "mpi": ["mpirun", "-np", "{ranks}"]}
+GIVEN = {"cuda_architectures": ["80"]}
 
 
 def init(**fields):
@@ -32,7 +32,7 @@ def test_init_writes_each_key_directly_under_the_line_showing_it():
     entries = key_comments(settings.config_file().read_text())
     shown = {e.path: e.line for e in entries if e.shown}
     written = {e.path: e.line for e in entries if not e.shown and not e.header}
-    assert len(written) == 6 and all(line == shown[path] + 1 for path, line in written.items())
+    assert len(written) == 5 and all(line == shown[path] + 1 for path, line in written.items())
 
 
 def test_init_adds_only_missing_keys_and_never_replaces_a_value():
@@ -47,9 +47,9 @@ def test_init_adds_only_missing_keys_and_never_replaces_a_value():
 
 
 @pytest.mark.parametrize("request_, refusal", [
-    ({"key": "launch.mpi", "value": ["mpirun", "-np", "4"]}, ("invalid-value", "launch.mpi")),  # no {ranks}
-    ({"key": "launch.mpirun", "value": ["mpirun"]}, ("invalid-request", "config.set")),         # no such key
-], ids=["a launcher without {ranks}", "a key config.toml has not"])
+    ({"key": "build.jobs", "value": ["0"]}, ("invalid-value", "build.jobs")),                        # not positive
+    ({"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}, ("invalid-request", "config.set")),  # no such key
+], ids=["no compile job", "a key config.toml has not"])
 def test_an_invalid_value_or_key_is_refused_before_anything_is_written(request_, refusal):
     """Fails if config set writes a value the model rejects, or takes a key the file has not —
     the key a closed set in its request's schema, as a form built from it shows (config.md § 3.1)."""
@@ -246,7 +246,7 @@ def test_a_broken_config_file_is_refused_naming_the_file(text):
     settings.config_file().parent.mkdir(parents=True, exist_ok=True)
     settings.config_file().write_text(text)
     with pytest.raises(DefinitionError) as caught:
-        planned("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])
+        planned("config.set", key="build.jobs", value=["8"])
     assert caught.value.file == str(settings.config_file())
 
 
@@ -288,13 +288,14 @@ def test_a_settings_step_is_chosen_from_its_fields_declaration():
     """Fails if the step that states a key another command needs is chosen otherwise than by the
     key's field: `config init`, once, for the keys it asks for (`ask`) — `paths.projects` and the
     activation among them — and `config set`, its value to fill, for one it proposes but cannot here
-    (`propose`), `launch.mpi` (config.md § 3.2: "a setting's next step is built in one place … its
-    step is `config init` … a key `config init` proposes but cannot here … is `config set`")."""
+    (`propose`), `build.cuda_architectures` (config.md § 3.2: "a setting's next step is built in one
+    place … its step is `config init` … a key `config init` proposes but cannot here … is `config
+    set`")."""
     def said(keys):
         return [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in settings.steps(keys)]
     assert said(["paths.projects"]) == [("config.init", {}, [])]
     assert said(["activation.preamble", "activation.command"]) == [("config.init", {}, [])]
-    assert said(["launch.mpi"]) == [("config.set", {"key": "launch.mpi"}, ["value"])]
+    assert said(["build.cuda_architectures"]) == [("config.set", {"key": "build.cuda_architectures"}, ["value"])]
     assert said(["activation.command", "build.cuda_architectures"]) == [
         ("config.init", {}, []), ("config.set", {"key": "build.cuda_architectures"}, ["value"])]
 
@@ -305,8 +306,7 @@ def test_a_settings_example_runs_as_typed_a_word_for_each_of_its_words():
     the command takes with its quotes and refuses; a list as one word, `'80 90'`, a single item
     (config.md §§ 3.1–3.2; a next step runs as it is written, docs/README.md § 3.2, T7)."""
     import shlex
-    for key, words in [("paths.projects", ["/path/to/projects"]), ("build.cuda_architectures", ["80", "90"]),
-                       ("launch.mpi", ["mpirun", "-np", "{ranks}"])]:
+    for key, words in [("paths.projects", ["/path/to/projects"]), ("build.cuda_architectures", ["80", "90"])]:
         (step,) = settings.setting([key])
         said = shlex.split(str(step).rsplit("VALUE e.g. ", 1)[1])
         assert said == words, str(step)
@@ -323,7 +323,7 @@ def test_a_settings_value_to_fill_takes_the_words_its_key_takes():
         (fill,) = settings.setting([key])[0].fills
         return fill.json_schema
     words = {"type": "array", "items": {"type": "string"}, "minItems": 1}
-    assert fragment("launch.mpi") == words
+    assert fragment("build.cuda_architectures") == words
     assert fragment("build.jobs") == {**words, "maxItems": 1}
     assert fragment("activation.command") == {**words, "maxItems": 1, "items": {
         "type": "string", "enum": ["source activate", "conda activate", "mamba activate"]}}

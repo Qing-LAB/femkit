@@ -27,7 +27,7 @@ Other documents own these:
   built geometry, the mesh's check and how each engine's plan realises the
   mesh: [`geometry.md`](geometry.md);
 - an engine's plan as a declaration: [`definitions.md`](definitions.md)
-  § 4.8;
+  § 4;
 - the rules each part is checked by: [`models.md`](models.md);
 - how prep turns the person's files into one engine's instructions, and
   what the person's scripts read: [`translation.md`](translation.md);
@@ -83,7 +83,7 @@ rule is [`../design.md`](../design.md)'s, and
   conversion, translation or stage card.
 - The **workflow** and its **execution** are the **translation**. They are
   the description consolidated for the engine chosen to solve, at prep, by
-  the plan that engine declares ([`definitions.md`](definitions.md) § 4.8).
+  the plan that engine declares ([`definitions.md`](definitions.md) § 4).
   The consolidation is a conversion and, where the engine does better, an
   optimization. Every stage instance, its folder and its job exist only for
   a chosen engine, derived from its plan (§§ 2–5). They are drawn in their
@@ -156,7 +156,7 @@ the observables for every engine:
   `observe` kind.
 
 Each engine's plan, `[plan]` in its definition
-([`definitions.md`](definitions.md) § 4.8), declares how it realises the
+([`definitions.md`](definitions.md) § 4), declares how it realises the
 mesh and the solve:
 
 - which blocks realise the mesh, for a mesh from the geometry and for a
@@ -245,7 +245,7 @@ tables give way to the reference pages once those render each file's rows
   - The second is `plan = true`: the step is left to the chosen engine's
     plan. The plan then names the blocks that realise it (the mesh's
     route), or the kind that does (the solve's, `[plan.solve] kind`;
-    [`definitions.md`](definitions.md) § 4.8).
+    [`definitions.md`](definitions.md) § 4).
 - Each filler type, under `[fillers.<type>]`.
 - Each stage kind, that is each building block, under `[kinds.<kind>]`.
 - `closing`: the step a study's jobs end with, once its observe stages in
@@ -318,7 +318,7 @@ A kind states these:
     mesh, by the role's name. It gives the output of that block of the role
     the input names, whatever its type: the solve's `mesh`, Elmer's folder
     `mesh/elmer` from the conversion, and its `report`. Every route has a
-    block (§ 2; [`definitions.md`](definitions.md) § 4.8).
+    block (§ 2; [`definitions.md`](definitions.md) § 4).
   - `form`: its engine's form, for its case ([`models.md`](models.md)
     § 9.1). It gives the solve's command, which its input writer's form
     gives, at prep alone. It also gives the files the solve writes: each
@@ -409,7 +409,7 @@ It never reads a step's or a kind's name, nor an engine's plan, so every
 engine solves the same cases and the same loop. A stage's documents are
 built from what its kind is handed alone, never from the case's ID. The
 solve runs its case's loop, one **set** after another, as the engine's plan
-says ([`definitions.md`](definitions.md) § 4.8, `[plan.solve] loop`;
+says ([`definitions.md`](definitions.md) § 4, `[plan.solve] loop`;
 [`jobs.md`](jobs.md) § 5.6). Its read and translate stages read each set's
 output. An observe stage computes each observable at each set. A case with
 no loop runs one set.
@@ -539,8 +539,8 @@ may import ([`models.md`](models.md) § 5.2).
 
 **A project's own packages.** An environment with a table of its name in
 the project file takes exactly what the project lists there
-([`definitions.md`](definitions.md) § 4.7), and `env install` installs
-them into it ([`envs.md`](envs.md) § 2). Which environments take them, and
+([`envs.md`](envs.md) § 3.6), and `env install` installs
+them into it ([`envs.md`](envs.md) § 6.1). Which environments take them, and
 for which scripts, is [`models.md`](models.md) § 2.
 
 In summary, each slot by its source:
@@ -569,7 +569,7 @@ A template's placeholders are the core's one grammar
 - the rest name the stage's own files.
 
 **The programs a stage's job runs** are entries of femkit's one registry of
-its programs, `femkit/data/programs.toml` ([`envs.md`](envs.md) § 4.4).
+its programs, `femkit/data/programs.toml` ([`envs.md`](envs.md) § 5).
 They lie beside the programs an operation starts, in one shape
 ([ADR 0027](../decisions/0027-the-translation.md) decision 8).
 
@@ -1079,7 +1079,7 @@ stage is made from these:
   installed, which lies in the same file until the map (plan § 4,
   checklist item 14e). A plan is never among them: the blocks it
   composes are the stage's kind, its filler and the stages it takes from
-  ([`definitions.md`](definitions.md) § 4.8).
+  ([`definitions.md`](definitions.md) § 4).
 - the **files it brings**, each by its SHA-256: the component's script and
   declared files, or the observables part's `observables.toml` and
   `observe.py`.
@@ -1115,7 +1115,7 @@ programs and modules it runs, the writer that wrote its input), how its
 environment is installed (its install fingerprint, the packages a project
 adds to it), a whole plan, or a part of a declaration it does not read. Each keeps its
 own fingerprint where its own owner uses it. An environment's is the envs
-domain's ([`envs.md`](envs.md) § 2). A run enters its environment by its
+domain's ([`envs.md`](envs.md) § 6.1). A run enters its environment by its
 name, as the earlier tool's run does, and records the build it entered as
 a fact of the run, never a reason to stop ([`jobs.md`](jobs.md) § 4,
 block 9; not built yet, plan § 4, T). So a change to femkit's code, a
@@ -1706,7 +1706,7 @@ engine (§ 1).
 | the study's own file does not load. A table every study states, `[solve]` or `[meshing]`, left out is among the causes, which `project check` finds at the file ([`models.md`](models.md) § 5.1) | `UsageError` · `unloadable` | the study; next: `project check` |
 | `--engine` naming an engine that no engine environment declares | `UsageError` · `no-such-engine` | the name given; next: prep with each engine that can solve the study |
 | `--engine` naming an engine whose plan does not realise the study's mesh at a geometry order of its cases (§ 2.2) | `Refused` · `has-findings`, carrying the error `no-input` at the study's `mesh` | the study's `mesh`; next: prep with each engine that can take it |
-| `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 3.3), `env install model_prep` where it is absent |
+| `model_prep` in a state that does not allow its use, for a project with a computed definition | `Refused` · `not-allowed` (or `Busy`, while a command holds it) | `model_prep`; next: that state's own steps ([`envs.md`](envs.md) § 2.2), `env install model_prep` where it is absent |
 | the cases cannot be made: the refusals of [`models.md`](models.md) § 5.3, passed through as they are, kind, code and subject. `study flow` passes them too | theirs | theirs |
 | prep or `study flow` naming no engine. Prep is the consolidation for an engine, and there is nothing to consolidate without one | `UsageError` · `engine-unchosen` | the study; next: the same command with `--engine E`, for each engine that can solve the study |
 | a line the engine cannot take, `unsupported`, with no customization covering it (§ 6, `held_back`). With T it is not refused: the solves it concerns are held back, every other stage is written, and prep exits 0. Until then prep is refused ([`models.md`](models.md) § 7) | `match-open` (a warning of prep's plan and outcome, one per such line, T); until then `Refused` · `unsupported` | with T, the study's file, naming the line and each solve it holds back ([`models.md`](models.md) § 7); next: `study match STUDY --engine ENGINE`, a customization, or another engine. Until then, every line is in one refusal, the first line its subject, with no next step |
@@ -1724,7 +1724,7 @@ and says what the stages wait for. `study flow` refuses the target's
 refusals, since its graph is the machine's. Where the steps
 are what writes this machine's record, they are the record machine's own:
 `config init` first, while a key the person states is unset. That is the
-one source that `doctor`'s row reads too ([`envs.md`](envs.md) § 6.1).
+one source that `doctor`'s row reads too ([`envs.md`](envs.md) § 7.2).
 
 ## 8. Results kept, and opened
 
@@ -1733,7 +1733,7 @@ femkit never removes or overwrites it ([`jobs.md`](jobs.md) § 2). Each
 output is opened as its artifact type says (§ 2.2). A view with an
 environment is a `shell` action ([`web.md`](web.md) § 7.2) that carries
 that environment's entry lines: the machine's preamble, then the
-activation, written by the one writer ([`envs.md`](envs.md) § 6.2;
+activation, written by the one writer ([`envs.md`](envs.md) § 7.3;
 [`jobs.md`](jobs.md) § 4). So the line runs from the person's shell. A view
 outside femkit names the file alone. `study flow` shows each stage's
 outputs and their views. `case list` names each case's stages and states.
@@ -1828,7 +1828,7 @@ reads only what its owner declares:
 | piece | module | built |
 |---|---|---|
 | conceptual steps, stage kinds and each one's `resources`, filler types, artifacts | `femkit/data/stages.toml`, `femkit/data/artifacts.toml`; `femkit/definitions/stages.py` | yes, except the translate kind, the translator filler type and the artifacts NGSolve's plan joins (plan § 4, T). Each kind's `resources` is not built yet (plan § 4, checklist item 14b). With it go a kind's `job` and `batch`, and the `[jobs]` table |
-| each engine's plan | `[plan]` in its environment definition ([`definitions.md`](definitions.md) § 4.8). One function reads it, `definitions/meshers.py`'s `plan`, which the graph, folder writing and the `plan` filler rule call. With the map (plan § 4, T, "The map"), the plan lies in the engine's `engine.toml` ([`translation.md`](translation.md) § 6.4) | Elmer's; NGSolve's not yet (plan § 4, checklist item 14g) |
+| each engine's plan | `[plan]` in its environment definition ([`definitions.md`](definitions.md) § 4). One function reads it, `definitions/meshers.py`'s `plan`, which the graph, folder writing and the `plan` filler rule call. With the map (plan § 4, T, "The map"), the plan lies in the engine's `engine.toml` ([`translation.md`](translation.md) § 6.4) | Elmer's; NGSolve's not yet (plan § 4, checklist item 14g) |
 | meshers and converters | `femkit/data/meshers/`, `femkit/data/converters/`; `femkit/definitions/meshers.py`. An engine's plan names them ([`geometry.md`](geometry.md) §§ 6, 8) | `gmsh`, `given` and `elmergrid`; `netgen` not yet (plan § 4, checklist item 14g), `readgmsh` not yet (plan § 4, T, slice 2) |
 | output translators | `femkit/data/translators/`, and the person's own (§ 2.4) | no (plan § 4, T) |
 | the graph | `femkit/workflow/graph.py`: the stages, their boxes and the jobs prep forms from them. It also holds where each axis enters, and which axes make cases and which a loop | yes, except the translate nodes (plan § 4, T). The jobs, where each axis is fed, and the loop are not built yet (plan § 4, checklist item 14b) |

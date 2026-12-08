@@ -1,4 +1,4 @@
-"""The `elmer-solver-log` reader: what an Elmer CTest case's own log says (definitions.md § 5.3).
+"""The `elmer-solver-log` reader: what an Elmer CTest case's own log says (envs.md § 6.4).
 
 Elmer's test harness writes `test-stdout_<ranks>.log` (an MPI build) or
 `test-stdout.log`, and a `TEST.PASSED*` marker, into the test's working directory;

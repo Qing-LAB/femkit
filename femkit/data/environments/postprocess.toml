@@ -1,6 +1,6 @@
 # Where a project's observe.py scripts run (models.md § 5.2; ADR 0025 decision 5): numpy, scipy,
 # matplotlib, the netCDF4 library and xarray, through which the one store writes (decision 6), and
-# meshio, to read what an engine wrote. A tool environment (definitions.md § 4.7): conda-forge
+# meshio, to read what an engine wrote. A tool environment (envs.md § 3.6): conda-forge
 # packages alone, nothing built, no engine. A project adds packages to it in its project file's
 # `[postprocess]` table (models.md § 2). What observe.py may import is what this file lists under
 # `modules`, with the modules its own project's packages declare. A default: every project's

@@ -119,7 +119,7 @@ def _run_enters(ctx: Context, m) -> Any:
     """Whether `<manager> run -n femkit` runs inside the prefix the manager lists for the control
     environment here (jobs.md § 9.1): true or false only when it ran and said which prefix it ran in;
     unknown, with why, otherwise. The program that says so is declared, `enters`, and runs through the
-    one door into the control environment, as every command in an environment runs (envs.md § 4.4)."""
+    one door into the control environment, as every command in an environment runs (envs.md § 5)."""
     try:
         there = inside.entered(ctx, dirs.CONTROL)
     except Refusal as exc:

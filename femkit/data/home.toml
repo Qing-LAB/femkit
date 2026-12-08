@@ -3,7 +3,7 @@
 # asked — never at import — by scripts/install-env.sh before Python runs, for the control
 # environment's lock, and by tools/manual.py, which unsets the home's variable in a session; each
 # reads this file in the checkout, holding no copy. Outside the home lie only the projects root
-# (`paths.projects`) and the `femkit` link, the install script's (envs.md § 7). Each value is on one
+# (`paths.projects`) and the `femkit` link, the install script's (envs.md § 8). Each value is on one
 # line, which its model holds it to: the install script reads them without a TOML parser.
 
 # The variable that names the home; an empty value is unset, `~` is expanded, a relative path is

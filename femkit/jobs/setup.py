@@ -1,4 +1,4 @@
-"""This machine's setup: `doctor` and `env bootstrap` (envs.md § 6.1, § 6.2).
+"""This machine's setup: `doctor` and `env bootstrap` (envs.md §§ 7.2, 7.3).
 
 They live in `jobs`, the top domain, because both read or write this machine's record
 (jobs.md § 9) besides the configuration and the environments below it. `env bootstrap`
@@ -47,12 +47,12 @@ class DoctorRow(Model):
     ready: bool = Field(description="whether it is ready")
     next: list[view.Action] = Field(default_factory=list, description="what makes it ready")
     counted: bool = Field(default=True, description="whether this machine needs it to be ready; developer tools "
-                          "never count", json_schema_extra={"doc": "envs.md § 6.1"})
+                          "never count", json_schema_extra={"doc": "envs.md § 7.2"})
 
 
 class DoctorResult(Result):
     rows: list[DoctorRow] = Field(description="each item doctor checks, with its state and what makes it ready",
-                                  json_schema_extra={"doc": "envs.md § 6.1"})
+                                  json_schema_extra={"doc": "envs.md § 7.2"})
 
     def ok(self) -> bool:
         return all(r.ready for r in self.rows if r.counted) and super().ok()
@@ -67,13 +67,13 @@ class DoctorResult(Result):
             *(view.Next(label=f"for {r.subject}", actions=r.next) for r in self.rows if not r.ready and r.next)])
 
 
-UNKNOWN = "unknown"             # a row that cannot be observed: its detail says why (envs.md § 6.1)
+UNKNOWN = "unknown"             # a row that cannot be observed: its detail says why (envs.md § 7.2)
 
 
 def _control_row(ctx: Context) -> DoctorRow:
     """The control environment, observed by the rules `femkit/data/states/control.toml` declares
-    (envs.md § 7.2) in the prefix the manager lists under its name, ready when current, with the
-    command its state allows (§ 7.3); `unknown` while no manager is named to ask where it is."""
+    (envs.md § 2.4) in the prefix the manager lists under its name, ready when current, with the
+    command its state allows (§ 8.2); `unknown` while no manager is named to ask where it is."""
     m = control.machine(ctx)
     try:
         facts, state = control.observe(ctx)
@@ -113,7 +113,7 @@ def _record_row(ctx: Context, config: settings.UserConfig) -> DoctorRow:
 
 def named(ctx: Context) -> tuple[str, str]:
     """What doctor's rows call this machine's record — the item bootstrap writes last — and every
-    environment, while none can be observed: each its table's `label` (envs.md § 6.1; core.md § 7)."""
+    environment, while none can be observed: each its table's `label` (envs.md § 7.2; core.md § 7)."""
     return record.machine(ctx).label, env_state.machine(ctx).label
 
 
@@ -125,7 +125,7 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     record_, environments = named(ctx)
     try:
         loaded = settings.load(ctx)
-    except DefinitionError as exc:  # said as the row's state: doctor always reports (envs.md § 6.1)
+    except DefinitionError as exc:  # said as the row's state: doctor always reports (envs.md § 7.2)
         unloaded = "config.toml does not load"
         return DoctorResult(rows=[*rows, DoctorRow(subject="config.toml", state="does not load", detail=exc.summary(),
                                                    ready=False),
@@ -141,7 +141,7 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     for name, env in catalogue.load(ctx).environments.items():
         f, state = env_state.observe(ctx, name)
         on_request = not env.default and state is m.states.absent  # never installed: not this machine's lack
-        deliver = env_state.delivering(ctx, f, state)   # what the projects add that it lacks (envs.md § 6.1)
+        deliver = env_state.delivering(ctx, f, state)   # what the projects add that it lacks (envs.md § 7.2)
         ready = (state is m.states.ready or on_request) and not deliver
         detail = "installed only when you ask" if on_request else \
             f"to add: {', '.join(deliver)}" if deliver else \
@@ -153,12 +153,12 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     return DoctorResult(rows=rows)
 
 
-OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test tooling (envs.md § 6.1)
+OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test tooling (envs.md § 7.2)
 
 
 def _opt_in_row(f: env_state.EnvFacts) -> list[DoctorRow]:
     """The `<name> opt-in` row beside an installed environment whose definition declares opt-in records
-    (envs.md § 6.1): how many of its items — its packages, and its steps' results — its prefix lacks, each
+    (envs.md § 7.2): how many of its items — its packages, and its steps' results — its prefix lacks, each
     named with its reason, and the command that adds them — never counted against the machine's
     readiness. None for an environment declaring none, or not installed, which its own row says."""
     if not f.opt_in_present or f.prefix_kind != "environment":
@@ -187,7 +187,7 @@ class BootstrapOutcome(Outcome):
     entry: list[view.Action] = Field(default_factory=list, description="the lines that enter femkit's environment "
                                      "in a shell here")
     next: list[view.Action] = Field(default_factory=list, description="what to do next: set your projects root if "
-                                    "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 6.2"})
+                                    "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 7.3"})
 
     def ok(self) -> bool:
         return super().ok() and self.doctor is not None and self.doctor.ok()
@@ -226,7 +226,7 @@ def _login_node(ctx: Context, req: BootstrapRequest) -> list[Issue]:
     """Where large builds belong in an interactive allocation — a machine with a scheduler, outside
     any job: most likely a login node, whose limits kill large builds — bootstrap's warning, in the
     words its place's row of `where.toml` gives, where the scheduler kind declares its `interactive`
-    command (envs.md § 6.2)."""
+    command (envs.md § 7.3)."""
     here = place(catalogue.schedulers(ctx), ctx.env)
     words = catalogue.where(ctx)[here.where].allocation
     if words is None or here.kind is None or not here.kind.interactive:
@@ -239,9 +239,9 @@ def _login_node(ctx: Context, req: BootstrapRequest) -> list[Issue]:
 
 def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
     """Refused before anything runs: no manager named, which every environment is found and made by
-    (envs.md §§ 1, 7.1); an `activation.command` the named manager's kind has no form of, since the
+    (envs.md §§ 3.1, 8.1); an `activation.command` the named manager's kind has no form of, since the
     entry lines bootstrap ends with, and every run script here, enter an environment by it
-    (config.md § 3.1; envs.md § 6.2)."""
+    (config.md § 3.1; envs.md § 7.3)."""
     m = resolve(ctx)
     if command is None or form(m.kind, command) is not None:
         return
@@ -256,7 +256,7 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
 
 def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
     """The lines that enter femkit's control environment as a person enters any of the manager's,
-    which a new shell does not need (envs.md § 6.2): the preamble, then the activation the person
+    which a new shell does not need (envs.md § 7.3): the preamble, then the activation the person
     stated of the control environment, by its name — which puts `femkit` on the path too — both
     written by the one writer of an environment's entry lines (`manager.entering`), or, while the
     activation is unstated, the step that states it; then `femkit doctor`. The lines are written
@@ -268,7 +268,7 @@ def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
 
 
 def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
-    """The environments `env bootstrap` installs (envs.md § 6.2): every default one — and, asked
+    """The environments `env bootstrap` installs (envs.md § 7.3): every default one — and, asked
     ``dev_tools``, every one whose definition declares opt-in records, `web` among them, which it
     otherwise never installs — in order."""
     envs = catalogue.environments(ctx)
@@ -307,7 +307,7 @@ class EnvBootstrap:
                 issues.append(Issue(severity="info", code="ready", subject=name, message=f"{name} is ready; left alone"))
                 continue
             installs[name] = sub.model_dump(mode="json")
-            f, state = env_state.observe(planned, name)   # what it does there, its install's row (envs.md § 3.3)
+            f, state = env_state.observe(planned, name)   # what it does there, its install's row (envs.md § 2.2)
             does = "; ".join(row(planned, name, sub, "planned", state.value).describe)
             steps.append(Step(id=f"install:{name}", describe=f"{name}, {state.value}: {does} "
                                                              f"({text.count(len(sub.steps), 'step')}, as "

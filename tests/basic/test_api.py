@@ -1269,24 +1269,24 @@ def test_an_options_help_writes_its_value_as_a_refusal_writes_it():
 def test_an_options_value_is_written_as_the_shell_takes_it_and_a_repeated_one_with_dots():
     """Fails if an option's help or refusal writes a choice holding a space unquoted — `--activation
     source activate|…`, which typed so passes two words — or an option given once for each value
-    without its `...` — `--mpi MPI` — so the person cannot tell it repeats (api.md § 4.1)."""
+    without its `...` — `--preamble PREAMBLE` — so the person cannot tell it repeats (api.md § 4.1)."""
     shown = " ".join(CliRunner().invoke(build(), ["config", "init", "--help"]).output.split())
     assert "--activation 'source activate'|'conda activate'|'mamba activate'" in shown
-    assert "--mpi MPI..." in shown and "--preamble PREAMBLE..." in shown
-    out = CliRunner().invoke(build(), ["config", "init", "--mpi", "mpiexec", "--json"])
-    assert json.loads(out.stdout)["message"].startswith("--mpi MPI... is `mpiexec`")
+    assert "--cuda-architectures CUDA_ARCHITECTURES..." in shown and "--preamble PREAMBLE..." in shown
+    out = CliRunner().invoke(build(), ["config", "init", "--jobs", "0", "--json"])
+    assert json.loads(out.stdout)["message"].startswith("--jobs JOBS is `0`")
 
 
 def test_a_value_given_as_words_takes_each_word_as_typed_one_beginning_with_a_dash_among_them():
-    """Fails if `config set`'s value cannot be typed as its words — `-np` read as an option the command
+    """Fails if `config set`'s value cannot be typed as its words — `-s` read as an option the command
     lacks and refused, a list's words not each its item — or if the command's own options stop being
-    read as options among them, `--dry-run` taken as a word of the value (api.md § 4.1: `words`;
-    config.md § 3.2: "a word may begin with `-`, `config set launch.mpi mpirun -np {ranks}`")."""
+    read as options among them, `--dry-run` taken as a word of the value (api.md § 4.1: `words`)."""
     from femkit.config import settings
-    out = CliRunner().invoke(build(), ["config", "set", "launch.mpi", "mpirun", "-np", "{ranks}", "--dry-run", "--json"])
+    out = CliRunner().invoke(build(), ["config", "set", "activation.preamble", "module", "load", "-s", "mamba",
+                                       "--dry-run", "--json"])
     plan = json.loads(out.stdout)["plan"]
-    assert plan["request"]["value"] == ["mpirun", "-np", "{ranks}"]
-    assert [s["describe"] for s in plan["steps"]] == ["set launch.mpi: unset -> mpirun -np {ranks}"]
+    assert plan["request"]["value"] == ["module", "load", "-s", "mamba"]
+    assert [s["describe"] for s in plan["steps"]] == ["set activation.preamble: unset -> module load -s mamba"]
     assert not settings.config_file().exists()
     out = CliRunner().invoke(build(), ["config", "set", "build.cuda_architectures", "80", "90", "--yes"])
     assert out.exit_code == 0
@@ -1553,7 +1553,7 @@ def test_a_fill_built_for_a_request_field_carries_its_whole_schema_its_help_and_
 
 #: What `config init` is given here: every key that would be measured, so nothing is (basic tier),
 #: and what only a person states (config.md § 3.1).
-STATED = {"cuda_architectures": ["80"], "mpi": ["mpirun", "-np", "{ranks}"], "no_preamble": True,
+STATED = {"cuda_architectures": ["80"], "no_preamble": True,
           "command": "conda activate"}
 #: The study every plan below that takes one prepares: the Laplace square's, solved by Elmer, and the
 #: environments its stages run in.

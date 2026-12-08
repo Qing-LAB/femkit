@@ -161,7 +161,7 @@ class ConceptualStep(Model):
 
     kinds: list[str] | None = Field(default=None, description="the kinds that realise it for every engine, in order")
     plan: bool = Field(default=False, description="whether the chosen engine's plan realises it, naming its blocks "
-                                                  "or its kind", json_schema_extra={"doc": "definitions.md § 4.8"})
+                                                  "or its kind", json_schema_extra={"doc": "definitions.md § 4"})
 
     @model_validator(mode="after")
     def _one(self) -> "ConceptualStep":

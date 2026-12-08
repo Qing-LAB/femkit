@@ -10,15 +10,19 @@ thread_variables = ["OMP_NUM_THREADS"]
 [packages]
 conda = [
   "curl",
-  "openmpi", "mpi4py", "libblas=*=*openblas", "liblapack=*=*openblas", "scalapack",
+  "mpi4py", "libblas=*=*openblas", "liblapack=*=*openblas", "scalapack",
   "mumps-mpi", "hypre", "parmetis", "gmsh=4.15.2", "meshio", "numpy",
+  # femkit writes the NetCDF files Elmer/Ice reads with xarray, on the netCDF4 library.
+  "xarray",
 ]
+# Elmer/Ice's NetCDF readers link NetCDF's C and Fortran libraries: each taken as the MPI's build.
+mpi = ["hdf5", "libnetcdf", "netcdf-fortran", "netcdf4"]
 forbid = ["rocm", "rocalution", "cudss", "ngsolve", "netgen"]
 
-[toolchain]                           # its own compilers and build tools, proven before any source is fetched (definitions.md § 4.6)
+[toolchain]                           # its own compilers, build tools and MPI, proven before any source is fetched (envs.md § 3.3)
 packages = [
-  # gcc 14: ADR 0004.
-  "gcc_linux-64=14", "gxx_linux-64=14", "gfortran_linux-64=14",
+  # gcc 14.4: ADR 0004. The Fortran libraries' limit follows from gfortran's pin (envs.md § 3.3).
+  "gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4",
   # The C library the builds link against: unpinned, the compilers take the newest sysroot (2.39),
   # whose startup objects need an x86-64-v3 processor; 2.28's need only the baseline (ADR 0006).
   "sysroot_linux-64=2.28",
@@ -29,13 +33,21 @@ packages = [
 ]
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
-mpi = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its MPI's compiler wrappers: two ranks are run
+
+[toolchain.mpi]                       # the MPI it runs on
+packages = ["openmpi"]
+# Each library of `[packages] mpi` is taken as OpenMPI's build: its serial build beside OpenMPI runs serially.
+build = "mpi_openmpi_*"
+wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }  # its compiler wrappers: two ranks are run
+# Its own mpirun, never srun, on a workstation and under a scheduler alike: the environment's MPI
+# and a cluster's process manager need not agree (jobs.md § 7).
+launch = ["mpirun", "-np", "{ranks}"]
 
 [provides]                            # beyond its toolchain's tools, which the toolchain step proves
 executables = ["python", "mpirun", "ElmerGrid", "ElmerSolver", "ElmerSolver_mpi", "gmsh"]
-modules = ["meshio"]
+modules = ["meshio", "numpy", "h5py", "xarray", "netCDF4"]
 
-# Its plan (definitions.md § 4.8): Gmsh's meshing, then ElmerGrid's conversion, then the solve —
+# Its plan (definitions.md § 4): Gmsh's meshing, then ElmerGrid's conversion, then the solve —
 # for a mesh from the geometry, and, with the pass-through, for one the component's script writes.
 [plan.mesh.geometry]
 blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]
@@ -224,14 +236,15 @@ EXTERNAL_PARPACK = false
 WITH_UMFPACK = true
 EXTERNAL_UMFPACK = false
 WITH_ELMERGUI = false
-WITH_ElmerIce = false
+WITH_ElmerIce = true                  # Elmer/Ice, as its own CI builds it (ubuntu-elmerice.yaml)
 WITH_ROCALUTION = false
 MPI_TEST_MAXPROC = "3"                # ParMmg's re-meshing test runs on three ranks
 WITH_MKL = false
 HAVE_QP = true
 WITH_CHOLMOD = false
 WITH_XIOS = false
-WITH_NETCDF = false
+WITH_NETCDF = true                    # Elmer/Ice's readers of NetCDF files
+NETCDF_ROOT = "{prefix}"              # where Elmer's FindNETCDF looks: the environment's NetCDF
 WITH_ELMERGUITESTER = false
 WITH_ELMERGUILOGGER = false
 WITH_Trilinos = false
@@ -249,11 +262,12 @@ USE_CONTIGUOUS = false
 WITH_AMGX = true
 AMGX_ROOT = "{prefix}"
 
-# ---- checks (envs.md § 5).
+# ---- checks (envs.md § 6.5).
 # Elmer's own CTest cases, read from the solver's Norm / RefNorm lines: one case
 # with one and two threads must agree; Hypre and MUMPS each over two ranks; AmgX
-# on the GPU must match MUMPS. gmsh and ElmerGrid mesh a square. The runner holds the
-# ranks and threads each log reports to the check's own (definitions.md § 5.2).
+# on the GPU must match MUMPS. Elmer/Ice's ForceToStress proves Elmer/Ice, and its UGridDataReader
+# its NetCDF reader. gmsh and ElmerGrid mesh a square. The runner holds the
+# ranks and threads each log reports to the check's own (envs.md § 6.3).
 
 [[checks]]
 id = "mesh"
@@ -281,6 +295,22 @@ threads = 2
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-3 } }
 agree = "vector-helmholtz"
+
+[[checks]]
+id = "elmer-ice"
+kind = "ctest"
+build = "elmer"
+test = "ForceToStress"
+read = "elmer-solver-log"
+expect = { reference_error = { max = 1e-6 } }
+
+[[checks]]
+id = "elmer-ice-netcdf"
+kind = "ctest"
+build = "elmer"
+test = "UGridDataReader"
+read = "elmer-solver-log"
+expect = { reference_error = { max = 1e-4 } }
 
 [[checks]]
 id = "hypre-mpi"
@@ -354,7 +384,7 @@ rtol = 1e-4
 quantity = "norm_2"
 rtol = 1e-3
 
-[cuda]                                # the CUDA environment, elmer-cuda (definitions.md § 4.5)
+[cuda]                                # the CUDA environment, elmer-cuda (envs.md § 3.5)
 description = "CUDA: the AmgX solver"
 # CUDA 12.8 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
 # profilers pin a krb5 the toolchain's CMake cannot share (ADR 0004). NVTX for Elmer's FindAMGX.

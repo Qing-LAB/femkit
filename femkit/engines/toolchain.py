@@ -1,4 +1,4 @@
-"""The toolchain's own program, run inside an environment (definitions.md § 4.6; envs.md § 4.1).
+"""The toolchain's own program, run inside an environment (envs.md §§ 3.3, 4.1).
 
 It measures and reports, as one JSON object on stdout; femkit judges the report. Like every
 program under `femkit/engines/`, it imports only what framework.md § 1 admits — its own package's

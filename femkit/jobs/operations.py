@@ -45,9 +45,9 @@ class EnvironmentRow(Model):
     """One environment a record lists (jobs.md § 9.1), beside its state here now where it differs."""
 
     name: str = Field(description="the environment")
-    state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 3.2"})
+    state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 2.1"})
     gpu: str = Field(description="whether its GPU checks passed, when ready or failing",
-                     json_schema_extra={"doc": "envs.md § 5"})
+                     json_schema_extra={"doc": "envs.md § 6.5"})
     now: str = Field(description="its state here now, where it differs from the record's")
 
 

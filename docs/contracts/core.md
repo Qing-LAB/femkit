@@ -227,7 +227,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `stated` | a field a file may leave out while it is being written. `project check` asks for it, and `study prep` requires it. What a material's dataset rests on is one ([`materials.md`](materials.md) § 3) |
   | `choices` | the declaration whose names a field takes: `importers`, `environments`, `templates`, `meshers` or `engines`. It is read when a help or a refusal is built (`provide` and `choices` above; [`api.md`](api.md) § 6) |
   | `upload` | a request field whose value arrives as a streamed body. At plan it holds the file's description. At apply it holds the same, with the stream beside it ([`api.md`](api.md) § 2.3) |
-  | `line` | a key of a shipped file that the install script reads without a TOML parser ([`envs.md`](envs.md) § 7). `load_text` holds the file's text to it, as said below |
+  | `line` | a key of a shipped file that the install script reads without a TOML parser ([`envs.md`](envs.md) § 8). `load_text` holds the file's text to it, as said below |
 
   For a `line` key, `load_text` holds the file's text to this form:
   - the key stands at the start of a line of its table, as `key = value`;
@@ -364,13 +364,13 @@ def host() -> str           # this machine's name. It keys the runtime folder, a
                             # machine without a scheduler (jobs.md § 9.1): the one host name femkit reads
 CONTROL = "control"                     # the control environment's name, and its lock's subject (§ 5)
 COMMAND = "femkit"                      # the command a person types, as the install script writes and links it
-def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 7)
+def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 8)
 def definitions() -> Path               # its shipped definitions, checkout()/femkit/data, which
                                         # Context.from_process fills a context with (api.md § 2.4)
 def install_script() -> Path            # the install script by its absolute path in the checkout. Every step
-                                        # that names it prints this path, so it pastes from any folder (envs.md § 7)
+                                        # that names it prints this path, so it pastes from any folder (envs.md § 8)
 def femkit_argv(python, module, *arguments) -> list[str]   # femkit's own Python program: the module run with -P
-def femkit_env(start) -> dict[str, str]  # its environment: the clean start `start` (envs.md § 4.4), with the
+def femkit_env(start) -> dict[str, str]  # its environment: the clean start `start` (envs.md § 5), with the
                                          # checkout alone as PYTHONPATH, the door's one addition (§ 8)
 def home_source() -> tuple[Path, str]   # the home, and what chose it: FEMKIT_HOME, or `default`
 def home_step(label) -> Action          # `export FEMKIT_HOME=PATH`, with the folder to fill in. It is the one
@@ -385,9 +385,9 @@ femkit's is chosen apart from the others, and no two folders can disagree
 about which home they are in.
 
 - The `femkit` link is the install script's, and lies outside the home.
-  `dirs` names no folder for it ([`envs.md`](envs.md) § 7).
+  `dirs` names no folder for it ([`envs.md`](envs.md) § 8).
 - Where an environment lies is the package manager's to say, asked by the
-  environment's name ([`envs.md`](envs.md) § 1). No folder of `dirs` holds
+  environment's name ([`envs.md`](envs.md) § 3.1). No folder of `dirs` holds
   an environment.
 - The web server's supervisor imports this module ([`web.md`](web.md) § 4).
   So the module imports only the standard library and the core's errors at
@@ -597,7 +597,7 @@ These rules hold for every file:
 - A file whose appearance means "done", such as a manifest or
   `prepared.json`, is written **last**, by one of these calls. That write is
   the commit point. The install script's control stamp follows the same
-  rule in bash ([`envs.md`](envs.md) § 7.2).
+  rule in bash ([`envs.md`](envs.md) § 2.4).
 - Appending is the one write that is not atomic: a log's lines, and an event
   log's records (§ 6). Each append is flushed and fsynced before it
   returns.
@@ -664,7 +664,7 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
     ([`jobs.md`](jobs.md) § 5);
   - `control`, the control environment. The install script takes it alone
     to create or remove the environment, and shared while femkit runs from
-    it, in bash with `flock` ([`envs.md`](envs.md) § 7.3).
+    it, in bash with `flock` ([`envs.md`](envs.md) § 8.2).
 
   A name is made of letters, digits, `.`, `_` and `-`, and starts with a
   letter or a digit (`locks.SUBJECT`). A name outside this grammar is a
@@ -757,8 +757,8 @@ they are a fold over its event log instead (§ 6).
 | table | subject | facts and predicates | contract |
 |---|---|---|---|
 | `part.toml` | a part of a project | `projects/state.py` | [`projects.md`](projects.md) § 8 |
-| `environment.toml` | an engine or tool environment | `envs/state.py` | [`envs.md`](envs.md) § 3 |
-| `control.toml` | the control environment | `envs/control.py`. The install script holds the same rules in bash, and a test holds the two equal | [`envs.md`](envs.md) § 7.2 |
+| `environment.toml` | an engine or tool environment | `envs/state.py` | [`envs.md`](envs.md) § 2 |
+| `control.toml` | the control environment | `envs/control.py`. The install script holds the same rules in bash, and a test holds the two equal | [`envs.md`](envs.md) § 2.4 |
 | `server.toml` | a web server | `server/state.py` | [`web.md`](web.md) § 4 |
 | `record.toml` | a record of this machine | `jobs/record.py` | [`jobs.md`](jobs.md) § 9.3 |
 | `run.toml` | a run of a calculation folder, a stage's run among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
@@ -772,7 +772,7 @@ these keys:
 
 | key | what it holds |
 |---|---|
-| `label` | optional. What a person calls its subject where a report lists it beside subjects of other kinds: doctor's row ([`envs.md`](envs.md) § 6.1), or a finding's `label` (§ 10) |
+| `label` | optional. What a person calls its subject where a report lists it beside subjects of other kinds: doctor's row ([`envs.md`](envs.md) § 7.2), or a finding's `label` (§ 10) |
 | `heading` | optional. The heading that the next steps its subjects' states allow stand under, where a report lists them together: a study's stages', or the parts' ([`workflow.md`](workflow.md) § 7) |
 | `[states]` | its states, in order, each with the sentence that says when it is observed. A state's name is `[a-z][a-z0-9_]*`, as is every name a condition uses (`states.NAME`) |
 | `[[rules]]` | in order: `state`, and `when`, the condition on the machine's named facts that gives that state. A condition joins names with `and`, `or`, `not` and parentheses. The last rule's `when` is `otherwise`, and only the last rule's is. A table may have `past` in place of that last rule |
@@ -946,7 +946,7 @@ def tail(path: Path, lines: int) -> list[str]   # a log's last lines, read from 
   exactly the mapping given. Callers build environments from declared data.
   Nobody edits `PATH` or library paths by hand. The one fixed `PATH` is the
   confinement's system part, under the manager's activation
-  ([`envs.md`](envs.md) § 4.4).
+  ([`envs.md`](envs.md) § 5).
 - With `log`, stdout and stderr go together to that file, for builds and
   checks. Without it, both are captured whole, for short answers a reader
   parses. `run` opens its log itself, with the standard library alone. The
@@ -982,10 +982,10 @@ def tail(path: Path, lines: int) -> list[str]   # a log's last lines, read from 
   - femkit starts one of its own Python programs with `dirs.femkit_argv` and
     `dirs.femkit_env`. That is the clean start every process for an
     environment begins from, which the envs domain's one door gives
-    (`envs/start.py`, [`envs.md`](envs.md) § 4.4), with femkit's checkout
+    (`envs/start.py`, [`envs.md`](envs.md) § 5), with femkit's checkout
     alone as its `PYTHONPATH`. That is the door's one addition for femkit's
     own code, and femkit adds no filter of its own ([`envs.md`](envs.md)
-    § 7).
+    § 8).
 
   ```python
   @dataclass(frozen=True)

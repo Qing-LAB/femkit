@@ -81,7 +81,7 @@ def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
 
 # ------------------------------------------------------------------ what start refuses
 
-SERVER = "server"   # the server's child, by its name in programs.toml: its environment and module (envs.md § 4.4)
+SERVER = "server"   # the server's child, by its name in programs.toml: its environment and module (envs.md § 5)
 
 
 def _child(ctx: Context):
@@ -93,7 +93,7 @@ def _child(ctx: Context):
 def _uses(ctx: Context) -> tuple[str, ...]:
     """The environments a running server uses, each held shared for as long as it runs (web.md § 4):
     the web environment, which runs its child, and the control environment, which runs its
-    supervisor — its subject the control environment's name (envs.md § 7.3)."""
+    supervisor — its subject the control environment's name (envs.md § 8.2)."""
     from femkit.envs import layout
     return (layout.subject(_child(ctx).environment), dirs.CONTROL)
 
@@ -101,7 +101,7 @@ def _uses(ctx: Context) -> tuple[str, ...]:
 def web_python(ctx: Context) -> str:
     """The Python of the environment the server's child runs in, `web`; refused where that
     environment's state does not allow its use, with that state's own next steps (web.md § 4;
-    envs.md § 3.3)."""
+    envs.md § 2.2)."""
     from femkit.envs import layout
     from femkit.envs.state import usable
     return str(layout.python(usable(ctx, _child(ctx).environment, "the web server").prefix))

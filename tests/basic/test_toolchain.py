@@ -1,5 +1,5 @@
 """The toolchain: declared by each environment, proven before any source is fetched, and every
-command in a prefix confined to it (definitions.md § 4.6; envs.md § 4.1, § 4.4).
+command in a prefix confined to it (envs.md §§ 3.3, 4.1, 5).
 
 The program that runs inside an environment is exercised in the field tier
 (tests/field/test_toolchain_on_this_machine.py); here, femkit's side: the plan, the confinement, the judgement.
@@ -8,44 +8,69 @@ The program that runs inside an environment is exercised in the field tier
 from __future__ import annotations
 
 import shlex
+import tomllib
 
 import pytest
 
-from tests.kit import apply, ctx, made, planned, refused
-from femkit.core.errors import Unstated
-from femkit.definitions.catalogue import load_environments
+from tests.kit import ctx, made, planned
+from femkit.definitions.catalogue import CUDA_SUFFIX, load_environments
 from femkit.engines.toolchain import LANGUAGES
 from femkit.envs import checks, install, toolchain
 
 
 def test_every_environment_with_builds_solves_its_own_toolchain():
     """Fails if an engine environment's solve lacks its toolchain's compilers, sysroot or build
-    tools — they would come from wherever the solver or the host chose (definitions.md § 4.6)."""
+    tools — they would come from wherever the solver or the host chose (envs.md § 3.3)."""
     for name, env in load_environments(ctx().definitions).items():
         if env.builds:
             assert env.toolchain and set(env.toolchain.packages) <= set(env.packages.conda), name
+
+
+def test_each_environment_on_mpi_solves_its_own_mpi_and_takes_its_libraries_as_that_mpis_build():
+    """Fails if an engine environment on MPI does not solve its own toolchain's MPI, or if a
+    library its recipe takes as the MPI's build is solved as another build, or listed twice: a
+    serial library beside the MPI runs serially (envs.md § 3.3)."""
+    root = ctx().definitions
+    engines = {name: env for name, env in load_environments(root).items() if env.engine}
+    assert {n for n, env in engines.items() if env.on_mpi and not n.endswith(CUDA_SUFFIX)} == {"elmer", "ngsolve"}
+    for name, env in engines.items():
+        mpi = env.toolchain.mpi
+        assert set(mpi.packages) <= set(env.packages.conda), name
+        taken = tomllib.loads((root / "environments" / f"{name.removesuffix(CUDA_SUFFIX)}.toml").read_text())
+        for library in taken["packages"]["mpi"]:
+            assert [c for c in env.packages.conda if c.split("=")[0] == library] == \
+                [f"{library}=*={mpi.build}"], (name, library)
+
+
+def test_every_fortran_toolchain_holds_its_libraries_to_what_its_gfortran_reads():
+    """Fails if an environment with a Fortran compiler solves without `libgfortran5` held below
+    the next major of its pinned gfortran: a library built by a newer gfortran ships module files
+    this compiler refuses, and the build dies at its `use` line (envs.md § 3.3)."""
+    for name, env in load_environments(ctx().definitions).items():
+        if env.toolchain and "fortran" in env.toolchain.compilers:
+            pin = next(s for s in env.toolchain.packages if s.startswith("gfortran_linux-64="))
+            major = int(pin.split("=")[1].split(".")[0])
+            assert f"libgfortran5<{major + 1}" in env.packages.conda, name
 
 
 def test_the_toolchain_is_proven_before_any_source_is_fetched(manager):
     """Fails if the toolchain check is missing from an install, or comes after a download
     (envs.md § 4.1)."""
     c = ctx()
-    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])
     ids = [s.id.split("/", 1)[1] for s in planned("env.install", names=["elmer"])[1].steps]
     assert ids.index("forbid") < ids.index("toolchain") < min(i for i, s in enumerate(ids) if s.startswith("fetch:"))
 
 
-def test_an_mpi_environment_is_refused_while_launch_mpi_is_unset_and_told_how_to_set_it(manager):
-    """Fails if an install of an MPI environment is planned with no launcher for its
-    toolchain check's two ranks, or the command the refusal names does not make it plannable
-    (envs.md § 4.1)."""
-    with refused(Unstated, "setting-unset", "launch.mpi") as caught:
-        planned("env.install", names=["elmer"])
-    (step,) = caught.value.next
-    (fill,) = step.fills
-    assert step.call.operation == "config.set" and fill.field == "value"
-    apply(step.call.operation, **step.call.request, value=fill.example)  # the step it offers, with the value it offers
-    assert planned("env.install", names=["elmer"])[1].steps
+def test_the_toolchain_check_runs_its_two_ranks_by_the_environments_launch_line():
+    """Fails if the toolchain check of an environment on MPI is asked to run its MPI programs with
+    anything but the launch line of the MPI the environment runs on, on two ranks, or with
+    wrappers other than that MPI's (envs.md § 3.3; envs.md § 4.1)."""
+    for name, env in load_environments(ctx().definitions).items():
+        mpi = env.toolchain.mpi if env.on_mpi else None
+        if env.proven_toolchain and mpi:
+            asked = toolchain.spec(env)
+            assert asked["launcher"] == [w.replace("{ranks}", "2") for w in mpi.launch], name
+            assert asked["mpi"] == mpi.wrappers, name
 
 
 LEAKS = {"CC": "/opt/site/gcc", "LD_LIBRARY_PATH": "/opt/site/lib", "HYPRE_ROOT": "/opt/site",
@@ -59,7 +84,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
     """Fails if a command femkit runs inside the prefix — the toolchain check, configure,
     compile, install, the audit, the version probe, a check — or the manager's own create sees a
     compiler, search path or package root the person's shell set, or loses the locale: each begins
-    from the clean start (envs.md § 4.4)."""
+    from the clean start (envs.md § 5)."""
     for name, value in {**LEAKS, "LC_ALL": "C.UTF-8"}.items():
         monkeypatch.setenv(name, value)
     handed = tmp_path / "handed"   # the variables each command was handed, as the manager received them
@@ -67,7 +92,6 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
     manager_doing('  "env list") @LISTS@ ;;\n  "info --json") @FOLDERS@ ;;\n'   # where its environments are,
                   '  "config --show-sources") @SETTINGS@ ;;\n'                # as it keeps them; the settings it read
                   f'  *) env -0 > "$(mktemp -p {shlex.quote(str(handed))})"; exit 1 ;;')   # each fails at once
-    apply("config.set", key="launch.mpi", value=["mpirun", "-np", "{ranks}"])  # its toolchain check runs MPI
     made("ngsolve")                                                  # as its create left it
     t = install.target(ctx(), "ngsolve")
     env = t.env
@@ -136,7 +160,7 @@ def test_a_program_that_cannot_start_is_a_finding_not_a_crash(tmp_path, monkeypa
     """Fails if a compiler the kernel cannot run, for any language a toolchain may name, or a
     launcher not on the confined PATH, crashes the toolchain program — losing every finding
     already made — instead of being reported as a program that does not build or run
-    (envs.md § 4.1, definitions.md § 4.6)."""
+    (envs.md § 4.1, envs.md § 3.3)."""
     from femkit.engines import toolchain as program
     broken = tmp_path / "cc"
     broken.write_text("#!/no/such/interpreter\n")

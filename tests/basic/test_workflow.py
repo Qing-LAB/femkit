@@ -52,8 +52,7 @@ def here(tmp_path):
     """This machine as config.toml and its record state it: activation by `conda activate`, the
     manager's root a folder of the test's own, and the `gmsh` environment listed with its install
     fingerprint — what forming a stage's identity reads (workflow.md § 4)."""
-    kit.apply("config.init", no_preamble=True, command="conda activate",
-              mpi=["mpirun", "-np", "{ranks}"], cuda_architectures=["80"])
+    kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     return write_record("local", **SOLVED)
 
 
@@ -480,8 +479,7 @@ def test_a_record_of_this_machine_by_another_name_is_this_machines_and_names_the
     name, in one function (workflow.md § 7: "on the cluster, its own record `cluster-a` is this
     machine's, as `local` is"; § 4: "the target's machine, by its record's identity of the host,
     never the record's name"; jobs.md § 3, step 2)."""
-    kit.apply("config.init", no_preamble=True, command="source activate",
-              mpi=["mpirun", "-np", "{ranks}"], cuda_architectures=["80"])
+    kit.apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
     for name in SOLVED:
         kit.installed(name)
     kit.apply("job.probe", write=True)
@@ -707,7 +705,7 @@ def test_the_gmsh_environments_check_hands_the_stage_programs_what_the_plans_sta
     `documents` no longer makes (a contract still holding `brep`), arguments older than a program's, a
     module a program runs with left out, or a document of the
     template's other than prep writes — so `env validate gmsh` fails on a sound environment, as it did
-    once the stage programs moved and the check stayed (definitions.md § 4.7; workflow.md §§ 2.1, 5).
+    once the stage programs moved and the check stayed (envs.md § 3.6; workflow.md §§ 2.1, 5).
     Nothing is run: no gmsh is needed to compare what is handed."""
     from femkit.engines.stages import environment_check as check
     prepped()
@@ -1500,8 +1498,8 @@ def test_what_writes_this_machines_record_is_said_from_one_source_config_init_fi
     for each of its alternatives; or names other steps than `doctor`'s row of the record does
     (workflow.md § 7: "A step that needs a value only the person knows … is the command that asks
     for it in words (`config init`)"; "`config init` first while a key the person states is unset
-    — the one source `doctor`'s row reads too"; envs.md § 6.1)."""
-    kit.apply("config.init", no_preamble=True, mpi=["mpirun", "-np", "{ranks}"],
+    — the one source `doctor`'s row reads too"; envs.md § 7.2)."""
+    kit.apply("config.init", no_preamble=True,
               cuda_architectures=["80"])
     outcome = prepped()
     (waiting,) = [i for i in outcome.issues if i.code == "no-record"]
@@ -2313,7 +2311,7 @@ def program_runs(log: Path) -> int:
 def test_prep_is_refused_where_model_prep_is_not_installed(laplace, here):
     """Fails if prep of a study whose project has a computed definition, where `model_prep` is not
     installed, is not refused about it with its install, as the environment's table gives an absent
-    one's next steps, before anything is written (workflow.md § 7; envs.md § 3.3: "one `envs` check
+    one's next steps, before anything is written (workflow.md § 7; envs.md § 2.2: "one `envs` check
     refuses any other state with that state's own next steps")."""
     with open(laplace / "project.toml", "a") as f:
         f.write(HALF[0])
@@ -2584,8 +2582,7 @@ def test_a_solve_asking_gpus_is_made_from_its_environments_cuda_twin(laplace):
     rather than the environment it asks GPUs of (workflow.md § 4: "the environment it resolves to for
     the job it rides — its definition's, or its `-cuda` twin's where the study's `[solve]` resources
     ask GPUs"; framework.md § 5)."""
-    kit.apply("config.init", no_preamble=True, command="conda activate",
-              mpi=["mpirun", "-np", "{ranks}"], cuda_architectures=["80"])
+    kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     write_record("local", **SOLVED, **{"elmer-cuda": "c" * 64})
     _solve_table(laplace, "gpus = 0", "gpus = 1")
     assert prepped().ok()

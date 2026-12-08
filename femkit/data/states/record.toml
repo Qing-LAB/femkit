@@ -31,7 +31,7 @@ when = "drifted"
 state = "current"
 when = "otherwise"
 
-# What `env bootstrap` does to this machine's record (envs.md § 6.2), each task with the sentence its
+# What `env bootstrap` does to this machine's record (envs.md § 7.3), each task with the sentence its
 # plan says, and its guard: `installs`, bootstrap installs an environment, which a record measured
 # before would list as it was. One that is missing, does not load or is stale is measured and
 # written; a current one only where environments are installed, and kept otherwise.
@@ -52,7 +52,7 @@ current = ["renew"]
 # record's name — `local`, this machine's own, is the probe's default and is not named. A current
 # record is measured again by its own probe where a prepare says an environment is not installed
 # there, its environments changed since (jobs.md § 3, step 4), and beside one `env bootstrap` keeps
-# (envs.md § 6.2); `doctor` and `job machines` name no step for a record that is current.
+# (envs.md § 7.3); `doctor` and `job machines` name no step for a record that is current.
 [actions.absent]
 probe = { describe = "measure this machine, and write its record", operation = "job.probe", request = { write = true, name = "{name}" } }
 

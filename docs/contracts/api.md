@@ -43,7 +43,7 @@ class ListRequest(Model):
 
 class EnvRow(Model):
     name: str = Field(description="environment name")
-    state: str = Field(description="observed state (envs.md § 3.2)")
+    state: str = Field(description="observed state (envs.md § 2.1)")
 
 class ListResult(Result):
     rows: list[EnvRow]
@@ -225,7 +225,7 @@ class Plan(Model):
 **A step stands under what is done to its subject.** Several steps may be
 one part of what an operation does to one subject, such as each
 environment's steps in `env install`, headed by the environment's name and
-its tasks' sentences ([`envs.md`](envs.md) § 3.3). Each such step names that
+its tasks' sentences ([`envs.md`](envs.md) § 2.2). Each such step names that
 heading in its `under`, and its `describe` says its own part alone. A
 heading is said once, above the steps after it that share it, wherever steps
 are shown: the plan as text and on the page, and the steps of a run as they
@@ -290,7 +290,7 @@ line never loses whose it is.
      recording, so each step is recorded once.
    - The first step that does not finish stops the run. The exception is
      steps that do not depend on one another (`env bootstrap`'s installs,
-     envs.md § 6.2): then every step runs, and the run fails if any step
+     envs.md § 7.3): then every step runs, and the run fails if any step
      did not finish.
 
 ```python
@@ -397,7 +397,7 @@ absence as no engine chosen ([`models.md`](models.md) § 11.1;
 | request field | command line |
 |---|---|
 | `json_schema_extra={"cli": "argument"}` | a positional argument. A `list[...]` field takes one or more |
-| `json_schema_extra={"cli": "words"}` | a positional argument whose words are taken as typed, a word that begins with `-` among them: `config set`'s value, `mpirun -np {ranks}` ([`config.md`](config.md) § 3.2). A word that looks like an option its command does not know goes into that argument. The command's own options are still read as options |
+| `json_schema_extra={"cli": "words"}` | a positional argument whose words are taken as typed, a word that begins with `-` among them: `config set`'s value, such as a preamble line `module load mamba` ([`config.md`](config.md) § 3.2). A word that looks like an option its command does not know goes into that argument. The command's own options are still read as options |
 | `json_schema_extra={"cli": "--from"}` | an option spelt so, where the field's name cannot be the word: `project new`'s `source` is `--from` |
 | `json_schema_extra={"hidden": True}` | an option femkit itself writes and the person never types: the walk of a job's sequence writes `job launch --in-sequence … --in-job …` ([`jobs.md`](jobs.md) § 4.2). It is taken as any option, and left out of the command's help and the page's form ([`core.md`](core.md) § 2) |
 | `bool`, default `False` | a flag, `--name`. A `bool` field with another default cannot be written as a flag, and is refused when the operation is declared |
@@ -506,7 +506,7 @@ written by [`../README.md`](../README.md) § 3.2.
 - **The first line is tagged** `[group verb]`, as in `[config init] …`, and
   says the outcome in a few words. The details follow, indented.
 - **Values are shown as typed**, never as Python or JSON: a path as a path,
-  a command line as a command line (`mpirun -np {ranks}`), a list joined by
+  a command line as a command line (`module load mamba`), a list joined by
   spaces, and `unset` and `none` in words (`text.show`).
 - **A value inside a sentence** — a refusal's, a finding's, a file's
   problem's — is set apart in backticks, `` `Bowtie` ``, never in Python's
@@ -536,7 +536,7 @@ written by [`../README.md`](../README.md) § 3.2.
     the launcher the install script links from `~/.local/bin`, or from the
     folder its `--bin` named. It is on the path of any shell that has that
     folder on it, and of one where the control environment is activated
-    ([`envs.md`](envs.md) § 7). femkit itself is never installed.
+    ([`envs.md`](envs.md) § 8). femkit itself is never installed.
   - Contracts write commands the same way, or leave out the leading
     `femkit` (`env install NAME`) where the context makes it plain.
 - **A refusal** is `[group verb] refused: <reason>`, and `next -- instead:`
@@ -634,7 +634,7 @@ something, and what binds a state machine.
 | `schemas` | each part schema it owns, by the key a layout names it by ([`projects.md`](projects.md) § 4), and its model |
 | `checks` | the key of each schema it checks, and its check. The schema may be another module's, as the materials package checks a component's assignment ([`projects.md`](projects.md) § 6) |
 | `keys` | the key of each schema beside which a declaration states keys, and what states them ([`web.md`](web.md) § 8.3): a physics' formulation, a step's kind, a material's properties |
-| `packages` | what gives the conda packages that the projects under the projects root declare for their scripts ([`definitions.md`](definitions.md) § 4.7). It is the project file's module's, and one module's alone |
+| `packages` | what gives the conda packages that the projects under the projects root declare for their scripts ([`envs.md`](envs.md) § 3.6). It is the project file's module's, and one module's alone |
 
 Adding such a module adds a line to `PARTS`. A module that hands the jobs
 domain something declares it in one shape too, `HANDS =
@@ -674,7 +674,7 @@ it:
   `engines`, each by the catalogue's loader.
 - **The packages.** It hands the envs domain what gives the packages the
   projects under the projects root declare, by `envs.state.provide`
-  ([`definitions.md`](definitions.md) § 4.7). That is the `packages` of the
+  ([`envs.md`](envs.md) § 3.6). That is the `packages` of the
   one module of `PARTS` that registers it; two such modules, or none, is a
   defect.
 - **The jobs domain.** It hands the jobs domain what the domains above it
@@ -690,7 +690,7 @@ it:
     It is the `projects` domain's.
   - `setup`: the step a machine's setup ends with, `project demos`. It is
     the `projects` domain's too, so `env bootstrap`, in `jobs`, ends with it
-    while importing nothing above it ([`envs.md`](envs.md) § 6.2).
+    while importing nothing above it ([`envs.md`](envs.md) § 7.3).
 
   `register_hands` hands them by one call, `jobs.makers.provide`, every
   name's at once. The makers are keyed by their operation, so `job launch`,

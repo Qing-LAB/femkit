@@ -273,7 +273,7 @@ such that user would have the right hint when he edits the script?"
   - [`geometry.md`](../contracts/geometry.md) §§ 2–3 (the JSON of inputs and
     `[inputs.definitions]` give way to `defs`; the script is read without
     running it) and § 8 (`keeps`; the recipe's rows on the meshers);
-  - [`definitions.md`](../contracts/definitions.md) §§ 1, 2.2, 4 and 4.8
+  - [`definitions.md`](../contracts/definitions.md) §§ 1, 2.2, 4; [`envs.md`](../contracts/envs.md) § 3.2
     (the tree, the loader's rules, the environment file's keys, the plan's
     home);
   - [`workflow.md`](../contracts/workflow.md) §§ 2.1 (the engine filler),
