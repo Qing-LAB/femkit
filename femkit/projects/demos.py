@@ -192,14 +192,16 @@ def place(project: Project, fresh: Template) -> None:
 def replace(project: Project, layout: Layout, fresh: Template, moved: Aside, moment: str) -> Path:
     """A demo replaced (module docstring): what ``moved`` names moved, as it stood, into
     `replaced/<moment>/`, ``moment`` the replacement's own, taken as it runs — never its plan's
-    (api.md § 3) — each folder whole, each ended job's address under it relocated; then the
-    shipped example's files placed afresh, and the record written last. Where it moved them."""
+    (api.md § 3) — each folder whole, each ended job's address under it relocated, and no folder
+    of yours left that the move emptied; then the shipped example's files placed afresh, and the
+    record written last. Where it moved them."""
     to = project.path(replaced_at(layout, moment))
     for top in moved.folders:
         persist.move(project.path(top), to / top, replace=False)
         addresses.moved(project.path(top), to / top)
     for f in moved.files:
         persist.move(project.path(f), to.joinpath(*PurePosixPath(f).parts), replace=False)
+    persist.remove_emptied(project.folder, moved.files)
     persist.copy_tree(fresh.folder, project.folder, only=fresh.files, into=True)
     placed.write(project.path(RECORD), record_of(fresh))
     return to

@@ -3,9 +3,8 @@ loaded by the core's one TOML reader — by `dirs.rule` from the checkout, when 
 asked, and by the catalogue under a context's definitions, for `schema check` and the reference.
 
 `dirs` imports this module where it first reads the rule, never at its top: the web server's
-supervisor imports `dirs` (web.md § 4). Each key's value stays on its one line, since the install
-script reads them without a TOML parser: each key is marked so, and a file that writes one otherwise
-does not load (`schema.LINE`; core.md § 2; envs.md § 8)."""
+supervisor imports `dirs` (web.md § 4). The install script reads what it needs of the rule from its
+generated data (envs.md § 8)."""
 
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from typing import Literal
 from pydantic import Field
 
 from femkit.core import dirs
-from femkit.core.schema import LINE, Model, load_toml, matching
+from femkit.core.schema import Model, load_toml, matching
 
 #: A shell variable's name, as the rule names one: the home's.
 VARIABLE = r"[A-Z_][A-Z0-9_]*"
@@ -38,12 +37,9 @@ Folder = Literal[tuple(HomeFolders.model_fields)]
 class HomeRule(Model):
     """`femkit/data/home.toml`: femkit's home, and every folder derived from it (config.md § 2)."""
 
-    variable: str = matching(VARIABLE, description="the variable that names femkit's home",
-                             json_schema_extra={LINE: True})
-    default: str = Field(description="the home where the variable is unset: this folder under the home folder",
-                         json_schema_extra={LINE: True})
-    folders: HomeFolders = Field(description="each folder of the home, at its place under the home",
-                                 json_schema_extra={LINE: True})
+    variable: str = matching(VARIABLE, description="the variable that names femkit's home")
+    default: str = Field(description="the home where the variable is unset: this folder under the home folder")
+    folders: HomeFolders = Field(description="each folder of the home, at its place under the home")
     every_file: list[Folder] = Field(description="the folders `config path` lists every file of; of the others, "
                                                  "it lists what their top level holds")
 

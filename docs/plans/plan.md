@@ -72,7 +72,7 @@ chain behind it is [`../contracts/models.md`](../contracts/models.md) § 1.
 | # | the person | femkit | built by |
 |---|---|---|---|
 | 1 | `bash scripts/install-env.sh bootstrap` | builds and proves the control environment and the default ones — `elmer`, `ngsolve`, `gmsh`, `model_prep` and `postprocess` — writes the machine record; `doctor` says ready | built; the cluster runs, M1 |
-| 2 | `config set paths.projects /data/projects` | sets the projects root | built, and `config init` asks for it |
+| 2 | `config init`, when bootstrap left the projects root unset | asks for the projects root, and sets it | built |
 | 3 | `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | copies it whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
@@ -187,34 +187,6 @@ layout, `conventions.md` § 2; group wires rose)
    command (`femkit project upload …` in a held folder's or a demo's
    refusal, chapter 2's demo-rename example): said as where it is on the
    page (`api.md` § 2). With G. S.
-2c. [ ] `scripts/install-env.sh` cut to what must run before the control
-   Python exists: finding the manager, making or rebuilding the control
-   environment, the lock that keeps a rebuild from removing the environment
-   a running femkit uses, and what decides whether to rebuild it. Everything
-   else it does again today — the start lines, the control state, the
-   settings refused, the launcher's text, the home's reading, the control
-   digest, a shell word's quoting — done by femkit's Python alone, and the
-   shell copies and the tests holding them equal dropped (the person,
-   2026-12-02: the shell only as the frame, for what is OS-specific and
-   plain — piping, processes; strings, logic and parsing in Python). The
-   person, 2026-12-08: "shell setup the framework, and let the best tool do
-   the right job": the shell does what is hard in Python, such as connecting
-   one tool's session to the next; Python does every rule, string, path, file
-   and record. So the design is a table, reviewed with the person before it
-   is built: every piece the script does today, where it goes, and the reason
-   its job needs that tool, never its name. The launcher's `{manager}`, added in 14c, is among the copies
-   that go. The launcher is then filled by one function of femkit's Python.
-   The manual's tool reaches it through femkit's command line, since it
-   imports nothing of femkit's, and varies only the home and the
-   environment. Today `tools/manual.py` fills it a third way and drops its
-   `{sheds}` line, so the manual's examples run a launcher that differs from
-   the one the install writes. The variable the launcher hands the manager
-   in, `FEMKIT_ENV_MANAGER`, becomes a placeholder filled from
-   `envs/manager.py`'s `VARIABLE`; today the launcher, the script and the
-   manual's tool each spell it. Finding the manager reads the manager kinds' declared names and
-   variables, never a list of its own, and looks for them in the earlier
-   tool's order: `mamba`, then `micromamba`, then `conda`; Python reads the
-   variables in the same order. Its own step review. M.
 
 **R1, the first systematic review** (§ 3): its answers built; the questions
 their step review left were answered on 2026-12-03 (checklist item 14c);
@@ -318,13 +290,6 @@ as intended")
       - The manual names schema models (`ProjectFile`, `Packages`) where it
         points to the reference (manual M1), and shows no output of a
         project's packages being delivered, nor a `package-held` finding.
-      - Two departures from the earlier tool in delivering a project's
-        packages, neither measured nor the person's decision: what an
-        environment lacks is read from its manifest's record, where the
-        earlier tool reads the prefix's `conda-meta/`, as femkit itself does
-        for an opt-in record; and a delivery hands the manager only what is
-        lacking, where the earlier tool hands it the whole set and lets it
-        decide.
     - Found by the step review of 14h and 14g (2026-12-03):
       - The study is an argument of `study prep STUDY` and `study flow
         STUDY`, and a required option of `result show --study S`.
@@ -453,7 +418,25 @@ as intended")
 18b. [ ] H: the scientific checks as hints. They run after prep, in a
     module of their own (the person, 2026-12-02). After 16. M.
 
-**R2, the second systematic review** (§ 3): after 18, before J. M.
+**R2, the second systematic review** (§ 3): after 18, before J. M. It
+clears, in one batch, the drift the environment system's last review left
+(2026-12-09; none changes what femkit does):
+- the install script carries the `femkit` command's link record across a
+  rebuild by reading its line; a copy of the file whole would be plainer;
+- framework.md and envs.md call the install script the only shell written by
+  hand; `femkit/data/launcher.sh`, the command's template, is another;
+- what the script's data holds is listed in envs.md § 8, definitions.md
+  § 2.2, framework.md § 5 and config.md § 2, which disagree: envs.md § 8
+  the one list, the others pointing to it;
+- the control state's rule 2 tests the chosen manager's marker folder in the
+  script and any kind's in Python (`manager.made`); control.toml writes
+  `conda-meta/` and `bin/python` in its text;
+- two shell-quoting helpers, `control.shell_word` and `shlex.quote`: one, or
+  the reason for two written;
+- the activation command's help writes an example beside its declared
+  `examples`; tools/manual.py writes the name `femkit` beside `dirs.COMMAND`;
+- `manager.entry`'s four callers each spell the manager's kind, path and
+  environment: a `Manager` method.
 
 **After T**
 
@@ -1317,9 +1300,9 @@ and the build goes by it, each module's tests first.
   `conda shell.bash hook` and mamba's `shell hook --shell bash` evaluated in
   a run script; `conda activate NAME` and `source activate NAME` after a
   clean start in a batch job's shell, the preamble's `module` surviving the
-  run script's clean start — the person's own HPC test; a manager's `run`
-  keeping a socket open (for the web server's child, which `serve` starts on
-  the web environment's own `python`); whether a site's module system needs
+  run script's clean start — the person's own HPC test; the web server's
+  child entering `femkit-web` by the cluster's activation and keeping its
+  socket (measured with conda on the workstation, `envs.md` § 5.5); whether a site's module system needs
   a shell function beside `module` exported (`functions`, the scheduler
   kinds); the install script's `orphan` folder of the control environment's
   name, which its control state does not read yet. Answered on 2026-12-03 (checklist item 14c): the `femkit` launcher hands
@@ -1652,8 +1635,16 @@ Each runs on its own, mostly as the person's cluster runs.
     for `ngsolve-cuda`, by ADRs 0003 and 0004; or 13 — untested for
     `ngsolve-cuda`, and for `elmer-cuda` only once Elmer's `FindAMGX.cmake`
     stops requiring the removed NVTX version 2.
-  - Entering through the activate hook where the manager kind's `run` cannot
-    start a command, that failure's text in the kind (`envs.md` § 5).
+  - Entering by the person's activation, the lines `manager.entering`
+    writes, where the probe records that the kind's `run` does not enter
+    (`run_enters` false, `envs.md` § 5.2).
+  - mamba's forms the install script and Python use, measured with the
+    cluster's module: its plain `env list` row (name first, prefix last);
+    whether it honours `override_channels_enabled`, `subdir`, `subdirs` and
+    the `migrated_*` settings, and how it says where it read them; `run` without `--no-capture-output` streaming a step's output;
+    a create over an existing name; a removal, with and without the declared
+    channels; the module's manager on `PATH` against `MAMBA_EXE`; `flock` on
+    the cluster's home and project file systems (`envs.md` §§ 3.8, 8).
   - The person's runs: `env bootstrap` with the cluster's mamba module inside
     an allocation; `ngsolve-cuda` and `elmer-cuda` built and validated with
     `--gpu` on a GPU node — whether nvcc's host compiler and CMake's CUDA
@@ -1854,8 +1845,7 @@ step that first needs it starts, or sooner if cheap.
 - **`framework.md`'s package tree repeats build status**, which this plan
   holds.
 - **The field tier, left by R1**: conda's settings guards (`subdir`,
-  `subdirs`, `migrated_*`, `override_channels_enabled`) measured, with item
-  2c, which keeps them in Python alone; the opt-in `pip install --isolated --no-cache-dir` measured through each
+  `subdirs`, `migrated_*`, `override_channels_enabled`) measured; the opt-in `pip install --isolated --no-cache-dir` measured through each
   manager kind's `run`, writing nothing into `~/.cache/pip`.
 - **Two rules no test reaches through femkit's own doors**: `web build`
   recording an empty `node --version` as not measured (no build runs in a

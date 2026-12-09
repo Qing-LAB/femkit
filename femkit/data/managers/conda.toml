@@ -1,6 +1,9 @@
 # conda.
-# Each key the install script reads stays on its one line, `key = value`, as its model marks it: the
-# script reads them without a TOML parser (envs.md § 8).
+# The install script reads none of this file: `femkit schema docs` writes what it needs of it into
+# scripts/install-env-data.sh (envs.md § 8).
+# Its place in the install script's search, and in femkit's reading of the kinds' variables:
+# after mamba, as the earlier tool searched (envs.md § 8.1).
+order = 2
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
 # How long femkit waits for one of its queries to the manager — its version, its information, its
@@ -15,6 +18,10 @@ platform = { argv = ["{exe}", "info", "--json"], key = "platform" }
 # prefix only the one conda names so, never forming it (envs.md § 3.1).
 environments = { argv = ["{exe}", "env", "list", "--json"], key = "envs" }
 names = { argv = ["{exe}", "env", "list", "--json"], key = "envs_details", name = "name" }
+# The same list, plain, which the install script reads (envs.md § 8.2): measured on conda 26.7.1,
+# 2026-12-08, `#` heads each comment line, and each environment is a row of its name, a mark where
+# it is active or frozen, and its prefix.
+listing = ["{exe}", "env", "list"]
 # The folders where conda keeps environments by their names, in its order: where `create -n` makes
 # one, and where a folder of an environment's name it does not list stands in the way (envs.md § 2).
 envs_dirs = { argv = ["{exe}", "info", "--json"], key = "envs_dirs" }
@@ -44,6 +51,9 @@ environment = "conda-meta"
 # address under their own locations).
 create = ["{exe}", "create", "-y", "-n", "{name}", "--override-channels", "--no-default-packages", "--no-pin"]
 channel = ["-c", "https://conda.anaconda.org/{channel}"]
+# How a create takes its packages from a list, a package a line: the install script's create of the
+# control environment from control.txt (envs.md § 8.2).
+from_file = ["--file", "{file}"]
 create_from_lock = ["{exe}", "create", "-y", "-n", "{name}", "--file", "{file}", "--no-default-packages", "--override-channels"]
 # A package a project adds is delivered into `postprocess` as it stands (envs.md § 4.1): installed
 # from the declared channels alone, the person's set aside as a create sets them aside, every
@@ -63,15 +73,16 @@ channels_named = ["create_from_lock", "remove"]
 # before any create, naming it and its file (envs.md § 5).
 [settings]
 argv = ["{exe}", "config", "--show-sources", "--json"]
-
-[settings.neutralised]
-channels = "--override-channels"
-default_channels = "--override-channels"
-create_default_packages = "--no-default-packages"
-pinned_packages = "--no-pin"
-channel_alias = "each channel named by its full address"
-custom_channels = "each channel named by its full address"
-custom_multichannels = "each channel named by its full address"
+# Each key set aside, with what sets it aside beside it.
+neutralised = [
+    "channels",                  # --override-channels
+    "default_channels",          # --override-channels
+    "create_default_packages",   # --no-default-packages
+    "pinned_packages",           # --no-pin
+    "channel_alias",             # each channel named by its full address
+    "custom_channels",           # each channel named by its full address
+    "custom_multichannels",      # each channel named by its full address
+]
 
 [settings.refused]
 override_channels_enabled = { when = false, change = "conda then refuses --override-channels, by which femkit names the channels an environment is made from: remove it, or set it true" }

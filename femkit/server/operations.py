@@ -27,7 +27,7 @@ from femkit.core.persist import open_private, private_dir
 from femkit.core.process import GRACE, TAIL_LINES, Identity, end, start_detached, tail
 from femkit.core.schema import DefinitionError, Model
 from femkit.definitions import catalogue
-from femkit.envs import start
+from femkit.envs import manager, start
 from femkit.server import health, protocol, startup, supervisor
 from femkit.server.protocol import LOOPBACK, Listen
 from femkit.server.state import (ANSWER, ANSWERED, ATTACH, CLEAN, DETACH, GONE, LISTEN, NEW_CHILD, RESTART, STOP,
@@ -107,13 +107,28 @@ def web_python(ctx: Context) -> str:
     return str(layout.python(usable(ctx, _child(ctx).environment, "the web server").prefix))
 
 
-def _preflight(listen: Listen, ctx: Context) -> None:
+def _entering(ctx: Context, config: settings.UserConfig) -> str:
+    """The lines that enter the web environment, as one text: the person's activation, its preamble
+    then its command, taken by the one way every place takes them, `manager.entry`, with the manager
+    in use (web.md § 4; envs.md §§ 5.4, 5.5). Refused while an activation key is unset, as every step
+    needing a setting is (`settings.unset_refusal`); refused where the manager's kind has no form of
+    the command (`manager.unusable`, envs.md § 3.8)."""
+    if unset := settings.unstated(config, settings.ACTIVATION):   # the keys a run script enters by too
+        raise settings.unset_refusal(unset, f"{unset[0]} is unset: the web server enters its environment the way "
+                                            "you enter one")
+    m = manager.resolve(ctx)
+    return "\n".join(manager.entry(m.kind_name, m.kind, str(m.path), catalogue.managed(ctx, _child(ctx).environment),
+                                   config.activation.preamble or (), config.activation.command).lines)
+
+
+def _preflight(listen: Listen, ctx: Context) -> str:
     """Everything `start` refuses, refused before it detaches (web.md § 4): first what a fresh
     child meets first, config.toml, which everything after it reads; then each declared file the
     child loads before it serves (`startup`) — the project layout, and the page's declaration the
-    registry handed this domain at femkit's start (web.md § 8.1)."""
+    registry handed this domain at femkit's start (web.md § 8.1); then the environment it runs in,
+    and how it enters it. Returns the lines that enter it (`_entering`)."""
     try:
-        settings.load(ctx, fresh=True)
+        config = settings.load(ctx, fresh=True).config
     except (DefinitionError, OSError) as exc:
         raise Refused(f"config.toml does not load, so the server could not start: {exc}",
                       (view.command(CONFIG_SHOW),), code="config-does-not-load", subject="config.toml") from None
@@ -124,12 +139,14 @@ def _preflight(listen: Listen, ctx: Context) -> None:
             raise Refused(f"{declared.what} does not load, so the server could not start: {exc}", declared.next,
                           code=declared.code, subject=exc.file) from None
     web_python(ctx)
+    enter = _entering(ctx, config)
     private_dir(dirs.runtime_dir(), make=False)   # made by the apply, never by a plan
     if listen.socket and len(listen.socket.encode()) > protocol.SOCKET_PATH_MAX:
         raise UsageError(f"the socket's path is longer than a Unix socket's {protocol.SOCKET_PATH_MAX} bytes: "
                          f"{listen.socket}; give femkit's home a shorter path",
                          (dirs.home_step("femkit's home, at a shorter path"),),
                          code="socket-path-too-long", subject=listen.socket)
+    return enter
 
 
 def _clear_left_socket(path: Path) -> None:
@@ -303,22 +320,23 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
     m = machine(ctx)
     state = m.observe(f)
     require(ctx, f, state, "start")
-    _preflight(listen, ctx)
+    enter = _preflight(listen, ctx)
     done = does(ctx, f, state)     # what its table gives the state: a stale one's files removed first
     steps = [_step(m, f, CLEAN)] if CLEAN in done else []
     if LISTEN not in done:
         return Plan(subjects=(protocol.subject(listen.name),), steps=tuple(steps))
     steps += [_step(m, f, LISTEN), _step(m, f, TOKEN)]
-    uses, module = _uses(ctx), _child(ctx).module
+    uses = _uses(ctx)
+    child = {"python": web_python(ctx), "module": _child(ctx).module, "enter": enter}
     if detached:
-        shown = supervisor.argv(sys.executable, web_python(ctx), module, listen,
+        shown = supervisor.argv(sys.executable, child["python"], child["module"], enter, listen,
                                 {"socket": "<socket>", "lock": "<lock>", "use": [f"<{s}>" for s in uses]},
                                 json.dumps(_holds(listen)), req.log_max_mb * 1024 * 1024, req.log_keep)
         steps += [_step(m, f, DETACH, shown), _step(m, f, ANSWER)]
-    else:
-        steps += [_step(m, f, ATTACH, supervisor.child_argv(web_python(ctx), module, listen, "<socket>",
-                                                             "<this process>"))]
-    return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
+        return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
+    steps += [_step(m, f, ATTACH, supervisor.child_argv(enter, child["python"], child["module"], listen, "<socket>",
+                                                         "<this process>"))]
+    return Plan(subjects=(protocol.subject(listen.name),), shared=uses, holds={"child": child}, steps=tuple(steps))
 
 
 def _step(m, f, task: str, argv=None) -> Step:
@@ -425,8 +443,9 @@ class ServeForeground:
             elif step.id == ATTACH:
                 for subject in (protocol.subject(listen.name), *plan.shared):  # the runner's holds, named as the server
                     locks.adopt(locks.held_fd(subject), *_holds(listen))
-                code = supervisor.supervise(listen, held["socket"].fileno(), step.argv[0],  # the plan's Python
-                                            _child(ctx).module, start.clean(ctx),
+                child = plan.holds["child"]                                     # the child the plan showed
+                code = supervisor.supervise(listen, held["socket"].fileno(), child["python"], child["module"],
+                                            child["enter"], start.clean(ctx),
                                             log_max_bytes=req.log_max_mb * 1024 * 1024,
                                             log_keep=req.log_keep, echo=sys.stdout.buffer,
                                             on_child=announce)

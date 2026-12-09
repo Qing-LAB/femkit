@@ -6,9 +6,11 @@ from __future__ import annotations
 from femkit.core.view import Verb
 
 from femkit.config.requests import InitRequest
+from femkit.config.settings import AbsolutePath
 from femkit.core.commandline import ARGUMENT, spelling
 from femkit.core.locks import SUBJECT
 from femkit.core.schema import Model, as_path
+from femkit.envs.control import LINK_FOLDER
 from femkit.envs.requests import DEV_TOOLS_SECTION, ENVIRONMENTS_SECTION
 from typing import Annotated, Any
 
@@ -28,6 +30,7 @@ PROBING_SECTION = "1-install.md#this-machines-record--job"
 TARGET_SECTION = "7-run-a-study.md#a-record-of-this-machine"
 FROM_SECTION = "7-run-a-study.md#a-stage-from-another-run----from"
 FOLLOWING_SECTION = "7-run-a-study.md#following-a-job"
+EVERY_DAY_SECTION = "1-install.md#every-day"
 
 
 class ProbeRequest(Model):
@@ -128,10 +131,16 @@ class DoctorRequest(Model):
 
 
 class BootstrapRequest(InitRequest):
-    """config init's values, whether to rebuild every environment, and whether to take the developer tools."""
+    """config init's values, where to link the `femkit` command, whether to rebuild every environment, and whether
+    to take the developer tools."""
 
-    clean: bool = Field(default=False, description="remove and rebuild every default environment",
-                        json_schema_extra={"manual": ENVIRONMENTS_SECTION})
+    bin: AbsolutePath | None = Field(default=None, description="the folder of the `femkit` link, kept for later "
+                                     f"runs; without it, the folder it was linked in last, else ~/{LINK_FOLDER}",
+                                     json_schema_extra={"doc": "envs.md § 8.3", "manual": EVERY_DAY_SECTION})
+
+    clean: bool = Field(default=False, description="remove and rebuild every environment it installs; through the "
+                        "install script, the control environment too",
+                        json_schema_extra={"doc": "envs.md § 8.2", "manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install every environment that has developer tools "
                                  "(`web` among them), with its tools",
                                  json_schema_extra={"doc": "envs.md § 7.3", "manual": DEV_TOOLS_SECTION})

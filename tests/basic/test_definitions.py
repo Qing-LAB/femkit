@@ -52,24 +52,15 @@ def test_each_file_a_run_holds_carries_the_version_of_its_own_file():
     assert not stale, "raise each changed file's version in femkit/data/programs.toml:\n" + "\n".join(stale)
 
 
-@pytest.mark.parametrize("written", ["across two lines", "change before when"])
-def test_a_key_the_install_script_reads_off_its_one_line_does_not_load(definitions, written):
-    """Fails if a manager kind loads while it writes a key the install script reads otherwise than on
-    its one line, `key = value` — a command across two lines, a refused setting's `change` before its
-    `when` — which the script, reading it without a TOML parser, would read wrong or skip while
-    femkit's Python reads it right (envs.md § 8; core.md § 2, `line`)."""
-    kind = definitions / "managers" / "conda.toml"
-    refused = ('override_channels_enabled = { when = false, change = "conda then refuses --override-channels, by '
-               'which femkit names the channels an environment is made from: remove it, or set it true" }')
-    if written == "across two lines":
-        kit.rewrite(kind, 'remove = ["{exe}", "remove", "--all",', 'remove = ["{exe}", "remove",\n  "--all",')
-        at = "remove"
-    else:
-        kit.rewrite(kind, refused, refused.replace("{ when = false, change", "{ change").replace('" }', '", when = false }'))
-        at = "settings.refused.override_channels_enabled"
-    with pytest.raises(DefinitionError) as caught:
+def test_two_manager_kinds_of_one_order_do_not_load(definitions):
+    """Fails if two manager kinds load that share an `order`, so the install script's search and
+    femkit's reading of the kinds' variables would take them in no declared order; or if the refusal
+    does not name each kind's file at its `order` (envs.md § 8.1)."""
+    kit.rewrite(definitions / "managers" / "mamba.toml", "order = 1", "order = 2")
+    with pytest.raises(CatalogueError) as caught:
         catalogue.load_managers(definitions)
-    assert at in str(caught.value) and "conda.toml" in str(caught.value)
+    said = str(caught.value)
+    assert "mamba.toml" in said and "conda.toml" in said and "order" in said, said
 
 
 def test_every_reader_of_shipped_data_reads_under_its_contexts_definitions_alone(definitions, manager, tmp_path):
@@ -218,7 +209,7 @@ def test_a_check_may_name_only_its_own_engines_readers_and_the_runners(tmp_path)
     (envs.md § 6.4)."""
     src = _shipped("ngsolve")
     n = len(tomllib.loads(src)["checks"])
-    problems = _load_problems(tmp_path, src + '\n[[checks]]\nid = "x"\nkind = "ctest"\nbuild = "ngsolve"\n'
+    problems = _load_problems(tmp_path, src + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "ctest"\nbuild = "ngsolve"\n'
                                               'test = "t"\nread = "elmer-solver-log"\n')
     assert f"checks[{n}].read" in problems
 
@@ -256,7 +247,7 @@ def _without_cuda(src: str) -> str:
 
 
 @pytest.mark.parametrize("addition", [
-    '\n[[checks]]\nid = "g"\nkind = "command"\nrun = ["true"]\nread = "summary"\ndevice = true\n',
+    '\n[[checks]]\nid = "g"\ntimeout = 60\nkind = "command"\nrun = ["true"]\nread = "summary"\ndevice = true\n',
     '\n[[builds]]\nid = "x"\nsource = "netgen"\ncuda_architectures = true\n',
 ])
 def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
@@ -270,10 +261,10 @@ def test_a_cuda_part_needs_the_cuda_table(tmp_path, addition):
 @pytest.mark.parametrize("name, text, at", [
     ("elmer", lambda s: s + "\n[cuda.builds.cuda_options]\nX = true\n", "cuda.builds[0].cuda_options"),
     ("ngsolve", lambda s: _without_cuda(s) + '\n[cuda]\ndescription = "x"\n', "cuda"),
-    ("ngsolve", lambda s: s + '\n[[checks]]\nid = "x"\nkind = "command"\nrun = ["true"]\nread = "summary"\n'
+    ("ngsolve", lambda s: s + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "command"\nrun = ["true"]\nread = "summary"\n'
                           'expect = { error = { max = inf } }\n',
      f"checks[{len(tomllib.loads(_shipped('ngsolve'))['checks'])}].expect.error.max"),
-    ("ngsolve", lambda s: s + '\n[[checks]]\nid = "x"\nkind = "command"\nrun = ["true"]\nread = "summary"\n'
+    ("ngsolve", lambda s: s + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "command"\nrun = ["true"]\nread = "summary"\n'
                           'upstream_verdict = false\n', f"checks[{len(tomllib.loads(_shipped('ngsolve'))['checks'])}].upstream_verdict"),
     ("ngsolve", lambda s: s.replace("[builds.cuda_options]\nUSE_CUDA = true\n",
                                     "[builds.cuda_options]\nUSE_CUDA = true\nUSE_MPI = false\n"), "builds[1]"),
@@ -292,9 +283,9 @@ _ELMER_CHECKS = len(tomllib.loads(_shipped("elmer"))["checks"])
 
 
 @pytest.mark.parametrize("text, at", [
-    (lambda s: s + '\n[[checks]]\nid = "x"\nkind = "ctest"\nbuild = "amgx"\ntest = "t"\nread = "summary"\n',
+    (lambda s: s + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "ctest"\nbuild = "amgx"\ntest = "t"\nread = "summary"\n',
      f"checks[{_ELMER_CHECKS}].build"),
-    (lambda s: s + '\n[[checks]]\nid = "x"\nkind = "pytest"\nsource = "amgx"\ntests = ["t"]\nread = "summary"\n',
+    (lambda s: s + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "pytest"\nsource = "amgx"\ntests = ["t"]\nread = "summary"\n',
      f"checks[{_ELMER_CHECKS}].source"),
     (lambda s: s.replace("\n[builds.options]\n", '\n[builds.options]\nX = "{build:amgx}"\n'), "builds[0].options.X"),
 ], ids=["a check names a [cuda] build", "a check names a [cuda] source", "a plain option names a [cuda] build"])
@@ -375,7 +366,7 @@ _GMSH_CHECKS = len(tomllib.loads(_shipped("gmsh"))["checks"])
 @pytest.mark.parametrize("name, text, at", [
     ("ngsolve", lambda s: _without(s, "toolchain.mpi"), "packages.mpi"),
     ("ngsolve", lambda s: s.replace('"curl", "zlib",', '"curl", "zlib", "hdf5",'), "packages.mpi[0]"),
-    ("gmsh", lambda s: s + '\n[[checks]]\nid = "x"\nkind = "command"\nrun = ["true"]\nread = "summary"\nranks = 2\n',
+    ("gmsh", lambda s: s + '\n[[checks]]\nid = "x"\ntimeout = 60\nkind = "command"\nrun = ["true"]\nread = "summary"\nranks = 2\n',
      f"checks[{_GMSH_CHECKS}].ranks"),
 ], ids=["MPI libraries with no MPI", "an MPI library listed twice", "ranks with no launch line"])
 def test_an_environment_runs_on_an_mpi_only_where_its_toolchain_has_one(tmp_path, name, text, at):
@@ -409,7 +400,7 @@ def test_a_tool_environment_runs_no_engine(change, at):
     assert any(path == at or f"`{at}`" in reason for path, reason in caught.value.problems), caught.value.problems
 
 
-TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "-m", "a.check", "{work}"], "read": "summary"}
+TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "-m", "a.check", "{work}"], "read": "summary", "timeout": 60}
 
 
 @pytest.mark.parametrize("change, at", [

@@ -5,8 +5,9 @@
 # start every command inside an environment begins from (process.toml, envs.md § 5), `{work}` the
 # folder the operation that runs it works in; a file a set variable names that the program reads is
 # made empty where there is none (`files`). Each starts through the one door into an environment
-# (`femkit/envs/inside.py`), by the manager's own `run`, but the server's child, which runs on its
-# environment's own `python` (web.md § 4). One whose command is declared elsewhere, or that starts
+# (`femkit/envs/inside.py`), by the manager's own `run`, but the server's child, which enters its
+# environment by the person's activation, then runs its own `python`, since `run` would close the
+# socket it is handed (web.md § 4). One whose command is declared elsewhere, or that starts
 # none, states neither entry, only its time limit: `version` and `fetch`.
 
 [definitions]
@@ -22,8 +23,8 @@ timeout = 60
 [toolchain]
 describe = "proves the toolchain inside the prefix before any source is fetched (envs.md § 3.3)"
 module = "femkit.engines.toolchain"
-# One trivial program compiled, linked and run per language, and an MPI one on two ranks: the limit
-# femkit has kept for it, not measured.
+# The whole proof, one trivial program compiled, linked and run per language and an MPI one on two
+# ranks: the limit femkit has kept for it, not measured.
 timeout = 1800
 
 [audit]

@@ -124,15 +124,12 @@ class EnvSnapshot(Model):
     version: str | None = Field(default=None, description="what its version command stated, from its manifest")
 
 
-#: The keys of this machine's config.toml a job run here needs, copied into its record (jobs.md § 9.1).
-COPIED = ("activation.preamble", "activation.command")
-
-
 def _copied() -> type[Model]:
-    """The record's `settings`: each key of COPIED by its own name, type and help — its field of
+    """The record's `settings`, the keys of this machine's config.toml a job run here needs, copied
+    into its record (jobs.md § 9.1) — the activation's, `settings.ACTIVATION`: each by its own name, type and help — its field of
     `UserConfig` (config.md § 3.1) — in its own table, as config.toml writes it."""
     tables: dict[str, dict[str, Any]] = {}
-    for k in map(settings.key, COPIED):
+    for k in map(settings.key, settings.ACTIVATION):
         tables.setdefault(k.section, {})[k.name] = (k.annotation, k.field)
     models = {section: create_model(f"Copied{section.title()}", __base__=settings.Section, **fields)
               for section, fields in tables.items()}
@@ -298,13 +295,13 @@ def of_this_machine(r: Record | str) -> bool:
 
 
 def copied(values: Settings | settings.UserConfig, dotted: str) -> Any:
-    """The value a record's settings, or a config.toml, hold for one key of COPIED."""
+    """The value a record's settings, or a config.toml, hold for one key of the activation."""
     return settings.value_of(values, settings.key(dotted))
 
 
 def settings_now(config: settings.UserConfig) -> Settings:
     """This machine's settings as a record copies them (jobs.md § 9.1), each key as config.toml holds it."""
-    now = {d: copied(config, d) for d in COPIED}
+    now = {d: copied(config, d) for d in settings.ACTIVATION}
     tables: dict[str, dict[str, Any]] = {}
     for d, value in now.items():
         k = settings.key(d)
@@ -316,7 +313,7 @@ def stale(record: Record, config: settings.UserConfig) -> list[str]:
     """The settings a record of this machine no longer shares with its config.toml (jobs.md § 9.3)."""
     now = settings_now(config)
     return [f"{d}: recorded {settings.key(d).shown(copied(record.settings, d))}, now {settings.key(d).shown(copied(now, d))}"
-            for d in COPIED if copied(record.settings, d) != copied(now, d)]
+            for d in settings.ACTIVATION if copied(record.settings, d) != copied(now, d)]
 
 
 @dataclass(frozen=True)

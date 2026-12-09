@@ -20,8 +20,9 @@ def tripwire_script(tripwire_dir) -> str:
 
 # A stand-in manager: it records each call, and every variable each call was handed — a line
 # `----` before each call's `env` — keeps its environments where a manager does, `<root>/envs/<name>`
-# (`kit.manager_root`), lists them, says where it keeps them and which of the person's settings it
-# read (`kit.answering`), makes one a create names, with a `python` that records how it was called,
+# (`kit.manager_root`), lists them — as JSON for femkit, plain for the install script — says where it
+# keeps them and which of the person's settings it read (`kit.answering`), makes one a create names,
+# with a `python` that records how it was called,
 # the Python path it was given and every variable it began with (the install script's forward, the
 # `femkit` command), and removes one;
 # `running_manager`'s also runs what it is asked to run in an environment. Apart from its list of
@@ -36,7 +37,9 @@ printf '%s\n' ---- >> @LOG@.env
 env >> @LOG@.env
 case "$1 $2" in
 RUN_LINE
-  "env list") @LISTS@ ;;
+  "env list") if [ "${3-}" = --json ]; then @LISTS@
+              else @LISTING@
+              fi ;;
   "info --json") @FOLDERS@ ;;
   "config --show-sources") @SETTINGS@ ;;
   "shell.bash hook") @HOOK@ ;;

@@ -3,13 +3,13 @@
 # `femkit` and its prefix is there;
 # `environment`, it holds `conda-meta/`; `python`, its `bin/python` can be run; `stamp`, its
 # stamp file is there; `stamp_matches`, the stamp holds the SHA-256 of channels.txt then
-# control.txt; `command`, its `femkit` command is the one the install script writes from this
-# checkout; `linked`, the install script recorded where it linked that command, beside it in the
-# prefix, and the link that record names is a link to it (envs.md § 8). The first rule that holds
-# gives the state.
+# control.txt; `command`, its `femkit` command is the one `env bootstrap` writes from this
+# checkout; `linked`, bootstrap recorded where it linked that command, beside it in the prefix, and
+# the link that record names is a link to it (envs.md § 8.3). The first rule that holds gives the
+# state.
 #
-# scripts/install-env.sh observes it too, by these rules written in bash, since it runs before
-# femkit can; tests/basic/test_entry.py holds the two equal on every way the prefix can stand.
+# scripts/install-env.sh judges the first three rules itself, by file tests, since it runs before
+# femkit can (envs.md § 2.4); tests/basic/test_entry.py holds its answers to these rows.
 
 # What a person calls it where a report lists it beside other kinds of subject: doctor's row.
 label = "control environment"
@@ -42,19 +42,20 @@ state = "current"
 when = "otherwise"
 
 # What each state allows (envs.md § 8.2): the install script's bootstrap, which creates or
-# rebuilds it — never with --clean, which rebuilds every default environment too — and writes its
-# `femkit` command; `{script}` is the script by its absolute path in this checkout, so the line
-# pastes from any folder. The script names the same line when it refuses any other verb.
+# rebuilds it — never with --clean, which rebuilds every default environment too — and, forwarded
+# to `env bootstrap`, writes its `femkit` command; `{script}` is `bash` and the script by its absolute
+# path in this checkout (`dirs.install_command`), so the line pastes from any folder. The script names the same line when it refuses
+# any other verb.
 [actions.absent]
-bootstrap = { describe = "create it", shell = "bash {script} bootstrap" }
+bootstrap = { describe = "create it", shell = "{script} bootstrap" }
 
 [actions.broken]
-bootstrap = { describe = "remove it, create it", shell = "bash {script} bootstrap" }
+bootstrap = { describe = "remove it, create it", shell = "{script} bootstrap" }
 
 [actions.outdated]
-bootstrap = { describe = "remove it, create it", shell = "bash {script} bootstrap" }
+bootstrap = { describe = "remove it, create it", shell = "{script} bootstrap" }
 
 [actions.unlinked]
-bootstrap = { describe = "write and link its femkit command", shell = "bash {script} bootstrap" }
+bootstrap = { describe = "write and link its femkit command", shell = "{script} bootstrap" }
 
 [actions.current]

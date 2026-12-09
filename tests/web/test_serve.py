@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.kit import apply, ctx, hold, planned, refused, run, wait_until
+from tests.kit import activation_stated, apply, ctx, hold, planned, refused, run, wait_until
 from femkit import registry
 from femkit.core import clock, dirs, locks
 from femkit.core.eventlog import EventLog
@@ -54,9 +54,10 @@ def server():
 def short_home(tmp_path_factory, monkeypatch) -> Path:
     """femkit's home at a path short enough for its socket (web.md § 4): a folder of the worker's
     own, given as the test's home — where the finalizer finds a server the test left (testing.md
-    § 2.2)."""
+    § 2.2) — its config.toml stating this machine's activation, as the test's first home did."""
     home = tmp_path_factory.mktemp("fk")
     monkeypatch.setenv("FEMKIT_HOME", str(home))
+    activation_stated()
     return home
 
 
@@ -99,6 +100,26 @@ def test_start_serves_with_its_token_and_a_second_start_is_refused(server):
     assert stat.S_IMODE(protocol.token_file(name).stat().st_mode) == 0o600
     with refused(Refused, "not-allowed", str(server)):
         apply("serve.start", port=server, tcp=True)
+
+
+def test_the_child_enters_the_web_environment_by_the_activation_and_serves_on_the_socket_handed_it(server):
+    """Fails if the server's child is not the web environment's Python running femkit's module as
+    femkit starts its own programs, entered by this machine's activation — the variable the manager's
+    activation sets naming the web prefix — with the checkout still its import path, so `femkit.web`
+    imported after the `exec`; or if it serves on anything but the listening socket its supervisor
+    handed it through the shell that entered (web.md § 4; envs.md § 5.5)."""
+    from femkit.envs.manager import resolve
+    from femkit.envs.state import facts as env_facts
+    from femkit.server.operations import web_python
+    child = protocol.read_pidfile(protocol.pidfile(str(server))).child
+    words = [w.decode() for w in Path(f"/proc/{child.pid}/cmdline").read_bytes().split(b"\0")[:-1]]
+    began = dict(v.decode().split("=", 1) for v in Path(f"/proc/{child.pid}/environ").read_bytes().split(b"\0")
+                 if b"=" in v)
+    assert words[:4] == dirs.femkit_argv(web_python(ctx()), "femkit.web")
+    active = resolve(ctx()).kind.activate.active
+    assert began.get(active) == str(env_facts(ctx(), "web").prefix), began.get(active)
+    assert began.get("PYTHONPATH") == str(dirs.checkout())
+    assert os.readlink(f"/proc/{child.pid}/fd/{words[words.index('--fd') + 1]}").startswith("socket:")
 
 
 @pytest.mark.parametrize("subject", ["env-web", "control"])
@@ -971,6 +992,7 @@ def test_a_socket_path_too_long_is_refused_offering_femkits_home_at_a_shorter_pa
     socket's takes it — binding it would fail, or cut it — or offers anything but the step that
     shortens it: femkit's home at a shorter path, every folder deriving from it (web.md § 4)."""
     monkeypatch.setenv("FEMKIT_HOME", str(tmp_path / ("a-long-folder-name-" * 6)))
+    activation_stated()                                       # in that home, as in the test's own
     with refused(UsageError, "socket-path-too-long", str(protocol.socket_path())) as caught:
         planned("serve.start", socket=True)
     (step,) = caught.value.next

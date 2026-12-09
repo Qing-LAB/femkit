@@ -17,7 +17,7 @@ its state's, asked before (`state.usable`).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -84,6 +84,20 @@ class Inside:
                 persist.touch(Path(variables[name]))
         limit = declared.timeout if declared is not None else timeout
         return process.run(list(argv), env=variables, timeout=limit, cwd=cwd, log=log)
+
+
+def reported(said: str, schema: int, keys: Collection[str]) -> dict | None:
+    """The report a femkit program run inside an environment printed whole as its last line, read
+    by `persist.json_value` (framework.md § 5, "a document crossing into an environment"): the
+    document, where it states the ``schema`` and holds the ``keys`` its program declares for it;
+    None where it printed none of that shape."""
+    lines = said.strip().splitlines()
+    try:
+        document = persist.json_value(lines[-1]) if lines else None
+    except ValueError:
+        return None
+    held = isinstance(document, dict) and document.get("schema") == schema and set(keys) <= set(document)
+    return document if held else None
 
 
 def entered(ctx: Context, name: str) -> Inside:

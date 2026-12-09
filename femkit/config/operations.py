@@ -57,7 +57,7 @@ class PathResult(Result):
                 f"projects root: {text.path(self.projects)}" if self.projects else "projects root: unset")
         unset = not (self.unloaded or self.projects)
         return view.Report(blocks=[*blocks, view.Text(text=said),
-                                   *([view.Next(label="set your projects root", actions=settings.setting([settings.PROJECTS]))]
+                                   *([view.Next(label="set your projects root", actions=settings.steps([settings.PROJECTS]))]
                                      if unset else [])])
 
 

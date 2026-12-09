@@ -203,7 +203,8 @@ def test_the_gmsh_environments_own_check_passes(tmp_path):
     template's script, checked, meshed and its mesh checked — does not
     pass as `env validate` would run it (envs.md § 3.6)."""
     from femkit.envs import checks
-    r = checks.runner(ctx(), "gmsh")
+    from femkit.envs.state import definition
+    r = checks.runner(ctx(), "gmsh", definition(ctx(), "gmsh"))
     (declared,) = r.env.checks
     (step, _) = checks.steps(r, [declared])
     outcome = checks.run_check(r, declared, step.argv, tmp_path / declared.id)

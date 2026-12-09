@@ -40,7 +40,7 @@ from femkit.core.persist import write_json
 from femkit.core.process import Identity, end, identify
 from femkit.core.schema import Model
 from femkit.definitions.catalogue import load_environments, load_managers, load_programs, load_schedulers
-from femkit.envs import layout
+from femkit.envs import control, layout
 from femkit.envs.records import CheckOutcome, ChecksRecord, Manifest
 from femkit.envs.state import EnvFacts, facts
 from femkit.jobs.record import SCHEMA as RECORD_SCHEMA, Record
@@ -277,10 +277,9 @@ def manager_root() -> Path:
     return Path(os.environ["FEMKIT_HOME"]).parent / "manager"
 
 
-#: The install script's default folder for the `femkit` link, under the home folder, as its usage
-#: states `--bin`'s default (envs.md § 8) — the link canary's place where the person's control
-#: environment records none; tests/basic/test_entry.py holds it to where the script links.
-LINK_DEFAULT = Path(".local/bin")
+#: `env bootstrap`'s default folder for the `femkit` link, under the home folder (envs.md § 8.3): the
+#: link canary's place where the person's control environment records none.
+LINK_DEFAULT = control.LINK_FOLDER
 
 
 def made(name: str) -> Path:
@@ -305,9 +304,15 @@ def listed(prefix: Path) -> Path:
 def installed(name: str, *, fingerprint: str | None = None, outcomes: list[CheckOutcome] | None = None,
               stale_checks: bool = False) -> EnvFacts:
     """The environment ``name`` left as an install leaves it — and, given ``outcomes``, as a
-    validate then leaves it — where the stand-in manager keeps its environments (envs.md §§ 3.1, 4.3)."""
+    validate then leaves it — where the stand-in manager keeps its environments (envs.md §§ 3.1, 4.3).
+    Refused before it writes anything where the manager in use names a prefix elsewhere: a fixture
+    that ran before the tripwires put the stand-in manager in place would otherwise write into the
+    person's own environment of that name."""
     made(name)
     f = facts(ctx(), name)
+    if not f.prefix.is_relative_to(manager_root()):
+        raise RuntimeError(f"{f.prefix} is not the stand-in manager's: the manager in use is not the tripwires' "
+                           "stand-in, so nothing is written there (testing.md § 2.1)")
     write_json(layout.manifest_file(f.prefix), Manifest(
         install_fingerprint=fingerprint or f.install_fingerprint, lock_sha256="0" * 64, manager_kind="conda",
         manager_version="0", version="0", time="t").model_dump())
@@ -435,8 +440,9 @@ def slab(tmp_path) -> Path:
 # A run script runs for real behind the tripwires: the environment it enters is a stand-in one where
 # the stand-in manager keeps its environments, in the test's own folder, entered by its name by a
 # stand-in activation hook the record's manager prints as its own — a `conda` shell function — never
-# the person's manager; femkit's control environment, `femkit`, which a sequence's walk enters, is a
-# stand-in one too, whose `femkit` command runs this checkout on the test's own python.
+# the person's manager; the web server's child enters the `web` environment by the same hook;
+# femkit's control environment, `femkit`, which a sequence's walk enters, is a stand-in one too,
+# whose `femkit` command runs this checkout on the test's own python.
 
 CHECKOUT = Path(__file__).resolve().parents[1]
 
@@ -458,20 +464,35 @@ STAND_IN_HOOK = """conda() {
 }
 """
 # The stand-in `femkit` command of the control environment: this checkout on the test's python, as
-# the launcher the install script writes runs it (envs.md § 8).
+# the launcher `env bootstrap` writes runs it (envs.md § 8.3).
 STAND_IN_FEMKIT = f'#!/bin/sh\nexec {sys.executable} -I {CHECKOUT}/femkit/__main__.py "$@"\n'
 
 
-def stand_in_machine(tmp_path: Path, tripwire_dir: Path, environments: dict[str, dict[str, str]]) -> Path:
-    """This machine as config.toml states it — activation by `conda activate` — the stand-in manager
-    printing the stand-in hook as its own (`HOOK`), each environment of ``environments`` a stand-in
-    one where the stand-in manager keeps its environments (`made`), its `bin` holding the test's
-    python and the programs given, name: text, and a stand-in control environment, `femkit`, beside
-    them. Returns the manager's root."""
+def stand_in_hook(tripwire_dir: Path) -> Path:
+    """The stand-in manager printing the stand-in hook as its own (`HOOK`): `conda activate NAME`
+    enters an environment where it keeps its environments. Written into the manager's root while the
+    test's home is the one its tier gave it, where the stand-in manager reads it. Returns the root."""
     root = manager_root()
     root.mkdir(parents=True, exist_ok=True)
     (root / "hook.sh").write_text(STAND_IN_HOOK.replace("@TRIPWIRES@", str(tripwire_dir))
-                                  .replace("@ENVS@", str(manager_root() / "envs")))
+                                  .replace("@ENVS@", str(root / "envs")))
+    return root
+
+
+def activation_stated() -> None:
+    """config.toml in femkit's home as `config init` writes it with this machine's activation — no
+    preamble, `conda activate`, which the stand-in hook defines (`stand_in_hook`) — and the CUDA
+    targets given, so nothing is measured for them (config.md § 3.1)."""
+    apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
+
+
+def stand_in_machine(tmp_path: Path, tripwire_dir: Path, environments: dict[str, dict[str, str]]) -> Path:
+    """This machine as config.toml states it — activation by `conda activate` (`activation_stated`) —
+    the stand-in manager printing the stand-in hook as its own (`stand_in_hook`), each environment of
+    ``environments`` a stand-in one where the stand-in manager keeps its environments (`made`), its
+    `bin` holding the test's python and the programs given, name: text, and a stand-in control
+    environment, `femkit`, beside them. Returns the manager's root."""
+    root = stand_in_hook(tripwire_dir)
     from femkit.core.dirs import CONTROL
     for env, programs in {**environments, CONTROL: {"femkit": STAND_IN_FEMKIT}}.items():
         bin_ = made(env) / "bin"
@@ -480,7 +501,7 @@ def stand_in_machine(tmp_path: Path, tripwire_dir: Path, environments: dict[str,
         for name, text in programs.items():
             (bin_ / name).write_text(text)
             (bin_ / name).chmod(0o755)
-    apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
+    activation_stated()
     return root
 
 
@@ -645,23 +666,28 @@ def kept(env: dict[str, str], shell: bool = True) -> bool:
 
 
 #: How a stand-in manager answers what it is asked of its environments (envs.md § 3.1), as conda 26
-#: does: `env list --json`, each folder under its root's `envs/` that holds `conda-meta/` — and under
-#: its root's `elsewhere/`, an environment made by its path in no folder where it keeps environments —
-#: and each prefix its root's file `listed` names, whatever is there (`listed`), by its prefix, under
-#: `envs`, with its own name for each under `envs_details`, the folder's name in `envs/` and none
+#: does: `env list --json`, each folder under its root's `envs/` or `second/` — the two folders where
+#: it keeps environments — that holds `conda-meta/` — and under its root's `elsewhere/`, an
+#: environment made by its path in no folder where it keeps environments — and each prefix its root's
+#: file `listed` names, whatever is there (`listed`), by its prefix, under `envs`, with its own name
+#: for each under `envs_details`, the folder's name in a folder where it keeps environments and none
 #: elsewhere; with a file `no-names` in its root, without `envs_details`, as a manager that says no
-#: name. `info --json`, the folders where it keeps environments, `envs_dirs`:
-#: its root's `envs/`. `config --show-sources --json`, each setting of the person's it read: those of
-#: its root's `condarc.json`, under that file's name, as the file holds them (envs.md § 5).
-LISTS = r"""all=''
-    for d in @ROOT@/envs/*/ @ROOT@/elsewhere/*/; do [ -d "$d/conda-meta" ] && all="$all ${d%/}"; done
+#: name. `env list`, the same list plain, as conda 26.7.1 prints it (measured 2026-12-08): `#` heading
+#: each comment line, then a row for each environment, its name — none elsewhere — then `*` where it
+#: is the active one, the prefix its root's file `active` names, then its prefix (envs.md §§ 3.8,
+#: 8.2). `info --json`, the folders where it keeps environments, `envs_dirs`: its root's `envs/` and
+#: `second/`. `config --show-sources --json`, each setting of the person's it read: those of its
+#: root's `condarc.json`, under that file's name, as the file holds them (envs.md § 5).
+LISTED = r"""all=''
+    for d in @ROOT@/envs/*/ @ROOT@/second/*/ @ROOT@/elsewhere/*/; do [ -d "$d/conda-meta" ] && all="$all ${d%/}"; done
     [ -f @ROOT@/listed ] && all="$all $(cat @ROOT@/listed)"
-    printf '{"envs": ['; sep=''
+"""
+LISTS = LISTED + r"""    printf '{"envs": ['; sep=''
     for d in $all; do printf '%s"%s"' "$sep" "$d"; sep=', '; done
     if [ ! -e @ROOT@/no-names ]; then
       printf '], "envs_details": {'; sep=''
       for d in $all; do
-        name=''; case "$d" in @ROOT@/envs/*) name=${d##*/} ;; esac
+        name=''; case "$d" in @ROOT@/envs/*|@ROOT@/second/*) name=${d##*/} ;; esac
         printf '%s"%s": {"base": false, "name": "%s"}' "$sep" "$d" "$name"; sep=', '; done
       printf '}}
 '
@@ -669,10 +695,16 @@ LISTS = r"""all=''
       printf ']}
 '
     fi"""
-FOLDERS = r"""printf '{"envs_dirs": ["%s"]}
-' @ROOT@/envs"""
+LISTING = LISTED + r"""    printf '# conda environments:\n#\n'
+    active=''; [ -f @ROOT@/active ] && active=$(cat @ROOT@/active)
+    for d in $all; do
+      name=''; case "$d" in @ROOT@/envs/*|@ROOT@/second/*) name=${d##*/} ;; esac
+      mark=' '; [ "$d" = "$active" ] && mark='*'
+      printf '%-24s %s  %s\n' "$name" "$mark" "$d"; done"""
+FOLDERS = r"""printf '{"envs_dirs": ["%s", "%s"]}
+' @ROOT@/envs @ROOT@/second"""
 #: How a stand-in manager prints its shell hook for bash, `shell.bash hook` (envs.md § 3.8): the
-#: stand-in hook a machine of stand-ins holds in its root (`stand_in_machine`), none elsewhere.
+#: stand-in hook a test holds in the manager's root (`stand_in_hook`), none elsewhere.
 HOOK = r"""cat @ROOT@/hook.sh"""
 SETTINGS = r"""if [ -f @ROOT@/condarc.json ]; then printf '{"%s": ' @ROOT@/condarc.json; cat @ROOT@/condarc.json; printf '}
 '; else printf '{}
@@ -683,8 +715,8 @@ def answering(script: str) -> str:
     """A stand-in manager's text with its answers in place: what it lists, where it keeps
     environments, which settings it read — each of its root (`manager_root`)."""
     root = shlex.quote(str(manager_root()))
-    return script.replace("@LISTS@", LISTS).replace("@FOLDERS@", FOLDERS).replace("@SETTINGS@", SETTINGS) \
-        .replace("@HOOK@", HOOK).replace("@ROOT@", root)
+    return script.replace("@LISTS@", LISTS).replace("@LISTING@", LISTING).replace("@FOLDERS@", FOLDERS) \
+        .replace("@SETTINGS@", SETTINGS).replace("@HOOK@", HOOK).replace("@ROOT@", root)
 
 
 # The manager every test of the tier stands on: it answers what it is asked of its environments —
@@ -786,7 +818,8 @@ def inside(environment: str, argv: list, work: Path, *, checkout: bool = False):
     checkout on `PYTHONPATH`, as a check program has it. Its output goes to `<work>/<the program's
     name>.log`, and the result's `stdout` holds its last lines."""
     from femkit.envs import checks
-    r = checks.runner(ctx(), environment)
+    from femkit.envs.state import definition
+    r = checks.runner(ctx(), environment, definition(ctx(), environment))
     declared = {**{v: "1" for v in r.env.thread_variables}, **r.env.fixed_variables,
                 "PYTHONDONTWRITEBYTECODE": "1"}   # the prefix is only read: Python caches nothing in it
     return r.inside.run(r.inside.argv([str(a) for a in argv]), checkout=checkout, more=declared, cwd=work,

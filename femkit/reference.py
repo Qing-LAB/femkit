@@ -31,6 +31,7 @@ from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alt
 from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
+from femkit.envs import control
 from femkit.jobs import addresses, folders, layout, runs
 from femkit.jobs.record import Record
 from femkit.jobs.request import JobRequest
@@ -353,7 +354,8 @@ class DocsOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         if not self.written:
-            return view.Report(blocks=[view.Text(text="docs/reference/ and the page's schemas are up to date")])
+            return view.Report(blocks=[view.Text(text="docs/reference/, the page's schemas and the install script's "
+                                                      "data are up to date")])
         return view.Report(blocks=[view.Text(text=f"wrote {text.count(len(self.written), 'page')}"),
                                    view.Table.of(DocsOutcome, [{"written": p} for p in self.written], "written")])
 
@@ -448,17 +450,19 @@ def logo_file() -> Path:
     return dirs.checkout() / "docs" / "assets" / "femkit.svg"
 
 
-def _stale(root: Path) -> dict[str, str]:
-    """file, from the checkout -> its text, for every reference page and the page's generated
-    files — its schemas, its icons, its tokens, its mark (femkit's one logo) — that differ from what
-    the models render, the page's from its declaration and theme under ``root``."""
-    out = {}
+def _stale(ctx: Context) -> dict[str, str]:
+    """file, from the checkout -> its text, for every reference page, the page's generated
+    files — its schemas, its icons, its tokens, its mark (femkit's one logo) — and the install
+    script's data (envs.md § 8) that differ from what the models render, the page's from its
+    declaration and theme under the context's definitions, the script's data from them."""
+    out, root = {}, ctx.definitions
     wanted = {reference_dir() / f"{name}.md": render_page(name) for name in pages()}
     wanted[schemas_file()] = page_schemas()
     wanted[icons_file()] = page_icons(root)
     wanted[tokens_file()] = page_tokens(root)
     wanted[bundle_file()] = page_bundle(root)
     wanted[mark_file()] = read_text(logo_file())
+    wanted[dirs.checkout() / control.SCRIPT_DATA] = control.script_data(ctx)
     for path, text in wanted.items():
         if read_text(path) != text:
             out[str(path.relative_to(dirs.checkout()))] = text
@@ -467,20 +471,20 @@ def _stale(root: Path) -> dict[str, str]:
 
 @operation(SCHEMA_DOCS, result=DocsOutcome, subject=lambda req: [DOCS_SUBJECT])
 class SchemaDocs:
-    """Write the reference pages from femkit's definitions. Writes docs/reference/ and the page's schemas; files
-    already up to date are left alone."""
+    """Write the reference pages from femkit's definitions. Writes docs/reference/, the page's schemas and the
+    install script's data; files already up to date are left alone."""
 
     def plan(self, req: DocsRequest, ctx: Context) -> Plan:
-        stale = _stale(ctx.definitions)
+        stale = _stale(ctx)
         steps = tuple(Step(id=name, describe=f"write {text.path(dirs.checkout() / name)}") for name in sorted(stale))
         return Plan(steps=steps)
 
     def observe(self, req: DocsRequest, ctx: Context) -> dict:
         """The pages that differ from what the models render now: what the plan writes."""
-        return {"stale": sorted(_stale(ctx.definitions))}
+        return {"stale": sorted(_stale(ctx))}
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DocsOutcome:
-        pages = _stale(ctx.definitions)
+        pages = _stale(ctx)
         written: list[str] = []
 
         def do(step: Step, where):

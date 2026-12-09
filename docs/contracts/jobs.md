@@ -621,7 +621,8 @@ beside every other fingerprint.
 | no queue, or a queue the record does not list | `Unstated` · `queue-unstated`, `Refused` · `queue-unknown` | `partition`, `qos` |
 | the record's activation unset | `Unstated` · `setting-unset` ([`config.md`](config.md) § 3.2) | the first setting unset. Next: `config init`, which asks for the activation |
 | `ranks > 1` in an environment on no MPI | `Refused` · `no-mpi` | `resources.ranks`: only an environment whose toolchain has an MPI starts several ranks ([`envs.md`](envs.md) § 3.3) |
-| the record names a manager femkit has no kind file for, or an activation command that cannot enter an environment | `Unstated` · `manager-unknown`, `UsageError` · `activation-unusable` | the record |
+| the record names a manager femkit has no kind file for | `Unstated` · `manager-unknown` | the record. Next: `job probe --write` |
+| the record's activation command has no form in its manager's kind | `UsageError` · `activation-unusable` ([`envs.md`](envs.md) § 3.8) | `activation.command`. Next: each of the kind's forms, by `config set` on that machine, then `job probe --write` |
 | `one_process` with `ranks` other than 1 | `Refused` · `one-process` | `resources.ranks` |
 | a member or part whose queue, wall or memory is not its launch folder's, or whose counts do not fit inside them | `Refused` · `member-differs` | the member, each value |
 | an input whose hash differs | `Refused` · `input-changed` | the input; next: `study prep`. This holds for a prepared case (plan § 4, T) |

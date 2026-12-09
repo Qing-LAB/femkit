@@ -620,11 +620,24 @@ flowchart LR
 
 The supervisor runs, as a child process, the `server` program that
 `programs.toml` declares. That program is femkit's module `femkit.web`,
-handed to it as `--module`. The child runs on the `web` environment's
-Python, as femkit starts its own programs (`dirs.femkit_argv`,
-`dirs.femkit_env`; [`envs.md`](envs.md) § 5.5), with the checkout as its
-working folder. The supervisor is started the same way, on the control
-environment's Python.
+handed to it as `--module`. The supervisor is started as femkit starts its
+own programs (`dirs.femkit_argv`, `dirs.femkit_env`; [`envs.md`](envs.md)
+§ 5.5), on the control environment's Python. The child must keep the
+listening socket the supervisor hands it, which the manager's `run` would
+close. So it enters the `web` environment as a run script does, by the lines
+`manager.entering` writes from the person's activation, `activation.preamble`
+and `activation.command`, then `exec`s that environment's Python as
+`dirs.femkit_argv` forms it, with the checkout as its working folder
+([`envs.md`](envs.md) §§ 5.4, 5.5). `serve` plans the entry lines and the
+child's module, and hands them to the supervisor. The supervisor adds the
+two words only it knows, the descriptor it hands on and its own process ID,
+and runs `bash` with the lines, stopping at the first that fails, then
+`exec` of that command. A restart's child enters by the lines the server
+was started with, so a changed activation takes effect at the next
+`serve start`. While an
+activation key is unset, `serve` is refused as every step needing a setting
+is (`setting-unset`, [`config.md`](config.md) § 3.2); a form the manager
+cannot enter by, as [`envs.md`](envs.md) § 3.8 says.
 
 Both go through the one door that every process femkit starts for an
 environment goes through ([`envs.md`](envs.md) § 5):
@@ -760,13 +773,15 @@ been reused.
 `start` and `foreground` also take two environments' subjects, **shared**:
 the `web` environment's, `env-web`, and the control environment's,
 `control`. The supervisor holds both with the server's own. While any
-server of this home runs, these are refused, naming each server and its
-`serve stop`:
+server of this home runs, these are refused:
 
 - `env install web`, `env clean web` and `env validate web` under this home,
-  which need the first subject alone;
+  which need the first subject alone, naming each server and its `serve
+  stop`;
 - the install script's rebuild of the control environment, which needs the
-  second alone ([`envs.md`](envs.md) § 8.2).
+  second alone. It runs before Python, so it names the lock's file and
+  `femkit serve status`, which lists the servers ([`envs.md`](envs.md)
+  § 8.2).
 
 No server starts while anything of this home holds either subject alone.
 Each promise holds within one home. A server started under another home

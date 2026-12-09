@@ -49,8 +49,8 @@ def versions(**stated: str) -> str:
 
 
 def program(id_: str, value: float = 1.0, **fields) -> Check:
-    return Check(id=id_, kind="command", run=["python", "-c", PROGRAM.replace("VERSIONS", versions()), "{work}",
-                                              str(value)], read="summary", **fields)
+    return Check(id=id_, kind="command", timeout=60, read="summary", run=[
+        "python", "-c", PROGRAM.replace("VERSIONS", versions()), "{work}", str(value)], **fields)
 
 
 @pytest.fixture
@@ -97,7 +97,7 @@ def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variab
 def stating(id_: str, stated: str, quantities: str = "dict(value=1.0)", **fields) -> Check:
     """A check whose program reports ``quantities`` and states the versions ``stated``, each a
     Python dict's text."""
-    return Check(id=id_, kind="command", read="summary", run=[
+    return Check(id=id_, kind="command", timeout=60, read="summary", run=[
         "python", "-c", f"import sys; from femkit.engines import summary; "
         f"summary.write(sys.argv[1], {quantities}, {stated})", "{work}"], **fields)
 
@@ -153,8 +153,8 @@ GPU_PROGRAM = ("import os, sys; from femkit.engines import summary\n"
 
 
 def gpu_program(id_: str, **fields) -> Check:
-    return Check(id=id_, kind="command", run=["python", "-c", GPU_PROGRAM.replace("VERSIONS", versions()), "{work}"],
-                 read="summary", device=True, **fields)
+    return Check(id=id_, kind="command", timeout=60, read="summary", device=True, run=[
+        "python", "-c", GPU_PROGRAM.replace("VERSIONS", versions()), "{work}"], **fields)
 
 
 def test_validate_runs_the_gpu_checks_only_when_asked_and_reports_what_the_machine_did(declared, monkeypatch):
@@ -195,7 +195,7 @@ def test_a_reference_that_fails_later_fails_the_gpu_result_kept_with_it(declared
     reference fails, or if `validate --gpu` that leaves the environment failing — through a
     reference it ran again — says only that the GPU path failed (envs.md §§ 6.3, 6.5)."""
     broken = tmp_path / "reference-broken"  # a flag file: a check sees no variable of the invocation (envs.md § 5)
-    reference = Check(id="reference", kind="command", read="summary", agree="pair", run=[
+    reference = Check(id="reference", kind="command", timeout=60, read="summary", agree="pair", run=[
         "python", "-c", "import os, sys; from femkit.engines import summary\n"
         f"if os.path.exists({str(broken)!r}): sys.exit('broken')\n"
         f"summary.write(sys.argv[1], dict(value=1.0), {versions()})", "{work}"])
@@ -223,7 +223,7 @@ def test_a_disagreement_fails_the_members_the_contract_charges(members, results,
     """Fails if an agreement group misjudges values, or charges a disagreement to the wrong
     members (envs.md § 6.3). A result of None is a check that failed on its own."""
     env = state_module.definition(ctx(), NAME).model_copy(update={
-        "checks": [Check(id=i, kind="command", run=["x"], read="summary", agree="g1", device=d) for i, d in members.items()],
+        "checks": [Check(id=i, kind="command", timeout=60, run=["x"], read="summary", agree="g1", device=d) for i, d in members.items()],
         "agreements": {"g1": Agreement(quantity="q", rtol=1e-9)}})
     outcomes = {i: CheckOutcome(id=i, outcome="failed") if v is None else CheckOutcome(id=i, outcome="passed", quantities={"q": v})
                 for i, v in results.items()}

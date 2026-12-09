@@ -138,6 +138,7 @@ class Machine(Generic[F, S]):
     heading: str | None = None        # the heading its subjects' next steps stand under (`heading`)
     says: Callable[[str, Any], str] = lambda text, facts: text   # a sentence of its table, each placeholder the
                                                                   # value the subject gives
+    anew: frozenset[str] = frozenset()   # its own tasks that make the subject anew (`[tasks]`'s `anew`)
 
     def __post_init__(self) -> None:
         if self.past is None and (not self.rules or self.rules[-1].when is not None):
@@ -181,6 +182,11 @@ class Machine(Generic[F, S]):
         down its `past` chain (`[does]`, core.md § 7): the list of its own tasks its table gives that
         very state, each kept where its guard holds over ``facts``, the machine's own."""
         return tuple(t for t in self.done.get(state.value, ()) if t not in self.guards or self.guards[t](facts))
+
+    def makes_anew(self, state: Enum, facts: F) -> bool:
+        """Whether a task its code does to the subject of ``facts`` in ``state`` (`does`) makes the
+        subject anew (`[tasks]`'s `anew`): nothing it held before is there after."""
+        return any(t in self.anew for t in self.does(state, facts))
 
     def idle(self, state: Enum) -> bool:
         """Whether its table gives ``state`` an empty list: its code does nothing there, and refuses,
@@ -340,6 +346,8 @@ class TaskRow(Model):
                                       "`{name}`, is the value the subject gives")
     when: str | None = Field(default=None, description=f"its guard, the condition on the machine's named facts where "
                                                        f"it is done — {GRAMMAR}; none: wherever its state lists it")
+    anew: bool = Field(default=False, description="it makes the subject anew: nothing the subject held before it is "
+                                                  "done is there after")
 
 
 class NextFrom(Model):
@@ -694,7 +702,8 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
                    {states(s): held.subject for s, held in (table.next_from or {}).items()}, dict(binding.subjects),
                    {states(s): Refusing(row.code, row.describe, row.kind, row.subject)
                     for s, row in (table.refuses or {}).items()},
-                   table.label, table.heading, says)
+                   table.label, table.heading, says,
+                   frozenset(task for task, row in (table.tasks or {}).items() if row.anew))
 
 
 def _chain_states(m: Machine | None) -> list[list[str]]:

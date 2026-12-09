@@ -43,8 +43,7 @@ from femkit.definitions import catalogue
 from femkit.definitions.programs import is_path
 from femkit.definitions.stages import file_of
 from femkit.definitions.models import SchedulerKind
-from femkit.envs import start, state as env_state, toolchain
-from femkit.envs.manager import entering
+from femkit.envs import manager, start, state as env_state, toolchain
 from femkit.envs.requests import ENV_LIST
 from femkit.jobs import folders, layout, record, script
 from femkit.jobs.folders import Copied, Prepared
@@ -134,7 +133,7 @@ def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
     environments changed since (jobs.md § 9.3)."""
     config = settings.load(ctx).config
     state, _, f = record.status(ctx, record.path(name), config)
-    return (*settings.steps(settings.unstated(config, record.COPIED)), *record.machine(ctx).next(state, f))
+    return (*settings.steps(settings.unstated(config, settings.ACTIVATION)), *record.machine(ctx).next(state, f))
 
 
 # ------------------------------------------------------------------ step 2: the target
@@ -233,10 +232,10 @@ def launches(ctx: Context, t: Target) -> bool:
 def _activation(ctx: Context, t: Target) -> None:
     """Refused as an unset setting (`settings.unset_refusal`): a record whose activation is unset
     (jobs.md § 3, step 3)."""
-    unset = settings.unstated(t.record.settings, record.COPIED)
+    unset = settings.unstated(t.record.settings, settings.ACTIVATION)
     if unset:
-        raise settings.unset_refusal(unset, f"the record {t.name} holds no {' and no '.join(unset)}, which every run "
-                                            "script needs to enter its environment", t.machine, (probe(ctx, t.name),))
+        raise settings.unset_refusal(unset, f"the record {t.name} holds no {unset[0]}, which every run script needs "
+                                            "to enter its environment", t.machine, (probe(ctx, t.name),))
 
 
 def record_checked(ctx: Context, t: Target) -> None:
@@ -447,20 +446,17 @@ def target_environment(ctx: Context, name: str, r: Record, env: str) -> script.E
     """How a job on the target ``name`` enters the environment ``env`` — an engine's or a tool's, or
     femkit's control one (`dirs.CONTROL`): its record's preamble, then its activation of the
     environment by its name with the manager there (envs.md § 3.1), by its manager's kind
-    (envs.md § 3.8; jobs.md § 4, block 8), the lines `entering` writes; where it lies there is
+    (envs.md § 3.8; jobs.md § 4, block 8), taken by `manager.entry`; where it lies there is
     the manager's, asked by the activation."""
     kind_name, kind = _manager(ctx, name, r)
     exe = r.manager.path if isinstance(r.manager.path, str) else None
     managed = catalogue.managed(ctx, env)
-    entry = entering(kind_name, kind, exe, managed, r.settings.activation.preamble or (),
-                     r.settings.activation.command)
-    if entry.problem:
-        raise UsageError(f"the record {name}'s activation.command, {quoted(r.settings.activation.command)}, cannot enter "
-                         f"an environment there: {entry.problem}", (probe(ctx, name),), code="activation-unusable",
-                         subject="activation.command")
+    entered = manager.entry(kind_name, kind, exe, managed, r.settings.activation.preamble or (),
+                            r.settings.activation.command, where=f"in the record {name}, ", then=(probe(ctx, name),),
+                            machine=None if record.of_this_machine(name) else view.Machine(name))
     kinds = catalogue.schedulers(ctx)
     held = [kinds[r.scheduler.kind]] if r.scheduler.kind in kinds else []
-    return script.Environment(name=env, managed=managed, entry=entry, active=kind.activate.active,
+    return script.Environment(name=env, managed=managed, entry=entered, active=kind.activate.active,
                               start=tuple(start.lines(catalogue.process(ctx), start.jobs(held),
                                                       start.functions(held))))
 

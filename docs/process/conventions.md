@@ -226,8 +226,11 @@ These hold for every change; a review checks each.
   ([`jobs.md`](../contracts/jobs.md) § 4). Code
   never sets `PATH` or `LD_LIBRARY_PATH` by hand, and never derives a prefix
   from where a program lives. femkit itself runs on the control environment's
-  own `python`, and its web server's child on the `web` environment's own
-  `python` ([`web.md`](../contracts/web.md) § 4); neither needs activation.
+  own `python`, isolated, with no activation; its web server's child enters
+  the `web` environment by the person's activation, then runs its `python`,
+  since the manager's `run` would close the socket it is handed
+  ([`envs.md`](../contracts/envs.md) § 5.5; [`web.md`](../contracts/web.md)
+  § 4).
 
 ## 4. Configuration and data
 

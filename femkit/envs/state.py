@@ -21,7 +21,7 @@ import shlex
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Callable, Literal, Sequence
 
 from femkit.config import settings
 from femkit.core import locks, states, text, view
@@ -29,7 +29,7 @@ from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
-from femkit.definitions.models import EnvironmentDefinition, ManagerKind, taken
+from femkit.definitions.models import EnvironmentDefinition, ManagerKind, package_name, taken
 from femkit.envs import checks, fingerprints, layout, manager
 
 from femkit.core.persist import read_record
@@ -69,28 +69,51 @@ def _pip_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, kind: ManagerKind) -> tuple[OptIn, ...]:
+#: The endings of a conda package's files: its archive, in either of conda's forms, and its record
+#: in the folder a manager kind marks its environments with.
+CONDA_FILES = (".conda", ".tar.bz2", ".json")
+
+
+def conda_name(file: str) -> str:
+    """The name of the conda package one of whose files is named ``file``, in lower case: each is
+    `<name>-<version>-<build>` and one of `CONDA_FILES` — an archive a lock's URL names, or a record
+    in `conda-meta/` (envs.md §§ 3.6, 4.1)."""
+    stem = next((file.removesuffix(e) for e in CONDA_FILES if file.endswith(e)), file)
+    return stem.rsplit("-", 2)[0].lower()
+
+
+def conda_held(prefix: Path | None, kind: ManagerKind) -> frozenset[str]:
+    """The names of the conda packages ``prefix`` holds, each by its record in the folder the manager
+    kind marks its environments with, `conda-meta/` (`conda_name`): what a project's package and an
+    opt-in one are read as present by (envs.md §§ 3.6, 3.7); none where there is no prefix. Reads
+    names alone: no process, no network."""
+    records = prefix / kind.environment if prefix is not None else None
+    if records is None or not records.is_dir():
+        return frozenset()
+    return frozenset(conda_name(f.name) for f in records.glob("*.json"))
+
+
+def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: frozenset[str]) -> tuple[OptIn, ...]:
     """Each opt-in item of ``env``, and whether ``prefix`` holds it (envs.md § 2.1): a conda package by
-    its record in the folder the manager kind marks its environments with — `conda-meta/`, each
-    `<name>-<version>-<build>.json`, as the lock's names are read — a pip package by its
-    `<name>-<version>.dist-info` in the prefix's `site-packages`, a step by the file it `leaves`
+    its name among ``conda``, the conda packages the prefix holds (`conda_held`); a pip package by its
+    `<name>-<version>.dist-info` in the prefix's `site-packages`; a step by the file it `leaves`
     (envs.md § 3.7); none held where there is no prefix. Reads names alone: no process, no
     network."""
     opted = env.packages.opted
     if not env.opted_in:
         return ()
-    conda: set[str] = set()
-    pip: set[str] = set()
-    if prefix is not None:
-        records = prefix / kind.environment
-        conda = {f.name.removesuffix(".json").rsplit("-", 2)[0].lower()
-                 for f in (records.glob("*.json") if records.is_dir() else ())}
-        pip = {_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
-               for site in layout.site_packages(prefix) for d in site.glob("*.dist-info")}
+    pip = {_pip_name(d.name.removesuffix(".dist-info").rsplit("-", 1)[0])
+           for site in (layout.site_packages(prefix) if prefix is not None else ()) for d in site.glob("*.dist-info")}
     held = {"conda": lambda name: name.lower() in conda, "pip": lambda name: _pip_name(name) in pip}
     return tuple(OptIn(by, record.name, record.opt_in, held[by](record.name)) for by, record in opted) + \
         tuple(OptIn("step", shlex.join(step.argv), step.opt_in,
                     prefix is not None and next(prefix.glob(step.leaves), None) is not None) for step in env.steps)
+
+
+def opt_in_said(items: Sequence[OptIn]) -> str:
+    """Opt-in items as every sentence names them: each with its reason, `; ` between them — the one
+    renderer, for a plan's note of what a build leaves out and for what a prefix lacks (envs.md § 3.7)."""
+    return "; ".join(f"{o.said} ({o.reason})" for o in items)
 
 
 @dataclass(frozen=True)
@@ -107,17 +130,35 @@ class EnvFacts:
     declared_checks: frozenset[str]
     device_checks: frozenset[str]
     orphan: Path | None = None  # where it lists none: a folder of its name where the manager keeps environments
+    conda: frozenset[str] = frozenset()   # the names of the conda packages its prefix holds (`conda_held`)
     clean: bool = False        # `env install`'s: it is asked to discard the saved lock (`--clean`)
     resumable: bool = False    # `env install`'s: the last install had the current fingerprint and did not end done
-    lacking: bool = False      # `env install`'s: the projects declare a package for it its manifest does not record
+    lacking: bool = False      # `env install`'s: the projects declare a package for it its prefix does not hold
     opt_in_present: tuple[OptIn, ...] = ()   # each opt-in item of its definition, and whether its prefix holds it
+    anew: bool = False         # `env install`'s: a task it does makes the prefix anew (`Machine.makes_anew`)
     with_dev_tools: bool = False   # `env install`'s: it is asked to take its opt-in test tooling (`--with-dev-tools`)
-    opt_in_missing: bool = False   # `env install`'s: an opt-in item is missing from the prefix the install leaves
 
     @property
     def opt_in_absent(self) -> list[OptIn]:
         """Each opt-in item its prefix does not hold (envs.md § 3.7): a choice, never a defect."""
         return [o for o in self.opt_in_present if not o.present]
+
+    @property
+    def opt_in_lacking(self) -> str | None:
+        """What an installed environment's prefix lacks of its opt-in items, each named with its reason
+        (envs.md §§ 3.7, 7): the one sentence `env list` and `doctor` say it in; None where it lacks
+        none, or where it is not installed, which its state says."""
+        absent = self.opt_in_absent
+        if not absent or self.prefix_kind != "environment":
+            return None
+        return (f"{self.name} lacks {len(absent)} of its {text.count(len(self.opt_in_present), 'developer tool')}: "
+                f"{opt_in_said(absent)}")
+
+    @property
+    def opt_in_missing(self) -> list[OptIn]:
+        """Each opt-in item missing from the prefix the install leaves (envs.md § 3.7): every one
+        where it makes the prefix anew, else each its prefix does not hold."""
+        return list(self.opt_in_present) if self.anew else self.opt_in_absent
 
     @property
     def current_checks(self) -> ChecksRecord | None:
@@ -163,7 +204,6 @@ DELIVER = "deliver"
 #: What `env install --with-dev-tools` does to an environment whose definition declares opt-in records:
 #: take its opt-in test tooling (envs.md §§ 2.2, 3.7).
 DEV_TOOLS = "dev-tools"
-BUILDS = (BUILD, RESTART, REBUILD)    # each builds it from its definition, its prefix removed first where there is one
 REMOVE = "remove"
 #: The action of a state that validates the environment's GPU checks (envs.md §§ 2.2, 6.5): what a
 #: prepare offers for an environment a record lists not GPU-qualified (jobs.md § 3, step 4).
@@ -186,7 +226,7 @@ BINDING = states.Binding("environment", {
     "resumable": lambda f: f.resumable,
     "lacking": lambda f: f.lacking,
     "with_dev_tools": lambda f: f.with_dev_tools,
-    "opt_in_missing": lambda f: f.opt_in_missing,
+    "opt_in_missing": lambda f: bool(f.opt_in_missing),
 }, values={"name": lambda f: f.name,   # and each folder its remedy names, as a shell line names it
             "prefix": lambda f: shlex.quote(str(f.prefix)) if f.prefix else None,
             "orphan": lambda f: shlex.quote(str(f.orphan)) if f.orphan else None,
@@ -336,21 +376,20 @@ def added(ctx: Context, name: str) -> list[str]:
     return taken(projects(ctx).packages.get(name, []), definition(ctx, name).held)
 
 
-def lacking(ctx: Context, name: str, manifest: Manifest | None) -> list[str]:
-    """The packages the projects declare for ``name`` that its manifest does not record it was
-    installed with: what `env install` delivers into it as it stands (envs.md §§ 2.2, 4.1)."""
-    held = set(manifest.projects) if manifest is not None else set()
-    return [p for p in added(ctx, name) if p not in held]
+def lacking(ctx: Context, f: EnvFacts) -> list[str]:
+    """The packages the projects declare for the environment of ``f`` that its prefix does not hold,
+    read off disk by their names (`EnvFacts.conda`; envs.md § 3.6): where there is one, `env install`
+    delivers every package the projects declare into it as it stands (envs.md §§ 2.2, 4.1)."""
+    return [p for p in added(ctx, f.name) if package_name(p).lower() not in f.conda]
 
 
 def delivering(ctx: Context, f: EnvFacts, state: Enum) -> list[str]:
-    """The packages the projects declare for the environment of ``f`` that `env install` would
-    deliver into it as it stands (envs.md §§ 2.2, 4.1): the one `lacking` answer, where its state's
-    tasks deliver what it lacks; none elsewhere — an environment not made yet takes them with its
-    create."""
+    """The packages the projects declare for the environment of ``f`` that it lacks, where its
+    state's tasks deliver into it as it stands (`lacking`; envs.md §§ 2.2, 4.1); none elsewhere — an
+    environment not made yet takes them with its create."""
     if f.manifest is None or DELIVER not in machine(ctx).does(state, replace(f, lacking=True)):
         return []
-    return lacking(ctx, f.name, f.manifest)
+    return lacking(ctx, f)
 
 
 def to_deliver(ctx: Context, f: EnvFacts, state: Enum, packages: list[str]) -> Issue | None:
@@ -401,6 +440,8 @@ def facts(ctx: Context, name: str) -> EnvFacts:
     kind = "absent" if where is None or not where.exists() else \
         "environment" if manager.made(where, catalogue.managers(ctx)) else "directory"
     manifest = read_record(layout.manifest_file(where), Manifest).value if where is not None else None
+    made = where if kind == "environment" else None
+    conda = conda_held(made, m.kind)
     return EnvFacts(
         name=name,
         managed=managed,
@@ -414,7 +455,8 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         check_fingerprint=fingerprints.check(env, checks.code(env)),
         declared_checks=frozenset(c.id for c in env.checks),
         device_checks=frozenset(c.id for c in env.checks if c.device),
-        opt_in_present=opt_in_present(where if kind == "environment" else None, env, m.kind),
+        conda=conda,
+        opt_in_present=opt_in_present(made, env, conda),
     )
 
 

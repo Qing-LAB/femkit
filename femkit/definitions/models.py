@@ -15,7 +15,7 @@ from typing import Annotated, Any, Iterable, Literal
 from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveInt, RootModel, ValidationInfo,
                       field_validator, model_validator)
 
-from femkit.core.schema import (LINE, SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
+from femkit.core.schema import (SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
                                  templated)
 from femkit.core.words import quoted
 from femkit.definitions.meshers import Plan
@@ -132,7 +132,7 @@ class Packages(Model):
     @property
     def plain(self) -> "Packages":
         """The packages of a plain install, opt-in records left out: what its install fingerprint
-        covers (envs.md § 6.1), so an environment declaring none is fingerprinted as before."""
+        covers (envs.md § 6.1)."""
         return Packages(conda=self.solved, pip=[], forbid=self.forbid)
 
     @property
@@ -444,7 +444,8 @@ class Check(Model):
     upstream_verdict: bool = Field(default=True, description="ctest: whether the test's own pass or fail counts "
                                                              "beside `expect`; false where it fails for the pinned "
                                                              "libraries")
-    timeout: PositiveInt = Field(default=600, description="seconds before it is stopped")
+    timeout: PositiveInt = Field(description="seconds before it is stopped; its reason in a comment beside it",
+                                 json_schema_extra={"doc": "envs.md § 6.2"})
 
     @field_validator("run")
     @classmethod
@@ -897,15 +898,22 @@ NamedArgv = _manager_argv("name")                # a command on one environment,
 LockArgv = _manager_argv("name", "file")         # a create from a saved lock
 
 
-def _channel(argv: list[str]) -> list[str]:
-    for arg in argv:
-        check_placeholders(arg, frozenset({"channel"}))
-    if not any("{channel}" in a for a in argv):
-        raise ValueError("must pass {channel}")
-    return argv
+def _passing(passes: str) -> Any:
+    """The type of a list of words that passes ``passes`` and names no other placeholder: the
+    arguments a manager command takes beside its own, or a shell's line."""
+
+    def check(argv: list[str]) -> list[str]:
+        for arg in argv:
+            check_placeholders(arg, frozenset({passes}))
+        if not any("{%s}" % passes in a for a in argv):
+            raise ValueError("must pass {%s}" % passes)
+        return argv
+
+    return Annotated[list[str], AfterValidator(check), Field(json_schema_extra={"placeholders": [passes]})]
 
 
-ChannelArgs = Annotated[list[str], AfterValidator(_channel), Field(json_schema_extra={"placeholders": ["channel"]})]
+ChannelArgs = _passing("channel")                # one declared channel, added to a create
+FileArgs = _passing("file")                      # a create's packages from a list, a package a line
 
 
 class JsonQuery(Model):
@@ -928,24 +936,16 @@ class Refusal(Model):
     change: str = Field(description="why it is refused, and what you change in the file that holds it")
 
 
-def _line(**extra: str) -> dict:
-    """A field's extras marking a key the install script reads from its one line, without a TOML
-    parser (core.md § 2, `line`; envs.md § 8) — with ``extra``, its other extras."""
-    return {LINE: True, **extra}
-
-
 class Settings(Model):
     """The person's own settings of a manager that change what a create, a delivery or a create from a
     lock puts into an environment, and where the manager says it read each (envs.md § 5)."""
 
     argv: ManagerArgv = Field(description="prints one JSON object: each place the manager reads settings from, "
-                                          "with the settings it read there", json_schema_extra=_line())
-    neutralised: dict[str, str] = Field(default_factory=dict, description="each setting femkit's commands set "
-                                                                          "aside, by its key, with the flag or "
-                                                                          "channel form that does it")
+                                          "with the settings it read there")
+    neutralised: list[str] = Field(default_factory=list, description="the settings femkit's commands set aside, "
+                                                                      "by their keys")
     refused: dict[str, Refusal] = Field(default_factory=dict, description="each setting nothing sets aside, by its "
-                                        "key: an install is refused before any create while it is set so",
-                                        json_schema_extra=_line())
+                                        "key: an install is refused before any create while it is set so")
 
     @model_validator(mode="after")
     def _once(self) -> "Settings":
@@ -955,16 +955,7 @@ class Settings(Model):
         return self
 
 
-def _activation_line(argv: list[str]) -> list[str]:
-    for arg in argv:
-        check_placeholders(arg, frozenset({"name"}))
-    if not any("{name}" in a for a in argv):
-        raise ValueError("must pass {name}")
-    return argv
-
-
-ActivationLine = Annotated[list[str], AfterValidator(_activation_line),
-                           Field(json_schema_extra={"placeholders": ["name"]})]
+ActivationLine = _passing("name")                # a shell's line that enters the environment {name}
 
 
 class Activation(Model):
@@ -1015,34 +1006,42 @@ class ManagerKind(Model):
     )
     run: NamedArgv = Field(description="runs the command that follows inside the environment {name}")
     activate: Activation = Field(description="how a shell enters a prefix: the day-to-day entry line, the run script")
+    order: PositiveInt = Field(description="its place in the install script's search for a manager, and in "
+                                           "femkit's reading of the kinds' variables, lowest first; no two kinds "
+                                           "share one", json_schema_extra={"doc": "envs.md § 8.1"})
     environments: JsonQuery = Field(description="every environment the manager lists, by prefix: where femkit asks "
-                                                "the prefix of one by its name", json_schema_extra=_line(doc="envs.md § 3.1"))
+                                                "the prefix of one by its name", json_schema_extra={"doc": "envs.md § 3.1"})
     names: NamesQuery | None = Field(default=None, description="the manager's own name for each environment it "
                                                                "lists; without it, a name is known only in "
-                                                               "`envs_dirs`", json_schema_extra=_line(doc="envs.md § 3.1"))
+                                                               "`envs_dirs`", json_schema_extra={"doc": "envs.md § 3.1"})
+    listing: ManagerArgv = Field(description="the same list, plain, for the install script: a row per "
+                                             "environment, its name the first word and its prefix the last",
+                                 json_schema_extra={"doc": "envs.md § 8.2"})
     envs_dirs: JsonQuery = Field(description="the folders where the manager keeps environments by name, in its "
                                              "order",
-                                 json_schema_extra=_line(doc="envs.md § 3.1"))
+                                 json_schema_extra={"doc": "envs.md § 3.1"})
     settings: Settings | None = Field(default=None, description="how to read your manager settings that change "
                                                                 "what a create installs, and how each is set aside "
                                                                 "or refused",
                                       json_schema_extra={"doc": "envs.md § 5"})
     create: NamedArgv = Field(
         description="creates the environment {name} from packages, overriding your own channels and default "
-                    "packages", json_schema_extra=_line()
+                    "packages"
     )
-    channel: ChannelArgs = Field(description="the arguments that add one channel, e.g. [\"-c\", \"{channel}\"]",
-                                 json_schema_extra=_line())
+    channel: ChannelArgs = Field(description="the arguments that add one channel, e.g. [\"-c\", \"{channel}\"]")
+    from_file: FileArgs = Field(description="the arguments by which `create` takes its packages from the list "
+                                            "{file}, a package a line: how the install script makes the control "
+                                            "environment from control.txt",
+                                json_schema_extra={"doc": "envs.md § 8.2"})
     create_from_lock: LockArgv = Field(description="creates the environment {name} from the exact package list in "
                                                    "{file}")
     install: NamedArgv = Field(
         description="installs packages into the environment {name} as it stands, overriding your own channels", json_schema_extra={"doc": "envs.md § 4.1"})
     export_lock: NamedArgv = Field(description="prints the exact package list of the environment {name}, one URL a "
                                                "line")
-    remove: NamedArgv = Field(description="removes the environment {name}", json_schema_extra=_line())
+    remove: NamedArgv = Field(description="removes the environment {name}")
     channels_named: list[Literal["create_from_lock", "remove"]] = Field(
-        default_factory=list,
-        description="the commands beside `create` that also name the declared channels", json_schema_extra=_line())
+        default_factory=list, description="the commands beside `create` that also name the declared channels")
     timeout: PositiveInt = Field(description="how long femkit waits for one of its queries to the manager — its "
                                              "version, its information, its list of environments — in seconds")
     environment: str = matching(r"[A-Za-z0-9._-]+",
@@ -1065,8 +1064,7 @@ class ManagerKind(Model):
 class Naming(Model):
     """`femkit/data/naming.toml` — every environment's name with the package manager (envs.md § 3.1)."""
 
-    control: str = matching(r"[A-Za-z0-9][A-Za-z0-9._-]*", description="the control environment's name",
-                            json_schema_extra=_line())
+    control: str = matching(r"[A-Za-z0-9][A-Za-z0-9._-]*", description="the control environment's name")
     other: str = Field(description="every other environment's name, `{name}` its name in femkit",
                        json_schema_extra={"placeholders": ["name"]})
 
@@ -1103,20 +1101,21 @@ def meet(a: str, b: str) -> bool:
 class ProcessStart(Model):
     """`femkit/data/process.toml` — how every process femkit starts for an environment begins
     (envs.md § 5): the invocation's variables `passes` names, none `removes` names, `PATH` the
-    system's, then `sets`. Read by `femkit/envs/start.py` alone, and by the install script."""
+    system's, then `sets`. Read by `femkit/envs/start.py` alone, which also writes its lines into the
+    install script's data (envs.md § 8)."""
 
     path: str = matching(r"/[^:]*(:/[^:]*)*", description="`PATH` at the start: the system's own folders, where the "
-                                                          "manager's wrapper finds its shell", json_schema_extra=_line())
+                                                          "manager's wrapper finds its shell")
     passes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
-        description="the invocation's variables kept, each a name or a pattern of names", json_schema_extra=_line())
+        description="the invocation's variables kept, each a name or a pattern of names")
     removes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
         description="variables never kept, even where `passes` matches them: another Python, environment, "
-                    "toolchain or injected library", json_schema_extra=_line())
+                    "toolchain or injected library")
     sets: dict[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")], str] = Field(
-        default_factory=dict, description="variables set at the start, each with its value", json_schema_extra=_line())
+        default_factory=dict, description="variables set at the start, each with its value")
     femkit_sheds: list[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")]] = Field(
         default_factory=list, description="what the `femkit` command drops of the shell it is typed in; it keeps "
-                                          "the rest, so it sees the machine as you do", json_schema_extra=_line())
+                                          "the rest, so it sees the machine as you do")
     function: str = Field(description="how a shell function a scheduler needs is passed, `{name}` its name: "
                                       "bash's spelling of an exported function",
                           json_schema_extra={"placeholders": ["name"]})
@@ -1187,12 +1186,12 @@ class SchedulerKind(Model):
     passes: list[Annotated[str, matching(VARIABLE_PATTERN)]] = Field(
         default_factory=list,
         description="the variables a job of this kind sees that a clean start passes, each a name or a pattern of "
-                    "names — `SLURM_*`", json_schema_extra=_line(doc="envs.md § 5"))
+                    "names — `SLURM_*`", json_schema_extra={"doc": "envs.md § 5"})
     functions: list[Annotated[str, matching(r"[A-Za-z_][A-Za-z0-9_]*")]] = Field(
         default_factory=list,
         description="the shell functions a job needs passed, by name, such as `module`, which a preamble's "
                     "`module load` calls",
-        json_schema_extra=_line(doc="envs.md § 5"))
+        json_schema_extra={"doc": "envs.md § 5"})
     interactive: str | None = Field(
         default=None,
         description="the command that opens an interactive allocation, offered on a login node; never with a "

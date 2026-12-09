@@ -1,7 +1,8 @@
 """The package manager in use, and the command lines its kind declares (envs.md § 3.8).
 
 The install script finds the manager and passes it as FEMKIT_ENV_MANAGER, and so does the
-`femkit` command it writes, unless the shell sets that already (envs.md § 8.1); Python never
+`femkit` command `env bootstrap` writes, unless the shell sets that already; else femkit reads the
+variable each kind's activation sets, in the kinds' `order` (envs.md § 8.1). Python never
 searches. Every environment is one of the manager's own, named by
 the catalogue's rule (`catalogue.managed`); its prefix is the one the manager names so
 (`Manager.prefix`), and every command on it names it (envs.md § 3.1). Every command the manager
@@ -14,11 +15,12 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from femkit.config import settings
 from femkit.core import dirs, persist, process, view
 from femkit.core.errors import Refused, Unstated, UsageError
 from femkit.core.operations import Context
@@ -226,16 +228,6 @@ class Manager:
                     refused.append(Refusing(key, str(source), value, declared.refused[key].change))
         return Found(read=True, neutralised=neutralised, refused=tuple(refused))
 
-    def activation(self, name: str, preamble: Sequence[str], command: str | None) -> list[str]:
-        """The shell lines that enter the environment ``name`` on this machine, its ``preamble``
-        before the activation the person stated for it (config.md § 3.1; envs.md § 5.4): `entering`'s,
-        with this manager — whose own hook the shell function needs — checked here; an activation that
-        cannot enter as written says why after its line; none while unstated, the preamble alone."""
-        entry = entering(self.kind_name, self.kind, str(self.path), name, preamble, command)
-        problem = entry.problem or (f"no manager at {entry.manager}: {quoted(command)} needs its hook evaluated first"
-                                    if entry.manager and not os.access(entry.manager, os.X_OK) else None)
-        return [*entry.preamble, entry.activation[-1] + f"   # {problem}"] if problem else list(entry.lines)
-
 
 @dataclass(frozen=True)
 class Entry:
@@ -291,8 +283,8 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     workflow.md § 8). The script form is one line, its script found on PATH; the shell function's
     needs the manager's own hook evaluated first — `<exe> shell.bash hook` for conda, the kind's
     `activate.hook` — never a file guessed from where the manager lies, and the manager there, which
-    the caller checks where the lines run: here, or in the run script before it evaluates it. No
-    ``command``: the preamble alone, the activation unstated."""
+    a run script checks before it evaluates it. No ``command``: the preamble alone, the activation
+    unstated. Every place takes its lines through `entry`, which refuses a ``problem``."""
     preamble = tuple(preamble)
     if command is None:
         return Entry(preamble, (), None, None, None)
@@ -309,6 +301,39 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     return Entry(preamble, (f'eval "$({hook})"', line), exe, None, None)
 
 
+def entry(kind_name: str, kind: ManagerKind, exe: str | None, name: str, preamble: Sequence[str],
+          command: str | None, *, where: str = "", machine: view.Machine | None = None,
+          then: tuple[view.Action, ...] = (), retry: Callable[[str], view.Action] | None = None) -> Entry:
+    """The lines that enter the environment the manager knows as ``name`` (`entering`), with a manager
+    of ``kind`` at ``exe`` — the caller's: this resolves nothing itself — or, where ``command`` cannot
+    enter as written, its one refusal (`unusable`), the problem said after ``where``, such as "in the
+    record NAME, ", with the caller's ``machine``, ``then`` and ``retry``. The one way every place
+    takes an environment's entry lines: bootstrap's check and its lines, a run script's target, the
+    web server's child (envs.md §§ 3.8, 5.4)."""
+    found = entering(kind_name, kind, exe, name, preamble, command)
+    if found.problem is not None:
+        raise unusable(kind_name, kind, command, where + found.problem, machine, then, retry)
+    return found
+
+
+def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: str,
+             machine: view.Machine | None = None, then: tuple[view.Action, ...] = (),
+             retry: Callable[[str], view.Action] | None = None) -> UsageError:
+    """The one refusal of an `activation.command` that cannot enter an environment with a manager of
+    ``kind``, ``problem`` saying why (envs.md § 3.8): `activation-unusable`, about the key; its next
+    steps each of the kind's forms — as ``retry`` makes the line that gave the command again with
+    the form in its place, where that line gave it; else as the `config set` that writes it, for the
+    machine ``machine``, where it is another's — then ``then``. Raised by `entry`, for every place
+    that would use the command."""
+    forms = list(kind.activate.forms.values())
+    said = f"{settings.COMMAND} {quoted(command)}" if command else settings.COMMAND
+    offered = tuple(retry(f) for f in forms) if retry is not None else \
+        settings.setting_to(settings.COMMAND, forms, machine)
+    return UsageError(f"{said} cannot enter an environment: {problem}; {kind_name} takes "
+                      f"{' or '.join(quoted(f) for f in forms)}", (*offered, *then),
+                      code="activation-unusable", subject=settings.COMMAND)
+
+
 def _failed(argv: list[str], result: process.ProcessResult) -> str:
     """Why a manager command gave no answer: how it ended."""
     ended = "did not end in time" if result.timed_out else f"failed (exit {result.returncode})"
@@ -321,12 +346,12 @@ def kind_of(executable: str | Path) -> str:
 
 
 def named(ctx: Context) -> str | None:
-    """The manager the invocation names: FEMKIT_ENV_MANAGER (set by the install script and by the
-    `femkit` command it writes, unless the shell sets it already), else the
-    first variable a kind's activation sets to its executable (`activate.executable`), in the
-    order of the kinds' names, that names one femkit has a kind file for — so a micromamba in
-    one is passed over — else the first set (envs.md § 8.1); None when none is named."""
-    kinds = catalogue.managers(ctx)
+    """The manager the invocation names: FEMKIT_ENV_MANAGER (set by the install script, and by the
+    `femkit` command unless the shell sets it already), else the first variable a kind's
+    activation sets to its executable (`activate.executable`), in the kinds' `order`, that names
+    one femkit has a kind file for — so a micromamba in one is passed over — else the first set
+    (envs.md § 8.1); None when none is named."""
+    kinds = catalogue.managers(ctx)                              # in the kinds' `order`
     activated = [ctx.env[v] for v in dict.fromkeys(k.activate.executable for k in kinds.values()) if ctx.env.get(v)]
     return ctx.env.get(VARIABLE) or next((v for v in activated if kind_of(v) in kinds), None) \
         or next(iter(activated), None)
@@ -344,6 +369,12 @@ def made(prefix: Path, kinds: Mapping[str, ManagerKind]) -> bool:
     return any((prefix / kind.environment).is_dir() for kind in kinds.values())
 
 
+def _listing() -> view.Action:
+    """The install script's `list`, by its absolute path: it lists every manager in reach, of a kind
+    femkit has or not, and runs femkit with the one it proposes (envs.md § 8.1)."""
+    return view.shell(f"{dirs.install_command()} list")
+
+
 def resolve(ctx: Context) -> Manager:
     """The manager the invocation names, to run its commands, once per invocation — what it lists of
     its environments asked once (`Manager.prefix`); refused when none names a known kind."""
@@ -352,10 +383,9 @@ def resolve(ctx: Context) -> Manager:
     if not named_here:
         raise Unstated("no package manager named: run femkit by the `femkit` command, which names the one the "
                       "install script found, or in a shell where your package manager is initialised",
-                      (view.shell(f"bash {shlex.quote(str(dirs.install_script()))} list"),),
-                      code="manager-unnamed", subject=VARIABLE)
+                      (_listing(),), code="manager-unnamed", subject=VARIABLE)
     path, kind = Path(named_here), kind_of(named_here)
     if kind not in kinds:
         raise UsageError(f"{path} is a package manager femkit does not know; it knows {', '.join(sorted(kinds))}",
-                         code="no-such-kind", subject=str(path))
+                         (_listing(),), code="no-such-kind", subject=str(path))
     return ctx.cached(f"manager {path}", lambda: Manager(path, kind, kinds[kind], start.clean(ctx)))

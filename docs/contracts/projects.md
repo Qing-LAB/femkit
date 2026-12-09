@@ -794,7 +794,9 @@ finding then.
     - Every file of the demo that is not the shipped example's, as its
       record holds it, is moved as it stood into `replaced/<moment>/`. These
       are the person's changed and added files, and the demo's cases,
-      computed values, runs and results.
+      computed values, runs and results. A folder of the person's that the
+      move leaves empty goes too: its place under `replaced/<moment>/` holds
+      it with its files.
     - The layout declares that folder inside the demo (§ 4,
       `[folders.replaced]`). femkit is its writer. It is project data that
       moves with the project, and it is never read as parts.

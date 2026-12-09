@@ -32,15 +32,15 @@ femkit ships these definitions under `femkit/data/`, beside its templates
 femkit/data/
 ├── channels.txt               the channel order every environment is solved with
 ├── control.txt                the control environment's packages, as `conda create --file` reads them
-├── launcher.sh                the `femkit` command's text, which the install script fills and writes (envs.md § 8)
+├── launcher.sh                the `femkit` command's text, which `env bootstrap` fills and writes (envs.md § 8.3)
 ├── process.toml               how every process femkit starts for an environment begins, and what femkit's own
 │                              Python sheds of the shell. It holds the variables it passes and removes, how a shell
 │                              function a scheduler kind declares is passed, the system PATH, what it sets, and the
 │                              folders inside the prefix that every install step there runs with (envs.md § 5)
 ├── naming.toml                every environment's name with the package manager: `femkit`, `femkit-<name>` (envs.md § 3.1)
 ├── home.toml                  femkit's home: its variable, its default and each folder's place. Its model is
-│                              core/homerule.py's. core/dirs.py, the install script and tools/manual.py read it
-│                              (config.md § 2)
+│                              core/homerule.py's. core/dirs.py and envs/control.py's `script_data` read it; the
+│                              install script, and tools/manual.py, read the data file `script_data` writes (config.md § 2)
 ├── where.toml                 where a process runs (a workstation, a login node, a scheduler job) and what each place
 │                              says: what to do after an install step there was killed, and bootstrap's warning
 │                              (envs.md § 7.3); and whether the web server listens on a Unix socket there (web.md § 4)
@@ -296,12 +296,6 @@ fails, naming the file, the key path and the reason. It fails when:
 - the clean start removes a variable that no pattern of its own pass list
   takes. Such an entry removes nothing (`process.toml`,
   [`envs.md`](envs.md) § 5);
-- a key that the install script reads without a TOML parser is not written
-  on one line of its table as `key = value`, or an inline table there writes
-  its keys in another order than its model's. Such keys lie in a manager
-  kind, a scheduler kind, `process.toml`, `naming.toml` and `home.toml`, each
-  marked `line` in its model ([`core.md`](core.md) § 2). The script would
-  read the key wrong, or skip it ([`envs.md`](envs.md) § 8);
 - `where.toml` leaves out a place where a process runs, or names another.
 
 With the map (plan § 4, T, "The map"), the loader also checks each engine's
@@ -340,28 +334,32 @@ Two shipped files are read outside the context:
   § 4). The core reads it where no context is handed, such as for a result's
   text or a plan's. It reads it from the checkout once, when first asked
   (`commandline.declared()`). The catalogue loads the context's copy by the
-  same model, for `schema check` and the reference.
+  same model, for `schema check`, the reference and the install script's
+  data, which carries its words for a refusal (`envs/control.py`'s
+  `script_data`).
 - `home.toml`, femkit's home rule ([`config.md`](config.md) § 2), since its
   readers run before or beside femkit's Python.
   - `core/dirs.py` reads it once a process, when first asked, through its
     model in the core, `HomeRule`. The catalogue loads the context's copy by
     the same model, for `schema check` and the reference.
-  - `scripts/install-env.sh` reads it before Python runs.
+  - `scripts/install-env.sh` reads it from its data (below).
   - `tools/manual.py` reads the data file, importing nothing of femkit's, to
     unset the home's variable in a session.
 
-  Each reads the checkout's file, and holds no copy.
+  Each reads the checkout's file, or, for the script, what Python wrote from
+  it; none keeps a copy of its own.
 
-The install script reads more of them in the same way, before Python runs
-([`envs.md`](envs.md) § 8): `naming.toml`, `process.toml`, `channels.txt`,
-`control.txt`, `launcher.sh`, which it fills, the scheduler kinds, and the
-manager kinds, by their files' names. Plan § 4's item 2c cuts the script to
-what must run before Python exists.
+The install script reads `channels.txt` and `control.txt` as they are, and
+nothing else of femkit's but its data, `scripts/install-env-data.sh`, which
+`femkit schema docs` writes from the definitions it needs: the manager kinds,
+`naming.toml`, `home.toml` and `process.toml` ([`envs.md`](envs.md) § 8).
 
-`tools/manual.py` reads two more, importing nothing of femkit's. It fills
-`launcher.sh` to write a session's `femkit` command. It reads each manager
-kind's `activate.executable`, and the variable the launcher hands femkit, to
-unset them in a session, so a session names no manager.
+`tools/manual.py` imports nothing of femkit's. It writes a session's
+`femkit` command by femkit's one filler, `envs/control.py`'s
+`launcher_text`, run on the control environment's Python in a process of
+its own. It reads each manager kind's `activate.executable`, and the
+variable the launcher hands femkit, to unset them in a session, so a
+session names no manager.
 
 `schema.provide`'s givers, and the registry's choices, are the names a field
 may take from declared data. They take the context they are asked under. So
@@ -380,8 +378,10 @@ domain's models. The state tables are not rendered yet
 citations a developer reads it by. It holds each field's meaning: its help,
 and what its other annotations say, never its `doc`. The person reads these
 pages from the manual, and none cites a contract ([`core.md`](core.md) § 2).
-The committed pages are that output. A test renders them again and fails on
-any difference. Contracts, guides and help text link to the reference
+The committed pages are that output. It also writes the install script's
+data, `scripts/install-env-data.sh`, from the definitions the script needs
+([`envs.md`](envs.md) § 8). A test renders each again and fails on any
+difference. Contracts, guides and help text link to the reference
 instead of restating fields.
 
 `femkit schema check` loads every shipped definition, and a test runs it.
@@ -577,10 +577,8 @@ the readers of answers too irregular for a pattern. They are registered by
 ID and named in the kind. The kind's parts are the `SchedulerKind` model's
 (`docs/reference/`). Among them are its `passes`, the variables a job of the
 kind sees that a clean start passes, and its `functions`, the shell
-functions it needs passed ([`envs.md`](envs.md) § 5.1). The install script
-reads those two without a TOML parser, so each is marked `line` in its model
-([`core.md`](core.md) § 2). [`jobs.md`](jobs.md) § 7 says what each part is
-for.
+functions it needs passed ([`envs.md`](envs.md) § 5.1).
+[`jobs.md`](jobs.md) § 7 says what each part is for.
 
 The scheduler a machine has is a fact of that machine
 ([`jobs.md`](jobs.md) § 9). The language each one speaks is here, once, for

@@ -2,7 +2,7 @@
 
 They live in `jobs`, the top domain, because both read or write this machine's record
 (jobs.md § 9) besides the configuration and the environments below it. `env bootstrap`
-does configuration first, every default environment
+does configuration first, then the `femkit` command and its link, every default environment
 installed one after another — a failed one does not stop the next — this machine's
 record, then `doctor`, the entry line, and one verdict.
 """
@@ -20,14 +20,14 @@ from femkit.config.operations import ConfigInit
 from femkit.config.probe import place
 from femkit.config.requests import CONFIG_INIT
 from femkit.core import dirs, persist, text, view
-from femkit.core.errors import Refusal, UsageError
+from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, render
-from femkit.core.words import quoted
 from femkit.definitions import catalogue
-from femkit.envs import control
-from femkit.envs.manager import form, resolve
+from femkit.envs import control, manager
+from femkit.envs.control import COMMAND
+from femkit.envs.manager import resolve
 from femkit.envs.operations import EnvInstall, default_environments, row, with_dev_tools
 from femkit.envs import state as env_state
 from femkit.jobs import makers, prepare, record
@@ -46,8 +46,9 @@ class DoctorRow(Model):
     detail: str = Field(default="", description="what the state is based on, or why it is unknown")
     ready: bool = Field(description="whether it is ready")
     next: list[view.Action] = Field(default_factory=list, description="what makes it ready")
-    counted: bool = Field(default=True, description="whether this machine needs it to be ready; developer tools "
-                          "never count", json_schema_extra={"doc": "envs.md § 7.2"})
+    counted: bool = Field(default=True, description="whether this machine needs it to be ready; developer tools, "
+                          "and an environment installed only when you ask, never count",
+                          json_schema_extra={"doc": "envs.md § 7.2"})
 
 
 class DoctorResult(Result):
@@ -73,30 +74,28 @@ UNKNOWN = "unknown"             # a row that cannot be observed: its detail says
 def _control_row(ctx: Context) -> DoctorRow:
     """The control environment, observed by the rules `femkit/data/states/control.toml` declares
     (envs.md § 2.4) in the prefix the manager lists under its name, ready when current, with the
-    command its state allows (§ 8.2); `unknown` while no manager is named to ask where it is."""
+    command its state allows (§ 8.2): its detail the state's own sentence in that table, then where
+    the link lies, as its record names it (§ 7.2); `unknown` while no manager is named to ask where
+    it is."""
     m = control.machine(ctx)
     try:
         facts, state = control.observe(ctx)
     except Refusal as exc:
         return DoctorRow(subject=m.label, state=UNKNOWN, detail=str(exc), ready=False, next=list(exc.next))
-    detail = ("" if not facts.prefix else "no femkit command" if facts.launcher is None
-              else (f"femkit runs this checkout, linked at {text.path(facts.link)}" if facts.linked else
-                    "femkit runs this checkout, and no link of it is recorded" if facts.link is None else
-                    f"femkit runs this checkout, and {text.path(facts.link)} does not link it")
-              if facts.written
-              else "an older form of the femkit command" if control.names_this_checkout(facts.launcher)
-              else "femkit runs another checkout")
-    return DoctorRow(subject=m.label, state=state.value, detail=detail,
+    said = next(r.describe for r in m.rules if r.state is state)
+    return DoctorRow(subject=m.label, state=state.value,
+                     detail=f"{said}; its link: {text.path(facts.link)}" if facts.link else said,
                      ready=state is m.states.current, next=list(m.next(state, facts)))
 
 
 def _config_row(loaded: settings.Loaded) -> DoctorRow:
     """config.toml: there, and stating how this machine enters an environment; while a key of it is
     unset, `config init`, which asks for it in words (workflow.md § 7; config.md § 3.2)."""
-    unset = settings.unstated(loaded.config, record.COPIED)
+    unset = settings.unstated(loaded.config, settings.ACTIVATION)
     return DoctorRow(
         subject="config.toml", state="found" if loaded.file else "absent",
-        detail=", ".join(f"{d} {'unset' if d in unset else 'set'}" for d in settings.person_states(record.COPIED)),
+        detail=", ".join(f"{d} {'unset' if d in unset else 'set'}"
+                         for d in settings.person_states(settings.ACTIVATION)),
         ready=loaded.file is not None and not unset, next=list(settings.steps(unset)))
 
 
@@ -140,11 +139,13 @@ def doctor(req: DoctorRequest, ctx: Context) -> DoctorResult:
     m = env_state.machine(ctx)
     for name, env in catalogue.load(ctx).environments.items():
         f, state = env_state.observe(ctx, name)
-        on_request = not env.default and state is m.states.absent  # never installed: not this machine's lack
+        if not env.default and state is m.states.absent:   # never installed: installed on request, never counted
+            rows.append(DoctorRow(subject=name, state=state.value, detail="installed only when you ask", ready=False,
+                                  counted=False, next=list(env_state.step(ctx, name, state, env_state.INSTALL))))
+            continue
         deliver = env_state.delivering(ctx, f, state)   # what the projects add that it lacks (envs.md § 7.2)
-        ready = (state is m.states.ready or on_request) and not deliver
-        detail = "installed only when you ask" if on_request else \
-            f"to add: {', '.join(deliver)}" if deliver else \
+        ready = state is m.states.ready and not deliver
+        detail = f"to add: {', '.join(deliver)}" if deliver else \
             f"a folder in the way: {text.path(f.orphan)}" if f.orphan else ""
         rows.append(DoctorRow(subject=name, state=state.value, detail=detail, ready=ready,
                               next=[] if ready else list(env_state.step(ctx, name, state, env_state.INSTALL))
@@ -158,24 +159,24 @@ OPT_IN = "opt-in"   # the row beside an environment's own for its opt-in test to
 
 def _opt_in_row(f: env_state.EnvFacts) -> list[DoctorRow]:
     """The `<name> opt-in` row beside an installed environment whose definition declares opt-in records
-    (envs.md § 7.2): how many of its items — its packages, and its steps' results — its prefix lacks, each
-    named with its reason, and the command that adds them — never counted against the machine's
-    readiness. None for an environment declaring none, or not installed, which its own row says."""
+    (envs.md § 7.2): what its prefix lacks of its items — its packages, and its steps' results — in the
+    one sentence `env list` says it in too (`EnvFacts.opt_in_lacking`), and the command that adds them —
+    never counted against the machine's readiness. None for an environment declaring none, or not
+    installed, which its own row says."""
     if not f.opt_in_present or f.prefix_kind != "environment":
         return []
-    absent = f.opt_in_absent
-    return [DoctorRow(subject=f"{f.name} {OPT_IN}", state="absent" if absent else "present", counted=False,
-                      detail=(f"{len(absent)} of {len(f.opt_in_present)} not installed: "
-                              + "; ".join(f"{o.said} ({o.reason})" for o in absent)) if absent
-                      else f"{text.count(len(f.opt_in_present), 'developer tool')} installed",
-                      ready=not absent, next=[with_dev_tools(f.name)] if absent else [])]
+    lacking = f.opt_in_lacking
+    return [DoctorRow(subject=f"{f.name} {OPT_IN}", state="absent" if lacking else "present", counted=False,
+                      detail=lacking or f"{text.count(len(f.opt_in_present), 'developer tool')} installed",
+                      ready=lacking is None, next=[with_dev_tools(f.name)] if lacking else [])]
 
 
 # ------------------------------------------------------------------ env bootstrap
 
 
 class BootstrapRow(Model):
-    part: str = Field(description="config.toml, an environment, or this machine's record", title="item")
+    part: str = Field(description="config.toml, the femkit command, an environment, or this machine's record",
+                      title="item")
     status: Literal["done", "failed", "killed", "refused", "left alone"] = Field(description="how it ended")
     detail: str = Field(default="", description="its state afterwards, its file, or why it did not finish")
     log: str | None = Field(default=None, description="the folder of its log")
@@ -243,28 +244,25 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
     entry lines bootstrap ends with, and every run script here, enter an environment by it
     (config.md § 3.1; envs.md § 7.3)."""
     m = resolve(ctx)
-    if command is None or form(m.kind, command) is not None:
-        return
-    forms = list(m.kind.activate.forms.values())
     given = req.model_dump(exclude_defaults=True)
-    instead = ([view.command(ENV_BOOTSTRAP, **{**given, "command": f}) for f in forms] if "command" in given else
-               list(settings.setting_to(settings.COMMAND, forms)))
-    raise UsageError(f"{settings.COMMAND} {quoted(command)} does not work with {m.kind_name}; it takes "
-                     f"{' or '.join(f'{quoted(f)}' for f in forms)}", tuple(instead),
-                     code="activation-unusable", subject=settings.COMMAND)
+    again = (lambda f: view.command(ENV_BOOTSTRAP, **{**given, "command": f})) if "command" in given else None
+    manager.entry(m.kind_name, m.kind, str(m.path), catalogue.managed(ctx, dirs.CONTROL), (), command,
+                  retry=again)   # given on its line: that line again
 
 
 def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
     """The lines that enter femkit's control environment as a person enters any of the manager's,
     which a new shell does not need (envs.md § 7.3): the preamble, then the activation the person
     stated of the control environment, by its name — which puts `femkit` on the path too — both
-    written by the one writer of an environment's entry lines (`manager.entering`), or, while the
-    activation is unstated, the step that states it; then `femkit doctor`. The lines are written
-    with the manager's kind: refused while the invocation names none."""
-    command = config.activation.command
-    enter = [view.shell(line) for line in resolve(ctx).activation(catalogue.managed(ctx, dirs.CONTROL),
-                                                                   config.activation.preamble or (), command)]
-    return [*enter, *(() if command else settings.steps([settings.COMMAND])), view.command(DOCTOR)]
+    taken by the one way every place takes them (`manager.entry`); while an activation key is
+    unset, `config init`, which asks for it (`settings.steps`); then `femkit doctor`. The lines are
+    written with the manager's kind: refused while the invocation names none, or while its kind has
+    no form of the command, which bootstrap's plan refuses first."""
+    m = resolve(ctx)
+    entered = manager.entry(m.kind_name, m.kind, str(m.path), catalogue.managed(ctx, dirs.CONTROL),
+                            config.activation.preamble or (), config.activation.command)
+    return [*(view.shell(line) for line in entered.lines),
+            *settings.steps(settings.unstated(config, settings.ACTIVATION)), view.command(DOCTOR)]
 
 
 def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
@@ -277,22 +275,39 @@ def bootstrapped(ctx: Context, dev_tools: bool) -> list[str]:
 
 @operation(ENV_BOOTSTRAP, result=BootstrapOutcome, subject=lambda req: ["bootstrap"])
 class EnvBootstrap:
-    """Set up this machine. Runs config init, installs every default environment (one failing does not stop the
-    next), writes this machine's record, then runs doctor."""
+    """Set up this machine. Runs config init, writes the femkit command and links it, installs every default
+    environment (one failing does not stop the next), writes this machine's record, then runs doctor."""
 
     def plan(self, req: BootstrapRequest, ctx: Context) -> Plan:
-        init = ConfigInit.request.model_validate(req.model_dump(exclude={"clean", "with_dev_tools"}))
+        init = ConfigInit.request.model_validate(req.model_dump(exclude={"bin", "clean", "with_dev_tools"}))
         config_plan = ConfigInit.plan(init, ctx)
         values = config_plan.holds["values"]
         planned = settings.as_planned(ctx, values)  # every install is planned against config.toml as it will be
         _enters(ctx, req, settings.load(planned).config.activation.command)
         steps, issues = [], [_as_bootstrap(i) for i in config_plan.issues]
+        installs, refused = {}, {}
+        left: dict[str, str] = {}   # each part the plan leaves alone, with why: its outcome's row (envs.md § 7.3)
         if config_plan.steps:   # config init's steps, its keys without their whys, and the files it writes to copy
             added = [s.id.removeprefix("add:") for s in config_plan.steps if s.id.startswith("add:")]
             said = [*(["config.toml: add " + "; ".join(f"{k} = {text.show(values[k])}" for k in added)] if added else []),
                     *(s.describe for s in config_plan.steps if not s.id.startswith("add:"))]
             steps.append(Step(id="config", describe="; ".join(said)))
-        installs, refused = {}, {}
+        else:
+            left["config.toml"] = text.path(settings.config_file())
+        try:
+            linking, said = control.linking(ctx, req.bin)
+        except Refusal as exc:   # said now, not after the installs
+            linking, said = None, [Issue.of(exc, "error", f"the {COMMAND} will not be written: {exc}")]
+            refused[COMMAND] = str(exc)
+        else:
+            if linking is None:
+                left[COMMAND] = "current"
+                said.append(Issue(severity="info", code="ready", subject=COMMAND,
+                                  message=f"the {COMMAND} is current; left alone"))
+            else:
+                steps.append(Step(id="link", describe=f"write the {COMMAND}, {text.path(linking.launcher)}, "
+                                                      f"and link it at {text.path(Path(linking.link))}"))
+        issues += said
         envs = catalogue.environments(ctx)
         for name in bootstrapped(ctx, req.with_dev_tools):
             dev_tools = req.with_dev_tools and envs[name].opted_in
@@ -304,6 +319,7 @@ class EnvBootstrap:
                 issues.append(Issue.of(exc, "error", f"{name} will not be installed: {exc}"))
                 continue
             if not sub.steps:
+                left[name] = "ready"
                 issues.append(Issue(severity="info", code="ready", subject=name, message=f"{name} is ready; left alone"))
                 continue
             installs[name] = sub.model_dump(mode="json")
@@ -323,10 +339,14 @@ class EnvBootstrap:
         # which it would list as they were.
         why = [m.tasks[t] for t in m.does(state, replace(f, installs=bool(installs)))]
         probe: Plan | None = None
+        unset = settings.unstated(will_be, settings.ACTIVATION)
         if not why:   # its step, measuring it again, the one its table's row gives its state
+            left[m.label] = f"kept: {text.path(file)}"
             issues.append(Issue(severity="info", code="record-kept", subject=str(file), label=m.label,
                                 message=f"{m.label} is kept: {text.path(file)}", next=m.next(state, f)))
-        elif not settings.unstated(will_be, record.COPIED):   # while unset, config init's findings say the probe is refused
+        elif unset:   # config init's findings say the probe is refused while a key is unset
+            left[m.label] = f"not written while {unset[0]} is unset"
+        else:
             try:   # measured now, so what it could not measure and how it differs are shown before consent
                 probe = JobProbe.plan(JobProbe.request(write=True), planned)
             except Refusal as exc:
@@ -336,7 +356,8 @@ class EnvBootstrap:
                 issues += probe.issues
                 steps.append(Step(id="record", describe=f"{why[0]}, {text.path(file)}"))
         return Plan(holds={"config_plan": config_plan.model_dump(mode="json"), "installs": installs,
-                           "refused": refused, "probe": probe.model_dump(mode="json") if probe else None},
+                           "refused": refused, "left": left, "probe": probe.model_dump(mode="json") if probe else None,
+                           "link": linking.model_dump(mode="json") if linking else None},
                     steps=tuple(steps), issues=issues, asks=config_plan.asks)
 
     def observe(self, req: BootstrapRequest, ctx: Context) -> dict:
@@ -350,6 +371,7 @@ class EnvBootstrap:
     def apply(self, plan: Plan, ctx: Context, observer) -> BootstrapOutcome:
         config_plan = Plan.model_validate(plan.holds["config_plan"])
         rows = [BootstrapRow(part=name, status="refused", detail=why) for name, why in plan.holds["refused"].items()]
+        rows += [BootstrapRow(part=part, status="left alone", detail=why) for part, why in plan.holds["left"].items()]
         issues: list[Issue] = []   # the plan's findings come with the outcome, carried by the runner (api.md § 4.4)
 
         def again() -> Context:
@@ -360,6 +382,15 @@ class EnvBootstrap:
                 out = ConfigInit.apply(config_plan, ctx, observer)
                 rows.append(BootstrapRow(part="config.toml", status=out.status, detail=text.path(out.file), log=out.log))
                 return out.status, Path(out.log) if out.log else None
+            if step.id == "link":
+                try:
+                    did = control.write_link(control.Linking.model_validate(plan.holds["link"]))
+                except Refusal as exc:
+                    rows.append(BootstrapRow(part=COMMAND, status="refused", detail=str(exc)))
+                    issues.append(Issue.of(exc, "error"))
+                    return "failed", None
+                rows.append(BootstrapRow(part=COMMAND, status="done", detail=did))
+                return "done", None
             if step.id.startswith("install:"):
                 name = step.id.split(":", 1)[1]
                 try:  # the install plan shown, applied as the config now written reads (PlanStale otherwise)
@@ -391,13 +422,12 @@ class EnvBootstrap:
             return out.status, Path(out.log) if out.log else None
 
         status, where = run_steps(plan, ctx, observer, do, keep_going=True)
-        rows += [BootstrapRow(part=i.subject, status="left alone", detail="ready") for i in plan.issues if i.code == "ready"]
-        order = ["config.toml", *bootstrapped(ctx, BootstrapRequest.model_validate(plan.request).with_dev_tools),
-                 named(ctx)[0]]
+        order = ["config.toml", COMMAND,
+                 *bootstrapped(ctx, BootstrapRequest.model_validate(plan.request).with_dev_tools), named(ctx)[0]]
         rows.sort(key=lambda r: order.index(r.part))
         c = again()
         config = settings.load(c).config
         entry = entry_lines(c, config)   # its manager named, as its plan required
-        then = [*(settings.setting([settings.PROJECTS]) if config.paths.projects is None else ()), *makers.setup()]
+        then = [*(settings.steps([settings.PROJECTS]) if config.paths.projects is None else ()), *makers.setup()]
         return BootstrapOutcome(plan=plan, status=status, log=str(where), rows=rows, issues=issues,
                                 doctor=doctor.run(doctor.request(), c), entry=entry, next=then)

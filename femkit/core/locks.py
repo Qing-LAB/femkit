@@ -18,12 +18,19 @@ from femkit.core.process import Identity, identify
 #: A subject's name — `env-ngsolve`, `machine-Sol`, `server-<host>-8000` — which its lock file and its
 #: operations' folder are called (core.md § 5).
 SUBJECT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+LOCK = ".lock"   # a lock file's ending, after its subject's name
+
+
+def lock_name(subject: str) -> str:
+    """The name of the subject ``subject``'s lock file in the locks folder: what the install script
+    holds the control environment's by, from its data (envs.md § 8.2)."""
+    if not SUBJECT.fullmatch(subject):
+        raise ValueError(f"{subject!r} is no subject (core.md § 5)")
+    return subject + LOCK
 
 
 def lock_path(subject: str) -> Path:
-    if not SUBJECT.fullmatch(subject):
-        raise ValueError(f"{subject!r} is no subject (core.md § 5)")
-    return dirs.locks_dir() / f"{subject}.lock"
+    return dirs.locks_dir() / lock_name(subject)
 
 
 def is_held(subject: str) -> bool:
@@ -145,7 +152,7 @@ def holders() -> dict[str, int]:
     if not folder.is_dir():
         return {}
     by_inode = {}
-    for path in folder.glob("*.lock"):
+    for path in folder.glob("*" + LOCK):
         try:
             info = path.stat()
         except OSError:

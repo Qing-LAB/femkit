@@ -34,7 +34,7 @@ packages = [
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
 # The Fortran compiler's package, whose pin above sets the limit, and the runtime every Fortran
-# package names: held below the pin's next major, `libgfortran5<15` (envs.md § 3.3).
+# package names: held below the next major of the compiler's pin (envs.md § 3.3).
 fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }
 # What GCC prints when a compiler it started is ended by SIGKILL, as measured on a cluster's login
 # node: "… fatal error: Killed signal terminated program f951" (envs.md § 2.3).
@@ -281,7 +281,7 @@ kind = "command"
 run = ["python", "-m", "femkit.engines.elmer.checks.mesh", "{work}"]
 read = "summary"
 expect = { nodes = { min = 4 }, elements = { min = 2 }, boundary_elements = { min = 4 } }
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "helmholtz-one-thread"
@@ -291,6 +291,7 @@ test = "VectorHelmholtzWaveguide"
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-3 } }
 agree = "vector-helmholtz"
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "helmholtz-two-threads"
@@ -301,6 +302,7 @@ threads = 2
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-3 } }
 agree = "vector-helmholtz"
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "elmer-ice"
@@ -309,6 +311,7 @@ build = "elmer"
 test = "ForceToStress"
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-6 } }
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "elmer-ice-netcdf"
@@ -317,6 +320,7 @@ build = "elmer"
 test = "UGridDataReader"
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-4 } }
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "hypre-mpi"
@@ -326,6 +330,7 @@ test = "mgdyn_hypre_ams2_np2"
 ranks = 2
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-5 } }
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "mumps-mpi"
@@ -336,6 +341,7 @@ ranks = 2
 read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-5 }, amgx_solves = { equals = 0 } }
 agree = "winkel-poisson"
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 # Adaptive re-meshing: Elmer's own electrostatic cases, re-meshed by Mmg on one rank and
 # by ParMmg on three. Their own verdict is set aside: each compares its field norm with a
@@ -356,6 +362,7 @@ upstream_verdict = false
 read = "elmer-solver-log"
 expect = { mmg_runs = { min = 1 }, adaptive_converged = { min = 1 }, adaptive_depth_limited = { equals = 0 } }
 agree = "adaptive-remesh"
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "parmmg-adapt"
@@ -367,6 +374,7 @@ upstream_verdict = false
 read = "elmer-solver-log"
 expect = { parmmg_runs = { min = 1 }, adaptive_converged = { min = 1 }, adaptive_depth_limited = { equals = 0 } }
 agree = "adaptive-remesh"
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [[checks]]
 id = "amgx-gpu"
@@ -377,6 +385,7 @@ read = "elmer-solver-log"
 expect = { reference_error = { max = 1e-5 }, amgx_solves = { min = 1 } }
 agree = "winkel-poisson"
 device = true
+timeout = 600                          # the limit femkit kept for every check; not measured
 
 [agreements.vector-helmholtz]
 quantity = "norms"

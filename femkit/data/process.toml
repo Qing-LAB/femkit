@@ -1,8 +1,8 @@
 # How every process femkit starts for an environment begins (envs.md § 5): a clean start, read
 # by its one owner, femkit/envs/start.py — for a manager command, a command inside an environment,
 # femkit's own programs on an environment's Python, and the shell of a run script (jobs.md § 4,
-# block 8) — and by scripts/install-env.sh, which reads each list here as one line, for its own
-# manager commands and for the `femkit` command it writes. Of the invocation's variables, only those
+# block 8) — and written by it into the install script's data, for the script's own manager
+# commands and its forward (envs.md § 8). Of the invocation's variables, only those
 # `passes` names are kept, with what each scheduler kind adds — the variables a job of it sees
 # (`passes`) and the shell functions it needs (`functions`), passed as `function` spells one — and
 # of them none `removes` names; `PATH` is `path`, the system's own; then `sets`. After that the
@@ -19,7 +19,7 @@ path = "/usr/bin:/bin"
 # without which it refuses to run in a root container; the person's conda configuration, which the
 # manager reads as theirs — the XDG variables among it, where conda looks for a configuration file of
 # theirs; femkit's own variables — its home, `FEMKIT_HOME`, so every program femkit starts writes into
-# the home it was started with (config.md § 2), the manager the install script found, and a job's own;
+# the home it was started with (config.md § 2), the manager it was handed, and a job's own;
 # the shell's module system's settings — not what is loaded, which a preamble loads again, and none of
 # its functions but those a scheduler kind declares.
 passes = ["HOME", "USER", "LOGNAME", "HOSTNAME", "LANG", "LC_*", "TERM", "TZ", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CUDA_VISIBLE_DEVICES", "OMPI_ALLOW_RUN_AS_ROOT", "OMPI_ALLOW_RUN_AS_ROOT_CONFIRM", "CONDARC", "MAMBARC", "CONDA_*", "MAMBA_*", "XDG_*", "FEMKIT_*", "MODULE*", "LMOD_*"]
@@ -34,11 +34,12 @@ removes = ["CONDA_PREFIX", "CONDA_PREFIX_*", "CONDA_DEFAULT_ENV", "CONDA_SHLVL",
 # Set: no user site-packages load, in the manager's own Python or in an environment's.
 sets = { PYTHONNOUSERSITE = "1" }
 
-# femkit's own process — the `femkit` command, femkit/data/launcher.sh, which the install script
-# writes: it keeps the shell it is typed in, so femkit sees the machine it reads and probes as the
-# person does — `PATH`, the loaded modules, the scheduler's commands, the GPUs' tools — and every
-# process it starts for an environment begins clean as above. Of the shell it sheds only what would
-# change its own Python: Python's settings and user site-packages (`-I`), and these, each a name.
+# femkit's own process — the `femkit` command, femkit/data/launcher.sh, which `env bootstrap`
+# writes, and the install script's forward: it keeps the shell it is typed in, so femkit sees the
+# machine it reads and probes as the person does — `PATH`, the loaded modules, the scheduler's
+# commands, the GPUs' tools — and every process it starts for an environment begins clean as
+# above. Of the shell it sheds only what would change its own Python: Python's settings and user
+# site-packages (`-I`), and these, each a name.
 femkit_sheds = ["LD_PRELOAD"]
 
 # How bash passes an exported shell function among a process's variables, `{name}` its name: how a

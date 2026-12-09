@@ -9,10 +9,14 @@ from pathlib import Path
 from femkit.core import dirs
 from femkit.core.operations import operations_root
 
+#: An environment's programs, by their folder's path from the prefix: the prefix's `bin`, where a
+#: package puts its executables and where `env bootstrap` writes the `femkit` command (envs.md
+#: § 8.3). The one home of that place.
+BIN = Path("bin")
 #: An environment's own python, by its path from the prefix: what runs femkit's own Python there —
 #: the web server's child, the control environment's femkit — and what a run script verifies it
-#: entered (web.md § 4; envs.md § 5.5; jobs.md § 4, block 9). The one home of that place.
-PYTHON = Path("bin") / "python"
+#: entered (web.md § 4; envs.md § 5.5; jobs.md § 4, block 9).
+PYTHON = BIN / "python"
 
 
 def python(prefix_dir: Path) -> Path:

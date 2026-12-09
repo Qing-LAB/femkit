@@ -9,8 +9,6 @@ femkit's own model, never from typed-in scheduler output (testing.md § 2.1).
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import tomllib
 from pathlib import Path
 
@@ -193,28 +191,28 @@ def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_p
     assert m.query(m.kind.root) == ("/r", None)
 
 
-@pytest.mark.parametrize("command, manager_there, expected", [
-    ("source activate", True, ["source activate {p}"]),                      # the script: never the hook
-    ("conda activate", True, ['eval "$({exe} shell.bash hook)"', "conda activate {p}"]),
-    ("conda activate", False, ["conda activate {p}   # no manager at {exe}: `conda activate` needs its hook "
-                               "evaluated first"]),
-    ("mamba activate", True, ["mamba activate {p}   # …"]),                   # a note says it does not enter
-], ids=["source activate", "conda activate", "no manager there", "another kind's"])
-def test_the_entry_is_the_activation_the_person_stated(command, manager_there, expected, tmp_path, monkeypatch):
+@pytest.mark.parametrize("command, expected", [
+    ("source activate", ["source activate {p}"]),                      # the script: never the hook
+    ("conda activate", ['eval "$({exe} shell.bash hook)"', "conda activate {p}"]),
+    ("mamba activate", None),                                          # another kind's: refused
+], ids=["source activate", "conda activate", "another kind's"])
+def test_the_entry_is_the_activation_the_person_stated(command, expected, tmp_path, monkeypatch):
     """Fails if the entry line follows what is on disk instead of the activation stated for this
     machine: a cluster's module may ship a hook file while its batch shells enter with
     `source activate` (config.md § 3.1; envs.md § 5.4); if the shell function's form loads its hook
     otherwise than from the manager it knows, by the manager's own way — never a file guessed from
-    where the manager lies (envs.md §§ 3.8, 5.4); or if it enters the environment other than by its
-    name with the manager (envs.md § 3.1)."""
+    where the manager lies (envs.md §§ 3.8, 5.4); if it enters the environment other than by its
+    name with the manager (envs.md § 3.1); or if an activation the kind has no form of is written
+    rather than refused, by the one refusal (envs.md § 3.8)."""
+    from femkit.envs.manager import entry
     prefix = "femkit-gmsh"
     m = answering(tmp_path / "root" / "bin" / "conda", {"root_prefix": str(tmp_path / "root")}, monkeypatch)
-    if not manager_there:
-        m = replace(m, path=tmp_path / "gone" / "conda")
-    written = [e.format(p=prefix, exe=m.path) for e in expected]
-    got = m.activation(prefix, [], command)
-    assert [g.partition("   # ")[0] + "   # …" if e.endswith("# …") else g for g, e in zip(got, written)] == written \
-        and all("   # " in g and g.partition("   # ")[2] for g, e in zip(got, written) if e.endswith("# …"))
+    if expected is None:
+        with refused(UsageError, "activation-unusable", settings.COMMAND):
+            entry(m.kind_name, m.kind, str(m.path), prefix, [], command)
+        return
+    got = entry(m.kind_name, m.kind, str(m.path), prefix, [], command).lines
+    assert list(got) == [e.format(p=prefix, exe=m.path) for e in expected]
 
 
 def test_a_changed_record_names_each_value_that_changed_as_a_person_reads_it():
@@ -281,7 +279,7 @@ def test_job_machines_shows_every_part_of_a_record():
     report = run("job.machines", name="cluster-a").report.model_dump(mode="json")
     rows = [row for b in report["blocks"] if b["kind"] == "table" for row in b["rows"]]
     shown = {row["key"]: row["value"] for row in rows if "key" in row}
-    assert shown["activation.command"] == "source activate" and set(record.COPIED) <= set(shown)
+    assert shown["activation.command"] == "source activate" and set(settings.ACTIVATION) <= set(shown)
     (queue,) = [row for row in rows if "qos" in row]
     assert queue["max_memory_mib"] == "unlimited" and queue["max_submit_jobs_per_user"] == "unlimited"
     (partition,) = [row for row in rows if "policy" in row]

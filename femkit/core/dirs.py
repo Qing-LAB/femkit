@@ -20,7 +20,7 @@ from femkit.core.errors import UsageError
 if TYPE_CHECKING:
     from femkit.core.homerule import HomeRule
 
-HOME_RULE = "home.toml"   # in femkit/data/: the home's rule, which this module and the install script read
+HOME_RULE = "home.toml"   # in femkit/data/: the home's rule, which this module reads (the install script, its data)
 
 
 @functools.cache
@@ -108,7 +108,7 @@ def runtime_dir() -> Path:
 
 
 CONTROL = "control"  # the control environment's name (envs.md § 3.1)
-COMMAND = "femkit"   # the command a person types, as the install script writes it and links it (envs.md § 8):
+COMMAND = "femkit"   # the command a person types, as `env bootstrap` writes it and links it (envs.md § 8.3):
                      # every printed command starts with it (api.md § 4.4)
 
 
@@ -131,6 +131,13 @@ def install_script() -> Path:
     """The install script, by its absolute path in the checkout femkit runs from: what every step
     that names it prints, so the line pastes from any folder (envs.md § 8)."""
     return checkout() / INSTALL_SCRIPT
+
+
+def install_command(at: Path | None = None) -> str:
+    """`bash` and the install script, by ``at`` — by default its absolute path in this checkout —
+    one shell word: the one way a step writes the line that runs it, its verb after (envs.md § 8)."""
+    import shlex   # here, not at the top: the supervisor imports this module (web.md § 4)
+    return f"bash {shlex.quote(str(at or install_script()))}"
 
 
 def femkit_argv(python: str | Path, module: str, *arguments: str) -> list[str]:

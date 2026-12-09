@@ -96,14 +96,15 @@ def test_a_demo_changed_is_replaced_only_when_named_and_what_it_moves_aside_is_k
     replaced by `project demos` with no name, or, named, is replaced otherwise than by moving every
     file not the shipped example's — the changed file, the added one, its runs and cases, whole —
     as it stood into `replaced/<moment>/`, then placing the example afresh and its record last; or
-    if an ended job's address under its runs is not relocated with them (projects.md § 7:
-    "Replacing moves aside, never deletes"; jobs.md § 5.4)."""
+    if a folder of the person's the move emptied stays behind; or if an ended job's address under
+    its runs is not relocated with them (projects.md § 7: "Replacing moves aside, never deletes";
+    jobs.md § 5.4)."""
     kit.apply("project.demos")
     folder = demo(root)
     shipped = kit.tree(folder)
     kit.rewrite(folder / "project.toml", 'description', '# mine\ndescription')
-    (folder / "custom").mkdir()
-    (folder / "custom" / "notes.txt").write_text("mine\n")
+    (folder / "custom" / "old").mkdir(parents=True)
+    (folder / "custom" / "old" / "notes.txt").write_text("mine\n")
     (folder / "runs" / "s" / "solve" / "a" / "run-0").mkdir(parents=True)
     (folder / "runs" / "s" / "solve" / "a" / "run-0" / "out.txt").write_text("raw\n")
     (folder / "cases" / "s").mkdir(parents=True)
@@ -114,14 +115,15 @@ def test_a_demo_changed_is_replaced_only_when_named_and_what_it_moves_aside_is_k
     assert [a.command for a in kit.run("project.list").next] == ["femkit project demos laplace_square"]
     op, plan, c = kit.planned("project.demos", names=["laplace_square"])
     assert [s.id for s in plan.steps] == ["replace:laplace_square"]
-    assert sorted(plan.holds["rows"][0]["moved"]) == ["cases/", "custom/notes.txt", "project.toml", "runs/"]
+    assert sorted(plan.holds["rows"][0]["moved"]) == ["cases/", "custom/old/notes.txt", "project.toml", "runs/"]
     outcome = op.apply(plan, c)
     aside = Path(outcome.demos[0].aside)
     assert outcome.ok() and aside.parent == folder / "replaced" and clock.NAME.fullmatch(aside.name)
-    assert kit.tree(aside) == {"cases/s/case.json": b"{}", "custom/notes.txt": b"mine\n",
+    assert kit.tree(aside) == {"cases/s/case.json": b"{}", "custom/old/notes.txt": b"mine\n",
                                "project.toml": shipped["project.toml"].replace(b"description", b"# mine\ndescription"),
                                "runs/s/solve/a/run-0/out.txt": b"raw\n"}
     assert {f: b for f, b in kit.tree(folder).items() if not f.startswith("replaced/")} == shipped
+    assert not (folder / "custom").exists()
     assert states()["demos/laplace_square"][0] == "current"
     moved = addresses.find(job.id).value
     assert moved.folder == str(aside / "runs" / "s" / "launch" / "x") and moved.runs == [

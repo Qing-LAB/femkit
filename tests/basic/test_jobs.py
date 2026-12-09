@@ -638,6 +638,19 @@ def test_source_activate_after_the_clean_start_stops_saying_nothing_put_activate
     assert "nothing put it there" in record_of(run_, "ended").reason
 
 
+def test_prepare_refuses_a_records_activation_its_managers_kind_has_no_form_of(here, tmp_path):
+    """Fails if `job prepare` goes on with a record whose `activation.command` its manager's kind
+    cannot enter an environment by — `mamba activate` with conda — instead of refusing about the key,
+    offering each of the kind's forms as the `config set` that writes it, then the probe that records
+    it again: the one refusal bootstrap gives too (envs.md § 3.8)."""
+    apply("config.set", key="activation.command", value=["mamba activate"])
+    machine("local", here)                                     # the record holds it as config.toml does
+    with refused(UsageError, "activation-unusable", settings.COMMAND) as caught:
+        apply("job.prepare", dir=str(calculation(tmp_path / "calc", "true\n")))
+    assert [(a.call.operation, a.call.request.get("value")) for a in caught.value.next] == [
+        ("config.set", ["source activate"]), ("config.set", ["conda activate"]), ("job.probe", None)]
+
+
 def test_only_its_launch_starts_a_run_and_only_once(here, tmp_path):
     """Fails if a run script started without `job launch`'s claim starts, or writes anything, or a
     run that holds started.json starts again: a run is one start, and its launch's (jobs.md § 4,

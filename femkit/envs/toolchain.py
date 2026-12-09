@@ -16,7 +16,7 @@ from femkit.definitions.models import EnvironmentDefinition, Toolchain
 from femkit.definitions.programs import Program
 from femkit.engines import toolchain as program
 from femkit.engines.toolchain import LANGUAGES
-from femkit.envs.inside import Inside
+from femkit.envs.inside import Inside, reported
 
 RANKS = 2  # the MPI program's run: two ranks prove the launcher starts more than one
 
@@ -25,9 +25,9 @@ def run(inside: Inside, declared: Program, *args: str,
         more: Mapping[str, str] | None = None) -> tuple[dict | None, process.ProcessResult]:
     """The toolchain program, as `programs.toml` declares it, inside the environment through the
     one door (§ 5), with ``more`` — what every step of an install inside a prefix runs with: (its
-    report, read as the program defines it, or None when it gave none; what ran)."""
+    report, of the schema and keys the program declares, or None when it gave none; what ran)."""
     result = inside.run(inside.program(declared, *args), declared=declared, more=more)
-    return program.read(result.stdout), result
+    return reported(result.stdout, program.SCHEMA, program.KEYS), result
 
 
 @dataclass(frozen=True)

@@ -2,9 +2,10 @@
 activation — the manager's own `run` of the runner, as testing.md § 4.1 writes it — so the hook its
 browser step left points Playwright at the browser in its
 prefix; its browser tests skip, naming `femkit env install web --with-dev-tools`, where the developer
-tools are not there (testing.md § 4.1; envs.md § 3.7). A server a test starts is stopped when the
-test ends, pass or fail, and no worker ends with one of its tests' servers still running
-(testing.md § 2.2)."""
+tools are not there (testing.md § 4.1; envs.md § 3.7). A server a test starts enters the stand-in
+`web` environment by this machine's stand-in activation, as its child enters the person's by theirs
+(web.md § 4). It is stopped when the test ends, pass or fail, and no worker ends with one of its
+tests' servers still running (testing.md § 2.2)."""
 
 from __future__ import annotations
 
@@ -18,17 +19,27 @@ from femkit.core import dirs
 
 # The tripwires hold here as in the basic tier: a web test reaches no manager, scheduler or solver,
 # nor the Node.js a build runs (testing.md § 2.1).
-from tests.kit import installed, servers_under, stop, tripwire_dir, tripwires  # noqa: F401
+from tests.kit import (activation_stated, installed, servers_under, stand_in_hook, stop,  # noqa: F401
+                       tripwire_dir, tripwires)
 
 
 @pytest.fixture(autouse=True)
-def web_environment():
-    """The `web` environment as an install and a validate leave it, in the test's own data
-    folder, its Python the one this tier runs on — the web environment's own."""
+def web_environment(tripwires):
+    """The `web` environment as an install and a validate leave it, where the stand-in manager the
+    tripwires put in place keeps its environments, its Python the one this tier runs on — the web
+    environment's own."""
     f = installed("web", outcomes=[])
     (f.prefix / "bin").mkdir()
     (f.prefix / "bin" / "python").symlink_to(sys.executable)
     return f
+
+
+@pytest.fixture(autouse=True)
+def activation(tripwires, tripwire_dir, web_environment):
+    """This machine's activation, which the server's child enters the web environment by (web.md
+    § 4): the stand-in manager's hook, and config.toml stating it."""
+    stand_in_hook(tripwire_dir)
+    activation_stated()
 
 
 @pytest.fixture(autouse=True)

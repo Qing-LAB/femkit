@@ -15,11 +15,12 @@ How a chapter marks what runs — nothing of it shows on GitHub but the blocks t
 
 - A ```console block is run. Each line opening with `$ ` is what the person types, every other
   line what it prints. A typed line is `femkit …`, run from the folder the session is in through
-  the `femkit` command the install script writes — made from the same source,
-  `femkit/data/launcher.sh`, in the session's home, running femkit from this checkout on this
-  Python, the session's own variables in place of its clean start, and no manager: a session
-  names none (`unset`), as on a machine where nothing else is set; `cd FOLDER`, which moves the session; or one of the shell commands `SHELL` names, run
-  by bash. A session starts in its home folder, `~`, as a person's shell does.
+  the `femkit` command `env bootstrap` writes — filled by femkit's one filler, `envs/control.py`'s
+  `launcher_text`, run on this Python in a process of its own — in the session's home, running
+  femkit from this checkout on this Python, and no manager: a session names none (`unset`), as on
+  a machine where nothing else is set; `cd FOLDER`, which moves the session; or one of the shell
+  commands `SHELL` names, run by bash. A session starts in its home folder, `~`, as a person's
+  shell does.
 - A file the story writes or changes is the block after an HTML comment:
   `<!-- write PATH -->` before a block that is the file's whole text, and `<!-- edit PATH -->`
   before a ```diff block: its `-` lines, with its unmarked context lines, are in the file once,
@@ -59,7 +60,6 @@ import shutil
 import string
 import subprocess
 import sys
-import tomllib
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,29 +68,23 @@ from typing import Iterator
 REPO = Path(__file__).resolve().parent.parent
 MANUAL = REPO / "docs" / "manual"
 
-COMMAND = "femkit"                 # what the person types, the command the install script writes
-PROG = ("python", "-m", "femkit")  # the form the install script forwards by: checked in a bash block, never run
-#: The install script's own option it never forwards to `femkit env`, each with the value it takes
-#: (envs.md § 8): left out of the command a line of the script names, as the script leaves it out.
-SCRIPT_OWN = frozenset({"--bin"})
+COMMAND = "femkit"                 # what the person types, the command `env bootstrap` writes
 #: The shell commands a console block may run besides femkit, each a file operation a person does
 #: by hand in the story: show a file, copy, move or remove one, make a folder, list one.
 SHELL = frozenset({"cat", "cp", "ls", "mkdir", "mv", "rm"})
 SHOWN_HOME = "/home/you"
-#: The `femkit` command's one source, which the install script fills (envs.md § 8): read here as a
-#: file — this tool imports nothing from femkit — and filled as the script fills it.
-LAUNCHER = REPO / "femkit" / "data" / "launcher.sh"
-#: femkit's home rule (config.md § 2), read here as a file: its variable, which a session's commands
-#: never inherit.
-HOME_RULE = REPO / "femkit" / "data" / "home.toml"
-#: The package managers' kinds, read here as files: each names the variable its shell hook sets to
-#: the manager's path (`activate.executable`, envs.md § 8.1), which a session's commands never inherit.
-MANAGERS = REPO / "femkit" / "data" / "managers"
-#: The launcher's line that hands femkit the manager the install script found, which a session's
-#: `femkit` command leaves out: the variable it exports.
-HANDED = re.compile(r"export (\w+)=\{manager\}")
-#: The folder of the session's home that stands for `~/.local/bin`, where the install script links the
-#: `femkit` command: it holds the session's `femkit` command.
+#: The install script's data (envs.md § 8), which `femkit schema docs` writes from femkit's
+#: declarations: read here by bash, as the script reads it — this tool imports nothing from femkit —
+#: for the variables a session's commands never inherit (`unset`).
+SCRIPT_DATA = REPO / "scripts" / "install-env-data.sh"
+#: What fills the `femkit` command, run on this Python in a process of its own: femkit's one filler,
+#: `envs/control.py`'s `launcher_text`, for the checkout and the Python given, handing femkit no
+#: manager — an empty one is none (envs.md § 8.1).
+FILL = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+        "from femkit.core.operations import Context; from femkit.envs import control; "
+        "sys.stdout.write(control.launcher_text(Context.from_process(), Path(sys.argv[1]), Path(sys.argv[2]), ''))")
+#: The folder of the session's home that stands for the one `env bootstrap` links the `femkit` command
+#: in: it holds the session's `femkit` command.
 ON_PATH = ".control-bin"
 SEPARATORS = ("&&", "||", ";", "|", "&")         # what ends a command on a shell line
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")       # `NAME=value` before a command, which it runs with
@@ -229,9 +223,9 @@ def expand(line: str, home: Path) -> str:
 
 def commands(line: str) -> list[list[str]]:
     """Each femkit command a shell line holds, as its words after `femkit` — `femkit` where a
-    command starts, `python -m femkit` anywhere, and the install script's verb as the `env`
-    command it forwards to (envs.md § 8) — up to the end of the command: a comment, `&&`, `||`,
-    `;`, `|` or `&`."""
+    command starts, and the install script's verb and every argument after it as the `env` command
+    it forwards them to (envs.md § 8) — up to the end of the command: a comment, `&&`, `||`, `;`,
+    `|` or `&`."""
     lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     lexer.commenters = "#"
@@ -241,9 +235,7 @@ def commands(line: str) -> list[list[str]]:
         raise ManualError(f"`{line}` does not read as a shell line: {exc}") from None
     out, i, starts = [], 0, True   # starts: tokens[i] is where a command starts
     while i < len(tokens):
-        if tuple(tokens[i:i + 3]) == PROG:
-            start, prefix = i + 3, []
-        elif starts and tokens[i] == COMMAND:
+        if starts and tokens[i] == COMMAND:
             start, prefix = i + 1, []
         elif tokens[i].endswith("install-env.sh"):
             start, prefix = i + 1, ["env"]
@@ -254,10 +246,7 @@ def commands(line: str) -> list[list[str]]:
         end = start
         while end < len(tokens) and tokens[end] not in SEPARATORS:
             end += 1
-        words = tokens[start:end]
-        if prefix:   # the install script's: what it forwards, its own options and their values left out
-            words = [w for j, w in enumerate(words) if w not in SCRIPT_OWN and (j == 0 or words[j - 1] not in SCRIPT_OWN)]
-        out.append(prefix + words)
+        out.append(prefix + tokens[start:end])
         i = end
     return out
 
@@ -292,24 +281,15 @@ def links(path: Path) -> list[tuple[int, str]]:
 
 # ------------------------------------------------------------------ a session
 
-def shell_word(value: str) -> str:
-    """``value`` as one single-quoted shell word, each `'` in it written `'\\''`: as the install
-    script quotes what it fills the `femkit` command's text with."""
-    return "'" + value.replace("'", "'\\''") + "'"
-
-
 def launcher(path: Path, python: str, checkout: Path) -> Path:
-    """The `femkit` command the install script writes, made at ``path`` from its one source as the
-    script fills it — `{checkout}`, then `{python}`, each a shell word — running femkit from
-    ``checkout`` on ``python``. Two of its lines are left out: what femkit's own process sheds of the
-    shell, `{sheds}`, and the line that hands femkit the manager the script found, `{manager}`'s. A
+    """The `femkit` command `env bootstrap` writes, made at ``path`` by its one filler (`FILL`), run
+    on this Python — running femkit from ``checkout`` on ``python``, handing it no manager. A
     session's variables are the ones `environment` sets for it, a terminal's, its output unbuffered
     and in order as a terminal shows it, and the manager they name, if any, is the session's."""
-    text = LAUNCHER.read_bytes().decode("utf-8")
-    text = text.replace("{checkout}", shell_word(str(checkout))).replace("{python}", shell_word(python))
-    text = "".join(line for line in text.replace("{sheds}\n", "").splitlines(keepends=True) if "{manager}" not in line)
+    filled = subprocess.run([sys.executable, "-I", "-c", FILL, str(checkout), python], capture_output=True,
+                            check=True)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(text.encode("utf-8"))
+    path.write_bytes(filled.stdout)
     path.chmod(0o755)
     return path
 
@@ -345,14 +325,12 @@ def unset() -> frozenset[str]:
     """What a session's commands never inherit: femkit's home, so femkit's is the session's home
     folder's default place (config.md § 2); every variable that names a package manager — the one
     the launcher hands femkit, and each manager's shell hook's — so a session finds none, as on a
-    machine where nothing else is set (envs.md § 8.1); and `UNSET`'s."""
-    with open(HOME_RULE, "rb") as f:
-        rule = tomllib.load(f)
-    hooks = set()
-    for kind in sorted(MANAGERS.glob("*.toml")):
-        with open(kind, "rb") as f:
-            hooks.add(tomllib.load(f)["activate"]["executable"])
-    return frozenset({rule["variable"], *hooks, *HANDED.findall(LAUNCHER.read_text(encoding="utf-8")), *UNSET})
+    machine where nothing else is set (envs.md § 8.1); and `UNSET`'s. Each read from the install
+    script's data (`SCRIPT_DATA`)."""
+    named = subprocess.run(["bash", "-c", 'source "$1" && printf "%s\\n" "$HOME_VARIABLE" "$MANAGER_VARIABLE" '
+                                          '"${KIND_VARIABLE[@]}"', "unset", str(SCRIPT_DATA)],
+                           capture_output=True, text=True, check=True)
+    return frozenset({*named.stdout.split(), *UNSET})
 
 
 def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:

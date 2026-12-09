@@ -95,7 +95,18 @@ def load_control(root: Path) -> ControlDefinition:
 
 
 def load_managers(root: Path) -> dict[str, ManagerKind]:
-    return _load_dir(root, "managers", ManagerKind)
+    """Every manager kind, in its declared `order`, which no two kinds share: the order of the
+    install script's search and of femkit's reading of the kinds' variables (envs.md § 8.1)."""
+    kinds = _load_dir(root, "managers", ManagerKind)
+    shared: dict[int, list[str]] = {}
+    for name, kind in kinds.items():
+        shared.setdefault(kind.order, []).append(name)
+    errors = [DefinitionError(located(root, "managers", name),
+                              [("order", f"{order} is also {', '.join(o for o in names if o != name)}'s")])
+              for order, names in shared.items() if len(names) > 1 for name in names]
+    if errors:
+        raise CatalogueError(errors, root)
+    return dict(sorted(kinds.items(), key=lambda item: item[1].order))
 
 
 def load_process(root: Path) -> ProcessStart:
@@ -305,6 +316,12 @@ def located(root: Path, kind: str, name: str | None = None) -> Path:
 def _loader(kind: str) -> Callable[[Path], Any]:
     """The loader of one type of shipped definition, by its field of `Catalogue`."""
     return next(f.metadata["load"] for f in fields(Catalogue) if f.name == kind)
+
+
+def home(ctx: Context) -> HomeRule:
+    """femkit's home rule under the context's definitions, loaded once per invocation: what the install
+    script's data carries of it (envs.md § 8)."""
+    return _cached(ctx, "home")
 
 
 def schedulers(ctx: Context) -> dict[str, SchedulerKind]:

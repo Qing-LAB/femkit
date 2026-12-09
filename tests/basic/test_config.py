@@ -49,7 +49,7 @@ def test_init_adds_only_missing_keys_and_never_replaces_a_value():
 
 @pytest.mark.parametrize("request_, refusal", [
     ({"key": "build.jobs", "value": ["0"]}, ("invalid-value", "build.jobs")),                        # not positive
-    ({"key": "launch.mpi", "value": ["mpirun", "-np", "{ranks}"]}, ("invalid-request", "config.set")),  # no such key
+    ({"key": "build.colour", "value": ["blue"]}, ("invalid-request", "config.set")),                # no such key
 ], ids=["no compile job", "a key config.toml has not"])
 def test_an_invalid_value_or_key_is_refused_before_anything_is_written(request_, refusal):
     """Fails if config set writes a value the model rejects, or takes a key the file has not —

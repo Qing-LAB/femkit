@@ -227,18 +227,6 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   | `stated` | a field a file may leave out while it is being written. `project check` asks for it, and `study prep` requires it. What a material's dataset rests on is one ([`materials.md`](materials.md) § 3) |
   | `choices` | the declaration whose names a field takes: `importers`, `environments`, `templates`, `meshers` or `engines`. It is read when a help or a refusal is built (`provide` and `choices` above; [`api.md`](api.md) § 6) |
   | `upload` | a request field whose value arrives as a streamed body. At plan it holds the file's description. At apply it holds the same, with the stream beside it ([`api.md`](api.md) § 2.3) |
-  | `line` | a key of a shipped file that the install script reads without a TOML parser ([`envs.md`](envs.md) § 8). `load_text` holds the file's text to it, as said below |
-
-  For a `line` key, `load_text` holds the file's text to this form:
-  - the key stands at the start of a line of its table, as `key = value`;
-  - that line alone holds its whole value;
-  - each inline table on it writes its keys as `k = v`, in the order its
-    model declares them;
-  - on a table the file writes under a header of its own, each of its keys
-    is written so.
-
-  Otherwise `load_text` refuses the file at the key. So no file loads that
-  the script would read wrong or skip.
 
   A file named by `ref = "file"` is a file of a folder part. `upload` is the
   one name for what a request receives, never a third meaning of "file".
@@ -344,8 +332,8 @@ One grammar serves everywhere, and it lives here alone: `{name}`,
 ## 3. Directories — `core/dirs.py`
 
 ```python
-HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, and each folder's place. It is the
-                            # one file this module and the install script read (config.md § 2)
+HOME_RULE = "home.toml"     # in femkit/data/: the variable, its default, and each folder's place: the one
+                            # rule, which the install script reads through its data (config.md § 2; envs.md § 8)
 def rule() -> HomeRule      # that file, loaded by its model through the one TOML reader (core/homerule.py's
                             # `load`, `schema.load_toml`), from the checkout when first asked, never at import
 def home() -> Path          # FEMKIT_HOME (an empty value counts as unset), else the default under the home
@@ -359,11 +347,11 @@ def state_dir() -> Path     # home()/state
 def runtime_dir() -> Path   # home()/run/<host>; made private by persist.private_dir
 def folder_from(variable, value, what) -> Path   # a folder a variable names: `~` expanded, a relative one
                                                  # refused, naming the variable (config.md § 2). The
-                                                 # install script follows the same rule
+                                                 # install script follows it, for the lock's place alone
 def host() -> str           # this machine's name. It keys the runtime folder, and it is the identity of a
                             # machine without a scheduler (jobs.md § 9.1): the one host name femkit reads
 CONTROL = "control"                     # the control environment's name, and its lock's subject (§ 5)
-COMMAND = "femkit"                      # the command a person types, as the install script writes and links it
+COMMAND = "femkit"                      # the command a person types, as `env bootstrap` writes and links it
 def checkout() -> Path                  # the checkout femkit runs from; it is never installed (envs.md § 8)
 def definitions() -> Path               # its shipped definitions, checkout()/femkit/data, which
                                         # Context.from_process fills a context with (api.md § 2.4)
@@ -384,8 +372,8 @@ folder is `home()` joined with its place in `home.toml`. So no folder of
 femkit's is chosen apart from the others, and no two folders can disagree
 about which home they are in.
 
-- The `femkit` link is the install script's, and lies outside the home.
-  `dirs` names no folder for it ([`envs.md`](envs.md) § 8).
+- The `femkit` link is `env bootstrap`'s, and lies outside the home. `dirs`
+  names no folder for it ([`envs.md`](envs.md) § 8.3).
 - Where an environment lies is the package manager's to say, asked by the
   environment's name ([`envs.md`](envs.md) § 3.1). No folder of `dirs` holds
   an environment.
@@ -454,7 +442,9 @@ one door for netCDF in the control process.
   § 5).
 
 ```python
-def atomic_write_text(path: Path, text: str) -> Path   # temp file in the same directory, fsync, rename
+def atomic_write_text(path: Path, text: str, *, private=False, executable=False) -> Path
+                                                       # temp file in the same directory, fsync, rename;
+                                                       # private: this account's alone; executable: a program
 def write_json(path: Path, data: Any) -> Path          # atomic; sorted keys, two-space indent, final newline
 def json_text(data) -> str                             # the text write_json writes, for a file among others
 def canonical_sha256(data) -> str                      # the one digest of a value: its canonical JSON (keys sorted,
@@ -516,8 +506,9 @@ def replace_folder(fresh, path) -> None                # fresh takes path's plac
                                                         # renamed in, the old removed; never a half of either
 def unpack_single(archive, path) -> bool               # a gzipped tar's one top folder becomes path, whole
 def link(path, target) -> Path                         # a symbolic link at path to target, a path from the link's
-                                                        # folder, made beside it and renamed in whole. A share is
-                                                        # placed so, by its fixed name (jobs.md § 2)
+                                                        # folder or an absolute one, made beside it and renamed in
+                                                        # whole. A share is placed so, by its fixed name (jobs.md
+                                                        # § 2), and `env bootstrap`'s `femkit` link (envs.md § 8.3)
 BARE                                                   # a key TOML writes bare; it quotes any other. A key path
                                                        # (§ 2), an address and a template's keys read it
 def plain_value(text) -> Any                           # a TOML inline value, as a person types it, as plain Python
@@ -662,9 +653,10 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
   - `job-<the first 16 hexadecimal digits of the SHA-256 of a folder's
     resolved path>`, for a calculation folder, wherever it lies
     ([`jobs.md`](jobs.md) § 5);
-  - `control`, the control environment. The install script takes it alone
-    to create or remove the environment, and shared while femkit runs from
-    it, in bash with `flock` ([`envs.md`](envs.md) § 8.2).
+  - `control`, the control environment. A long-lived femkit process that
+    runs from it, a web server's supervisor, holds it shared. The install
+    script holds it alone, in bash with `flock`, only while it removes the
+    environment and creates it again ([`envs.md`](envs.md) § 8.2).
 
   A name is made of letters, digits, `.`, `_` and `-`, and starts with a
   letter or a digit (`locks.SUBJECT`). A name outside this grammar is a
@@ -680,7 +672,10 @@ def holders() -> dict[str, int]         # subject -> pid, from the kernel's lock
   identity (§ 8), what it is, and the commands that end its hold. It holds
   them only so that `Busy` can name the live holders, and offer those
   commands as its next steps. Nothing is decided from its content. A holder
-  alone rewrites the file; a shared holder adds its line.
+  alone rewrites the file; a shared holder adds its line. The install
+  script's hold is the one exception: it writes no line, since it runs
+  before Python and holds the lock only while no femkit can run from the
+  control environment.
 
 ## 6. Event logs — `core/eventlog.py`
 
@@ -758,7 +753,7 @@ they are a fold over its event log instead (§ 6).
 |---|---|---|---|
 | `part.toml` | a part of a project | `projects/state.py` | [`projects.md`](projects.md) § 8 |
 | `environment.toml` | an engine or tool environment | `envs/state.py` | [`envs.md`](envs.md) § 2 |
-| `control.toml` | the control environment | `envs/control.py`. The install script holds the same rules in bash, and a test holds the two equal | [`envs.md`](envs.md) § 2.4 |
+| `control.toml` | the control environment | `envs/control.py`. The install script judges its first three rules in bash, before Python runs, and a test holds its answers to the table's | [`envs.md`](envs.md) § 2.4 |
 | `server.toml` | a web server | `server/state.py` | [`web.md`](web.md) § 4 |
 | `record.toml` | a record of this machine | `jobs/record.py` | [`jobs.md`](jobs.md) § 9.3 |
 | `run.toml` | a run of a calculation folder, a stage's run among them | `jobs/runs.py` | [`jobs.md`](jobs.md) § 5.2 |
@@ -777,7 +772,7 @@ these keys:
 | `[states]` | its states, in order, each with the sentence that says when it is observed. A state's name is `[a-z][a-z0-9_]*`, as is every name a condition uses (`states.NAME`) |
 | `[[rules]]` | in order: `state`, and `when`, the condition on the machine's named facts that gives that state. A condition joins names with `and`, `or`, `not` and parentheses. The last rule's `when` is `otherwise`, and only the last rule's is. A table may have `past` in place of that last rule |
 | `past` | another machine, by its file's stem. Where none of the rules holds, the subject is in that machine's state, observed over the facts the binding hands it, with that machine's actions and words. Nothing of that machine is declared here again. A stage, past its own states, is in its calculation folder's |
-| `[tasks]` | the machine's own tasks, each with its sentence. A task is what its code does to the subject, said in a plan and in an outcome. It is no state's action, and never a next step. Each `{name}` in its sentence is the value the subject gives (`Binding.values`), as in a refusal's sentence (`Machine.said(task, facts)`). A plan's step that is one of these tasks reads its sentence here, never in code. A task may carry `when`, its guard over the binding's facts: the task is done only where the guard holds (a stage's tasks, [`workflow.md`](workflow.md) § 6; a server's steps, [`web.md`](web.md) § 4) |
+| `[tasks]` | the machine's own tasks, each with its sentence. A task is what its code does to the subject, said in a plan and in an outcome. It is no state's action, and never a next step. Each `{name}` in its sentence is the value the subject gives (`Binding.values`), as in a refusal's sentence (`Machine.said(task, facts)`). A plan's step that is one of these tasks reads its sentence here, never in code. A task may carry `when`, its guard over the binding's facts: the task is done only where the guard holds (a stage's tasks, [`workflow.md`](workflow.md) § 6; a server's steps, [`web.md`](web.md) § 4). A task may carry `anew`: it makes the subject anew, so nothing the subject held before is there after (`Machine.makes_anew(state, facts)`; an environment's `build`, `restart` and `rebuild`, [`envs.md`](envs.md) § 2.2) |
 | `[does]` | for a machine with `[tasks]`: each of its states, with the tasks its code does there, or an empty list where it does none. For a machine `past` another, each state of the tables down the `past` chain is listed too. Every state is named, and a name that two tables of the chain share is refused. `Machine.does(state, facts)` gives a state's tasks, with each task's guard applied. Where the table lists no task, code does nothing and refuses, naming the state; `Machine.idle(state)` tells such a state. Each key and each task is checked at load |
 | `[shows]` | for a machine whose subject the page draws as a block (a part, a stage, a calculation folder and its run): each state's block word, one of the vocabulary's closed list ([`web.md`](web.md) § 7.6) |
 | `[actions.<state>]` | each action the state allows, by its name. An empty table means none. An action's fields follow this table |
@@ -864,7 +859,9 @@ class Machine:                             # observe(facts) -> state: its own, o
                                            # refusal it says to what it does not allow, `[refuses]`'s or
                                            # `not-allowed`. require(state, action, facts, name, label) ->
                                            # the action, or that refusal raised. said(task, facts) -> its
-                                           # task's sentence. label, heading -> its table's words
+                                           # task's sentence. does(state, facts) -> the tasks its code does
+                                           # there, each guard applied. makes_anew(state, facts) -> whether
+                                           # one of them is `anew`. label, heading -> its table's words
 ```
 
 - **Facts** are gathered by one function per machine, in its domain module.

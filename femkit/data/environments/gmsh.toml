@@ -27,4 +27,4 @@ kind = "command"
 run = ["python", "-m", "femkit.engines.stages.environment_check", "{work}"]
 read = "summary"
 expect = { regions = { equals = 4 } }
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured

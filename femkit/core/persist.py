@@ -42,11 +42,12 @@ def _umask() -> int:
 
 
 def _atomic(path: Path, fill: Callable[[IO], object], *, binary: bool = False, private: bool = False,
-            accept: Callable[[Path], bool] | None = None, replace: bool = True) -> bool:
+            accept: Callable[[Path], bool] | None = None, replace: bool = True, executable: bool = False) -> bool:
     """``fill`` writes a file beside ``path``, which takes its place only when ``accept`` takes it:
     a reader sees the old file or the new one, never a part. False, nothing changed, when refused.
     ``replace``: over what is there; without it, never over anything there — a `FileExistsError`,
-    before a byte is written and again before it takes the place."""
+    before a byte is written and again before it takes the place. ``executable``: a program, from the
+    moment it takes the place."""
     path = Path(path)
     if not replace and (path.exists() or path.is_symlink()):
         raise FileExistsError(f"{path} is there already")
@@ -54,7 +55,7 @@ def _atomic(path: Path, fill: Callable[[IO], object], *, binary: bool = False, p
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)  # 0600 as made
     try:
         if not private:
-            os.chmod(tmp, 0o666 & ~_umask())
+            os.chmod(tmp, (0o777 if executable else 0o666) & ~_umask())
         with os.fdopen(fd, "wb") if binary else os.fdopen(fd, "w", encoding="utf-8") as fh:
             fill(fh)
             fh.flush()
@@ -71,10 +72,10 @@ def _atomic(path: Path, fill: Callable[[IO], object], *, binary: bool = False, p
     return True
 
 
-def atomic_write_text(path: Path, text: str, *, private: bool = False) -> Path:
+def atomic_write_text(path: Path, text: str, *, private: bool = False, executable: bool = False) -> Path:
     """Write ``text`` so a reader sees the old file or the new one, never a part;
-    ``private``: readable by this account alone, from its first byte."""
-    _atomic(path, lambda fh: fh.write(text), private=private)
+    ``private``: readable by this account alone, from its first byte; ``executable``: a program."""
+    _atomic(path, lambda fh: fh.write(text), private=private, executable=executable)
     return Path(path)
 
 
@@ -129,6 +130,16 @@ def remove(path: Path) -> None:
         shutil.rmtree(path)
     else:
         path.unlink(missing_ok=True)
+
+
+def remove_emptied(top: Path, files: Iterable[str]) -> None:
+    """Each folder under ``top`` that held one of ``files`` — paths from ``top`` — and holds nothing
+    now, deepest first: what moving those files away left behind. Never ``top`` itself."""
+    for rel in sorted({p for f in files for p in PurePosixPath(f).parents if p.parts},
+                      key=lambda p: len(p.parts), reverse=True):
+        folder = Path(top).joinpath(*rel.parts)
+        if folder.is_dir() and not folder.is_symlink() and not any(folder.iterdir()):
+            folder.rmdir()
 
 
 def make_folder(path: Path) -> Path:
@@ -422,9 +433,10 @@ def write_toml(path: Path, data: dict) -> Path:
 
 
 def link(path: Path, target: str) -> Path:
-    """A symbolic link at ``path`` to ``target``, a path relative to the link's folder, made beside it
-    and renamed into place whole — how `job launch` places a share by the fixed name its program
-    reads it by (jobs.md § 2)."""
+    """A symbolic link at ``path`` to ``target`` — a path relative to the link's folder, or an
+    absolute one — made beside it and renamed into place whole: how `job launch` places a share by
+    the fixed name its program reads it by (jobs.md § 2), and `env bootstrap` the `femkit` link
+    (envs.md § 8.3)."""
     path = Path(path)
     part = path.with_name(f".{path.name}.link")
     if part.is_symlink() or part.exists():

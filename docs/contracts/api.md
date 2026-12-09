@@ -539,7 +539,7 @@ written by [`../README.md`](../README.md) § 3.2.
 - **What to do next** is `next -- <sentence>:` and the commands, one to a
   line, indented, with prose after `#`.
   - A printed command is one a person can paste: `femkit …`. `femkit` is
-    the launcher the install script links from `~/.local/bin`, or from the
+    the launcher `env bootstrap` links from `~/.local/bin`, or from the
     folder its `--bin` named. It is on the path of any shell that has that
     folder on it, and of one where the control environment is activated
     ([`envs.md`](envs.md) § 8). femkit itself is never installed.

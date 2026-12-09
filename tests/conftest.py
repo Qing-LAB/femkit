@@ -45,8 +45,8 @@ def _asked() -> tuple[list[Path], list[Path], Path]:
     """What the person's own package manager says, asked once before any isolation (envs.md § 3.1):
     every environment of femkit's it names so, `femkit` and `femkit-<name>`, by its prefix; its list
     of environments and its package caches, which it names too (`pkgs_dirs`); and the folder of the
-    person's `femkit` link, as the record in their control environment names it, else the install
-    script's default (envs.md § 8). Nothing formed from where its executable lies. Where no manager is
+    person's `femkit` link, as the record in their control environment names it, else `env
+    bootstrap`'s default (envs.md § 8.3). Nothing formed from where its executable lies. Where no manager is
     named here, or it does not answer, the environments and manager canaries are disarmed, and say so,
     and the link's folder is the default."""
     ctx = Context.from_process()

@@ -19,6 +19,7 @@ from femkit.core import dirs
 from femkit.core.errors import PlanStale, Unstated, UsageError
 from femkit.definitions.catalogue import load_catalogue
 from femkit.envs import layout
+from femkit.envs.control import COMMAND
 
 GIVEN = {"cuda_architectures": ["80"]}  # nothing measured (basic tier)
 STATED = {"no_preamble": True, "command": "source activate"}  # what only a person can state (config.md § 3.1)
@@ -52,14 +53,31 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
 
 def test_bootstrap_ends_with_project_demos_after_the_projects_root_where_it_is_unset(manager, workstation, tmp_path):
     """Fails if bootstrap's outcome does not end with `project demos` as its next step — handed down
-    from the projects domain above it — preceded by `config set paths.projects` while the projects
-    root is unset in the config.toml it wrote (envs.md § 7.3: "Its next step is `project demos`, or
-    first `config set paths.projects` while that key is unset")."""
+    from the projects domain above it — preceded, while the projects root is unset in the
+    config.toml it wrote, by the step `settings.steps` gives for it: `config init`, which asks for it
+    (envs.md § 7.3; config.md § 3.2)."""
     outcome = apply("env.bootstrap", **GIVEN, **STATED)
-    assert [a.call.operation for a in outcome.next] == ["config.set", "project.demos"]
-    assert outcome.next[0].call.request == {"key": "paths.projects"}
+    assert [a.call.operation for a in outcome.next] == ["config.init", "project.demos"]
+    assert outcome.next[0].call.request == {}
     outcome = apply("env.bootstrap", **GIVEN, **STATED, projects=str(tmp_path / "projects"))
     assert [a.command for a in outcome.next] == ["femkit project demos"]
+
+
+def test_bootstraps_entry_lines_name_config_init_while_an_activation_key_is_unset(manager):
+    """Fails if the lines bootstrap ends with, while the activation command is stated and the
+    preamble is not, leave out `config init`, which asks for it — so a person would enter the control
+    environment without the preamble their shell needs — or name it once both are stated (envs.md
+    § 7.3: "While an activation key is unset, the lines name `config init`")."""
+    from femkit.jobs.setup import entry_lines
+
+    def asked() -> list[str]:
+        c = ctx()
+        return [a.call.operation for a in entry_lines(c, settings.load(c).config) if a.call]
+
+    apply("config.set", key="activation.command", value=["source activate"])
+    assert "config.init" in asked()
+    apply("config.set", key="activation.preamble", no_preamble=True)
+    assert "config.init" not in asked()
 
 
 def test_bootstrap_shows_what_the_probe_could_not_measure_and_each_difference_from_the_record(manager, workstation):
@@ -99,6 +117,16 @@ def test_bootstrap_with_no_manager_named_is_refused_naming_the_install_script(mo
     assert not settings.config_file().exists()
 
 
+def test_a_manager_femkit_has_no_kind_for_is_refused_naming_the_install_scripts_list(monkeypatch, tmp_path):
+    """Fails if femkit, handed a package manager whose kind it does not know, refuses with no next
+    step, where the install script's `list` shows every manager in reach and runs femkit with the one
+    it proposes, as for no manager named (envs.md § 8.1)."""
+    monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(tmp_path / "micromamba"))
+    with refused(UsageError, "no-such-kind") as caught:
+        planned("env.bootstrap", **GIVEN, command=STATED["command"])
+    assert [n.command for n in caught.value.next] == [f"bash {dirs.install_script()} list"]
+
+
 def test_bootstrap_says_each_install_it_will_refuse_before_anything_runs(manager, workstation):
     """Fails if an install that will be refused is not said before anything runs, as the refusal
     it is, or does not count against the exit (envs.md § 7.3)."""
@@ -106,7 +134,7 @@ def test_bootstrap_says_each_install_it_will_refuse_before_anything_runs(manager
     rc.parent.mkdir(parents=True, exist_ok=True)    # conda refusing the channels femkit names, so every create
     rc.write_text(json.dumps({"override_channels_enabled": False}))
     op, without, c = planned("env.bootstrap", **GIVEN)
-    refused = set(without.holds["refused"])
+    refused = set(without.holds["refused"]) - {COMMAND}   # the femkit command's: no control environment here
     assert refused == set(DEFAULT) and refused.isdisjoint(s.id.removeprefix("install:") for s in without.steps)
     kept = [i for i in without.issues if (i.code, i.subject) == ("setting-refused", str(rc))]
     assert len(kept) == len(refused)                 # each said as the refusal it is (core.md § 10, `Issue.of`)
@@ -262,11 +290,15 @@ def test_doctor_reports_every_row_when_it_cannot_observe_one(breaks, monkeypatch
 
 
 def test_doctor_holds_only_a_default_environment_against_the_machine():
-    """Fails if doctor calls a machine not ready for a CUDA environment nobody asked for,
-    or stops counting a default environment that is absent (envs.md § 7.2)."""
-    rows = {r.subject: r.ready for r in run("doctor").rows}
+    """Fails if doctor counts against the machine an environment installed only on request and never
+    installed — a CUDA environment nobody asked for — calls it ready, or leaves out its install; or
+    stops counting a default environment that is absent (envs.md § 7.2)."""
+    rows = {r.subject: r for r in run("doctor").rows}
     on_request = [n for n, e in load_catalogue(ctx().definitions).environments.items() if not e.default]
-    assert on_request and all(rows[n] for n in on_request) and not any(rows[n] for n in DEFAULT)
+    assert on_request and not any(rows[n].ready or rows[n].counted for n in on_request)
+    assert all([(a.call.operation, a.call.request["names"]) for a in rows[n].next] == [("env.install", [n])]
+               for n in on_request), {n: rows[n].next for n in on_request}
+    assert not any(rows[n].ready for n in DEFAULT) and all(rows[n].counted for n in DEFAULT)
 
 
 LISTED = "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n'"  # a lock to go on with

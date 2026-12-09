@@ -37,7 +37,7 @@ packages = [
 tools = ["cmake", "make", "pkg-config", "git", "bash", "sed", "grep", "gawk", "tar"]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }  # language -> the variable the activation sets
 # The Fortran compiler's package, whose pin above sets the limit, and the runtime every Fortran
-# package names: held below the pin's next major, `libgfortran5<15` (envs.md § 3.3).
+# package names: held below the next major of the compiler's pin (envs.md § 3.3).
 fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }
 # What GCC prints when a compiler it started is ended by SIGKILL, as measured on a cluster's login
 # node: "… fatal error: Killed signal terminated program f951" (envs.md § 2.3).
@@ -163,7 +163,7 @@ run = ["python", "-m", "femkit.engines.ngsolve.checks.hcurl", "{work}", "{thread
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
 agree = "hcurl-field"
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "hcurl-threaded"
@@ -173,7 +173,7 @@ threads = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
 agree = "hcurl-field"
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "hcurl-mpi"
@@ -183,7 +183,7 @@ ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
 agree = "hcurl-field"
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "mumps-mpi"
@@ -192,7 +192,7 @@ run = ["python", "-m", "femkit.engines.ngsolve.checks.linear_backend", "{work}",
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "hypre-mpi"
@@ -201,7 +201,7 @@ run = ["python", "-m", "femkit.engines.ngsolve.checks.linear_backend", "{work}",
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "upstream"                       # NGSolve's own assertions own their tolerances
@@ -214,7 +214,7 @@ tests = [
 ]
 plugins = ["mpi4py.MPI"]              # MPI starts before the tests import this MPI build
 read = "junit"
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [[checks]]
 id = "cuda-solve"
@@ -223,7 +223,7 @@ run = ["python", "-m", "femkit.engines.ngsolve.checks.cuda", "{work}", "{threads
 read = "summary"
 expect = { relative_difference = { max = 1e-9 }, cpu_relative_residual = { max = 1e-9 }, gpu_relative_residual = { max = 1e-9 } }
 device = true
-timeout = 300
+timeout = 300                          # the limit femkit kept for this check; not measured
 
 [agreements.hcurl-field]
 quantity = "field_l2_norm"

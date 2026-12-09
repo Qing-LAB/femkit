@@ -32,30 +32,34 @@ MODULE = "femkit.server.supervisor"   # started as `python -m femkit.server.supe
 TICK = 0.2   # seconds between two looks for a stop or a restart a signal asked for: a person sees no delay
 
 
-def argv(python: str, web_python: str, module: str, listen: Listen, fds: dict, hold: str, log_max_bytes: int,
-         log_keep: int) -> list[str]:
-    """The supervisor's command, as `serve start` runs it and its plan shows it: ``module`` its
-    child's, as its declaration names it (envs.md § 5); ``fds`` the descriptors it inherits — the
+def argv(python: str, web_python: str, module: str, enter: str, listen: Listen, fds: dict, hold: str,
+         log_max_bytes: int, log_keep: int) -> list[str]:
+    """The supervisor's command, as `serve start` runs it and its plan shows it: ``web_python``,
+    ``module`` and ``enter`` its child's (`child_argv`); ``fds`` the descriptors it inherits — the
     listening socket, the server's lock, and each environment it uses, held shared: the web
     environment, which runs its child, and the control environment, which runs it."""
     uses = [word for fd in fds["use"] for word in ("--use-fd", str(fd))]
-    return dirs.femkit_argv(python, MODULE, "--python", web_python, "--module", module,
+    return dirs.femkit_argv(python, MODULE, "--python", web_python, "--module", module, "--enter", enter,
                             "--listen", json.dumps(listen.as_json()),
                             "--fd", str(fds["socket"]), "--lock-fd", str(fds["lock"]), *uses,
                             "--hold", hold, "--log-max-bytes", str(log_max_bytes), "--log-keep", str(log_keep))
 
 
 def child_env(start: Mapping[str, str]) -> dict[str, str]:
-    """The child's environment: femkit's own program on the web environment's Python, from the clean
-    start ``start`` (envs.md § 5.5)."""
+    """The environment the child's process begins with: femkit's own program's, from the clean start
+    ``start`` (envs.md § 5.5); its activation adds what entering the web environment sets."""
     return dirs.femkit_env(start)
 
 
-def child_argv(python: str, module: str, listen: Listen, fd: int | str, parent: int | str) -> list[str]:
-    """The web application's command, its ``module`` on the web environment's ``python``: it serves
-    on the inherited socket ``fd`` and ends when ``parent`` does (web.md § 4)."""
-    return dirs.femkit_argv(python, module, "--fd", str(fd), "--parent", str(parent),
-                            "--listen", json.dumps(listen.as_json()))
+def child_argv(enter: str, python: str, module: str, listen: Listen, fd: int | str, parent: int | str) -> list[str]:
+    """The web application's command (web.md § 4): bash runs ``enter``, the lines that enter the web
+    environment by the person's activation (`manager.entering`'s, as `serve` planned them), stopping
+    at the first that fails, then `exec`s the environment's ``python`` with ``module`` as femkit
+    starts its own programs (`dirs.femkit_argv`) — never the manager's `run`, which would close the
+    socket ``fd`` the child serves on. The child ends when ``parent`` does."""
+    return ["bash", "-c", "\n".join(("set -e", enter, 'exec "$@"')), "bash",
+            *dirs.femkit_argv(python, module, "--fd", str(fd), "--parent", str(parent),
+                              "--listen", json.dumps(listen.as_json()))]
 
 
 def remove_files(listen: Listen) -> None:
@@ -67,13 +71,15 @@ def remove_files(listen: Listen) -> None:
         persist.remove(path)
 
 
-def supervise(listen: Listen, fd: int, python: str, module: str, start: Mapping[str, str], *, log_max_bytes: int,
-              log_keep: int, echo: BinaryIO | None = None, on_child: Callable[[Identity], None] | None = None) -> int:
+def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, start: Mapping[str, str], *,
+              log_max_bytes: int, log_keep: int, echo: BinaryIO | None = None,
+              on_child: Callable[[Identity], None] | None = None) -> int:
     """Run the child until a stop, a child that exits by itself, or two deaths by a signal
-    within the flap window. Returns the supervisor's exit code. ``start``: the clean start each
-    child begins from (envs.md § 5) — `serve foreground`'s, or the detached supervisor's own
-    environment, which `serve start` began so; ``echo``: a terminal the child's output also goes to
-    (`serve foreground`); ``on_child``: told each child started."""
+    within the flap window. Returns the supervisor's exit code. ``python``, ``module`` and
+    ``enter``: the child's command (`child_argv`); ``start``: the clean start each child begins from
+    (envs.md § 5) — `serve foreground`'s, or the detached supervisor's own environment, which `serve
+    start` began so; ``echo``: a terminal the child's output also goes to (`serve foreground`);
+    ``on_child``: told each child started."""
     roll = LogRoll(protocol.log_file(listen.name), max_bytes=log_max_bytes, keep=log_keep)
     me = identify(os.getpid())
     assert me is not None
@@ -111,7 +117,7 @@ def supervise(listen: Listen, fd: int, python: str, module: str, start: Mapping[
     try:
         while not asked["stop"]:
             asked["restart"] = False
-            child = Child.start(child_argv(python, module, listen, fd, me.pid), keep_fds=(fd,), output="pipe",
+            child = Child.start(child_argv(enter, python, module, listen, fd, me.pid), keep_fds=(fd,), output="pipe",
                                 cwd=dirs.checkout(),  # femkit, from the checkout
                                 env=child_env(start))
             Pidfile(me, child.identity, dirs.host(), listen, echo is not None).write()
@@ -157,6 +163,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fd", type=int, required=True, help="the listening socket, inherited")
     parser.add_argument("--python", required=True, help="the web environment's Python, which runs the child")
     parser.add_argument("--module", required=True, help="the child's module, as its declaration names it")
+    parser.add_argument("--enter", required=True, help="the lines that enter the web environment, written by "
+                                                        "`serve` from your activation")
     parser.add_argument("--lock-fd", type=int, required=True, help="the server's lock, inherited")
     parser.add_argument("--use-fd", type=int, action="append", required=True,
                         help="an environment's lock, held shared, inherited: once for each environment it uses")
@@ -171,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
         locks.adopt(fd, by, next)
     # started by `serve start` from the clean start, femkit's checkout its import path (envs.md § 5)
     begun = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    return supervise(listen, args.fd, args.python, args.module, begun,
+    return supervise(listen, args.fd, args.python, args.module, args.enter, begun,
                      log_max_bytes=args.log_max_bytes, log_keep=args.log_keep)
 
 

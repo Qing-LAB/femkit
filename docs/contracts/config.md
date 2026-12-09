@@ -17,7 +17,7 @@ theme the person chooses among it
 | A test and a check by hand each give femkit a home of its own by `FEMKIT_HOME`. The manual's tool gives each session a home folder of its own, with `FEMKIT_HOME` unset. Nothing else differs | 2 |
 | `config.toml` holds **how femkit itself behaves on this machine**. These are the person's choices: the projects root, the CUDA targets, the build jobs, the activation preamble and command, and the largest upload. It never holds what a project, a study or a job needs, which lives with it. It never holds where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 3.1) | 3.1 |
 | Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the reference page read them there | 3.1, 3.2 |
-| How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**. `config init` asks for both on a terminal and proposes nothing. No record is written and no job is prepared until both are stated | 3.1, 3.2 |
+| How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**. `config init` asks for both on a terminal and proposes nothing. No record is written, no job is prepared and no web server starts until both are stated | 3.1, 3.2 |
 | A **default is never written**. `build.jobs` unset means the CPUs this process may use, never a number fixed into the file | 3.2 |
 | A **machine record** holds **facts**. Only `job probe`, run on that machine, writes it. A choice is never measured into it, only copied. [`jobs.md`](jobs.md) § 9 states its contents | 1 |
 | The repository ships **templates**. `config init` turns them into the person's files and never overwrites what a person set | 3.2 |
@@ -67,13 +67,13 @@ or fetches again. So the logs live apart from it, in `<state>`.
   [`projects.md`](projects.md) § 1). It holds the person's research data,
   femkit's demos among them, wherever the person keeps it.
 - The **`femkit` link**, which puts the command on the account's shell path.
-  Only the install script writes it. [`envs.md`](envs.md) § 8 states where it
+  Only `env bootstrap` writes it. [`envs.md`](envs.md) § 8.3 states where it
   lies, its default and its record.
 
 Where an environment lies is the package manager's choice
 ([`envs.md`](envs.md) § 3.1). No folder of femkit's holds an environment.
 
-- **One file, two readers.** The home's rule is data, in
+- **One rule, one file.** The home's rule is data, in
   `femkit/data/home.toml`. It holds:
   - the variable, `FEMKIT_HOME`;
   - the default, `.local/share/femkit` under the home folder;
@@ -83,18 +83,15 @@ Where an environment lies is the package manager's choice
 
   This section is the one home of what the file holds. Its model, `HomeRule`
   (`core/homerule.py`), is the one home of its fields, and `schema check`
-  holds the file to that model. Each key the install script reads is marked
-  `line` in that model ([`core.md`](core.md) § 2). Such a key is written as
-  `key = value` on its one line, since the script reads it without a TOML
-  parser. Any other layout is refused when the rule loads.
+  holds the file to that model.
 
-  Its readers read that one file and hold no copy of their own:
+  Its readers:
   - `core/dirs.py` reads it by that model, through the one TOML reader. It
     reads it once a process, when first asked, and never at import
     ([`core.md`](core.md) § 3).
-  - `scripts/install-env.sh` reads it, because it needs the home before
-    Python runs, for the control environment's lock in `<locks>`
-    ([`envs.md`](envs.md) § 8).
+  - `scripts/install-env.sh` needs the home before Python runs, for the
+    control environment's lock in `<locks>`. It reads the rule from its
+    data, which Python writes from this file ([`envs.md`](envs.md) § 8).
   - `tools/manual.py` reads the data file, importing nothing of femkit's, to
     unset the home's variable in a session.
 
@@ -170,13 +167,10 @@ once. These read the facts on the field, and nothing restates them: the
 template's comments (§ 3.2), `config init`'s questions, `config show`, the
 command line's help, every step that states a key, and
 [`../reference/config.md`](../reference/config.md). The schema model is the
-authority for types and allowed values too. `activation.command` is one of
-the forms the manager's kind declares: its `activate.without_hook` and
-`activate.with_hook`, without `{name}` ([`envs.md`](envs.md) § 3.8). Which
-manager it is is a fact of the machine, not of this file, so the file takes
-the text as written, and `env bootstrap` and `job prepare` refuse a form the
-named manager's kind lacks, naming its forms. The table names what reads each
-key, not its help.
+authority for types and allowed values too. `activation.command` is held as
+written; which forms it may take, and where a form the manager lacks is
+refused, is [`envs.md`](envs.md) § 3.8. The table names what reads each key,
+not its help.
 
 | key | what reads it |
 |---|---|
@@ -185,6 +179,7 @@ key, not its help.
 | `build.jobs` | every build's compile |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record ([`jobs.md`](jobs.md) § 9.1). A run script runs it from the record before it enters an environment ([`jobs.md`](jobs.md) § 4) |
 | `activation.command` | The same readers. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
+| both activation keys | Also read from `config.toml` by `env bootstrap`, for the lines it ends with ([`envs.md`](envs.md) § 7.3), and by `serve`, which starts the web server's child by them ([`web.md`](web.md) § 4) |
 | `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). A megabyte is 1 000 000 bytes, `settings.MB`. One function, `settings.upload_limit`, reads it, in bytes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
 
 The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
@@ -261,8 +256,8 @@ Which form works on a machine is [`envs.md`](envs.md) § 5.4.
   - For a key left unset, the report says what that blocks and names the
     options, one step for each form of the command.
 - **A setting's next step is built in one place**, `config/settings.py`.
-  Other commands need keys: `doctor`, `job probe`, `study prep` and
-  `job prepare`. Where such a key is unset, the next step is one of these:
+  Other commands need keys: `doctor`, `job probe`, `study prep`,
+  `job prepare` and `serve`. Where such a key is unset, the next step is one of these:
   - For a key the person states, it is `config init`, which asks for the key
     in words (`settings.asking`).
   - For a key `config init` proposes but cannot propose here, it is
@@ -332,10 +327,8 @@ Which form works on a machine is [`envs.md`](envs.md) § 5.4.
     next step ([`api.md`](api.md) § 4.1).
   - Words that the key's field does not take. They are refused at the key,
     as a file's value is. Where the refusal names values that would do, its
-    next steps are the command with each of them, closest first:
-    `config set activation.command 'conda activate'` comes first for
-    `conda activat`. Otherwise its next steps are each form of the command
-    for the key.
+    next steps are the command with each of them, closest first. Otherwise
+    its next steps are each form of the command for the key.
 
   `config show` prints every key with its value and where it came from: the
   file, or the "when unset" rule.

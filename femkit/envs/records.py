@@ -17,8 +17,6 @@ class Manifest(Model):
     manager_kind: str = Field(description="the package manager that made it")
     manager_version: str = Field(description="that manager's version")
     version: str = Field(description="what its version command stated")
-    projects: list[str] = Field(default_factory=list, description="the packages your projects add that it was "
-                                "installed with", json_schema_extra={"doc": "envs.md § 4.3"})
     settings: dict[str, list[str]] | None = Field(default=None, description="your package manager settings it set "
                                                   "aside, each by its key with the file it is in; none if unknown",
                                                   json_schema_extra={"doc": "envs.md § 5"})

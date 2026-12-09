@@ -45,15 +45,10 @@ def test_a_relative_home_is_refused_naming_its_variable(monkeypatch):
 
 @pytest.mark.parametrize("old, new, where, said", [
     ('state = "state", run = "run" }', 'state = "state" }', "folders", "`run`"),   # a folder of the home missing
-    ('default = ".local/share/femkit"', 'default = """.local\nshare/femkit"""', "default",   # on two lines: the
-     "on its one line"),                                                                     # script reads one
 ])
 def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, old, new, where, said):
     """Fails if `schema check` passes a home rule that breaks its model — a folder of the home
-    missing, a key written across two lines, which the install script, reading each from its one
-    line, would take otherwise than femkit — so a command would first meet it while it reads the home
-    (config.md § 2: "which `schema check` holds it to: each key the install script reads … on its one
-    line"; core.md § 3)."""
+    missing — so a command would first meet it while it reads the home (config.md § 2; core.md § 3)."""
     from tests import kit
     kit.rewrite(definitions / dirs.HOME_RULE, old, new)
     result = run("schema.check")

@@ -15,6 +15,9 @@ from femkit.core.operations import Context
 from femkit.definitions.models import SchedulerKind, Where
 
 GPU_QUERY = ("nvidia-smi", "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits")
+#: The GPU query's time limit, in seconds. One listing by the driver, nothing run; a driver that
+#: hangs must not hold `config init` or the probe. The limit femkit has kept for it, not measured.
+GPU_TIMEOUT = 30
 
 
 def gpus() -> tuple[list[dict] | None, str]:
@@ -23,7 +26,7 @@ def gpus() -> tuple[list[dict] | None, str]:
     machine record both read it."""
     if shutil.which(GPU_QUERY[0]) is None:
         return None, f"{GPU_QUERY[0]} not found on PATH"
-    result = process.run(GPU_QUERY, timeout=30)
+    result = process.run(GPU_QUERY, timeout=GPU_TIMEOUT)
     if not result.ok:
         said = (result.stderr or result.stdout).strip().splitlines()
         return None, f"{GPU_QUERY[0]} failed" + (f": {said[0][:200]}" if said else "")

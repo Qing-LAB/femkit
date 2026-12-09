@@ -4,7 +4,7 @@
 each a conda package and, where a script imports it by another name, that name; read from each
 project file alone, through its schema, never by opening the project; each such environment
 installed on each machine with femkit's own set and every package the projects under the projects
-root list under its name — which enter its create, its lock and its manifest, never its install
+root list under its name — which enter its create and its lock, never its install
 fingerprint, and no other environment's — a package added later delivered into it as it stands by
 `env install`, never by a rebuild; `model_prep` and `postprocess` installed by default."""
 
@@ -96,7 +96,7 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     project's package would make its stages anew — or any other environment's; or if `env install`
     of that environment does not deliver each package the projects list under its name that it
     lacks, once each, into its prefix as it stands — the manager's install from the declared
-    channels, the manifest written with them, then the validate, the saved lock left the create's —
+    channels, the manifest written again, then the validate, the saved lock left the create's —
     or removes or creates it to do so; or if a package listed for one environment reaches another
     (envs.md §§ 6.1, 2.2, 4.1, 4.2, 4.3; envs.md § 3.6: "delivered into the environment as it stands")."""
     registry.operations()
@@ -124,6 +124,25 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     assert list(geometry) == ["deliver", "manifest", "validate"]
     assert [w for w in geometry["deliver"] if w in wanted] == ["shapely"]
     assert install.target(kit.ctx(), "gmsh").projects == ["shapely"]
+
+
+def test_what_an_environment_lacks_is_read_off_its_prefix_and_a_delivery_hands_over_every_package(laplace, manager):
+    """Fails if what `postprocess` lacks of the packages the projects declare is not read off its
+    prefix — a package there by its record in `conda-meta/` — so a package already there makes a
+    delivery, or one absent makes none; or if a delivery hands the manager only the absent ones
+    rather than every package the projects declare for it, which the manager solves together; or if
+    `env list` names any but the absent ones (envs.md §§ 3.6, 4.1)."""
+    registry.operations()
+    records = kit.installed("postprocess", outcomes=[]).prefix / "conda-meta"
+    declare(laplace)
+    declare(kit.copy_template(laplace.parent, "layered_capacitor", "slab"), '\n[postprocess]\npackages = ["pint"]\n')
+    (records / "pint-0.24.4-pyhd8ed1ab_0.json").write_text("{}")               # pint is there; scikit-image is not
+    deliver = _steps()["deliver"]
+    assert [w for w in deliver if w in ("pint", "scikit-image>=0.24")] == ["pint", "scikit-image>=0.24"]
+    (row,) = [r for r in kit.run("env.list").rows if r.name == "postprocess"]
+    assert row.deliver == ["scikit-image>=0.24"]
+    (records / "scikit-image-0.25.2-py312h1b8a6c3_0.json").write_text("{}")
+    assert _steps() == {}                                                       # nothing lacking: nothing to do
 
 
 def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace, manager):

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.kit import ctx, planned, refused, rewrite, run
+from tests.kit import apply, ctx, planned, refused, rewrite, run
 from femkit import registry
 from femkit.core.errors import Refused
 from femkit.core import dirs
@@ -30,6 +30,45 @@ def test_the_server_is_refused_while_the_web_environment_is_not_ready(verb):
         c = ctx()
         op.plan(op.request_from({}, c), c)
     assert any(n.call and n.call.request == {"names": ["web"]} for n in caught.value.next)
+
+
+def free_port() -> int:
+    """A loopback port no program listens on now: a plan's own, never the person's 8000."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@pytest.mark.parametrize("verb", ["serve.start", "serve.foreground"])
+def test_the_server_is_refused_while_the_activation_is_unset(verb):
+    """Fails if `start` or `foreground` plans a server while `activation.preamble` or
+    `activation.command` is unset — its child could not enter the web environment — instead of the
+    refusal every step needing a setting gives, offering `config init`, which asks for them (web.md
+    § 4; config.md § 3.2)."""
+    from tests import kit
+    from femkit.core.errors import Unstated
+    kit.installed("web", outcomes=[])                                   # ready: it declares no check
+    with refused(Unstated, "setting-unset", "activation.preamble") as caught:
+        planned(verb, tcp=True, port=free_port())
+    assert [n.call.operation for n in caught.value.next] == ["config.init"]
+
+
+def test_an_activation_the_managers_kind_has_no_form_of_is_refused_offering_its_forms():
+    """Fails if `serve start` plans a server whose child would enter the web environment by an
+    `activation.command` the named manager's kind has no form of, instead of refusing it as `env
+    bootstrap` and `job prepare` do, offering each of the kind's forms as the `config set` that
+    writes it (web.md § 4; envs.md § 3.8)."""
+    from tests import kit
+    from femkit.core.errors import UsageError
+    from femkit.envs.manager import resolve
+    kit.installed("web", outcomes=[])
+    apply("config.init", no_preamble=True, command="spack env activate", cuda_architectures=["80"])
+    with refused(UsageError, "activation-unusable", "activation.command") as caught:
+        planned("serve.start", tcp=True, port=free_port())
+    forms = list(resolve(ctx()).kind.activate.forms.values())
+    assert [(n.call.operation, n.call.request) for n in caught.value.next] == \
+        [("config.set", {"key": "activation.command", "value": [f]}) for f in forms]
 
 
 def test_the_supervisor_loads_neither_pydantic_nor_any_domain():
@@ -81,11 +120,11 @@ def test_the_supervisor_its_child_and_a_prefixs_check_programs_start_as_femkits_
     from femkit.envs.manager import resolve
     from femkit.server import supervisor
     listen = Listen.from_json({"port": 8000})
-    shown = supervisor.argv("/control/python", "/web/python", "femkit.web", listen,
+    shown = supervisor.argv("/control/python", "/web/python", "femkit.web", "conda activate femkit-web", listen,
                             {"socket": 3, "lock": 4, "use": []}, "{}", 1, 1)
     assert shown[:4] == dirs.femkit_argv("/control/python", supervisor.MODULE)
-    child = supervisor.child_argv("/web/python", "femkit.web", listen, 3, 1)
-    assert child[:4] == dirs.femkit_argv("/web/python", "femkit.web")
+    child = supervisor.child_argv("conda activate femkit-web", "/web/python", "femkit.web", listen, 3, 1)
+    assert child[4:8] == dirs.femkit_argv("/web/python", "femkit.web")   # what the shell that entered `exec`s
     base = {"HOME": "/home/p", "PYTHONNOUSERSITE": "1"}
     assert supervisor.child_env(base) == dirs.femkit_env(base)
     inside = Inside("gmsh", "femkit-gmsh", None, resolve(ctx()))
@@ -174,22 +213,43 @@ def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
     assert str(caught.value) == f"{Listen(port=8000).describe()} belongs to other-host" and written.exists()
 
 
-def test_the_servers_supervisor_and_child_hold_nothing_of_the_shell_femkit_was_typed_in(tmp_path, monkeypatch):
-    """Fails if the web server's supervisor or its child, femkit's own programs on an environment's
-    Python, start with anything of the shell femkit was typed in but what the clean start passes —
-    injected libraries, another active environment and its folder on `PATH`, an outside compiler —
-    rather than through the one door every process for an environment goes through (envs.md § 5;
-    web.md § 4)."""
+#: The web environment's `python` as the server's child: it says whether the descriptor after `--fd`
+#: is a socket it holds, and every variable it began with, then exits.
+SAYS = """#!/bin/bash
+for word in "$@"; do
+  [ "$last" != --fd ] || {{ [ -S "/proc/$$/fd/$word" ] && held=socket || held=none; }}
+  last=$word
+done
+echo "$held" > {held}
+env > {seen}
+exit 3
+"""
+
+
+def test_the_servers_child_enters_the_web_environment_by_the_activation_holding_its_socket_and_nothing_else(
+        tmp_path, monkeypatch, tripwire_dir):
+    """Fails if the web server's child, femkit's own program on the web environment's Python, does
+    not enter that environment by this machine's activation — the variable the manager's activation
+    sets naming its prefix — and keep, through the shell that entered it, the listening socket its
+    supervisor handed it and the checkout as its import path, so `femkit.web` imports after the
+    `exec`; or if it, or its supervisor, starts with anything of the shell femkit was typed in but what
+    the clean start passes: injected libraries, another active environment and its folder on `PATH`,
+    an outside compiler (envs.md §§ 5, 5.5; web.md § 4)."""
+    from femkit.definitions import catalogue
+    from femkit.envs.manager import resolve
     from tests import kit
-    seen = tmp_path / "child.env"
+    seen, held = tmp_path / "child.env", tmp_path / "child.fd"
     prefix = kit.installed("web", outcomes=[]).prefix                 # ready: it declares no check
     (prefix / "bin").mkdir(exist_ok=True)
-    (prefix / "bin" / "python").write_text(f"#!/bin/bash\nenv > {seen}\nexit 3\n")   # the child: says what it got
+    (prefix / "bin" / "python").write_text(SAYS.format(held=held, seen=seen))   # the child: says what it got
     (prefix / "bin" / "python").chmod(0o755)
-    kit.polluted(monkeypatch)
+    kit.stand_in_hook(tripwire_dir)
     short = Path(tempfile.mkdtemp(prefix="fk", dir="/tmp"))  # a socket's path has a length limit:
     monkeypatch.setenv("FEMKIT_HOME", str(short))             # a home at a shorter path (web.md § 4)
     try:
+        kit.activation_stated()
+        active, path = resolve(ctx()).kind.activate.active, catalogue.process(ctx()).path
+        kit.polluted(monkeypatch)
         outcome = kit.apply("serve.start")
         assert outcome.status == "failed" and kit.wait_until(seen.exists), outcome   # the child ran, never answered
     finally:                                                  # its supervisor gone, its files with it
@@ -197,4 +257,5 @@ def test_the_servers_supervisor_and_child_hold_nothing_of_the_shell_femkit_was_t
         shutil.rmtree(short, ignore_errors=True)
     env = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
     assert kit.kept(env) and not kit.leaked(env), kit.leaked(env)
-    assert env["PATH"] == "/usr/bin:/bin" and env["PYTHONPATH"] == str(dirs.checkout())
+    assert env.get(active) == str(prefix) and env["PATH"].endswith(f":{path}"), (env.get(active), env["PATH"])
+    assert env["PYTHONPATH"] == str(dirs.checkout()) and held.read_text().strip() == "socket"

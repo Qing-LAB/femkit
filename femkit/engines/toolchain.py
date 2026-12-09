@@ -1,17 +1,22 @@
 """The toolchain's own program, run inside an environment (envs.md §§ 3.3, 4.1).
 
-It measures and reports, as one JSON object on stdout; femkit judges the report. Like every
-program under `femkit/engines/`, it imports only what framework.md § 1 admits — its own package's
-`documents.write_bytes` the one writer of every file it makes.
-What it is asked (`spec`) and what it reports (`read`) are defined here alone, the control side
-building the one and reading the other through them.
+It measures and reports; femkit judges the report. Like every program under `femkit/engines/`,
+it imports only what framework.md § 1 admits — its own package's `documents.write_bytes` the one
+writer of every file it makes. Its two documents, each `{"schema": SCHEMA, …}`, are defined here
+alone (framework.md § 5, "a document crossing into an environment"): what it is asked, built by
+`spec`, which the control side writes; and what it reports, `KEYS` and the rest, which `report`
+prints whole as its last line, and the control side reads by `persist.json_value`
+(`envs/inside.py`, `reported`).
 
     python -m femkit.engines.toolchain check SPEC WORK
         before any source is fetched: where each tool and compiler resolves, and whether a
         trivial program in each language compiles, links and runs — with MPI, built with the
         environment's wrappers and run with the launcher SPEC gives. SPEC is a JSON file:
-        {"compilers": {language: variable}, "mpi": {language: wrapper},
+        {"schema": SCHEMA, "compilers": {language: variable}, "mpi": {language: wrapper},
          "launcher": argv, its ranks filled in | null, "tools": [executable]}
+
+Nothing it starts has a limit of its own: the limit `programs.toml` declares for the program bounds
+the whole proof (envs.md § 4.1).
 """
 
 from __future__ import annotations
@@ -50,6 +55,11 @@ LANGUAGES = {
                                   "  call MPI_Finalize(e)\nend program m\n")),
 }
 SAID = 300  # characters of a failure's first line kept in the report
+#: The schema of both its documents: what it is asked (`spec`) and what it reports (`report`).
+SCHEMA = 1
+#: What every report holds beside its `schema`: where each tool resolves, each compiler's and each
+#: MPI wrapper's findings.
+KEYS = ("tools", "compilers", "mpi")
 
 
 def _first_line(result: process.ProcessResult) -> str:
@@ -63,18 +73,18 @@ def _flags(variable: str) -> list[str]:
     return shlex.split(os.environ.get(variable, ""))
 
 
-def _launch(argv: list[str], work: Path, timeout: float) -> process.ProcessResult | str:
+def _launch(argv: list[str], work: Path) -> process.ProcessResult | str:
     """What ``argv`` did, or why it could not start — not found, not executable, a file the
     kernel cannot run: said as a finding, so the findings made before it are still reported."""
     try:
-        return process.run(argv, cwd=work, timeout=timeout)
+        return process.run(argv, cwd=work)
     except OSError as exc:
         return f"{argv[0]}: {exc.strerror or exc}"
 
 
-def _start(argv: list[str], work: Path, timeout: float) -> tuple[bool, str]:
+def _start(argv: list[str], work: Path) -> tuple[bool, str]:
     """Whether ``argv`` exits 0, and its first error line; one that cannot start fails too."""
-    result = _launch(argv, work, timeout)
+    result = _launch(argv, work)
     if isinstance(result, str):
         return False, result
     return result.ok, "" if result.ok else _first_line(result)
@@ -82,10 +92,10 @@ def _start(argv: list[str], work: Path, timeout: float) -> tuple[bool, str]:
 
 def _try(build: list[str], run: list[str], work: Path) -> dict:
     """Compile and link with ``build``, then run ``run``: what happened at each."""
-    compiled, error = _start(build, work, 300)
+    compiled, error = _start(build, work)
     if not compiled:
         return {"compiled": False, "ran": False, "error": error}
-    ran, error = _start(run, work, 120)
+    ran, error = _start(run, work)
     return {"compiled": True, "ran": ran, "error": error}
 
 
@@ -98,7 +108,7 @@ def check(spec: dict, work: Path) -> dict:
         command = shutil.which(value) if value else None
         entry: dict = {"variable": variable, "value": value, "command": command, "version": ""}
         if command:
-            version = _launch([command, "--version"], work, 60)
+            version = _launch([command, "--version"], work)
             entry["version"] = version.stdout.splitlines()[0] \
                 if not isinstance(version, str) and version.ok and version.stdout else ""
             exe = f"./{language}.out"
@@ -120,24 +130,25 @@ def check(spec: dict, work: Path) -> dict:
 
 
 def spec(compilers: dict[str, str], mpi: dict[str, str], launcher: list[str] | None, tools: list[str]) -> dict:
-    """What the program is asked to measure: each language's compiler variable, each language's MPI
-    wrapper, the launcher that runs an MPI program — its ranks filled in — and the build tools."""
-    return {"compilers": compilers, "mpi": mpi, "launcher": launcher, "tools": tools}
+    """What the program is asked to measure, under its `SCHEMA`: each language's compiler variable,
+    each language's MPI wrapper, the launcher that runs an MPI program — its ranks filled in — and
+    the build tools."""
+    return {"schema": SCHEMA, "compilers": compilers, "mpi": mpi, "launcher": launcher, "tools": tools}
 
 
-def read(stdout: str) -> dict | None:
-    """The report the program printed — its last line — or None where it printed none."""
-    lines = stdout.strip().splitlines()
-    try:
-        report = json.loads(lines[-1]) if lines else None
-    except ValueError:
-        return None
-    return report if isinstance(report, dict) and {"tools", "compilers", "mpi"} <= set(report) else None
+def report(document: dict) -> None:
+    """The one writer of its report: ``document`` under its `SCHEMA`, printed whole as the last
+    line of its output."""
+    print(json.dumps({"schema": SCHEMA, **document}), flush=True)
 
 
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "check":
-        print(json.dumps(check(json.loads(Path(argv[1]).read_text(encoding="utf-8")), Path(argv[2]))))
+        asked = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
+        if not isinstance(asked, dict) or asked.get("schema") != SCHEMA:
+            print(f"{Path(argv[1]).name} is not a document of schema {SCHEMA}", file=sys.stderr)
+            return 2
+        report(check(asked, Path(argv[2])))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

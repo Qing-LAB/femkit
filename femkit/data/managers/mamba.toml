@@ -1,8 +1,11 @@
 # mamba, 1.x and 2.x alike: every form measured on mamba 1.5.9 and 2.9.0 by prefix; by name, the
 # `environments` and `envs_dirs` queries, its shell hook and the full addresses of its channels, not
 # measured yet (envs.md § 3.8).
-# Each key the install script reads stays on its one line, `key = value`, as its model marks it: the
-# script reads them without a TOML parser (envs.md § 8).
+# The install script reads none of this file: `femkit schema docs` writes what it needs of it into
+# scripts/install-env-data.sh (envs.md § 8).
+# Its place in the install script's search, and in femkit's reading of the kinds' variables:
+# first, as the earlier tool searched (envs.md § 8.1).
+order = 1
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
 # How long femkit waits for one of its queries to the manager — its version, its information, its
@@ -15,6 +18,9 @@ platform = { argv = ["{exe}", "info", "--json"], key = "platform" }
 # that is measured, so femkit takes as an environment's prefix only a listed one in a folder where the
 # manager keeps environments, under its name there, never forming it (envs.md § 3.1).
 environments = { argv = ["{exe}", "env", "list", "--json"], key = "envs" }
+# The same list, plain, which the install script reads (envs.md § 8.2): a row per environment, its
+# name the first word and its prefix the last, as conda's; not measured.
+listing = ["{exe}", "env", "list"]
 # The folders where the manager keeps environments by their names, in its order: `envs_dirs` in 1.x's
 # answer, `envs directories` in 2.x's (libmamba's names, from its documentation; not measured).
 envs_dirs = { argv = ["{exe}", "info", "--json"], key = ["envs_dirs", "envs directories"] }
@@ -41,6 +47,9 @@ environment = "conda-meta"
 # (envs.md § 5).
 create = ["{exe}", "create", "-y", "-n", "{name}", "--override-channels"]
 channel = ["-c", "https://conda.anaconda.org/{channel}"]
+# How a create takes its packages from a list, a package a line: the install script's create of the
+# control environment from control.txt (envs.md § 8.2).
+from_file = ["--file", "{file}"]
 create_from_lock = ["{exe}", "create", "-y", "-n", "{name}", "--file", "{file}"]
 # A package a project adds is delivered into `postprocess` as it stands (envs.md § 4.1): installed
 # from the declared channels alone, the person's set aside as a create sets them aside. Not measured

@@ -111,7 +111,7 @@ class Activation(Section):
         default=None,
         description="the shell lines a job runs here first, if any, such as a `module load`",
         examples=[["module load mamba"]],
-        json_schema_extra=_unset("`job probe --write` is refused",
+        json_schema_extra=_unset("`job probe --write` and `serve start` are refused",
                                  ask="Which shell lines must a job here run before it enters an environment?",
                                  beside="loaded-modules", empty={"field": "no_preamble",
                                                                  "says": "this machine needs none"},
@@ -119,9 +119,9 @@ class Activation(Section):
     )
     command: str | None = Field(
         default=None,
-        description="how a shell here enters an environment, such as `conda activate` or `source activate`",
+        description="how a shell here enters an environment: a form your manager declares, such as `conda activate`",
         examples=["source activate"],
-        json_schema_extra=_unset("`job probe --write` is refused",
+        json_schema_extra=_unset("`job probe --write` and `serve start` are refused",
                                  ask="How does a shell here enter an environment, after those lines?",
                                  cli="--activation", doc="config.md § 3.1", manual=INSTALL_SECTION),
     )
@@ -256,6 +256,9 @@ def key(dotted: str) -> Key:
 #: How a job's shell gets ready on a machine and enters an environment, by their keys (config.md § 3.1).
 PREAMBLE = "activation.preamble"
 COMMAND = "activation.command"
+#: Both, in that order: what every entry into an environment needs stated, and what a machine record
+#: copies of config.toml (jobs.md § 9.1).
+ACTIVATION = (PREAMBLE, COMMAND)
 PROJECTS = "paths.projects"
 UPLOAD_LIMIT = "web.upload_max_mb"
 

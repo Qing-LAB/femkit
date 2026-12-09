@@ -109,7 +109,7 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
                 for s in steps if s.id.split(":")[0] in INSIDE}
     work = tmp_path / "check"
     work.mkdir()
-    r = checks.runner(ctx(), "ngsolve")
+    r = checks.runner(ctx(), "ngsolve", env)
     confined["check"] = seen(lambda: checks.run_check(r, env.checks[0], checks.steps(r, env.checks[:1])[0].argv,
                                                       work))   # as validate runs one
     assert {i.split(":")[0] for i, envs in confined.items() if envs} == {*INSIDE, "check"}  # every kind ran something

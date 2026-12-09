@@ -126,7 +126,7 @@ def _record(r: Record, now: dict[str, tuple[str | None, str]] | None = None) -> 
     else:
         blocks.append(view.Text(text="environments: none installed"))
     blocks += [view.Text(text="settings"), view.Table.of(SettingRow, [
-        {"key": d, "value": settings.key(d).shown(record.copied(r.settings, d))} for d in record.COPIED],
+        {"key": d, "value": settings.key(d).shown(record.copied(r.settings, d))} for d in settings.ACTIVATION],
         "key", "value")]
     return [b for b in blocks if not isinstance(b, view.Table) or b.rows]   # no command found: no table
 
@@ -161,9 +161,9 @@ class JobProbe:
         name = _name(req)
         file = record.path(name)
         declared = probe.declarations(req.set)
-        if req.write and (unset := settings.unstated(settings.load(ctx).config, record.COPIED)):
-            raise settings.unset_refusal(unset, f"set {' and '.join(unset)} first: every job prepared for this "
-                                                f"record needs them {pointer(settings.MANUAL)}")
+        if req.write and (unset := settings.unstated(settings.load(ctx).config, settings.ACTIVATION)):
+            raise settings.unset_refusal(unset, f"{unset[0]} is unset: every job prepared for this record needs it "
+                                                f"{pointer(settings.MANUAL)}")
         new = probe.measure(ctx, req.scheduler, declared)
         if req.write and isinstance(new.scheduler.commands.get("submit"), record.Unknown):
             raise Unstated(f"the {new.scheduler.kind} submit command was not found",

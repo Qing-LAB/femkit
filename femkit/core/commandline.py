@@ -284,7 +284,7 @@ def words(operation: str, request: type[BaseModel], values: Mapping[str, Any],
 
 def typed(args: list[str]) -> str:
     """A femkit command as a person types it: `femkit ARGS`, each word quoted only when it
-    needs it — the command the declaration names, the one the install script links (envs.md § 8)."""
+    needs it — the command the declaration names, the one `env bootstrap` links (envs.md § 8.3)."""
     return " ".join([dirs.COMMAND, *(word(a) for a in args)])
 
 

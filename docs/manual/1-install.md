@@ -19,13 +19,13 @@ flowchart LR
     B --> H["~/.local/share/femkit:<br/>femkit's home, its own files"]
     B --> R["this machine's record"]
     B --> D["doctor: ready?"]
-    D --> P["config set paths.projects<br/>your projects root"]
+    D --> P["config init<br/>your projects root, while it is unset"]
     P --> N["project demos — chapter 2:<br/>femkit's demos, your first project"]
 ```
 
 ## What you need
 
-Linux, Bash, `flock`, and the conda package manager (or mamba). On a
+Linux, Bash, `flock`, and the mamba or conda package manager. On a
 cluster, load the manager's module in your shell first, and do the install
 inside an interactive allocation: a login node's limits stop large
 compilations.
@@ -49,8 +49,9 @@ femkit names each `femkit-…`:
 - the **control environment**, `femkit`, femkit's own Python, which runs
   every `femkit` command;
 - one **engine environment** for each solver — femkit calls a solver an
-  **engine** — `elmer` for Elmer and `ngsolve` for NGSolve (`femkit-elmer`
-  and `femkit-ngsolve` to conda), each compiled
+  **engine** — `elmer` for Elmer, with Elmer/Ice and its NetCDF readers,
+  and `ngsolve` for NGSolve (`femkit-elmer` and `femkit-ngsolve` to conda),
+  each compiled
   from pinned sources and then proven: before any source is downloaded, its
   compilers must build and run a small program on your machine, and
   afterwards the solver must solve small problems with known answers to
@@ -92,14 +93,11 @@ and its activation, all as you set conda up. What each holds is femkit's
 list alone: your own channels, pinned packages and the packages conda adds
 to every new environment of yours are set aside for femkit's, and femkit
 names its channel by its full address, so no mirror or alias of yours sends
-it elsewhere. A setting of yours that nothing can set aside stops the
-install before anything is made, naming the setting and the file it is in —
-conda's `override_channels_enabled: false`, for instance, which forbids
-femkit to name its own channels:
-
-```text
-[femkit] refused: your setting override_channels_enabled, in /home/you/.condarc: conda then refuses --override-channels, by which femkit names the channels an environment is made from: remove it, or set it true
-```
+it elsewhere. A setting of yours that nothing can set aside — conda's
+`override_channels_enabled: false`, for instance, which forbids femkit to
+name its own channels — stops each install before it makes anything:
+`bootstrap`'s plan already says so, naming the setting, the file it is in
+and what to change there.
 
 Each environment records which of your settings it set aside.
 
@@ -109,9 +107,9 @@ for (`build.cuda_architectures`). The proposal is a line of the plan, written
 only when you agree to the plan.
 
 How a program starts on several processors is no setting of yours: each
-engine's environment brings its own compilers and its own MPI (today both
-take gcc 14.4 and OpenMPI), and starts a program on several processors with
-its own `mpirun`, on a workstation and on a cluster alike.
+engine's environment brings its own compilers and its own MPI, and starts a
+program on several processors with its own `mpirun`, on a workstation and on
+a cluster alike.
 
 It shows its plan — every step it will take, including an install it would
 refuse and why — and asks before it starts. To answer everything on the
@@ -129,8 +127,8 @@ the ones it has.
 `bootstrap` ends with a report of each part and the lines that enter
 femkit's control environment the way you enter any conda environment of yours.
 Then it names your next step, `femkit project demos`, which places femkit's
-examples in your projects root (chapter 2) — after `femkit config set
-paths.projects` while you have not chosen that folder yet.
+examples in your projects root (chapter 2) — after `femkit config init`,
+which asks for that folder, while you have not chosen it yet.
 
 Your conda environments now include femkit's:
 
@@ -152,33 +150,38 @@ femkit-postprocess       /home/you/miniforge3/envs/femkit-postprocess
 
 ## Every day
 
-Open a shell and type `femkit …`: nothing needs activating first. The install
-linked the command at `~/.local/bin/femkit`, a folder most shells put on
-their path once it exists. To put the link in another folder — one already on
-your path, say `~/bin` — give the install script `--bin` and that folder:
+Open a shell and type `femkit …`: nothing needs activating first.
+`bootstrap` linked the command at `~/.local/bin/femkit`, a folder most shells
+put on their path once it exists. To put the link in another folder — one
+already on your path, say `~/bin` — give `bootstrap` `--bin` and that folder:
 
 ```bash
-bash ~/femkit/scripts/install-env.sh bootstrap --bin ~/bin
+femkit env bootstrap --bin ~/bin
 ```
 
-The script notes where it put the link, beside the command it links, and
-every later run links there again until a `--bin` names another folder; it
-then moves the link, removing the old one only while it is still its own.
-`femkit doctor` says where the link is. Where this shell's path lacks the
+`bootstrap` notes where it put the link, beside the command it links, and
+every later `bootstrap` links there again until a `--bin` names another
+folder; it then moves the link, removing the old one only while it is still
+its own. It never replaces a file of yours at the link: it stops and names
+it. `femkit doctor` says where the link is. Where this shell's path lacks the
 link's folder, `bootstrap` says so and prints the one line to add to your
 `~/.bashrc`:
 
 ```text
-[femkit] /home/you/.local/bin is not on this shell's PATH, so a new shell does not find femkit; add this line to your ~/.bashrc:
-    export PATH=/home/you/.local/bin:"$PATH"
-[femkit] or enter the control environment by the lines bootstrap ends with
+  - ~/.local/bin is not on this shell's PATH: add this line to your ~/.bashrc, or enter the control environment by the lines bootstrap ends with
+      export PATH=/home/you/.local/bin:"$PATH"
 ```
 
-`femkit` uses the conda the install script found, in any shell: conda need
-not be set up there (`conda init`). On a cluster, whether it works without
-conda's module loaded is not measured yet. To
-use another conda, give its full path in `FEMKIT_ENV_MANAGER` in your shell,
-or run the install script again and choose it.
+`femkit` uses the manager the install script found, in any shell: the
+manager need not be set up there (`conda init`). The script looks first in
+`FEMKIT_ENV_MANAGER`, then for a manager on your shell's path — the one a
+cluster's module loads — then where an old `conda init` or an active
+environment points, then in the usual install folders; at each place, mamba
+before conda. It proposes the first it finds, and asks which manager before
+a command that changes environments. On a cluster, whether `femkit` works
+without the manager's module loaded is not measured yet. To use another
+manager, give its full path in `FEMKIT_ENV_MANAGER` in your shell, or run
+the install script again and choose it.
 
 ```bash
 femkit doctor
@@ -210,12 +213,13 @@ femkit doctor
 
 `doctor` reads, and changes nothing. It reports one line for each thing
 femkit needs — the control environment, your settings file, this machine's
-record, and every environment, one installed only when you ask counting as
-ready while it is not there — with its state and, for anything not ready,
+record, and each environment — with its state and, for anything not ready,
 the command that fixes it; where no environment can be looked at, one line,
-`environments`, says why. An environment with developer tools has a line of
-its own beside it (below), which never counts. `doctor` exits with 0 only
-when every line that counts is ready, so a script can ask it too.
+`environments`, says why. An environment installed only when you ask for it
+and not installed yet is said so, with its install, and never counts; nor
+does the line of its own an environment with developer tools has beside it
+(below). `doctor` exits with 0 only when every line that counts is ready, so
+a script can ask it too.
 
 ## Help on every command
 
@@ -304,8 +308,8 @@ $ femkit config show
   paths.projects            unset  no project can be listed, made or opened
   build.cuda_architectures  unset  a -cuda environment cannot be installed
   build.jobs                unset  as many as the CPUs femkit may use here; on a cluster, your allocation's
-  activation.preamble       unset  `job probe --write` is refused
-  activation.command        unset  `job probe --write` is refused
+  activation.preamble       unset  `job probe --write` and `serve start` are refused
+  activation.command        unset  `job probe --write` and `serve start` are refused
   web.upload_max_mb         unset  uploads from the page are refused
 ```
 
@@ -368,8 +372,8 @@ $ femkit config show
   paths.projects            ~/femkit-projects
   build.cuda_architectures  unset              a -cuda environment cannot be installed
   build.jobs                unset              as many as the CPUs femkit may use here; on a cluster, your allocation's
-  activation.preamble       unset              `job probe --write` is refused
-  activation.command        unset              `job probe --write` is refused
+  activation.preamble       unset              `job probe --write` and `serve start` are refused
+  activation.command        unset              `job probe --write` and `serve start` are refused
   web.upload_max_mb         unset              uploads from the page are refused
 ```
 
@@ -414,8 +418,8 @@ Options:
                                   runs here first, if any, such as a `module
                                   load`
   --activation COMMAND            activation.command: how a shell here enters
-                                  an environment, such as `conda activate` or
-                                  `source activate`
+                                  an environment: a form your manager
+                                  declares, such as `conda activate`
   --upload-max-mb UPLOAD_MAX_MB   web.upload_max_mb: the largest file, in MB,
                                   you may upload from the page
   --no-preamble                   activation.preamble = []: this machine needs
@@ -680,7 +684,10 @@ geometry that failed for want of it is launched again, in the same folder. A pac
 femkit's web page runs its commands and shows each one's progress, and it
 shows femkit's documents — this manual among them — with their tables and
 diagrams drawn. It needs the `web` environment
-(`femkit env install web`).
+(`femkit env install web`), and both activation settings: the page's server
+enters the `web` environment as a job does, by your `activation.preamble`
+and `activation.command`, so `serve start` is refused while either is unset,
+naming `config init`.
 
 ```bash
 femkit serve start        # start the page's server in the background and print the address to open
@@ -768,7 +775,7 @@ it:
 
 ```bash
 femkit schema check    # load every definition femkit ships, and report each problem
-femkit schema docs     # write the reference pages from femkit's definitions again
+femkit schema docs     # write the reference pages, and the install script's data, from femkit's definitions again
 femkit web build       # build the web page from its sources, with the web environment
 ```
 

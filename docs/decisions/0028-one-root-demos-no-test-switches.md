@@ -65,14 +65,17 @@ loader" — and a demo replaced when femkit's template changes.
    `cache/`, `state/`, `run/<host>/`. The other directory variables are
    gone, with no alias, and nothing reads them. Outside the home lie exactly two things: the
    projects root, `paths.projects`, as before; and the `femkit` link on the
-   person's path, which the install script writes in the folder its `--bin`
+   person's path, which `env bootstrap` writes in the folder its `--bin`
    option names, else `~/.local/bin`, recording where beside the `femkit`
    command it links, in the control environment's prefix
    (`<prefix of femkit>/.femkit/control.link`, [`envs.md`](../contracts/envs.md)
    § 8) — never in the home, since the link is the account's, one per
    machine, as the control environment is, and every home reads the same
    record — `FEMKIT_BIN_DIR` read by nothing. The home's rule is one
-   shipped file both femkit and the install script read. `FEMKIT_HOME`
+   shipped file. femkit reads it; the install script reads it from the data
+   femkit writes for it, since the shell parses no TOML (the person,
+   2026-12-08: "shell setup the framework, and let the best tool do the
+   right job"; [`envs.md`](../contracts/envs.md) § 8). `FEMKIT_HOME`
    crosses every clean start. femkit has no released version, so no files
    or settings of an earlier one exist to protect: the old variables and
    places are simply not read, and femkit carries no code for them (the

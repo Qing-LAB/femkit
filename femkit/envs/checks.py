@@ -48,9 +48,10 @@ class Runner:
         return self.inside.prefix or layout.unmade(self.inside.managed)
 
 
-def runner(ctx: Context, name: str) -> Runner:
-    from femkit.envs.state import definition
-    return Runner(name=name, env=definition(ctx, name), inside=entered(ctx, name), listing=program(ctx, CTEST))
+def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
+    """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
+    lists it now."""
+    return Runner(name=name, env=env, inside=entered(ctx, name), listing=program(ctx, CTEST))
 
 
 # ------------------------------------------------------------------ what decides a verdict
@@ -299,10 +300,12 @@ def agree(env: EnvironmentDefinition, outcomes: dict[str, CheckOutcome]) -> dict
 
 # ------------------------------------------------------------------ one validation
 
-def run_validation(ctx: Context, name: str, gpu: bool, plan_steps: tuple[Step, ...], observer
-                   ) -> tuple[str, Path, list[CheckOutcome]]:
-    """Run the planned checks as their own operation (its own event log), then judge the
-    agreement groups and write the check results (envs.md §§ 4.3, 6.5).
+def run_validation(ctx: Context, r: Runner, check_fingerprint: str, held: ChecksRecord | None, gpu: bool,
+                   plan_steps: tuple[Step, ...], observer) -> tuple[str, Path, list[CheckOutcome]]:
+    """Run the planned checks of ``r``'s environment as their own operation (its own event log),
+    then judge the agreement groups and write the check results (envs.md §§ 4.3, 6.5):
+    ``check_fingerprint`` its current check fingerprint, ``held`` the results its prefix holds, as
+    the caller observed them.
 
     Every check runs, whatever the one before it gave, so the record covers them all: a
     check that fails is a finished step, its verdict in the results. The outcomes of the
@@ -310,25 +313,22 @@ def run_validation(ctx: Context, name: str, gpu: bool, plan_steps: tuple[Step, .
     kept when they are for the current check fingerprint.
     The caller holds the environment's lock.
     """
-    from femkit.envs.state import facts
-    f = facts(ctx, name)
-    r = runner(ctx, name)
     by_id = {c.id: c for c in r.env.checks}
-    plan = Plan(operation=ENV_VALIDATE.name, request=ValidateRequest(name=name, gpu=gpu).model_dump(mode="json"),
-                subjects=(layout.subject(name),),
-                basis={"check_fingerprint": f.check_fingerprint}, steps=plan_steps)
+    plan = Plan(operation=ENV_VALIDATE.name, request=ValidateRequest(name=r.name, gpu=gpu).model_dump(mode="json"),
+                subjects=(layout.subject(r.name),),
+                basis={"check_fingerprint": check_fingerprint}, steps=plan_steps)
     ran: dict[str, CheckOutcome] = {}
     recorded: list[CheckOutcome] = []
 
     def do(step: Step, where: Path):
         if step.id == "record":
-            kept = {o.id: o for o in f.checks.outcomes} if (
-                f.checks and f.checks.check_fingerprint == f.check_fingerprint) else {}
+            kept = {o.id: o for o in held.outcomes} if (
+                held and held.check_fingerprint == check_fingerprint) else {}
             kept.update(ran)  # judged together: a kept GPU outcome against a reference that ran again
             kept = agree(r.env, kept)
             recorded.extend(kept[c.id] for c in r.env.checks if c.id in kept)
-            write_json(layout.checks_file(f.prefix), ChecksRecord(
-                check_fingerprint=f.check_fingerprint, outcomes=recorded,
+            write_json(layout.checks_file(r.prefix), ChecksRecord(
+                check_fingerprint=check_fingerprint, outcomes=recorded,
                 time=clock.stamp(ctx.now())).model_dump())
             return "done", None
         check = by_id[step.id.split(":", 1)[1]]   # with the prefix the manager lists now (envs.md § 4.1)

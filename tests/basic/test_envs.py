@@ -23,8 +23,8 @@ from femkit.envs.state import facts, machine, observe
 
 NAME = "ngsolve"
 CUDA = NAME + CUDA_SUFFIX   # the environment the device check belongs to
-CPU = Check(id="cpu", kind="command", run=["true"], read="summary")
-GPU = Check(id="gpu", kind="command", run=["true"], read="summary", device=True)
+CPU = Check(id="cpu", kind="command", timeout=60, run=["true"], read="summary")
+GPU = Check(id="gpu", kind="command", timeout=60, run=["true"], read="summary", device=True)
 
 
 @pytest.fixture(autouse=True)
@@ -175,12 +175,13 @@ def test_doctor_reports_an_environment_that_is_not_ready():
 
 def test_a_result_carries_its_report_as_the_blocks_a_page_draws():
     """Fails if `env list`'s JSON lacks its report, or the report's table does not name each
-    environment with its state — what the page draws with no code of its own (web.md § 7.6)."""
+    environment with its name with the manager and its state — what the page draws with no code of
+    its own, and what `conda env list` shows of it (web.md § 7.6; envs.md § 7.1)."""
     result = run("env.list")
     (table,) = [b for b in result.model_dump(mode="json")["report"]["blocks"] if b["kind"] == "table"]
-    assert {"name", "state"} <= {c["key"] for c in table["columns"]}
-    shown = {row["name"]: row["state"] for row in table["rows"]}
-    assert shown == {r.name: r.state for r in result.rows} and shown[NAME] == "absent"
+    assert {"name", "managed", "state"} <= {c["key"] for c in table["columns"]}
+    shown = {row["name"]: (row["managed"], row["state"]) for row in table["rows"]}
+    assert shown == {r.name: (r.managed, r.state) for r in result.rows} and shown[NAME] == ("femkit-ngsolve", "absent")
 
 
 def test_clean_removes_the_environment_by_its_name_through_the_manager_while_holding_its_lock(manager):
@@ -217,6 +218,20 @@ def test_in_a_shell_where_the_manager_is_initialised_the_manager_is_the_one_its_
     monkeypatch.delenv("MAMBA_EXE", raising=False)
     monkeypatch.setenv("CONDA_EXE", path)
     assert str(resolve(ctx()).path) == path
+
+
+def test_with_no_manager_handed_the_kinds_variables_are_read_in_the_kinds_declared_order(manager, monkeypatch,
+                                                                                         definitions):
+    """Fails if femkit, handed no FEMKIT_ENV_MANAGER in a shell where both kinds' hooks set their
+    variable, takes the manager by another order than the kinds' declared `order` — mamba first —
+    so a kind file that moves its place changes nothing (envs.md § 8.1)."""
+    from femkit.envs.manager import named
+    monkeypatch.delenv("FEMKIT_ENV_MANAGER")
+    monkeypatch.setenv("MAMBA_EXE", "/opt/forge/bin/mamba")
+    monkeypatch.setenv("CONDA_EXE", "/opt/forge/bin/conda")
+    assert named(ctx()) == "/opt/forge/bin/mamba"
+    rewrite(definitions / "managers" / "mamba.toml", "order = 1", "order = 3")
+    assert named(ctx()) == "/opt/forge/bin/conda"
 
 
 def test_doctor_reads_the_control_environment_by_the_install_scripts_rules():
@@ -492,7 +507,7 @@ def test_a_command_inside_an_environment_starts_clean_and_enters_by_the_managers
     the shell femkit was typed in but what the clean start passes, or enters other than by the
     manager's own `run`, by the environment's name (envs.md § 5)."""
     seen = tmp_path / "seen.env"
-    give_checks(NAME, [Check(id="cpu", kind="command", run=["bash", "-c", f"env > {seen}; exit 1"], read="summary")])
+    give_checks(NAME, [Check(id="cpu", kind="command", timeout=60, run=["bash", "-c", f"env > {seen}; exit 1"], read="summary")])
     installed(NAME)                                                 # unchecked
     kit.polluted(monkeypatch)
     apply("env.validate", name=NAME)
