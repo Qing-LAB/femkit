@@ -360,7 +360,7 @@ runner or a test can hold one, it does, and the section named says how.
 
 ```bash
 python tools/testrun.py run basic                  # the default tier, over the cores
-conda run --no-capture-output -n femkit-web python tools/testrun.py run web   # the web tier: below
+femkit web test                                    # the web tier, inside the web environment: below
 python tools/testrun.py run field                  # this machine's manager/scheduler
 python tools/testrun.py run engine                 # installed engines, on the person's word
 python tools/testrun.py run tests/basic/test_x.py  # a targeted set: the tier run `custom`
@@ -373,17 +373,30 @@ python tools/testrun.py status --history [TIER_RUN]  # every kept run, one line 
 python tools/testrun.py failed TIER_RUN            # failed test IDs, to pass back to pytest
 ```
 
-The runner runs from the repository root, in the control environment, and
-is started in the background.
+The runner runs from the repository root, and is started in the
+background: on the control environment's own Python, or, for the web tier,
+by `femkit web test`.
 
-- The web tier runs inside the web environment, by the manager's own `run`
-  of the runner, as the manager kind's `run` writes it
-  (`femkit/data/managers/<kind>.toml`). For conda, that is the line above,
-  with its `--no-capture-output`. For mamba, it is
-  `mamba run -n femkit-web …`. This section is the one home of that
-  command, and every other place names this section for it.
-- So the environment's activation, and the hook the browser step leaves,
-  apply to the tests. The web environment is another than the control one
+- The web tier runs inside the web environment. `femkit web test` starts
+  the runner there through femkit's one door into an environment
+  ([`envs.md`](envs.md) § 5): the manager's own `run`, from the clean
+  start, in the checkout's root. The runner is declared as a program of
+  `web` in `femkit/data/programs.toml`, as npm is for `web build`.
+  - Given test files or tests under `tests/web`, it runs those, the tier
+    run `custom`. `--again` runs the whole tier again (§ 4.5).
+  - It uses the environment as any program does: only while `ready`, and
+    held in use while the tests run ([`envs.md`](envs.md) § 2.2).
+  - It ends by printing the runner's own last words: its reading of its log
+    (rule 5), or why it did not run.
+  - This section is the one home of that command, and every other place
+    names this section for it.
+- Where femkit itself cannot start, the manager's own `run` of the runner,
+  typed by hand, runs the same tier — with conda,
+  `conda run --no-capture-output -n femkit-web python tools/testrun.py run web`;
+  with another manager, as its kind's `run` writes it
+  (`femkit/data/managers/<kind>.toml`).
+- Either way the environment's activation, and the hook the browser step
+  leaves, apply to the tests. The web environment is another than the control one
   the suite otherwise runs on, and nothing is activated in the person's
   shell (§ 1; [`envs.md`](envs.md) § 3.7).
 - The runner itself never enters an environment. It runs where it is

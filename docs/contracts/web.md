@@ -14,7 +14,7 @@ styles and help
 |---|---|
 | Every route is derived from the operation registry. A request body is the request model and nothing else | 1 |
 | The page is built from the registry, the schemas and the server's documents, never from a list of its own. It writes only through plan and apply | 2 |
-| `web build` builds the page in the `web` environment, and the page is shipped with its hashes | 3 |
+| `web build` builds the page in the `web` environment, `web test` runs its tests there, and the page is shipped with its hashes | 3 |
 | `serve` is a state machine observed from its lock and its pidfile. A supervisor runs the application | 4 |
 | Every request carries the token. The page holds nothing the server did not give it | 5 |
 | The page shows the project's structure. Each part's detail is its text: TOML, or a geometry script. The text is shown in a plain text editor, beside the help of every key it may hold, with its findings and the templates to copy. The page writes a file the person wrote only as they typed it there ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)). The same graph element draws a study's workflow: its stages, their states and the jobs that run them | 2.2, 8.3 |
@@ -591,6 +591,9 @@ flowchart LR
   `~/.npm` or `~/.npmrc`, and no `node_modules` lands in the checkout.
   `web build --relock` first solves `package-lock.json` again from
   `package.json` and writes it into `frontend/`.
+- **Tested by `web test`**, which runs the page's tests, the web tier, in
+  the same environment, by femkit's test runner
+  ([`testing.md`](testing.md) § 4.1).
 - **The built bundle is shipped** in `femkit/web/static/`. It is generated,
   and never edited by hand. `web build` writes two more files there:
   - `static/build.json`. It holds the SHA-256 over the declared source

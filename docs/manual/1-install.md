@@ -6,9 +6,9 @@
 tests run each example and hold it to what femkit prints
 
 This chapter takes you from a fresh machine to a femkit that is ready for
-your first project: the install, the commands you type every day, the one
-setting you choose — where your projects live — and where femkit keeps its
-own files.
+your first project: the install, the commands you type every day, the
+settings you choose — your package manager, how a job enters an environment,
+where your projects live — and where femkit keeps its own files.
 
 ```mermaid
 flowchart LR
@@ -19,8 +19,9 @@ flowchart LR
     B --> H["~/.local/share/femkit:<br/>femkit's home, its own files"]
     B --> R["this machine's record"]
     B --> D["doctor: ready?"]
-    D --> P["config init<br/>your projects root, while it is unset"]
-    P --> N["project demos — chapter 2:<br/>femkit's demos, your first project"]
+    D --> N["project demos — chapter 2:<br/>femkit's demos, your first project"]
+    D -.->|"projects root left unset"| P["config init<br/>your projects root"]
+    P -.-> N
 ```
 
 ## What you need
@@ -72,15 +73,21 @@ cd ~/femkit
 bash scripts/install-env.sh bootstrap
 ```
 
-`bootstrap` asks what nothing on the machine can tell it:
+The script first lists the package managers it finds and asks which to
+use, proposing the first; Every day, below, says where it looks. Then
+`bootstrap` asks what nothing on the machine can tell it, in this order:
 
+- your **projects root**: the one folder that holds all your projects and
+  your global library (chapter 2); an empty answer leaves it for
+  `config init` to ask later;
 - the shell lines a job runs before it can use the package manager
   (`activation.preamble`) — on a cluster, typically a `module load` line; on
   a workstation, often none: then type `none`;
 - how a shell enters an environment here (`activation.command`):
-  `source activate`, `conda activate` or `mamba activate`;
-- your **projects root**: the one folder that holds all your projects and
-  your global library (chapter 2).
+  `source activate`, `conda activate` or `mamba activate`.
+
+On a 4-core workstation the whole install took about an hour, most of it
+compiling NGSolve and Elmer.
 
 Where the environments go is conda's to decide, as for every environment of
 yours: they take several gigabytes, so on a cluster with a small home folder,
@@ -246,7 +253,7 @@ Commands:
   schema    check femkit's definitions; write the reference pages
   serve     the web page's server: start, stop, status
   study     a project's studies: list them, prep one, show its workflow
-  web       build the web page from its sources
+  web       build the web page from its sources, and run its tests
 
   (manual: 1 · Install and set up)
 ```
@@ -559,7 +566,7 @@ femkit env validate ngsolve     # run its checks again: small problems with know
 femkit env validate ngsolve --gpu   # the GPU checks, on a machine with a GPU
 femkit env log ngsolve          # the last command run on it: each step, how it ended, its log
 femkit env clean ngsolve        # remove it; install it again any time
-femkit env bootstrap            # what the install script runs: set up this machine again
+femkit env bootstrap            # what the install script runs once femkit's own environment is ready
 ```
 
 An environment is `ready` only when its checks pass on this machine. GPU
@@ -588,6 +595,12 @@ environment changes — a new version, another package — the environment
 reads `outdated`, and `env install` removes it and builds it again from
 scratch: it never adds only what changed to the old one. The packages your
 projects add are the one thing added to an environment as it stands.
+
+To update femkit, pull the new version into the checkout (`git pull` in
+`~/femkit`), then run `femkit doctor`: it names whatever the update left
+out of date, each with the line that brings it current — the install
+script's `bootstrap` for femkit's own environment, `env install` for any
+other.
 
 femkit knows each environment by the name conda gives it, `femkit-…`, in the
 folders where conda keeps environments. A folder of that name there which
@@ -770,19 +783,30 @@ job at a time, chosen in its header, comes later too
 
 ## Commands for changing femkit itself
 
-Three commands are for someone who changes femkit's own files, not for using
+Four commands are for someone who changes femkit's own files, not for using
 it:
 
 ```bash
 femkit schema check    # load every definition femkit ships, and report each problem
 femkit schema docs     # write the reference pages, and the install script's data, from femkit's definitions again
 femkit web build       # build the web page from its sources, with the web environment
+femkit web test        # run the web page's tests, in the web environment
 ```
 
 `web build` installs the page's packages exactly as
 `frontend/package-lock.json` pins them; `web build --relock` first works the
 lock file out again from `frontend/package.json`, after you change a package
 there.
+
+`web test` runs every test of the page, from the checkout, inside the web
+environment; given test files or tests under `tests/web`, it runs only
+those. It ends with what the test runner says about the run: what passed,
+and each test that failed with its reason. Every run's log is kept under the
+checkout's `.test-progress/`. A run of every test on code that already ran
+them all is refused, since its result stands; `--again` runs them anyway,
+after the machine or an environment changed. The page's browser tests need
+the developer tools (below). femkit's other tests run on the control
+environment's own Python, as [`CONTRIBUTING.md`](../../CONTRIBUTING.md) says.
 
 ## Developer tools — `--with-dev-tools`
 
@@ -811,10 +835,10 @@ own: whether its developer tools are there and, where they are not, `femkit
 env install web --with-dev-tools` — never counted against the machine being
 ready. `femkit env list` names the ones missing, with the same command.
 
-With them, the web page's tests run from the checkout, as
-[`CONTRIBUTING.md`](../../CONTRIBUTING.md) says. A browser test skips where the tools are absent, naming the command that
-adds them, and where its browser cannot start — a cluster's login node lacks
-the libraries a desktop browser needs — naming that. The developer tools are
+With them, `femkit web test` runs the web page's tests (above). A browser
+test skips where the tools are absent, naming the command that adds them,
+and where its browser cannot start — a cluster's login node lacks the
+libraries a desktop browser needs — naming that. The developer tools are
 for a workstation.
 
 ## What is not built yet

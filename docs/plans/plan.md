@@ -73,7 +73,7 @@ chain behind it is [`../contracts/models.md`](../contracts/models.md) § 1.
 |---|---|---|---|
 | 1 | `bash scripts/install-env.sh bootstrap` | builds and proves the control environment and the default ones — `elmer`, `ngsolve`, `gmsh`, `model_prep` and `postprocess` — writes the machine record; `doctor` says ready | built; the cluster runs, M1 |
 | 2 | `config init`, when bootstrap left the projects root unset | asks for the projects root, and sets it | built |
-| 3 | `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | copies it whole, never over an existing project; on a new root, seeds the global material library | built |
+| 3 | `project demos`, to see the examples work first; `project new bowtie --from laplace_square`, a template, or `--from` a project of theirs | places the demos under `demos/`, an out-of-date one replaced, the person's own files moved aside; copies a template or project whole, never over an existing project; on a new root, seeds the global material library | built |
 | 4 | writes each part as text — in their own editor, or the page's when the project is remote — the manual beside them: a study, naming no engine; an observables part — `observables.toml` and `observe.py` — naming the studies it reads; `material import` brings a refractiveindex.info file in as a new material | each key of a template carries its help as its schema states it, the file's head naming the manual's chapter once | built |
 | 5 | `project check` | each finding names the file, the key, what is wrong and what would be right; the first error is the next step; a finding is a fact about the files — something missing, a name pointing at nothing, a wrong form — never a judgement of the geometry or the physics | built, the same in the page with its text editor; the templates to copy there, G |
 | 6 | `study prep --dry-run`, then `study prep`, with `--engine` to choose the engine that solves; `case list` | plans the study whole — every value, one case per point of the axes that make cases, each with its loop, its stages, each job's fit — and writes nothing if any of it is refused; refused while an error stands on the study or a part it uses | built, but the loop (checklist item 14b) |
@@ -425,9 +425,10 @@ clears, in one batch, the drift the environment system's last review left
   rebuild by reading its line; a copy of the file whole would be plainer;
 - framework.md and envs.md call the install script the only shell written by
   hand; `femkit/data/launcher.sh`, the command's template, is another;
-- what the script's data holds is listed in envs.md § 8, definitions.md
-  § 2.2, framework.md § 5 and config.md § 2, which disagree: envs.md § 8
-  the one list, the others pointing to it;
+- what the script's data holds is listed in envs.md § 8, envs.md § 3.8
+  (without `activate.active`), definitions.md § 2.2, framework.md § 5 and
+  config.md § 2, which disagree: envs.md § 8 the one list, the others
+  pointing to it;
 - the control state's rule 2 tests the chosen manager's marker folder in the
   script and any kind's in Python (`manager.made`); control.toml writes
   `conda-meta/` and `bin/python` in its text;
@@ -1307,11 +1308,7 @@ and the build goes by it, each module's tests first.
   kinds); the install script's `orphan` folder of the control environment's
   name, which its control state does not read yet. Answered on 2026-12-03 (checklist item 14c): the `femkit` launcher hands
   femkit the manager the install script found, and each environment gets the
-  project's packages listed under its name. Open for the person: what femkit's own
-  control process, which the `femkit` command now starts clean, reads of the
-  shell it was typed in — a scheduler's commands and the GPU query found on
-  `PATH` for `job probe`, and the loaded modules `config init` shows beside
-  its question.
+  project's packages listed under its name.
 - **`jobs.md` § 5.5 row 5** declared in the state table (`core.md` § 7
   letting a state offer another subject's next steps in place of its own
   actions), and with it `jobs/launch.py`'s two refusals still written by

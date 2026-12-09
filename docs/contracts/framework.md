@@ -95,7 +95,7 @@ femkit/
 │                  comparisons and analyses are not built yet (plan § 4, T, M9)
 ├── server/        `serve`: the web server's verbs, state machine, supervisor,
 │                  pidfile and log (web.md § 4). Also `web build`, which builds the
-│                  page's bundle (web.md § 3)
+│                  page's bundle, and `web test`, which runs its tests (web.md § 3)
 ├── registry.py    the one list of the operation modules, the part-schema modules, the
 │                  modules that hand the jobs domain something, and those that bind a
 │                  state machine. It also holds what the server loads before it
@@ -111,7 +111,8 @@ femkit/
                    environment, and its built front end
 scripts/install-env.sh  the install script (envs.md § 8), the only shell code written by hand,
                    and install-env-data.sh, the data it reads, written by `schema docs`
-tools/             developer tools that import nothing from femkit (testing.md § 4)
+tools/             developer tools that import nothing from femkit (testing.md § 4); `web test`
+                   starts the test runner as a program, never importing it (testing.md § 4.1)
 ```
 
 | layer | packages | may import |
@@ -386,7 +387,7 @@ this.
 | a subject's state, what code does in it, and what it refuses | A state table in `femkit/data/states/`, with its `[tasks]`, `[does]` and `[refuses]`. The bound machine comes from `catalogue.machine`, with `Machine.does` and `Machine.require` | [`core.md`](core.md) § 7 |
 | where the web server listens when the person names neither a port nor the socket | Each place a process runs declares it, as `socket` in `femkit/data/where.toml`: a cluster's login node does. `server/operations.py` reads it in one function, `_socket_here`, for every `serve` verb | [`web.md`](web.md) § 4 |
 | whether a record is this machine's | `record.of_this_machine` | [`jobs.md`](jobs.md) § 3 |
-| a call into an environment: a manager command, femkit's programs, the person's `definitions.py`, `observe.py` and translators, a check, a build step, `web build`'s npm, the web server's child, or a run script the jobs domain writes | The clean start declared in `femkit/data/process.toml`, read by `envs/start.py` (`begin`, `clean`, `lines`), then the manager's own `run -n <name>`, or the activation by the name (`manager.entry`, below) where a descriptor must be kept or a script runs on its own. femkit's own process: what `femkit_sheds` names | [`envs.md`](envs.md) § 5; [`jobs.md`](jobs.md) § 4 |
+| a call into an environment: a manager command, femkit's programs, the person's `definitions.py`, `observe.py` and translators, a check, a build step, `web build`'s npm, `web test`'s test runner, the web server's child, or a run script the jobs domain writes | The clean start declared in `femkit/data/process.toml`, read by `envs/start.py` (`begin`, `clean`, `lines`), then the manager's own `run -n <name>`, or the activation by the name (`manager.entry`, below) where a descriptor must be kept or a script runs on its own. femkit's own process: what `femkit_sheds` names | [`envs.md`](envs.md) § 5; [`jobs.md`](jobs.md) § 4 |
 | femkit's own Python program started on an environment's Python: the web server's supervisor and child, or a check program | `dirs.femkit_argv`, the module run with `-P`, and `dirs.femkit_env`, over the clean start (`start.clean`, above). The door adds one thing: the checkout alone as `PYTHONPATH`. It never filters on its own. The web server's child enters its environment first, by `manager.entry` (below) | [`envs.md`](envs.md) §§ 5.1, 5.5; [`core.md`](core.md) §§ 3, 8 |
 | an environment's name with the manager, and where it lies | The one naming rule, `femkit/data/naming.toml`, read by `catalogue.managed`, and by the install script from its data; the prefix the manager names so, `Manager.prefix`; a folder in its way, `Manager.orphan` | [`envs.md`](envs.md) §§ 2.1, 3.1 |
 | test tooling nothing needs to use femkit: the web tier's browser and its driver | An `opt_in` field on each record of the environment's definition; the `dev-tools` task; presence read off disk, by the one reader of `conda-meta/` (below) | [`envs.md`](envs.md) § 3.7; [`testing.md`](testing.md) § 1 |

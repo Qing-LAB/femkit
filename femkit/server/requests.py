@@ -3,6 +3,7 @@ that runs them, so a next step can name one without importing that code (web.md 
 
 from __future__ import annotations
 
+from femkit.core.commandline import ARGUMENT
 from femkit.core.view import Verb
 
 from femkit.core.schema import Model
@@ -14,7 +15,7 @@ DEFAULT_PORT = 8000
 
 # Where the manual explains this module's fields: a chapter's file and section (core.md § 2, `manual`).
 SERVE_SECTION = "1-install.md#the-web-page--serve"
-RELOCK_SECTION = "1-install.md#commands-for-changing-femkit-itself"
+CHANGING_SECTION = "1-install.md#commands-for-changing-femkit-itself"
 
 
 class ServeRequest(Model):
@@ -57,7 +58,18 @@ class BuildRequest(Model):
     """How to build the page."""
 
     relock: bool = Field(False, description="first solve frontend/package-lock.json again from package.json",
-                         json_schema_extra={"manual": RELOCK_SECTION})
+                         json_schema_extra={"manual": CHANGING_SECTION})
+
+
+class PageTestsRequest(Model):
+    """Which of the page's tests to run."""
+
+    tests: list[str] = Field(default_factory=list, description="test files or tests under tests/web, each as pytest "
+                             "names it; default: every one",
+                             json_schema_extra={**ARGUMENT, "manual": CHANGING_SECTION})
+    again: bool = Field(False, description="run every test again on code they already ran on, after the "
+                                           "machine or an environment changed",
+                        json_schema_extra={"manual": CHANGING_SECTION, "contradicts": "tests"})
 
 
 # ------------------------------------------------------------------ the operations these requests are for
@@ -68,3 +80,4 @@ SERVE_START = Verb("serve.start", ServeRequest, on_machine=True, effect="changes
 SERVE_STATUS = Verb("serve.status", StatusRequest, on_machine=True, effect="reads", manual="1-install.md")
 SERVE_STOP = Verb("serve.stop", TargetRequest, on_machine=True, effect="changes", manual="1-install.md")
 WEB_BUILD = Verb("web.build", BuildRequest, on_machine=True, effect="changes", manual="1-install.md")
+WEB_TEST = Verb("web.test", PageTestsRequest, on_machine=True, effect="changes", manual="1-install.md")

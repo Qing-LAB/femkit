@@ -43,17 +43,17 @@ usage() {
     printf 'Needs a package manager femkit knows: %s. It lists every one it\n' "${KINDS[*]}"
     printf 'finds and proposes the first: choose one, or give --yes to take it.\n'
     printf '%s=conda (a name on PATH, or a path) puts that manager first.\n' "$MANAGER_VARIABLE"
+    # Each example names the script by its absolute path, as every line it prints does (envs.md § 8.2).
+    printf '\nFor example:\n'
+    printf '    %s\n' \
+        "$SELF bootstrap           # set up this machine: everything femkit needs" \
+        "$SELF bootstrap --clean   # the same, every environment rebuilt" \
+        "$SELF install ngsolve --yes" \
+        "$SELF validate elmer" \
+        "$SELF list"
+    printf '\nEvery verb and option is passed on to `femkit env`; for its own help:\n'
+    printf '    %s <verb> --help\n' "$SELF"
     cat <<'EOF'
-
-For example:
-    bash scripts/install-env.sh bootstrap           # set up this machine: everything femkit needs
-    bash scripts/install-env.sh bootstrap --clean   # the same, every environment rebuilt
-    bash scripts/install-env.sh install ngsolve --yes
-    bash scripts/install-env.sh validate elmer
-    bash scripts/install-env.sh list
-
-Every verb and option is passed on to `femkit env`; for its own help:
-    bash scripts/install-env.sh <verb> --help
 
 THIS SCRIPT'S OWN OPTIONS, each passed on too:
     --yes, -y    take the proposed manager, and confirm a rebuild, without asking

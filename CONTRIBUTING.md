@@ -23,8 +23,9 @@ order:
 
 femkit runs from its checkout and is never installed.
 `bash scripts/install-env.sh bootstrap` creates its control environment
-([`envs.md`](docs/contracts/envs.md) § 8); the tests run from the repository
-root inside that environment, through the runner:
+([`envs.md`](docs/contracts/envs.md) § 8). The tests run from the repository
+root inside that environment — entered as you enter any of yours, with conda
+`conda activate femkit` — through the runner:
 
 ```bash
 python tools/testrun.py run basic                           # the basic tier, over the cores
@@ -33,10 +34,10 @@ python tools/testrun.py run tests/basic -- -k words         # pytest's own optio
 python tools/testrun.py status --fails                      # what the run supports saying
 ```
 
-The web tier runs inside the web environment, through the manager's own
-`run`, once that environment has its developer tools — `femkit env install
-web --with-dev-tools` ([manual chapter 1](docs/manual/1-install.md)) — by
-the command [`testing.md`](docs/contracts/testing.md) § 4.1 gives.
+The web tier runs inside the web environment, once that environment has
+its developer tools — `femkit env install web --with-dev-tools`
+([manual chapter 1](docs/manual/1-install.md)): `femkit web test` starts the
+runner there ([`testing.md`](docs/contracts/testing.md) § 4.1).
 
 The suite runs only through the runner: `pytest` started any other way is
 refused, and says which runner command does what it was asked. Every run's

@@ -256,11 +256,9 @@ These hold for every change; a review checks each.
 ## 5. Tests
 
 What earns a test is [`testing.md`](../contracts/testing.md) § 3; how the
-suite runs is § 4. Tests run from the repository root inside the control
-environment, through the runner and only through it:
-`python tools/testrun.py run basic`, or a file, one test
-(`run tests/basic/test_x.py::test_y`), pytest's own options after `--`. The
-suite refuses a session the runner did not start (§ 4.1).
+suite runs, and each command that runs it, is § 4: only through the runner,
+`python tools/testrun.py run basic` inside the control environment, the web
+tier by `femkit web test`.
 
 ## 6. Working practice
 

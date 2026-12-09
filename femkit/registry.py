@@ -41,6 +41,7 @@ DOMAINS = (
     "femkit.results.operations",
     "femkit.server.operations",
     "femkit.server.build",
+    "femkit.server.webtest",
 )
 
 #: The modules that own part schemas or a part of one (projects.md § 6), each declaring what it

@@ -41,38 +41,11 @@ Its first scientific use is frequency-domain electromagnetics of nanogaps.
 
 ## Start here
 
-The [user manual](docs/manual/README.md) takes you from installing femkit to
-a checked project, its cases solved and their observables shown, every step
-an example of what you type and what femkit prints. In short:
-
-femkit runs from this checkout and is never installed. It needs Linux, Bash,
-`flock` and conda (on a cluster, load the manager's module in the shell first).
-One script creates femkit's own control environment and hands everything else
-to femkit:
-
-```bash
-git clone https://github.com/Qing-LAB/femkit.git && cd femkit
-bash scripts/install-env.sh bootstrap   # control environment, config, the default environments, record, doctor
-```
-
-`bootstrap` asks what nothing on the machine reveals: the shell lines a job
-runs before it enters an environment (`module load …` on a cluster), how a
-shell enters an environment there (`conda activate`, say), and your projects
-root. It shows its plan, including any install it will refuse and why, and
-asks to proceed. With `--yes` it asks nothing, so give those answers on the
-line: `--preamble LINE` (once per line) or `--no-preamble`, `--activation
-COMMAND` and `--projects PATH`. On a cluster, run it inside an interactive
-allocation: a login node's limits kill large builds. Every environment it
-makes is an ordinary conda environment, `femkit` and `femkit-…`, which `conda
-env list` shows: conda keeps it where it keeps its environments, and femkit's
-recipe alone decides what goes into it. It links `femkit` from
-`~/.local/bin`, so in any shell that has that folder on its path you type
-`femkit …` in any folder, with nothing to activate first; where your shell
-does not, bootstrap prints the one line to add. It ends by naming `femkit
-project demos`, which places femkit's examples in your projects root.
-
-Every command takes `--help`, and every command that changes something takes
-`--dry-run`.
+femkit runs from this checkout and is never installed into Python. The
+[user manual](docs/manual/README.md) opens with Get started: from a fresh
+machine to a solved demo and the web page in eight steps, each naming the
+chapter that explains it. Its chapters cover the rest, every step an example
+of what you type and what femkit prints.
 
 ## Where to read next
 

@@ -72,7 +72,7 @@ accent = "group-serve"
 
 [groups.web]
 title = "Web page"
-sentence = "build the web page from its sources"
+sentence = "build the web page from its sources, and run its tests"
 manual = "1-install.md"
 icon = "globe"
 accent = "group-web"

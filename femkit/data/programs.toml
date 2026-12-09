@@ -86,6 +86,15 @@ npm_config_update_notifier = "false"
 npm_config_fund = "false"
 npm_config_audit = "false"
 
+[testrun]
+describe = "runs the page's tests, the web tier, by femkit's test runner from the checkout: `web test` (testing.md § 4.1)"
+environment = "web"
+# The runner, started in the checkout's root, which it runs from; `web test` gives it its words, `run`
+# and what to run. It never enters an environment itself: this door puts it inside `web`, so the
+# environment's activation and the hook the browser step left apply to the tests. A run takes as long
+# as the tests take, as a build does: no time limit.
+command = ["python", "tools/testrun.py"]
+
 [server]
 describe = "serves the page: the web server's child, run by its supervisor (web.md § 4)"
 environment = "web"

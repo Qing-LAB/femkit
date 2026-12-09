@@ -209,7 +209,9 @@ Moving or merging a document is a review, not a file move:
 ### Manual
 
 - [`manual/README.md`](manual/README.md) — what the manual is, the way from an
-  idea to a result, how to read its examples, and the words femkit uses.
+  idea to a result, Get started — from a fresh machine to a solved demo and
+  the page in eight steps — how to read its examples, and the words femkit
+  uses.
 - [`manual/1-install.md`](manual/1-install.md) — installing femkit and its
   engines, the commands typed every day, settings, where femkit keeps its
   files — one folder, `FEMKIT_HOME` — your theme, every command for environments, the machine record and the web

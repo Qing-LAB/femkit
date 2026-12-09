@@ -734,6 +734,7 @@ ACTS_ON_ITS_MACHINE = {
     "study.list": (False, "a project's studies"),
     "study.prep": (False, "a study prepped for any target, here (workflow.md § 7)"),
     "web.build": (True, "the page's bundle, built in this machine's `web` environment"),
+    "web.test": (True, "the page's tests, run in this machine's `web` environment"),
 }
 
 
@@ -1654,6 +1655,7 @@ PLANNED_ON = {
     "serve.stop": "it needs the page's server running: the web tier's",
     "study.prep": lambda w: STUDY,
     "web.build": "it builds with the web environment's Node.js, which no basic test reaches",
+    "web.test": "it plans a run in the web environment, which this test's world never installs",
 }
 
 

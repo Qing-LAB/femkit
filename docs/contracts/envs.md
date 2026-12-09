@@ -83,6 +83,8 @@ rules:
 | MPI is part of the toolchain: each library with an MPI build is taken as that MPI's build, and every start on several ranks uses the environment's own launch line | 3.3 |
 | Every call starts from a declared pass list of variables | 5.1 |
 | The person's channels, pip and npm settings are set aside | 5.3 |
+| The install script reads femkit's declarations from `scripts/install-env-data.sh`, which Python writes: the shell parses no TOML. The earlier tool's script read its Python floor from `pyproject.toml` with `sed` | 8 |
+| `env bootstrap` writes the `femkit` command and links it from `~/.local/bin`, so femkit runs in any shell without entering an environment. The earlier tool ran as `python -m` after its environment's activation | 8.3 |
 
 ## 2. The state machines
 
@@ -198,7 +200,7 @@ that validate did not run, or did not finish.
 - `install --all` applies `install` to every environment whose definition has
   `default = true`.
 - Only `ready` allows an environment to be **used**: by a stage, a check,
-  `web build`, `serve` or the definitions. One check, `envs.state.usable`,
+  `web build`, `web test`, `serve` or the definitions. One check, `envs.state.usable`,
   refuses any other state with that state's own next steps.
 
 **A task is what is done to one environment.** The table's `[tasks]` names
@@ -693,7 +695,7 @@ reinventing wheels".
 | tool | for | where | how it is taken |
 |---|---|---|---|
 | pytest, pytest-xdist | the basic tier, run on the control environment's own Python ([`testing.md`](testing.md) § 4) | `control.txt` ([`definitions.md`](definitions.md) § 3), and so `web`, which takes the control environment's packages | plainly, as the earlier tool's host environment holds its runner: the one plain exception |
-| Playwright, pytest-playwright | the web tier, run in `web` | `web.toml`, pip records | opt-in |
+| Playwright, pytest-playwright | the web tier, run in `web` by `femkit web test` ([`testing.md`](testing.md) § 4.1) | `web.toml`, pip records | opt-in |
 | chromium | the browser the web tier drives | `web.toml`, a step that puts it inside the prefix | opt-in |
 | Node.js and npm | `web build`, which builds the page's bundle from its source ([`web.md`](web.md) § 3) | `web.toml`, a conda package | with `web` itself, which is optional (ADR 0009); the page ships built |
 
@@ -938,8 +940,8 @@ The door covers:
 - the manager's own commands: a query, a create, a removal, a lock's export,
   a delivery;
 - every command inside an environment: femkit's programs, the checks, a
-  build's steps, the version command, the toolchain proof, the audit, and
-  `web build`'s `npm`;
+  build's steps, the version command, the toolchain proof, the audit,
+  `web build`'s `npm` and `web test`'s test runner;
 - femkit's own Python programs on an environment's Python: the web server's
   supervisor and child (§ 5.5);
 - the run scripts the jobs domain writes, which run a stage's program, the

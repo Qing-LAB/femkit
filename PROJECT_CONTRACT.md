@@ -61,7 +61,7 @@ same change.
 | `femkit/` | product code and shipped definitions, run from the checkout | user projects, generated cases or results |
 | `frontend/` | the web page's source, built into `femkit/web/static/` ([`web.md`](docs/contracts/web.md) § 3) | the built bundle, or `node_modules/` |
 | `tests/` | executable evidence of the contracts ([`testing.md`](docs/contracts/testing.md)) | data copied from `projects/` or `work/` |
-| `tools/` | developer tools that import nothing from `femkit` | product code |
+| `tools/` | developer tools that import nothing from `femkit`; `femkit web test` starts the test runner as a program, never importing it ([`testing.md`](docs/contracts/testing.md) § 4.1) | product code |
 | `docs/` | the documents [`docs/README.md`](docs/README.md) lists | generated dumps other than `docs/reference/`, copied upstream manuals, or history |
 
 `projects/` and `work/` are the person's research data: ignored by git, never

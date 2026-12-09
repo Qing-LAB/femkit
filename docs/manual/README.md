@@ -36,6 +36,93 @@ flowchart LR
 
 The dashed steps are not built yet.
 
+## Get started
+
+These eight steps take you from a fresh machine to a solved demo and the
+page. Each names the chapter that explains it in full.
+
+1. **Install** — [chapter 1](1-install.md), which says first what you need.
+
+   ```bash
+   git clone https://github.com/Qing-LAB/femkit.git ~/femkit
+   cd ~/femkit
+   bash scripts/install-env.sh bootstrap
+   ```
+
+   It asks a few questions, shows its plan, then builds and proves femkit's
+   environments and the `femkit` command.
+
+2. **Check the machine** — [chapter 1](1-install.md).
+
+   ```bash
+   femkit doctor
+   ```
+
+   From now on, type `femkit …` in any folder, with nothing activated. If
+   bootstrap said `~/.local/bin` is not on your shell's path, type the line
+   it printed, and add it to your `~/.bashrc`.
+
+3. **Place the demos** — [chapter 2](2-start-a-project.md).
+
+   ```bash
+   femkit project demos
+   femkit project check --project demos/laplace_square
+   ```
+
+   Two small electrostatics problems with exact answers, under `demos/` in
+   your projects root; `project check` says what is wrong in one, if anything.
+
+4. **Prep its study** — [chapters 5](5-studies-and-cases.md) and
+   [7](7-run-a-study.md).
+
+   ```bash
+   femkit study prep --project demos/laplace_square potential_distribution --engine elmer
+   ```
+
+   The study becomes three cases, the same square on three mesh sizes, and
+   three jobs that mesh, solve and observe them.
+
+5. **Run the three jobs** — [chapter 7](7-run-a-study.md).
+
+   ```bash
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/mesh-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/solves-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/observe-elmer-potential_distribution-001
+   ```
+
+   `~/femkit-projects` stands for your projects root. Launch each job once
+   the one before it has ended: `femkit job status` on its folder says so.
+
+6. **See the results** — [chapter 7](7-run-a-study.md).
+
+   ```bash
+   femkit result show --project demos/laplace_square --study potential_distribution --engine elmer
+   ```
+
+   The potential at the square's centre is 0.5 V on every mesh: the exact
+   answer.
+
+7. **Open the page** — [chapter 1](1-install.md).
+
+   ```bash
+   femkit env install web   # once: the environment the page's server runs in
+   femkit serve start       # prints the address to open, with its token
+   femkit serve stop
+   ```
+
+   The page shows each project as a flowchart and runs femkit's commands.
+
+8. **Start your own project** — [chapters 2](2-start-a-project.md) to
+   [4](4-check-it.md).
+
+   ```bash
+   femkit project new mine --from laplace_square
+   femkit project check --project mine
+   ```
+
+   Change its files in your own editor, or the page's, then check, prep and
+   run it as above.
+
 ## Chapters
 
 1. [Install and set up](1-install.md) — the install, the commands you type
@@ -88,7 +175,8 @@ The dashed steps are not built yet.
 - A block of `bash` lines is shown but not run by the tests: installing,
   `doctor`, the web page, and what prints differently on every machine —
   probing it, making and launching its stages (chapter 7); the text says what
-  each prints.
+  each prints. Every block of Get started is one of these; its chapters show
+  what each command prints.
 
 ## Words femkit uses
 
