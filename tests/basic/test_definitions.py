@@ -347,16 +347,24 @@ def test_an_environment_with_builds_declares_its_toolchain(tmp_path):
 
 @pytest.mark.parametrize("text, at", [
     (lambda s: s.replace('compilers = { c = "CC", cxx = "CXX", fortran = "FC" }', "compilers = {}"), "toolchain.compilers"),
-    (lambda s: s.replace('"gfortran_linux-64=14.4"', '"gfortran_linux-64"'), "toolchain"),
+    (lambda s: s.replace('"gfortran_linux-64=14.4"', '"gfortran_linux-64"'), "toolchain.packages"),
+    (lambda s: s.replace('fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }\n', ""),
+     "toolchain.fortran"),
+    (lambda s: s.replace('compilers = { c = "CC", cxx = "CXX", fortran = "FC" }', 'compilers = { c = "CC", cxx = "CXX" }')
+     .replace('wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }', 'wrappers = { c = "mpicc", cxx = "mpicxx" }'),
+     "toolchain.fortran"),
     (lambda s: s.replace('wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }', "wrappers = {}"),
      "toolchain.mpi.wrappers"),
     (lambda s: s.replace('launch = ["mpirun", "-np", "{ranks}"]', 'launch = ["mpirun", "-np", "4"]'), "toolchain.mpi.launch"),
-], ids=["no compiler", "gfortran unpinned", "no wrapper", "a launch line without its ranks"])
+], ids=["no compiler", "the Fortran compiler unpinned", "a Fortran compiler with no Fortran limit",
+        "a Fortran limit with no Fortran compiler", "no wrapper", "a launch line without its ranks"])
 def test_a_toolchain_that_would_prove_or_start_nothing_right_is_refused(tmp_path, text, at):
     """Fails if a toolchain loads naming no compiler, or with an MPI naming no wrapper, whose
-    check would prove nothing; with gfortran's version open, whose libraries' limit would follow
-    from nothing; or with a launch line that does not pass the ranks, which would start every
-    program of its environment on the wrong number of processes (envs.md § 3.3)."""
+    check would prove nothing; with a Fortran compiler but no `fortran` table naming its package
+    and runtime, or with that package's version open, whose libraries' limit would follow from
+    nothing; with a `fortran` table but no Fortran compiler, a limit nothing would read; or with a
+    launch line that does not pass the ranks, which would start every program of its environment
+    on the wrong number of processes (envs.md § 3.3)."""
     assert _load_problems(tmp_path, _shipped("ngsolve")) == {}
     assert at in _load_problems(tmp_path, text(_shipped("ngsolve")))
 

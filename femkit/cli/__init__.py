@@ -307,34 +307,40 @@ def _read(is_list: bool) -> Any:
     return lines or None
 
 
-def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> Any:
-    """Ask one question on the terminal (api.md § 3.1); an empty answer is no answer. An answer
-    is checked as it is given: one holding characters that are not text — an arrow or erase key
-    the terminal passed through — or one the request refuses is said, visibly, and asked again."""
+def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
+    """Ask one question on the terminal (api.md § 3.1): the request fields its answer gives — none
+    for an empty answer, which is no answer; for a list a flag states empty (`Ask.empty`), the
+    answer `none` gives that flag alone, as the question says. An answer is checked as it is given:
+    one holding characters that are not text — an arrow or erase key the terminal passed through —
+    or one the request refuses is said, visibly, and asked again."""
     is_list = commandline.spelling(ask.key, op.request.model_fields[ask.key]).many
     words, warning = declared().words, declared().marks.warning      # its mark, a finding's (api.md § 4.4)
+    hints = [*([words.lines] if is_list else []),
+             *([said(words.empty, none=words.none, says=ask.empty.says)] if ask.empty else []), words.no_answer]
     click.echo("", err=True)
     for line in ask.context:
         click.echo(f"  {line}", err=True)
     while True:
-        click.echo(f"{ask.question}  ({'; '.join([*([words.lines] if is_list else []), words.no_answer])})", err=True)
+        click.echo(f"{ask.question}  ({'; '.join(hints)})", err=True)
         given = _read(is_list)
         if given is None:
-            return None
+            return {}
         if bad := [v for v in (given if is_list else [given]) if not v.isprintable()]:
             typed = quoted(bad[0].encode("unicode_escape").decode())     # the keys as their escapes
             click.echo(f"  {warning} {said(words.not_text, answer=typed)}; {words.again}", err=True)
             continue
+        none = ask.empty is not None and (given if is_list else [given]) == [words.none]
+        answer = {ask.empty.field: True} if none else {ask.key: given}
         try:
-            _request(op, {**req.model_dump(), ask.key: given}, ctx)
-            return given
+            _request(op, {**req.model_dump(), **answer}, ctx)
+            return answer
         except UsageError as exc:
             click.echo(f"  {warning} {exc}; {words.again}", err=True)
 
 
 def _asked(op: Operation, req: Any, plan: Plan, ctx: Context) -> tuple[Any, Plan]:
     """The plan's questions answered, and the plan made again from the answers."""
-    answers = {a.key: v for a in plan.asks if (v := _answer(op, a, req, ctx)) is not None}
+    answers = {field: value for a in plan.asks for field, value in _answer(op, a, req, ctx).items()}
     if not answers:
         return req, plan
     req = _request(op, {**req.model_dump(), **answers}, ctx)

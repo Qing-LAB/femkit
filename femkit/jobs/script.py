@@ -172,8 +172,8 @@ def launched(argv: tuple[str, ...], s: Job) -> tuple[str, ...]:
 
 
 def launch_line(s: Job) -> list[str]:
-    """What starts the job's command on its ranks: its environment's launch line (definitions.md
-    § 4.6). Preparation refuses more than one rank in an environment on no MPI."""
+    """What starts the job's command on its ranks: its environment's launch line (envs.md
+    § 3.3). Preparation refuses more than one rank in an environment on no MPI."""
     line = toolchain.launch(s.definition, s.resources.ranks)
     assert line, "preparation refuses more than one rank in an environment on no MPI"
     return line

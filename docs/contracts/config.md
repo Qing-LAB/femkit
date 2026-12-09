@@ -170,7 +170,12 @@ once. These read the facts on the field, and nothing restates them: the
 template's comments (§ 3.2), `config init`'s questions, `config show`, the
 command line's help, every step that states a key, and
 [`../reference/config.md`](../reference/config.md). The schema model is the
-authority for types and allowed values too. The table names what reads each
+authority for types and allowed values too. `activation.command` is one of
+the forms the manager's kind declares: its `activate.without_hook` and
+`activate.with_hook`, without `{name}` ([`envs.md`](envs.md) § 3.8). Which
+manager it is is a fact of the machine, not of this file, so the file takes
+the text as written, and `env bootstrap` and `job prepare` refuse a form the
+named manager's kind lacks, naming its forms. The table names what reads each
 key, not its help.
 
 | key | what reads it |
@@ -241,8 +246,12 @@ Which form works on a machine is [`envs.md`](envs.md) § 5.4.
   - While the preamble is unset, `config init` asks for its lines on a
     terminal. Beside the question it shows the loaded modules, when the
     shell lists them.
-  - While the command is unset, `config init` asks which of the three forms
-    it is, and says what each means.
+  - While the command is unset, `config init` asks for it. Its help says it
+    is one of the forms the manager's kind declares (§ 3.1), with examples.
+  - The preamble's question also takes `none`: it sets the list empty, as
+    `--no-preamble` does. The question says so. Any key whose field
+    declares the flag that states it empty is asked so ([`api.md`](api.md)
+    § 3.1).
   - An empty answer leaves the key unset.
   - `--preamble LINE` (repeatable) or `--no-preamble`, and
     `--activation COMMAND`, state them without the questions.
@@ -355,7 +364,6 @@ Their domain contracts own their contents. Their homes are these:
 
 | file | home |
 |---|---|
-| manifest and check results of an environment | `<prefix>/.femkit/`, removed with the prefix |
-| package lock (the solved package list) | `<locks>/<environment>/`, kept so an environment can be recreated exactly |
+| an environment's manifest, check results and package lock | inside its prefix, and under `<locks>` ([`envs.md`](envs.md) § 4.3) |
 | operation event logs and command logs | the operation directory ([`core.md`](core.md) § 6) |
 | job request, run script, scheduler header, machine record copy, runs | the calculation folder |

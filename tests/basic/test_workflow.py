@@ -2311,8 +2311,8 @@ def program_runs(log: Path) -> int:
 def test_prep_is_refused_where_model_prep_is_not_installed(laplace, here):
     """Fails if prep of a study whose project has a computed definition, where `model_prep` is not
     installed, is not refused about it with its install, as the environment's table gives an absent
-    one's next steps, before anything is written (workflow.md § 7; envs.md § 2.2: "one `envs` check
-    refuses any other state with that state's own next steps")."""
+    one's next steps, before anything is written (workflow.md § 7; envs.md § 2.2: "One check,
+    `envs.state.usable`, refuses any other state with that state's own next steps")."""
     with open(laplace / "project.toml", "a") as f:
         f.write(HALF[0])
     with open(laplace / "definitions.py", "a") as f:

@@ -311,7 +311,8 @@ nothing to add still reports every key it kept.
 ### 3.1 Questions
 
 Some values only the person can give, and install time is when the person
-is there to give them: the activation preamble, and where environments go.
+is there to give them: the activation's preamble and command, and the
+projects root.
 A plan names, in `asks`, each such request field it lacks:
 
 ```python
@@ -319,10 +320,15 @@ class Ask(Model):
     key: str                     # the request field the answer fills
     question: str                # one line
     context: tuple[str, ...]     # what the person should see beside it
+    empty: Empty | None          # for a list a flag states empty: that flag's field, and what an empty list says
 ```
 
 - The CLI asks them on a terminal, before consent, and plans again with the
   answers. A list field takes a line per item, ended by an empty line.
+- For a list a flag states empty, the answer `none` gives that flag, and
+  not the list. The question says so in plain words, from
+  `commandline.toml`'s words and what an empty list says: for the preamble,
+  "type none if this machine needs none".
 - An empty answer is no answer, and the plan stands as it was.
 - An answer is checked as it is given. An answer may hold characters that
   are not text, such as an arrow or erase key the terminal passed through,
@@ -369,7 +375,7 @@ generic and justified where it is declared. It may choose:
 - what to display;
 - a setting of femkit's own at install;
 - whether an install takes an environment's developer tools
-  (`--with-dev-tools`, [`envs.md`](envs.md) § 4.1);
+  (`--with-dev-tools`, [`envs.md`](envs.md) § 3.7);
 - which party solves;
 - which earlier run a launch reads (`job launch --from`,
   [`jobs.md`](jobs.md) § 2).

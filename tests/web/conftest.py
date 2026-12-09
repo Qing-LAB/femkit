@@ -2,7 +2,7 @@
 activation — the manager's own `run` of the runner, as testing.md § 4.1 writes it — so the hook its
 browser step left points Playwright at the browser in its
 prefix; its browser tests skip, naming `femkit env install web --with-dev-tools`, where the developer
-tools are not there (testing.md § 4.1; envs.md § 4.1). A server a test starts is stopped when the
+tools are not there (testing.md § 4.1; envs.md § 3.7). A server a test starts is stopped when the
 test ends, pass or fail, and no worker ends with one of its tests' servers still running
 (testing.md § 2.2)."""
 

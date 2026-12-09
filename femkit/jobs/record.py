@@ -28,7 +28,7 @@ from femkit.definitions import catalogue
 from femkit.envs import state as env_state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
 
-SCHEMA = 5
+SCHEMA = 6
 #: The unit a record keeps memory in, whole, as the scheduler reports it (jobs.md § 9.1), as the unit
 #: table names it.
 MEBIBYTE = "MiB"
@@ -121,7 +121,7 @@ class EnvSnapshot(Model):
     state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 2.1"})
     gpu: str | None = Field(default=None, description="whether its GPU checks passed, when ready or failing")
     install_fingerprint: str | None = Field(default=None, description="from its manifest")
-    solver_version: str | None = Field(default=None, description="from its manifest")
+    version: str | None = Field(default=None, description="what its version command stated, from its manifest")
 
 
 #: The keys of this machine's config.toml a job run here needs, copied into its record (jobs.md § 9.1).

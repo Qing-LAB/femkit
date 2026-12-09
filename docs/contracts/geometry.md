@@ -113,7 +113,7 @@ engine's plan starts from it.
   anything else stops with Python's own message, in its run's log. The
   package is then added to the project's `[gmsh] packages`, or to the
   environment's definition. It is never installed into the environment by
-  hand or with pip ([`envs.md`](envs.md) § 3.7).
+  hand or with pip ([`envs.md`](envs.md) § 3.2).
 - **Where a script starts.** A new component starts from one in femkit's
   project templates ([`projects.md`](projects.md) § 7): the Laplace
   square's rectangle, or the layered capacitor's two layers. A test runs

@@ -16,7 +16,7 @@ conda = ["python", "gmsh=4.15.2", "python-gmsh=4.15.2", "numpy"]
 executables = ["python", "gmsh"]
 modules = ["gmsh", "numpy"]
 
-# ---- its check (envs.md § 6.5): the Laplace square built from its template's script, checked by the
+# ---- its check (envs.md § 6.2): the Laplace square built from its template's script, checked by the
 # geometry's check, meshed by Gmsh's meshing and judged by the mesh's check
 # (femkit/engines/stages/environment_check.py). Four regions: the four groups the template's
 # contract promises — `domain`, `left`, `right`, `sides`.

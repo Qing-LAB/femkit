@@ -171,7 +171,7 @@ project. This contract adds the following.
     `env install postprocess` installs femkit's set and every package that
     any project under the projects root lists under `[postprocess]`.
     `env install gmsh` does the same with `[gmsh]`
-    ([`envs.md`](envs.md) §§ 3.1, 6.1).
+    ([`envs.md`](envs.md) § 3.6).
   - `observe.py`'s imports are checked against the environment's modules
     and its own project's packages, before any solve (§ 5.2).
   - A stage's identity holds no project's packages: they are how its
@@ -1435,8 +1435,8 @@ T, "The map"), an engine's abilities become its map
 
 ### 6.1 Abilities are declared per environment
 
-Each engine environment's definition ([`envs.md`](envs.md)
-§ 3.2) declares what it can do, per formulation it can solve. A `-cuda`
+Each engine environment's definition ([`definitions.md`](definitions.md)
+§ 1) declares what it can do, per formulation it can solve. A `-cuda`
 environment's `[cuda]` part adds what only it can do, such as AmgX. It is
 declared as data, and read by generic code:
 
@@ -3171,7 +3171,7 @@ text editor ([`web.md`](web.md)).
 | `formulation verify`, `result show`, `result compare`, analyses | `femkit/results/`, a domain after `models`, since it reads runs |
 | formulations, the property list, dispersion models, the meshers and converters, the project layout | `femkit/data/`, under schema ([`definitions.md`](definitions.md) § 1) |
 | units: the grammar, exact values, the unit table | `femkit/core/units.py`, `femkit/data/units.toml` ([`core.md`](core.md) § 11) |
-| abilities, extension points, engine-only options, the engine's plan | Each environment definition, its `[cuda]` part adding to its CUDA environment ([`envs.md`](envs.md) § 3.2). With the map (plan § 4, T, "The map"), an engine's map and its plan lie in `femkit/data/engines/<engine>/` ([`translation.md`](translation.md) § 3) |
+| abilities, extension points, engine-only options, the engine's plan | Each environment definition, its `[cuda]` part adding to its CUDA environment ([`definitions.md`](definitions.md) §§ 1, 4). With the map (plan § 4, T, "The map"), an engine's map and its plan lie in `femkit/data/engines/<engine>/` ([`translation.md`](translation.md) § 3) |
 | the documents crossing into an environment | `femkit/engines/`, standard library only. The stages' documents are in `femkit/engines/stages/documents.py` (§ 9.1) |
 | each engine's parser, `parser.py`, which knows its engine's formats, by the one API of `femkit/engines/parsing.py`, with, for an engine whose input is a program, femkit's main loop, library, tables' layout and formulation modules, entries and modules of `programs.toml`. Its `write` returns its form, and runs in femkit's own process at prep. Its `status`, the solve's check, and its `read`, the read stage's program, run inside an environment. It is an entry of `programs.toml` by its path, which its environment's definition names (`[parser]`). Also the fixtures it declares, and finalizers (M8) | `femkit/engines/<engine>/` (§ 9.1) |
 | the form's schema (what an input writer is handed, and what it returns), and the markers of the blocks femkit renders into an input, once | `femkit/engines/form.py` (§ 9.1) |

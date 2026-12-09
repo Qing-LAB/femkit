@@ -109,12 +109,21 @@ class Step(Model):
         return self.under is not None and self.under != before
 
 
+class Empty(Model):
+    """The flag that states an asked list empty, which the answer `none` gives (api.md § 3.1)."""
+
+    field: str = Field(description="the request field of the flag")
+    says: str = Field(description="what an empty list says, as the question says it")
+
+
 class Ask(Model):
     """A question a surface asks the person on a terminal before consent (api.md § 3.1)."""
 
     key: str = Field(description="the request field the answer fills")
     question: str = Field(description="the question, one line")
     context: tuple[str, ...] = Field(default=(), description="what is shown beside it")
+    empty: Empty | None = Field(default=None, description="for a list a flag states empty: that flag, which the "
+                                                          "answer `none` gives; none for any other")
 
 
 class Plan(Model):

@@ -3,6 +3,9 @@
 # script reads them without a TOML parser (envs.md § 8).
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
+# How long femkit waits for one of its queries to the manager — its version, its information, its
+# list of environments — in seconds: the limit femkit has kept for it, not measured.
+timeout = 60
 root = { argv = ["{exe}", "info", "--json"], key = "root_prefix" }
 platform = { argv = ["{exe}", "info", "--json"], key = "platform" }
 # Every environment the manager lists, by prefix (read in conda 26.7.1's `conda/core/envs_manager.py`:

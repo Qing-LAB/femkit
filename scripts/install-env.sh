@@ -18,7 +18,8 @@
 # Every flag after the verb is Python's: `bash scripts/install-env.sh <verb> --help`.
 #
 # Day to day you type `femkit ...` in any shell and any folder; `conda env list` lists
-# every femkit environment, and `conda activate femkit` enters the control environment.
+# every femkit environment, and your manager's activation, such as `conda activate femkit`,
+# enters the control environment.
 
 set -euo pipefail
 # A replacement in ${text//pattern/value} is taken as it stands: bash 5.2 would otherwise put the
@@ -106,7 +107,8 @@ Every command after `bootstrap` is passed on to `femkit env`; for its options:
 
 Each run but --dry-run or --help writes the `femkit` command for this checkout
 and links it from <bin>/femkit. Then type `femkit ...` in any shell and any
-folder; `conda activate femkit` enters femkit's environment like any of yours.
+folder; your manager's activation, such as `conda activate femkit`, enters
+femkit's environment like any of yours.
 
 THIS SCRIPT'S OWN OPTIONS:
     --yes, -y    take the proposed manager, and confirm a rebuild, without asking
@@ -268,7 +270,7 @@ require_conda() {
         entry="${drivable[$((answer - 1))]}"
     fi
     ENV_MGR="${entry%%|*}"; FOUND_BY="${entry#*|}"
-    say "env manager: $ENV_MGR   # found by $FOUND_BY"
+    say "package manager: $ENV_MGR   # found by $FOUND_BY"
 }
 
 # ------------------------------------------------------------------ the control environment (§ 2.4)
@@ -685,7 +687,7 @@ launcher_text() {
 
 # Written whole, then moved into place, in the control prefix and nowhere else, and linked from
 # <bin>/femkit -- a link of this script's alone: a file of the person's there is refused, never
-# overwritten; each said when it changed (envs.md § 8.2).
+# overwritten; each said when it changed (envs.md § 8.3).
 write_launcher() {
     [[ -n "$LAUNCHER_TEXT" ]] || { say "$LAUNCHER_TXT is not there; the femkit command is not written"; exit 1; }
     if ! [[ -f "$LAUNCHER" && "$(cat "$LAUNCHER"; printf x)" == "${LAUNCHER_TEXT}x" ]]; then
@@ -719,7 +721,7 @@ write_launcher() {
 
 # Whether a new shell finds `femkit`: <bin> on this shell's PATH; else the one line that puts it there, or
 # the lines `env bootstrap` ends with, which enter the control environment by the activation you stated
-# -- written by femkit's one writer of an environment's entry lines, never here (envs.md § 8).
+# -- written by femkit's one writer of an environment's entry lines, never here (envs.md § 5.4).
 on_path() {
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;

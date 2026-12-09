@@ -53,8 +53,8 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
 def test_bootstrap_ends_with_project_demos_after_the_projects_root_where_it_is_unset(manager, workstation, tmp_path):
     """Fails if bootstrap's outcome does not end with `project demos` as its next step — handed down
     from the projects domain above it — preceded by `config set paths.projects` while the projects
-    root is unset in the config.toml it wrote (envs.md § 7.3: "Bootstrap's own outcome says whether
-    it is ready to be taken")."""
+    root is unset in the config.toml it wrote (envs.md § 7.3: "Its next step is `project demos`, or
+    first `config set paths.projects` while that key is unset")."""
     outcome = apply("env.bootstrap", **GIVEN, **STATED)
     assert [a.call.operation for a in outcome.next] == ["config.set", "project.demos"]
     assert outcome.next[0].call.request == {"key": "paths.projects"}
@@ -120,8 +120,8 @@ def test_bootstrap_says_each_install_it_will_refuse_before_anything_runs(manager
 def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definitions):
     """Fails if bootstrap's plan says what an environment's install does otherwise than by the
     sentences of its tasks, its table's — `build`, for one not installed — so its words would be
-    written in code (envs.md § 2.2: a task's sentence "heads that environment's part of a plan …
-    and `env bootstrap`'s step for it"; core.md § 7)."""
+    written in code (envs.md § 2.2: a task's sentence "heads that environment's part of a plan and
+    of its outcome … and in `env bootstrap`'s plan"; core.md § 7)."""
     rewrite(definitions / "states" / "environment.toml",
             'describe = "build it from its definition, removing any old one first, then validate it"',
             'describe = "build {name}, as the table says"')
@@ -132,9 +132,8 @@ def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definition
 def test_every_bootstrap_writes_the_files_to_copy_and_a_second_leaves_them(manager):
     """Fails if bootstrap's config init leaves out the three files the person copies femkit's defaults
     from — the settings file's template, femkit's theme and the colour-blind preset — or writes them
-    again when they already hold what the checkout gives (envs.md § 7.3: "It writes the three templates
-    where one is absent or differs from what the checkout gives … so every bootstrap, the first and each
-    after femkit is updated, leaves them as the checkout declares them")."""
+    again when they already hold what the checkout gives (envs.md § 7.3: "It also writes the three
+    `*.toml.default` templates where they are absent or differ")."""
     names = ("config.toml.default", "theme.toml.default", "theme-colorblind.toml.default")
     (config,) = [s for s in planned("env.bootstrap", **GIVEN)[1].steps if s.id == "config"]
     assert all(name in config.describe for name in names)
@@ -193,12 +192,17 @@ def test_init_asks_for_what_nothing_reveals_and_never_writes_a_default():
     """Fails if config init writes a default — `build.jobs`, measured on this machine, fixed into
     the file for good — asks for where environments go, which is the package manager's (envs.md
     § 3.1), or does not ask for the projects root, the preamble and the activation while they are
-    unset, each beside its help and what its absence blocks (config.md § 3.2)."""
+    unset, each beside its help and what its absence blocks; or if the preamble's question does not
+    take, as its answer, the flag its field declares stating it empty, `none` at a terminal giving
+    `--no-preamble` (config.md § 3.2)."""
     op, plan, c = planned("config.init", **GIVEN)
     asks = {a.key: a for a in plan.asks}
     assert set(asks) == {"projects", "preamble", "command"}
     for k in map(settings.key, ("paths.projects", "activation.preamble", "activation.command")):
         assert {k.help, f"when unset: {k.unset}"} <= set(asks[k.name].context)
+    preamble = settings.key("activation.preamble")
+    assert [(k, a.empty and (a.empty.field, a.empty.says)) for k, a in asks.items()] == [
+        ("projects", None), ("preamble", preamble.empty), ("command", None)]
     op.apply(plan, c)
     assert "build.jobs" not in settings.load(ctx(), fresh=True).present()
     assert planned("config.init", **GIVEN, projects="/p", **STATED)[1].asks == ()
@@ -282,20 +286,27 @@ def test_a_step_ended_by_sigkill_is_killed(step, name, ends, manager_doing):
     assert [(s.id, s.outcome) for s in run("env.log", name=name).steps][-1] == (step, "killed")
 
 
-@pytest.mark.parametrize("log_line, expected", [
-    ("x86_64-conda-linux-gnu-gfortran: fatal error: Killed signal terminated program f951", "killed"),
-    ("nvcc error   : 'cudafe++' died due to signal 9 (Kill signal)", "killed"),
-    ("Acoustics.F90:12:3: Error: Symbol 'x' at (1) has no IMPLICIT type", "failed"),
-], ids=["gcc compiler killed", "nvcc front end killed", "compile error"])
-def test_a_compiler_killed_under_the_build_tool_makes_its_step_killed(log_line, expected, manager_doing):
+NVCC_KILLED = "nvcc error   : 'cudafe++' died due to signal 9 (Kill signal)"   # as measured in an allocation
+
+
+@pytest.mark.parametrize("name, log_line, expected", [
+    ("ngsolve", "x86_64-conda-linux-gnu-gfortran: fatal error: Killed signal terminated program f951", "killed"),
+    ("ngsolve-cuda", NVCC_KILLED, "killed"),
+    ("ngsolve", NVCC_KILLED, "failed"),
+    ("ngsolve", "Acoustics.F90:12:3: Error: Symbol 'x' at (1) has no IMPLICIT type", "failed"),
+], ids=["gcc compiler killed", "nvcc front end killed", "nvcc's line where no nvcc runs", "compile error"])
+def test_a_compiler_killed_under_the_build_tool_makes_its_step_killed(name, log_line, expected, manager_doing):
     """Fails if a step whose compiler the system killed reads as an ordinary failure, so the
     login-node advice never shows, or if a real compile error reads as killed: make exits 2 either
-    way, and only the log tells (envs.md § 7.3; the line as measured on a cluster's login node).
-    Every step that runs a command reads its log alike: here the first one."""
+    way, and only the log tells (envs.md §§ 2.3, 7.3; each line as measured on a cluster). The lines
+    are the environment's own, declared where its compiler is: its toolchain's, and, in its CUDA
+    environment alone, its CUDA part's. Every step that runs a command reads its log alike: here the
+    first one."""
+    apply("config.set", key="build.cuda_architectures", value=["80"])     # what a CUDA build is compiled for
     lines = ["[ 63%] Built target CoilSolver", log_line, "gmake: *** [Makefile:166: all] Error 2"]
     manager_doing(f'  "create -y") printf "%s\\n" {" ".join(shlex.quote(x) for x in lines)}; exit 2 ;;')
-    apply("env.install", names=["web"])
-    assert [(s.id, s.outcome) for s in run("env.log", name="web").steps] == [("create", expected)]
+    apply("env.install", names=[name])
+    assert [(s.id, s.outcome) for s in run("env.log", name=name).steps] == [("create", expected)]
 
 
 @pytest.mark.parametrize("inside_a_job", [False, True], ids=["login node", "scheduler job"])

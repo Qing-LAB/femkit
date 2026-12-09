@@ -48,8 +48,9 @@ def _unset(text: str, **more: Any) -> dict:
     what it blocks; ``ask``, the question `config init` asks while it is unset; ``beside``, what is
     measured here and shown beside that question; ``propose``, what `config init` proposes it from;
     ``cli``, the option `config init` takes it by where its name is not that; ``empty``, for a list
-    stated empty by a flag of `config init`'s and `config set`'s, that flag's field and what an empty
-    list says (config.md § 3.2); ``manual``, its place in the manual (core.md § 2); ``doc``."""
+    stated empty by a flag of `config init`'s and `config set`'s — and by the answer `none` to its
+    question — that flag's field and what an empty list says (config.md § 3.2); ``manual``, its
+    place in the manual (core.md § 2); ``doc``."""
     return {"unset": text, **more}
 
 
@@ -111,15 +112,14 @@ class Activation(Section):
         description="the shell lines a job runs here first, if any, such as a `module load`",
         examples=[["module load mamba"]],
         json_schema_extra=_unset("`job probe --write` is refused",
-                                 ask="Which shell lines must a job here run before it enters an environment? "
-                                     "If none, give --no-preamble instead",
+                                 ask="Which shell lines must a job here run before it enters an environment?",
                                  beside="loaded-modules", empty={"field": "no_preamble",
                                                                  "says": "this machine needs none"},
                                  doc="config.md § 3.1", manual=SETTINGS_SECTION),
     )
-    command: Literal["source activate", "conda activate", "mamba activate"] | None = Field(
+    command: str | None = Field(
         default=None,
-        description="how a shell here enters an environment, after the preamble's lines",
+        description="how a shell here enters an environment, such as `conda activate` or `source activate`",
         examples=["source activate"],
         json_schema_extra=_unset("`job probe --write` is refused",
                                  ask="How does a shell here enter an environment, after those lines?",

@@ -23,7 +23,7 @@ order:
 
 femkit runs from its checkout and is never installed.
 `bash scripts/install-env.sh bootstrap` creates its control environment
-([`envs.md`](docs/contracts/envs.md) § 7); the tests run from the repository
+([`envs.md`](docs/contracts/envs.md) § 8); the tests run from the repository
 root inside that environment, through the runner:
 
 ```bash

@@ -9,7 +9,7 @@ inside an environment (`inside.Inside.variables`), femkit's own program on an en
 (`dirs.femkit_env` over it: the web server's supervisor and its child) — and `clean` is it for the
 invocation; `lines` writes it as shell, for a run script, which starts clean before its preamble
 and its activation (jobs.md § 4, block 8), and for the `femkit` command, which starts femkit's
-control Python so (envs.md § 8) — the install script writes the same lines from the same data. What
+control Python so (envs.md § 5.5) — the install script writes the same lines from the same data. What
 enters the environment after it is the manager's own `run` or activation, by the environment's name;
 nothing is filtered after that. No list of variables is kept in code.
 """
@@ -89,7 +89,7 @@ def lines(start: ProcessStart, passes: Iterable[str] = (), shell: Iterable[str] 
 
 def own_lines(start: ProcessStart) -> list[str]:
     """What the `femkit` command sheds of the shell it is typed in before femkit's own Python starts
-    (envs.md § 8), written as bash: each name the start's `femkit_sheds` names, unset. femkit keeps
+    (envs.md § 5.5), written as bash: each name the start's `femkit_sheds` names, unset. femkit keeps
     the rest, so it sees the machine it reads and probes as the person does; every process it starts
     for an environment begins clean (`begin`). scripts/install-env.sh writes the same lines from the
     same data (`own_lines`)."""

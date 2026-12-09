@@ -718,5 +718,5 @@ formulation or one key.
   rendering in the grammar.
 - **A new mesher or converter**: `femkit/data/meshers/<mesher>.toml` or
   `femkit/data/converters/<converter>.toml`, as
-  [`envs.md`](envs.md) § 3.2 says, with the levels it keeps
+  [`definitions.md`](definitions.md) § 4 says, with the levels it keeps
   and, for a mesher, a row for each setting of the mesh recipe.

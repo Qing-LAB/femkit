@@ -6,7 +6,8 @@
 # folder the operation that runs it works in; a file a set variable names that the program reads is
 # made empty where there is none (`files`). Each starts through the one door into an environment
 # (`femkit/envs/inside.py`), by the manager's own `run`, but the server's child, which runs on its
-# environment's own `python` (web.md § 4).
+# environment's own `python` (web.md § 4). One whose command is declared elsewhere, or that starts
+# none, states neither entry, only its time limit: `version` and `fetch`.
 
 [definitions]
 describe = "computes a project's definitions with the person's definitions.py (models.md § 3)"
@@ -31,8 +32,25 @@ module = "femkit.engines.audit"
 # One import per provided module: the limit femkit has kept for it, not measured.
 timeout = 300
 
+[version]
+describe = "states an environment's version: its own `version_command`, declared in its definition, run inside it by the install's `manifest` step and by `web build` (envs.md §§ 3.2, 4.1)"
+# One command started by the manager: the limit femkit has kept for it, not measured.
+timeout = 120
+
+[fetch]
+describe = "downloads a source's archive into femkit's cache: the install's `fetch` step, femkit's own, in no environment (envs.md § 4.1)"
+# How long the download waits for the server's next bytes; the download itself has no limit, as a
+# build has none. The limit femkit has kept for it, not measured.
+timeout = 120
+
+[ctest]
+describe = "lists one test of a build's CTest tree, to find the folder it runs in: a `ctest` check (envs.md § 6.2)"
+command = ["ctest", "--show-only=json-v1"]
+# One listing, nothing run: the limit femkit has kept for it, not measured.
+timeout = 120
+
 [pip]
-describe = "installs an environment's opt-in pip packages by its own pip, inside its prefix: `env install --with-dev-tools` (envs.md § 4.1)"
+describe = "installs an environment's opt-in pip packages by its own pip, inside its prefix: `env install --with-dev-tools` (envs.md § 3.7)"
 # `python -m pip`, the environment's own: never a `pip` found first on PATH. A download, as a build
 # takes as long as the machine needs: no time limit. Your own pip settings are set aside, as your conda
 # ones are (envs.md § 5; the person, 2026-12-01: "Ignore both"): `--isolated` reads no pip

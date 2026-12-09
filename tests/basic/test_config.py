@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -78,11 +79,8 @@ def test_a_value_is_given_as_words_typed_by_its_key_as_config_init_types_its_opt
 
 
 @pytest.mark.parametrize("request_, steps", [
-    ({"key": "activation.command", "value": ["conda activat"]},
-     [({"key": "activation.command", "value": [v]}, [])
-      for v in ("conda activate", "mamba activate", "source activate")]),
     ({"key": "build.jobs", "value": ["eight"]}, [({"key": "build.jobs"}, ["value"])]),
-], ids=["a word one letter short of a choice", "a word that is no number"])
+], ids=["a word that is no number"])
 def test_a_word_its_key_does_not_take_is_refused_the_right_value_or_each_form_its_next_step(request_, steps):
     """Fails if config set refuses a word its key's field does not take with no next step, or
     without each value that would do, closest first, where the refusal names them — a mistyped word
@@ -325,5 +323,4 @@ def test_a_settings_value_to_fill_takes_the_words_its_key_takes():
     words = {"type": "array", "items": {"type": "string"}, "minItems": 1}
     assert fragment("build.cuda_architectures") == words
     assert fragment("build.jobs") == {**words, "maxItems": 1}
-    assert fragment("activation.command") == {**words, "maxItems": 1, "items": {
-        "type": "string", "enum": ["source activate", "conda activate", "mamba activate"]}}
+    assert fragment("activation.command") == {**words, "maxItems": 1}

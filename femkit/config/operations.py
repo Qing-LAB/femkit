@@ -15,7 +15,7 @@ from femkit.config import probe, settings
 from femkit.core import commandline, dirs, text, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.operations import Ask, Context, Outcome, Plan, Result, Step, operation, run_steps
+from femkit.core.operations import Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.persist import inline_text
 from femkit.core.schema import DefinitionError, Model, key_path
@@ -296,10 +296,12 @@ BESIDE = {
 def _asks(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> tuple[Ask, ...]:
     """What config init asks on a terminal (config.md § 3.2): each key that declares its question
     and is neither in the file nor given — its question, and beside it its help, what is measured
-    for it here and what its absence means. Nothing is proposed; an empty answer leaves it unset."""
+    for it here and what its absence means; for a list its field declares a flag stating empty, that
+    flag, which the answer `none` gives. Nothing is proposed; an empty answer leaves it unset."""
     return tuple(Ask(key=k.name, question=k.ask,
                      context=(k.help, *((BESIDE[k.extras["beside"]](ctx),) if "beside" in k.extras else ()),
-                              f"when unset: {k.unset}"))
+                              f"when unset: {k.unset}"),
+                     empty=Empty(field=k.empty[0], says=k.empty[1]) if k.empty else None)
                  for k in settings.keys() if k.ask and k.dotted not in present and k.dotted not in given)
 
 

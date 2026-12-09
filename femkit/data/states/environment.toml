@@ -73,7 +73,7 @@ when = "otherwise"
 # `with_dev_tools`, it is asked to take its opt-in test tooling (`--with-dev-tools`); `opt_in_missing`,
 # its definition declares opt-in records and one is missing from the prefix the install leaves — each
 # opt-in package where the prefix is made anew, else one its prefix does not hold, as read off disk
-# (envs.md §§ 2.1, 4.1). `use` is what a program run in it asks — a stage, a check, `web build`, `serve`, the definitions:
+# (envs.md §§ 2.1, 3.7). `use` is what a program run in it asks — a stage, a check, `web build`, `serve`, the definitions:
 # a state that lists it allows the environment to be used, and only such a state; it has no guard,
 # so a state another machine's record lists is read alike. The rest are what `install` does:
 # validate it — where it delivers nothing, since a delivery validates; deliver into it, as it

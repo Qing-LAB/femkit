@@ -196,9 +196,13 @@ layout, `conventions.md` § 2; group wires rose)
    digest, a shell word's quoting — done by femkit's Python alone, and the
    shell copies and the tests holding them equal dropped (the person,
    2026-12-02: the shell only as the frame, for what is OS-specific and
-   plain — piping, processes; strings, logic and parsing in Python). Which
-   pieces must stay in the shell is read from the script and measured, not
-   assumed. The launcher's `{manager}`, added in 14c, is among the copies
+   plain — piping, processes; strings, logic and parsing in Python). The
+   person, 2026-12-08: "shell setup the framework, and let the best tool do
+   the right job": the shell does what is hard in Python, such as connecting
+   one tool's session to the next; Python does every rule, string, path, file
+   and record. So the design is a table, reviewed with the person before it
+   is built: every piece the script does today, where it goes, and the reason
+   its job needs that tool, never its name. The launcher's `{manager}`, added in 14c, is among the copies
    that go. The launcher is then filled by one function of femkit's Python.
    The manual's tool reaches it through femkit's command line, since it
    imports nothing of femkit's, and varies only the home and the
@@ -454,7 +458,11 @@ as intended")
 **After T**
 
 19. [ ] J: jobs, the parked fixes (`run-0` among them) read again against
-    T's folders. After R2. L.
+    T's folders. Among them: a stage folder `study prep` reuses keeps the
+    machine record copy it was first prepared with, so prep warns from that
+    copy (an environment `outdated` there) and offers `job probe --write`,
+    which never changes the copy (seen 2026-12-08 on the Laplace demo). After
+    R2. L.
 20. [ ] V: the person's figures on the page, and a quick look in the page
     (a VTK server or vtk.js, measured then). After T and 21. L.
 21. [ ] G's remainder: the keyboard, the templates' palette, the narrow
@@ -530,10 +538,7 @@ $ femkit study prep potential_distribution --engine ngsolve       # the same stu
 $ femkit result compare --study potential_distribution --engine elmer --engine ngsolve   # the two engines' consistency, case by case
 ```
 
-**Needs** M1's exact-answer check (beside the road); and every environment
-rebuilt as a named one and validated, by the person
-([`envs.md`](../contracts/envs.md) § 5.3), so
-the proof runs in them.
+**Needs** M1's exact-answer check (beside the road).
 
 **The design** is ADR 0027 and the contracts it writes: `design.md`'s two
 layers; `workflow.md` §§ 1–7 — the line between the structure and its
@@ -965,9 +970,6 @@ against its code by the review with nothing left differing.
   serves NGSolve's read, as `models.md` § 9.1 now writes it, measured with
   checklist item 14g (Elmer's read runs in `postprocess`, `workflow.md`
   § 2.4).
-- **An environment change, the person's, not decided**: enabling Elmer/Ice's
-  `GridDataReader`, in the source femkit builds Elmer from but not in its
-  recipe, so Elmer reads a netCDF grid itself.
 - **Questions for the person**, asked at T's start: whether a study's
   `[solve.<engine>]` — engine-only options, customizations,
   truncations, each one engine's — stays in the study's file, as ADR 0025
@@ -1183,7 +1185,7 @@ $ femkit study flow potential_distribution --engine elmer   # each case's stages
 
 **The design** is `jobs.md` (the execution), with `workflow.md` § 5's
 resources and § 7's jobs step, `core.md` §§ 5, 8, `api.md` §§ 2–4,
-`config.md` § 2 and `envs.md` § 8, and ADRs 0016 and 0022. **Before
+`config.md` § 2 and `envs.md` § 5, and ADRs 0016 and 0022. **Before
 any code**, a review reads each of these contracts' rules — each parked fix
 among them — against the code and the folders T made, and lists, for each,
 its module and function and whether it is built, differs or is missing, and
@@ -1304,8 +1306,7 @@ and the build goes by it, each module's tests first.
   environments' records stating their `schema`; one with none or another
   does not read (`core.md` § 4).
 - **The environments under conda's management** (the person, 2026-11-27;
-  `envs.md` §§ 3.1, 2, 5, 8), left — every environment's rebuild as a named
-  one, by the person, is T's need: the field tier run on conda and mamba for what is read in a manager's source or
+  `envs.md` §§ 3.1, 2, 5, 8), left: the field tier run on conda and mamba for what is read in a manager's source or
   documentation but not measured — each kind's commands by `-n <name>`; its
   `env list --json` with conda's `envs_details` names, and its `info --json`
   `envs_dirs` (mamba 2's `envs directories`); `run -n` on mamba 1.x and 2.x;
@@ -1371,9 +1372,7 @@ and the build goes by it, each module's tests first.
   opening — the machine record in TOML, one consent question, `--set`
   declaring command paths alone, the run script taking no count,
   `started.json` written before the log and the traps — each stated with its
-  measured reason, or the earlier design restored; `envs.md` § 5.4's femkit
-  evaluating the manager's shell hook itself, with no measurement or decision
-  quoted for it; a run's words in three homes — `run.toml`'s `[states]`,
+  measured reason, or the earlier design restored; a run's words in three homes — `run.toml`'s `[states]`,
   `files.toml`'s `[stops]`, `jobs/runs.py` — made one, and `in_launch`,
   `held`'s twin (`jobs.md` § 5.5, `calculation.toml`), built; the launch's
   "in the background" said by the jobs domain with the launch mode; the

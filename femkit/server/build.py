@@ -20,7 +20,7 @@ from femkit.core import persist
 from femkit.core.persist import atomic_write_text, write_json
 from femkit.definitions import catalogue
 from femkit.envs import inside, layout
-from femkit.envs.install import VERSION_TIMEOUT
+from femkit.envs.install import VERSION
 from femkit.envs.state import observe, usable
 from femkit.definitions.requests import DOCS_SUBJECT
 from femkit.server.requests import BuildRequest
@@ -162,7 +162,7 @@ def _ship(work: Path, builds: inside.Inside, ctx: Context, written: list[str], b
     as the web environment's own version command states it, and npm's."""
     npm = inside.program(ctx, NPM)
     command = catalogue.environments(ctx)[npm.environment].version_command
-    versions = {"node": _version(builds.run(builds.argv(command), timeout=VERSION_TIMEOUT)),
+    versions = {"node": _version(builds.run(builds.argv(command), declared=inside.program(ctx, VERSION))),
                 "npm": _version(builds.run(builds.program(npm, "--version"), declared=npm, work=work_root()))}
     static, fresh = static_dir(), static_dir().with_name("static.new")
     persist.remove(fresh)

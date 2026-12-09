@@ -985,7 +985,7 @@ def tail(path: Path, lines: int) -> list[str]   # a log's last lines, read from 
     (`envs/start.py`, [`envs.md`](envs.md) § 5), with femkit's checkout
     alone as its `PYTHONPATH`. That is the door's one addition for femkit's
     own code, and femkit adds no filter of its own ([`envs.md`](envs.md)
-    § 8).
+    § 5.5).
 
   ```python
   @dataclass(frozen=True)

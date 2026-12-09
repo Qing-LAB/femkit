@@ -138,7 +138,7 @@ class Packages(Model):
     @property
     def opted(self) -> list[tuple[Literal["conda", "pip"], OptInPackage]]:
         """Each opt-in package, with the installer that puts it into the prefix, in the order the
-        dev-tools task installs them: conda's, then pip's (envs.md § 4.1)."""
+        dev-tools task installs them: conda's, then pip's (envs.md § 3.7)."""
         return [("conda", c) for c in self.conda if isinstance(c, OptInPackage)] + \
             [("pip", p) for p in self.pip if isinstance(p, OptInPackage)]
 
@@ -184,7 +184,6 @@ class Provides(Model):
 
 #: A language a toolchain may name: the one list's, `engines/toolchain.py`'s `LANGUAGES`.
 LanguageName = Literal[tuple(LANGUAGES)]
-GFORTRAN = "gfortran_linux-64"   # conda-forge's Fortran compiler: its pin sets the Fortran libraries' limit
 
 LAUNCH_PLACEHOLDERS = frozenset({"ranks"})
 
@@ -225,6 +224,18 @@ class Mpi(Model):
         return [f"{name}=*={self.build}" for name in libraries]
 
 
+class Fortran(Model):
+    """`[toolchain] fortran` — what holds every prebuilt Fortran library to what the toolchain's
+    Fortran compiler reads (envs.md § 3.3): the compiler's package, whose pin in the toolchain's
+    `packages` sets the limit, and the runtime library every Fortran package names, held below that
+    pin's next major."""
+
+    compiler: str = matching(PACKAGE, description="the Fortran compiler's conda package, pinned to a version in "
+                                                  "`packages`: its major sets the limit")
+    runtime: str = matching(PACKAGE, description="the runtime library every Fortran package names, held below the "
+                                                 "next major of the compiler's pin")
+
+
 class Toolchain(Model):
     """`[toolchain]` — the compilers and build tools this environment's builds use, and the MPI it
     runs on if it has one: solved into it and proven before any source is fetched (envs.md § 3.3).
@@ -236,33 +247,55 @@ class Toolchain(Model):
     compilers: dict[LanguageName, str] = Field(min_length=1, description="the variable the activation sets to "
                                                                          "each language's compiler, at least one, by "
                                                                          "its language")
+    fortran: Fortran | None = Field(default=None, description="the Fortran compiler's package, whose pin sets the "
+                                                              "Fortran libraries' limit, and the runtime held below "
+                                                              "it; only, and always, where `compilers` names "
+                                                              "fortran", json_schema_extra={"doc": "envs.md § 3.3"})
+    killed: list[str] = Field(default_factory=list, description="what its compiler driver prints when a compiler it "
+                                                                "started is ended by SIGKILL, each as measured: a "
+                                                                "step whose log holds one is killed",
+                              json_schema_extra={"doc": "envs.md § 2.3"})
     mpi: Mpi | None = Field(default=None, description="the MPI the environment runs on; absent: it runs on "
                                                       "none")
 
     @model_validator(mode="after")
     def _languages(self) -> "Toolchain":
+        problems: list[tuple[tuple, str]] = []
         if self.mpi is not None and set(self.mpi.wrappers) - set(self.compilers):
-            raise ValueError("mpi.wrappers: a wrapper for a language the toolchain has no compiler for")
-        if "fortran" in self.compilers and self.gfortran_major is None:
-            raise ValueError(f"packages: a Fortran toolchain pins {GFORTRAN} to a version, "
-                             f"e.g. {GFORTRAN}=14.4: its Fortran libraries' limit follows from it")
+            problems.append(((), "mpi.wrappers: a wrapper for a language the toolchain has no compiler for"))
+        if "fortran" in self.compilers and self.fortran is None:
+            problems.append((("fortran",), "a Fortran toolchain names the package whose pin sets its Fortran "
+                                           "libraries' limit, and the runtime held below it: "
+                                           "fortran = { compiler = \"…\", runtime = \"…\" }"))
+        elif "fortran" not in self.compilers and self.fortran is not None:
+            problems.append((("fortran",), "`compilers` names no fortran: there is no Fortran compiler whose pin "
+                                           "would set a limit"))
+        elif self.fortran is not None and self.fortran_major is None:
+            problems.append((("packages",), f"a Fortran toolchain pins {self.fortran.compiler} to a version, e.g. "
+                                            f"{self.fortran.compiler}=14.4: its Fortran libraries' limit follows "
+                                            "from it"))
+        refuse(type(self).__name__, problems)
         return self
 
     @property
-    def gfortran_major(self) -> int | None:
-        """The major version gfortran's pin names, or None where none is pinned."""
+    def fortran_major(self) -> int | None:
+        """The major version the Fortran compiler's pin names; None without one, or where it is not
+        pinned."""
+        if self.fortran is None:
+            return None
         for spec in self.packages:
-            if found := re.fullmatch(rf"{re.escape(GFORTRAN)}=(\d+)(?:\.[\w.*]+)?", spec):
+            if found := re.fullmatch(rf"{re.escape(self.fortran.compiler)}=(\d+)(?:\.[\w.*]+)?", spec):
                 return int(found.group(1))
         return None
 
     @property
     def limits(self) -> list[str]:
         """What keeps every prebuilt Fortran library readable by this compiler (envs.md
-        § 3.3): a library's Fortran module files are read only by the gfortran series that wrote
-        them or a newer one, and each Fortran package names the `libgfortran5` its compiler needs,
-        so `libgfortran5` held below the next major holds them all. None without Fortran."""
-        return [f"libgfortran5<{self.gfortran_major + 1}"] if "fortran" in self.compilers else []
+        § 3.3): a library's Fortran module files are read only by the compiler series that wrote
+        them or a newer one, and each Fortran package names the runtime its compiler needs, so that
+        runtime held below the next major of the compiler's pin holds them all —
+        `libgfortran5<15` for `gfortran_linux-64=14.4`. None without Fortran."""
+        return [f"{self.fortran.runtime}<{self.fortran_major + 1}"] if self.fortran else []
 
     def solved(self, libraries: Iterable[str]) -> list[str]:
         """What it adds to its environment's solve: its packages and its Fortran limit; with its MPI
@@ -440,6 +473,11 @@ class CudaPart(Model):
     description: str = Field(description="what the CUDA build is for, appended to the description in `env list`")
     packages: list[str] = Field(default_factory=list, description="conda constraints solved only with CUDA")
     executables: list[str] = Field(default_factory=list, description="executables the audit finds only with CUDA")
+    killed: list[str] = Field(default_factory=list, description="what its CUDA compiler driver prints when a "
+                                                                "compiler it started is ended by SIGKILL, each as "
+                                                                "measured: read, in the CUDA environment, beside "
+                                                                "the toolchain's", json_schema_extra={
+                                                                    "doc": "envs.md § 2.3"})
     sources: list[Source] = Field(default_factory=list, description="pinned sources only the CUDA environment builds")
     builds: list[Build] = Field(default_factory=list, description="builds only the CUDA environment has; a build of "
                                                                  "the definition may name one in `after`")
@@ -721,6 +759,13 @@ class EnvironmentDefinition(Model):
         """It runs on an MPI: its toolchain has one (envs.md § 3.3)."""
         return self.toolchain is not None and self.toolchain.mpi is not None
 
+    @property
+    def killed(self) -> list[str]:
+        """What its compiler drivers print when a compiler they started is ended by SIGKILL, each
+        as measured (envs.md § 2.3): its toolchain's — in its CUDA environment with its CUDA part's,
+        which `built` adds to them. None without a toolchain, where no build compiles."""
+        return self.toolchain.killed if self.toolchain is not None else []
+
     def _mpi_problems(self) -> list[tuple[tuple, str]]:
         """What is wrong with the MPI it runs on (envs.md § 3.3): libraries taken as an MPI's build
         without one, or listed in `conda` too; a command check on several ranks with no launch line
@@ -744,8 +789,9 @@ class EnvironmentDefinition(Model):
     def built(self, cuda: bool) -> "EnvironmentDefinition":
         """One of the definition's two environments (envs.md §§ 3.3, 3.5); both solve what its
         toolchain adds — with its MPI, the MPI and its build of each `[packages] mpi` library —
-        with its own packages. The CUDA one adds its [cuda] part — packages, executables, sources,
-        builds and options — and is never a default; the other is the definition without it."""
+        with its own packages. The CUDA one adds its [cuda] part — packages, executables, its
+        compiler driver's lines to its toolchain's, sources, builds and options — and is never a
+        default; the other is the definition without it."""
         conda = [*(self.toolchain.solved(self.packages.mpi) if self.toolchain else []), *self.packages.conda]
         part = self.cuda_part
         if cuda:
@@ -754,6 +800,8 @@ class EnvironmentDefinition(Model):
                 "packages": self.packages.model_copy(update={"conda": [*conda, *part.packages], "mpi": []}),
                 "provides": self.provides.model_copy(update={"executables": [*self.provides.executables,
                                                                              *part.executables]}),
+                "toolchain": self.toolchain.model_copy(update={"killed": [*self.toolchain.killed, *part.killed]})
+                if self.toolchain is not None else None,
                 "sources": [*self.sources, *part.sources],
                 "builds": [*(b.model_copy(update={"options": {**b.options, **b.cuda_options}, "cuda_options": {}})
                              for b in self.builds), *part.builds],
@@ -921,7 +969,7 @@ ActivationLine = Annotated[list[str], AfterValidator(_activation_line),
 
 class Activation(Model):
     """The two ways a shell enters a prefix with this manager; this machine's activation.command
-    chooses one (config.md § 3.1; envs.md § 7.3)."""
+    chooses one (config.md § 3.1; envs.md § 5.4)."""
 
     hook: ManagerArgv = Field(description="the manager's command that prints its bash hook, which a fresh shell "
                                           "evaluates before `with_hook`")
@@ -944,6 +992,13 @@ class Activation(Model):
     hooks: RelativePath | None = Field(default=None, description="the folder in an environment whose scripts the "
                                                                  "manager runs on entering it; none if not measured", json_schema_extra={"doc": "envs.md § 3.8"})
 
+    @property
+    def forms(self) -> dict[str, str]:
+        """Each form, as an `activation.command` states it — its line's words less `{name}` — by
+        which it is: `script`, the activate script on PATH (`without_hook`); `hook`, the shell
+        function the manager's own hook defines (`with_hook`) (config.md § 3.1)."""
+        return {which: " ".join(word for word in line if word != "{name}")
+                for which, line in (("script", self.without_hook), ("hook", self.with_hook))}
 
 
 class ManagerKind(Model):
@@ -987,8 +1042,9 @@ class ManagerKind(Model):
     remove: NamedArgv = Field(description="removes the environment {name}", json_schema_extra=_line())
     channels_named: list[Literal["create_from_lock", "remove"]] = Field(
         default_factory=list,
-        description="the commands beside `create` that also name the channels: conda 26 and mamba 2.9.0 need it "
-                    "(measured)", json_schema_extra=_line())
+        description="the commands beside `create` that also name the declared channels", json_schema_extra=_line())
+    timeout: PositiveInt = Field(description="how long femkit waits for one of its queries to the manager — its "
+                                             "version, its information, its list of environments — in seconds")
     environment: str = matching(r"[A-Za-z0-9._-]+",
                                 description="the folder every environment this manager makes holds, by which a "
                                             "prefix it lists is known for a manager environment",
@@ -1066,7 +1122,7 @@ class ProcessStart(Model):
                           json_schema_extra={"placeholders": ["name"]})
     step_variables: PrefixValues = Field(
         default_factory=dict, description="folders inside the environment every install step uses, `{prefix}/…`: "
-                                          "its temporary folder and caches",
+                                          "its temporary folder",
         json_schema_extra={"doc": "envs.md § 5"})
 
     @model_validator(mode="after")

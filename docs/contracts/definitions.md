@@ -64,7 +64,9 @@ femkit/data/
 │                              (workflow.md § 2.1)
 ├── programs.toml              every femkit program run inside an environment: the one registry, in one shape. Its key
 │                              says what an entry is. A program an operation starts is keyed by a name and states a
-│                              `module` or a `command`, with its time limit, variables and environment. A file a
+│                              `module` or a `command`, with its time limit, variables and environment; neither where
+│                              only its time limit is declared here: an environment's own version command (`version`),
+│                              and a source's download, which runs no command (`fetch`). A file a
 │                              stage's job runs is keyed by its path from femkit/engines/, the monitor among them, and
 │                              states its `version`: serial, date and SHA-256. A program states its modules once, each
 │                              an entry of its own, and, for the person's Python, its time limit. Its environment is its

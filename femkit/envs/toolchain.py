@@ -62,8 +62,9 @@ def spec(env: EnvironmentDefinition) -> dict:
 
 
 def judge(report: dict, prefix: Path) -> Verdict:
-    """Every tool and compiler inside the prefix; every trivial program compiled, linked and run
-    on this machine — the machine the environment is built on and runs on."""
+    """Every tool and compiler inside the prefix — with an MPI, each wrapper and the launcher, the
+    launch line's first word, too; every trivial program compiled, linked and run on this machine —
+    the machine the environment is built on and runs on."""
     v = Verdict()
     outside = [f"{tool} ({where or 'not found'})" for tool, where in report["tools"].items()
                if not paths.inside(where, prefix)]
@@ -85,7 +86,9 @@ def judge(report: dict, prefix: Path) -> Verdict:
             version = e["version"].split()[-1] if e["version"] else "?"
             v.lines.append(f"{name:<8} {Path(e['command']).name} {version}: compiles, links and runs")
     if report["mpi"]:
-        bad = []
+        launcher = report["launcher"]       # where the launch line's first word resolved
+        bad = [] if paths.inside(launcher, prefix) else \
+            [f"the launcher is {launcher or 'not found'}, not inside the prefix"]
         for language, e in report["mpi"].items():
             if not paths.inside(e["command"], prefix):
                 bad.append(f"{e['wrapper']} is {e['command'] or 'not found'}, not inside the prefix")
@@ -96,5 +99,5 @@ def judge(report: dict, prefix: Path) -> Verdict:
         v.problems.extend(f"MPI: {b}" for b in bad)
         if not bad:
             v.lines.append(f"{'MPI':<8} {', '.join(e['wrapper'] for e in report['mpi'].values())}: "
-                           f"build programs that run on {RANKS} ranks with {Path(report['launcher']).name}")
+                           f"build programs that run on {RANKS} ranks with {Path(launcher).name}")
     return v

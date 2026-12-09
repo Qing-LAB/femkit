@@ -96,9 +96,9 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     project's package would make its stages anew — or any other environment's; or if `env install`
     of that environment does not deliver each package the projects list under its name that it
     lacks, once each, into its prefix as it stands — the manager's install from the declared
-    channels, the lock saved again, the manifest written with them, then the validate — or removes
-    or creates it to do so; or if a package listed for one environment reaches another (envs.md
-    §§ 6.1, 2.2, 4.1, 4.3; envs.md § 3.6: "delivered into the existing environment")."""
+    channels, the manifest written with them, then the validate, the saved lock left the create's —
+    or removes or creates it to do so; or if a package listed for one environment reaches another
+    (envs.md §§ 6.1, 2.2, 4.1, 4.2, 4.3; envs.md § 3.6: "delivered into the environment as it stands")."""
     registry.operations()
     alone = {name: facts(kit.ctx(), name).install_fingerprint for name in ("postprocess", "model_prep", "gmsh")}
     kit.installed("postprocess", outcomes=[])
@@ -113,7 +113,7 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     assert {name: observe(kit.ctx(), name)[1].value for name in states} == states == {
         "postprocess": "ready", "gmsh": "unchecked"}
     steps = _steps()
-    assert list(steps) == ["deliver", "lock", "manifest", "validate"]
+    assert list(steps) == ["deliver", "manifest", "validate"]
     deliver = steps["deliver"]
     assert deliver[1:2] == ("install",) and "--override-channels" in deliver
     assert "https://conda.anaconda.org/conda-forge" in deliver             # the declared channel, by its address
@@ -121,7 +121,7 @@ def test_a_package_a_project_adds_is_delivered_into_its_environment_as_it_stands
     assert [w for w in deliver if w in wanted] == ["pint", "scikit-image>=0.24"]
     assert install.target(kit.ctx(), "postprocess").projects == ["pint", "scikit-image>=0.24"]   # meshio: femkit's
     geometry = _steps("gmsh")
-    assert list(geometry) == ["deliver", "lock", "manifest", "validate"]
+    assert list(geometry) == ["deliver", "manifest", "validate"]
     assert [w for w in geometry["deliver"] if w in wanted] == ["shapely"]
     assert install.target(kit.ctx(), "gmsh").projects == ["shapely"]
 
@@ -159,8 +159,7 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
     declare(third, '\nnot_a_key_of_the_project_file = 1\n[postprocess]\npackages = ["pint"]\n')
     assert observe(kit.ctx(), "postprocess")[1].value == "ready"
     plan = kit.planned("env.install", names=["postprocess"])[1]
-    assert [s.id for s in plan.steps] == ["postprocess/deliver", "postprocess/lock", "postprocess/manifest",
-                                          "postprocess/validate"]
+    assert [s.id for s in plan.steps] == ["postprocess/deliver", "postprocess/manifest", "postprocess/validate"]
     assert [w for w in plan.steps[0].argv if w in ("pint", "mesh io")] == ["pint"]
     notes = {Path(i.file).parent.name for i in plan.issues if i.severity == "info" and i.file}
     assert notes == {laplace.name, "slab"}

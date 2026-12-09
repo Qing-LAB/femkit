@@ -351,7 +351,7 @@ def test_a_manager_named_without_a_path_is_found_on_path(manager, monkeypatch):
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", "conda")
     monkeypatch.setenv("PATH", f"{on_path}:/usr/bin:/bin")
     out = install_env("bootstrap", "--yes")
-    assert out.returncode == 0 and f"env manager: {on_path / 'conda'}   # found by FEMKIT_ENV_MANAGER" in out.stderr
+    assert out.returncode == 0 and f"package manager: {on_path / 'conda'}   # found by FEMKIT_ENV_MANAGER" in out.stderr
     assert calls(manager)[0] == declared("create")[0]
 
 
@@ -437,7 +437,7 @@ def test_the_scripts_manager_commands_start_clean_as_the_declared_start_and_the_
     are sees another active environment, outside Python, injected libraries or an outside toolchain,
     any `PATH` but the system's, or runs anywhere but as the person set the manager up — their home,
     their `.condarc`, their package cache, a proxy — reading the clean start otherwise than
-    process.toml declares it, as femkit does (envs.md §§ 5, 8.1)."""
+    process.toml declares it, as femkit does (envs.md §§ 5, 8)."""
     kit.polluted(monkeypatch)
     monkeypatch.setenv("PATH", f"/outside/env/bin:{manager.parent / 'stand-in'}:/usr/bin:/bin")
     assert install_env("bootstrap", "--yes").returncode == 0
@@ -554,7 +554,7 @@ def test_the_femkit_command_runs_femkit_from_its_checkout_in_the_folder_it_is_ty
     in — so a file of the person's named like a module femkit imports would be loaded in its place
     — other than in the folder it is typed in — `femkit project check` typed inside a project would
     not name that project — if it changes the environment a process femkit starts inherits — a run
-    would read femkit's checkout — or does not hand femkit its arguments as typed (envs.md § 8;
+    would read femkit's checkout — or does not hand femkit its arguments as typed (envs.md §§ 5.5, 8.3;
     projects.md § 1)."""
     assert install_env("bootstrap", "--yes").returncode == 0
     femkit, python = link(), control() / "bin" / "python"           # typed in a new shell: the link on its path
@@ -609,7 +609,7 @@ def test_femkit_started_by_its_command_keeps_the_shell_but_what_changes_its_own_
     """Fails if the `femkit` command starts femkit's own Python with an injected library, or if it
     takes from femkit the shell it was typed in — its `PATH`, the module system's `module` — so
     femkit could not see the machine it probes as the person does: a scheduler's commands, the GPUs'
-    tools, the loaded modules (envs.md § 8; process.toml's `femkit_sheds`). Every process femkit
+    tools, the loaded modules (envs.md § 5.5; process.toml's `femkit_sheds`). Every process femkit
     starts for an environment begins clean, which the one door's own tests hold."""
     assert install_env("bootstrap", "--yes").returncode == 0
     kit.polluted(monkeypatch)
@@ -623,9 +623,9 @@ def test_femkit_started_by_its_command_keeps_the_shell_but_what_changes_its_own_
 def test_the_scripts_clean_start_passes_what_a_job_of_each_scheduler_kind_sees(manager, monkeypatch):
     """Fails if the install script's own manager commands start from another clean start than
     femkit's — leaving out what a job of a scheduler kind sees, its job variables and the shell
-    functions it declares, or keeping one no kind declares (envs.md §§ 5, 8.1: "each from the same
-    clean start"; one reading of the same data). Its forward to femkit keeps the shell as the
-    `femkit` command does, which that command's own test holds."""
+    functions it declares, or keeping one no kind declares (envs.md §§ 5.1, 8: "The install script
+    writes the same lines from the same data"; one reading of the same data). Its forward to femkit
+    keeps the shell as the `femkit` command does, which that command's own test holds."""
     monkeypatch.setenv("SLURM_JOB_ID", "77")
     kit.polluted(monkeypatch)
     monkeypatch.setenv("PATH", f"{manager.parent / 'stand-in'}:/usr/bin:/bin")
@@ -674,7 +674,7 @@ def test_bootstrap_says_how_a_new_shell_finds_femkit_where_its_folder_is_not_on_
     that puts the folder there; or if the script writes an activation of its own beside it — the
     manager's shell function, whatever activation the person stated — rather than leaving the lines
     that enter the control environment to `env bootstrap`, which writes them by the one writer of an
-    environment's entry lines (envs.md § 8; framework.md § 5, `manager.entering`)."""
+    environment's entry lines (envs.md §§ 5.4, 8.3; framework.md § 5, `manager.entering`)."""
     monkeypatch.setenv("PATH", f"{manager.parent / 'stand-in'}:/usr/bin:/bin")
     ran = install_env("bootstrap", "--yes")
     assert ran.returncode == 0
@@ -716,7 +716,7 @@ def test_the_link_goes_where_bin_says_is_recorded_beside_the_command_and_moves_o
 def test_a_rebuilt_control_environment_is_linked_where_it_was(manager, tmp_path, monkeypatch):
     """Fails if a rebuild — which removes the control prefix, the record with it — links the new
     command in the default folder rather than where the record said before the removal (envs.md
-    § 8: "reading the old record before a rebuild removes the prefix")."""
+    § 8.3: "reads it before a rebuild removes the prefix")."""
     monkeypatch.setenv("HOME", str(tmp_path / "account"))     # a run without --bin: never the person's link
     at = tmp_path / "chosen"
     assert install_env("bootstrap", "--yes", at=at).returncode == 0

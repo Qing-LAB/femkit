@@ -71,7 +71,7 @@ def test_with_dev_tools_a_build_takes_the_tooling_after_its_audit_and_before_its
     """Fails if `env install web --with-dev-tools` on an environment not made yet leaves its test tooling
     out, takes it after the manifest — the commit point — or before the audit, installs a pip package by
     anything but the environment's own pip through the manager's `run`, or runs the browser's step by
-    other words than its definition's (envs.md § 4.1)."""
+    other words than its definition's (envs.md § 3.7)."""
     plan = planned("env.install", names=[WEB], with_dev_tools=True)[1]
     ids = [s.id.split("/", 1)[1] for s in plan.steps]
     assert ids.index("audit") < ids.index("dev-tools-pip") < ids.index("dev-tools-step:1") < ids.index("manifest")
@@ -86,8 +86,8 @@ def test_with_dev_tools_a_build_takes_the_tooling_after_its_audit_and_before_its
 def test_with_dev_tools_an_installed_environment_takes_only_what_it_lacks_as_it_stands(manager):
     """Fails if `--with-dev-tools` on a ready web environment removes, creates, validates or writes its
     manifest again, or installs a package its prefix already holds; or if, every opt-in package there,
-    it does anything at all (envs.md § 4.1: "a `ready` environment asked `install --with-dev-tools` does
-    the `dev-tools` task alone, as it stands"; "Nothing absent, the task does nothing")."""
+    it does anything at all (envs.md § 3.7: the `dev-tools` task "runs only where an opt-in item is
+    absent"; "on a `ready` environment, alone, as it stands")."""
     f = installed(WEB, outcomes=[])                                 # ready: it declares no check
     holding(f.prefix, "playwright")
     plan = planned("env.install", names=[WEB], with_dev_tools=True)[1]
@@ -119,7 +119,7 @@ def test_the_opt_in_pip_install_sets_the_persons_own_pip_settings_aside(manager)
 def test_with_dev_tools_an_environment_declaring_none_is_refused_and_all_takes_each_that_does(manager):
     """Fails if `--with-dev-tools` naming an environment that declares no opt-in record is not refused
     before anything runs, naming those that declare some; or if `--all --with-dev-tools` is refused, or
-    gives a default environment, which declares none, anything a plain install would not (envs.md § 4.1)."""
+    gives a default environment, which declares none, anything a plain install would not (envs.md § 3.7)."""
     with refused(UsageError, "no-opt-in", "gmsh") as caught:
         planned("env.install", names=["gmsh", WEB], with_dev_tools=True)
     assert [n.call.request for n in caught.value.next] == [{"names": [WEB], "with_dev_tools": True}]
@@ -129,7 +129,7 @@ def test_with_dev_tools_an_environment_declaring_none_is_refused_and_all_takes_e
 def test_all_with_dev_tools_says_which_environments_it_takes_none_for(manager):
     """Fails if `--all --with-dev-tools`, whose default environments declare no opt-in record, takes
     nothing and says nothing: its plan names those it takes none for, in the words the refusal of one
-    named uses, with the command that takes each environment's that declares some (envs.md § 4.1)."""
+    named uses, with the command that takes each environment's that declares some (envs.md § 3.7)."""
     (note,) = [i for i in planned("env.install", all=True, with_dev_tools=True)[1].issues if i.code == "no-opt-in"]
     defaults = sorted(n for n, e in catalogue.environments(ctx()).items() if e.default)
     assert note.severity == "info" and all(n in note.message for n in defaults)
@@ -188,8 +188,8 @@ def test_a_browser_step_that_never_finished_is_absent_and_the_flag_runs_it_again
 
 
 def test_the_tooling_is_installed_inside_the_prefix_its_step_run_with_its_hook_written_there(manager, tmp_path):
-    """Fails if the dev-tools task's pip install or step runs with a temporary folder or a cache outside
-    the prefix; if the step does not run with its hook's variable naming the prefix's own
+    """Fails if the dev-tools task's pip install or step runs with a temporary folder outside the
+    prefix; if the step does not run with its hook's variable naming the prefix's own
     `share/ms-playwright`, so the browser would land in the person's `~/.cache`; if its hook is not
     written where the manager runs hooks on entering the environment, naming the prefix by the variable
     the activation sets, so it holds whenever the environment is entered; or if the manifest is written
@@ -202,9 +202,7 @@ def test_the_tooling_is_installed_inside_the_prefix_its_step_run_with_its_hook_w
     (pip,) = [env for line, env in calls if " python -m pip install " in line and line.endswith(" playwright pytest-playwright")]
     (browser,) = [env for line, env in calls if line.endswith("python -m playwright install chromium")]
     for env in (pip, browser):
-        assert {k: env[k] for k in ("TMPDIR", "PIP_CACHE_DIR", "npm_config_cache")} == {
-            "TMPDIR": f"{f.prefix}/var/tmp", "PIP_CACHE_DIR": f"{f.prefix}/var/cache/pip",
-            "npm_config_cache": f"{f.prefix}/var/cache/npm"}
+        assert env["TMPDIR"] == f"{f.prefix}/var/tmp"
         assert (f.prefix / "var" / "tmp").is_dir()
     assert browser["PLAYWRIGHT_BROWSERS_PATH"] == f"{f.prefix}/share/ms-playwright"
     hook = f.prefix / "etc" / "conda" / "activate.d" / "femkit-step-1.sh"
@@ -217,8 +215,8 @@ def test_the_tooling_is_installed_inside_the_prefix_its_step_run_with_its_hook_w
 
 def test_every_install_step_inside_the_prefix_runs_with_its_folders_there(manager, tmp_path):
     """Fails if a step of an install run inside a prefix — the version command, here — runs with the
-    person's temporary folder or caches, not the prefix's own, declared once in process.toml for every
-    such step (envs.md § 5)."""
+    person's temporary folder, not the prefix's own, declared once in process.toml for every such step
+    (envs.md § 5)."""
     from femkit.envs import install
     f = installed(WEB)
     t = install.target(ctx(), WEB)
@@ -226,7 +224,7 @@ def test_every_install_step_inside_the_prefix_runs_with_its_folders_there(manage
     install.run_step(t, step, tmp_path / "logs")
     ran = [env for line, env in zip(manager.read_text().splitlines(), kit.calls_env(manager))
            if line.startswith("run ")]
-    assert ran and ran[0]["TMPDIR"] == f"{f.prefix}/var/tmp" and ran[0]["PIP_CACHE_DIR"] == f"{f.prefix}/var/cache/pip"
+    assert ran and ran[0]["TMPDIR"] == f"{f.prefix}/var/tmp"
 
 
 def test_an_opt_in_conda_package_is_delivered_by_the_managers_install_and_read_from_its_record(manager,

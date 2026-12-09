@@ -1,8 +1,10 @@
 """`femkit/data/programs.toml` (envs.md § 5; workflow.md § 2.1): every femkit program that runs
 inside an environment, declared once, in one shape. One an operation starts is keyed by its name
-and states its entry — femkit's own `module` or a tool's `command` — the environment it runs in, its
-time limit and the variables it is given beyond the clean start every command inside an
-environment begins from (`femkit/data/process.toml`, envs.md § 5). One a stage's job runs is keyed
+and states its entry — femkit's own `module` or a tool's `command`, or neither where its command is
+declared elsewhere (an environment's own version command) or it starts none (a source's download),
+its time limit alone declared — the environment it runs in, its time limit and the variables it
+is given beyond the clean start every command inside an environment begins from
+(`femkit/data/process.toml`, envs.md § 5). One a stage's job runs is keyed
 by its path from `femkit/engines/` alone — the key is its one name, and a key that is a path is the
 discriminator — and states the modules it runs with (`modules`), each by its path, and, for a
 runner of the person's Python, its time limit; it takes its environment from its stage. The
@@ -17,7 +19,7 @@ records the serial and date of each entry its folder runs beside what it is made
 a basic test holds each version to its file.
 
 Its entry is femkit's own Python program, a module of the checkout started the one way femkit
-starts its programs (`dirs.femkit_argv`, envs.md § 8), or a tool's command. Its variables are
+starts its programs (`dirs.femkit_argv`, envs.md § 5.5), or a tool's command. Its variables are
 those it is given set (`sets`), each value in the core's one grammar (core.md § 2.1), `{work}` the folder the operation that runs
 it works in; a file one of them names that the program reads is made empty where there is none
 (`files`), so it reads no file of the person's in its place. The checks are declared with their environment
@@ -79,7 +81,11 @@ class Program(Model):
     module: str | None = Field(default=None, description="the femkit module it runs, on the environment's "
                                                          "`python` with `-P` and the checkout alone on its path")
     command: list[str] | None = Field(default=None, min_length=1, description="a tool's command, its arguments "
-                                                                              "after it given where it runs")
+                                                                              "after it given where it runs; neither "
+                                                                              "this nor `module`: its command is "
+                                                                              "declared elsewhere, or it starts "
+                                                                              "none — only its time limit is "
+                                                                              "declared here")
     timeout: int | None = Field(default=None, gt=0, description="its time limit, in seconds; none: none — a build "
                                                                 "takes as long as the machine needs",
                                                                 json_schema_extra={"doc": "envs.md § 4.1"})
@@ -93,9 +99,9 @@ class Program(Model):
     @model_validator(mode="after")
     def _one_entry(self) -> "Program":
         problems: list[tuple[tuple, str]] = []
-        if (self.module is None) == (self.command is None) and not self.by_path():
-            problems.append(((), "a program an operation starts is femkit's own `module` or a tool's `command`: "
-                                 "one of the two"))
+        if self.module is not None and self.command is not None:
+            problems.append(((), "a program an operation starts is femkit's own `module` or a tool's `command`, "
+                                 "never both"))
         for name, value in self.sets.items():
             try:
                 check_placeholders(value, PLACES)

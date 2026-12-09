@@ -75,7 +75,7 @@ bash scripts/install-env.sh bootstrap
 
 - the shell lines a job runs before it can use the package manager
   (`activation.preamble`) — on a cluster, typically a `module load` line; on
-  a workstation, often none;
+  a workstation, often none: then type `none`;
 - how a shell enters an environment here (`activation.command`):
   `source activate`, `conda activate` or `mamba activate`;
 - your **projects root**: the one folder that holds all your projects and
@@ -184,8 +184,9 @@ or run the install script again and choose it.
 femkit doctor
 ```
 
-`conda activate femkit` enters femkit's own environment as you enter any of
-yours, and also puts `femkit` on your path.
+Your manager's activation enters femkit's own environment as it enters any
+of yours, by its name, `femkit` (with conda, `conda activate femkit`), and
+also puts `femkit` on your path.
 
 `femkit …` works in any folder. A command that works on one
 project takes the project you are in — your shell inside its folder — or
@@ -412,11 +413,9 @@ Options:
   --preamble PREAMBLE...          activation.preamble: the shell lines a job
                                   runs here first, if any, such as a `module
                                   load`
-  --activation 'source activate'|'conda activate'|'mamba activate'
-                                  activation.command: how a shell here enters
-                                  an environment, after the preamble's lines:
-                                  one of `source activate`, `conda activate`,
-                                  `mamba activate`
+  --activation COMMAND            activation.command: how a shell here enters
+                                  an environment, such as `conda activate` or
+                                  `source activate`
   --upload-max-mb UPLOAD_MAX_MB   web.upload_max_mb: the largest file, in MB,
                                   you may upload from the page
   --no-preamble                   activation.preamble = []: this machine needs

@@ -192,7 +192,7 @@ def declared(ctx: Context) -> env_state.Declared:
     do not load still declares its packages. None where no projects root is stated or made. A table
     that does not load adds nothing to its environment, and a project file that is no TOML adds
     nothing to any: a note at it says why, under each environment it adds nothing to (envs.md
-    § 2.1). Every environment with a table of its name is a key, whether any project lists a
+    § 3.6). Every environment with a table of its name is a key, whether any project lists a
     package or none: the tables say which environments take a project's packages (models.md § 2)."""
     taking = sorted(tables())
     packages: dict[str, list[str]] = {name: [] for name in taking}

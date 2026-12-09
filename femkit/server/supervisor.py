@@ -47,7 +47,7 @@ def argv(python: str, web_python: str, module: str, listen: Listen, fds: dict, h
 
 def child_env(start: Mapping[str, str]) -> dict[str, str]:
     """The child's environment: femkit's own program on the web environment's Python, from the clean
-    start ``start`` (envs.md §§ 5, 8)."""
+    start ``start`` (envs.md § 5.5)."""
     return dirs.femkit_env(start)
 
 

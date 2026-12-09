@@ -16,7 +16,7 @@ class Manifest(Model):
     lock_sha256: str = Field(description="SHA-256 of the exact package list it was created from")
     manager_kind: str = Field(description="the package manager that made it")
     manager_version: str = Field(description="that manager's version")
-    solver_version: str = Field(description="what the engine's version probe reported")
+    version: str = Field(description="what its version command stated")
     projects: list[str] = Field(default_factory=list, description="the packages your projects add that it was "
                                 "installed with", json_schema_extra={"doc": "envs.md § 4.3"})
     settings: dict[str, list[str]] | None = Field(default=None, description="your package manager settings it set "

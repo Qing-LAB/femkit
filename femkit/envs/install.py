@@ -9,6 +9,7 @@ framework options are femkit's own (envs.md § 3.4: not declarable).
 from __future__ import annotations
 
 import shlex
+import signal
 import tarfile
 import urllib.error
 import urllib.parse
@@ -17,7 +18,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 from datetime import datetime
-from typing import Callable, Mapping
+from typing import Callable, Mapping, Sequence
 
 from femkit.config import settings
 from femkit.core import clock, paths, persist, process, text
@@ -40,14 +41,14 @@ from femkit.envs.inside import Inside
 from femkit.envs.manager import Manager, resolve
 from femkit.envs.records import Manifest
 
-#: The time limit of an environment's version command, in seconds (envs.md § 4.1: a quick step): the
-#: limit femkit has kept for it, not measured.
-VERSION_TIMEOUT = 120
-
 Say = Callable[[str], None]  # hears what a step reports while it runs
 #: femkit's programs an install runs inside the prefix, by their names in programs.toml (envs.md § 5):
-#: the audit, the toolchain proof, and the environment's own pip, which installs its opt-in pip packages.
-AUDIT, TOOLCHAIN, PIP = "audit", "toolchain", "pip"
+#: the audit, the toolchain proof, the environment's own pip, which installs its opt-in pip packages,
+#: and its own version command, which the `manifest` step runs.
+AUDIT, TOOLCHAIN, PIP, VERSION = "audit", "toolchain", "pip", "version"
+#: The download of a source's archive, by its name in programs.toml: femkit's own, in no environment,
+#: declared there for its time limit alone (envs.md § 4.1).
+FETCH = "fetch"
 
 COMPILER_KEYS = ("CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER", "CMAKE_Fortran_COMPILER", "CMAKE_CUDA_COMPILER",
                  "CMAKE_CUDA_HOST_COMPILER")
@@ -67,7 +68,7 @@ class Target:
     cuda_architectures: list[str] | None
     jobs: int
     install_fingerprint: str
-    programs: Mapping[str, Program]           # femkit's programs an install runs inside the prefix (envs.md § 5)
+    programs: Mapping[str, Program]           # femkit's programs an install runs, as programs.toml has them (§ 5)
     now: Callable[[], datetime] = clock.now   # the invocation's clock (core.md § 6): what the manifest is stamped with
     projects: list[str] = field(default_factory=list)   # the packages the projects declare, beside its own (envs.md § 4.3)
     lacking: list[str] = field(default_factory=list)    # of them, those its manifest does not record (envs.md § 4.1)
@@ -91,7 +92,7 @@ class Target:
     def in_prefix(self) -> dict[str, str]:
         """What a step run inside the prefix is handed beyond the start (envs.md § 5): process.toml's
         step variables, each a folder inside the prefix the manager lists now, made where it is not
-        there — its temporary folder, pip's cache, npm's — so removing the environment removes them."""
+        there — its temporary folder — so removing the environment removes them."""
         out = {k: render(v, {"prefix": str(self.prefix)}) for k, v in self.step_variables.items()}
         for folder in out.values():
             persist.make_folder(Path(folder))
@@ -282,15 +283,18 @@ def _lock(t: Target) -> Step:
 
 def deliver_steps(t: Target) -> list[Step]:
     """What delivers into an installed environment, as it stands, the packages the projects declare
-    that its manifest does not record (envs.md §§ 2.2, 4.1): installed into its prefix, its lock
-    saved again, its manifest written again recording them — never a removal or a create."""
-    return [_deliver(t, t.lacking), _lock(t), _manifest()]
+    that its manifest does not record (envs.md §§ 2.2, 4.1): installed into its prefix, its manifest
+    written again recording them — never a removal or a create. Its saved lock stays its create's,
+    keyed by its install fingerprint: saved again, it would also hold any opt-in package
+    `--with-dev-tools` put into the prefix; a later create from it delivers the projects' packages
+    again (`plan_steps`)."""
+    return [_deliver(t, t.lacking), _manifest()]
 
 
 # ------------------------------------------------------------------ the opt-in test tooling
 
 #: The dev-tools task's steps, each by its kind — what it is for, which `STEP_KINDS` runs it by
-#: (envs.md § 4.1): the opt-in conda packages by the manager's own `install`; the opt-in pip packages by
+#: (envs.md § 3.7): the opt-in conda packages by the manager's own `install`; the opt-in pip packages by
 #: the environment's own pip; and each opt-in step, `dev-tools-step:<n>`, by its place in the definition.
 DEV_TOOLS_CONDA, DEV_TOOLS_PIP, DEV_TOOLS_STEP = "dev-tools-conda", "dev-tools-pip", "dev-tools-step"
 #: The shell an opt-in step's hook is written in: the manager kind's hook folder holds a script of each
@@ -299,7 +303,7 @@ HOOK_SUFFIX = ".sh"
 
 
 def dev_tools_steps(t: Target, conda: list[str], pip: list[str]) -> list[Step]:
-    """The dev-tools task's steps (envs.md § 4.1): ``conda``, the opt-in conda packages to put into the
+    """The dev-tools task's steps (envs.md § 3.7): ``conda``, the opt-in conda packages to put into the
     prefix as it stands, by the manager's own `install` from the declared channels — after the create,
     never in its solve, the saved lock left the plain install's; ``pip``, the opt-in pip packages, by
     the environment's own pip; then each opt-in step, through the manager's own `run`, with its hook's
@@ -344,7 +348,7 @@ def hook_text(step: OptInStep, active: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-# ------------------------------------------------------------------ each task's steps (envs.md § 4.1)
+# ------------------------------------------------------------------ each task's steps (envs.md § 4.2)
 
 #: The steps a task is made of that other code reads by their ids: the removal, the manifest — the
 #: commit point — and the validate, which runs as its own operation (envs.md § 4.1).
@@ -352,7 +356,7 @@ REMOVE, MANIFEST, VALIDATE = "remove", "manifest", "validate"
 
 
 class Planning:
-    """What each task's step builder is handed (envs.md § 4.1): the environment ``name`` as `env
+    """What each task's step builder is handed (envs.md § 4.2): the environment ``name`` as `env
     install` observes it — its facts ``f``, the tasks its state does there, ``does``, each where its
     guard holds — and the steps its last attempt finished for the current fingerprint, ``finished``;
     its install's target asked only where a builder needs it, since asking reads the manager's
@@ -408,7 +412,7 @@ def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
 
 def _delivered(p: Planning) -> list[Step]:
     """`deliver`: the packages the projects declare that it lacks, into the prefix as it stands, its
-    lock and manifest written again, then validated — never a removal or a create (§ 4.2)."""
+    manifest written again, then validated — never a removal or a create (§ 4.2)."""
     p.creates()
     return [*deliver_steps(p.target), p.validate()]
 
@@ -432,7 +436,7 @@ def _tooled(p: Planning) -> list[Step]:
 
 
 #: Each task `env install` does, by its name in the environment's table, with the one function that
-#: builds its steps (envs.md §§ 2.2, 4.1): which task is done in a state, and which keeps out which,
+#: builds its steps (envs.md §§ 2.2, 4.2): which task is done in a state, and which keeps out which,
 #: is the table's `[does]` and its guards, never code. `remove` is `env clean`'s (`remove_step`), and
 #: `use` a program's: neither is an install's.
 TASKS: dict[str, Callable[[Planning], list[Step]]] = {
@@ -448,7 +452,7 @@ TASKS: dict[str, Callable[[Planning], list[Step]]] = {
 def planned(p: Planning) -> list[Step]:
     """The steps of every task of ``p`` an install does (`TASKS`), in the order its table's `[does]`
     lists them — the `dev-tools` task's placed before the manifest where another writes one, so the
-    manifest stays the commit point (envs.md § 4.1)."""
+    manifest stays the commit point (envs.md § 4.2)."""
     built = [(task, TASKS[task](p)) for task in p.does if task in TASKS]
     tools = [s for task, steps in built if task == states_of.DEV_TOOLS for s in steps]
     rest = [s for task, steps in built if task != states_of.DEV_TOOLS for s in steps]
@@ -459,31 +463,29 @@ def planned(p: Planning) -> list[Step]:
 # ------------------------------------------------------------------ the steps
 
 KILLED: StepOutcome = "killed"
-SIGKILL_CODES = (-9, 137)  # killed by SIGKILL: directly, or as a shell reports it
+#: A command ended by SIGKILL, as its exit reads (envs.md § 2.3): Python's return code for a child a
+#: signal ended is the signal's number negated, and a shell reports it as 128 plus that number.
+SIGKILL_CODES = (-signal.SIGKILL, 128 + signal.SIGKILL)
 
 
-#: What a compiler driver prints when a compiler it started is ended by SIGKILL, each as measured on
-#: a cluster (envs.md § 7.3): GCC's — `x86_64-conda-linux-gnu-gfortran: fatal error: Killed signal
-#: terminated program f951` — and NVCC's — `nvcc error   : 'cudafe++' died due to signal 9 (Kill
-#: signal)`. The build tool then exits with its own code; only the log tells.
-COMPILER_KILLED = ("Killed signal terminated program", "died due to signal 9 (Kill signal)")
-
-
-def _compiler_killed(log: Path) -> str | None:
-    """The line of ``log`` that says a compiler was ended by SIGKILL, if one does."""
+def _compiler_killed(log: Path, said: Sequence[str]) -> str | None:
+    """The line of ``log`` that says a compiler was ended by SIGKILL, if one does: one holding what
+    a compiler driver of the environment prints then, ``said`` — its own, declared where its
+    compiler is (`EnvironmentDefinition.killed`). The build tool then exits with its own code; only
+    the log tells."""
     lines = (_text(log) or "").splitlines()   # no log: no line says so
-    return next((line.strip() for line in lines if any(k in line for k in COMPILER_KILLED)), None)
+    return next((line.strip() for line in lines if any(k in line for k in said)), None)
 
 
-def _ended(result: process.ProcessResult, log: Path) -> str:
-    """What a step's command ending means: done, failed, or `killed` — it, or a compiler under
-    it, ended by SIGKILL, on a cluster most often a login node's limits (envs.md § 7.3)."""
+def _ended(t: Target, result: process.ProcessResult, log: Path) -> str:
+    """What a step's command ending means: done, failed, or `killed` — it, or a compiler of ``t``'s
+    under it, ended by SIGKILL, on a cluster most often a login node's limits (envs.md §§ 2.3, 7.3)."""
     if result.ok:
         return "done"
     if result.returncode in SIGKILL_CODES:
         _note(log, f"killed (exit {result.returncode}): SIGKILL, most often a memory limit")
         return KILLED
-    if line := _compiler_killed(log):
+    if line := _compiler_killed(log, t.env.killed):
         _note(log, f"killed: a compiler under the build tool was ended by SIGKILL, most often a memory limit: {line}")
         return KILLED
     return "failed"
@@ -495,7 +497,7 @@ def _run(t: Target, step: Step, log: Path, *, inside: bool = False) -> str:
     clean start."""
     ran = t.inside.run(step.argv, log=log, more=t.in_prefix()) if inside else \
         process.run(step.argv, log=log, env=t.manager.environment)
-    return _ended(ran, log)
+    return _ended(t, ran, log)
 
 
 def _note(log: Path, text: str) -> None:
@@ -529,7 +531,7 @@ def step_lock(t: Target, step: Step, log: Path, say: Say) -> str:
     result = process.run(step.argv, env=t.manager.environment)
     _note(log, result.stdout + result.stderr)
     if not result.ok:
-        return _ended(result, log)
+        return _ended(t, result, log)
     lock = explicit(result.stdout)
     if lock == EXPLICIT:
         _note(log, "the package list holds no package URL")
@@ -581,7 +583,7 @@ def step_toolchain(t: Target, step: Step, log: Path, say: Say) -> str:
     report, result = toolchain.run(t.inside, t.programs[TOOLCHAIN], "check", str(spec), str(work), more=t.in_prefix())
     _note(log, result.stdout + result.stderr)
     if report is None:
-        if _ended(result, log) == KILLED:
+        if _ended(t, result, log) == KILLED:
             return KILLED
         _note(log, "the toolchain program gave no report")
         say("the toolchain program gave no report; see the log")
@@ -605,7 +607,7 @@ def step_fetch(t: Target, step: Step, log: Path, say: Say) -> str:
         got["sha256"] = persist.sha256(written)
         return got["sha256"] == source.sha256
 
-    with urllib.request.urlopen(source.archive, timeout=120) as response:
+    with urllib.request.urlopen(source.archive, timeout=t.programs[FETCH].timeout) as response:
         if not persist.write_stream(target_file, response, accept=matches):
             _note(log, f"{source.archive}: SHA-256 {got['sha256']}, expected {source.sha256}")
             return "failed"
@@ -691,7 +693,7 @@ def step_audit(t: Target, step: Step, log: Path, say: Say) -> str:
     result = t.inside.run(step.argv, declared=t.programs[AUDIT], more=t.in_prefix())   # as its program is declared
     _note(log, result.stdout + result.stderr)
     if not result.ok:
-        return _ended(result, log)
+        return _ended(t, result, log)
     found = audit.read(result.stdout)
     if found is None:
         _note(log, "the audit program gave no report")
@@ -709,9 +711,9 @@ def step_audit(t: Target, step: Step, log: Path, say: Say) -> str:
 def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
     """The version its declared command states — read by its last line, or by its engine's reader
     where that output is irregular (envs.md § 3.2) — the pinned one; then the manifest."""
-    result = t.inside.run(t.inside.argv(t.env.version_command), timeout=VERSION_TIMEOUT, more=t.in_prefix())
+    result = t.inside.run(t.inside.argv(t.env.version_command), declared=t.programs[VERSION], more=t.in_prefix())
     _note(log, result.stdout + result.stderr)
-    if _ended(result, log) == KILLED:
+    if _ended(t, result, log) == KILLED:
         return KILLED
     version = engines.version_reader(t.env.engine)(result.stdout, result.stderr)
     if version != t.env.version:
@@ -727,7 +729,7 @@ def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
         return "failed"
     write_json(layout.manifest_file(t.prefix), Manifest(
         install_fingerprint=t.install_fingerprint, lock_sha256=lock_sha256, manager_kind=t.manager.kind_name,
-        manager_version=manager_version, solver_version=version, projects=t.projects, settings=t.settings,
+        manager_version=manager_version, version=version, projects=t.projects, settings=t.settings,
         time=clock.stamp(t.now()),
     ).model_dump())
     return "done"
@@ -735,20 +737,20 @@ def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
 
 def step_dev_tools_conda(t: Target, step: Step, log: Path, say: Say) -> str:
     """The opt-in conda packages, by the manager's own `install` into the prefix as it stands, the lock
-    not saved again (envs.md § 4.1)."""
+    not saved again (envs.md § 3.7)."""
     return _run(t, step, log)
 
 
 def step_dev_tools_pip(t: Target, step: Step, log: Path, say: Say) -> str:
     """The opt-in pip packages, by the environment's own pip inside the prefix, with what every step
-    there runs with (envs.md § 4.1)."""
-    return _ended(t.inside.run(step.argv, declared=t.programs[PIP], more=t.in_prefix(), log=log), log)
+    there runs with (envs.md § 3.7)."""
+    return _ended(t, t.inside.run(step.argv, declared=t.programs[PIP], more=t.in_prefix(), log=log), log)
 
 
 def step_dev_tools_step(t: Target, step: Step, log: Path, say: Say) -> str:
     """The opt-in step at the place in the definition its id names, its hook written first where the
     manager kind says, run with its hook's variables inside the prefix with what every step there runs
-    with (envs.md § 4.1)."""
+    with (envs.md § 3.7)."""
     n = int(step.id.split(":", 1)[1])
     declared = t.env.steps[n - 1]
     hooks, active = t.manager.kind.activate.hooks, t.manager.kind.activate.active
@@ -756,7 +758,7 @@ def step_dev_tools_step(t: Target, step: Step, log: Path, say: Say) -> str:
         written = atomic_write_text(layout.hook_file(t.prefix, hooks, n), hook_text(declared, active))
         _note(log, f"hook written: {written}")
     sets = {k: render(v, {"prefix": str(t.prefix)}) for k, v in declared.hook.items()}
-    return _ended(t.inside.run(step.argv, more={**t.in_prefix(), **sets}, log=log), log)
+    return _ended(t, t.inside.run(step.argv, more={**t.in_prefix(), **sets}, log=log), log)
 
 
 STEP_KINDS: dict[str, Callable[[Target, Step, Path, Say], str]] = {

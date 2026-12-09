@@ -73,7 +73,7 @@ def env_list(req: ListRequest, ctx: Context) -> ListResult:
 
 
 def with_dev_tools(name: str) -> view.Action:
-    """The command that adds the environment ``name``'s opt-in test tooling (envs.md § 4.1)."""
+    """The command that adds the environment ``name``'s opt-in test tooling (envs.md § 3.7)."""
     return view.command(ENV_INSTALL, names=[name], with_dev_tools=True)
 
 
@@ -285,7 +285,7 @@ def _install_basis(ctx: Context, name: str) -> dict:
 
 @dataclass(frozen=True)
 class Planned:
-    """What `install` does to one environment (envs.md §§ 2.2, 4.1): its tasks, by their names in its
+    """What `install` does to one environment (envs.md §§ 2.2, 4.2): its tasks, by their names in its
     table, each where its guard holds — the head of its part of the plan — their steps, and the
     findings its plan carries."""
 
@@ -322,7 +322,7 @@ def _env_steps(ctx: Context, name: str, clean: bool, dev_tools: bool = False) ->
 
 def left_out_of(ctx: Context, name: str) -> Issue:
     """That a build of ``name`` without `--with-dev-tools` leaves out its opt-in test tooling, each item
-    named with its reason, and the flag that puts it back (envs.md § 4.1)."""
+    named with its reason, and the flag that puts it back (envs.md § 3.7)."""
     env = definition(ctx, name)
     items = [f"{r.name} ({r.opt_in})" for _, r in env.packages.opted] + \
         [f"{quoted(' '.join(s.argv))} ({s.opt_in})" for s in env.steps]
@@ -333,7 +333,7 @@ def left_out_of(ctx: Context, name: str) -> Issue:
 
 def no_opt_in(ctx: Context, names: list[str]) -> UsageError | None:
     """What `--with-dev-tools` says of the environments ``names`` whose definitions declare no opt-in
-    record, naming those that declare some, each with the command that takes them (envs.md § 4.1): a
+    record, naming those that declare some, each with the command that takes them (envs.md § 3.7): a
     refusal for one named, a note of `--all`'s plan; none where each declares some."""
     envs = catalogue.environments(ctx)
     plain = [n for n in names if n in envs and not envs[n].opted_in]

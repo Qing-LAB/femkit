@@ -39,7 +39,7 @@ def launcher_text(ctx: Context, checkout: Path, python: Path, manager: str) -> s
     ``manager``, the package manager the install script found (envs.md §§ 8, 8.1):
     femkit/data/launcher.sh with `{checkout}`, `{python}` and `{manager}` each replaced by a shell
     word, and `{sheds}` by what femkit's own process sheds of the shell, from process.toml's
-    `femkit_sheds` (envs.md § 8) — as the install script fills it."""
+    `femkit_sheds` (envs.md § 5.5) — as the install script fills it."""
     source = catalogue.shipped(ctx.definitions / LAUNCHER_SOURCE)
     own = "\n".join(start.own_lines(catalogue.process(ctx)))
     return render(source, {"checkout": shell_word(str(checkout)), "python": shell_word(str(python)),

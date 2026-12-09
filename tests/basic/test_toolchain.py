@@ -42,15 +42,17 @@ def test_each_environment_on_mpi_solves_its_own_mpi_and_takes_its_libraries_as_t
                 [f"{library}=*={mpi.build}"], (name, library)
 
 
-def test_every_fortran_toolchain_holds_its_libraries_to_what_its_gfortran_reads():
-    """Fails if an environment with a Fortran compiler solves without `libgfortran5` held below
-    the next major of its pinned gfortran: a library built by a newer gfortran ships module files
-    this compiler refuses, and the build dies at its `use` line (envs.md § 3.3)."""
+def test_every_fortran_toolchain_holds_its_libraries_to_what_its_compiler_reads():
+    """Fails if an environment with a Fortran compiler solves without the runtime its recipe names
+    held below the next major of the compiler package its recipe pins — `libgfortran5<15` for
+    `gfortran_linux-64=14.4`: a library built by a newer compiler ships module files this one
+    refuses, and the build dies at its `use` line (envs.md § 3.3)."""
     for name, env in load_environments(ctx().definitions).items():
         if env.toolchain and "fortran" in env.toolchain.compilers:
-            pin = next(s for s in env.toolchain.packages if s.startswith("gfortran_linux-64="))
+            fortran = env.toolchain.fortran
+            pin = next(s for s in env.toolchain.packages if s.startswith(f"{fortran.compiler}="))
             major = int(pin.split("=")[1].split(".")[0])
-            assert f"libgfortran5<{major + 1}" in env.packages.conda, name
+            assert f"{fortran.runtime}<{major + 1}" in env.packages.conda, name
 
 
 def test_the_toolchain_is_proven_before_any_source_is_fetched(manager):
@@ -141,14 +143,16 @@ BROKEN = {  # what the toolchain check exists to catch
     "the host's MPI wrapper": lambda r: r["mpi"]["c"].update(command="/usr/bin/mpicc"),
     "an MPI program that does not run on two ranks": lambda r: r["mpi"]["c"].update(
         ran=False, error="orted: not found"),
+    "the host's launcher": lambda r: r.update(launcher="/usr/bin/mpirun"),
+    "a launcher that is not found": lambda r: r.update(launcher=None),
 }
 
 
 @pytest.mark.parametrize("broken", BROKEN.values(), ids=BROKEN.keys())
 def test_the_toolchain_is_not_proven_by_anything_outside_the_prefix_or_a_program_that_does_not_run(tmp_path,
                                                                                                     broken):
-    """Fails if a build tool, compiler or MPI wrapper outside the prefix, or a trivial program
-    that does not build or run, passes the toolchain check (envs.md § 4.1)."""
+    """Fails if a build tool, compiler, MPI wrapper or launcher outside the prefix, or a trivial
+    program that does not build or run, passes the toolchain check (envs.md § 3.3)."""
     report = _report(tmp_path)
     assert not toolchain.judge(report, tmp_path).problems
     broken(report)

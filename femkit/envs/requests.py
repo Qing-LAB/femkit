@@ -47,7 +47,7 @@ class InstallRequest(Model):
                         json_schema_extra={"manual": ENVIRONMENTS_SECTION})
     with_dev_tools: bool = Field(default=False, description="also install its developer tools, which a plain install "
                                  "leaves out",
-                                 json_schema_extra={"doc": "envs.md § 4.1", "manual": DEV_TOOLS_SECTION})
+                                 json_schema_extra={"doc": "envs.md § 3.7", "manual": DEV_TOOLS_SECTION})
 
 
 class ValidateRequest(Model):

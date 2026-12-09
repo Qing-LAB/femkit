@@ -119,6 +119,28 @@ class Sign:
         return WriteOutcome(plan=plan, status="done")
 
 
+class InviteRequest(Model):
+    """Invite the guests."""
+
+    guests: list[str] | None = Field(default=None, description="who comes; asked on a terminal when not given")
+    nobody: bool = Field(default=False, description="nobody comes: the list of guests empty")
+
+
+@operation(view.Verb("toy.invite", InviteRequest, **CHANGES), result=WriteOutcome, subject=lambda r: ["toy"])
+class Invite:
+    """Invite the guests, asking who comes: a list a flag states empty."""
+
+    def plan(self, req: InviteRequest, ctx: Context) -> Plan:
+        asks = (Ask(key="guests", question="Who comes?", empty={"field": "nobody", "says": "nobody comes"}),) \
+            if req.guests is None and not req.nobody else ()
+        return Plan(operation="toy.invite", request=req.model_dump(), steps=(Step(id="i", describe="invite"),),
+                    asks=asks)
+
+    def apply(self, plan: Plan, ctx: Context, observer) -> WriteOutcome:
+        WRITTEN.append("nobody" if plan.request["nobody"] else plan.request["guests"])
+        return WriteOutcome(plan=plan, status="done")
+
+
 SHELF: dict = {}
 
 
@@ -222,7 +244,7 @@ class QuietRequest(Model):
     quiet: bool = Field(description="whisper")
 
 
-TOYS = {"toy.echo": echo, "toy.write": Write, "toy.sign": Sign}
+TOYS = {"toy.echo": echo, "toy.write": Write, "toy.sign": Sign, "toy.invite": Invite}
 
 
 @pytest.fixture(autouse=True)
@@ -565,6 +587,17 @@ def test_a_plans_question_is_asked_on_a_terminal_and_never_under_yes():
     (api.md § 3.1)."""
     assert on_a_terminal("toy", "sign", typed="Ada\ny\n")[:2] == (0, ["Ada"])
     assert on_a_terminal("toy", "sign", "--yes", typed="Ada\n")[:2] == (0, [None])
+
+
+def test_none_at_the_question_of_a_list_a_flag_states_empty_gives_that_flag():
+    """Fails if, at a plan's question for a list a flag states empty, typing `none` does not give that
+    flag — so a person whose machine needs no line could say so only by an option of the command —
+    if the question does not say so in plain words, or if an empty answer, which is no answer, gives
+    the flag or the list (api.md § 3.1; config.md § 3.2)."""
+    code, written, said = on_a_terminal("toy", "invite", typed="none\n\ny\n")
+    assert (code, written) == (0, ["nobody"]) and "type none if nobody comes" in said
+    assert on_a_terminal("toy", "invite", typed="\ny\n")[:2] == (0, [None])
+    assert on_a_terminal("toy", "invite", typed="Ada\n\ny\n")[:2] == (0, [["Ada"]])
 
 
 @pytest.mark.parametrize("first, shown", [("\x1b[A", "`\\x1b[A`"), ("ada", "`ada`")],
@@ -1270,8 +1303,12 @@ def test_an_options_value_is_written_as_the_shell_takes_it_and_a_repeated_one_wi
     """Fails if an option's help or refusal writes a choice holding a space unquoted — `--activation
     source activate|…`, which typed so passes two words — or an option given once for each value
     without its `...` — `--preamble PREAMBLE` — so the person cannot tell it repeats (api.md § 4.1)."""
+    from typing import Literal
+    from pydantic.fields import FieldInfo
+    from femkit.core import commandline
+    spaced = FieldInfo.from_annotation(Literal["source activate", "conda activate"])
+    assert commandline.metavar("activation", spaced) == "'source activate'|'conda activate'"
     shown = " ".join(CliRunner().invoke(build(), ["config", "init", "--help"]).output.split())
-    assert "--activation 'source activate'|'conda activate'|'mamba activate'" in shown
     assert "--cuda-architectures CUDA_ARCHITECTURES..." in shown and "--preamble PREAMBLE..." in shown
     out = CliRunner().invoke(build(), ["config", "init", "--jobs", "0", "--json"])
     assert json.loads(out.stdout)["message"].startswith("--jobs JOBS is `0`")

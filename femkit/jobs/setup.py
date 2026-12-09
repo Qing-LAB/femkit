@@ -23,7 +23,7 @@ from femkit.core import dirs, persist, text, view
 from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.schema import DefinitionError, Model, closed, render
+from femkit.core.schema import DefinitionError, Model, render
 from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.envs import control
@@ -245,7 +245,7 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
     m = resolve(ctx)
     if command is None or form(m.kind, command) is not None:
         return
-    forms = [f for f in closed(settings.key(settings.COMMAND).annotation) if form(m.kind, f) is not None]
+    forms = list(m.kind.activate.forms.values())
     given = req.model_dump(exclude_defaults=True)
     instead = ([view.command(ENV_BOOTSTRAP, **{**given, "command": f}) for f in forms] if "command" in given else
                list(settings.setting_to(settings.COMMAND, forms)))

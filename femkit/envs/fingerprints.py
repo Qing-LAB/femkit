@@ -29,11 +29,14 @@ def install(env: EnvironmentDefinition, control: ControlDefinition, cuda_archite
 
 def check(env: EnvironmentDefinition, code: dict[str, str]) -> str:
     """The checks and agreements, the thread and fixed variables, and ``code``: each file of what
-    runs the checks, what they run and what reads them, by its path, with its SHA-256."""
+    runs the checks, what they run and what reads them, by its path, with its SHA-256; and, for an
+    environment on MPI, its MPI's launch line, which starts each `command` check on several ranks
+    (envs.md § 3.3), so an environment on no MPI is fingerprinted as before it could name one."""
     return persist.canonical_sha256({
         "checks": [c.model_dump(mode="json") for c in env.checks],
         "agreements": {k: v.model_dump(mode="json") for k, v in env.agreements.items()},
         "thread_variables": env.thread_variables,
         "fixed_variables": env.fixed_variables,
         "code": code,
+        **({"launch": env.toolchain.mpi.launch} if env.on_mpi else {}),
     })

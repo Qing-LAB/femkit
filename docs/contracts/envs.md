@@ -13,7 +13,7 @@ run script's among them, enters an environment
 
 | rule | § |
 |---|---|
-| **Three state machines, each declared as data.** An environment's state is observed from its lock, the manager and its records, by ten ordered rules. Each step of an install ends `done`, `failed` or `killed`. The control environment's state is observed by the install script before Python runs, and by `doctor` | 2 |
+| **Two state machines, declared as data, and each step's outcome.** An environment's state is observed from its lock, the manager and its records, by ten ordered rules. The control environment's state is observed by the install script before Python runs, and by `doctor`. Each step of an operation ends `done`, `failed` or `killed`, as its event log records it | 2 |
 | **Each state allows a fixed set of actions.** Anything else is refused before it starts, naming the allowed commands | 2.2 |
 | **A failed or interrupted install resumes** from its last finished step, while the install fingerprint is the same | 2.3 |
 | **The definition file is the only place that says what an environment is.** It is shipped data under a schema. How to drive a package manager is a kind file | 3 |
@@ -21,15 +21,15 @@ run script's among them, enters an environment
 | **Everything comes from conda-forge in one solve**, unless femkit builds it from a pinned source. Nothing comes from the host | 3.2 |
 | **Each environment declares its own toolchain**, `[toolchain]`: the compilers, the build tools and, if it runs on one, the MPI. It is proven inside the prefix before any source is fetched. Every start on several ranks uses its MPI's launch line | 3.3 |
 | **A CUDA build is a second environment**, `<name>-cuda`, installed only on request | 3.5 |
-| **Test tooling is an `opt_in` field on its own record**, never a second list. It is taken only with `--with-dev-tools` | 3.7 |
+| **The development tools are opt-in**: an `opt_in` field on each of their records, never a second list, taken only with `--with-dev-tools`. The basic tier's runner, in the control environment, is the one plain exception | 3.7 |
 | **An install is one fixed sequence of steps**, logged as events. The manifest is written last: until it exists, the environment is not installed | 4 |
 | **Every process femkit starts for an environment starts clean**, from `process.toml`. It enters only by the manager's own `run` or activation, by the environment's name | 5 |
 | **Conda manages, the recipe decides.** Where an environment lies is the manager's. What goes into it is femkit's recipe alone | 5.3 |
-| **A run script enters by the person's activation**, `activation.command`, after their preamble | 5.4 |
+| **A run script enters by the person's activation**, `activation.command`, after their preamble and the manager's own shell hook | 5.4 |
 | **Two fingerprints**: one of what was built, and one of what was checked. A changed check re-validates and never rebuilds | 6.1 |
 | **Each engine ships its own checks**: bounded calculations with known answers. CPU checks decide whether an environment is usable. GPU checks, run only when asked for, decide whether its GPU path is qualified | 6 |
 | `doctor` says whether this machine is ready. `env bootstrap` sets it up, in one plan with one consent | 7 |
-| **`scripts/install-env.sh` is the one shell program.** It finds the manager, keeps the control environment current, links the `femkit` command, and forwards every verb to Python | 8 |
+| **`scripts/install-env.sh` is the one shell program.** It finds the manager, keeps the control environment current, links the `femkit` command, and forwards every verb to Python. Its cut to what must run before Python exists is decided, not built yet | 8 |
 
 ### The picture
 
@@ -66,12 +66,14 @@ Not here, each with its owner:
 
 **What femkit adds to the earlier tool.** The earlier tool's design is the
 base: one registry, one door for every step, presence states observed from
-disk, optionality as a field on each record. femkit adds these rules:
+disk, optionality as a field on each record. femkit adds or changes these
+rules:
 
 | rule | § |
 |---|---|
 | Ten observed states. Beyond the earlier tool's presence states (`orphan`, `ghost`, `broken`), femkit observes `busy`, `incomplete`, `outdated`, `unchecked` and `failing` | 2.1 |
 | An install resumes from its last finished step | 2.3 |
+| A step ends `done`, `failed` or `killed`. The earlier tool's `recovered`, `degraded` and `skipped` come from a step's fallback commands, its `optional` records and a step left out on purpose. femkit has none of these: a step has one command, every plain record is installed or the install fails, and a step not run is not planned | 2.3 |
 | A changed recipe rebuilds the environment. It never installs only what is absent | 2.1 |
 | Each install saves its exact package list. A later create is made from it | 4.1, 4.3 |
 | Two fingerprints, of what was built and of what was checked | 6.1 |
@@ -202,7 +204,9 @@ that validate did not run, or did not finish.
 **A task is what is done to one environment.** The table's `[tasks]` names
 them, each with its sentence and its guard. Its `[does]` lists, for each
 state, the tasks in the order their steps run. No code decides which task
-wins.
+wins. Which command does a task is fixed by the one function that builds its
+steps: `env install`'s tasks are `envs/install.py`'s `TASKS` (§ 4.2),
+`remove` is `env clean`'s, and `use` is the one check `envs.state.usable`.
 
 | task | does | when |
 |---|---|---|
@@ -227,14 +231,17 @@ never name the environment again.
 ### 2.3 A step's outcome, and resume
 
 Each step goes `pending → running → done`, or `→ failed`, or `→ killed`. The
-operation log records each transition, with the step's inputs. An install
+three outcomes are the event log's, the same for every operation
+([`core.md`](core.md) § 6), so this machine is not a table of its own. The
+operation's log records each transition, with the step's inputs. An install
 stops at its first failed step. A validate runs every check.
 
-A step is `killed` when its command ends by `SIGKILL`: exit `-9`, or `137` as
-a shell reports it. A compiler killed under the build tool makes the build
-tool exit with its own code. That step is `killed` too when its log holds the
-line its compiler driver prints for it. Each line was measured where it is
-named:
+A step is `killed` when its command ends by `SIGKILL`: Python's `-9`, or
+`137`, 128 and the signal's number, as a shell reports it. A compiler killed
+under the build tool makes the build tool exit with its own code. That step
+is `killed` too when its log holds the line the compiler driver prints for
+it. Each toolchain declares that line, `[toolchain] killed` (§ 3.3), and a
+CUDA part NVCC's, `[cuda] killed` (§ 3.5). Each line was measured where it is named:
 
 - GCC's `… fatal error: Killed signal terminated program f951`, on a
   cluster's login node;
@@ -282,9 +289,11 @@ allocation's node. So it runs again on every resume.
 
 The machine is data, `femkit/data/states/control.toml`. `doctor` observes it
 from the facts `envs/control.py` gathers. The install script runs before
-femkit can, so it holds the same rules in bash (`control_state`). A basic
-test sets up the control prefix in every way its facts can combine, and
+femkit can, so today it holds the same rules in bash (`control_state`). A
+basic test sets up the control prefix in every way its facts can combine, and
 holds the script's state and the next step its refusal names to the table's.
+That bash copy, and the test holding it equal, go once the script is cut to
+what must run before Python exists: decided, not built yet (§ 8).
 
 | # | when | state |
 |---|---|---|
@@ -324,9 +333,12 @@ engine adds one environment file and one engine package.
 One rule names it, `femkit/data/naming.toml`, read by the catalogue
 (`catalogue.managed`) and by the install script. The control environment is
 `femkit`, and every other is `femkit-<name>`: `femkit-elmer`,
-`femkit-ngsolve-cuda`, `femkit-web`. So `conda env list` lists every one,
-and `conda activate femkit` enters the control environment. A definition
-named `control`, or one whose name ends in `-cuda`, is refused when it loads.
+`femkit-ngsolve-cuda`, `femkit-web`. So the manager's own list shows every
+one (`conda env list`), and the person's activation enters any by its name
+(`conda activate femkit`). A definition is refused when it loads if it is
+named `control`, if its name ends in `-cuda`, or if its name is not a letter
+or digit followed by letters, digits, `.`, `_` or `-`, since the name also
+names the environment's lock and folders.
 
 **Its prefix is the one the manager names so.** The manager kind's `create`
 makes it by its name, and the manager decides where it lies: under its own
@@ -366,6 +378,8 @@ forbid = ["elmer", "amgx", "rocm"]     # families that must be absent from the s
 packages = ["gcc_linux-64=14.4", "gxx_linux-64=14.4", "gfortran_linux-64=14.4", "sysroot_linux-64=2.28", "..."]
 tools = ["cmake", "make", "..."]
 compilers = { c = "CC", cxx = "CXX", fortran = "FC" }
+fortran = { compiler = "gfortran_linux-64", runtime = "libgfortran5" }   # sets the Fortran libraries' limit
+killed = ["Killed signal terminated program"]   # what its compiler driver prints for a killed compiler (§ 2.3)
 
 [toolchain.mpi]                        # the MPI it runs on (§ 3.3)
 packages = ["openmpi"]
@@ -373,14 +387,15 @@ build = "mpi_openmpi_*"
 wrappers = { c = "mpicc", cxx = "mpicxx", fortran = "mpifort" }
 launch = ["mpirun", "-np", "{ranks}"]
 
-[provides]                             # what the audit finds inside the prefix, beyond the toolchain's tools
-executables = ["python", "mpirun"]
+[provides]                             # what the audit finds inside the prefix, beyond what the toolchain step proves
+executables = ["python"]
 modules = ["ngsolve", "netgen"]
 
 [cuda]                                 # the CUDA environment, ngsolve-cuda (§ 3.5)
 description = "CUDA: device matrices and preconditioners for iterative solves"
 packages = ["cuda-version=12.9", "cuda-compiler=12.9.1", "..."]
 executables = ["nvcc"]
+killed = ["died due to signal 9 (Kill signal)"]   # NVCC's line for a killed compiler (§ 2.3)
 
 [[sources]]
 id = "netgen"
@@ -453,6 +468,8 @@ Elmer and NGSolve declare the same one, below.
 | `packages` | The compilers, the sysroot, and every tool a build calls. The sysroot is the C library the builds link against, so it sets the oldest glibc their binaries run on | gcc, g++ and gfortran 14.4; `sysroot_linux-64=2.28`; CMake 4.5, make, pkg-config, git and the shell utilities |
 | `tools` | The executables a build calls. Each must resolve inside the prefix | `cmake`, `make`, … |
 | `compilers` | Each language (`c`, `cxx`, `fortran`), mapped to the variable the activation sets to its compiler. At least one | `CC`, `CXX`, `FC` |
+| `fortran` | With a Fortran compiler: the compiler's package, whose pin sets the Fortran libraries' limit, and the runtime package held below it (below) | `gfortran_linux-64`, `libgfortran5` |
+| `killed` | The line its compiler driver prints when a compiler it started is ended by `SIGKILL` (§ 2.3) | GCC's |
 | `[toolchain.mpi] packages` | the MPI itself | `openmpi` |
 | `[toolchain.mpi] build` | the build string of that MPI's build of a library | `mpi_openmpi_*` |
 | `[toolchain.mpi] wrappers` | each language's MPI compiler wrapper, for a language `compilers` names | `mpicc`, `mpicxx`, `mpifort` |
@@ -477,8 +494,9 @@ Elmer and NGSolve declare the same one, below.
 
 Loading refuses an environment with builds and no `[toolchain]`;
 `[packages] mpi` without `[toolchain.mpi]`; a library in both
-`[packages] mpi` and `conda`; and a `command` check on several ranks in an
-environment not on MPI.
+`[packages] mpi` and `conda`; a `command` check on several ranks in an
+environment not on MPI; and a Fortran compiler without `fortran`, or
+`fortran` without one.
 
 **What the toolchain adds to the solve**, in order: its packages, its
 Fortran limit (below), and, on MPI, the MPI and the libraries taken as its
@@ -505,18 +523,20 @@ rebuilds the environment whose toolchain holds it, and no other.
   4.5 are taken, and the saved lock records the exact one.
 - **Fortran libraries no newer than the compiler.** A Fortran library ships
   module files that only the gfortran series that wrote them, or a newer one,
-  can read. Every Fortran package names the `libgfortran5` its compiler needs.
-  So a toolchain with a Fortran compiler pins `gfortran_linux-64` to a
-  version, and femkit adds `libgfortran5` below the next major to the solve:
+  can read. Every Fortran package names the Fortran runtime its compiler
+  needs. So a toolchain with a Fortran compiler names the compiler's package
+  and its runtime (`fortran`) and pins the compiler to a version, and femkit
+  adds the runtime below the pin's next major to the solve:
   `gfortran_linux-64=14.4` gives `libgfortran5<15`. The limit is derived from
   the pin, never written by hand (`Toolchain.limits`). A Fortran toolchain
-  that leaves gfortran's version open is refused at its definition.
+  that leaves the compiler's version open is refused at its definition.
 
 **Proven before any source is fetched.** The `toolchain` step (§ 4.1) runs
 `femkit/engines/toolchain.py` inside the prefix, and `envs/toolchain.py`
 judges its one JSON report:
 
-- every tool and compiler resolves inside the prefix;
+- every tool, compiler and MPI wrapper, and the launch line's launcher,
+  resolves inside the prefix;
 - a trivial program in each language `compilers` names compiles, links and
   runs (C, C++ and Fortran for both engines);
 - on MPI, a program built with each wrapper runs on two ranks, started by
@@ -573,7 +593,8 @@ nothing for CUDA, and a cluster can run CPU jobs and GPU jobs side by side.
 
 - `[cuda]` holds a `description`, added to the environment's own; `packages`
   solved only for `<name>-cuda`; `executables` the audit finds only there;
-  and `[[cuda.sources]]` and `[[cuda.builds]]`, which only it has, such as
+  `killed`, the line its CUDA compiler driver prints for a killed compiler
+  (§ 2.3); and `[[cuda.sources]]` and `[[cuda.builds]]`, which only it has, such as
   Elmer's AmgX. A build of the definition may name one of these in `after`;
   in `<name>`, that entry is dropped.
 - A build's `cuda_options` are cache entries added in `<name>-cuda`. In
@@ -598,8 +619,10 @@ An environment that runs no engine states no `engine`. Its version is the
 last line its `version_command` prints.
 
 - A tool environment has no `toolchain`, `sources`, `builds`, `agreements`,
-  `cuda`, thread or fixed variables. It is `default` when every project needs
-  it: `gmsh`, `model_prep` and `postprocess`. `web` is installed when asked.
+  `cuda`, thread or fixed variables. Its checks are `command` checks, each
+  read by one of the runner's own readers (§ 6.4): it has no build to test
+  and no engine to read with. It is `default` when every project needs it:
+  `gmsh`, `model_prep` and `postprocess`. `web` is installed when asked.
 - It installs as any environment does, from the declared channels, with a
   saved lock, the audit of `provides` and its version command. When it
   provides `python`, it takes the Python minor `control.txt` names. femkit's
@@ -626,9 +649,10 @@ under the projects root list there. Which environments have one is
 - Each is a conda constraint, from the declared channels, taken once on each
   machine. They are solved with the environment's own when it is built. A
   package a project adds later is delivered into the environment as it
-  stands, by `env install` (the `deliver` step, § 4.1). So they enter its
-  lock, and its manifest records them (`projects`). They never enter its
-  install fingerprint: a project's package never makes it `outdated`.
+  stands, by `env install` (the `deliver` step, § 4.1). Those solved with it
+  enter its lock (§ 4.3), and its manifest records every one (`projects`).
+  They never enter its install fingerprint: a project's package never makes
+  it `outdated`.
 - **Only new packages are taken.** An entry is never delivered when it names
   a package the recipe declares or pins: the environment's own constraints,
   the control environment's where it takes them, and Python
@@ -645,14 +669,26 @@ under the projects root list there. Which environments have one is
 - The projects lie above the envs domain, so femkit's start hands this
   domain what reads them ([`api.md`](api.md) § 6).
 
-### 3.7 Opt-in records: test tooling
+### 3.7 The development tools: opt-in records
 
-Test tooling nobody needs to use femkit, such as the web tier's browser and
-its driver, lives in the environment its tests run in, as records a plain
-install leaves out. The shape is the earlier tool's, copied. The person,
-2026-11-29: "can we make this as "[dev]" option such that for normal user we
-don't need them?"; "conda playwright does not work. you will need to install
-playwright into the conda env manually"; and "stop reinventing wheels".
+The development tools are what only someone changing or testing femkit
+needs. The `web` environment is itself optional: installed by `env install
+web` only where a machine serves the page or a person changes it, so
+installing femkit never needs it, nor Node.js
+([ADR 0009](../decisions/0009-web-front-end.md), decision 2). Inside it, and
+in any environment, the test tooling lives as records a plain install leaves
+out. The shape is the earlier tool's, copied.
+The person, 2026-11-29: "can we make this as "[dev]" option such that for
+normal user we don't need them?"; "conda playwright does not work. you will
+need to install playwright into the conda env manually"; and "stop
+reinventing wheels".
+
+| tool | for | where | how it is taken |
+|---|---|---|---|
+| pytest, pytest-xdist | the basic tier, run on the control environment's own Python ([`testing.md`](testing.md) § 4) | `control.txt` ([`definitions.md`](definitions.md) § 3), and so `web`, which takes the control environment's packages | plainly, as the earlier tool's host environment holds its runner: the one plain exception |
+| Playwright, pytest-playwright | the web tier, run in `web` | `web.toml`, pip records | opt-in |
+| chromium | the browser the web tier drives | `web.toml`, a step that puts it inside the prefix | opt-in |
+| Node.js and npm | `web build`, which builds the page's bundle from its source ([`web.md`](web.md) § 3) | `web.toml`, a conda package | with `web` itself, which is optional (ADR 0009); the page ships built |
 
 - **`opt_in` is a field on any record**, the reason a plain install leaves it
   out, never a second list:
@@ -690,10 +726,11 @@ playwright into the conda env manually"; and "stop reinventing wheels".
 - **The plan says what it leaves out.** Every install that makes the prefix
   anew without the flag, a rebuild among them, names the opt-in items it
   leaves out and the flag that puts them back (`opt-in-left-out`). The
-  person, 2026-11-30: "explicit is better than implicit". `--all
-  --with-dev-tools` notes the environments that declare none (`no-opt-in`).
-  Naming, with the flag, an environment that declares none is refused before
-  anything runs (`UsageError` · `no-opt-in`).
+  person, 2026-11-30: "explicit is better than implicit". Naming, with the
+  flag, an environment that declares none is refused before anything runs
+  (`UsageError` · `no-opt-in`); `--all --with-dev-tools` notes, in its plan,
+  those it installs that declare none (`no-opt-in`). Each names the
+  environments that declare some, with the command that takes them.
 - **Inside the prefix, no elevated privilege.** The browser lies in the
   prefix's `share/ms-playwright`, where the step's hook points Playwright,
   and is removed with the environment. `playwright install-deps`, which
@@ -712,9 +749,10 @@ playwright into the conda env manually"; and "stop reinventing wheels".
   test that needs an absent item skips, naming that command
   ([`testing.md`](testing.md) § 1).
 
-Today the only such records are `web.toml`'s, the one home of each record
+Today the only opt-in records are `web.toml`'s, the one home of each record
 and its reason: Playwright and pytest-playwright as pip packages, and the
-step that puts chromium inside the prefix.
+step that puts chromium inside the prefix. An opt-in conda package never
+enters the saved lock, which is the create's alone (§ 4.3).
 
 ### 3.8 Manager kinds
 
@@ -729,6 +767,7 @@ change the model, not just add a file.
 | key | what it is | conda | mamba |
 |---|---|---|---|
 | `version`, `root`, `platform` | the manager's version, root and platform | `--version`, `info --json` | the same; its root under either key 1.x or 2.x prints |
+| `timeout` | how long femkit waits for one of its queries to the manager — its version, its information, its list of environments — in seconds | 60: the limit femkit has kept, not measured | the same |
 | `environments` | every environment it lists, by prefix | `env list --json`, `envs` | the same |
 | `names` | where it states its own name for each listed prefix | `envs_details` | none |
 | `envs_dirs` | the folders where it keeps environments by their names | `info --json` | the same, under either key |
@@ -743,6 +782,14 @@ change the model, not just add a file.
 | `remove` | a removal | `remove --all --override-channels` | `env remove` |
 | `channels_named` | which commands also name the declared channels (§ 5.3) | `create_from_lock`, `remove` | none: mamba 2.9.0 refuses channels on `env remove` (exit 109) |
 | `settings` | where the manager read the person's settings, and each one set aside (`neutralised`) or refused (`refused`) (§ 5.3) | `config --show-sources --json` | none: not measured |
+
+The forms `activation.command` takes ([`config.md`](config.md) § 3.1) are the
+named manager's kind's `with_hook` and `without_hook`, each without its
+`{name}`: for conda, `conda activate` and `source activate`. `config.toml`
+holds the text as written, since which manager is named is a fact of the
+machine; `env bootstrap` and `job prepare` refuse a form the kind lacks,
+naming its forms (`activation-unusable`). A new kind file brings its own
+forms, with no change to code.
 
 What has been measured:
 
@@ -796,7 +843,9 @@ exact commands. Every command comes from data, never from an engine's name.
   Every step inside the prefix runs through the one door (§ 5).
 - The build steps have no time limit: a build takes as long as the machine
   needs. The quick steps (the toolchain proof, the audit, the version
-  command) and the checks have one.
+  command) have one each, declared with its reason in `programs.toml`, and so
+  does each check (§ 6.2). A download waits for the server's next bytes as
+  long as `programs.toml`'s `fetch` says, and has no limit as a whole.
 - A failed check leaves the environment installed but not `ready`. The
   install exits 1 when an environment it finished is not then `ready`, naming
   each check that failed.
@@ -811,7 +860,8 @@ function that builds its steps:
   then `create` to `manifest`, then `validate`. The create is from the saved
   lock, unless `discard` is done too.
 - `resume` is the same without `remove`, leaving out each step done (§ 2.3).
-- `deliver` is `deliver`, `lock`, `manifest`, then `validate`.
+- `deliver` is `deliver`, `manifest`, then `validate`. It leaves the saved
+  lock as it is (§ 4.3).
 - `validate` is `validate`.
 - `dev-tools` is its own steps, placed before `manifest` where another task
   writes one.
@@ -840,7 +890,7 @@ instead (§ 7.3).
 | checks | `<prefix>/.femkit/checks.json` | each `validate`, atomically | the check fingerprint; each check's outcome, quantities, reason and log path | with the prefix |
 | proofs | `<prefix>/.femkit/proofs.json` | `formulation record` ([`models.md`](models.md) § 6.3; not built yet, plan § 4, T) | — | with the prefix |
 | source, build and toolchain trees | `<prefix>/.femkit/src/<source>/`, `build/<build>/`, `toolchain/` | `unpack`; `configure`, `compile`; `toolchain`, emptied first each time | — | with the prefix |
-| lock | `<locks>/<name>/<install fp>.txt` | `lock`, again after a `deliver` | the exact package list. Kept after `clean`, so a later install reproduces it | `discard-lock` (`install --clean`) only |
+| lock | `<locks>/<name>/<install fp>.txt` | `lock`, after each create | the exact package list a build left: the recipe's packages, and the projects' packages it took. A later delivery and an opt-in item never enter it. Kept after `clean`, so a later install reproduces it, and delivers again what the projects add | `discard-lock` (`install --clean`) only |
 | downloaded archive | `<cache>/sources/<sha256>.tar.gz` | `fetch` | — | never by femkit; the cache may be emptied |
 | event log, step logs | `<state>/operations/env-<name>/<time>/events.jsonl`, `<step>.log` (`:` written as `-`) | every install, validate and clean | each transition, with the step's inputs | never by femkit |
 | subject lock | `<locks>/env-<name>.lock` | held while a command acts | its holder | released on exit; a dead holder never counts |
@@ -894,9 +944,10 @@ with only:
 `PATH` is the system's own, `/usr/bin:/bin`; the manager's wrapper needs a
 shell. Then come the variables the start sets (`PYTHONNOUSERSITE=1`). Every
 step of an install run inside a prefix also gets the step variables: its
-temporary folder, pip's cache and npm's cache, each inside the prefix, so
-removing the environment removes them. These are declared once, for every
-such step, never by a step.
+temporary folder, inside the prefix, so removing the environment removes it
+and a small `/tmp` cannot fail a step. They are declared once, for every
+such step, never by a step. pip keeps no cache (§ 5.3), and no install step
+runs npm.
 
 As shell, every exported variable the start does not keep is unset, and
 every exported function but those declared is no longer exported. The shell
@@ -1019,7 +1070,13 @@ output.
   guessed from where the manager lies, which on a cluster may be a module's
   wrapper. Where the manager is not there, the run script stops, naming it.
   The hook exports what activation needs (conda 26.7.1's `activate.py`, read,
-  not run), so it needs nothing from outside the clean start.
+  not run), so it needs nothing from outside the clean start. So the preamble
+  holds only what this machine needs before the manager can be found, such as
+  a `module load`, never the hook. Measured on the person's workstation,
+  2026-12-08, with their settings (no preamble line, `conda activate`): in a
+  shell holding only the system's `PATH`, `conda activate femkit` stops with
+  `conda: command not found` (exit 127); after the hook, the same line enters
+  `femkit`.
 - **`source activate`.** The activate script is found on `PATH`, which after
   the clean start is the system's. So it works only where the preamble puts
   the manager's `bin` on `PATH`, as a cluster's module does. A run script
@@ -1063,19 +1120,22 @@ through the manager's `run` ([`web.md`](web.md) § 4). Whether a manager's
 
 | fingerprint | covers | when it differs from the record |
 |---|---|---|
-| **install** | the plain packages, with what the toolchain adds to the solve (§ 3.3); the sources; the builds; the channels; the Python minor, where it provides Python; `build.cuda_architectures`, where a build has `cuda_architectures = true`; and the manager kind. For an installed environment, the kind is the one its manifest records, so another manager named now leaves it as built. Never an opt-in record, nor a package a project declares | the environment is `outdated`: rebuild |
-| **check** | the checks and agreements, the thread and fixed variables, and every file of the code that decides their verdicts: the runner, `femkit/envs/checks.py`; for `python -m <module>`, every file of that module's package; and the module of each reader its checks name | its results no longer count: `unchecked`, until validated |
+| **install** | the plain packages and `forbid`, with what the toolchain adds to the solve (§ 3.3); the sources; the builds; the channels; the Python minor, where it provides Python; `build.cuda_architectures`, where a build has `cuda_architectures = true`; and the manager kind. For an installed environment, the kind is the one its manifest records, so another manager named now leaves it as built. Never an opt-in record, nor a package a project declares | the environment is `outdated`: rebuild |
+| **check** | the checks and agreements, the thread and fixed variables, on MPI its launch line (§ 3.3), and every file of the code that decides their verdicts: the runner, `femkit/envs/checks.py`; for `python -m <module>`, every file of that module's package; and the module of each reader its checks name | its results no longer count: `unchecked`, until validated |
 
 `build.jobs`, and anything else that changes how fast and not what, is
 outside both. A file no check runs or reads, such as an engine's mesh
-converter, re-validates nothing.
+converter, re-validates nothing. What an install proves rather than builds
+from is outside both too: the toolchain's `tools`, `compilers`, `fortran`
+runtime name and MPI wrappers, `provides` and `version`. A change to one of
+them is proven by the next build.
 
 | change | result |
 |---|---|
-| a pin in `packages.conda`, a source's release or SHA-256, a CMake option, `control.txt` for an environment with Python | `outdated`: `install` removes and rebuilds |
+| a pin in `packages.conda` or the toolchain's `packages`, a source's release or SHA-256, a CMake option; the Python minor `control.txt` names, for an environment with Python; any line of `control.txt`, for one that takes the control environment's packages | `outdated`: `install` removes and rebuilds |
 | `build.cuda_architectures`, with a build compiled for CUDA | `outdated`; without one, nothing |
 | a package a project declares | nothing: `install` delivers it as it stands |
-| a check's tolerance, ranks or threads; a file of a check program's package, or a reader a check names | `unchecked`: `validate` only |
+| a check's tolerance, ranks or threads; the MPI's launch line; a file of a check program's package, or a reader a check names | `unchecked`: `validate` only |
 | `build.jobs` | nothing |
 
 ### 6.2 A check
@@ -1114,7 +1174,7 @@ rtol = 1e-9
 | kind | runs |
 |---|---|
 | `command` | `run`, started by the launch line of the MPI its environment runs on when `ranks > 1` (§ 3.3) |
-| `ctest` | One named test from a build's test tree, found through CTest's own JSON listing. Its working directory lies inside the build tree. The test starts its own ranks, and `ranks` states what its log must report. With `upstream_verdict = false`, the test's own pass or fail is set aside, and only `expect` and its agreement judge it: for a test whose stored reference does not hold for the pinned libraries, which the definition says |
+| `ctest` | One named test from a build's test tree, found through CTest's own JSON listing (`programs.toml`'s `ctest`). Its working directory lies inside the build tree. The test starts its own ranks, and `ranks` states what its log must report. With `upstream_verdict = false`, the test's own pass or fail is set aside, and only `expect` and its agreement judge it: for a test whose stored reference does not hold for the pinned libraries, which the definition says |
 | `pytest` | Named upstream test nodes, relative to the source tree, run from the deepest folder that holds them all. Plugin autoloading and the invocation's pytest options are off. The declared `plugins` load first (`-p`; e.g. `mpi4py.MPI`). Judged from their JUnit report |
 
 Every check runs through the manager's `run` (§ 5.2), in a fresh `{work}`
@@ -1318,6 +1378,20 @@ control environment must exist before Python can run. It does only this:
 3. It forwards its arguments verbatim to the control environment's Python:
    `<prefix of femkit>/bin/python -I <checkout>/femkit/__main__.py env …`.
 
+**Decided, not built yet** (plan § 4, 2c; the person, 2026-12-02: the shell
+only as the frame, for what is OS-specific and plain, such as pipes and
+processes; strings, logic and parsing in Python). The script keeps only what
+must run before the control Python exists: finding the manager, making or
+rebuilding the control environment, the lock that keeps a rebuild from
+removing the environment a running femkit uses, and what decides whether to
+rebuild it. Today it also holds bash copies of Python's work: the clean
+start's lines, the control state (§ 2.4), the refused settings (§ 5.3), the
+launcher's text (§ 8.3), femkit's home, the control digest and a shell word's
+quoting, each held equal to Python's by a basic test. These copies, and the
+tests holding them equal, go to femkit's Python. Each piece's place is
+justified by what its job needs, never by its name (the person, 2026-12-08:
+"shell setup the framework, and let the best tool do the right job").
+
 It reads `--yes`/`-y`, `--clean`, `--dry-run` and `--help` for its own steps,
 and forwards every argument unchanged. One option is its alone, never
 forwarded: `--bin DIR`, the folder of the `femkit` link. Every other flag is
@@ -1344,6 +1418,12 @@ The script lists every manager in reach, in this order:
 3. `MAMBA_EXE` / `CONDA_EXE`, which an old `conda init` may have left;
 4. the root above an active `CONDA_PREFIX`;
 5. the usual install roots under `$HOME` and `/opt`.
+
+With the cut (§ 8), the managers it looks for and the variables it reads
+come from the kind files: each kind by its file's name, and its
+`activate.executable`. It looks for them in the earlier tool's order,
+`mamba`, `micromamba`, then `conda`, and Python reads the variables in the
+same order.
 
 A file reached two ways is listed once. Only a manager with a kind file can
 be driven; the others are listed, with that reason. The first that can be
@@ -1406,10 +1486,9 @@ asks for any (§ 3.1), observes its state (§ 2.4), and acts:
   own usage and exits 0; another verb's `--help`, and `--dry-run`, are
   refused there, because making the environment would be the install that
   was not asked for.
-- **The forward** never goes through `<manager> run`: some managers' `run`
-  writes a shell stub that dies on `exec: --: invalid option`, a cluster's
-  mamba module among them, and `run` stands between Python and the terminal
-  it asks on. It is started as the `femkit` command starts femkit (§ 5.5),
+- **The forward** never goes through `<manager> run`, which stands between
+  Python and the terminal it asks on. It is started as the `femkit` command
+  starts femkit (§ 5.5),
   with `FEMKIT_ENV_MANAGER` set to the manager found. `bootstrap` is
   forwarded as `env bootstrap`.
 - `--clean` is forwarded too, so `bootstrap --clean` also rebuilds every
@@ -1453,7 +1532,8 @@ nothing activated. Every printed command uses that form
   that puts it there, `export PATH=<bin>:"$PATH"`, for the person's
   `~/.bashrc`, or points to the entry lines bootstrap ends with (§ 7.3). The
   script writes no activation of its own.
-- `conda activate femkit` still works, and also puts `femkit` on the path.
+- Entering `femkit` by the person's activation (`conda activate femkit`)
+  still works, and also puts `femkit` on the path.
 
 ## 9. What stays asymmetric, and why
 
@@ -1466,10 +1546,10 @@ the code grew.
   for its prefixes, and where it reads settings or runs hooks is not
   measured. So a mamba install records no settings, and an opt-in step with a
   hook is refused under it.
-- **The control environment.** It must exist before Python, so its machine is
-  observed in bash as well as Python, it is made from two plain lists rather
-  than a definition, a stamp stands in for the install fingerprint, and it has
-  no checks (§ 2.4).
+- **The control environment.** It must exist before Python, so it is made
+  from two plain lists rather than a definition, a stamp stands in for the
+  install fingerprint, and it has no checks (§ 2.4). Until the script's cut
+  (§ 8), its machine is also observed in bash.
 - **femkit's own process keeps the person's shell; every other starts
   clean.** femkit must see the machine as the person does to probe it. Work in
   an environment must not see it (§§ 5.1, 5.5).
@@ -1494,13 +1574,13 @@ the same door.
 
 | part | module |
 |---|---|
-| the control environment's state, actions, forward, the `femkit` link and its record (§§ 2.4, 8) | `scripts/install-env.sh`; `femkit/envs/control.py` (`link`, `launcher_text`); `femkit/data/launcher.sh` |
+| the control environment's state, actions, forward, the `femkit` link and its record (§§ 2.4, 8) | `scripts/install-env.sh`; `femkit/envs/control.py` (`link`, `launcher_text`); `femkit/data/launcher.sh`. The script's bash copies go with its cut (§ 8) |
 | an environment's facts, rules, action table and opt-in presence (§ 2) | `femkit/envs/state.py`, over `femkit/data/states/environment.toml` |
 | the install's steps, each task's step builder (`TASKS`), resume, `run_step`, the opt-in task's steps and hooks, the refused settings (§§ 2.3, 3.7, 4, 5.3) | `femkit/envs/install.py` |
-| `env list`, `install`, `validate`, `clean`, `log` (§ 7.1) | `femkit/envs/operations.py` |
+| `env list`, `install`, `validate`, `clean`, `log` (§ 7.1), and their requests | `femkit/envs/operations.py`, `femkit/envs/requests.py` |
 | fingerprints (§ 6.1) | `femkit/envs/fingerprints.py` |
 | records and every path within a prefix (§ 4.3) | `femkit/envs/records.py`, `femkit/envs/layout.py` |
-| the check runner (§ 6) | `femkit/envs/checks.py`; check programs and readers in `femkit/engines/<engine>/` |
+| the check runner (§ 6) | `femkit/envs/checks.py`; the runner's readers, `femkit/engines/summary.py` and `femkit/engines/junit.py`; check programs and engines' readers in `femkit/engines/<engine>/`; the GPU helper the check programs share, `femkit/engines/cuda.py` |
 | the toolchain proof and its judgement, and the one reader of the launch line (§ 3.3) | `femkit/engines/toolchain.py`, `femkit/envs/toolchain.py` (`launch`) |
 | the manager kind, the prefix the manager names so, a folder in its way, the person's settings, an environment's entry lines (§§ 3.1, 3.8, 5.3, 5.4) | `femkit/envs/manager.py` (`Manager.prefix`, `Manager.orphan`, `Manager.settings`, `entering`), over `femkit/data/managers/<kind>.toml` and `femkit/data/naming.toml` |
 | the clean start and what femkit's own process sheds (§§ 5.1, 5.5) | `femkit/data/process.toml`, `femkit/envs/start.py`; `scripts/install-env.sh` (`start_lines`, `own_lines`) |

@@ -135,13 +135,13 @@ def install_script() -> Path:
 
 def femkit_argv(python: str | Path, module: str, *arguments: str) -> list[str]:
     """How femkit starts one of its own Python programs, on any environment's Python — the web
-    server's supervisor and its child, a check program inside a prefix (envs.md § 8): the module
+    server's supervisor and its child, a check program inside a prefix (envs.md § 5.5): the module
     run with `-P`, so no folder it runs in is on its import path, with ``femkit_env``."""
     return [str(python), "-P", "-m", module, *arguments]
 
 
 def femkit_env(start: Mapping[str, str]) -> dict[str, str]:
-    """The environment of femkit's own Python program (envs.md § 8): ``start``, the clean start
+    """The environment of femkit's own Python program (envs.md § 5.5): ``start``, the clean start
     every process femkit starts for an environment begins from (envs/start.py, process.toml) — no
     Python setting of the person's in it, no user site-packages — with femkit's checkout alone as its
     import path, the door's one addition, so no module of the person's stands in for one femkit

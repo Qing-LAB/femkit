@@ -4,7 +4,7 @@ node's wires only when its node has fewer cards than wires, every card one befor
 of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
 move. Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
 pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
-prefix (testing.md § 1; envs.md § 4.1) — skipping, naming what to do, where the tooling cannot serve
+prefix (testing.md § 1; envs.md § 3.7) — skipping, naming what to do, where the tooling cannot serve
 it."""
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from femkit.server import protocol
 NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:layer_potentials"
 LOW, HIGH = f"{OBSERVABLES}:observables.potential_low", f"{OBSERVABLES}:observables.potential_high"
 
-#: What puts the developer tools into the web environment (envs.md § 4.1): what a browser test that
+#: What puts the developer tools into the web environment (envs.md § 3.7): what a browser test that
 #: finds them absent names.
 TOOLS = "femkit env install web --with-dev-tools"
 #: pytest-playwright's name among pytest's plugins: the one that gives the browser to the tests.

@@ -19,8 +19,7 @@
 [activation]
 # the shell lines a job runs here first, if any, such as a `module load`
 # preamble = ["module load mamba"]
-# how a shell here enters an environment, after the preamble's lines: one of `source activate`,
-# `conda activate`, `mamba activate`
+# how a shell here enters an environment, such as `conda activate` or `source activate`
 # command = "source activate"
 
 # the web page

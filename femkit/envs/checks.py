@@ -22,11 +22,13 @@ from femkit.core.schema import render
 from femkit.definitions.models import RUN_QUANTITIES, Check, EnvironmentDefinition, Expectation
 from femkit.engines import Output, junit, reader
 from femkit.envs import layout, toolchain
-from femkit.envs.inside import Inside, entered
+from femkit.definitions.programs import Program
+from femkit.envs.inside import Inside, entered, program
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.requests import ENV_VALIDATE, ValidateRequest
 
 START_MARKER = ".femkit-check-start"
+CTEST = "ctest"  # the program that lists a `ctest` check's test (programs.toml)
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ class Runner:
     name: str
     env: EnvironmentDefinition
     inside: Inside
+    listing: Program        # CTest's listing of one test, `programs.toml`'s `ctest`
 
     @property
     def prefix(self) -> Path:
@@ -47,7 +50,7 @@ class Runner:
 
 def runner(ctx: Context, name: str) -> Runner:
     from femkit.envs.state import definition
-    return Runner(name=name, env=definition(ctx, name), inside=entered(ctx, name))
+    return Runner(name=name, env=definition(ctx, name), inside=entered(ctx, name), listing=program(ctx, CTEST))
 
 
 # ------------------------------------------------------------------ what decides a verdict
@@ -123,9 +126,8 @@ def _declared(r: Runner, check: Check) -> dict[str, str]:
 def _ctest_dir(r: Runner, check: Check) -> Path:
     """The test's working directory, from CTest's own listing; it must lie inside the build tree."""
     build = layout.build_dir(r.prefix, check.build)
-    listing = r.inside.run(r.inside.argv([
-        "ctest", "--test-dir", str(build), "--show-only=json-v1", "--tests-regex", f"^{re.escape(check.test)}$"]),
-        timeout=120)
+    listing = r.inside.run(r.inside.program(r.listing, "--test-dir", str(build), "--tests-regex",
+                                            f"^{re.escape(check.test)}$"), declared=r.listing)
     if not listing.ok:
         raise ValueError(f"ctest could not list {check.test}: {listing.stderr.strip() or listing.stdout.strip()}")
     try:

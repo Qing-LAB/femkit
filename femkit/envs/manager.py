@@ -116,7 +116,7 @@ class Manager:
         """(the manager's version, None), or (None, why it did not read): the first group of
         the kind's `version_pattern` in what its `version` command printed."""
         argv = self.argv(self.kind.version)
-        result = process.run(argv, env=self.environment, timeout=60)
+        result = process.run(argv, env=self.environment, timeout=self.kind.timeout)
         if not result.ok:
             return None, _failed(argv, result)
         found = re.search(self.kind.version_pattern, result.stdout)
@@ -130,7 +130,7 @@ class Manager:
         platform may share one."""
         argv = self.argv(template)
         if tuple(argv) not in self.printed:
-            self.printed[tuple(argv)] = process.run(argv, env=self.environment, timeout=60)
+            self.printed[tuple(argv)] = process.run(argv, env=self.environment, timeout=self.kind.timeout)
         result = self.printed[tuple(argv)]
         if not result.ok:
             return None, _failed(argv, result)
@@ -228,7 +228,7 @@ class Manager:
 
     def activation(self, name: str, preamble: Sequence[str], command: str | None) -> list[str]:
         """The shell lines that enter the environment ``name`` on this machine, its ``preamble``
-        before the activation the person stated for it (config.md § 3.1; envs.md § 7.3): `entering`'s,
+        before the activation the person stated for it (config.md § 3.1; envs.md § 5.4): `entering`'s,
         with this manager — whose own hook the shell function needs — checked here; an activation that
         cannot enter as written says why after its line; none while unstated, the preamble alone."""
         entry = entering(self.kind_name, self.kind, str(self.path), name, preamble, command)
@@ -278,12 +278,7 @@ def sourced(line: str) -> str | None:
 def form(kind: ManagerKind, command: str) -> str | None:
     """Which of the kind's two forms ``command`` is (config.md § 3.1): `script`, the activate
     script on PATH; `hook`, the shell function the manager's own hook defines; None, neither."""
-    words = command.split()
-    if words == [x for x in kind.activate.without_hook if x != "{name}"]:
-        return "script"
-    if words == [x for x in kind.activate.with_hook if x != "{name}"]:
-        return "hook"
-    return None
+    return next((which for which, said in kind.activate.forms.items() if said.split() == command.split()), None)
 
 
 def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, preamble: Sequence[str],
@@ -292,7 +287,7 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     machine (envs.md § 3.1): its ``preamble``, its `activation.preamble` verbatim, then ``command``,
     its `activation.command`, with a manager of ``kind`` at ``exe`` — this machine's, or another's
     as its record holds it — so the day-to-day entry lines, a run script prepared for any machine and
-    the line that opens a stage's output are written alike (envs.md § 3.8; jobs.md § 4, block 8;
+    the line that opens a stage's output are written alike (envs.md § 5.4; jobs.md § 4, block 8;
     workflow.md § 8). The script form is one line, its script found on PATH; the shell function's
     needs the manager's own hook evaluated first — `<exe> shell.bash hook` for conda, the kind's
     `activate.hook` — never a file guessed from where the manager lies, and the manager there, which
@@ -356,7 +351,7 @@ def resolve(ctx: Context) -> Manager:
     named_here = named(ctx)
     if not named_here:
         raise Unstated("no package manager named: run femkit by the `femkit` command, which names the one the "
-                      "install script found, or in a shell `conda init` or `mamba init` set up",
+                      "install script found, or in a shell where your package manager is initialised",
                       (view.shell(f"bash {shlex.quote(str(dirs.install_script()))} list"),),
                       code="manager-unnamed", subject=VARIABLE)
     path, kind = Path(named_here), kind_of(named_here)

@@ -20,6 +20,24 @@ warning. The CUDA environment, `elmer-cuda`
 ([`envs.md`](../contracts/envs.md) § 3.5), adds AmgX 2.5.0 on CUDA 12.8
 Update 1. The source commits and archive digests live in `elmer.toml` only.
 
+Elmer is built with Elmer/Ice and its NetCDF readers (§ Elmer/Ice and
+NetCDF): the person decided on 2026-12-07 that Elmer needs Elmer/Ice and
+NetCDF, and on 2026-12-08 that this is settled.
+
+## Elmer/Ice and NetCDF
+
+- **Elmer/Ice** is built as Elmer's own CI builds it
+  (`ubuntu-elmerice.yaml`): `WITH_ElmerIce = true`.
+- **NetCDF.** Elmer/Ice's readers of NetCDF files link NetCDF's C and
+  Fortran libraries: `WITH_NETCDF = true`, found in the prefix
+  (`NETCDF_ROOT = "{prefix}"`). HDF5, `libnetcdf`, `netcdf-fortran` and the
+  netCDF4 Python library are taken as OpenMPI's builds
+  ([`envs.md`](../contracts/envs.md) § 3.3): a serial build beside OpenMPI
+  runs serially. femkit writes the NetCDF files Elmer/Ice reads with xarray,
+  on the netCDF4 library.
+- **Checked** by two of Elmer/Ice's own CTest cases (§ Check tolerances):
+  `ForceToStress` proves Elmer/Ice, and `UGridDataReader` its NetCDF reader.
+
 ## Deployment evidence and limits
 
 How others deploy Elmer, as read on 2026-10-12:
@@ -120,7 +138,7 @@ gcc 14 is a compatible choice, not an exact Elmer requirement, and the NVCC
 policy does not itself qualify GNU Fortran or the complete Elmer/AmgX build.
 NGSolve's toolkit (CUDA 12.9, [ADR 0003](0003-ngsolve-stability-first-baseline.md))
 belongs to its own environment and constrains nothing here. Exact package
-builds are in the saved lock ([`envs.md`](../contracts/envs.md) § 4.1); femkit
+builds are in the saved lock ([`envs.md`](../contracts/envs.md) § 4.3); femkit
 does not guess toolchain versions, scan upstream source text as an acceptance
 test, or bypass NVCC's compatibility checks.
 
@@ -201,6 +219,8 @@ elmer: the selected Elmer release
 │   ├── ARPACK / PARPACK → implementations bundled with the Elmer source
 │   └── Zoltan → exact nested source revision pinned in elmer.toml
 ├── Mesh adaptation → Mmg and ParMmg, built from pinned sources (§ Mesh adaptation)
+├── Elmer/Ice → built from the Elmer source (§ Elmer/Ice and NetCDF)
+│   └── NetCDF C and Fortran libraries, on HDF5 → OpenMPI's builds
 ├── GPU interface, in elmer-cuda only → AmgX 2.5.0
 │   ├── CUDA toolkit as its metapackage composes it, less cuda-tools: NVCC, runtime, every library and header (cuRAND's included)
 │   ├── CCCL → toolkit-compatible C++/Thrust support
@@ -225,8 +245,8 @@ The legacy NVTX branch belongs to Elmer's integration, even though AmgX 2.5
 itself no longer links that library: checking only AmgX's CUDA support is not
 enough. Bundled UMFPACK is not an external SuiteSparse request; NGSolve's
 different UMFPACK packaging is irrelevant to Elmer. Python validation packages
-serve femkit's checks, not native Elmer physics. ElmerGUI, Elmer/Ice,
-rocALUTION, cuDSS, MKL and other solver stacks are not selected.
+serve femkit's checks, not native Elmer physics. ElmerGUI, rocALUTION,
+cuDSS, MKL and other solver stacks are not selected.
 
 | Selection edge | Requirement or compatibility question | Current selection and upgrade consequence |
 |---|---|---|
@@ -282,6 +302,11 @@ between the two ([`envs.md`](../contracts/envs.md) § 6.2).
   norm was 8.9e-7 from the MUMPS reference, inside both bounds.
 - Adaptive re-meshing: § Mesh adaptation (agreement within 1e-3, measured
   1.6e-4).
+- Elmer/Ice's `ForceToStress`: reference error at most 1e-6, the test's own
+  `Reference Norm Tolerance` (its `test.sif`). Measured 7.6e-9, 2026-12-08.
+- Elmer/Ice's `UGridDataReader`: reference error at most 1e-4, the test's
+  own `Reference Norm Tolerance` (its `Case.sif`). Measured 3.0e-6,
+  2026-12-08.
 
 ## Mesh adaptation: Mmg and ParMmg, parallel by default
 

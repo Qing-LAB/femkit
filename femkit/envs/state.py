@@ -116,7 +116,7 @@ class EnvFacts:
 
     @property
     def opt_in_absent(self) -> list[OptIn]:
-        """Each opt-in item its prefix does not hold (envs.md § 2.1): a choice, never a defect."""
+        """Each opt-in item its prefix does not hold (envs.md § 3.7): a choice, never a defect."""
         return [o for o in self.opt_in_present if not o.present]
 
     @property
@@ -161,7 +161,7 @@ VALIDATE, RESUME, BUILD, RESTART, REBUILD, DISCARD = "validate", "resume", "buil
 #: lacks: deliver it into the prefix as it stands (envs.md §§ 2.2, 4.1).
 DELIVER = "deliver"
 #: What `env install --with-dev-tools` does to an environment whose definition declares opt-in records:
-#: take its opt-in test tooling (envs.md § 4.1).
+#: take its opt-in test tooling (envs.md §§ 2.2, 3.7).
 DEV_TOOLS = "dev-tools"
 BUILDS = (BUILD, RESTART, REBUILD)    # each builds it from its definition, its prefix removed first where there is one
 REMOVE = "remove"

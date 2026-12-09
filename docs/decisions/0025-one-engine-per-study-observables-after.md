@@ -56,7 +56,7 @@ with its dimension and its regions. Decisions 4 and 5 are amended by [ADR 0034](
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)
 §§ 2–4 and 6, [`workflow.md`](../contracts/workflow.md) §§ 2, 4–7,
 [`geometry.md`](../contracts/geometry.md) § 6, [`core.md`](../contracts/core.md)
-§ 4, [`envs.md`](../contracts/envs.md) §§ 3.1, 6.1 and
+§ 4, [`envs.md`](../contracts/envs.md) §§ 3.1, 3.6, 6.1 and
 [`web.md`](../contracts/web.md) § 2.2 own what it decides
 
 ## Context
@@ -345,7 +345,8 @@ withdrawn.
   project, so a file whose table does not read adds nothing and is noted in
   the install's report. A package a project adds is delivered into the
   existing `postprocess` by `env install postprocess` — installed into its
-  prefix, its lock saved again, its manifest recording it — never by a
+  prefix, its manifest recording it, the saved lock left as the build's
+  ([`envs.md`](../contracts/envs.md) § 4.3) — never by a
   removal and a rebuild: `outdated` stays for a change of femkit's own
   declared set, and the install fingerprint is that set alone, so an observe
   stage's identity, which holds it, holds femkit's set and its own project's

@@ -47,7 +47,10 @@ function = "BASH_FUNC_{name}%%"
 
 # What every step of an install run inside a prefix runs with beyond the start — a build's configure,
 # compile and install, the toolchain proof, the audit, the version command, and the dev-tools task's
-# pip and steps (envs.md § 5) — `{prefix}` the environment's prefix: its temporary folder, pip's
-# cache and npm's, each a folder inside the prefix, so removing the environment removes them and a
-# small /tmp cannot fail a step. Declared here once, for every such step, never by a step.
-step_variables = { TMPDIR = "{prefix}/var/tmp", PIP_CACHE_DIR = "{prefix}/var/cache/pip", npm_config_cache = "{prefix}/var/cache/npm" }
+# pip and steps (envs.md § 5) — `{prefix}` the environment's prefix: its temporary folder, a folder
+# inside the prefix, so removing the environment removes it and a small /tmp cannot fail a step.
+# Declared here once, for every such step, never by a step. pip needs no cache folder: it runs
+# `--isolated --no-cache-dir` (programs.toml's `[pip]`), so it reads no `PIP_*` variable and keeps no
+# cache. npm needs none either: no install step runs it, and `web build` sets its own cache
+# (programs.toml's `[npm]`).
+step_variables = { TMPDIR = "{prefix}/var/tmp" }

@@ -203,9 +203,9 @@ def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_p
 def test_the_entry_is_the_activation_the_person_stated(command, manager_there, expected, tmp_path, monkeypatch):
     """Fails if the entry line follows what is on disk instead of the activation stated for this
     machine: a cluster's module may ship a hook file while its batch shells enter with
-    `source activate` (config.md § 3.1; envs.md § 7.3); if the shell function's form loads its hook
+    `source activate` (config.md § 3.1; envs.md § 5.4); if the shell function's form loads its hook
     otherwise than from the manager it knows, by the manager's own way — never a file guessed from
-    where the manager lies (envs.md § 3.8); or if it enters the environment other than by its
+    where the manager lies (envs.md §§ 3.8, 5.4); or if it enters the environment other than by its
     name with the manager (envs.md § 3.1)."""
     prefix = "femkit-gmsh"
     m = answering(tmp_path / "root" / "bin" / "conda", {"root_prefix": str(tmp_path / "root")}, monkeypatch)

@@ -136,7 +136,7 @@ C++ and Fortran compilers to gcc 14.4 and brings OpenMPI, proven inside its
 prefix ([`envs.md`](../contracts/envs.md) § 3.3). gcc 14 is our compatible choice, not a
 compiler NGSolve mandates; NVIDIA's NVCC policy covers the host C++ compiler
 and does not itself qualify Fortran or the engine's numerics. Exact package
-builds are in the saved lock ([`envs.md`](../contracts/envs.md) § 4.1).
+builds are in the saved lock ([`envs.md`](../contracts/envs.md) § 4.3).
 
 ## Dependency tree and version-selection map
 

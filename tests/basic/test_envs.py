@@ -59,7 +59,7 @@ def test_a_manifest_in_a_prefix_the_manager_lists_that_is_no_manager_environment
     wreck = kit.manager_root() / "envs" / "femkit-ngsolve"
     kit.listed(wreck)
     write_json(layout.manifest_file(wreck), {"install_fingerprint": "x", "lock_sha256": "0" * 64, "manager_kind": "conda",
-                                             "manager_version": "0", "solver_version": "0", "time": "t"})
+                                             "manager_version": "0", "version": "0", "time": "t"})
     assert state() == "broken" and facts(ctx(), NAME).prefix == wreck
     for name, request in (("env.install", {"names": [NAME]}), ("env.clean", {"name": NAME})):
         with refused(Refused, "not-allowed", NAME) as caught:
@@ -79,7 +79,7 @@ def test_a_manifest_in_a_prefix_the_manager_lists_that_is_no_manager_environment
 ], ids=["outdated", "unchecked", "stale-checks", "cpu-never-ran", "failing", "gpu-failed", "gpu-not-run", "ready"])
 def test_installed_states_follow_the_fingerprints_and_every_cpu_check(setup, expected, gpu):
     """Fails if a changed definition, missing, stale or partial CPU check results, or a failed
-    CPU check do not decide the state as envs.md § 2.1 rules 4–7 say, or a device check —
+    CPU check do not decide the state as envs.md § 2.1 rules 7–10 say, or a device check —
     failed or never asked for — makes an environment unusable (§ 6.5)."""
     installed(CUDA, **setup)
     assert state(CUDA) == expected
@@ -221,8 +221,8 @@ def test_in_a_shell_where_the_manager_is_initialised_the_manager_is_the_one_its_
 
 def test_doctor_reads_the_control_environment_by_the_install_scripts_rules():
     """Fails if doctor calls wreckage in the control environment the manager lists, `femkit`,
-    anything but broken, or offers a command the install script refuses there (envs.md §§ 3.1, 7.2,
-    7.2, 7.3)."""
+    anything but broken, or offers a command the install script refuses there (envs.md §§ 2.4, 3.1,
+    7.2, 8.2)."""
     from femkit.core.dirs import CONTROL
     from femkit.definitions.catalogue import control_digest
     records = made(CONTROL) / ".femkit"
@@ -260,7 +260,7 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
     otherwise changes nothing; or if each environment's steps do not stand under those sentences
     after its name — the words of its row — said once, none of its steps naming it again (core.md
     § 7: "a plan's step that is one of them reads its sentence there, never in code"; envs.md
-    §§ 2.2, 4.1; api.md § 3)."""
+    §§ 2.2, 4.2; api.md § 3)."""
     installed(NAME)                                                               # unchecked
     table = definitions / "states" / "environment.toml"
     for said, new in (("validate it: run its {checks} and record the results", "checks {name} here"),
@@ -321,8 +321,8 @@ def test_where_an_environment_may_not_be_used_each_step_offered_is_one_its_table
     environment's state does not allow its use, a step its own table refuses in that state: an
     `env install` written by hand for a `failing` one, whose working build install never discards
     on its own, or any step of it for a `busy` one, which another command holds alone (envs.md
-    § 2.2: "one `envs` check refuses any other state with that state's own next steps, never an
-    `env install` written by hand"; web.md § 4; models.md § 3)."""
+    § 2.2: "One check, `envs.state.usable`, refuses any other state with that state's own next
+    steps"; web.md § 4; models.md § 3)."""
     name = "model_prep" if user in ("project.check", "study.prep") else "web"
     give_checks(name, [CPU])
     if name == "model_prep":                          # a computed definition: the project runs femkit's program there
@@ -361,7 +361,7 @@ def test_a_manager_and_its_environments_are_known_by_what_its_kind_file_declares
     """Fails if femkit knows a prefix for a manager's environment, asks the manager where its
     environments are, or finds the manager in a shell where it is initialised, by a name of its own
     code instead of what the manager's kind file declares (envs.md §§ 2.1, 3.1, 3.8,
-    7.1)."""
+    8.1)."""
     installed(NAME, outcomes=[passed("cpu")])                                     # it holds conda-meta/
     assert state() == "ready"
     for kind in load_managers(ctx().definitions):
@@ -422,6 +422,16 @@ def test_whether_an_environment_provides_python_enters_its_install_fingerprint(d
     before = facts(ctx(), "gmsh").install_fingerprint
     rewrite(definitions / "environments" / "gmsh.toml", 'executables = ["python", "gmsh"]', 'executables = ["gmsh"]')
     assert facts(ctx(), "gmsh").install_fingerprint != before
+
+
+def test_the_launch_line_enters_the_check_fingerprint_of_an_environment_on_mpi(definitions, manager):
+    """Fails if a change to the launch line of the MPI an environment runs on leaves its check
+    results counting: the line starts each of its `command` checks on several ranks, so it decides
+    their verdicts (envs.md §§ 3.3, 6.1)."""
+    before = facts(ctx(), NAME).check_fingerprint
+    rewrite(definitions / "environments" / f"{NAME}.toml", 'launch = ["mpirun", "-np", "{ranks}"]',
+            'launch = ["mpirun", "--bind-to", "none", "-np", "{ranks}"]')
+    assert facts(ctx(), NAME).check_fingerprint != before
 
 
 def test_each_environment_is_the_managers_own_by_its_name_and_its_prefix_the_one_it_names(manager, manager_doing):

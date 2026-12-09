@@ -305,12 +305,12 @@ def listed(prefix: Path) -> Path:
 def installed(name: str, *, fingerprint: str | None = None, outcomes: list[CheckOutcome] | None = None,
               stale_checks: bool = False) -> EnvFacts:
     """The environment ``name`` left as an install leaves it — and, given ``outcomes``, as a
-    validate then leaves it — where the stand-in manager keeps its environments (envs.md § 4.3)."""
+    validate then leaves it — where the stand-in manager keeps its environments (envs.md §§ 3.1, 4.3)."""
     made(name)
     f = facts(ctx(), name)
     write_json(layout.manifest_file(f.prefix), Manifest(
         install_fingerprint=fingerprint or f.install_fingerprint, lock_sha256="0" * 64, manager_kind="conda",
-        manager_version="0", solver_version="0", time="t").model_dump())
+        manager_version="0", version="0", time="t").model_dump())
     if outcomes is not None:
         write_json(layout.checks_file(f.prefix), ChecksRecord(
             check_fingerprint="stale" if stale_checks else f.check_fingerprint, outcomes=outcomes, time="t").model_dump())

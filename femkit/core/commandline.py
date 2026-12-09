@@ -93,6 +93,10 @@ class CommandWords(Model):
     right: templated("value") = Field(description="a finding's one value that would be right: `{value}`")
     choices: templated("values") = Field(description="a finding's values that would be right: `{values}`")
     lines: Said = Field(description="how a list is answered at a question")
+    none: Said = Field(description="the answer that states a list empty, at the question of a list a flag states "
+                                   "empty")
+    empty: templated("none", "says") = Field(description="how that list is answered empty: `{none}`, the answer, "
+                                                         "and `{says}`, what an empty list says")
     no_answer: Said = Field(description="how a question is left unanswered")
     not_text: templated("answer") = Field(description="an answer holding what is not text: `{answer}`")
     again: Said = Field(description="what follows an answer refused")

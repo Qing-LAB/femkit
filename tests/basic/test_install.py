@@ -30,11 +30,6 @@ def ids(p: Plan) -> list[str]:
     return [s.id.split("/", 1)[1] for s in p.steps]
 
 
-@pytest.fixture(autouse=True)
-def launcher():
-    """Its checks run on two MPI ranks, so a plan needs a launcher (envs.md § 6.5)."""
-
-
 @pytest.fixture
 def cuda():
     set_key("build.cuda_architectures", ["89"])

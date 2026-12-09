@@ -147,7 +147,7 @@ def _environments(ctx: Context) -> Any:
             f, state = observe(ctx, name)
             out[name] = {"state": state.value, "gpu": gpu(ctx, f, state),
                          "install_fingerprint": f.manifest.install_fingerprint if f.manifest else None,
-                         "solver_version": f.manifest.solver_version if f.manifest else None}
+                         "version": f.manifest.version if f.manifest else None}
         return {k: {kk: vv for kk, vv in v.items() if vv is not None} for k, v in out.items()}
     except Refusal as exc:
         return unknown(f"env list could not run: {exc}")

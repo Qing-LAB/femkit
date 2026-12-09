@@ -610,7 +610,7 @@ def test_a_run_enters_by_the_shell_hook_its_manager_prints_never_a_file_guessed_
     than from the manager its target's record names, by the manager's own command — a hook file formed
     from the manager's root, which on a cluster may be a module's wrapper's — so it enters no
     environment; or goes on where that manager is not there (jobs.md § 4, block 8; envs.md
-    § 3.8)."""
+    § 5.4)."""
     calc = calculation(tmp_path / "calc", "true\n")
     prepared(calc)
     launched(calc)

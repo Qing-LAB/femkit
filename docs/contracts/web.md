@@ -578,7 +578,7 @@ flowchart LR
   under `femkit.sources`, the files the bundle is built from, its lock file
   included.
 - **Built by `web build`**, an operation like any other, with the Node.js of
-  the `web` environment ([`envs.md`](envs.md) § 3.6;
+  the `web` environment ([`envs.md`](envs.md) § 3.7;
   `env install web`). It never uses the control environment, and never a
   Node.js of the person's own. It takes these steps:
   - It copies the declared sources into `<cache>/frontend/work/`.
@@ -622,7 +622,7 @@ The supervisor runs, as a child process, the `server` program that
 `programs.toml` declares. That program is femkit's module `femkit.web`,
 handed to it as `--module`. The child runs on the `web` environment's
 Python, as femkit starts its own programs (`dirs.femkit_argv`,
-`dirs.femkit_env`; [`envs.md`](envs.md) § 8), with the checkout as its
+`dirs.femkit_env`; [`envs.md`](envs.md) § 5.5), with the checkout as its
 working folder. The supervisor is started the same way, on the control
 environment's Python.
 

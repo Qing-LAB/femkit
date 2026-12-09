@@ -359,7 +359,7 @@ def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
     """The variables a session's commands run with: ``base`` without `unset`'s, the session's
     home, a terminal 80 columns wide — what click wraps a help text to — and UTF-8. The Python
     settings reach a session's Python commands other than `femkit`, which runs isolated and reads
-    none of them (envs.md § 8); click writes each line as it prints it."""
+    none of them (envs.md § 5.5); click writes each line as it prints it."""
     gone = unset()
     env = {k: v for k, v in base.items() if k not in gone}
     env.update(HOME=str(home_folder), COLUMNS="80", LC_ALL="C.UTF-8", PYTHONNOUSERSITE="1",

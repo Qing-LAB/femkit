@@ -74,7 +74,7 @@ and the states it reports
 - **The web tier's browser tests** (`tests/web/test_canvas.py`) drive the
   built page in a headless chromium, through Playwright and
   pytest-playwright. These are the `web` environment's opt-in test tooling,
-  which a plain install leaves out ([`envs.md`](envs.md) § 4.1).
+  which a plain install leaves out ([`envs.md`](envs.md) § 3.7).
   - The tooling lives in the environment the tier runs in, not in one of its
     own. The browser tests start the real server, so the process running
     them needs femkit's own imports and flask, which are the `web`

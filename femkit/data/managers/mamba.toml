@@ -5,6 +5,9 @@
 # script reads them without a TOML parser (envs.md § 8).
 version = ["{exe}", "--version"]
 version_pattern = '(\d+\.\d+(?:\.\d+)?)'
+# How long femkit waits for one of its queries to the manager — its version, its information, its
+# list of environments — in seconds: the limit femkit has kept for it, not measured.
+timeout = 60
 # The root is `root_prefix` in 1.x's answer and `base environment` in 2.x's.
 root = { argv = ["{exe}", "info", "--json"], key = ["root_prefix", "base environment"] }
 platform = { argv = ["{exe}", "info", "--json"], key = "platform" }

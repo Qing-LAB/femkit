@@ -540,7 +540,7 @@ may import ([`models.md`](models.md) § 5.2).
 **A project's own packages.** An environment with a table of its name in
 the project file takes exactly what the project lists there
 ([`envs.md`](envs.md) § 3.6), and `env install` installs
-them into it ([`envs.md`](envs.md) § 6.1). Which environments take them, and
+them into it ([`envs.md`](envs.md) §§ 3.6, 4.1). Which environments take them, and
 for which scripts, is [`models.md`](models.md) § 2.
 
 In summary, each slot by its source:
@@ -1733,7 +1733,7 @@ femkit never removes or overwrites it ([`jobs.md`](jobs.md) § 2). Each
 output is opened as its artifact type says (§ 2.2). A view with an
 environment is a `shell` action ([`web.md`](web.md) § 7.2) that carries
 that environment's entry lines: the machine's preamble, then the
-activation, written by the one writer ([`envs.md`](envs.md) § 7.3;
+activation, written by the one writer ([`envs.md`](envs.md) § 5.4;
 [`jobs.md`](jobs.md) § 4). So the line runs from the person's shell. A view
 outside femkit names the file alone. `study flow` shows each stage's
 outputs and their views. `case list` names each case's stages and states.

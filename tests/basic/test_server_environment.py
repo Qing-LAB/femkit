@@ -53,8 +53,8 @@ A_SHADOW = "raise SystemExit('the person\\'s own package was imported in femkit\
 def test_femkits_own_program_imports_femkit_whatever_python_path_the_person_set(tmp_path):
     """Fails if femkit's own program — the server's supervisor, its child, a check program — started
     the one way femkit starts them, takes a module from the person's own `PYTHONPATH` in place of
-    femkit's; the `femkit` command exports no path, so nothing else keeps it out (envs.md § 8:
-    "no file of the person's stands in for a module femkit imports"). The same start with the
+    femkit's; the `femkit` command exports no path, so nothing else keeps it out (envs.md § 5.5:
+    "the clean start with the checkout alone as its `PYTHONPATH`"). The same start with the
     person's environment as it is shows the shadow would be taken."""
     import subprocess
     import sys
@@ -74,7 +74,7 @@ def test_femkits_own_program_imports_femkit_whatever_python_path_the_person_set(
 def test_the_supervisor_its_child_and_a_prefixs_check_programs_start_as_femkits_own_programs(manager):
     """Fails if the server's supervisor, its child or a check program inside a prefix is started
     otherwise than as femkit's own program — a second form beside `femkit_argv` and `femkit_env`
-    (envs.md § 8; conventions.md § 2: one way)."""
+    (envs.md § 5.5; conventions.md § 2: one way)."""
     from femkit.core import dirs
     from femkit.envs import start
     from femkit.envs.inside import Inside

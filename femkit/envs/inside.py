@@ -11,7 +11,7 @@ built yet, plan § 4, M1) — from the clean start every process for an environm
 femkit's own programs, and the variables the program's declaration sets, each file one of them
 names that it reads made empty where there is none (`Inside.run`). A program's own command is its
 declaration's: femkit's module started the one way femkit starts its programs (`dirs.femkit_argv`,
-envs.md § 8), or a tool's command (`Inside.program`). Whether an environment may be used at all is
+envs.md § 5.5), or a tool's command (`Inside.program`). Whether an environment may be used at all is
 its state's, asked before (`state.usable`).
 """
 
@@ -77,7 +77,7 @@ class Inside:
         """The one way a command starts inside an environment (envs.md § 5): ``argv``, as `argv`
         or `program` wrote it, with its `variables`; each file a variable of ``declared`` names that
         it reads made empty where there is none; within ``declared``'s time limit, or ``timeout``
-        for a command no program declares — a check's own, a version command's."""
+        for a command no program declares — a check's own."""
         variables = self.variables(declared, checkout=checkout, work=work, more=more)
         for name in declared.files if declared is not None else ():
             if not Path(variables[name]).exists():
