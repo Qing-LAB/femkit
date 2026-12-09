@@ -1390,12 +1390,14 @@ makes one plan, asks for one consent, then does five parts in order:
   a kept record, or a record not written while an activation key is unset.
   The exit is 0 only when every part is done or left alone and `doctor`
   finds the machine ready.
-- It ends with the lines that enter the control environment the way the
-  person enters any of the manager's environments, taken by
-  `manager.entry` (§ 5.4): the preamble, the activation of `femkit` by its
-  name, and `femkit doctor`. While an activation key is unset, the lines
-  name `config init`, which asks for it. A new shell does not need these
-  lines, since `femkit` is on its path (§ 8.3).
+- Where the `femkit` command is not on this shell's path — no link, or
+  the link's folder not on `PATH` (§ 8.3) — it ends with the lines that
+  enter the control environment the way the person enters any of the
+  manager's environments, taken by `manager.entry` (§ 5.4): the preamble,
+  the activation of `femkit` by its name, and `femkit doctor`. While an
+  activation key is unset, the lines name `config init`, which asks for it.
+  Where `femkit` is on the path, it prints none: one way in, the command
+  (the person, 2026-12-09).
 - Its next step is `project demos`, or first, while `paths.projects` is
   unset, the step `settings.steps` gives for it, `config init`, which asks
   for it ([`config.md`](config.md) § 3.2). The demos are no part of bootstrap: `env
@@ -1512,7 +1514,10 @@ manager with no kind file is listed, with that reason, and never replaced
 silently: a terminal asks, and `--yes` is refused. The first manager found
 is proposed. For a verb that changes environments (`bootstrap`, `install`,
 `validate`, `clean`), a terminal asks which to use, and Enter
-takes the proposal; `--yes` takes it; other verbs take it and say so. With
+takes the proposal; `--yes` takes it; other verbs take it and say so. It
+asks even when it found only one: on a cluster, the one found may not be
+the one meant, its module not loaded yet (the person, 2026-12-09: "user may
+forgot to load modules on a HPC node"). With
 none found, the script exits 2, listing what it found and where it looked,
 and saying that on a cluster the manager's module is loaded first.
 

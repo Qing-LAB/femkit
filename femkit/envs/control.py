@@ -278,6 +278,19 @@ def not_a_link(at: Path) -> UsageError:
                       code="not-a-link", subject=str(at))
 
 
+def on_path(ctx: Context, folder: Path) -> bool:
+    """Whether ``folder`` is on the `PATH` of the shell femkit was typed in (envs.md § 8.3)."""
+    return str(folder) in ctx.env.get("PATH", "").split(os.pathsep)
+
+
+def reachable(ctx: Context) -> bool:
+    """Whether `femkit` is on this shell's path: the link its record names is a link to the
+    command, in a folder on `PATH` — where it is not, bootstrap ends with the lines that enter the
+    control environment (envs.md § 7.3)."""
+    f, _ = observe(ctx)
+    return f.linked and f.link is not None and on_path(ctx, f.link.parent)
+
+
 def linking(ctx: Context, folder: Path | None) -> tuple[Linking | None, list[Issue]]:
     """The `femkit` command this checkout writes for the control environment the manager lists,
     handing femkit the manager this run was handed; the link `<bin>/femkit` — `<bin>` ``folder``,
@@ -294,7 +307,7 @@ def linking(ctx: Context, folder: Path | None) -> tuple[Linking | None, list[Iss
         raise Refused(f"the {m.label} is {state.value}", m.next(state, f), code="control-absent", subject=COMMAND)
     folder = folder or (f.link.parent if f.link else Path.home() / LINK_FOLDER)
     at, launcher = folder / dirs.COMMAND, where / LAUNCHER
-    issues = [] if str(folder) in ctx.env.get("PATH", "").split(os.pathsep) else [Issue(
+    issues = [] if on_path(ctx, folder) else [Issue(
         severity="info", code="not-on-path", subject=str(folder),
         message=f"{text.path(folder)} is not on this shell's PATH: add this line to your ~/.bashrc, or enter the "
                 "control environment by the lines bootstrap ends with",

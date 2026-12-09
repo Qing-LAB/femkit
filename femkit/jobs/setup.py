@@ -186,7 +186,7 @@ class BootstrapOutcome(Outcome):
     rows: list[BootstrapRow] = Field(default_factory=list, description="each item, in order")
     doctor: DoctorResult | None = Field(default=None, description="doctor, run last")
     entry: list[view.Action] = Field(default_factory=list, description="the lines that enter femkit's environment "
-                                     "in a shell here")
+                                     "in a shell here, where `femkit` is not on its path")
     next: list[view.Action] = Field(default_factory=list, description="what to do next: set your projects root if "
                                     "unset, then place femkit's demos in it", json_schema_extra={"doc": "envs.md § 7.3"})
 
@@ -252,12 +252,13 @@ def _enters(ctx: Context, req: BootstrapRequest, command: str | None) -> None:
 
 def entry_lines(ctx: Context, config: settings.UserConfig) -> list[view.Action]:
     """The lines that enter femkit's control environment as a person enters any of the manager's,
-    which a new shell does not need (envs.md § 7.3): the preamble, then the activation the person
-    stated of the control environment, by its name — which puts `femkit` on the path too — both
-    taken by the one way every place takes them (`manager.entry`); while an activation key is
-    unset, `config init`, which asks for it (`settings.steps`); then `femkit doctor`. The lines are
-    written with the manager's kind: refused while the invocation names none, or while its kind has
-    no form of the command, which bootstrap's plan refuses first."""
+    which bootstrap ends with only where `femkit` is not on this shell's path (envs.md § 7.3): the
+    preamble, then the activation the person stated of the control environment, by its name — which
+    puts `femkit` on the path too — both taken by the one way every place takes them
+    (`manager.entry`); while an activation key is unset, `config init`, which asks for it
+    (`settings.steps`); then `femkit doctor`. The lines are written with the manager's kind: refused
+    while the invocation names none, or while its kind has no form of the command, which
+    bootstrap's plan refuses first."""
     m = resolve(ctx)
     entered = manager.entry(m.kind_name, m.kind, str(m.path), catalogue.managed(ctx, dirs.CONTROL),
                             config.activation.preamble or (), config.activation.command)
@@ -427,7 +428,7 @@ class EnvBootstrap:
         rows.sort(key=lambda r: order.index(r.part))
         c = again()
         config = settings.load(c).config
-        entry = entry_lines(c, config)   # its manager named, as its plan required
+        entry = [] if control.reachable(c) else entry_lines(c, config)   # its manager named, as its plan required
         then = [*(settings.steps([settings.PROJECTS]) if config.paths.projects is None else ()), *makers.setup()]
         return BootstrapOutcome(plan=plan, status=status, log=str(where), rows=rows, issues=issues,
                                 doctor=doctor.run(doctor.request(), c), entry=entry, next=then)

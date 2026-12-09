@@ -629,6 +629,18 @@ def test_bootstrap_says_the_line_that_puts_the_links_folder_on_path_where_this_s
     assert said() == []
 
 
+def test_bootstrap_ends_with_the_lines_that_enter_femkit_only_where_femkit_is_not_on_the_path(manager, monkeypatch):
+    """Fails if bootstrap ends with the lines that enter femkit's control environment where the
+    `femkit` it linked is on this shell's path — a second way in beside the command — or ends
+    without them where it is not, so the person has no way in (envs.md § 7.3, the person,
+    2026-12-09)."""
+    stand(control(), True, 0o755, "its own", command=None, linked=False)
+    entry = apply("env.bootstrap", **GIVEN, bin=str(bin_folder())).entry
+    assert entry and entry[-1].call.operation == "doctor"
+    monkeypatch.setenv("PATH", f"{bin_folder()}{os.pathsep}{os.environ['PATH']}")
+    assert apply("env.bootstrap", **GIVEN).entry == []
+
+
 def test_a_relative_bin_is_refused_before_anything_is_made(manager):
     """Fails if `--bin` naming a relative folder is taken from where bootstrap runs, so the link
     would land wherever it was typed (envs.md § 8.3; config.md § 2)."""

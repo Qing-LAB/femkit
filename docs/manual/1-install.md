@@ -131,9 +131,10 @@ place of `--no-preamble`. The activation must be one your package manager
 has: `bootstrap` refuses `mamba activate` with conda before it starts, naming
 the ones it has.
 
-`bootstrap` ends with a report of each part and the lines that enter
-femkit's control environment the way you enter any conda environment of yours.
-Then it names your next step, `femkit project demos`, which places femkit's
+`bootstrap` ends with a report of each part. Where `femkit` is not yet on
+your shell's path, it also prints the lines that enter femkit's control
+environment the way you enter any conda environment of yours. Then it
+names your next step, `femkit project demos`, which places femkit's
 examples in your projects root (chapter 2) — after `femkit config init`,
 which asks for that folder, while you have not chosen it yet.
 

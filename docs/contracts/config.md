@@ -179,7 +179,7 @@ not its help.
 | `build.jobs` | every build's compile |
 | `activation.preamble` | `job probe --write`, which copies it into the machine record ([`jobs.md`](jobs.md) § 9.1). A run script runs it from the record before it enters an environment ([`jobs.md`](jobs.md) § 4) |
 | `activation.command` | The same readers. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
-| both activation keys | Also read from `config.toml` by `env bootstrap`, for the lines it ends with ([`envs.md`](envs.md) § 7.3), and by `serve`, which starts the web server's child by them ([`web.md`](web.md) § 4) |
+| both activation keys | Also read from `config.toml` by `env bootstrap`, for the lines it ends with where `femkit` is not on the shell's path ([`envs.md`](envs.md) § 7.3), and by `serve`, which starts the web server's child by them ([`web.md`](web.md) § 4) |
 | `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). A megabyte is 1 000 000 bytes, `settings.MB`. One function, `settings.upload_limit`, reads it, in bytes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
 
 The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
