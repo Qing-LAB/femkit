@@ -31,8 +31,7 @@ from femkit.core.commandline import OwnOption, declared
 from femkit.core.errors import ConsentDeclined, PlanStale, Refusal, Refused, UsageError
 from femkit.core.operations import Ask, Context, FileOutcome, Operation, Plan, PlanAnswer, Result, Step
 from femkit.core.schema import described, pointer
-from femkit.core.text import said
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.definitions.groups import CommandGroup, group_name
 from femkit.registry import offered, operations
@@ -257,7 +256,7 @@ class TerminalObserver:
         self.runs.append({"total": len(plan.steps)})
         if plan.steps:  # `[group verb]`, as a refusal reads; the log folder names what it acts on
             self._say(f"[{_tag(plan.operation)}] "
-                      + said(declared().words.logs, steps=text.count(len(plan.steps), "step"), folder=text.path(where)))
+                      + str(say(declared().words.logs, steps=say(text.count(len(plan.steps), "step")), folder=where)))
 
     def step_start(self, step: Step, index: int, total: int) -> None:
         run = self.runs[-1]
@@ -273,10 +272,10 @@ class TerminalObserver:
         took = text.duration(seconds)
         if outcome == "done":
             if seconds >= 1:  # a step done at once needs no second line
-                self._say(f"{run['head']} {said(words.done, took=took)}")
+                self._say(f"{run['head']} {say(words.done, took=say(took))}")
             return
-        ended = [said(words.ended, outcome=outcome.upper(), took=took), *([said(words.log, path=text.path(log))]
-                                                                           if log else [])]
+        ended = [str(say(words.ended, outcome=say(outcome.upper()), took=say(took))),
+                 *([str(say(words.log, path=Path(log)))] if log else [])]
         self._say(f"{run['head']} {'; '.join(ended)}")
         for line in _tail(log) if log else []:
             self._say(f"      | {line}")
@@ -316,7 +315,8 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
     is_list = commandline.spelling(ask.key, op.request.model_fields[ask.key]).many
     words, warning = declared().words, declared().marks.warning      # its mark, a finding's (api.md § 4.4)
     hints = [*([words.lines] if is_list else []),
-             *([said(words.empty, none=words.none, says=ask.empty.says)] if ask.empty else []), words.no_answer]
+             *([str(say(words.empty, none=words.none, says=Sentence.plain(ask.empty.says)))] if ask.empty else []),
+             words.no_answer]
     click.echo("", err=True)
     for line in ask.context:
         click.echo(f"  {line}", err=True)
@@ -326,8 +326,8 @@ def _answer(op: Operation, ask: Ask, req: Any, ctx: Context) -> dict[str, Any]:
         if given is None:
             return {}
         if bad := [v for v in (given if is_list else [given]) if not v.isprintable()]:
-            typed = quoted(bad[0].encode("unicode_escape").decode())     # the keys as their escapes
-            click.echo(f"  {warning} {said(words.not_text, answer=typed)}; {words.again}", err=True)
+            said = say(words.not_text, answer=bad[0])                 # the keys as their escapes (core.md § 12)
+            click.echo(f"  {warning} {said}; {words.again}", err=True)
             continue
         none = ask.empty is not None and (given if is_list else [given]) == [words.none]
         answer = {ask.empty.field: True} if none else {ask.key: given}
@@ -359,12 +359,12 @@ def _consent(plan: Plan, yes: bool, tag: str, again: str) -> None:
         return
     words = declared().words
     if not _can_ask():
-        raise ConsentDeclined(words.no_terminal,
+        raise ConsentDeclined(say(words.no_terminal),
                               tuple(view.shell(f"{again} {o.flags[0]}", note=o.help) for o in _own() if o.unasked),
                               code="no-terminal", subject=plan.operation)
     click.echo(_tagged(tag, plan.text()), err=True)
     if not click.confirm(words.proceed, default=False, err=True):
-        raise ConsentDeclined(words.declined, code="declined", subject=plan.operation)
+        raise ConsentDeclined(say(words.declined), code="declined", subject=plan.operation)
 
 
 def _execute(op: Operation, values: dict, handed: Context | None) -> int:
@@ -393,7 +393,7 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
         outcome = op.apply(plan, ctx, TerminalObserver())  # an empty plan too: the result is always an outcome
         if to is not None and isinstance(outcome, FileOutcome) and outcome.ok():
             _write(op, outcome, to, _again(op, req))
-            click.echo(_tagged(tag, said(declared().words.wrote, name=outcome.name, path=text.path(to))), err=True)
+            click.echo(_tagged(tag, str(say(declared().words.wrote, name=outcome.name, path=to))), err=True)
         _emit(as_json, outcome, tag)
         return 0 if outcome.ok() else 1
     except Refusal as exc:
@@ -401,13 +401,13 @@ def _execute(op: Operation, values: dict, handed: Context | None) -> int:
             click.echo(view.RefusalAnswer.of(exc).model_dump_json(indent=2))
         else:   # the findings it rests on before its sentence (core.md § 9)
             words = declared().words
-            lines = [said(words.refused, reason=exc)] + text.next_block(words.instead, exc.next)
+            lines = [str(say(words.refused, reason=exc.sentence))] + text.next_block(words.instead, exc.next)
             click.echo("\n".join([*text.findings(exc.issues), _tagged(tag, "\n".join(lines))]), err=True)
         return 2
     except Exception as exc:  # a defect or an unavailable system (core.md § 9): the surface's one report of it
         click.echo(traceback.format_exc(), err=True)
         if getattr(exc, "femkit_log", None):
-            click.echo(said(declared().words.log, path=text.path(exc.femkit_log)), err=True)
+            click.echo(str(say(declared().words.log, path=Path(exc.femkit_log))), err=True)
         if as_json:   # stdout holds exactly one document (api.md § 4.2)
             click.echo(view.DefectAnswer.of(exc).model_dump_json(indent=2))
         return 1
@@ -422,7 +422,7 @@ def _destination(op: Operation, given: str | None, dry_run: bool, again: str) ->
         return None
     own = declared().options.to_file
     if given is None:
-        raise UsageError(said(declared().words.to_missing, option=own.flags[0], help=own.help),
+        raise UsageError(say(declared().words.to_missing, option=own.flags[0], help=Sentence.plain(own.help)),
                          (view.shell(f"{again} {own.flags[0]} {own.takes}", note=own.help),),
                          code="to-missing", subject=op.name)
     to = Path(os.path.abspath(Path(given).expanduser()))   # from the folder the command runs in, `..` read
@@ -439,7 +439,7 @@ def _outside(op: Operation, plan: Plan, to: Path, again: str) -> None:
     held = next((s for s in op.sources(plan) if real.is_relative_to(os.path.realpath(s))), None)
     if held is not None:
         outside, words = Path.home() / to.name, declared().words
-        raise Refused(said(words.to_inside, file=text.path(to), folder=text.path(held), outside=text.path(outside)),
+        raise Refused(say(words.to_inside, file=to, folder=Path(held), outside=outside),
                       (view.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(outside))}",
                                   note=words.outside),),
                       code="to-inside", subject=str(to))
@@ -448,7 +448,7 @@ def _outside(op: Operation, plan: Plan, to: Path, again: str) -> None:
 def _there(to: Path, again: str) -> Refused:
     """``to`` refused, a file or folder being there: the command again with another."""
     own, words = declared().options.to_file, declared().words
-    return Refused(said(words.to_exists, file=text.path(to)),
+    return Refused(say(words.to_exists, file=to),
                    (view.shell(f"{again} {own.flags[0]} {own.takes}", note=words.another),), code="to-exists",
                    subject=str(to))
 
@@ -465,7 +465,7 @@ def _write(op: Operation, outcome: FileOutcome, to: Path, again: str) -> None:
         words = declared().words
         anew = view.shell(f"{again} {declared().options.to_file.flags[0]} {shlex.quote(str(to))}",
                           note=words.plan_again)
-        raise PlanStale(said(words.unwritten, reason=exc, file=text.path(to)), (anew,), code=exc.code,
+        raise PlanStale(say(words.unwritten, reason=exc.sentence, file=to), (anew,), code=exc.code,
                         subject=exc.subject) from None
 
 

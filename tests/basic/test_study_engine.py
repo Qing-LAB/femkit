@@ -166,12 +166,12 @@ def test_a_forbidden_import_in_observe_py_says_what_would_be_right(laplace):
                 "import skimage.filters\nimport os\n\n\ndef potential_centre(case):")
     found = {(laplace / SCRIPT).read_text().splitlines()[i.line - 1]: i for i in at(checked(), "bad-import", SCRIPT)}
     assert set(found) == {"import skimage.filters", "import os"}
-    said = found["import skimage.filters"].message
-    assert "`[postprocess] packages`" in said and '`packages = ["skimage"]`' in said
-    assert "[postprocess]" not in found["import os"].message
+    said = kit.apart(found["import skimage.filters"].sentence)
+    assert "[postprocess] packages" in said and 'packages = ["skimage"]' in said
+    assert "[postprocess] packages" not in kit.apart(found["import os"].sentence)
     kit.rewrite(laplace / "definitions.py", "import numpy as np", "import numpy as np\nimport skimage")
     (other,) = at(checked(), "bad-import", "definitions.py")
-    assert "[postprocess]" not in other.message
+    assert "[postprocess] packages" not in kit.apart(other.sentence)
 
 
 def test_two_parts_reading_one_study_name_an_observable_once(laplace):
@@ -246,7 +246,7 @@ def test_an_observables_check_is_one_finding_per_key_and_code_naming_every_study
                     'studies = ["potential_distribution", "second"]')
     kit.rewrite(laplace / OBSERVABLES, '# groups = ["left"]', 'groups = ["top", "bottom"]')
     (found,) = at(checked(), "not-promised", OBSERVABLES, "observables.potential_centre.takes.groups")
-    assert all(w in found.message for w in ("`top`", "`bottom`", "`potential_distribution`", "`second`"))
+    assert {"top", "bottom", "potential_distribution", "second"} <= set(kit.apart(found.sentence))
 
 
 @pytest.mark.parametrize("old, new, key", [
@@ -265,17 +265,17 @@ def test_a_function_reading_what_its_takes_does_not_list_is_a_finding_before_any
     statement of what it uses (models.md § 5.2: "and nothing else"; conventions.md § 7)."""
     kit.rewrite(laplace / SCRIPT, old, new)
     (found,) = at(checked(), "not-taken", OBSERVABLES, key)
-    assert found.severity == "error" and ("`bias`" in found.message or "`left`" in found.message)
+    assert found.severity == "error" and {"bias", "left"} & set(kit.apart(found.sentence))
 
 
 def test_a_second_step_is_refused_until_steps_are_built(laplace, this_machine):
-    """Fails if a study holding a second step is not an error at its steps, saying several steps in
-    one study are not built yet, so `study prep` refuses it (models.md § 5.1: "A study holds one step
+    """Fails if a study holding a second step is not an error at its steps, so `study prep` refuses
+    it (models.md § 5.1: "A study holds one step
     until several are built …: each step after the first is an error, `not-built`, at its key, and
     the error refuses prep")."""
     kit.rewrite(laplace / STUDY, "[numerics]", '[steps.again]\nphysics = "electrostatics"\nkind = "stationary"\n\n'
                                                "[numerics]")
     (found,) = at(checked(), "not-built", STUDY, "steps.again")
-    assert found.severity == "error" and "not built yet" in found.message
+    assert found.severity == "error"
     with kit.refused(Refused, "has-findings"):
         kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")

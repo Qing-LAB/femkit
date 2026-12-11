@@ -23,7 +23,7 @@ from femkit.core import clock, dirs, persist, states, text
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, in_file, lines, say
 from femkit.definitions import catalogue
 from femkit.envs import state as env_state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
@@ -171,8 +171,9 @@ class MachineRecord(Model):
             return data
         written = data.get("schema") if isinstance(data, dict) else None
         if written != SCHEMA:
-            refuse("MachineRecord", [(("schema",), f"written with schema {text.show(written)}; this femkit reads {SCHEMA}: "
-                                           "rewrite it with `job probe --write` on that machine")])
+            refuse("MachineRecord", [(("schema",), say("written with schema {written}; this femkit reads {schema}: "
+                                                       "rewrite it with `job probe --write` on that machine",
+                                                       written=in_file(written), schema=SCHEMA))])
         return {k: v for k, v in data.items() if k != "schema"}
 
     def data(self) -> dict:
@@ -208,8 +209,8 @@ def path(name: str) -> Path:
     """Where the record ``name`` lies — the one rule of it (jobs.md § 9): `local`, this machine's own,
     `<config>/machine.toml`; any other, `<config>/machines/<name>.toml`."""
     if not NAME.fullmatch(name):
-        raise UsageError(f"{quoted(name)} is not a machine name: letters, digits, `.`, `_` and `-`", code="bad-name",
-                         subject=name)
+        raise UsageError(say("{name} is not a machine name: letters, digits, {marks}", name=name,
+                             marks=[".", "_", "-"]), code="bad-name", subject=name)
     return dirs.config_dir() / OWN if name == LOCAL else machines_dir() / f"{name}.toml"
 
 
@@ -229,8 +230,8 @@ def read(file: Path) -> MachineRecord:
     so: a file of that name in `machines/` is no record, said as every record that does not load is
     (jobs.md § 9)."""
     if file == machines_dir() / f"{LOCAL}.toml":
-        raise DefinitionError(file, [("", f"{quoted(LOCAL)} is this machine's own name, which another machine's "
-                                         "record never takes")])
+        raise DefinitionError(file, [("", say("{local} is this machine's own name, which another machine's record "
+                                             "never takes", local=LOCAL))])
     return load_toml(file, MachineRecord, {FILE: True})
 
 
@@ -250,7 +251,7 @@ def listing() -> list[tuple[str, Path, MachineRecord | None, str]]:
         try:
             out.append((name, file, read(file), ""))
         except DefinitionError as exc:
-            out.append((name, file, None, exc.summary()))
+            out.append((name, file, None, str(exc.summary())))
     return out
 
 
@@ -311,10 +312,12 @@ def settings_now(config: settings.UserConfig) -> Settings:
     return Settings.model_validate(tables)
 
 
-def stale(record: MachineRecord, config: settings.UserConfig) -> list[str]:
-    """The settings a record of this machine no longer shares with its config.toml (jobs.md § 9.3)."""
+def stale(record: MachineRecord, config: settings.UserConfig) -> list[Sentence]:
+    """The settings a record of this machine no longer shares with its config.toml (jobs.md § 9.3),
+    each its own sentence."""
     now = settings_now(config)
-    return [f"{d}: recorded {settings.key(d).shown(copied(record.settings, d))}, now {settings.key(d).shown(copied(now, d))}"
+    return [say("{key}: recorded {was}, now {now}", key=d, was=settings.key(d).shown(copied(record.settings, d)),
+                now=settings.key(d).shown(copied(now, d)))
             for d in settings.ACTIVATION if copied(record.settings, d) != copied(now, d)]
 
 
@@ -381,7 +384,7 @@ class RecordFacts:
     name: str             # the record's name
     there: bool           # its file is there
     problem: str | None   # why the file does not load; None when it loads, or is not there
-    drift: list[str]      # the settings it no longer shares with this machine's config.toml
+    drift: list[Sentence]  # the settings it no longer shares with this machine's config.toml
     installs: bool = False   # `env bootstrap`'s: it installs an environment, which the record would list as it was
 
 
@@ -424,7 +427,7 @@ def facts(file: Path, config: settings.UserConfig | None) -> RecordFacts:
     try:
         held = read(file)
     except DefinitionError as exc:
-        return RecordFacts(name=name, there=True, problem=exc.summary(), drift=[])
+        return RecordFacts(name=name, there=True, problem=str(exc.summary()), drift=[])
     return RecordFacts(name=name, there=True, problem=None, drift=stale(held, config) if config is not None else [])
 
 
@@ -432,7 +435,7 @@ def status(ctx: Context, file: Path, config: settings.UserConfig) -> tuple[Enum,
     """A record of this machine against this config.toml (jobs.md § 9.3): its state by the
     machine's rules, the detail — what drifted, or what is wrong — and its facts."""
     f = facts(file, config)
-    return machine(ctx).observe(f), f.problem or "; ".join(f.drift), f
+    return machine(ctx).observe(f), f.problem or str(lines(f.drift, "; ")), f
 
 
 def unknowns(record: MachineRecord) -> list[tuple[str, str]]:
@@ -454,11 +457,14 @@ def unknowns(record: MachineRecord) -> list[tuple[str, str]]:
     return found
 
 
-def differences(old: MachineRecord, new: MachineRecord) -> list[str]:
-    """What changed, part by part, leaving out when it was measured."""
+def differences(old: MachineRecord, new: MachineRecord) -> list[Sentence]:
+    """What changed, part by part, leaving out when it was measured, each its own sentence."""
     a, b = _flat(old.data()), _flat(new.data())
     skip = ("measured.", "sources.")   # key paths, as core writes them
-    return [f"{k}: {shown(a[k]) if k in a else '(absent)'} -> {shown(b[k]) if k in b else '(absent)'}"
+
+    def held(values: dict, k: str):
+        return shown(values[k]) if k in values else say("(absent)")
+    return [say("{key}: {was} -> {now}", key=k, was=held(a, k), now=held(b, k))
             for k in sorted(set(a) | set(b)) if not k.startswith(skip) and a.get(k) != b.get(k)]
 
 

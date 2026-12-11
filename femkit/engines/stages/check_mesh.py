@@ -3,7 +3,8 @@ after it in the environment that provides it:
 
     python check_mesh.py RECIPE REGIONS CHECKED OUTPUTS MESH [REPORT]
 
-A program run in the stage's job with `documents.py` and `report.py` beside it (framework.md § 1):
+A program run in the stage's job with `documents.py`, `report.py` and the message renderer,
+`sentence.py`, beside it (framework.md § 1):
 it imports the standard library and those alone, so it runs in every mesher's environment and opens
 no mesh. The mesher listed its groups, in its own library, in the region map.
 
@@ -30,27 +31,29 @@ import sys
 
 import documents
 import report as reports
+from sentence import say
 
-USAGE = "usage: python check_mesh.py RECIPE REGIONS CHECKED OUTPUTS MESH [REPORT]"
+USAGE = say("usage: {usage}", usage="python check_mesh.py RECIPE REGIONS CHECKED OUTPUTS MESH [REPORT]")
 
 
 def main(argv: list[str]) -> int:
     if len(argv) not in (5, 6):
         return documents.stop(USAGE, 2)
     recipe_file, regions_file, checked, outputs, mesh, *report_file = argv
-    missing = [f"the mesher wrote no {os.path.basename(f)}" for f in (mesh, *report_file) if not os.path.isfile(f)]
+    missing = [say("the mesher wrote no {file}", file=os.path.basename(f)) for f in (mesh, *report_file)
+               if not os.path.isfile(f)]
     try:
         recipe = documents.read(recipe_file, "recipe")
         regions = documents.read(regions_file, "regions")
         report = [documents.read(f, "report") for f in report_file if os.path.isfile(f)]
     except documents.Malformed as exc:
-        documents.judged(checked, outputs, str(exc), [])
-        return documents.stop(str(exc), 2)
+        documents.judged(checked, outputs, exc.sentence, [])
+        return documents.stop(exc.sentence, 2)
     promised = recipe["groups"]
     # One reason for each group, the region map's first: the report is of the same mesh.
     problems = {**{n: why for r in report for n, why in reports.held(r, promised, "the engine's mesh").items()},
                 **reports.held(regions, promised, "the mesh")}
-    reason = "; ".join([problems[n] for n in sorted(problems)] + missing) or None
+    reason = documents.reason_of([problems[n] for n in sorted(problems)] + missing)
     documents.judged(checked, outputs, reason, [regions_file, mesh, *report_file])
     return 0 if reason is None else documents.stop(reason)
 

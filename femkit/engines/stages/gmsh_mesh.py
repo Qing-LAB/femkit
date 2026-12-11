@@ -3,8 +3,8 @@ environment:
 
     python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
-standard library, Gmsh's Python module and `documents` only.
+A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, beside
+it (framework.md § 1): it imports the standard library, Gmsh's Python module and those only.
 
 RECIPE is a `recipe` document, GEOMETRY the geometry stage's shapes, `geometry.xao`. It meshes them
 as the recipe says, in Gmsh's terms (§ 6), and writes MESH as the type its definition writes,
@@ -28,6 +28,7 @@ import sys
 import gmsh
 
 import documents
+from sentence import Sentence, say
 
 #: Gmsh's option naming a field's entities of each dimension.
 LISTS = {0: "PointsList", 1: "CurvesList", 2: "SurfacesList", 3: "VolumesList"}
@@ -40,14 +41,14 @@ MOST_SAMPLES = {1: 10000, 2: 1000}
 
 def main(argv: list[str]) -> int:
     if len(argv) != 4:
-        return documents.stop("usage: python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS", 2)
+        return documents.stop(say("usage: {usage}", usage="python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS"), 2)
     recipe_file, geometry, mesh_file, regions_file = argv
     try:
         recipe = documents.read(recipe_file, "recipe")
     except documents.Malformed as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(exc.sentence, 2)
     if not os.path.isfile(geometry):
-        return documents.stop(f"there is no geometry at {geometry}")
+        return documents.stop(say("there is no geometry at {file}", file=geometry))
 
     # No option file of the person's is read, so a mesh depends on the geometry and the recipe
     # alone (§ 5); Gmsh's messages go to the run's log.
@@ -58,7 +59,8 @@ def main(argv: list[str]) -> int:
             gmsh.open(geometry)
             groups = mesh(recipe, locate(recipe["groups"]), mesh_file)
         except Exception as exc:
-            return documents.stop(f"Gmsh did not mesh {os.path.basename(geometry)}: {exc}")
+            return documents.stop(say("Gmsh did not mesh {file}: {why}", file=os.path.basename(geometry),
+                                      why=Sentence.plain(str(exc))))
     finally:
         gmsh.finalize()
     documents.write(regions_file, "regions", documents.make("regions", groups=groups))

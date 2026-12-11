@@ -52,10 +52,10 @@ from pydantic import Field, model_validator
 
 from femkit.core import view
 from femkit.core.issues import Issue
-from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_reference, closed, field_extras, meant,
-                                whole, written_keys)
+from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_reference, closed, closest, field_extras,
+                                meant, whole, written_keys)
 from femkit.core.units import UnitError
-from femkit.core.words import listed, quoted, spoken
+from femkit.core.sentence import Sentence, lines, say, spoken
 from femkit.definitions.formulations import FormulationDefinition
 from femkit.definitions.meshers import EngineRoute, route
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
@@ -114,7 +114,8 @@ class Solver(Model):
     @model_validator(mode="after")
     def _tolerance(self) -> "Solver":
         if (self.kind == "iterative") != (self.tolerance is not None):
-            raise ValueError("an `iterative` solver needs a `tolerance`, and a `direct` one takes none")
+            raise ValueError(say("an {iterative} solver needs a {tolerance}, and a {direct} one takes none",
+                                 iterative="iterative", tolerance="tolerance", direct="direct"))
         return self
 
 
@@ -261,8 +262,8 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
         try:
             c.units.unit(unit)
         except UnitError as exc:
-            yield c.issue(part, "display", code="bad-unit", label=unit, message=f"the display unit {quoted(unit)} does "
-                                                                                 f"not read: {exc}")
+            yield c.issue(part, "display", code="bad-unit", label=unit,
+                          sentence=say("the display unit {unit} does not read: {why}", unit=unit, why=exc.sentence))
     yield from _kinds(c, part, data)
     yield from _takes(c, part, data)
     yield from axes.check(c, part)
@@ -283,13 +284,15 @@ def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     first = next(iter(data.steps))
     for name in list(data.steps)[1:]:
         yield c.issue(part, *steps, name, code="not-built",
-                      message=f"{quoted(name)} is a second step beside {quoted(first)}: a study solves one step, as several "
-                              "steps in one study are not built yet")
+                      sentence=say("{name} is a second step beside {first}: a study solves one step, as several "
+                                   "steps in one study are not built yet", name=name, first=first))
     for name, step in data.steps.items():
         physics, f = formulation(c, step)
         if f is not None and step.kind not in f.kinds:
             yield c.issue(part, *c.opened.layout.objects[STEP_TYPE].keys, name, "kind", code="unsupported-kind",
-                          choices=f.kinds, message=f"{physics.formulation} does not support the {quoted(step.kind)} kind of calculation")
+                          choices=closest(step.kind, f.kinds),
+                          sentence=say("{formulation} does not support the {kind} kind of calculation",
+                                       formulation=physics.formulation, kind=step.kind))
 
 
 def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
@@ -304,16 +307,17 @@ def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
             if source not in data.steps or source == name:
                 others = [s for s in data.steps if s != name]
                 yield c.issue(part, *steps, name, "takes_from", what, code="no-such-step", label=source,
-                              choices=[f"{s}.{quantity}" for s in others],
-                              message=f"{quoted(source)} is no other step of this study: "
-                                      f"{listed(map(quoted, others)) or 'it has none'}")
+                              choices=closest(given, [f"{s}.{quantity}" for s in others]),
+                              sentence=say("{source} is no other step of this study: {others}", source=source,
+                                           others=others or say("it has none")))
                 continue
             after[name].append(source)
             f = formulation(c, data.steps[source])[1]
             if f is not None and quantity not in f.derived:
                 yield c.issue(part, *steps, name, "takes_from", what, code="no-such-quantity",
-                              choices=[f"{source}.{q}" for q in f.derived],
-                              message=f"the step {source} derives no {quoted(quantity)}" + meant(quantity, f.derived))
+                              choices=closest(given, [f"{source}.{q}" for q in f.derived]),
+                              sentence=say("the step {source} derives no {quantity}{meant}", source=source,
+                                           quantity=quantity, meant=meant(quantity, f.derived)))
     walking: list[str] = []
     done: set[str] = set()
 
@@ -324,7 +328,8 @@ def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
             circle = [*walking[walking.index(name):], name]
             done.update(circle)
             yield c.issue(part, *steps, circle[0], "takes_from", code="step-circle",
-                          message=f"the steps {' → '.join(circle)} take from each other in a circle")
+                          sentence=say("the steps {circle} take from each other in a circle",
+                                       circle=lines((say("{step}", step=n) for n in circle), " → ")))
             return
         walking.append(name)
         for source in after[name]:
@@ -344,7 +349,7 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     k = contract(c.opened, holder) if holder is not None else None
     if k is None:
         return
-    pairs = f"the study {quoted(part.address.name)} pairs"
+    pairs = say("the study {study} pairs", study=part.address.name)
     read: list[FormulationDefinition] = []
     for step in data.steps.values():
         p = cites(c, "physics", step.physics, PhysicsStep)
@@ -353,17 +358,19 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
             continue
         read.append(f)
         physics: Physics = p.data
-        here = f"{pairs} this physics with the component {quoted(k.part.address.name)}"
+        here = say("{pairs} this physics with the component {component}", pairs=pairs, component=k.part.address.name)
         dimension = str(k.dimension)
         if k.dimension is not None and dimension not in physics.meaning:
             yield c.issue(p, "meaning", dimension, code="no-meaning", choices=f.meanings.get(dimension, []),
-                          message=f"{here}, which is {dimension}-D: say under `meaning` what {dimension}-D means "
-                                  f"for {physics.formulation}")
+                          sentence=say("{here}, which is {frame}: say under {meaning} what {frame} means for "
+                                       "{formulation}", here=here, frame=Sentence.plain(f"{dimension}-D"),
+                                       meaning="meaning", formulation=physics.formulation))
         elif physics.meaning.get(dimension) == AXISYMMETRIC and k.axis is None:
             yield c.issue(holder, "frame", "symmetry", "axis", code="no-axis",
                           choices=closed(Symmetry.model_fields["axis"].annotation),
-                          message=f"{pairs} this component with the physics {quoted(step.physics)}, axisymmetric in "
-                                  f"{dimension}-D: name in the frame the axis the drawing turns about")
+                          sentence=say("{pairs} this component with the physics {physics}, axisymmetric in {frame}: "
+                                       "name in the frame the axis the drawing turns about", pairs=pairs,
+                                       physics=step.physics, frame=Sentence.plain(f"{dimension}-D")))
         for table in TABLES:
             for key, entry in getattr(physics, table).items():
                 at, group = ((table, key), key) if table == "conditions" else ((table, key, "on"), entry.on)
@@ -371,19 +378,21 @@ def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     recipe = cites(c, "mesh", data.mesh)
     for group in objects(c.opened, recipe, SIZE) if recipe is not None else {}:
         yield from _promised(c, recipe, ("sizes", group), k, group,
-                             f"{pairs} this recipe with the component {quoted(k.part.address.name)}")
+                             say("{pairs} this recipe with the component {component}", pairs=pairs,
+                                 component=k.part.address.name))
     yield from _filled(c, part, k, read)
     yield from _varies(c, part, data, k)
 
 
 def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract, group: str,
-              here: str) -> Iterator[Issue]:
+              here: Sentence) -> Iterator[Issue]:
     """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
     § 7): one it does not, `not-promised`, the groups it promises its choices."""
     if group not in k.groups:
         would = list(k.groups)
-        yield c.issue(holder, *at, code="not-promised", label=group, choices=would,
-                      message=f"{here}, which promises no group {quoted(group)}" + meant(group, would))
+        yield c.issue(holder, *at, code="not-promised", label=group, choices=closest(group, would),
+                      sentence=say("{here}, which promises no group {group}{meant}", here=here, group=group,
+                                   meant=meant(group, would)))
 
 
 def _filled(c: Checking, part: ProjectPart, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:
@@ -400,9 +409,10 @@ def _filled(c: Checking, part: ProjectPart, k: Contract, read: list[FormulationD
         for prop in needed:
             if not held.get(prop):
                 yield c.issue(m, "properties", prop, code="property-missing", label=prop,
-                              message=f"the study {quoted(part.address.name)} reads the {prop} of this material, which "
-                                      f"fills {quoted(group)} in {quoted(k.part.address.name)}: it holds no {prop}, nor a form "
-                                      "of it")
+                              sentence=say("the study {study} reads the {property} of this material, which fills "
+                                           "{group} in {component}: it holds no {property}, nor a form of it",
+                                           study=part.address.name, property=spoken(prop), group=group,
+                                           component=k.part.address.name))
 
 
 def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
@@ -433,8 +443,10 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
         if f is None or kind is None:
             continue
         supplied = _supplied(c, kind.supplies)
-        solves = (f"the step {quoted(name)} of {quoted(part.address.name)} is a {step.kind} calculation, which "
-                  + (f"supplies {_variables(kind.supplies)}" if kind.supplies else "supplies no variable"))
+        solves = say("the step {step} of {study} is a {kind} calculation, which {supplies}", step=name,
+                     study=part.address.name, kind=spoken(step.kind),
+                     supplies=say("supplies {variables}", variables=_variables(kind.supplies)) if kind.supplies
+                     else say("supplies no variable"))
         for group, assigned in k.assign.items():
             m = material(c.opened, assigned.material) if assigned.material is not None else None
             held = datasets(c, m) if m is not None else {}
@@ -444,36 +456,41 @@ def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterato
                          *by_axes.get((group, prop), [])]
                 at = (*assign, group, DATASETS, prop)
                 for dataset in dict.fromkeys(d for d in taken if d in named):
-                    answer, of = named[dataset], f"the dataset {quoted(dataset)} of {quoted(assigned.material)}"
+                    answer = named[dataset]
+                    of = say("the dataset {dataset} of {material}", dataset=dataset, material=assigned.material)
                     if answer.form != prop and (group, prop, dataset) not in said:
                         said.add((group, prop, dataset))
                         yield c.issue(k.part, *at, code="form-unconverted", label=dataset,
                                       choices=[d for d, a in named.items() if a.form == prop],
-                                      message=f"{of} is held as the {spoken(answer.form)}, which femkit does not convert "
-                                              f"yet to the {spoken(prop)} the study {quoted(part.address.name)} reads: use "
-                                              f"a dataset of the {spoken(prop)} itself")
+                                      sentence=say("{of} is held as the {form}, which femkit does not convert yet to "
+                                                   "the {property} the study {study} reads: use a dataset of the "
+                                                   "{property} itself", of=of, form=spoken(answer.form),
+                                                   property=spoken(prop), study=part.address.name))
                     variable = varies_with(answer.data, c.dispersion)
                     if variable is not None and variable not in supplied:
-                        why = f"{of} varies with the {spoken(variable)}"
-                        yet = "" if variable in anywhere else \
-                            f"; no step femkit has yet supplies the {spoken(variable)}"
+                        why = say("{of} varies with the {variable}", of=of, variable=spoken(variable))
+                        yet = say("") if variable in anywhere else \
+                            say("; no step femkit has yet supplies the {variable}", variable=spoken(variable))
                     elif variable is None and not supplied and isinstance(answer.data, ValueDataset) \
                             and answer.data.range not in (None, "all"):
-                        why = f"{of} is a value that holds only over its range, never at zero frequency"
-                        yet = "" if anywhere else "; no step femkit has yet supplies a variable"
+                        why = say("{of} is a value that holds only over its range, never at zero frequency", of=of)
+                        yet = say("") if anywhere else say("; no step femkit has yet supplies a variable")
                     else:
                         continue
                     yield c.issue(k.part, *at, code="dataset-varies", label=dataset,
                                   choices=[d for d, a in named.items()
                                            if a.form == prop and _holds(c, a.data, supplied)],
-                                  message=f"{solves}, and {why}: {_would(kind.supplies, prop)}{yet}")
+                                  sentence=say("{solves}, and {why}: {would}{yet}", solves=solves, why=why,
+                                               would=_would(kind.supplies, prop), yet=yet))
 
 
-def _would(supplies: list[str], prop: str) -> str:
-    """What would hold under a step supplying ``supplies`` (materials.md § 6)."""
+def _would(supplies: list[str], prop: str) -> Sentence:
+    """What would hold under a step supplying ``supplies`` (materials.md § 6), a sentence's part."""
     if not supplies:
-        return f"use a `value` of the {spoken(prop)} at zero frequency, its range `all`"
-    return f"use a dataset of the {spoken(prop)} that varies with {_variables(supplies)}, or with none"
+        return say("use a {value} of the {property} at zero frequency, its range {all}", value="value",
+                   property=spoken(prop), all="all")
+    return say("use a dataset of the {property} that varies with {variables}, or with none", property=spoken(prop),
+               variables=_variables(supplies))
 
 
 def _supplied(c: Checking, variables: list[str]) -> set[str]:
@@ -491,9 +508,10 @@ def _holds(c: Checking, dataset: Any, supplied: set[str]) -> bool:
     return bool(supplied) or not isinstance(dataset, ValueDataset) or dataset.range == "all"
 
 
-def _variables(variables: list[str]) -> str:
-    """Variables in a sentence: `the wavelength`, `the wavelength and the frequency`."""
-    return listed(f"the {spoken(v)}" for v in variables)
+def _variables(variables: list[str]) -> list[Sentence]:
+    """Variables in a sentence, a list's items: `the wavelength`, `the wavelength and the
+    frequency`."""
+    return [say("the {variable}", variable=spoken(v)) for v in variables]
 
 
 # ------------------------------------------------------------------ the engines that can solve it

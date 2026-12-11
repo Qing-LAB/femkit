@@ -18,6 +18,7 @@ from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.persist import atomic_write_text, write_json
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.envs import inside, layout
 from femkit.envs.install import VERSION
@@ -90,7 +91,7 @@ class BuildOutcome(Outcome):
     def report(self) -> view.Report:
         if self.status != "done":
             return view.Report(blocks=[view.Text(text=line) for line in self.plan.text(brief=True).splitlines()]
-                               + [view.Text(text=text.said(declared().words.log, path=text.path(self.log)))])
+                               + [view.Text(text=str(say(declared().words.log, path=Path(self.log))))])
         return view.Report(blocks=[view.Text(text=f"built the page: {text.count(len(self.written), 'file')} in "
                                                   f"{text.path(self.static)}")])
 

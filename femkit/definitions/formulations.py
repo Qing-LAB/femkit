@@ -10,6 +10,7 @@ from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validat
 from femkit.core import dirs, persist
 from femkit.core.markdown import headings
 from femkit.core.schema import Measure, Model, Number, as_quantity, refuse
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import UnitError
 from femkit.definitions.properties import NAME
 
@@ -28,11 +29,11 @@ class StepKind(Model):
         refuse("StepKind", self.references(info.context or {}))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """Each variable it supplies one of the dispersion file's `variables`, where ``context`` gives
         them: a check between files (definitions.md § 2.2)."""
         variables = context.get("variables")
-        return [(("supplies", i), f"{v!r} is none of the variables: {', '.join(sorted(variables))}")
+        return [(("supplies", i), say("{name} is none of the variables: {variables}", name=v, variables=sorted(variables)))
                 for i, v in enumerate(self.supplies) if variables is not None and v not in variables]
 
 
@@ -43,7 +44,8 @@ class StepKindList(RootModel[dict[str, StepKind]]):
 
     @model_validator(mode="after")
     def _names(self) -> "StepKindList":
-        refuse("StepKindList", [((name,), f"{name!r} is no step kind's name: its calculation, lowercase, with `_`")
+        refuse("StepKindList", [((name,), say("{name} is no step kind's name: its calculation, lowercase, with {mark}",
+                                              name=name, mark="_"))
                                 for name in self.root if not NAME.fullmatch(name)])
         return self
 
@@ -155,10 +157,10 @@ class FormulationDefinition(Model):
     @model_validator(mode="after")
     def _units_and_science(self, info: ValidationInfo) -> "FormulationDefinition":
         units = (info.context or {}).get("units")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         science = persist.read_text(dirs.checkout() / self.science)
         if science is None:
-            problems.append((("science",), f"{self.science} does not exist"))
+            problems.append((("science",), say("{science} does not exist", science=self.science)))
         texts = [(("unknown", "unit"), self.unknown.unit)]
         texts += [((table, k, "parameters", p, "unit"), spec.unit) for table in ("conditions", "sources")
                   for k, kind in getattr(self, table).items() for p, spec in kind.parameters.items()]
@@ -170,35 +172,39 @@ class FormulationDefinition(Model):
             try:
                 units.unit(text)
             except UnitError as exc:
-                problems.append((at, str(exc)))
+                problems.append((at, exc.sentence))
         if self.unknown.name not in self.derived:
-            problems.append((("derived",), f"names the unknown, {self.unknown.name!r}, as a step taking it does"))
+            problems.append((("derived",), say("names the unknown, {name}, as a step taking it does",
+                                               name=self.unknown.name)))
         anchors = {h.anchor for h in headings(science)} if science is not None else set()
         described = [((t, k), d) for t in ("constants", "properties", "conditions", "sources", "derived",
                                             "benchmarks")
                      for k, d in getattr(self, t).items()]
         kinds = set(self.conditions) | set(self.sources) | set(self.properties)
         for name, b in self.benchmarks.items():
-            problems += [(("benchmarks", name, "exercises", i), f"{e!r} is none of this formulation's kinds or "
-                          "properties") for i, e in enumerate(b.exercises) if e not in kinds]
+            problems += [(("benchmarks", name, "exercises", i), say("{name} is none of this formulation's kinds or "
+                                                                    "properties", name=e))
+                         for i, e in enumerate(b.exercises) if e not in kinds]
         for at, d in described if anchors else []:
             if d.section not in anchors:
-                problems.append(((*at, "section"), f"{self.science} has no section #{d.section}"))
+                problems.append(((*at, "section"), say("{science} has no section {section}", science=self.science,
+                                                       section=f"#{d.section}")))
         refuse("FormulationDefinition", problems + self.references(info.context or {}))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, where ``context`` gives them — a check between files
         (definitions.md § 2.2): each step kind it supports one of the `kinds`, each property it reads
         one of the property list's `properties` (materials.md § 1), each benchmark's project one of
         the project `templates`."""
         declared, listed, templates = context.get("kinds"), context.get("properties"), context.get("templates")
-        problems = [(("kinds", i), f"{k!r} is no step kind: {', '.join(sorted(declared))}")
+        problems = [(("kinds", i), say("{name} is no step kind: {kinds}", name=k, kinds=sorted(declared)))
                     for i, k in enumerate(self.kinds) if declared is not None and k not in declared]
-        problems += [(("properties", p), f"{p!r} is no property of femkit's list: {', '.join(sorted(listed))}")
+        problems += [(("properties", p), say("{name} is no property of femkit's list: {properties}", name=p,
+                                             properties=sorted(listed)))
                      for p in self.properties if listed is not None and p not in listed]
-        problems += [(("benchmarks", name, "project"), f"{b.project!r} is none of femkit's project templates: "
-                                                       f"{', '.join(sorted(templates))}")
+        problems += [(("benchmarks", name, "project"), say("{name} is none of femkit's project templates: {templates}",
+                                                           name=b.project, templates=sorted(templates)))
                      for name, b in self.benchmarks.items() if templates is not None and b.project not in templates]
         return problems
 

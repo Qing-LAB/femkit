@@ -10,13 +10,15 @@ The main loop and the library for the engine call it, each call one record:
     values(entries)                   the values the engine used: each its section, its key and its value,
                                       spelled as the tables spell it — text, as Elmer's echo is
     norm(value, solve)                a result norm
-    error(message)                    the run ends on an error; the step running ends with it
+    error(sentence)                   the run ends on an error, its sentence; the step running ends with it
     done()                            the main loop reached its end; the step running ends with it
 
 **One JSON record a line**, in the shape of femkit's event logs (core.md § 6): each record's
 `kind`, the moment it was written, `time`, as those logs write it — UTC, ISO 8601, to the second,
-`2026-11-24T09:30:00+00:00` — then its fields. A step's record holds the seconds the step before it
-took, `seconds`, measured by the process's monotonic clock, none for the first; `error` and `done`
+`2026-11-24T09:30:00+00:00` — then its fields. An error's record holds its sentence written whole,
+`message`, and its data, `sentence`, its template and its values (core.md § 12). A step's record
+holds the seconds the step before it took, `seconds`, measured by the process's monotonic clock,
+none for the first; `error` and `done`
 hold the seconds of the step they end. Each record is flushed at once, so a reader sees every
 record a run stopped by a signal wrote whole. The file is a record of the run, as its log is: never
 a document of the documents module, which writes each document once, whole.
@@ -27,9 +29,9 @@ run wrote no file. `steps` gives each step with the seconds it took, as the run-
 them (models.md § 9.1).
 
 Standard library only, with no import of femkit's but `clock`, how femkit writes a moment (core.md
-§ 1): it lies beside the main loop and every parser in a job, imported as `reporting`, with `clock`
-beside it (framework.md § 1; workflow.md § 2.1), and femkit's own process imports it as
-`femkit.engines.reporting`. A run of one process writes it; with ranks (not built), the first rank
+§ 1), and the message renderer, `sentence` (core.md § 12): it lies beside the main loop and every
+parser in a job, imported as `reporting`, with those beside it (framework.md § 1; workflow.md
+§ 2.1), and femkit's own process imports it as `femkit.engines.reporting`. A run of one process writes it; with ranks (not built), the first rank
 alone writes.
 """
 
@@ -41,11 +43,13 @@ from typing import IO, Iterable
 
 try:                                     # femkit's own process
     from femkit.core import clock
+    from femkit.core.sentence import Sentence, say
 except ImportError:                      # in a run: beside it
     import clock
+    from sentence import Sentence, say
 
 #: The schema of the records, which the first record states.
-SCHEMA = 1
+SCHEMA = 2
 #: Each record's kind, by the call that writes it.
 START, STEP, ITERATION, CONVERGED, VALUES, NORM, ERROR, DONE = (
     "start", "step", "iteration", "converged", "values", "norm", "error", "done")
@@ -98,9 +102,10 @@ def norm(value: float, solve: str | None = None) -> None:
     _write(NORM, solve=solve, norm=float(value))
 
 
-def error(message: str) -> None:
-    """The run ends on an error, ``message``; the step running ends with it."""
-    _write(ERROR, message=message, seconds=_ended())
+def error(sentence: Sentence) -> None:
+    """The run ends on an error, ``sentence``, kept whole — its words and its data; the step running
+    ends with it."""
+    _write(ERROR, message=str(sentence), sentence=sentence.data(), seconds=_ended())
 
 
 def done() -> None:
@@ -135,7 +140,8 @@ def records(file: str) -> list[dict]:
     *lines, _torn = held.split("\n")          # after the last newline: a line cut short, or nothing
     out = [json.loads(line) for line in lines]
     if out and out[0].get("kind") == START and out[0].get("schema") != SCHEMA:
-        raise ValueError(f"the run's messages are schema {out[0].get('schema')}; this module reads schema {SCHEMA}")
+        raise ValueError(say("the run's messages are schema {stated}; this module reads schema {current}",
+                             stated=out[0].get("schema"), current=SCHEMA))
     return out
 
 

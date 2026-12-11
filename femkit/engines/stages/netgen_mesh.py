@@ -3,8 +3,8 @@ route from the geometry, in the `ngsolve` environment:
 
     python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE
 
-A program run in the stage's job with `documents.py`, `carry.py` and `report.py` beside it
-(framework.md § 1): it imports the standard library, Netgen's and NGSolve's Python modules, and
+A program run in the stage's job with `documents.py`, `carry.py`, `report.py` and the message
+renderer, `sentence.py`, beside it (framework.md § 1): it imports the standard library, Netgen's and NGSolve's Python modules, and
 those alone. Its name is not Netgen's: a program's folder is first on its path, so a `netgen.py`
 there would stand in for Netgen's own module.
 
@@ -44,8 +44,9 @@ import ngsolve
 import carry
 import documents
 import report as reports
+from sentence import Sentence, say
 
-USAGE = "usage: python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE"
+USAGE = "python netgen_mesh.py RECIPE GEOMETRY GROUPS MESH REGIONS REPORT TOLERANCE"
 #: Netgen's OpenCASCADE kernel's list of a shape's pieces of each dimension.
 SHAPES = {0: "vertices", 1: "edges", 2: "faces", 3: "solids"}
 #: NGSolve's elements of a group, and its list of their regions' names, by how far the group's
@@ -61,33 +62,36 @@ UNKEPT = {2: (0,)}
 
 def main(argv: list[str]) -> int:
     if len(argv) != 7:
-        return documents.stop(USAGE, 2)
+        return documents.stop(say("usage: {usage}", usage=USAGE), 2)
     recipe_file, geometry, groups_file, mesh_file, regions_file, report_file, tolerance = argv
     try:
         recipe = documents.read(recipe_file, "recipe")
         built = documents.read(groups_file, "groups")
     except documents.Malformed as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(exc.sentence, 2)
     try:
         tolerance = float(tolerance)
     except ValueError:
         tolerance = math.nan
     if not (math.isfinite(tolerance) and tolerance > 0):
-        return documents.stop(f"{USAGE}: TOLERANCE is a number above 0", 2)
+        return documents.stop(say("usage: {usage}: {tolerance} is a number above 0", usage=USAGE,
+                                  tolerance="TOLERANCE"), 2)
     if not os.path.isfile(geometry):
-        return documents.stop(f"there is no geometry at {geometry}")
+        return documents.stop(say("there is no geometry at {file}", file=geometry))
 
     try:
         shape = occ.OCCGeometry(geometry).shape
     except Exception as exc:
-        return documents.stop(f"Netgen does not read {os.path.basename(geometry)}: {exc}")
+        return documents.stop(say("Netgen does not read {file}: {why}", file=os.path.basename(geometry),
+                                  why=Sentence.plain(str(exc))))
     problems = named(shape, built["groups"], recipe["dimension"], tolerance)
     if problems:
-        return documents.stop("; ".join(problems))
+        return documents.stop(documents.reason_of(problems))
     try:
         mesh = occ.OCCGeometry(shape, dim=recipe["dimension"]).GenerateMesh(maxh=recipe["size"])
     except Exception as exc:
-        return documents.stop(f"Netgen did not mesh {os.path.basename(geometry)}: {exc}")
+        return documents.stop(say("Netgen did not mesh {file}: {why}", file=os.path.basename(geometry),
+                                  why=Sentence.plain(str(exc))))
     # Through Netgen, whose format it is: to a name beside MESH carrying its extension, renamed in
     # whole.
     part = os.path.join(os.path.dirname(os.path.abspath(mesh_file)), ".mesh.part.vol")
@@ -97,7 +101,8 @@ def main(argv: list[str]) -> int:
     try:
         found = tally(ngsolve.Mesh(mesh_file), recipe["dimension"], recipe["groups"])
     except Exception as exc:
-        return documents.stop(f"NGSolve does not read the mesh Netgen wrote, {os.path.basename(mesh_file)}: {exc}")
+        return documents.stop(say("NGSolve does not read the mesh Netgen wrote, {file}: {why}",
+                                  file=os.path.basename(mesh_file), why=Sentence.plain(str(exc))))
     documents.write(regions_file, "regions", documents.make("regions", groups={
         name: {"dimension": recipe["groups"][name], "elements": elements} for name, (_, elements) in found.items()}))
     reports.write(report_file, {name: {"regions": regions, "elements": elements}
@@ -105,15 +110,15 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-def named(shape, groups: dict, frame: int, tolerance: float) -> list[str]:
+def named(shape, groups: dict, frame: int, tolerance: float) -> list[Sentence]:
     """Each group's pieces named on ``shape``'s, each the same by its centre and measure
     (`carry.carried`), but a group of a dimension Netgen keeps none of in a ``frame``-D mesh
     (`UNKEPT`), which the log says; what does not hold, nothing named then. A shape two groups'
     pieces are is named once, by the last of them in order of their names, which the log says."""
     unkept = sorted(name for name, group in groups.items() if group["dimension"] in UNKEPT.get(frame, ()))
     if unkept:
-        print(f"Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: "
-              + ", ".join(f"`{n}`" for n in unkept), flush=True)
+        print(say("Netgen keeps no group of their dimension in a {frame}-D mesh, so none is named: {groups}",
+                  frame=say(str(frame)), groups=unkept), flush=True)
     pieces = {d: distinct(getattr(shape, kind)) for d, kind in SHAPES.items()}
     low, high = shape.bounding_box
     found, problems = carry.carried({n: g for n, g in groups.items() if n not in unkept},
@@ -123,8 +128,8 @@ def named(shape, groups: dict, frame: int, tolerance: float) -> list[str]:
         return problems
     for (d, i), names in sorted(found.items()):
         if len(names) > 1:
-            print(f"{' and '.join(f'`{n}`' for n in names)} share a {d}-D piece: Netgen names a piece once, so "
-                  f"it is `{names[-1]}`'s alone in the mesh", flush=True)
+            print(say("{groups} share a {dimension}-D piece: Netgen names a piece once, so it is {group}'s alone in "
+                      "the mesh", groups=names, dimension=say(str(d)), group=names[-1]), flush=True)
         pieces[d][i].name = names[-1]
     return []
 

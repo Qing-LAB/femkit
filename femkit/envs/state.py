@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Callable, Literal, Sequence
 
 from femkit.config import settings
-from femkit.core import locks, states, text, view
+from femkit.core import eventlog, locks, states, text, view
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -33,9 +33,10 @@ from femkit.definitions.models import EnvironmentDefinition, ManagerKind, packag
 from femkit.envs import fingerprints, layout, manager
 
 from femkit.core.persist import read_record
-from femkit.core.words import quoted
+from femkit.core.schema import none_of
+from femkit.core.sentence import Sentence, lines, say
 from femkit.envs.records import ChecksRecord, Manifest
-from femkit.envs.requests import ENV_INSTALL, ENV_LIST
+from femkit.envs.requests import ENV_LIST, LogRequest
 
 #: An environment's GPU qualification (envs.md § 6.5): a summary of its device checks' outcomes —
 #: none declared, some without one, every one passed, or not — which allows and refuses nothing
@@ -58,9 +59,10 @@ class OptIn:
     present: bool
 
     @property
-    def said(self) -> str:
-        """It as a sentence names it: a package by its name, a step by its words as code."""
-        return quoted(self.name) if self.by == "step" else self.name
+    def said(self) -> Sentence:
+        """It as a sentence names it, with its reason: a package by its name, as its installer records
+        it, a step by its words, each set apart (core.md § 12)."""
+        return say("{name} ({reason})", name=self.name, reason=Sentence.plain(self.reason))
 
 
 def _pip_name(name: str) -> str:
@@ -110,10 +112,10 @@ def opt_in_present(prefix: Path | None, env: EnvironmentDefinition, conda: froze
                     prefix is not None and next(prefix.glob(step.leaves), None) is not None) for step in env.steps)
 
 
-def opt_in_said(items: Sequence[OptIn]) -> str:
+def opt_in_said(items: Sequence[OptIn]) -> Sentence:
     """Opt-in items as every sentence names them: each with its reason, `; ` between them — the one
-    renderer, for a plan's note of what a build leaves out and for what a prefix lacks (envs.md § 3.7)."""
-    return "; ".join(f"{o.said} ({o.reason})" for o in items)
+    way, for a plan's note of what a build leaves out and for what a prefix lacks (envs.md § 3.7)."""
+    return lines((o.said for o in items), "; ")
 
 
 @dataclass(frozen=True)
@@ -144,15 +146,15 @@ class EnvFacts:
         return [o for o in self.opt_in_present if not o.present]
 
     @property
-    def opt_in_lacking(self) -> str | None:
+    def opt_in_lacking(self) -> Sentence | None:
         """What an installed environment's prefix lacks of its opt-in items, each named with its reason
         (envs.md §§ 3.7, 7): the one sentence `env list` and `doctor` say it in; None where it lacks
         none, or where it is not installed, which its state says."""
         absent = self.opt_in_absent
         if not absent or self.prefix_kind != "environment":
             return None
-        return (f"{self.name} lacks {len(absent)} of its {text.count(len(self.opt_in_present), 'developer tool')}: "
-                f"{opt_in_said(absent)}")
+        return say("{name} lacks {n} of its {tools}: {items}", name=self.name, n=say(str(len(absent))),
+                   tools=say(text.count(len(self.opt_in_present), "developer tool")), items=opt_in_said(absent))
 
     @property
     def opt_in_missing(self) -> list[OptIn]:
@@ -232,8 +234,8 @@ BINDING = states.Binding("environment", {
             "orphan": lambda f: shlex.quote(str(f.orphan)) if f.orphan else None,
             # and what a task's sentence names (environment.toml's `[tasks]`)
             "managed": lambda f: f.managed,
-            "folder": lambda f: text.path(f.prefix) if f.prefix else None,
-            "checks": lambda f: text.count(len(f.declared_checks - f.device_checks), "CPU check")},
+            "folder": lambda f: f.prefix,
+            "checks": lambda f: say(text.count(len(f.declared_checks - f.device_checks), "CPU check"))},
    reads=frozenset({"busy", "absent", "failing", "ready"}),   # read by envs, jobs and server
    acts=frozenset({"clean", INSTALL, "install --clean", "validate", VALIDATE_GPU}),
    tasks=frozenset({USE, VALIDATE, DELIVER, RESUME, BUILD, RESTART, REBUILD, DISCARD, DEV_TOOLS, REMOVE}))
@@ -312,8 +314,8 @@ def usable(ctx: Context, name: str, by: str) -> EnvFacts:
     m = machine(ctx)
     if state is m.states.busy:
         locks.require_free(layout.subject(name))
-    raise Refused(f"{by} runs in {name}, which is {state.value}", m.next(state, f), code="not-allowed",
-                  subject=name)
+    raise Refused(say("{by} runs in {name}, which is {state}", by=say(by), name=name, state=state.value),
+                  m.next(state, f), code="not-allowed", subject=name)
 
 
 @dataclass(frozen=True)
@@ -362,9 +364,29 @@ def default_environments(ctx: Context) -> list[str]:
     return sorted(n for n, e in catalogue.environments(ctx).items() if e.default)
 
 
-def with_dev_tools(name: str) -> view.Action:
-    """The command that adds the environment ``name``'s opt-in test tooling (envs.md § 3.7)."""
-    return view.command(ENV_INSTALL, names=[name], with_dev_tools=True)
+@dataclass(frozen=True)
+class Tools:
+    """An environment's developer tools as their machine observes them (`developer_tools.toml`):
+    the environment, and whether its prefix — or the prefix the install being planned leaves —
+    lacks one of them (envs.md § 3.7)."""
+
+    name: str
+    opt_in_missing: bool
+
+
+#: Its one fact by the name the environment's table gives it (`environment.toml`, `opt_in_missing`).
+TOOLS = states.Binding("developer_tools", {"opt_in_missing": lambda t: t.opt_in_missing},
+                       values={"name": lambda t: t.name})
+
+
+def tools_steps(ctx: Context, name: str, opt_in_missing: bool) -> tuple[view.Action, ...]:
+    """What the state of the environment ``name``'s developer tools allows, by their table's row
+    (`developer_tools.toml`; api.md § 2.3): the install that adds them while one is missing
+    (``opt_in_missing``), nothing otherwise — the one source of that step, for `env list`, `doctor`
+    and `env install`."""
+    m = catalogue.machine(ctx, TOOLS)
+    tools = Tools(name, opt_in_missing)
+    return m.next(m.observe(tools), tools)
 
 
 def definition(ctx: Context, name: str) -> EnvironmentDefinition:
@@ -373,8 +395,8 @@ def definition(ctx: Context, name: str) -> EnvironmentDefinition:
     of."""
     envs = catalogue.environments(ctx)
     if name not in envs:
-        raise UsageError(f"no environment {quoted(name)}; environments: {', '.join(sorted(envs))}",
-                         (view.command(ENV_LIST),), code="no-such-environment", subject=name)
+        raise UsageError(none_of(name, LogRequest, "name", ctx), (view.command(ENV_LIST),), code="no-such-environment",
+                         subject=name)
     return envs[name]
 
 
@@ -408,7 +430,8 @@ def to_deliver(ctx: Context, f: EnvFacts, state: Enum, packages: list[str]) -> I
     if not packages:
         return None
     return Issue(severity="warning", code="packages-to-deliver", subject=f.name,
-                 message=f"{f.name} lacks packages your projects add: {', '.join(packages)}; `env install` adds them",
+                 sentence=say("{name} lacks packages your projects add: {packages}; `env install` adds them",
+                              name=f.name, packages=packages),
                  next=step(ctx, f.name, state, INSTALL))
 
 
@@ -419,8 +442,9 @@ def orphaned(ctx: Context, f: EnvFacts, state: Enum) -> Issue | None:
     if f.orphan is None:
         return None
     return Issue(severity="warning", code="orphan", subject=f.name, file=str(f.orphan),
-                 message=f"{text.path(f.orphan)} is in the way of {f.name}: a folder of its name that the package "
-                         "manager does not list as an environment; remove it or move it aside",
+                 sentence=say("{folder} is in the way of {name}: a folder of its name that the package manager does "
+                              "not list as an environment; remove it or move it aside", folder=Path(f.orphan),
+                              name=f.name),
                  next=machine(ctx).next(state, f))
 
 
@@ -470,6 +494,13 @@ def facts(ctx: Context, name: str) -> EnvFacts:
     )
 
 
+def operations_of(name: str) -> list[Path]:
+    """Every command run on the environment ``name``, by its event log, oldest first: what `env log`
+    reads the last of."""
+    root = layout.operations_dir(name)
+    return sorted(root.glob(f"*/{eventlog.FILE}")) if root.exists() else []
+
+
 def observe(ctx: Context, name: str) -> tuple[EnvFacts, Enum]:
     """The environment's facts, and its state by the machine's rules."""
     f = facts(ctx, name)
@@ -487,4 +518,4 @@ def sentences(ctx: Context, name: str, does: Sequence[str]) -> list[str]:
     (`Machine.said`; envs.md § 2.2) — what heads its part of the plan, its row of the outcome and
     `env bootstrap`'s step for it."""
     m, f = machine(ctx), observe(ctx, name)[0]
-    return [m.said(t, f) for t in does]
+    return [str(m.said(t, f)) for t in does]

@@ -30,6 +30,7 @@ from femkit.core import persist, text, view
 from femkit.core.errors import PlanStale, Refusal, Refused, Unstated, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.core.schema import described
+from femkit.core.sentence import Piece, say
 from femkit.definitions import catalogue, programs
 from femkit.definitions.stages import file_of
 from femkit.engines.stages import documents
@@ -446,7 +447,7 @@ def test_a_row_the_solve_is_handed_makes_it_anew_and_a_package_of_its_environmen
     paired = [(o, n) for o in before.values() for n in after.values() if o.extras.case == n.extras.case]
     assert len(paired) == len(before) == 3
     files = catalogue.stages(kit.ctx()).kinds["solve"].documents
-    assert {tuple(identity.differs(o, n, files)) for o, n in paired} == {("the values femkit hands the engine",)}
+    assert {tuple(map(str, identity.differs(o, n, files))) for o, n in paired} == {("the values femkit hands the engine",)}
 
 
 def test_a_record_of_this_machine_by_another_name_is_this_machines_and_names_the_same_stages(
@@ -488,7 +489,7 @@ def refused_for_the_engine(engine: str) -> Refused:
         kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=engine)
     (found,) = [i for i in caught.value.issues if i.code == "no-input"]
     assert (found.file, found.key, found.severity) == ("studies/potential_distribution.toml", "mesh", "error")
-    assert engine in found.message
+    assert engine in kit.apart(found.sentence)
     return caught.value
 
 
@@ -531,7 +532,7 @@ def test_an_engine_no_definition_declares_is_refused_with_the_one_it_may_mean(la
     NGSolve (workflow.md § 7; models.md § 11.1)."""
     with kit.refused(UsageError, "no-such-engine") as caught:
         NAMING_WHO_SOLVES[verb](verb, project="laplace_square", study="potential_distribution", engine="elmr")
-    assert "`elmer`" in str(caught.value)
+    assert kit.apart(caught.value.sentence, "meant") == ["elmer"]
     assert [(a.call.operation, a.call.request["engine"]) for a in caught.value.next] == [(verb, "elmer"),
                                                                                     (verb, "ngsolve")]
     with kit.refused(UsageError, "no-such-engine"):
@@ -740,7 +741,7 @@ def test_a_stages_prepare_records_the_version_of_each_file_of_femkits_code_it_co
                              "date": registry[p].version.date.isoformat(), "role": r} for p, r in role.items()}
 
     every = {p: None for p in programs.always(registry)}
-    assert {file_of(p) for p in every} == {"documents.py", "process.py", "clock.py", kit.monitor()}
+    assert {file_of(p) for p in every} == {"documents.py", "process.py", "clock.py", "sentence.py", kit.monitor()}
     assert held == {"geometry": carried({"stages/check_geometry.py": "check", "stages/report.py": None, **every}),
                     "mesh": carried({"stages/gmsh_mesh.py": "command", "stages/check_mesh.py": "check",
                                      "stages/report.py": None, **every})}
@@ -1535,7 +1536,7 @@ def test_a_conversion_runs_in_its_converters_environment_and_its_missing_install
     converts = list((laplace / "runs" / "potential_distribution" / "local" / "convert").iterdir())
     assert converts and {tomllib.loads((c / "job.toml").read_text())["environment"] for c in converts} == {"elmer"}
     said = [i for i in outcome.issues if i.code == "not-installed"]
-    assert said and all("elmer" in i.message and [a.call.operation for a in i.next][:1] == ["env.install"]
+    assert said and all("elmer" in kit.apart(i.sentence) and [a.call.operation for a in i.next][:1] == ["env.install"]
                         for i in said)
 
 
@@ -1579,7 +1580,8 @@ def test_a_solve_that_did_not_converge_is_said_so_wherever_its_run_is_shown(lapl
         "status", outcome="not-converged", exit=0, reason=None, steps=[], iterations=[], converged={"heat": False},
         used={}, norm={}))
     persist.write_json(run / files().record("checked"), documents.make(
-        "checked", passed=True, reason=None, warnings=[{"code": "not-converged", "message": "it did not converge"}]))
+        "checked", passed=True, reason=None, warnings=[{"code": "not-converged",
+                                                         "sentence": say("it did not converge").data()}]))
     facts = {f.label: f.value for n in flow().graph.nodes if n.address == solve.address for f in n.facts}
     assert facts["converged"] == "no"
     case = kit.run("case.list", project="laplace_square").studies[0].written
@@ -2066,17 +2068,41 @@ def test_a_saves_plan_shows_each_studys_cases_no_longer_made_and_new(laplace):
     prep` the person can run as offered: asking the engine, one of those that can solve the study,
     since prep requires one (workflow.md § 10: each study's cases, "the cases no longer made, and
     the new ones"; § 7: "A missing one is refused one way, in every command that requires it,
-    `engine-unchosen`, offering the engines that can solve the study")."""
+    `engine-unchosen`, offering the engines that can solve the study"); or if the cases no longer
+    made offer anything but the project's `case list`, a demo's too (api.md § 2.3: "a step whose
+    situation is no state of any table is built by `view.command`")."""
     study = "studies/potential_distribution.toml"
     fewer = changed(laplace, study, "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]")
     gone = lines(saving(laplace, "study:potential_distribution", study, fewer)[1], "cases-no-longer-made", "cases-new")
     assert [(i.code, i.severity, i.file) for i in gone] == [("cases-no-longer-made", "info", study)]
+    assert steps(gone[0]) == [("case.list", {"project": "laplace_square"}, [])]
+    kit.apply("project.demos")
+    demo = laplace.parent / "demos" / "laplace_square"
+    (line,) = lines(kit.planned("project.save", project="demos/laplace_square", address="study:potential_distribution",
+                                text=changed(demo, study, "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]"),
+                                sha256=hashlib.sha256((demo / study).read_bytes()).hexdigest())[1],
+                    "cases-no-longer-made")
+    assert steps(line) == [("case.list", {"project": "demos/laplace_square"}, [])]
     more = changed(laplace, study, "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05, 0.025, 0.0125]")
     new = lines(saving(laplace, "study:potential_distribution", study, more)[1], "cases-no-longer-made", "cases-new")
     assert [(i.code, i.severity, i.file) for i in new] == [("cases-new", "info", study)]
     (prep,) = new[0].next
     assert prep.call.operation == "study.prep" and [f.field for f in prep.fills] == ["engine"]
     assert "elmer" in json.dumps(prep.fills[0].json_schema)
+    (laplace / "mesh" / "broken.toml").write_text("schema = 3\nsize = 0\n")   # an error in a part the study uses not
+    new = lines(saving(laplace, "study:potential_distribution", study, more)[1], "cases-new")
+    assert [steps(i) for i in new] == [[("study.prep", {"project": "laplace_square", "study": "potential_distribution"},
+                                         ["engine"])]]                      # the study's own row: its prep still
+
+
+#: The one step of a line about a stage the Laplace square's study keys by Elmer, for no machine:
+#: `study prep` in its engine, nothing to fill (workflow.md §§ 7, 10).
+PREP_IN_ELMER = [("study.prep", {"project": "laplace_square", "study": "potential_distribution", "engine": "elmer"}, [])]
+
+
+def steps(line) -> list:
+    """A line's next steps, each its operation, its request and what it asks to fill."""
+    return [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in line.next]
 
 
 def test_a_saves_plan_shows_each_stage_made_anew_in_place_of_the_one_it_replaces(laplace, here):
@@ -2092,16 +2118,11 @@ def test_a_saves_plan_shows_each_stage_made_anew_in_place_of_the_one_it_replaces
     typed = changed(laplace, "mesh/uniform.toml", *GROWTH)
     anew = lines(saving(laplace, "mesh:uniform", "mesh/uniform.toml", typed)[1], "made-anew")
     assert {i.subject for i in anew} == after and len(anew) == len(after)
-    assert all(i.next[0].call.request == {"project": "laplace_square", "study": "potential_distribution",
-                                          "engine": "elmer"} for i in anew)
-    from femkit.workflow import identity
-    said = {k: identity.Record.model_fields[k].json_schema_extra[identity.SAID] for k in ("documents", "takes_from")}
+    assert all(steps(i) == PREP_IN_ELMER for i in anew), [steps(i) for i in anew]
     meshes = {n.address for n in flow().graph.nodes if n.kind == "mesh"}
-    assert all(i.message.endswith(f": {said['documents'].format('recipe.json')} changed") for i in anew
-               if i.subject in meshes)
-    reads = re.compile(re.escape(said["takes_from"]).replace(re.escape("{}"), r"\w+"))
-    assert all(reads.search(i.message) and said["documents"].format("recipe.json") not in i.message
-               for i in anew if i.subject not in meshes)
+    named = {i.subject: kit.apart(i.sentence, "changed") for i in anew}
+    assert all(named[a] == ["recipe.json"] for a in named if a in meshes), named
+    assert all(named[a] and "recipe.json" not in named[a] for a in named if a not in meshes), named
 
 
 def test_a_saves_plan_shows_each_stage_no_longer_needed(laplace, here):
@@ -2114,6 +2135,7 @@ def test_a_saves_plan_shows_each_stage_no_longer_needed(laplace, here):
     fewer = changed(laplace, study, "values = [0.1, 0.05, 0.025]", "values = [0.1, 0.05]")
     dropped = lines(saving(laplace, "study:potential_distribution", study, fewer)[1], "no-longer-needed", "made-anew")
     assert {i.code for i in dropped} == {"no-longer-needed"} and len(dropped) == 5
+    assert all(steps(i) == PREP_IN_ELMER for i in dropped), [steps(i) for i in dropped]
     assert {i.subject for i in dropped} <= stages
     assert sorted(i.subject.split("/")[-2] for i in dropped) == ["convert", "mesh", "observe", "read", "solve"]
 
@@ -2177,7 +2199,7 @@ def test_a_study_stating_no_solve_is_an_error_project_check_finds_and_prep_refus
     study.write_text(text_[:text_.index("\n[solve]\n")] + text_[text_.index("\n[meshing]\n"):])
     found = [i for i in kit.run("project.check", project="laplace_square").issues
              if i.file == "studies/potential_distribution.toml" and i.severity == "error"]
-    assert [(i.code, i.key) for i in found] == [("unloadable", None)] and "`solve`" in found[0].message
+    assert [(i.code, i.key) for i in found] == [("unloadable", None)] and "solve" in kit.apart(found[0].sentence)
     with kit.refused(UsageError, "unloadable", "study:potential_distribution") as caught:
         prepped()
     assert [a.call.operation for a in caught.value.next] == ["project.check"]
@@ -2300,7 +2322,7 @@ def test_a_condition_on_a_group_the_engines_mesh_keeps_none_of_refuses_prep_nami
     assert kit.run("project.check", project="laplace_square").issues == []
     with kit.refused(Refused, "unsupported", "group:corner") as caught:
         prepped()
-    assert "`condition:corner:value`" in str(caught.value)         # every line in the one refusal
+    assert "condition:corner:value" in kit.apart(caught.value.sentence)   # every line in the one refusal
     assert not (laplace / "runs").exists()
     assert flow().graph.nodes
 
@@ -2378,7 +2400,8 @@ def test_a_run_folder_whose_copy_of_its_machines_record_is_another_machines_is_r
     write_record("local", identity="elsewhere", **SOLVED)
     with kit.refused(Refused, "machine-differs", str(run_folder(laplace))) as caught:
         kit.planned("study.prep", engine="elmer", project="laplace_square", study="potential_distribution")
-    assert "elsewhere" in str(caught.value) and record.host_identity() in str(caught.value)
+    assert kit.apart(caught.value.sentence, "named") == ["elsewhere"]
+    assert kit.apart(caught.value.sentence, "copied") == [record.host_identity()]
     assert sorted(p for p in run_folder(laplace).rglob("*")) == before
     result = flow()
     assert [i.severity for i in result.issues if i.code == "machine-differs"] == ["warning"]
@@ -2399,7 +2422,7 @@ def test_a_study_named_with_a_step_that_is_its_machine_is_refused_at_prep(laplac
     assert not [i for i in kit.run("project.check", project="laplace_square").issues if i.severity == "error"]
     with kit.refused(Refused, "machine-in-name", "study:sweeps/local") as caught:
         kit.planned("study.prep", engine="elmer", project="laplace_square", study="sweeps/local")
-    assert "local" in str(caught.value)
+    assert kit.apart(caught.value.sentence, "machine") == ["local"]
     assert not (laplace / "runs").exists() and not (laplace / "cases").exists()
 
 
@@ -2436,7 +2459,7 @@ def test_a_saves_impact_on_a_study_whose_stages_cannot_form_compares_no_stage_an
     codes = [i.code for i in impact]
     assert "not-compared" in codes and not {"no-longer-needed", "made-anew", "job-going"} & set(codes)
     (said,) = [i for i in impact if i.code == "not-compared"]
-    assert "elmer" in said.message and said.next
+    assert "elmer" in kit.apart(said.sentence) and said.next
 
 
 def test_an_observables_definitions_are_handed_each_by_its_declared_type(laplace, here):

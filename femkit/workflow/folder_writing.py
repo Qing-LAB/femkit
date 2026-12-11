@@ -35,7 +35,8 @@ from typing import Mapping
 
 from femkit.core import persist
 from femkit.core.operations import Context
-from femkit.core.schema import parsed, render_arguments
+from femkit.core.schema import render_arguments
+from femkit.core.sentence import parsed
 from femkit.definitions import catalogue
 from femkit.definitions.stages import file_of
 from femkit.engines import form as forms

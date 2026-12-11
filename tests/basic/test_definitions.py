@@ -14,6 +14,7 @@ from femkit.core.dirs import CONTROL
 from femkit.core import persist
 from femkit.core.persist import write_toml
 from femkit.core.schema import DefinitionError, load_toml, validate
+from femkit.core.sentence import Piece
 from femkit.definitions import catalogue
 from femkit.core.view import RefusalAnswer
 from femkit.definitions.catalogue import CUDA_SUFFIX, CatalogueError, load_environments
@@ -66,7 +67,8 @@ def test_two_files_of_one_name_are_refused_in_one_programs_folder_never_across_t
     with pytest.raises(DefinitionError) as caught:
         catalogue.load_programs(definitions)
     assert [p.where for p in caught.value.problems] == ['"elmer/parser.py"']
-    assert "ngsolve/parser.py and elmer/parser.py" in caught.value.problems[0].reason
+    said = caught.value.problems[0].reason.values
+    assert [said[k] for k in ("first", "second")] == [(Piece("ngsolve/parser.py", True),), (Piece("elmer/parser.py", True),)]
 
 
 def test_an_engines_parser_and_main_loop_are_programs_and_each_formulation_its_module_among_the_loops(
@@ -87,7 +89,8 @@ def test_an_engines_parser_and_main_loop_are_programs_and_each_formulation_its_m
     with pytest.raises(CatalogueError) as caught:
         load_environments(definitions)
     ((where, reason),) = [(p.where, p.reason) for e in caught.value.errors for p in e.problems]
-    assert where == "inputs.writes.electrostatics" and "stages/formulations/electrostatics.py" in reason
+    assert where == "inputs.writes.electrostatics"
+    assert reason.values["module"] == (Piece("stages/formulations/electrostatics.py", True),)
 
 
 def test_where_an_engine_declares_its_inputs_sections_each_row_names_one_of_them():
@@ -108,7 +111,7 @@ def test_where_an_engine_declares_its_inputs_sections_each_row_names_one_of_them
     problems = dict((p.where, p.reason) for p in caught.value.problems)
     assert 'inputs.meanings."per unit depth".section' in problems
     assert "inputs.properties.relative_permittivity" not in problems
-    assert "inputs.defaults.output_level" in problems and "names no `section`" in problems["inputs.defaults.output_level"]
+    assert "inputs.defaults.output_level" in problems
     data = tomllib.loads(_shipped("ngsolve"))
     assert validate(EnvironmentDefinition, data, "ngsolve.toml", {}).inputs.defaults["direct_method"].keyword == "solver"
     del data["inputs"]["defaults"]["direct_method"]["keyword"]
@@ -438,7 +441,7 @@ def test_a_tool_environment_runs_no_engine(change, at):
     data = {**TOOL, **change}
     with pytest.raises(DefinitionError) as caught:
         validate(EnvironmentDefinition, data, "tool.toml")
-    assert any(path == at or f"`{at}`" in reason for path, reason in caught.value.problems), caught.value.problems
+    assert any(path == at or at in kit.apart(reason) for path, reason in caught.value.problems), caught.value.problems
 
 
 TOOL_CHECK = {"id": "c", "kind": "command", "run": ["python", "a/check.py", "{work}"], "read": "summary", "timeout": 60}
@@ -595,15 +598,15 @@ def test_schema_check_refuses_a_page_declaration_that_names_what_is_not_served(d
     page.write_text(page.read_text().replace('document = "project.graph"', 'document = "project.nothing"', 1))
     result = run("schema.check")
     assert [(i.code, i.subject) for i in result.issues] == [("definition-invalid", str(page))]
-    assert result.issues[0].message.startswith(f"{page}: workspaces[0].document:")    # where in the file, at its key path
+    said = result.issues[0].sentence.values
+    assert [said[k] for k in ("file", "at")] == [(Piece(str(page), True),), (Piece("workspaces[0].document", True),)]
 
 
 @pytest.mark.parametrize("file, old, new, at, said", [
     ("commandline.toml", 'plan = "plan: {steps}"', 'plan = "plan: {stepz}"', "words.plan", "{stepz}"),
     ("stages.toml", 'operation = "result.show"', 'operation = "result.shows"', "closing.operation",
-     "'result.shows' is no registered operation"),
-    ("stages.toml", 'project = "{project}"', 'projekt = "{project}"', "closing.request.projekt",
-     "no field 'projekt'"),
+     "result.shows"),
+    ("stages.toml", 'project = "{project}"', 'projekt = "{project}"', "closing.request.projekt", "projekt"),
 ], ids=["a misspelled word", "an unregistered closing step", "a closing step's unknown field"])
 def test_schema_check_refuses_a_sentence_or_closing_step_femkit_could_not_fill_or_run(definitions, file, old, new,
                                                                                       at, said):
@@ -616,7 +619,9 @@ def test_schema_check_refuses_a_sentence_or_closing_step_femkit_could_not_fill_o
     kit.rewrite(path, old, new)
     result = run("schema.check")
     assert [(i.code, i.subject) for i in result.issues] == [("definition-invalid", str(path))], result.issues
-    assert result.issues[0].message.startswith(f"{path}: {at}:") and said in result.issues[0].message
+    held = result.issues[0].sentence.values
+    assert [held[k] for k in ("file", "at")] == [(Piece(str(path), True),), (Piece(at, True),)]
+    assert said in [p.text for p in held["reason"] if p.apart], held["reason"]
 
 
 def test_a_formulation_names_its_properties_from_the_list(definitions):
@@ -791,7 +796,8 @@ def test_schema_check_holds_each_stage_kind_to_the_layout_as_its_one_reader_read
     stages = definitions / "stages.toml"
     stages.write_text(stages.read_text().replace('brings = "component"', f'brings = "{brings}"', 1))
     found = kit.run("schema.check").issues
-    assert any("stages.toml" in str(i.subject) and at in i.message for i in found), [i.message for i in found]
+    assert any("stages.toml" in str(i.subject) and kit.apart(i.sentence, "at") == [at] for i in found), \
+        [i.message for i in found]
 
 
 def test_the_meshing_sequence_takes_no_name_a_kinds_batch_takes():
@@ -873,16 +879,16 @@ def test_two_engine_definitions_declaring_one_engine_are_refused_each_in_its_fil
 ELMER_GEOMETRY_ROUTE = 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]'
 
 
-@pytest.mark.parametrize("blocks, why", [
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "nosuch" }]', "no converter"),
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "gmsh" }]', "no converter"),
-    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "mesh", filler = "gmsh" }]', "twice in one route"),
-    ('blocks = [{ kind = "convert", filler = "elmergrid" }, { kind = "mesh", filler = "gmsh" }]',
-     "neither the geometry nor a block before it gives"),
-    ('blocks = [{ kind = "observe", filler = "gmsh" }]', "no kind the engine's plan composes"),
+@pytest.mark.parametrize("blocks, at, named", [
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "nosuch" }]', 1, ("filler", "nosuch")),
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "gmsh" }]', 1, ("filler", "gmsh")),
+    ('blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "mesh", filler = "gmsh" }]', 1, ("kind", "mesh")),
+    ('blocks = [{ kind = "convert", filler = "elmergrid" }, { kind = "mesh", filler = "gmsh" }]', 0,
+     ("filler", "elmergrid")),
+    ('blocks = [{ kind = "observe", filler = "gmsh" }]', 0, ("kind", "observe")),
 ], ids=["a filler no declaration holds", "a filler of another type than its kind's", "a kind twice",
         "a block before the one whose output it reads", "a kind its step leaves to no plan"])
-def test_an_engines_plan_that_misstates_its_route_does_not_load(definitions, blocks, why):
+def test_an_engines_plan_that_misstates_its_route_does_not_load(definitions, blocks, at, named):
     """Fails if an engine's plan may name, in a route for the mesh, a filler no declaration holds or
     one of another filler type than its kind's, a kind twice, a block whose inputs neither the
     geometry nor a block before it gives by type, or a kind no conceptual step leaves to the plan —
@@ -896,8 +902,9 @@ def test_an_engines_plan_that_misstates_its_route_does_not_load(definitions, blo
         catalogue.load_environments(kit.ctx().definitions)
     found = {Path(e.file).relative_to(definitions).as_posix(): e.problems for e in caught.value.errors}
     assert list(found) == ["environments/elmer.toml"], found
-    assert [w for w, _ in found["environments/elmer.toml"]][0].startswith("plan.mesh.geometry.blocks.")
-    assert any(why in reason for _, reason in found["environments/elmer.toml"]), found
+    (where, reason), *_ = found["environments/elmer.toml"]
+    name, value = named
+    assert where == f"plan.mesh.geometry.blocks.{at}" and reason.values[name] == (Piece(value, True),), found
 
 
 GIVEN_ARGUMENTS = 'arguments = ["{given}", "{groups}", "{mesh}", "{regions}"]'
@@ -996,7 +1003,8 @@ def test_schema_check_refuses_a_state_table_naming_an_operation_not_registered(d
     kit.rewrite(path, "unloadable = {}", 'unloadable = { fix = { describe = "d", operation = "part.fix" } }')
     result = run("schema.check")
     assert [(i.code, i.subject) for i in result.issues] == [("definition-invalid", str(path))]
-    assert result.issues[0].message.startswith(f"{path}: {at}:"), result.issues[0].message
+    said = result.issues[0].sentence.values
+    assert [said[k] for k in ("file", "at")] == [(Piece(str(path), True),), (Piece(at, True),)], said
 
 
 @pytest.mark.parametrize("name, holds", [("half_made", {"notes.txt": ""}), ("Big", {"project.toml": "schema = 1\n"})],
@@ -1044,7 +1052,8 @@ def test_a_clean_start_that_removes_what_no_pattern_passes_is_refused_when_it_lo
     kit.rewrite(definitions / "process.toml", 'removes = [', 'removes = ["LD_PRELOAD", ')
     with pytest.raises(DefinitionError) as caught:
         load_toml(definitions / "process.toml", ProcessStart)
-    assert any("LD_PRELOAD" in reason for _, reason in caught.value.problems), caught.value.problems
+    assert any(Piece("LD_PRELOAD", True) in reason.values.get("idle", ()) for _, reason in caught.value.problems), \
+        caught.value.problems
 
 
 def test_a_filler_type_whose_declarations_lie_in_no_type_of_definition_does_not_load(definitions):

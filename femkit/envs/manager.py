@@ -25,7 +25,7 @@ from femkit.core import dirs, persist, process, view
 from femkit.core.errors import Refused, Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, command_words, one_of, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import JsonQuery, ManagerKind
 from femkit.envs import start
@@ -126,7 +126,8 @@ class Manager:
             return None, _failed(argv, result)
         found = re.search(self.kind.version_pattern, result.stdout)
         if found is None:
-            return None, f"{quoted(shlex.join(argv[1:]))} printed nothing that {quoted(self.kind.version_pattern)} matches"
+            return None, str(say("{command} printed nothing that {pattern} matches", command=command_words(argv[1:]),
+                                 pattern=self.kind.version_pattern))
         return found.group(1), None
 
     def printing(self, template: list[str]) -> tuple[Any, str | None]:
@@ -142,7 +143,7 @@ class Manager:
         try:
             return persist.json_value(result.stdout), None
         except ValueError:
-            return None, f"{quoted(shlex.join(argv[1:]))} printed no JSON"
+            return None, str(say("{command} printed no JSON", command=command_words(argv[1:])))
 
     def query(self, q: JsonQuery) -> tuple[Any, str | None]:
         """(the answer, None), or (None, why there is none): one key of the JSON the
@@ -152,15 +153,17 @@ class Manager:
             return None, why
         keys = [q.key] if isinstance(q.key, str) else q.key
         found = next((k for k in keys if isinstance(data, dict) and k in data), None)
-        return (data[found], None) if found else (None, f"{quoted(shlex.join(self.argv(q.argv)[1:]))} has no "
-                                                        f"{' or '.join(keys)}")
+        return (data[found], None) if found else (None, str(say("{command} has no {keys}",
+                                                                command=command_words(self.argv(q.argv)[1:]),
+                                                                keys=one_of(keys))))
 
     def _answer(self, q: JsonQuery, what: str, shape: type) -> Any:
         """The answer of the query ``q``, of the shape ``shape``; refused, naming ``what`` the manager
         does not say, where it gives none of that shape."""
         found, why = self.query(q)
         if why is not None or not isinstance(found, shape):
-            raise Refused(f"the manager does not say {what}: {why or f'its answer is no {shape.__name__}'}",
+            raise Refused(say("the manager does not say {what}: {why}", what=say(what),
+                              why=Sentence.plain(why) if why else say("its answer is no {shape}", shape=shape.__name__)),
                           code="no-environments", subject=str(self.path))
         return found
 
@@ -188,8 +191,8 @@ class Manager:
             found = [p for p in listed if p.name == name and _same(p.parent) in kept]
         found = list(dict.fromkeys(found))
         if len(found) > 1:
-            raise Refused(f"the manager lists two environments named {name}: {', '.join(map(str, found))}; "
-                          "remove one with the manager", code="named-twice", subject=name)
+            raise Refused(say("the manager lists two environments named {name}: {found}; remove one with the manager",
+                              name=name, found=found), code="named-twice", subject=name)
         return found[0] if found else None
 
     def orphan(self, name: str) -> Path | None:
@@ -210,7 +213,8 @@ class Manager:
                 self.printed.pop(tuple(self.argv(q.argv)), None)
 
     def entry(self, ctx: Context, environment: str, preamble: Sequence[str], command: str | None, *,
-              where: str = "", machine: view.OtherMachine | None = None, then: tuple[view.Action, ...] = (),
+              where: Sentence = Sentence("", {}), machine: view.OtherMachine | None = None,
+              then: tuple[view.Action, ...] = (),
               retry: Callable[[str], view.Action] | None = None) -> EntryLines:
         """The lines that enter ``environment``, by femkit's name for it, with this manager: the
         ``preamble``, then the activation ``command`` of the environment by its name with the manager
@@ -222,7 +226,8 @@ class Manager:
         found = entering(self.kind_name, self.kind, str(self.path) if self.path is not None else None,
                          catalogue.managed(ctx, environment), preamble, command)
         if found.problem is not None:
-            raise unusable(self.kind_name, self.kind, command, where + found.problem, machine, then, retry)
+            raise unusable(self.kind_name, self.kind, command, say("{where}{problem}", where=where,
+                                                                   problem=found.problem), machine, then, retry)
         return found
 
     def settings(self) -> SettingsFound:
@@ -235,8 +240,9 @@ class Manager:
             return SettingsFound(read=False)
         sources, why = self.printing(declared.argv)
         if why is not None or not isinstance(sources, dict):
-            raise Refused(f"the manager does not say which of your settings it read: {why or 'no object'}",
-                          code="no-settings", subject=str(self.path))
+            raise Refused(say("the manager does not say which of your settings it read: {why}",
+                              why=Sentence.plain(why) if why else say("no object")), code="no-settings",
+                          subject=str(self.path))
         neutralised: dict[str, list[str]] = {}
         refused: list[RefusedSetting] = []
         for source, held in sources.items():
@@ -261,7 +267,7 @@ class EntryLines:
                                  # the lines run; none for the activate script's form
     script: str | None           # the script the activation sources from PATH, which must be found there once the
                                  # preamble ran; none for the shell function's form
-    problem: str | None          # why the activation cannot enter as written; None when it can
+    problem: Sentence | None     # why the activation cannot enter as written; None when it can
 
     @property
     def lines(self) -> tuple[str, ...]:
@@ -316,15 +322,16 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
         return EntryLines(preamble, (line,), **entered, manager=None, script=kind.activate.script, problem=None)
     if which is None:
         return EntryLines(preamble, (line,), **entered, manager=None, script=None,
-                     problem=f"{kind_name} has no {quoted(command)}")
+                     problem=say("{kind} has no {command}", kind=kind_name, command=command))
     if not exe:
         return EntryLines(preamble, (line,), **entered, manager=None, script=None,
-                     problem=f"the manager is not known: {quoted(command)} needs its hook evaluated first")
+                     problem=say("the manager is not known: {command} needs its hook evaluated first",
+                                 command=command))
     hook = shlex.join(render(a, {"exe": exe}) for a in kind.activate.hook)
     return EntryLines(preamble, (f'eval "$({hook})"', line), **entered, manager=exe, script=None, problem=None)
 
 
-def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: str,
+def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: Sentence,
              machine: view.OtherMachine | None = None, then: tuple[view.Action, ...] = (),
              retry: Callable[[str], view.Action] | None = None) -> UsageError:
     """The one refusal of an `activation.command` that cannot enter an environment with a manager of
@@ -334,18 +341,18 @@ def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: st
     machine ``machine``, where it is another's — then ``then``. Raised by `Manager.entry`, for every
     place that would use the command."""
     forms = list(kind.activate.forms.values())
-    said = f"{settings.COMMAND} {quoted(command)}" if command else settings.COMMAND
+    said = say("{key} {command}", key=settings.COMMAND, command=command) if command else settings.COMMAND
     offered = tuple(retry(f) for f in forms) if retry is not None else \
         settings.setting_to(settings.COMMAND, forms, machine)
-    return UsageError(f"{said} cannot enter an environment: {problem}; {kind_name} takes "
-                      f"{' or '.join(quoted(f) for f in forms)}", (*offered, *then),
+    return UsageError(say("{said} cannot enter an environment: {problem}; {kind} takes {forms}", said=said,
+                          problem=problem, kind=kind_name, forms=one_of(forms)), (*offered, *then),
                       code="activation-unusable", subject=settings.COMMAND)
 
 
 def _failed(argv: list[str], result: process.ProcessResult) -> str:
     """Why a manager command gave no answer: how it ended."""
-    ended = "did not end in time" if result.timed_out else f"failed (exit {result.returncode})"
-    return f"{quoted(shlex.join(argv[1:]))} {ended}"
+    ended = say("did not end in time") if result.timed_out else say("failed (exit {code})", code=result.returncode)
+    return str(say("{command} {ended}", command=command_words(argv[1:]), ended=ended))
 
 
 def kind_of(executable: str | Path) -> str:
@@ -396,11 +403,12 @@ def resolve(ctx: Context) -> Manager:
     kinds = catalogue.managers(ctx)
     named_here = named(ctx)
     if not named_here:
-        raise Unstated("no package manager named: run femkit by the `femkit` command, which names the one the "
-                      "install script found, or in a shell where your package manager is initialised",
+        raise Unstated(say("no package manager named: run femkit by the `femkit` command, which names the one the "
+                           "install script found, or in a shell where your package manager is initialised"),
                       (_listing(),), code="manager-unnamed", subject=VARIABLE)
     path, kind = Path(named_here), kind_of(named_here)
     if kind not in kinds:
-        raise UsageError(f"{path} is a package manager femkit does not know; it knows {', '.join(sorted(kinds))}",
+        raise UsageError(say("{path} is a package manager femkit does not know; it knows {kinds}", path=path,
+                             kinds=sorted(kinds)),
                          (_listing(),), code="no-such-kind", subject=str(path))
     return ctx.cached(f"manager {path}", lambda: Manager(path, kind, kinds[kind], start.clean(ctx)))

@@ -11,18 +11,18 @@ from pydantic import Field
 from femkit.config.probe import place
 from femkit.core import text, view
 from femkit.core.errors import UsageError
-from femkit.core import eventlog
 from femkit.core.eventlog import EventLog, StepState, fold
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.envs import checks, install, layout, manager
 from femkit.envs.records import CheckOutcome
 from femkit.envs.state import (INSTALL, QUALIFIED, REMOVE, VALIDATE_GPU, EnvFacts, Gpu, added, alone,
                                default_environments, definition, delivering, facts, gpu, install_fingerprint, lacking,
-                               machine, observe, opt_in_present, opt_in_said, orphaned, projects, require, sentences,
-                               step, to_deliver, with_dev_tools)
+                               machine, observe, operations_of, opt_in_present, opt_in_said, orphaned, projects,
+                               require, sentences, step, to_deliver, tools_steps)
 from femkit.envs.requests import EnvListRequest, CleanRequest, LogRequest, InstallRequest, ValidateRequest
 from femkit.envs.requests import ENV_CLEAN, ENV_INSTALL, ENV_LIST, ENV_LOG, ENV_VALIDATE
 
@@ -69,19 +69,19 @@ def env_list(req: EnvListRequest, ctx: Context) -> ListResult:
                            description=defs[name].description, default=defs[name].default,
                            managed=catalogue.managed(ctx, name), prefix=str(f.prefix) if f.prefix else None,
                            deliver=deliver, opt_in={o.name: o.present for o in f.opt_in_present}))
-        issues += [i for i in (to_deliver(ctx, f, state, deliver), orphaned(ctx, f, state), opt_in_absent(f))
+        issues += [i for i in (to_deliver(ctx, f, state, deliver), orphaned(ctx, f, state), opt_in_absent(ctx, f))
                    if i is not None]
     return ListResult(rows=rows, issues=issues)
 
 
-def opt_in_absent(f: EnvFacts) -> Issue | None:
+def opt_in_absent(ctx: Context, f: EnvFacts) -> Issue | None:
     """That an installed environment's prefix lacks opt-in items of its definition — a package, or a
-    step's result — in the one sentence that says it (`EnvFacts.opt_in_lacking`), with the command
-    that adds them (envs.md § 7): said, never a defect — none where it holds them all, or where it is
-    not installed, which its state says."""
+    step's result — in the one sentence that says it (`EnvFacts.opt_in_lacking`), with the step their
+    table's row gives (`tools_steps`; envs.md § 7): said, never a defect — none where it holds them
+    all, or where it is not installed, which its state says."""
     lacking = f.opt_in_lacking
-    return None if lacking is None else Issue(severity="info", code="opt-in-absent", subject=f.name, message=lacking,
-                                              next=(with_dev_tools(f.name),))
+    return None if lacking is None else Issue(severity="info", code="opt-in-absent", subject=f.name, sentence=lacking,
+                                              next=tools_steps(ctx, f.name, True))
 
 
 # ------------------------------------------------------------------ env clean
@@ -110,7 +110,7 @@ class EnvClean:
         if REMOVE not in m.does(state, f):
             return Plan()
         alone(req.name)
-        removal = install.remove_step(install.target(ctx, req.name), m.said(REMOVE, f))
+        removal = install.remove_step(install.target(ctx, req.name), str(m.said(REMOVE, f)))
         return Plan(steps=(removal,))
 
     def observe(self, req: CleanRequest, ctx: Context) -> dict:
@@ -150,7 +150,7 @@ class LogResult(Result):
 def env_log(req: LogRequest, ctx: Context) -> LogResult:
     """Show the last command run on an environment. Lists its steps, how each ended, and their logs."""
     definition(ctx, req.name)  # an unknown name is refused, naming the environments
-    runs = _runs(req.name)
+    runs = operations_of(req.name)
     if not runs:
         return LogResult()
     state = fold(EventLog(runs[-1]).events())
@@ -160,19 +160,13 @@ def env_log(req: LogRequest, ctx: Context) -> LogResult:
 
 # ------------------------------------------------------------------ env install
 
-def _runs(name: str) -> list[Path]:
-    """Every operation on an environment, oldest first."""
-    root = layout.operations_dir(name)
-    return sorted(root.glob(f"*/{eventlog.FILE}")) if root.exists() else []
-
-
 def last_install(name: str) -> tuple[str | None, frozenset[str]]:
     """What a resume continues (envs.md § 2.3): the newest install's fingerprint, and every step
     that finished in the unbroken run of unfinished installs with that fingerprint — each resume
     continues the one before it. A validate between them is no install and breaks no run; an
     install that ended done ends the run, and leaves nothing to resume."""
     fingerprint, finished = None, set()
-    for run in reversed(_runs(name)):
+    for run in reversed(operations_of(name)):
         state = fold(EventLog(run).events())
         if state.operation != ENV_INSTALL.name:
             continue
@@ -225,8 +219,8 @@ class InstallOutcome(Outcome):
 def _failed_checks(name: str, outcomes: list[CheckOutcome], ids: frozenset[str]) -> list[Issue]:
     """One finding for each of the checks ``ids`` that failed: its reason, and its log as the
     file the person opens (core.md § 10)."""
-    return [Issue(severity="error", code="check-failed", subject=name, message=f"check {o.id} failed: {o.reason}",
-                  file=o.log)
+    return [Issue(severity="error", code="check-failed", subject=name,
+                  sentence=say("check {check} failed: {why}", check=o.id, why=Sentence.plain(o.reason or "")), file=o.log)
             for o in outcomes if o.outcome == "failed" and o.id in ids]
 
 
@@ -245,14 +239,16 @@ def _killed(ctx: Context, name: str, steps: list[str]) -> Issue:
         next_ = (view.shell(here.kind.interactive, note=words.allocation.opens),
                  *(a.model_copy(update={"note": words.allocation.inside}) for a in again))
     return Issue(severity="error", code="killed", subject=name,
-                 message=f"{name}: {', '.join(steps)} killed (SIGKILL), most often by a memory limit; {advice}",
+                 sentence=say("{name}: {steps} killed (SIGKILL), most often by a memory limit; {advice}", name=name,
+                              steps=steps, advice=say(advice)),
                  next=next_)
 
 
 def _not_ready(ctx: Context, f, state, outcomes: list[CheckOutcome]) -> list[Issue]:
     """Why an environment a command finished is not ready: that it is not, with what its state
     allows, and one finding for each CPU check that failed."""
-    return [Issue(severity="error", code="not-ready", subject=f.name, message=f"{f.name} is {state.value}",
+    return [Issue(severity="error", code="not-ready", subject=f.name,
+                  sentence=say("{name} is {state}", name=f.name, state=state.value),
                   next=machine(ctx).next(state, f)),
             *_failed_checks(f.name, outcomes, f.declared_checks - f.device_checks)]
 
@@ -311,24 +307,28 @@ def _env_steps(ctx: Context, name: str, clean: bool, dev_tools: bool = False) ->
 
 def left_out_of(ctx: Context, name: str) -> Issue:
     """That a build of ``name`` without `--with-dev-tools` leaves out its opt-in test tooling, each item
-    named with its reason, and the flag that puts it back (envs.md § 3.7)."""
+    named with its reason, and the step their table's row gives the tools such a build leaves, which
+    lack every one (`tools_steps`; envs.md § 3.7)."""
     items = opt_in_present(None, definition(ctx, name), frozenset())   # each item, as a prefix's are said
     return Issue(severity="info", code="opt-in-left-out", subject=name,
-                 message=f"{name} is built without its developer tools: {opt_in_said(items)}",
-                 next=(with_dev_tools(name),))
+                 sentence=say("{name} is built without its developer tools: {items}", name=name,
+                              items=opt_in_said(items)),
+                 next=tools_steps(ctx, name, True))
 
 
 def no_opt_in(ctx: Context, names: list[str]) -> UsageError | None:
     """What `--with-dev-tools` says of the environments ``names`` whose definitions declare no opt-in
-    record, naming those that declare some, each with the command that takes them (envs.md § 3.7): a
+    record, naming those that declare some, each with the step their tools' table gives them as they
+    stand (`tools_steps`; envs.md § 3.7): a
     refusal for one named, a note of `--all`'s plan; none where each declares some."""
     envs = catalogue.environments(ctx)
     plain = [n for n in names if n in envs and not envs[n].opted_in]
     if not plain:
         return None
     some = sorted(n for n, e in envs.items() if e.opted_in)
-    return UsageError(f"no developer tools for {', '.join(plain)}; environments with some: {', '.join(some) or 'none'}",
-                      tuple(with_dev_tools(n) for n in some), code="no-opt-in", subject=plain[0])
+    return UsageError(say("no developer tools for {plain}; environments with some: {some}", plain=plain, some=some),
+                      tuple(a for n in some for a in tools_steps(ctx, n, bool(facts(ctx, n).opt_in_absent))),
+                      code="no-opt-in", subject=plain[0])
 
 
 def row(ctx: Context, name: str, plan: Plan, status: str, state: str | None) -> EnvResult:
@@ -417,7 +417,13 @@ class EnvInstall:
                 issues += _not_ready(ctx, after, state, outcomes)
             status = "failed" if env_status == "failed" else status
         return InstallOutcome(plan=plan, status=status, environments=results, issues=issues,
-                              next=[view.command(ENV_LOG, name=e.name) for e in results if e.status == "failed"])
+                              next=[a for e in results if e.status == "failed" for a in failed_steps(e)])
+
+
+def failed_steps(e: "EnvResult") -> tuple[view.Action, ...]:
+    """What an install that failed offers for its environment, whatever state it left it in: the
+    command that reads what it did, step by step — a situation no state of its table is (api.md § 2.3)."""
+    return (view.command(ENV_LOG, name=e.name),)
 
 
 # ------------------------------------------------------------------ env validate
@@ -464,11 +470,14 @@ class EnvValidate:
         chosen = checks.selected(env, req.gpu)
         if req.gpu and not any(c.device for c in chosen):  # envs.md § 6.5: nothing to run, whatever its state
             cuda = catalogue.with_gpus(ctx, req.name, gpus=1)   # its CUDA environment (envs.md § 3.5)
+            # each step as its environment's state allows it, else that state's install (envs.md § 2.2)
             if cuda is not None:
-                raise UsageError(f"{req.name} is built without CUDA; its CUDA build is {cuda}",
-                                 (view.command(ENV_VALIDATE, name=cuda, gpu=True),), code="no-gpu-check",
-                                 subject=req.name)
-            raise UsageError(f"{req.name} has no GPU check", (view.command(ENV_VALIDATE, name=req.name),),
+                held = observe(ctx, cuda)[1]
+                raise UsageError(say("{name} is built without CUDA; its CUDA build is {cuda}", name=req.name, cuda=cuda),
+                                 step(ctx, cuda, held, VALIDATE_GPU) or step(ctx, cuda, held, INSTALL),
+                                 code="no-gpu-check", subject=req.name)
+            raise UsageError(say("{name} has no GPU check", name=req.name),
+                             step(ctx, req.name, state, "validate") or step(ctx, req.name, state, INSTALL),
                              code="no-gpu-check", subject=req.name)
         require(ctx, f, state, VALIDATE_GPU if req.gpu else "validate")  # envs.md § 2.2
         alone(req.name)
@@ -487,7 +496,7 @@ class EnvValidate:
             issues += _not_ready(ctx, f, state, outcomes)
         if req.gpu and f.gpu != QUALIFIED:
             issues.append(Issue(severity="error", code="gpu-not-qualified", subject=req.name,
-                                message=f"its GPU checks did not pass: {f.gpu}"))
+                                sentence=say("its GPU checks did not pass: {gpu}", gpu=f.gpu)))
             issues += _failed_checks(req.name, outcomes, f.device_checks)
         return ValidateOutcome(plan=plan, status=status, log=str(where), name=req.name, state=state.value,
                                gpu=gpu(ctx, f, state), outcomes=outcomes, issues=issues)

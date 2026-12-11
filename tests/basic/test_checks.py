@@ -266,13 +266,25 @@ def test_validate_gpu_is_refused_where_no_gpu_check_is_declared(declared):
     """Fails if `validate --gpu` on an environment that declares no GPU check runs and reports
     success, as if its GPU path were qualified, or on a CPU environment does not name its CUDA
     environment — before its first validate too, not after sending the person through a CPU
-    one (envs.md §§ 3.5, 6.5)."""
+    one (envs.md §§ 3.5, 6.5); or if it offers a validate the environment's state refuses — its CUDA
+    environment's, or its own, while that one is not installed — rather than what that state allows
+    towards it, its install (envs.md § 2.2; api.md § 2.3)."""
     declared(program("cpu"), name=DEFINITION)
     for when in ("before its first validate", "once validated"):
         with refused(UsageError, "no-gpu-check", DEFINITION) as caught:
             validate(DEFINITION, gpu=True)
-        assert [n.command for n in caught.value.next] == [f"femkit env validate {NAME} --gpu"], when
+        assert [(a.call.operation, a.call.request) for a in caught.value.next] == [
+            ("env.install", {"names": [NAME]})], when       # its CUDA environment not installed: its install
         validate(DEFINITION)
+    installed(NAME)
+    validate(NAME)                                           # ready
+    with refused(UsageError, "no-gpu-check", DEFINITION) as caught:
+        validate(DEFINITION, gpu=True)
+    assert [(a.call.operation, a.call.request) for a in caught.value.next] == [
+        ("env.validate", {"name": NAME, "gpu": True})]
+    with refused(UsageError, "no-gpu-check", "gmsh") as caught:   # no CUDA build, and not installed
+        validate("gmsh", gpu=True)
+    assert [(a.call.operation, a.call.request) for a in caught.value.next] == [("env.install", {"names": ["gmsh"]})]
 
 
 @pytest.mark.parametrize("value, ready", [(1.0, True), (2.0, False)], ids=["passes", "fails"])

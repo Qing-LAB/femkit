@@ -24,8 +24,8 @@ from femkit.core.locks import SUBJECT, subject_lock
 from femkit.core.process import identify
 from femkit.core.view import Verb
 from femkit.core.schema import (SHA256, WANTED, Model, closed, contradictions, described, either, field_extras, given,
-                                matching, problems)
-from femkit.core.words import quoted
+                                matching, problems, reason_of)
+from femkit.core.sentence import Sentence, lines, one_of, say
 
 T = TypeVar("T")
 
@@ -152,18 +152,18 @@ class Plan(Model):
         alone (what `--yes` prints before applying, api.md § 4.2)."""
         n = len(self.steps)
         words = commandline.declared().words
-        lines = [text.said(words.plan, steps=text.count(n, "step")) if n else words.nothing]
+        out = [str(say(words.plan, steps=say(text.count(n, "step")))) if n else words.nothing]
         under = None
         for i, step in enumerate(self.steps, 1):
             if step.opens(under):
-                lines.append(f"  {step.under}")
+                out.append(f"  {step.under}")
             under = step.under
             indent = "  " if under is None else "    "
-            lines.append(f"{indent}{i}. {step.describe}")
+            out.append(f"{indent}{i}. {step.describe}")
             if step.argv and not brief:
-                lines.append(f"{indent}     $ {text.show(list(step.argv))}")
+                out.append(f"{indent}     $ {text.show(list(step.argv))}")
         shown = "" if brief else text.report(self.report, self.issues)
-        return "\n".join(lines + ([shown] if shown else []))
+        return "\n".join(out + ([shown] if shown else []))
 
     def digest(self) -> str:
         """The SHA-256 of its canonical JSON, the report left out: drawn from what the plan rests
@@ -544,8 +544,8 @@ class Operation:
             if hasattr(self.impl, "observe"):
                 req = self.request.model_validate(plan.request)
                 if self.impl.observe(req, ctx.fresh()) != plan.basis:  # never a read cached since the plan
-                    raise PlanStale(f"{', '.join(plan.subjects) or self.name} changed since the plan was made; run "
-                                    "the command again",
+                    raise PlanStale(say("{subjects} changed since the plan was made; run the command again",
+                                        subjects=list(plan.subjects) or self.name),
                                     (view.command(self.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                                     code="basis-changed", subject=", ".join(plan.subjects) or self.name)
             recording = observer if isinstance(observer, _Recording) else _Recording(observer or SilentObserver(), ctx.now)
@@ -560,15 +560,16 @@ class Operation:
 
 def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageError:
     """A request ``verb``'s model refuses, as every surface says it (api.md § 4.1; core.md §§ 2, 9):
-    each field as the person writes it (`commandline.written`) — missing, with its help, the names a
+    each field as the person writes it (`commandline.spelt`) — missing, with its help, the names a
     declaration holds as ``ctx``'s definitions hold them; outside its
     closed list, with its choices; of the wrong kind, with what it should be and its help — and a key
     the request does not take, or a problem of the whole request, in the plain words a file's problem
     is said in (`schema.problems`), never pydantic's; and, as the next step, the request again with
     what was given right, each field to give again still to fill, and, for a closed list, one request
     for each of its choices — none for a problem of the whole request, which names no field to give
-    again: its refusal says why alone (api.md § 4.1). A `UsageError`, `invalid-request`, its subject
-    the operation."""
+    again: its refusal says why alone (api.md § 4.1). Each problem its own sentence, one to a line
+    (core.md § 12). A `UsageError`, its subject the operation: `field-missing` where every field it
+    names is missing, `invalid-request` otherwise."""
     request = verb.request
     fields = request.model_fields
     by_key = {field.alias or name: name for name, field in fields.items()}
@@ -576,24 +577,27 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
     def choices(name: str) -> list[str]:
         return closed(commandline.spelling(name, fields[name]).element)
 
-    said, wrong = [], []
+    said: list[Sentence] = []
+    wrong, missing = [], []
     for error in errors:
         name = by_key.get(error["loc"][0]) if error["loc"] else None
         if name is None:
             said += [p.reason for p in problems(request, data, [error])]
             continue
-        field, typed, given = fields[name], commandline.written(name, fields[name]), text.show(error.get("input"))
+        field, typed, given = fields[name], commandline.spelt(name, fields[name]), text.show(error.get("input"))
         wrong.append(name)
+        helped = Sentence.plain(described(field, ctx=ctx))      # femkit's own words, its choices set apart in them
         if error["type"] == "missing":
-            said.append(f"{typed} is missing: {described(field, ctx=ctx)}")
+            missing.append(name)
+            said.append(say("{field} is missing: {help}", field=typed, help=helped))
         elif choices(name):
-            said.append(f"{typed.split()[0]} is {quoted(given)}, and it takes "
-                        + " or ".join(quoted(c) for c in choices(name)))
+            said.append(say("{field} is {given}, and it takes {choices}", field=typed.split()[0], given=given,
+                            choices=one_of(choices(name))))
         elif error["type"] in WANTED:
-            said.append(f"{typed} is {quoted(given)}, and it should be {WANTED[error['type']]}: "
-                        f"{described(field, ctx=ctx)}")
+            said.append(say("{field} is {given}, and it should be {wanted}: {help}", field=typed, given=given,
+                            wanted=Sentence.plain(WANTED[error["type"]]), help=helped))
         else:
-            said.append(f"{typed} is {quoted(given)}: {error['msg'].removeprefix('Value error, ')}")
+            said.append(say("{field} is {given}: {why}", field=typed, given=given, why=reason_of(error)))
     wrong = list(dict.fromkeys(wrong))
     right = _right(verb, data, wrong)
     choosing = next((n for n in wrong if choices(n)), None)
@@ -601,7 +605,8 @@ def refused(verb: Verb, data: dict, errors: list[dict], ctx: Context) -> UsageEr
     again = [] if any(not error["loc"] for error in errors) else [
         view.command(verb, fills=fills, **right, **({choosing: c} if choosing else {}))
         for c in (choices(choosing) if choosing else [None])]
-    return UsageError("\n  ".join(said), tuple(again), code="invalid-request", subject=verb.name)
+    code = "field-missing" if len(missing) == len(errors) else "invalid-request"
+    return UsageError(lines(said, "\n  "), tuple(again), code=code, subject=verb.name)
 
 
 def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
@@ -611,12 +616,13 @@ def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
     other, refused naming both (`commandline.contradicting`), with no next step, as the person keeps
     one; none given of fields of which it takes exactly one (`either`), refused naming each
     (`commandline.neither`), and the request offered again with each — a flag set, any other field
-    to fill — the field's help, with its choices, its note (api.md § 4.1). A `UsageError`,
-    `invalid-request`, its subject the operation."""
+    to fill — the field's help, with its choices, its note (api.md § 4.1). A `UsageError`, its
+    subject the operation: `options-contradict` for two that clash, `option-unchosen` for none given
+    of a pair."""
     request = verb.request
     for name, other in contradictions(request):
         if given(req, name) and given(req, other):
-            raise UsageError(commandline.contradicting(request, name, other), (), code="invalid-request",
+            raise UsageError(commandline.contradicting(request, name, other), (), code="options-contradict",
                              subject=verb.name)
     for fields in either(request):
         if not any(given(req, name) for name in fields):
@@ -629,7 +635,7 @@ def paired(verb: Verb, req: Model, data: dict, ctx: Context) -> None:
                                     fills=[] if flag else [view.Fill(field=name, label=help_)])
 
             raise UsageError(commandline.neither(request, fields), tuple(each(name) for name in fields),
-                             code="invalid-request", subject=verb.name)
+                             code="option-unchosen", subject=verb.name)
 
 
 def _right(verb: Verb, data: dict, wrong: Iterable[str]) -> dict:

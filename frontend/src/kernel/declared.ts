@@ -6,6 +6,7 @@
 import { createContext, useContext } from "react";
 import bundle from "../generated/bundle.json";
 import type { Carried, GraphNode, OperationInfo, Page } from "../generated/schemas";
+import { PLACEHOLDER } from "./sentence";
 
 export interface Declared {
   page: Page;
@@ -34,7 +35,6 @@ export function useSaying(key: SayingKey): string {
   return useDeclared().page.says[key];
 }
 
-const PLACEHOLDER = /\{([^{}]+)\}/g;       // a placeholder of the core's grammar, `{name}`
 
 /** One of the page's own sentences that is a template, its placeholders — the core's grammar,
  *  `{name}` (core.md § 2.1) — filled with ``values``. */

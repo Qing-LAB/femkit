@@ -13,6 +13,7 @@ import pytest
 from tests.kit import apply, ctx, planned, refused, rewrite, run
 from femkit import registry
 from femkit.core.errors import Refused
+from femkit.core.sentence import Piece
 from femkit.core import dirs
 from femkit.core.process import identify
 from femkit.core.schema import DefinitionError
@@ -158,11 +159,14 @@ def test_a_servers_plan_and_refusals_say_what_its_table_says(definitions):
             'describe = "{address} belongs to {host}"')
     written = Pidfile(identify(os.getpid()), None, dirs.host(), Listen(port=8000), False).write()  # no lock: stale
     (step,) = planned("serve.stop", port=8000)[1].steps
-    assert (step.id, step.describe) == ("clean", f"clear what the server on {Listen(port=8000).describe()} left")
+    assert (step.id, step.describe) == ("clean", f"clear what the server on `{Listen(port=8000).describe()}` left")
     Pidfile(identify(os.getpid()), None, "other-host", Listen(port=8000), False).write()
     with refused(Refused, "elsewhere", "8000") as caught:
         planned("serve.stop", port=8000)
-    assert str(caught.value) == f"{Listen(port=8000).describe()} belongs to other-host" and written.exists()
+    said = caught.value.sentence
+    assert (said.template, said.values) == ("{address} belongs to {host}", {
+        "address": (Piece(Listen(port=8000).describe(), True),), "host": (Piece("other-host", True),)})
+    assert written.exists()
 
 
 #: The web environment's `python` as the server's child: it says whether the descriptor after `--fd`

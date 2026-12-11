@@ -63,11 +63,12 @@ from typing import Annotated, Any, Iterator, Literal, Mapping, NamedTuple, Seque
 from pydantic import BaseModel, Discriminator, Field, Tag, create_model
 
 from femkit.core import persist
+from femkit.core.text import count
 from femkit.core.issues import Issue
 from femkit.core.schema import (SHA256, DeclaredKey, Measure, Measured, Model, NumberOrName, as_quantity,
-                                as_reference, field_extras, matching, written_keys)
+                                as_reference, closest, field_extras, matching, written_keys)
 from femkit.core.units import Dimension, Quantity, UnitError, Units, decimal, number
-from femkit.core.words import listed, quoted, spoken, written
+from femkit.core.sentence import Sentence, in_file, one_of, say, spoken
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
@@ -186,11 +187,13 @@ class Material(PartFile):
 # ------------------------------------------------------------------ a table's file
 
 class TableError(ValueError):
-    """A table's file not of the shape materials.md § 3 states: the line it is at, from 1, and why."""
+    """A table's file not of the shape materials.md § 3 states: the line it is at, from 1, and why,
+    a sentence with its values (core.md § 12)."""
 
-    def __init__(self, line: int, why: str):
+    def __init__(self, line: int, why: Sentence):
         self.line, self.why = line, why
-        super().__init__(f"line {line}: {why}")
+        self.sentence = say("line {line}: {why}", line=say(str(line)), why=why)
+        super().__init__(self.sentence)
 
 
 @dataclass(frozen=True)
@@ -224,9 +227,9 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise TableError(data[:exc.start].count(b"\n") + 1, "this is not UTF-8 text") from None
+        raise TableError(data[:exc.start].count(b"\n") + 1, say("this is not UTF-8 text")) from None
     wanted = (2,) if convention == REAL else (3,) if convention is not None else (2, 3)
-    shape = {2: "2 — the variable and the value", 3: "3 — the variable, then the real and imaginary parts"}
+    shape = {2: say("2 — the variable and the value"), 3: say("3 — the variable, then the real and imaginary parts")}
     reader = csv.reader(io.StringIO(text, newline=""))
     names: tuple[str, ...] | None = None
     points: list[tuple[Fraction, ...]] = []
@@ -238,28 +241,31 @@ def rows(data: bytes, convention: Convention | None) -> Rows:
             blank = line if blank is None else blank
             continue
         if blank is not None:
-            raise TableError(blank, "is empty, with rows after it: remove it")
+            raise TableError(blank, say("is empty, with rows after it: remove it"))
         if names is None:
             if len(row) not in wanted:
-                raise TableError(line, f"names {len(row)} columns; a table of {convention or 'such'} data has "
-                                       f"{' or '.join(shape[n] for n in wanted)}")
+                raise TableError(line, say("names {count}; a table of {convention} data has {shapes}",
+                                           count=say(count(len(row), "column")), convention=say(convention or "such"),
+                                           shapes=one_of(shape[n] for n in wanted)))
             if _numbers(row):
-                raise TableError(line, "holds numbers; the first row names the columns, such as `wavelength,n,k`")
+                raise TableError(line, say("holds numbers; the first row names the columns, such as {example}",
+                                           example="wavelength,n,k"))
             names = tuple(cell.strip() for cell in row)
             continue
         if len(row) != len(names):
-            raise TableError(line, f"holds {len(row)} values, and the first row names {len(names)} columns")
+            raise TableError(line, say("holds {count}, and the first row names {columns}",
+                                       count=say(count(len(row), "value")), columns=say(count(len(names), "column"))))
         try:
             point = tuple(number(cell.strip()) for cell in row)
         except UnitError as exc:
-            raise TableError(line, str(exc)) from None
+            raise TableError(line, exc.sentence) from None
         if points and point[0] <= points[-1][0]:
-            raise TableError(line, "its variable does not increase from the row before")
+            raise TableError(line, say("its variable does not increase from the row before"))
         points.append(point)
         lines.append(line)
     if names is None or not points:
-        raise TableError(blank or reader.line_num + 1, "a table needs a first row naming its columns, then a row for "
-                                                       "each point")
+        raise TableError(blank or reader.line_num + 1, say("a table needs a first row naming its columns, then a row "
+                                                           "for each point"))
     return Rows(names, tuple(points), tuple(lines))
 
 
@@ -309,7 +315,7 @@ class DatasetFault(NamedTuple):
 
     keys: tuple[str, ...]
     code: str
-    message: str
+    sentence: Sentence
     right: Any = None
     choices: tuple[str, ...] = ()
 
@@ -330,45 +336,56 @@ def quantity(value: Any, units: Units) -> Quantity:
     return units.measure(value)
 
 
-def _a(words: str) -> str:
-    return ("an " if words[0] in "aeiou" else "a ") + words
+def _a(words: str) -> Sentence:
+    return say(("an " if words[0] in "aeiou" else "a ") + words)
 
 
-def kind(dimension: Dimension, units: Units, dispersion: Dispersion) -> str:
-    """A dimension in a person's words: a number with no unit; one of the unit table's base
-    dimensions, or its square or cube — `a length squared`; else the variable of that dimension —
-    `a photon energy`; else its base dimensions with their powers."""
+def kind(dimension: Dimension, units: Units, dispersion: Dispersion) -> Sentence:
+    """A dimension in a person's words, a sentence's part: a number with no unit; one of the unit
+    table's base dimensions, or its square or cube — `a length squared`; else the variable of that
+    dimension — `a photon energy`; else its base dimensions with their powers."""
     if not dimension:
-        return "a number with no unit"
+        return say("a number with no unit")
     if len(dimension) == 1 and dimension[0][1] in (1, 2, 3):
         base, power = dimension[0]
-        return _a(spoken(base) + ("", "", " squared", " cubed")[power])
+        return _a(str(spoken(base)) + ("", "", " squared", " cubed")[power])
     named = next((v for v, held in dispersion.variables.items() if units.unit(held.unit).dimension == dimension), None)
     if named is not None:
-        return _a(spoken(named))
-    return "a quantity of " + " ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension)
+        return _a(str(spoken(named)))
+    return say("a quantity of {dimension}", dimension=" ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension))
 
 
-def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion) -> Quantity | DatasetFault:
-    """``value``, what the file writes as ``what``, read exactly and held to the dimensions of
-    ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2, 3): the quantity, or
-    the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its caller's."""
+def key_said(key: str, where: Sentence | None = None) -> Sentence:
+    """A key of a dataset as a fault's sentence names what the file writes there — `` `value` `` —
+    with which term it is in, for a list's (`_walk`)."""
+    return say("{key}{within}", key=key, within=say(" in {where}", where=where) if where else say(""))
+
+
+def measured(value: Any, what: Sentence, allowed: Sequence[str], units: Units,
+             dispersion: Dispersion) -> Quantity | DatasetFault:
+    """``value``, what the file writes as ``what`` — a sentence's part naming it — read exactly and
+    held to the dimensions of ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2,
+    3): the quantity, or the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its
+    caller's."""
     try:
         found = quantity(value, units)
     except UnitError as exc:
-        return DatasetFault((), "bad-quantity", f"{what}: {exc}", right=exc.right)
+        return DatasetFault((), "bad-quantity", say("{what}: {why}", what=what, why=exc.sentence), right=exc.right)
     dimensions = [units.unit(u).dimension for u in allowed]
     if found.dimension not in dimensions:
-        needs = listed([kind(d, units, dispersion) for d in dimensions], "or")
+        needs = one_of(kind(d, units, dispersion) for d in dimensions)
         if not found.dimension and not isinstance(value, BaseModel):
             right = {"value": value, "unit": allowed[0]}
-            said = f"a number with no unit; it needs {needs}, as {written(right)}"
-            return DatasetFault((), "wrong-dimension", f"{what} is {written(value)}, {said}", right=right)
+            return DatasetFault((), "wrong-dimension", say("{what} is {value}, a number with no unit; it needs {needs}, "
+                                                           "as {right}", what=what, value=in_file(value), needs=needs,
+                                                           right=in_file(right)), right=right)
         elif dimensions == [()]:
-            said = f"{kind(found.dimension, units, dispersion)}; it needs a number with no unit"
+            said = say("{kind}; it needs a number with no unit", kind=kind(found.dimension, units, dispersion))
         else:
-            said = f"{kind(found.dimension, units, dispersion)}; it needs {needs}, in {listed(allowed, 'or')}"
-        return DatasetFault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
+            said = say("{kind}; it needs {needs}, in {allowed}", kind=kind(found.dimension, units, dispersion),
+                       needs=needs, allowed=one_of(allowed))
+        return DatasetFault((), "wrong-dimension", say("{what} is {value}, {said}", what=what, value=in_file(value),
+                                                       said=said))
     return found
 
 
@@ -379,32 +396,37 @@ def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionMod
     model = dispersion.models.get(held.model)
     if model is None or model.gives != prop:
         giving = tuple(sorted(n for n, m in dispersion.models.items() if m.gives == prop))
-        said = f"gives the {spoken(model.gives)}, not the {spoken(prop)}" if model else "is not a dispersion model femkit has"
-        return DatasetFault(("model",), "no-such-model", f"{quoted(held.model)} {said}", choices=giving)
+        said = say("gives the {gives}, not the {property}", gives=spoken(model.gives), property=spoken(prop)) if model \
+            else say("is not a dispersion model femkit has")
+        return DatasetFault(("model",), "no-such-model", say("{model} {said}", model=held.model, said=said),
+                            choices=tuple(closest(held.model, giving)))
     return model
 
 
 def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any], units: Units,
-          dispersion: Dispersion, where: str = "") -> tuple[dict[str, Quantity], list[DatasetFault]]:
+          dispersion: Dispersion, where: Sentence | None = None) -> tuple[dict[str, Quantity], list[DatasetFault]]:
     """Each parameter ``declared`` given, in a dimension it declares, and none it does not
     declare: each that reads, and each fault, at the parameter's key; ``where`` says which term,
     for a list's."""
     read: dict[str, Quantity] = {}
     faults: list[DatasetFault] = []
-    within = f" in {where}" if where else ""
+    within = say(" in {where}", where=where) if where else say("")
     for key, value in given.items():
         if key not in declared:
-            faults.append(DatasetFault((key,), "no-such-parameter", f"{quoted(name)} has no parameter {quoted(key)}{within}",
-                                choices=tuple(declared)))
+            faults.append(DatasetFault((key,), "no-such-parameter", say("{model} has no parameter {key}", model=name,
+                                                                        key=key_said(key, where)),
+                                       choices=tuple(closest(key, declared))))
             continue
         spec = declared[key]
-        found = measured(value, f"{quoted(key)}{within}", spec.units, units, dispersion)
+        found = measured(value, key_said(key, where), spec.units, units, dispersion)
         if isinstance(found, DatasetFault):
             faults.append(found._replace(keys=(key,)))
         else:
             read[key] = found
-    faults += [DatasetFault((key,), "parameter-missing", f"{quoted(name)} needs the parameter {quoted(key)} "
-                                                  f"({declared[key].description}){within}; it is not given")
+    faults += [DatasetFault((key,), "parameter-missing", say("{model} needs the parameter {key} ({description}){within}; "
+                                                             "it is not given", model=name, key=key,
+                                                             description=Sentence.plain(declared[key].description),
+                                                             within=within))
                for key in declared if key not in given]
     return read, faults
 
@@ -420,18 +442,20 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
     (projects.md § 5)."""
     lead = {k: v for k, v in held.parameters.items() if k not in model.sums}
     read, faults = _walk(held.model, model.parameters, lead, units, dispersion)
-    faults = [f._replace(choices=(*model.parameters, *model.sums)) if f.code == "no-such-parameter" else f
+    faults = [f._replace(choices=tuple(closest(f.keys[0], (*model.parameters, *model.sums))))
+              if f.code == "no-such-parameter" else f
               for f in faults]
     sums: dict[str, list[dict[str, Quantity]]] = {s: [] for s in model.sums}
     for key, terms in held.parameters.items():
         if key not in model.sums:
             continue
         if not isinstance(terms, list):
-            faults.append(DatasetFault((key,), "bad-quantity", f"{quoted(key)} is {written(terms)}; it is a list of tables, one "
-                                                        "per term"))
+            faults.append(DatasetFault((key,), "bad-quantity", say("{key} is {value}; it is a list of tables, one per "
+                                                                   "term", key=key, value=in_file(terms))))
             continue
         for i, term in enumerate(terms, start=1):
-            each, found = _walk(held.model, model.sums[key].parameters, term, units, dispersion, f"term {i} of {quoted(key)}")
+            each, found = _walk(held.model, model.sums[key].parameters, term, units, dispersion,
+                                say("term {n} of {key}", n=say(str(i)), key=key))
             sums[key].append(each)
             faults += [f._replace(keys=(key,)) for f in found]
     order = list(held.parameters)
@@ -445,22 +469,25 @@ def column(held: TableDataset, prop: str, listed: Property, units: Units, disper
     `variable.unit` — a unit of another variable the property varies with naming that one."""
     variable = held.variable
     if variable.name not in listed.depends_on or variable.name not in dispersion.variables:
-        return [DatasetFault(("variable", "name"), "no-such-variable", f"the {spoken(prop)} of a material varies with no "
-                                                                f"variable called {quoted(variable.name)}",
-                      choices=tuple(listed.depends_on))]
+        return [DatasetFault(("variable", "name"), "no-such-variable",
+                             say("the {property} of a material varies with no variable called {name}",
+                                 property=spoken(prop), name=variable.name),
+                             choices=tuple(closest(variable.name, listed.depends_on)))]
     try:
         unit = units.unit(variable.unit)
     except UnitError as exc:
-        return [DatasetFault(("variable", "unit"), "bad-quantity", f"the unit {written(variable.unit)} does not read: {exc}")]
+        return [DatasetFault(("variable", "unit"), "bad-quantity", say("the unit {unit} does not read: {why}",
+                                                                       unit=in_file(variable.unit), why=exc.sentence))]
     wanted = units.unit(dispersion.variables[variable.name].unit).dimension
     if unit.dimension == wanted:
         return []
     other = next((v for v in listed.depends_on if v in dispersion.variables
                   and units.unit(dispersion.variables[v].unit).dimension == unit.dimension), None)
-    said = f"{quoted(variable.unit)} is a unit of {kind(unit.dimension, units, dispersion)}, "
-    said += f"not of the {spoken(variable.name)}"
-    said += (f'; a column written in it is of the {spoken(other)}: name = "{other}"' if other is not None
-             else f"; the {spoken(variable.name)} is {kind(wanted, units, dispersion)}")
+    then = say("; a column written in it is of the {other}: {line}", other=spoken(other), line=f'name = "{other}"') \
+        if other is not None else say("; the {variable} is {kind}", variable=spoken(variable.name),
+                                      kind=kind(wanted, units, dispersion))
+    said = say("{unit} is a unit of {kind}, not of the {variable}{then}", unit=variable.unit,
+               kind=kind(unit.dimension, units, dispersion), variable=spoken(variable.name), then=then)
     return [DatasetFault(("variable", "unit"), "wrong-dimension", said,
                   choices=tuple(sorted(units.of(wanted), key=lambda u: (units.unit(u).value, u))))]
 
@@ -475,29 +502,34 @@ def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Unit
     if not isinstance(held.range, Measure):
         return None
     if len(held.range.value) != 2:
-        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}: it is two bounds, "
-                                                 "`{value = [from, to], unit = \"…\"}`")
+        return DatasetFault(("range",), "bad-quantity", say("the range is {range}: it is two bounds, {form}",
+                                                            range=in_file(held.range),
+                                                            form='{value = [from, to], unit = "…"}'))
     try:
         low, high = quantity(held.range, units)
     except UnitError as exc:
-        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}, which does not read: {exc}")
+        return DatasetFault(("range",), "bad-quantity", say("the range is {range}, which does not read: {why}",
+                                                            range=in_file(held.range), why=exc.sentence))
     span = (low, high)
     if not variables:
         return Span(None, span)
     variable = next((v for v in variables if all(dispersion.form(b, v, units) for b in span)), None)
     if variable is not None:
         return Span(variable, span)
-    names = listed([spoken(v) for v in variables], "or")
+    names = one_of(spoken(v) for v in variables)
     if not low.dimension:
         example = {"value": held.range.value, "unit": unit} if unit else None
         return DatasetFault(("range",), "wrong-dimension",
-                     f"the range is {written(held.range)}, with no unit; it needs a unit of the {names}"
-                     + (f", as {written(example)}" if example else ""), right=example)
+                            say("the range is {range}, with no unit; it needs a unit of the {names}{example}",
+                                range=in_file(held.range), names=names,
+                                example=say(", as {example}", example=in_file(example)) if example else say("")),
+                            right=example)
     forms = [f for v in variables for f in dispersion.forms(v)]
-    needs = listed([kind(units.unit(dispersion.variables[f].unit).dimension, units, dispersion) for f in forms], "or")
+    needs = one_of(kind(units.unit(dispersion.variables[f].unit).dimension, units, dispersion) for f in forms)
     given = kind(low.dimension, units, dispersion)
-    return DatasetFault(("range",), "wrong-dimension", f"the range is {written(held.range)}, {given}; its bounds are of the "
-                                                f"{names}: each {needs}")
+    return DatasetFault(("range",), "wrong-dimension", say("the range is {range}, {given}; its bounds are of the "
+                                                           "{names}: each {needs}", range=in_file(held.range),
+                                                           given=given, names=names, needs=needs))
 
 
 def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dispersion: Dispersion) -> DatasetFault | None:
@@ -507,27 +539,30 @@ def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dis
     unit."""
     unit = held.variable.unit
     first, last = table.points[0][0], table.points[-1][0]
-    rows_said = f"its rows run from {decimal(first)} {unit} to {decimal(last)} {unit}"
+    rows_said = say("its rows run from {first} to {last}", first=f"{decimal(first)} {unit}",
+                    last=f"{decimal(last)} {unit}")
     if held.range == "all":
-        return DatasetFault(("range",), "outside-table", f"a table is never extrapolated, so its range cannot be `all`: "
-                                                  f"{rows_said}")
+        return DatasetFault(("range",), "outside-table", say("a table is never extrapolated, so its range cannot be "
+                                                             "{all}: {rows}", all="all", rows=rows_said))
     if span is None or span.variable is None:
         return None
     low, high = span.bounds
     try:
         form = dispersion.form(low, span.variable, units)
         if not low.value < dispersion.stated_as(high, form, units).value:
-            return DatasetFault(("range",), "range-reversed", f"the range is {written(held.range)}, its first bound not below "
-                                                       f"its second; {rows_said}")
+            return DatasetFault(("range",), "range-reversed", say("the range is {range}, its first bound not below its "
+                                                                  "second; {rows}", range=in_file(held.range),
+                                                                  rows=rows_said))
         stated = sorted(dispersion.stated_as(b, span.variable, units).value for b in span.bounds)
     except ZeroDivisionError:
-        forms = listed([spoken(f) for f in dispersion.forms(span.variable)], "or")
-        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}, and a spectral position of "
-                                                 f"zero is no {forms}")
+        forms = one_of(spoken(f) for f in dispersion.forms(span.variable))
+        return DatasetFault(("range",), "bad-quantity", say("the range is {range}, and a spectral position of zero is "
+                                                            "no {forms}", range=in_file(held.range), forms=forms))
     scale = units.unit(unit).value
     if stated[0] < first * scale or stated[1] > last * scale:
-        return DatasetFault(("range",), "outside-table", f"the range {written(held.range)} reaches beyond the table, which is "
-                                                  f"never extrapolated: {rows_said}")
+        return DatasetFault(("range",), "outside-table", say("the range {range} reaches beyond the table, which is "
+                                                             "never extrapolated: {rows}", range=in_file(held.range),
+                                                             rows=rows_said))
     return None
 
 
@@ -541,7 +576,7 @@ def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Prop
     ``file`` is a table's file, as the door read it; None where it is not there — the door's
     finding — and its rules wait. The one rule `project check` finds and a case refuses."""
     if isinstance(held, ValueDataset):
-        found = measured(held.value, "`value`", [listed.unit], units, dispersion)
+        found = measured(held.value, key_said("value"), [listed.unit], units, dispersion)
         if isinstance(found, DatasetFault):
             yield found._replace(keys=("value",))
         variables = [v for v in listed.depends_on if v in dispersion.variables]
@@ -560,16 +595,18 @@ def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Prop
             try:
                 table = rows(file, held.convention)
             except TableError as exc:
-                yield DatasetFault(("table",), "bad-table", f"{held.table}, {exc}")
+                yield DatasetFault(("table",), "bad-table", say("{table}, {why}", table=held.table, why=exc.sentence))
                 table = None
             if table is not None:
                 digest = persist.digest(file)
                 if held.sha256 is None:
-                    yield DatasetFault(("sha256",), "not-stated", f"the table {held.table} has no `sha256`, so no case can use "
-                                                           "it yet", right=digest)
+                    yield DatasetFault(("sha256",), "not-stated", say("the table {table} has no {key}, so no case can "
+                                                                      "use it yet", table=held.table, key="sha256"),
+                                       right=digest)
                 elif held.sha256 != digest:
-                    yield DatasetFault(("sha256",), "digest-differs", f"{held.table} changed: its SHA-256 is {digest}, not "
-                                                               "the one written here", right=digest)
+                    yield DatasetFault(("sha256",), "digest-differs", say("{table} changed: its SHA-256 is {digest}, not "
+                                                                          "the one written here", table=held.table,
+                                                                          digest=digest), right=digest)
             if table is not None and not wrong and not isinstance(span, DatasetFault):
                 out = extent(held, table, span, units, dispersion)
                 if out is not None:
@@ -583,20 +620,22 @@ def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Prop
             yield from (f._replace(keys=(PARAMETERS, *f.keys)) for f in parameters(held, model, units, dispersion)[1])
             if held.convention is not None and held.convention != model.convention:
                 yield DatasetFault(("convention",), "wrong-convention",
-                            f"the convention is {written(held.convention)}, but {quoted(held.model)} is written in "
-                            f"{model.convention}", right=model.convention)
+                                   say("the convention is {convention}, but {model} is written in {its}",
+                                       convention=in_file(held.convention), model=held.model,
+                                       its=in_file(model.convention)), right=model.convention)
             span = bounds(held, [model.variable], dispersion.variables[model.variable].unit, units, dispersion)
         if isinstance(span, DatasetFault):
             yield span
     for name in CONDITIONS:                     # each a variable: the dispersion list refuses to load otherwise
         given = getattr(held, name)
         if given is not None:
-            found = measured(given, f"the {name}", [dispersion.variables[name].unit], units, dispersion)
+            found = measured(given, say("the {variable}", variable=spoken(name)), [dispersion.variables[name].unit],
+                             units, dispersion)
             if isinstance(found, DatasetFault):
                 yield found._replace(keys=(name,))
     for key in STATED:
         if getattr(held, key) is None:
-            yield DatasetFault((key,), "not-stated", f"the dataset has no {quoted(key)}, so no case can use it yet")
+            yield DatasetFault((key,), "not-stated", say("the dataset has no {key}, so no case can use it yet", key=key))
 
 
 # ------------------------------------------------------------------ the check
@@ -610,13 +649,13 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     for name, datasets in material.properties.items():
         listed = c.properties.get(name)
         if listed is None:
-            yield c.issue(part, PROPERTIES, name, code="no-such-property", choices=sorted(c.properties),
-                          message=f"{quoted(name)} is not a material property femkit has")
+            yield c.issue(part, PROPERTIES, name, code="no-such-property", choices=closest(name, sorted(c.properties)),
+                          sentence=say("{name} is not a material property femkit has", name=name))
             continue
         for dataset, held in datasets.items():
             file = files.get(held.table) if isinstance(held, TableDataset) else None
             for fault in faults(held, name, listed, file.data if file is not None else None, c.units, c.dispersion):
-                yield c.issue(part, PROPERTIES, name, dataset, *fault.keys, code=fault.code, message=fault.message,
+                yield c.issue(part, PROPERTIES, name, dataset, *fault.keys, code=fault.code, sentence=fault.sentence,
                               right=fault.right, choices=fault.choices,
                               label=held.model if fault.code == "no-such-model" else None)
     yield from _twice(c, part, material)
@@ -630,8 +669,9 @@ def _twice(c: Checking, part: ProjectPart, material: Material) -> Iterator[Issue
         for form in listed.equivalents if listed is not None else ():
             for dataset in sorted(set(sets) & set(material.properties.get(form, {}))):
                 yield c.issue(part, PROPERTIES, form, dataset, code="dataset-twice", label=dataset,
-                              message=f"the dataset {quoted(dataset)} is under both {name} and {form}, an equivalent form: "
-                                      "rename one, as an assignment naming it could mean either")
+                              sentence=say("the dataset {dataset} is under both {name} and {form}, an equivalent "
+                                           "form: rename one, as an assignment naming it could mean either",
+                                           dataset=dataset, name=name, form=form))
 
 
 def keys(properties: Mapping[str, Property], dispersion: Dispersion, text: str) -> list[DeclaredKey]:

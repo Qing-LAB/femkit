@@ -30,9 +30,10 @@ from enum import Enum
 from pathlib import Path
 from typing import Iterable, Sequence
 
-from femkit.core import states, text
+from femkit.core import states
 from femkit.core.errors import Refused
 from femkit.core.operations import Context
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.jobs import folders, runs
 
@@ -150,10 +151,10 @@ def tasks(ctx: Context, seen: Seen, restated: bool) -> list[str]:
         state, steps = seen.state, m.next(seen.state, seen.facts)
         if state is m.past.states.unreadable:
             where = folders.unreadable(ctx, seen.facts.calculation)
-            raise Refused(f"{seen.address} is {state.value}: {text.path(where)} does not read", steps,
-                          code=UNREADABLE, subject=str(where))
-        raise Refused(f"{seen.address} is {state.value}: `study prep` does nothing to a stage in it", steps,
-                      code=NOT_ALLOWED, subject=str(seen.facts.folder))
+            raise Refused(say("{stage} is {state}: {record} does not read", stage=seen.address, state=state.value,
+                              record=where), steps, code=UNREADABLE, subject=str(where))
+        raise Refused(say("{stage} is {state}: `study prep` does nothing to a stage in it", stage=seen.address,
+                          state=state.value), steps, code=NOT_ALLOWED, subject=str(seen.facts.folder))
     return list(m.does(seen.state, replace(seen.facts, restated=restated)))
 
 

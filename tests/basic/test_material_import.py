@@ -406,7 +406,7 @@ def test_an_import_naming_neither_the_library_nor_a_project_from_inside_a_projec
     taken from the folder the command runs in"; framework.md § 4)."""
     monkeypatch.chdir(laplace)
     before = kit.tree(laplace.parent)
-    with kit.refused(UsageError, "invalid-request", "material.import"):
+    with kit.refused(UsageError, "option-unchosen", "material.import"):
         kit.apply("material.import", source=SOURCE, file=str(DATA / GOLD[1]), name="gold")
     assert kit.tree(laplace.parent) == before
 

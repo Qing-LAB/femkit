@@ -3,16 +3,19 @@ that runs them, so a next step can name one without importing that code (web.md 
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import TYPE_CHECKING, Any
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from femkit.core.commandline import ARGUMENT
 from femkit.core.errors import UsageError
-from femkit.core.schema import meant
+from femkit.core.schema import none_of
+from femkit.core.sentence import say
 from femkit.core.view import Verb
-from femkit.core.words import quoted
 from femkit.projects.requests import ProjectRequest
+
+if TYPE_CHECKING:
+    from femkit.core.operations import Context
 
 
 #: The code of the refusal of a command that names who solves and names no engine: every such
@@ -41,16 +44,17 @@ def engine(description: str = "the engine that solves the study", **extra) -> An
 def unchosen(study: str, steps: tuple) -> UsageError:
     """The refusal of a command that names who solves and names no engine (models.md § 11.1):
     ``steps``, the command again with each engine that can solve the study."""
-    return UsageError(f"no engine is named for the study {study}: choose the one that solves it with --engine", steps,
-                      code=ENGINE_UNCHOSEN, subject=study)
+    return UsageError(say("no engine is named for the study {study}: choose the one that solves it with {option}",
+                          study=study, option="--engine"), steps, code=ENGINE_UNCHOSEN, subject=study)
 
 
-def unknown(name: str, known: Sequence[str], steps: tuple) -> UsageError:
-    """The refusal of `--engine` naming an engine no engine environment declares (models.md § 11.1),
-    with the one closest it may mean; ``known``, the catalogue's engines, and ``steps``, the command
-    again with each engine that can solve the study."""
-    return UsageError(f"{quoted(name)} is not an engine; the engines: {', '.join(known)}" + meant(name, list(known)), steps,
-                      code=NO_SUCH_ENGINE, subject=name)
+def unknown(name: str, request: type[BaseModel], steps: tuple, ctx: "Context") -> UsageError:
+    """The refusal of `--engine` naming an engine no engine environment declares (models.md § 11.1):
+    the one sentence for a name none of the engine field's choices (`schema.none_of`), of the
+    ``request`` that holds it, with the one closest it may mean among the engines ``ctx``'s
+    definitions declare; ``steps``, the command again with each engine that can solve the study —
+    the engines named there, never in the sentence again."""
+    return UsageError(none_of(name, request, "engine", ctx), steps, code=NO_SUCH_ENGINE, subject=name)
 
 
 class GraphRequest(ProjectRequest):

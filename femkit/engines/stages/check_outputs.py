@@ -9,30 +9,35 @@ command exited 0 (`FEMKIT_COMMAND_STATUS`, jobs.md § 4, block 13), whose RETURN
 and which left every OUTPUT; it writes its two records (`documents.judged`), failing with the
 program's reason otherwise. It exits 0 when it passed, otherwise 1, its last line the reason.
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1).
+A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, beside
+it (framework.md § 1). The refusals RETURNED holds come as sentences, whole, and the verdict keeps
+each one's values.
 """
 
 import os
 import sys
 
 import documents
+from sentence import Sentence, say
 
 
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
-        return documents.stop("usage: python check_outputs.py RETURNED CHECKED OUTPUTS [OUTPUT ...]", 2)
+        return documents.stop(say("usage: {usage}", usage="python check_outputs.py RETURNED CHECKED OUTPUTS "
+                                                         "[OUTPUT ...]"), 2)
     returned, checked, outputs, *files = argv
     status = documents.command_status()
     try:
-        refused = documents.read(returned, "returned")["refused"] if os.path.exists(returned) else None
+        refused = [(r["what"], Sentence.of(r["why"])) for r in documents.read(returned, "returned")["refused"]] \
+            if os.path.exists(returned) else None
     except documents.Malformed as exc:
-        refused = [{"what": os.path.basename(returned), "why": str(exc)}]
-    problems = [f"the program exited {status}"] if status else []
+        refused = [(os.path.basename(returned), exc.sentence)]
+    problems = [say("the program exited {status}", status=status)] if status else []
     if refused is None:
-        problems.append(f"the program wrote no {os.path.basename(returned)}")
-    problems += [f"{r['what']}: {r['why']}" for r in refused or ()]
-    problems += [f"it wrote no {f}" for f in files if not os.path.exists(f)] if not problems else []
-    reason = "; ".join(problems) or None
+        problems.append(say("the program wrote no {file}", file=os.path.basename(returned)))
+    problems += [say("{what}: {why}", what=what, why=why) for what, why in refused or ()]
+    problems += [say("it wrote no {file}", file=f) for f in files if not os.path.exists(f)] if not problems else []
+    reason = documents.reason_of(problems)
     documents.judged(checked, outputs, reason, files)
     return 0 if reason is None else documents.stop(reason)
 

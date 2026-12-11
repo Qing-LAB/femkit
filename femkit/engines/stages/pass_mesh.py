@@ -3,7 +3,8 @@
 
     python pass_mesh.py GIVEN GROUPS MESH REGIONS
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
+A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, beside
+it (framework.md § 1): it imports the
 standard library, Gmsh's Python module and `documents` only.
 
 GIVEN is the mesh the component's script wrote, `mesh.msh`, which its contract declares
@@ -25,18 +26,19 @@ import sys
 import gmsh
 
 import documents
+from sentence import Sentence, say
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 4:
-        return documents.stop("usage: python pass_mesh.py GIVEN GROUPS MESH REGIONS", 2)
+        return documents.stop(say("usage: {usage}", usage="python pass_mesh.py GIVEN GROUPS MESH REGIONS"), 2)
     given, groups_file, mesh_file, regions_file = argv
     try:
         observed = documents.read(groups_file, "groups")
     except documents.Malformed as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(exc.sentence, 2)
     if not os.path.isfile(given):
-        return documents.stop(f"the script wrote no {os.path.basename(given)}")
+        return documents.stop(say("the script wrote no {file}", file=os.path.basename(given)))
 
     # No option file of the person's is read, so what is read depends on the mesh alone; Gmsh's
     # messages go to the run's log.
@@ -46,7 +48,8 @@ def main(argv: list[str]) -> int:
         try:
             gmsh.open(given)
         except Exception as exc:
-            return documents.stop(f"{os.path.basename(given)} does not open in Gmsh: {exc}")
+            return documents.stop(say("{file} does not open in Gmsh: {why}", file=os.path.basename(given),
+                                      why=Sentence.plain(str(exc))))
         mapped = regions(observed)
     finally:
         gmsh.finalize()

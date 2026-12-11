@@ -28,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context, Step
 from femkit.core.persist import atomic_write_text, write_json
 from femkit.core.schema import parsed, render
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, command_words, in_file, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import FRAMEWORK_OPTIONS, Build, EnvironmentDefinition
 from femkit.definitions.models import OptInStep
@@ -142,11 +142,12 @@ def refuse_settings(t: Installing) -> None:
     if not refused:
         return
     issues = [Issue(severity="error", code="setting-refused", subject=r.source, file=r.source,
-                    message=f"your setting {r.key} ({persist.inline_text(r.value)}), in {r.source}: {r.change}")
+                    sentence=say("your setting {key} ({value}), in {file}: {change}", key=r.key, value=in_file(r.value),
+                                 file=Path(r.source), change=Sentence.plain(r.change)))
               for r in refused]
-    raise Refused(f"{t.managed} is not installed: your settings would change what goes into it: "
-                  f"{', '.join(f'{r.key} in {r.source}' for r in refused)}", code="setting-refused",
-                  subject=refused[0].source, issues=issues)
+    raise Refused(say("{name} is not installed: your settings would change what goes into it: {settings}",
+                      name=t.managed, settings=[say("{key} in {file}", key=r.key, file=Path(r.source)) for r in refused]),
+                  code="setting-refused", subject=refused[0].source, issues=issues)
 
 
 # ------------------------------------------------------------------ CMake
@@ -326,10 +327,12 @@ def dev_tools_steps(t: Installing, conda: list[str], pip: list[str]) -> list[Ste
     hooks = t.manager.kind.activate.hooks
     for n, step in enumerate(t.env.steps, 1):
         if step.hook and hooks is None:
-            raise Refused(f"{t.managed}'s developer-tool step {quoted(shlex.join(step.argv))} needs an activation hook, "
-                          f"which {t.manager.kind_name} has no place for", code="no-hooks", subject=t.name)
+            raise Refused(say("{name}'s developer-tool step {step} needs an activation hook, which {kind} has no place "
+                              "for", name=t.managed, step=command_words(step.argv), kind=t.manager.kind_name),
+                          code="no-hooks", subject=t.name)
         sets = ", ".join(f"{k}={render(v, {'prefix': str(t.at)})}" for k, v in step.hook.items())
-        out.append(Step(id=f"{DEV_TOOLS_STEP}:{n}", describe=f"run {quoted(shlex.join(step.argv))} in {t.managed}" + (
+        ran = say("run {step} in {name}", step=command_words(step.argv), name=t.managed)
+        out.append(Step(id=f"{DEV_TOOLS_STEP}:{n}", describe=str(ran) + (
             f" with {sets}, its hook written into {text.path(layout.hook_file(t.at, hooks, n).parent)}" if step.hook
             else ""), argv=tuple(t.inside.argv(step.argv))))
     return out
@@ -373,8 +376,8 @@ class Planning:
         return target(self.ctx, self.name)
 
     def said(self, task: str) -> str:
-        """The task's sentence, its table's (core.md § 7)."""
-        return self.machine.said(task, self.f)
+        """The task's sentence, its table's, written whole for its step (core.md §§ 7, 12)."""
+        return str(self.machine.said(task, self.f))
 
     def validate(self) -> Step:
         """The validate a task ends with, run as its own operation: the `validate` task's own step,
@@ -403,8 +406,9 @@ def _built(p: Planning, *, resumed: bool = False) -> list[Step]:
     p.creates()
     cuda_builds = [b.id for b in t.env.builds if b.cuda_architectures]
     if cuda_builds and not t.cuda_architectures:
-        raise settings.unset_refusal(["build.cuda_architectures"], f"{p.name} builds {', '.join(cuda_builds)} with "
-                                                                   "CUDA, and build.cuda_architectures is unset")
+        raise settings.unset_refusal(["build.cuda_architectures"], say("{name} builds {builds} with CUDA, and {key} is "
+                                                                       "unset", name=p.name, builds=cuda_builds,
+                                                                       key="build.cuda_architectures"))
     removed = p.f.prefix_kind != "absent" and not resumed
     steps = [*plan_steps(t, remove_first=p.said(states_of.REMOVE) if removed else None,
                          discard_lock=states_of.DISCARD in p.does), p.validate()]
@@ -504,30 +508,30 @@ def _note(log: Path, text: str) -> None:
     persist.append_text(log, text + "\n")
 
 
-def step_remove(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_remove(t: Installing, step: Step, log: Path, note: Say) -> str:
     try:
         return _run(t, step, log)
     finally:
         t.manager.forget()   # where its environments are, asked again
 
 
-def step_discard_lock(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_discard_lock(t: Installing, step: Step, log: Path, note: Say) -> str:
     persist.remove(t.lock)
     return "done"
 
 
-def step_create(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_create(t: Installing, step: Step, log: Path, note: Say) -> str:
     try:
         return _run(t, step, log)
     finally:
         t.manager.forget()   # where its environments are, asked again
 
 
-def step_deliver(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_deliver(t: Installing, step: Step, log: Path, note: Say) -> str:
     return _run(t, step, log)
 
 
-def step_lock(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_lock(t: Installing, step: Step, log: Path, note: Say) -> str:
     result = process.run(step.argv, env=t.manager.environment)
     _note(log, result.stdout + result.stderr)
     if not result.ok:
@@ -561,7 +565,7 @@ def locked(lock_text: str) -> set[str]:
     return names
 
 
-def step_forbid(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_forbid(t: Installing, step: Step, log: Path, note: Say) -> str:
     held = persist.read_text(t.lock)
     if held is None:
         _note(log, f"no saved lock at {t.lock}")
@@ -574,7 +578,7 @@ def step_forbid(t: Installing, step: Step, log: Path, say: Say) -> str:
     return "failed" if hits else "done"
 
 
-def step_toolchain(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_toolchain(t: Installing, step: Step, log: Path, note: Say) -> str:
     """Prove the toolchain inside the prefix before any source is fetched (envs.md § 4.1): the
     program measures, `envs/toolchain.py` judges, and each finding is said and logged."""
     work = persist.empty_folder(layout.toolchain_dir(t.prefix))
@@ -585,16 +589,16 @@ def step_toolchain(t: Installing, step: Step, log: Path, say: Say) -> str:
         if _ended(t, result, log) == KILLED:
             return KILLED
         _note(log, "the toolchain program gave no report")
-        say("the toolchain program gave no report; see the log")
+        note("the toolchain program gave no report; see the log")
         return "failed"
     verdict = toolchain.judge(report, t.prefix)
     for line in verdict.lines + [f"x {p}" for p in verdict.problems]:
         _note(log, line)
-        say(line)
+        note(line)
     return "failed" if verdict.problems else "done"
 
 
-def step_fetch(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_fetch(t: Installing, step: Step, log: Path, note: Say) -> str:
     source = next(s for s in t.env.sources if s.id == step.id.split(":", 1)[1])
     target_file = layout.archive_cache(source.sha256)
     if persist.sha256(target_file) == source.sha256:
@@ -614,7 +618,7 @@ def step_fetch(t: Installing, step: Step, log: Path, say: Say) -> str:
     return "done"
 
 
-def step_unpack(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_unpack(t: Installing, step: Step, log: Path, note: Say) -> str:
     source = next(s for s in t.env.sources if s.id == step.id.split(":", 1)[1])
     destination = t.source_dir(source.id)
     if destination.exists():
@@ -648,7 +652,7 @@ def unused_options(configure_log: str) -> set[str]:
     return names
 
 
-def step_configure(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_configure(t: Installing, step: Step, log: Path, note: Say) -> str:
     if (outcome := _run(t, step, log, inside=True)) != "done":
         return outcome
     build = next(b for b in t.env.builds if b.id == step.id.split(":", 1)[1])
@@ -670,15 +674,15 @@ def step_configure(t: Installing, step: Step, log: Path, say: Say) -> str:
     return "failed" if unread or missing or outside else "done"
 
 
-def step_compile(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_compile(t: Installing, step: Step, log: Path, note: Say) -> str:
     return _run(t, step, log, inside=True)
 
 
-def step_install(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_install(t: Installing, step: Step, log: Path, note: Say) -> str:
     return _run(t, step, log, inside=True)
 
 
-def step_audit(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_audit(t: Installing, step: Step, log: Path, note: Say) -> str:
     """Every provided executable and module, and the compilers, found inside the prefix (envs.md
     § 4.1): the executables here, the rest by the audit's program, run in it."""
     inside = lambda path: paths.inside(path, t.prefix)  # noqa: E731
@@ -707,7 +711,7 @@ def step_audit(t: Installing, step: Step, log: Path, say: Say) -> str:
     return "failed" if problems else "done"
 
 
-def step_manifest(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_manifest(t: Installing, step: Step, log: Path, note: Say) -> str:
     """The version its declared command states — read by its last line, or by its engine's reader
     where that output is irregular (envs.md § 3.2) — the pinned one; then the manifest."""
     result = t.inside.run(t.inside.argv(t.env.version_command), declared=t.programs[VERSION], more=t.in_prefix())
@@ -716,7 +720,8 @@ def step_manifest(t: Installing, step: Step, log: Path, say: Say) -> str:
         return KILLED
     version = engines.version_reader(t.env.engine)(result.stdout, result.stderr)
     if version != t.env.version:
-        _note(log, f"the version probe reported {quoted(version)}; the definition requires {quoted(t.env.version)}")
+        _note(log, str(say("the version probe reported {version}; the definition requires {wanted}", version=version,
+                           wanted=t.env.version)))
         return "failed"
     manager_version, why = t.manager.version()
     if manager_version is None:   # the manifest holds the manager's version (envs.md § 4.3): never a guess
@@ -734,19 +739,19 @@ def step_manifest(t: Installing, step: Step, log: Path, say: Say) -> str:
     return "done"
 
 
-def step_dev_tools_conda(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_conda(t: Installing, step: Step, log: Path, note: Say) -> str:
     """The opt-in conda packages, by the manager's own `install` into the prefix as it stands, the lock
     not saved again (envs.md § 3.7)."""
     return _run(t, step, log)
 
 
-def step_dev_tools_pip(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_pip(t: Installing, step: Step, log: Path, note: Say) -> str:
     """The opt-in pip packages, by the environment's own pip inside the prefix, with what every step
     there runs with (envs.md § 3.7)."""
     return _ended(t, t.inside.run(step.argv, declared=t.programs[PIP], more=t.in_prefix(), log=log), log)
 
 
-def step_dev_tools_step(t: Installing, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_step(t: Installing, step: Step, log: Path, note: Say) -> str:
     """The opt-in step at the place in the definition its id names, its hook written first where the
     manager kind says, run with its hook's variables inside the prefix with what every step there runs
     with (envs.md § 3.7)."""
@@ -794,16 +799,16 @@ def rendered(t: Installing, step: Step) -> Step:
     return step.model_copy(update={"argv": now[step.id].argv})
 
 
-def run_step(t: Installing, step: Step, where: Path, say: Say = lambda line: None,
+def run_step(t: Installing, step: Step, where: Path, note: Say = lambda line: None,
              watch: Callable[[Path], None] = lambda log: None) -> tuple[str, Path]:
-    """The one door every install step goes through; ``say`` hears what a step reports as it
+    """The one door every install step goes through; ``note`` hears what a step reports as it
     runs, and ``watch`` where its log grows. A file, network or archive error is the step's
     failure, said in its log; anything else is a defect and propagates."""
     log = where / f"{step.id.replace(':', '-')}.log"
     watch(log)
     step = rendered(t, step)
     try:
-        return STEP_KINDS[kind(step)](t, step, log, say), log
+        return STEP_KINDS[kind(step)](t, step, log, note), log
     except (OSError, tarfile.TarError, urllib.error.URLError) as exc:
         _note(log, f"{type(exc).__name__}: {exc}")
         return "failed", log

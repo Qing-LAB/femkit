@@ -35,12 +35,14 @@ import re
 import sys
 
 if __package__:                              # femkit's own process
+    from femkit.core.sentence import Sentence, one_of, say
     from femkit.engines import form, parsing
     from femkit.engines.stages import documents
 else:                                        # in a stage's job, beside it
     import documents
     import form
     import parsing
+    from sentence import Sentence, one_of, say
 
 #: The input file Elmer's solve runs from, and its comment marker, indent and section close.
 INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
@@ -92,8 +94,8 @@ def _meaning(handed: form.Handed, refused: list) -> list[form.Entry]:
     named, where Elmer's table has no row for it at all."""
     row = handed.meanings.get(handed.meaning.value)
     if row is None:
-        refused.append((handed.meaning.handle, f"femkit has no translation of the meaning "
-                                               f"{handed.meaning.value} for Elmer"))
+        refused.append((handed.meaning.handle, say("femkit has no translation of the meaning {meaning} for Elmer",
+                                                   meaning=handed.meaning.value)))
         return []
     return [_worded(row, handed.meaning)]
 
@@ -103,8 +105,8 @@ def _step(handed: form.Handed, refused: list) -> list[form.Entry]:
     there is no row."""
     row = handed.steps.get(handed.step.value)
     if row is None:
-        refused.append((handed.step.handle, f"femkit has no translation of the step kind {handed.step.value} "
-                                            "for Elmer"))
+        refused.append((handed.step.handle, say("femkit has no translation of the step kind {kind} for Elmer",
+                                                kind=handed.step.value)))
         return []
     return [_worded(row, handed.step)]
 
@@ -115,11 +117,12 @@ def _element(handed: form.Handed, refused: list) -> list[form.Entry]:
     family, degree = handed.numerics["element.family"], handed.numerics["element.degree"]
     degrees = handed.elements.get(family.value)
     if degrees is None:
-        refused.append((family.handle, f"femkit has no translation of the element family {family.value} for "
-                                       f"Elmer: it writes {', '.join(handed.elements) or 'none'}"))
+        refused.append((family.handle, say("femkit has no translation of the element family {family} for Elmer: "
+                                           "it writes {families}", family=family.value, families=list(handed.elements))))
     elif degree.value not in degrees:
-        refused.append((degree.handle, f"femkit has no translation of {family.value} elements of degree "
-                                       f"{degree.value} for Elmer: it writes degree {', '.join(map(str, degrees))}"))
+        refused.append((degree.handle, say("femkit has no translation of {family} elements of degree {degree} for "
+                                           "Elmer: it writes degree {degrees}", family=family.value,
+                                           degree=degree.value, degrees=one_of(degrees))))
     else:
         return [_worded(degrees[degree.value], family, degree)]
     return []
@@ -132,7 +135,7 @@ def _constants(handed: form.Handed, refused: list) -> list[form.Entry]:
     for name, v in handed.constants.items():
         t = handed.constant_rows.get(name)
         if t is None:
-            refused.append((v.handle, f"femkit has no translation of the constant {name} for Elmer"))
+            refused.append((v.handle, say("femkit has no translation of the constant {name} for Elmer", name=name)))
             continue
         entries.append(form.Entry(line=f"{t.keyword} = {_translated(t, v)}", handles=(v.handle,)))
     return entries
@@ -143,8 +146,8 @@ def write(handed: form.Handed) -> form.Form:
     (`FORMULATIONS`); a formulation it has none for refused by name."""
     writer = FORMULATIONS.get(handed.formulation)
     if writer is None:
-        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, "femkit can write only "
-                                                                    f"{', '.join(FORMULATIONS)} for Elmer"),))
+        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, say(
+            "femkit can write only {formulations} for Elmer", formulations=list(FORMULATIONS))),))
     return writer(handed)
 
 
@@ -153,15 +156,16 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     constant, the meaning, the step's kind and the element by its row of Elmer's definition's
     translation table, as it is handed; one with no row, a material on a group that is no body, a
     condition on a body and a VTU file not of Elmer's naming refused by name."""
-    refused: list[tuple[str, str]] = []
+    refused: list[tuple[str, Sentence]] = []
     d = handed.defaults
     vtu = handed.writes.get(VTU)
     named = ONE_RANK.fullmatch(vtu.value) if vtu is not None else None
     if vtu is None:
-        refused.append((VTU, f"Elmer's solve writes {VTU}, which Elmer's definition does not say it may write"))
+        refused.append((VTU, say("Elmer's solve writes {type}, which Elmer's definition does not say it may write",
+                                 type=VTU)))
     elif named is None:
-        refused.append((vtu.handle, f"Elmer writes the VTU of a stationary solve on one rank as "
-                                    f"<folder>/<name>_t0001.vtu, not {vtu.value}"))
+        refused.append((vtu.handle, say("Elmer writes the VTU of a stationary solve on one rank as {pattern}, not "
+                                        "{file}", pattern="<folder>/<name>_t0001.vtu", file=vtu.value)))
     header = form.Section("Header", (
         form.Entry("CHECK KEYWORDS Warn"),
         form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handles=(handed.mesh.handle,)),
@@ -180,22 +184,24 @@ def _electrostatics(handed: form.Handed) -> form.Form:
     # dimension is a Body section, any other a Boundary Condition: femkit writes a material in a
     # body's section alone, a condition in a boundary's alone (models.md § 9.1).
     for g in (g for g in handed.groups if not g.kept):
-        refused.append((g.value.handle, f"the conversion that makes Elmer's mesh does not keep `{g.name}`, of "
-                                        f"dimension {g.dimension}, so nothing can be written on it; state it on a "
-                                        "group the mesh keeps"))
-        refused += [(h, f"it stands on `{g.name}`") for h in _stated(handed, g)]
+        refused.append((g.value.handle, say("the conversion that makes Elmer's mesh does not keep {group}, of "
+                                            "dimension {dimension}, so nothing can be written on it; state it on a "
+                                            "group the mesh keeps", group=g.name, dimension=g.dimension)))
+        refused += [(h, say("it stands on {group}", group=g.name)) for h in _stated(handed, g)]
     put: dict[str, list] = {"body": [], "boundary": []}
     for g in (g for g in handed.groups if g.kept):
         put[documents.placed(g.dimension, handed.dimension)].append(g)
     bodies, boundaries = put["body"], put["boundary"]
     for g in boundaries:
-        refused += [(v.handle, f"femkit writes a material for Elmer on a body alone, and `{g.name}` is of dimension "
-                               f"{g.dimension}, below the frame's {handed.dimension}: give the material to a body")
+        refused += [(v.handle, say("femkit writes a material for Elmer on a body alone, and {group} is of dimension "
+                                   "{dimension}, below the frame's {frame}: give the material to a body", group=g.name,
+                                   dimension=g.dimension, frame=handed.dimension))
                     for v in handed.materials.get(g.name, {}).values()]
     for g in bodies:
         c = next((c for c in handed.conditions if c.group == g.name), None)
-        refused += [(h, f"femkit writes a condition for Elmer on a face alone, and `{g.name}` is a body, of the "
-                        f"frame's dimension {handed.dimension}: state the condition on a face")
+        refused += [(h, say("femkit writes a condition for Elmer on a face alone, and {group} is a body, of the "
+                            "frame's dimension {frame}: state the condition on a face", group=g.name,
+                            frame=handed.dimension))
                     for h in (([v.handle for v in c.values.values()] or [g.value.handle]) if c is not None else [])]
     members: list = [header, simulation, constants]
     rows: list[form.Row] = [_default_row(SIMULATION, "Steady State Max Iterations", d["steady_iterations"])]
@@ -207,7 +213,8 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         for prop, v in handed.materials.get(g.name, {}).items():
             t = handed.properties.get(prop)
             if t is None:
-                refused.append((v.handle, f"femkit has no translation of the property {prop} for Elmer"))
+                refused.append((v.handle, say("femkit has no translation of the property {property} for Elmer",
+                                              property=prop)))
                 continue
             asked = _translated(t, v)
             props.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
@@ -250,19 +257,21 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         c = conditions.get(g.name)
         table = handed.translation.get(c.kind) if c is not None else {}
         if table is None:
-            refused += [(h, f"femkit has no translation of the condition {c.kind} for Elmer")
+            refused += [(h, say("femkit has no translation of the condition {kind} for Elmer", kind=c.kind))
                         for h in [v.handle for v in c.values.values()] or [g.value.handle]]
         for param, v in (c.values.items() if c is not None and table is not None else ()):
             t = table.get(param)
             if t is None:
-                refused.append((v.handle, f"femkit has no translation of {c.kind}'s {param} for Elmer"))
+                refused.append((v.handle, say("femkit has no translation of {kind}'s {parameter} for Elmer",
+                                              kind=c.kind, parameter=param)))
                 continue
             asked = _translated(t, v)
             entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
             rows.append(form.Row(handle=v.handle, section=boundary, keyword=t.keyword, default=None, asked=asked))
         members.append(form.Section(boundary, tuple(entries)))
     for s in (s for s in handed.sources if s.group not in {g.name for g in handed.groups if not g.kept}):
-        refused += [(v.handle, f"femkit has no translation of the source {s.kind} for Elmer") for v in s.values.values()]
+        refused += [(v.handle, say("femkit has no translation of the source {kind} for Elmer", kind=s.kind))
+                    for v in s.values.values()]
     rows.append(form.Row(handle=handed.scaling.handle, section=SIMULATION, keyword="Coordinate Scaling",
                          default=None, asked=_spell(handed.scaling.value)))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT, close=CLOSE)},
@@ -337,8 +346,9 @@ def status(run: "parsing.Run") -> dict:
         if line.startswith(ERROR):
             errors.append(line.strip())
     if errors or not done or run.exit not in (0, None):
-        why = errors[0] if errors else (f"ElmerSolver exited {run.exit}" if run.exit not in (0, None)
-                                       else f"its log does not end `{DONE}`")
+        why = Sentence.plain(errors[0]) if errors else (say("ElmerSolver exited {status}", status=run.exit)
+                                                        if run.exit not in (0, None) else
+                                                        say("its log does not end {done}", done=DONE))
         return parsing.record(parsing.FAILED, run.exit, why, steps, iterations, converged, used, norm)
     outcome = parsing.NOT_CONVERGED if any(c is False for c in converged.values()) else parsing.FINISHED
     return parsing.record(outcome, run.exit, None, steps, iterations, converged, used, norm)
@@ -412,7 +422,8 @@ FIXTURES = (
     parsing.Fixture("status", {"log": "not_converged.log", "exit": 0},
                     {"outcome": "not-converged", "converged": {"electrostatics": False}}),
     parsing.Fixture("status", {"log": "iteration_limit.log", "exit": 1},
-                    {"outcome": "failed", "reason": "ERROR:: IterSolve: Numerical Error: Too many iterations were needed."}),
+                    {"outcome": "failed", "reason": Sentence.plain(
+                        "ERROR:: IterSolve: Numerical Error: Too many iterations were needed.").data()}),
     parsing.Fixture("read", {"files": {"outputs.elmer_vtu": "case_t0001.vtu"}, "log": "finished.log", "exit": 0,
                              "formulation": "electrostatics", "dimension": 2,
                              "groups": {"square": [7], "left": [11], "right": [12], "sides": [13]}},

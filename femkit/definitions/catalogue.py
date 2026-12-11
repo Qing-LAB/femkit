@@ -30,6 +30,7 @@ from femkit.core.operations import Context
 from femkit.core import commandline, homerule, states
 from femkit.core.commandline import CommandLine
 from femkit.core.schema import DefinitionError, load_toml, problem_path, render, validate
+from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
 from femkit.engines import registered
@@ -68,9 +69,10 @@ def shipped(file: Path, read: Callable[[Path], Any] = persist.read_text) -> Any:
     try:
         held = read(file)
     except OSError as exc:
-        raise DefinitionError(file, [("", f"does not read: {exc.strerror}")]) from None
+        raise DefinitionError(file, [("", say("does not read: {why}", why=Sentence.plain(exc.strerror or str(exc))))]) \
+            from None
     if held is None:
-        raise DefinitionError(file, [("", "is not there")])
+        raise DefinitionError(file, [("", say("is not there"))])
     return held
 
 
@@ -242,7 +244,7 @@ def _control(root: Path, loaded_: Mapping[str, Any]) -> ControlDefinition:
         return validate(ControlDefinition, {"channels": channels, "dependencies": packages}, packages_file.parent)
     except DefinitionError as exc:                         # each problem named by the file it is in
         files = {"channels": channels_file, "dependencies": packages_file}
-        found: dict[Path, list[tuple[str, str]]] = {}
+        found: dict[Path, list[tuple[str, Sentence]]] = {}
         for where, why in exc.problems:
             found.setdefault(files.get(where.split(".")[0].split("[")[0], packages_file.parent), []).append((where, why))
         errors = [DefinitionError(file, problems) for file, problems in found.items()]
@@ -262,19 +264,22 @@ def _environments(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Environme
     packages handed them as they loaded (envs.md § 3.6). Its engine and its checks' readers are held
     to what the engine adapters register (`registered`)."""
     found = _load_dir(root, "environments", EnvironmentDefinition, environment_context())
-    taken = {name: f"{CONTROL!r} names the control environment (control.txt)" for name in found if name == CONTROL}
-    taken |= {name: f"{name!r} is no environment name: a letter or digit, then letters, digits, '.', '_' or '-' — "
-                    "it names the environment's lock and folders" for name in found if not SUBJECT.fullmatch(name)}
-    taken |= {name: f"a name ending in {CUDA_SUFFIX!r} is a definition's CUDA environment"
+    taken = {name: say("{name} names the control environment ({file})", name=CONTROL, file="control.txt")
+             for name in found if name == CONTROL}
+    taken |= {name: say("{name} is no environment name: a letter or digit, then letters, digits, {marks} — it names "
+                        "the environment's lock and folders", name=name, marks=one_of([".", "_", "-"]))
+              for name in found if not SUBJECT.fullmatch(name)}
+    taken |= {name: say("a name ending in {suffix} is a definition's CUDA environment", suffix=CUDA_SUFFIX)
               for name in found if name.endswith(CUDA_SUFFIX)}
-    taken |= {name: "it takes the control environment's packages, which do not load (control.txt)"
+    taken |= {name: say("it takes the control environment's packages, which do not load ({file})", file="control.txt")
               for name, d in found.items() if d.control_packages and "control" not in loaded_}
     engines: dict[str, list[str]] = {}
     for name, definition in found.items():                 # one refused for its name declares nothing
         if definition.engine is not None and name not in taken:
             engines.setdefault(definition.engine, []).append(name)
-    clash = {name: ("engine", f"{' and '.join(names)} both declare the engine {engine}: an engine names one "
-                              "environment") for engine, names in engines.items() if len(names) > 1 for name in names}
+    clash = {name: ("engine", say("{names} both declare the engine {engine}: an engine names one environment",
+                                  names=names, engine=engine))
+             for engine, names in engines.items() if len(names) > 1 for name in names}
     if taken or clash:
         raise CatalogueError([DefinitionError(located(root, "environments", name), [("", why)])
                               for name, why in taken.items()]
@@ -301,7 +306,8 @@ def _managers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, ManagerKind]:
     for name, kind in kinds.items():
         shared.setdefault(kind.order, []).append(name)
     errors = [DefinitionError(located(root, "managers", name),
-                              [("order", f"{order} is also {', '.join(o for o in names if o != name)}'s")])
+                              [("order", say("{order} is also the order of {others}", order=order,
+                                             others=[o for o in names if o != name]))])
               for order, names in shared.items() if len(names) > 1 for name in names]
     if errors:
         raise CatalogueError(errors, root)
@@ -345,10 +351,11 @@ def _schedulers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, SchedulerKi
     for name, kind in kinds.items():
         module, file = scheduler_readers(name), located(root, "schedulers", name)
         if module is None and (kind.commands or kind.probe):
-            errors.append(DefinitionError(file, [("", f"no reader in femkit/schedulers/ reads the {name} kind's "
-                                                      "commands")]))
+            errors.append(DefinitionError(file, [("", say("no reader in {folder} reads the {name} kind's commands",
+                                                          folder="femkit/schedulers/", name=name))]))
         elif module is not None and set(kind.probe) != set(module.PROBES):
-            errors.append(DefinitionError(file, [("probe", f"its reader reads the roles {', '.join(module.PROBES)}")]))
+            errors.append(DefinitionError(file, [("probe", say("its reader reads the roles {roles}",
+                                                               roles=list(module.PROBES)))]))
     if errors:
         raise CatalogueError(errors, root)
     return kinds
@@ -461,7 +468,7 @@ class Between:
     check: Callable[[Path, Mapping[str, Any]], list[DefinitionError]]
 
 
-def _at(file: Path, model: type, problems: list[tuple[tuple, str]]) -> list[DefinitionError]:
+def _at(file: Path, model: type, problems: list[tuple[tuple, Sentence]]) -> list[DefinitionError]:
     """``problems`` of one file of ``model``, each at its key path as the file writes it."""
     return [DefinitionError(file, [(problem_path(model, at), why) for at, why in problems])] if problems else []
 
@@ -539,8 +546,8 @@ def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionErr
         reads = {t for m in found.values() for t in m.reads.values()} if id(kind) in filled else set()
         if reads - given:
             return [DefinitionError(located(root, "stages"), [(
-                f"kinds.{name}", f"its meshers read {', '.join(sorted(reads - given))}, which no kind declared "
-                                 "before it gives: a job runs its batches in the kinds' order")])]
+                f"kinds.{name}", say("its meshers read {types}, which no kind declared before it gives: a job runs its "
+                                     "batches in the kinds' order", types=sorted(reads - given)))])]
         given |= {*kind.stated_outputs().values(), *kind.asked.values()}
         given |= {t for m in found.values() for t in m.writes.values()} if id(kind) in filled else set()
     return []
@@ -577,11 +584,11 @@ def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
         problems = []
         solve = held.kinds.get(p.solve.kind)
         if solve is None:
-            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind `stages.toml` declares"))
+            problems.append(("plan.solve.kind", say("{kind} is no kind `stages.toml` declares", kind=p.solve.kind)))
         elif p.solve.kind not in held.planned() or not (solve.filled_by in held.fillers
                                                         and held.fillers[solve.filled_by].engine):
-            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind the solve can hold: one the engine's "
-                                                "plan composes, which the engine fills"))
+            problems.append(("plan.solve.kind", say("{kind} is no kind the solve can hold: one the engine's plan "
+                                                    "composes, which the engine fills", kind=p.solve.kind)))
         # What the geometry gives only when asked — the script's own mesh — counts as given on the
         # route a case takes where the script writes its own mesh alone (`meshers.route`).
         for route_name in type(p.mesh).model_fields:
@@ -594,19 +601,19 @@ def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
                 at = f"plan.mesh.{route_name}.blocks.{i}"
                 kind = held.kinds.get(b.kind)
                 if kind is None or b.kind not in held.planned():
-                    problems.append((at, f"{b.kind!r} is no kind the engine's plan composes"))
+                    problems.append((at, say("{kind} is no kind the engine's plan composes", kind=b.kind)))
                     continue
                 if b.kind in seen:
-                    problems.append((at, f"the kind {b.kind} twice in one route"))
+                    problems.append((at, say("the kind {kind} twice in one route", kind=b.kind)))
                 seen.add(b.kind)
                 decl = fillers.get(kind.filled_by, {}).get(b.filler)
                 if decl is None:
-                    problems.append((at, f"{b.filler!r} is no {kind.filled_by}"))
+                    problems.append((at, say("{filler} is no {type}", filler=b.filler, type=spoken(kind.filled_by))))
                     continue
                 lacking = sorted(set(decl.reads.values()) - given)
                 if lacking:
-                    problems.append((at, f"{b.filler} reads {', '.join(lacking)}, which neither the geometry nor a "
-                                         "block before it gives"))
+                    problems.append((at, say("{filler} reads {types}, which neither the geometry nor a block before it "
+                                             "gives", filler=b.filler, types=lacking)))
                 given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
         if problems:
             errors.append(DefinitionError(located(root, "environments", name), problems))
@@ -659,10 +666,14 @@ def _importers_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionE
             if len(named) != 1:
                 tag = next(t for t, form in MAPS.items() if isinstance(record, form))
                 problems.append((("records", kind, tag, "property"),
-                                 f"the property list's names give {source}'s {record.property!r} "
-                                 f"{'to ' + ', '.join(named) if named else 'to no property'}: one, exactly"))
+                                 say("the property list's names give {source}'s {property} to {named}: one, exactly",
+                                     source=source, property=record.property, named=named) if named else
+                                 say("the property list's names give {source}'s {property} to no property: one, "
+                                     "exactly", source=source, property=record.property)))
             elif importer.variable.name not in listed[named[0]].depends_on:
-                problems.append((("variable", "name"), f"the {named[0]} depends on no {importer.variable.name}"))
+                problems.append((("variable", "name"), say("the {property} depends on no {variable}",
+                                                           property=spoken(named[0]),
+                                                           variable=spoken(importer.variable.name))))
         errors += _at(located(root, "importers", source), Importer, problems)
     return errors
 

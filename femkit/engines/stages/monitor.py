@@ -5,13 +5,15 @@ observes, and never decides.
     python monitor.py --watch-pid PID --cores N [--gpus N] [--in-job] [--interval S]
                       --log RUN_LOG --writes MONITOR_LOG --util UTIL_CSV --ended ENDED --checked CHECKED
 
-A program run in a job (framework.md § 1): the standard library, and `process` and `clock` beside
-it, only — it is the instrument that reports a failure, so it must load where the environment's own
-packages do not. It writes each moment as femkit writes one, by `clock` (core.md § 1). Every name it
+A program run in a job (framework.md § 1): the standard library, and `process`, `clock` and the
+message renderer, `sentence`, beside it, only — it is the instrument that reports a failure, so it
+must load where the environment's own packages do not. It writes each moment as femkit writes one,
+by `clock` (core.md § 1), and a value in a sentence as femkit says one, by `sentence` (core.md § 12):
+a check's verdict, written as its sentence, is read back whole. Every name it
 reads or writes is given by the run script, which the catalogue of a run's files names them for
 (jobs.md § 1.1). femkit's control process imports it as `femkit.engines.stages.monitor` for the
-words of its closing record and the job's clock's variables, defined here once, and its `clock` as
-femkit's own; it imports `process` only where it starts one, beside it in a run.
+words of its closing record and the job's clock's variables, defined here once, and its `clock` and
+`sentence` as femkit's own; it imports `process` only where it starts one, beside it in a run.
 
 It wakes every 10 seconds, reads what the run's log gained, and samples what the run uses against
 what the job holds, never the node: inside a scheduler's job (`--in-job`), the job's own control
@@ -34,8 +36,10 @@ import time
 
 try:                                     # femkit's own process
     from femkit.core import clock
+    from femkit.core.sentence import Sentence, say
 except ImportError:                      # in a run: beside it
     import clock
+    from sentence import Sentence, say
 
 INTERVAL = 10.0    # seconds between two wakes
 KEEPALIVE = 300.0  # a util.csv row at least this often
@@ -194,16 +198,17 @@ def machine(args: argparse.Namespace) -> str:
     return f"node={socket.gethostname()} cores={os.cpu_count()} mem_gb={memory} gpus={gpus}"
 
 
-def wall() -> tuple[float | None, str | None]:
+def wall() -> tuple[float | None, Sentence | None]:
     """When the job's wall falls, from `FEMKIT_JOB_STARTED` and `FEMKIT_WALL_S`; or why it cannot be
     counted. No wall stated: nothing to count, and nothing said."""
     stated, start = os.environ.get(WALL), os.environ.get(JOB_STARTED)
     if not stated:
         return None, None
     if not stated.isdigit():
-        return None, f"{WALL} is `{stated}`, not a number of seconds"
+        return None, say("{variable} is {value}, not a number of seconds", variable=WALL, value=stated)
     if not (start or "").isdigit():
-        return None, f"{JOB_STARTED} is `{start}`, not the job's start in epoch seconds"
+        return None, say("{variable} is {value}, not the job's start in epoch seconds", variable=JOB_STARTED,
+                         value=start)
     return int(start) + int(stated), None
 
 
@@ -232,7 +237,9 @@ def _ended(name: str, held: dict) -> str:
 
 
 def _checked(name: str, held: dict) -> str:
-    return f"{name}: " + ("passed" if held["passed"] else f"did not hold, {held.get('reason')}")
+    reason = held.get("reason")
+    return f"{name}: " + ("passed" if held["passed"] else
+                          f"did not hold, {Sentence.of(reason) if isinstance(reason, dict) else reason}")
 
 
 def alive(pid: int, start: str | None) -> bool:

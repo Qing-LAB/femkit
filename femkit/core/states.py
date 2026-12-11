@@ -40,7 +40,7 @@ from pydantic import Field, ValidationInfo, model_validator
 from femkit.core import issues, view
 from femkit.core.errors import Busy, Refused
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, matching, parsed, refuse, render
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say, say_from
 
 F = TypeVar("F")
 S = TypeVar("S", bound=Enum)
@@ -139,8 +139,11 @@ class Machine(Generic[F, S]):
     refuses: Mapping[S, "Refusing"] = field(default_factory=dict)   # a state's own refusal, said from the facts
     label: str | None = None          # what a person calls its subject, beside other kinds' (`label`)
     heading: str | None = None        # the heading its subjects' next steps stand under (`heading`)
-    says: Callable[[str, Any], str] = lambda text, facts: text   # a sentence of its table, each placeholder the
-                                                                  # value the subject gives
+    says: Callable[[str, Any], Sentence] = lambda text, facts: say(text)   # a sentence of its table, each
+                                                                            # placeholder the value the subject
+                                                                            # gives, formed by its type
+    filled: Callable[[str, Any], str] = lambda text, facts: text  # a text of its table that is no sentence, each
+                                                                  # placeholder the value's text: what it is about
     anew: frozenset[str] = frozenset()   # its own tasks that make the subject anew (`[tasks]`'s `anew`)
     predicates: Mapping[str, Callable[[F], bool]] = field(default_factory=dict)   # each fact a condition names
 
@@ -190,9 +193,9 @@ class Machine(Generic[F, S]):
     def allowed(self, state: Enum) -> Mapping[str, Allowed]:
         return self.actions[state] if self.own(state) else self.past.allowed(state)
 
-    def said(self, task: str, facts: F) -> str:
+    def said(self, task: str, facts: F) -> Sentence:
         """The sentence of its own task ``task`` for the subject of ``facts`` (`[tasks]`): each
-        placeholder in it the value the subject gives (core.md § 7)."""
+        placeholder in it the value the subject gives, formed by its type (core.md §§ 7, 12)."""
         return self.says(self.tasks[task], facts)
 
     def does(self, state: Enum, facts: F) -> tuple[str, ...]:
@@ -231,7 +234,7 @@ class Machine(Generic[F, S]):
         return tuple({s.command: s for s in steps if s is not None}.values())
 
     def refusal(self, state: Enum, facts: F, name: str, action: str | None = None,
-                label: str | None = None) -> Refused:
+                label: str | Sentence | None = None) -> Refused:
         """What ``state`` says to what it does not allow the subject of ``facts``, named ``name``: its
         table's own words, `[refuses.<state>]` — the table's whose state it is, down the `past` chain —
         or `not-allowed`, naming the state and ``action``, ``label`` how it names the subject where
@@ -241,13 +244,14 @@ class Machine(Generic[F, S]):
         steps = self.next(state, facts)
         if state in self.refuses:
             row = self.refuses[state]
-            about = self.says(row.subject, facts) if row.subject is not None else name
+            about = self.filled(row.subject, facts) if row.subject is not None else name
             return (Busy if row.kind == "busy" else Refused)(self.says(row.describe, facts), steps, code=row.code,
                                                              subject=about)
-        doing = f"{quoted(action)} is not allowed" if action is not None else "nothing is done to it"
-        return Refused(f"{label or name} is {state.value}: {doing}", steps, code="not-allowed", subject=name)
+        doing = say("{action} is not allowed", action=action) if action is not None else say("nothing is done to it")
+        return Refused(say("{name} is {state}: {doing}", name=label or name, state=state.value, doing=doing), steps,
+                       code="not-allowed", subject=name)
 
-    def require(self, state: Enum, action: str, facts: F, name: str, label: str | None = None) -> Allowed:
+    def require(self, state: Enum, action: str, facts: F, name: str, label: str | Sentence | None = None) -> Allowed:
         """The action, or refused with the state's refusal (`refusal`)."""
         allowed = self.allowed(state)
         if action not in allowed:
@@ -268,7 +272,7 @@ def condition_names(text: str) -> list[str]:
     try:
         tree = ast.parse(text, mode="eval").body
     except SyntaxError:
-        raise ValueError(f"{text!r} is no condition: {GRAMMAR}") from None
+        raise ValueError(say("{text} is no condition: {grammar}", text=text, grammar=Sentence.plain(GRAMMAR))) from None
     names: list[str] = []
 
     def walk(node: ast.AST) -> None:
@@ -280,7 +284,8 @@ def condition_names(text: str) -> list[str]:
         elif isinstance(node, ast.Name) and NAME.fullmatch(node.id):
             names.append(node.id)
         else:
-            raise ValueError(f"{text!r} holds {ast.unparse(node)!r}, which is outside the grammar: {GRAMMAR}")
+            raise ValueError(say("{text} holds {node}, which is outside the grammar: {grammar}", text=text,
+                                 node=ast.unparse(node), grammar=Sentence.plain(GRAMMAR)))
 
     walk(tree)
     return names
@@ -300,7 +305,7 @@ class RuleRow(Model):
 
     state: str = Field(description="the state it gives, one of `states`")
     when: str = Field(description=f"the condition on the machine's named facts that gives it — {GRAMMAR}; "
-                                  f"{quoted(OTHERWISE)} for the last rule, and only for it")
+                                  f"`{OTHERWISE}` for the last rule, and only for it")
 
 
 class ActionRow(Model):
@@ -351,7 +356,8 @@ class ActionRow(Model):
             elif isinstance(value, str) and (held := parsed(value)):
                 whole = held[0]
                 if len(held) > 1 or whole.span != (0, len(value)) or whole.optional or whole.argument is not None:
-                    raise ValueError(f"{value!r}: a request value is one placeholder alone, `{{name}}`, or holds none")
+                    raise ValueError(say("{value}: a request value is one placeholder alone, {name}, or holds none",
+                                         value=value, name="{name}"))
                 found.append((at, whole.name))
 
         walk(self.request, ("request",))
@@ -435,148 +441,166 @@ class StateTable(Model):
     @model_validator(mode="after")
     def _closed_and_total(self, info: ValidationInfo) -> "StateTable":
         context = info.context or {}
-        problems: list[tuple[tuple, str]] = []
-        problems += [(("states", s), f"{s!r} is no state's name: lowercase letters, digits and `_`")
+        problems: list[tuple[tuple, Sentence]] = []
+        problems += [(("states", s), say("{state} is no state's name: lowercase letters, digits and {mark}", state=s,
+                                         mark="_"))
                      for s in self.states if not NAME.fullmatch(s)]
         if self.past is None:
-            problems += [(("states",), f"femkit's code reads the state {s!r}, which this table does not declare")
+            problems += [(("states",), say("femkit's code reads the state {state}, which this table does not declare",
+                                           state=s))
                          for s in sorted(context.get("reads", ())) if s not in self.states]
         last = len(self.rules) - 1
         for i, rule in enumerate(self.rules):
             at = ("rules", i)
             if rule.state not in self.states:
-                problems.append(((*at, "state"), f"{rule.state!r} is none of the states"))
+                problems.append(((*at, "state"), say("{state} is none of the states", state=rule.state)))
             if rule.when == OTHERWISE:
                 if self.past is not None:
-                    problems.append(((*at, "when"), f"a machine past {self.past} has no {quoted(OTHERWISE)}: where no rule "
-                                                    f"holds, the subject is in {self.past}'s state"))
+                    problems.append(((*at, "when"), say("a machine past {past} has no {otherwise}: where no rule "
+                                                        "holds, the subject is in {past}'s state", past=self.past,
+                                                        otherwise=OTHERWISE)))
                 elif i != last:
-                    problems.append(((*at, "when"), f"{quoted(OTHERWISE)} is the last rule's alone"))
+                    problems.append(((*at, "when"), say("{otherwise} is the last rule's alone", otherwise=OTHERWISE)))
                 continue
             if i == last and self.past is None:
-                problems.append(((*at, "when"), f"the last rule is {quoted(OTHERWISE)}, so no observation falls through — "
-                                                "or the machine is past another, `past`"))
+                problems.append(((*at, "when"), say("the last rule is {otherwise}, so no observation falls through — "
+                                                    "or the machine is past another, {past}", otherwise=OTHERWISE,
+                                                    past="past")))
             try:
                 used = condition_names(rule.when)
             except ValueError as exc:
-                problems.append(((*at, "when"), str(exc)))
+                problems.append(((*at, "when"), exc.args[0]))
                 continue
             known = context.get("predicates")
-            problems += [((*at, "when"), f"{name!r} is no fact this machine's domain names "
-                                         f"(it names {', '.join(sorted(known)) or 'none'})")
-                         for name in used if known is not None and name not in known]
+            problems += [((*at, "when"), _no_fact(name, known)) for name in used if known is not None and name not in known]
         observed = {r.state for r in self.rules}
-        problems += [(("states", s), "no rule gives it") for s in self.states if s not in observed]
-        problems += [(("actions", s), "every state has its row of actions, an empty table for none")
+        problems += [(("states", s), say("no rule gives it")) for s in self.states if s not in observed]
+        problems += [(("actions", s), say("every state has its row of actions, an empty table for none"))
                      for s in self.states if s not in self.actions]
-        problems += [(("actions", s), f"{s!r} is none of the states") for s in self.actions if s not in self.states]
+        problems += [(("actions", s), say("{state} is none of the states", state=s))
+                     for s in self.actions if s not in self.states]
         for state, row in self.actions.items():
             for name, action in row.items():
                 problems += _action_problems(("actions", state, name), action, context)
         if self.does is not None and not self.tasks:
-            problems.append((("does",), "a machine with no tasks of its own does nothing in a state: `[does]` goes "
-                                        "with `[tasks]`"))
+            problems.append((("does",), say("a machine with no tasks of its own does nothing in a state: {does} goes "
+                                            "with {tasks}", does="[does]", tasks="[tasks]")))
         if self.tasks and self.does is None:
-            problems.append((("does",), "its code does tasks of its own: what it does in each state — its own, and "
-                                        "each of the tables down its `past` chain — is named, an empty list where it "
-                                        "does none"))
+            problems.append((("does",), say("its code does tasks of its own: what it does in each state — its own, and "
+                                            "each of the tables down its {past} chain — is named, an empty list where "
+                                            "it does none", past="past")))
         declared = {name for row in self.actions.values() for name in row}
         own = set(self.tasks or {})
-        problems += [(("does", state), f"{task!r} is none of this table's own tasks (it has "
-                                       f"{', '.join(sorted(own)) or 'none'}): what its code does is its own tasks, "
-                                       "`[tasks]`")
+        problems += [(("does", state), say("{task} is none of this table's own tasks (it has {own}): what its code "
+                                           "does is its own tasks, {tasks}", task=task, own=sorted(own), tasks="[tasks]"))
                      for state, done in (self.does or {}).items() for task in done if task not in own]
         if self.past is None and self.does is not None:
-            problems += [(("does", state), f"{state!r} is none of the states") for state in self.does
+            problems += [(("does", state), say("{state} is none of the states", state=state)) for state in self.does
                          if state not in self.states]
-            problems += [(("does",), f"{state!r} is not named: what is done in each state is said, an empty list "
-                                     "where nothing is") for state in self.states if state not in self.does]
+            problems += [(("does",), say("{state} is not named: what is done in each state is said, an empty list "
+                                         "where nothing is", state=state)) for state in self.states
+                         if state not in self.does]
         for task, row in (self.tasks or {}).items():
             if row.when is None:
                 continue
             try:
                 used = condition_names(row.when)
             except ValueError as exc:
-                problems.append((("tasks", task, "when"), str(exc)))
+                problems.append((("tasks", task, "when"), exc.args[0]))
                 continue
             known = context.get("predicates")
-            problems += [(("tasks", task, "when"), f"{name!r} is no fact this machine's domain names "
-                                                   f"(it names {', '.join(sorted(known)) or 'none'})")
+            problems += [(("tasks", task, "when"), _no_fact(name, known))
                          for name in used if known is not None and name not in known]
         subjects = context.get("subjects")
         for state, held in (self.next_from or {}).items():
             if state not in self.states:
-                problems.append((("next_from", state), f"{state!r} is none of the states"))
+                problems.append((("next_from", state), say("{state} is none of the states", state=state)))
             elif self.actions.get(state):
-                problems.append((("actions", state), f"{state!r} takes its next steps from {held.subject}, in place "
-                                                     "of actions of its own"))
+                problems.append((("actions", state), say("{state} takes its next steps from {subject}, in place of "
+                                                         "actions of its own", state=state, subject=held.subject)))
             if subjects is not None and held.subject not in subjects:
-                problems.append((("next_from", state, "subject"), f"{held.subject!r} is no subject this machine's "
-                                 f"code hands (it hands {', '.join(sorted(subjects)) or 'none'})"))
+                problems.append((("next_from", state, "subject"), say("{subject} is no subject this machine's code "
+                                                                      "hands (it hands {subjects})",
+                                                                      subject=held.subject, subjects=sorted(subjects))))
         values = context.get("values")
 
-        def unknown(at: tuple, text: str) -> list[tuple[tuple, str]]:
-            return [(at, f"{{{held.name}}} is no value the subject gives (it gives "
-                         f"{', '.join('{%s}' % v for v in sorted(values)) or 'none'})")
-                    for held in parsed(text) if values is not None and held.name not in values]
+        def unknown(at: tuple, text: str) -> list[tuple[tuple, Sentence]]:
+            return [(at, _no_value(held.name, values)) for held in parsed(text) if values is not None
+                    and held.name not in values]
 
         for state, row in (self.refuses or {}).items():
             if state not in self.states:
-                problems.append((("refuses", state), f"{state!r} is none of the states"))
+                problems.append((("refuses", state), say("{state} is none of the states", state=state)))
             problems += unknown(("refuses", state, "describe"), row.describe)
             if row.subject is not None:
                 held = parsed(row.subject)
                 if len(held) != 1 or held[0].span != (0, len(row.subject)):
-                    problems.append((("refuses", state, "subject"), f"{row.subject!r}: one placeholder alone, "
-                                                                    "`{name}`, a value the subject gives"))
+                    problems.append((("refuses", state, "subject"), say("{subject}: one placeholder alone, {name}, a "
+                                                                        "value the subject gives", subject=row.subject,
+                                                                        name="{name}")))
                 else:
                     problems += unknown(("refuses", state, "subject"), row.subject)
         for task, row in (self.tasks or {}).items():
             problems += unknown(("tasks", task, "describe"), row.describe)
-        problems += [(("actions",), f"femkit's code reads the action {a!r}, which no state of this table declares")
+        problems += [(("actions",), say("femkit's code reads the action {action}, which no state of this table "
+                                        "declares", action=a))
                      for a in sorted(context.get("acts", ())) if a not in declared]
-        problems += [(("tasks",), f"femkit's code does the task {t!r}, which this table's `[tasks]` does not declare")
+        problems += [(("tasks",), say("femkit's code does the task {task}, which this table's {tasks} does not declare",
+                                      task=t, tasks="[tasks]"))
                      for t in sorted(context.get("tasks", ())) if t not in own]
         problems += _shows_problems(self, context.get("drawn"))
         refuse("StateTable", problems)
         return self
 
 
-def _shows_problems(table: StateTable, drawn: bool | None) -> list[tuple[tuple, str]]:
+def _no_fact(name: str, known: Iterable[str]) -> Sentence:
+    """A condition naming what is no fact of its machine's domain, and the facts it names."""
+    return say("{name} is no fact this machine's domain names (it names {known})", name=name, known=sorted(known))
+
+
+def _no_value(name: str, values: Iterable[str]) -> Sentence:
+    """A placeholder naming what is no value its subject gives, and the values it gives."""
+    return say("{name} is no value the subject gives (it gives {values})", name="{%s}" % name,
+               values=["{%s}" % v for v in sorted(values)])
+
+
+def _shows_problems(table: StateTable, drawn: bool | None) -> list[tuple[tuple, Sentence]]:
     """The words of a table's states (core.md § 7): for a subject drawn as a block, one word of
     the vocabulary's list for every state; for one not drawn, none — each where ``drawn`` says
     which; each word's state one of the table's."""
     if drawn is False and table.shows is not None:
-        return [(("shows",), "the page draws no block of this machine's subject, so its states have no words")]
+        return [(("shows",), say("the page draws no block of this machine's subject, so its states have no words"))]
     if drawn and table.shows is None:
-        return [(("shows",), "the page draws this machine's subject as a block: each state has its word")]
+        return [(("shows",), say("the page draws this machine's subject as a block: each state has its word"))]
     shows = table.shows or {}
-    return [(("shows",), f"{s!r} has no word: each state of a subject drawn as a block has one")
+    return [(("shows",), say("{state} has no word: each state of a subject drawn as a block has one", state=s))
             for s in table.states if drawn and s not in shows] + \
-        [(("shows", s), f"{s!r} is none of the states") for s in shows if s not in table.states]
+        [(("shows", s), say("{state} is none of the states", state=s)) for s in shows if s not in table.states]
 
 
-def _action_problems(at: tuple, action: ActionRow, context: dict) -> list[tuple[tuple, str]]:
+def _action_problems(at: tuple, action: ActionRow, context: dict) -> list[tuple[tuple, Sentence]]:
     """An action's placeholders against the values the subject gives, and its operation and
     request against the registered operations — each when the context names them."""
-    problems: list[tuple[tuple, str]] = []
+    problems: list[tuple[tuple, Sentence]] = []
     try:
         held = action.placeholders()
     except ValueError as exc:
-        return [((*at, "request"), str(exc))]
+        return [((*at, "request"), exc.args[0])]
     values = context.get("values")
-    problems += [((*at, *where), f"{{{name}}} is no value the subject gives (it gives "
-                                 f"{', '.join('{%s}' % v for v in sorted(values))})")
-                 for where, name in held if values is not None and name not in values]
+    problems += [((*at, *where), _no_value(name, values)) for where, name in held
+                 if values is not None and name not in values]
     operations = context.get("operations")
     if operations is not None and action.operation is not None:
         request = operations.get(action.operation)
         if request is None:
-            problems.append(((*at, "operation"), f"{action.operation!r} is no registered operation"))
+            problems.append(((*at, "operation"), say("{operation} is no registered operation",
+                                                     operation=action.operation)))
         else:
-            problems += [((*at, "request", key), f"{action.operation}'s request has no field {key!r}")
+            problems += [((*at, "request", key), say("{operation}'s request has no field {key}",
+                                                     operation=action.operation, key=key))
                          for key in action.request if key not in request.model_fields]
-            problems += [((*at, "fills"), f"{action.operation}'s request has no field {key!r} to ask")
+            problems += [((*at, "fills"), say("{operation}'s request has no field {key} to ask",
+                                              operation=action.operation, key=key))
                          for key in action.fills if key not in request.model_fields]
     return problems
 
@@ -677,18 +701,21 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
     past = _past(path, table, binding, _within)
     unread = sorted(set(binding.reads) - set(table.states) - (set(past.states) if past else set()))
     if past is not None and unread:   # a state the code reads: its own, or the machine's it is past
-        raise DefinitionError(path, [("states", f"femkit's code reads the state {s!r}, which neither this table nor "
-                                                f"{table.past}'s declares") for s in unread])
+        raise DefinitionError(path, [("states", say("femkit's code reads the state {state}, which neither this table "
+                                                    "nor {past}'s declares", state=s, past=table.past)) for s in unread])
     if past is not None and table.does is not None:   # every state of its own and down its `past` chain, and none else
         chain = [list(table.states), *_chain_states(past)]
         every = [state for names in chain for state in names]
-        lacking = [("does", f"{state!r} is a state of two tables of its `past` chain: `[does]` cannot tell which it "
-                            "names") for state in sorted({s for s in every if every.count(s) > 1})]
-        lacking += [(key_path(("does", state)), f"{state!r} is no state of its own, nor of {table.past}'s or a table "
-                                                f"it is past (they have {', '.join(sorted(every))})")
+        lacking = [("does", say("{state} is a state of two tables of its {past} chain: {does} cannot tell which it "
+                                "names", state=state, past="past", does="[does]"))
+                   for state in sorted({s for s in every if every.count(s) > 1})]
+        lacking += [(key_path(("does", state)), say("{state} is no state of its own, nor of {past}'s or a table it is "
+                                                    "past (they have {states})", state=state, past=table.past,
+                                                    states=sorted(every)))
                     for state in table.does if state not in every]
-        lacking += [("does", f"{state!r} is not named: what is done in each state, its own and each of "
-                             f"{table.past}'s and of each table it is past, is said, an empty list where nothing is")
+        lacking += [("does", say("{state} is not named: what is done in each state, its own and each of {past}'s and of "
+                                 "each table it is past, is said, an empty list where nothing is", state=state,
+                                 past=table.past))
                     for state in sorted(set(every) - set(table.does))]
         if lacking:
             raise DefinitionError(path, lacking)
@@ -711,7 +738,10 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
     def given(facts: Any) -> dict[str, Any]:
         return {k: give(facts) for k, give in binding.values.items()}
 
-    def says(text: str, facts: Any) -> str:
+    def says(text: str, facts: Any) -> Sentence:
+        return say_from(text, given(facts) if parsed(text) else {})
+
+    def filled(text: str, facts: Any) -> str:
         return render(text, {k: str(v) for k, v in given(facts).items()} if parsed(text) else {})
 
     actions = {states(state): {name: Allowed(a.describe, a.operation, values(a),
@@ -727,7 +757,7 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
                    {states(s): held.subject for s, held in (table.next_from or {}).items()}, dict(binding.subjects),
                    {states(s): Refusing(row.code, row.describe, row.kind, row.subject)
                     for s, row in (table.refuses or {}).items()},
-                   table.label, table.heading, says,
+                   table.label, table.heading, says, filled,
                    frozenset(task for task, row in (table.tasks or {}).items() if row.anew), dict(binding.predicates))
 
 
@@ -748,20 +778,22 @@ def _past(path: Path, table: StateTable, binding: Binding, within: tuple[str, ..
     another machine than the binding's, one that does not load, or one past this one."""
     if table.past is None:
         if binding.past is not None:
-            raise DefinitionError(path, [("past", f"femkit's code hands {binding.machine}'s facts to a machine it is "
-                                                  "past, and this table names none")])
+            raise DefinitionError(path, [("past", say("femkit's code hands {machine}'s facts to a machine it is past, "
+                                                      "and this table names none", machine=binding.machine))])
         return None
     if binding.past is None:
-        raise DefinitionError(path, [("past", f"femkit's code hands {table.past} no facts, so {binding.machine} is "
-                                              "past no machine")])
+        raise DefinitionError(path, [("past", say("femkit's code hands {past} no facts, so {machine} is past no "
+                                                  "machine", past=table.past, machine=binding.machine))])
     if table.past == binding.machine or table.past in within:
-        raise DefinitionError(path, [("past", f"{table.past} is past {binding.machine} itself: one machine is past "
-                                              "the other, never both")])
+        raise DefinitionError(path, [("past", say("{past} is past {machine} itself: one machine is past the other, "
+                                                  "never both", past=table.past, machine=binding.machine))])
     other = binding.past
     if other.machine != table.past or not path.with_name(f"{table.past}.toml").is_file():
-        raise DefinitionError(path, [("past", f"{table.past!r} is no machine femkit's code hands {binding.machine}'s "
-                                              f"facts to (it hands them to {other.machine})")])
+        raise DefinitionError(path, [("past", say("{past} is no machine femkit's code hands {machine}'s facts to (it "
+                                                  "hands them to {other})", past=table.past, machine=binding.machine,
+                                                  other=other.machine))])
     try:
         return load(path.with_name(f"{table.past}.toml"), other, (*within, binding.machine))
     except DefinitionError as exc:
-        raise DefinitionError(path, [("past", f"{table.past} does not load: {exc.summary()}")]) from None
+        raise DefinitionError(path, [("past", say("{past} does not load: {why}", past=table.past,
+                                                  why=exc.summary()))]) from None

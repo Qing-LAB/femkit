@@ -82,13 +82,12 @@ from typing import Any, Callable, Iterable, Literal, Mapping
 
 from femkit.core import persist, view
 from femkit.core.errors import Refusal, Refused, UsageError
-from femkit.core.text import count, path as shown_path
+from femkit.core.text import count
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import (DefinitionError, Model, Problem, key_path, load_text, parsed, references as cited,
-                                render)
+from femkit.core.schema import DefinitionError, Model, Problem, key_path, load_text, references as cited, render
+from femkit.core.sentence import Sentence, parsed, say, spoken
 from femkit.core.view import Action
-from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.projects import layout as layouts
 from femkit.projects import addresses, names, placed, schemas
@@ -169,7 +168,8 @@ class Opened:
     def part(self, address: Address) -> ProjectPart:
         found = self.parts.get(str(address.part))
         if found is None:
-            raise UsageError(f"no {address.kind} {quoted(address.name)} in the project {self.project.name}",
+            raise UsageError(say("no {kind} {name} in the project {project}", kind=spoken(address.kind),
+                                 name=address.name, project=self.project.name),
                              code="no-such-part", subject=str(address.part))
         return found
 
@@ -206,7 +206,7 @@ def known(opened: Opened, kind: str) -> list[str]:
     return own + [names.GLOBAL + n for n in listed.names] if listed is not None else own
 
 
-def finding(opened: Opened, at: Address, *, code: str, message: str, severity: str = "error",
+def finding(opened: Opened, at: Address, *, code: str, sentence: Sentence, severity: str = "error",
             right: str | None = None, choices: Iterable[str] = (), label: str | None = None,
             next: Iterable[Action] = ()) -> Issue:
     """A finding on a part, or a value in it (core.md § 10): its subject the address, its file the
@@ -215,18 +215,18 @@ def finding(opened: Opened, at: Address, *, code: str, message: str, severity: s
     ``right`` and ``choices`` as the file would write them."""
     part = opened.part(at)
     key = key_path(at.path) or None
-    return Issue(severity=severity, code=code, subject=str(at), label=label, message=message, file=part.file,
+    return Issue(severity=severity, code=code, subject=str(at), label=label, sentence=sentence, file=part.file,
                  key=key, line=line_of(opened, part.file, key), right=right, choices=tuple(choices),
                  next=tuple(next))
 
 
-def finding_of(opened: Opened, refusal: Refusal, severity: str, message: str | None = None) -> Issue:
+def finding_of(opened: Opened, refusal: Refusal, severity: str, sentence: Sentence | None = None) -> Issue:
     """``refusal`` as a finding in the project (core.md § 10): by the one way, `Issue.of` — its code,
-    its subject and its next steps kept, its message its own unless one is given, a refusal naming
+    its subject, its next steps and its sentence kept, unless another sentence is given, a refusal naming
     no subject refused there — and, where its subject is a part's address or a value's in it,
     placed where the person opens it: the part's file, the address's key and the line that key
     stands at, read here (`line_of`), never formed by the domain that met it."""
-    issue = Issue.of(refusal, severity, message)
+    issue = Issue.of(refusal, severity, sentence)
     part = opened.owner(issue.subject)
     if part is None:
         return issue
@@ -372,12 +372,13 @@ def open_project(project: Project, ctx: Context, layout: Layout | None = None,
     given = dict(texts or {})
     for file, (kind, name) in sorted(found.items(), key=lambda item: layout.chain(*item[1])):   # the chain's order
         _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given)
-    opened.issues += [_stray(opened, f, "femkit ignores this file: it is no part of the project")
+    opened.issues += [_stray(opened, f, say("femkit ignores this file: it is no part of the project"))
                       for f in stray]
     for kind, folder in layout.libraries().items():
         _library(opened, kind, Library(project.root, folder), context, given)
     for address in given:
-        raise UsageError(f"{address} is no file of the project {project.name}",
+        raise UsageError(say("{address} is no file of the project {project}", address=str(address),
+                             project=project.name),
                          code="no-such-file", subject=str(address))
     return opened
 
@@ -399,12 +400,13 @@ def _load(opened: Opened, home: Home, file: str, address: Address, others: list[
     except DefinitionError as exc:
         problems = exc.problems
     except UnicodeDecodeError as exc:                      # a part that cannot be read is a finding on it
-        problems = [Problem("", f"this file is not UTF-8 text, from byte {exc.start + 1}")]
+        problems = [Problem("", say("this file is not UTF-8 text, from byte {at}", at=exc.start + 1))]
     except OSError as exc:
-        problems = [Problem("", f"femkit cannot read this file: {exc.strerror or exc}")]
+        problems = [Problem("", say("femkit cannot read this file: {why}",
+                                    why=Sentence.plain(exc.strerror or str(exc))))]
     opened.issues += [Issue(severity="error", code=schemas.UNLOADABLE, subject=str(address), file=shown,
                             key=p.path or None, line=p.line if p.line is not None else line_of(opened, shown, p.path),
-                            message=p.reason, right=p.right, choices=p.choices)
+                            sentence=p.reason, right=p.right, choices=p.choices)
                       for p in problems]
     folder = str(PurePosixPath(file).parent) if k.shape == "folder" else None
     part = ProjectPart(address=address, file=shown, data=data, folder=None if folder is None else home.shown(folder))
@@ -484,16 +486,17 @@ def _record(opened: Opened, library: Library) -> dict[str, str]:
         return {name: copy.digest for name, copy in held.value.copied.items()}
     if held.there:
         opened.issues.append(Issue(severity="warning", code=schemas.UNLOADABLE, subject=str(path), file=str(path),
-                                   message=f"femkit's record of the materials it copied into your library does not "
-                                           f"load, so no update of them is offered: {held.problem}"))
+                                   sentence=say("femkit's record of the materials it copied into your library does "
+                                                "not load, so no update of them is offered: {why}",
+                                                why=held.problem)))
     return {}
 
 
-def _stray(opened: Opened, file: str, why: str) -> Issue:
+def _stray(opened: Opened, file: str, why: Sentence) -> Issue:
     """A file femkit does not read (projects.md § 6): why, and where the person's own files go."""
     own = opened.layout.person_writes()
     return Issue(severity="warning", code="stray", subject=file, file=file,
-                 message=why + (f"; put your own files in {own[0]}/" if own else ""))
+                 sentence=say("{why}; put your own files in {folder}", why=why, folder=f"{own[0]}/") if own else why)
 
 
 def _hold(opened: Opened, part: ProjectPart, kind: PartKind, others: list[str], home: Home, folder: str | None,
@@ -511,38 +514,40 @@ def _hold(opened: Opened, part: ProjectPart, kind: PartKind, others: list[str], 
         for location, ref, name, _held in cited(part.data):
             if ref == FILE_REF:
                 declared.setdefault(name, _citing(part, location).path)
-    the = f"the {part.address.kind} {part.address.name}"
+    the = say("the {kind} {name}", kind=spoken(part.address.kind), name=part.address.name)
     for name, keys in declared.items():
         at = Address(part.address.kind, part.address.name, keys)
         relative = f"{folder}/{name}" if folder is not None else name
         path = home.shown(relative) if names.FILE.fullmatch(name) else relative
 
-        def problem(code: str, message: str) -> Issue:
+        def problem(code: str, sentence: Sentence) -> Issue:
             if keys:
-                return finding(opened, at, code=code, message=message)
-            return Issue(severity="error", code=code, subject=str(at), file=path, message=message)
+                return finding(opened, at, code=code, sentence=sentence)
+            return Issue(severity="error", code=code, subject=str(at), file=path, sentence=sentence)
 
         if not names.FILE.fullmatch(name):
-            opened.issues.append(problem("outside-part", f"{quoted(name)} is no file in the folder {part.folder}/: name it "
-                                                         "by its path in that folder, with letters, digits, `.`, `_` "
-                                                         "and `-`, no step starting with `.` or `-`"))
+            opened.issues.append(problem("outside-part", say("{name} is no file in the folder {folder}: name it by its "
+                                                             "path in that folder, with letters, digits, `.`, `_` and "
+                                                             "`-`, no step starting with `.` or `-`", name=name,
+                                                             folder=f"{part.folder}/")))
             continue
         try:
             text = given.pop(Address(part.address.kind, part.address.name, file=name), None)
             data = text.encode("utf-8") if text is not None else persist.read_bytes(home.path(relative))
         except OSError as exc:
-            opened.issues.append(problem("unreadable", f"femkit cannot read {shown_path(path)}: "
-                                                       f"{exc.strerror or exc}"))
+            opened.issues.append(problem("unreadable", say("femkit cannot read {path}: {why}", path=Path(path),
+                                                           why=Sentence.plain(exc.strerror or str(exc)))))
             continue
         if data is None:
             if name not in kind.optional:
-                opened.issues.append(problem("missing-file", f"{shown_path(path)} is not there" if keys
-                                             else f"{the} has no {name}: every {part.address.kind} holds one"))
+                opened.issues.append(problem("missing-file", say("{path} is not there", path=Path(path)) if keys
+                                             else say("{part} has no {name}: every {kind} holds one", part=the,
+                                                      name=name, kind=spoken(part.address.kind))))
             continue
         opened.held[path] = Held(part=part.address, name=name, file=path, key=keys, data=data,
                                  sha256=persist.digest(data))
     if part.data is not None and home == opened.project:
-        opened.issues += [_stray(opened, f, f"femkit ignores this file: {the} does not name it")
+        opened.issues += [_stray(opened, f, say("femkit ignores this file: {part} does not name it", part=the))
                           for f in others if f not in opened.held]
 
 
@@ -553,8 +558,8 @@ def _output(opened: Opened, relative: str) -> Path:
     top = PurePosixPath(relative).parts[0] if relative else ""
     folder = opened.layout.folders.get(top)
     if folder is None or folder.writer != "femkit" or relative == top:
-        raise UsageError(f"{quoted(relative)} is not in a folder femkit writes: "
-                         f"{', '.join(f for f, v in opened.layout.folders.items() if v.writer == 'femkit')}",
+        raise UsageError(say("{path} is not in a folder femkit writes: {folders}", path=relative,
+                             folders=[f for f, v in opened.layout.folders.items() if v.writer == "femkit"]),
                          code="not-femkits", subject=relative)
     return opened.project.path(relative)
 
@@ -608,7 +613,7 @@ def _named(opened: Opened, made: addresses.Made) -> None:
     """``made`` as its address reads back, whole: each of its steps keeps its grammar
     (projects.md § 5); refused, `UsageError` `bad-address`, otherwise."""
     if opened.layout.address(str(made), made=True) != made:
-        raise UsageError(f"{quoted(made)} reads back as another address: a step of it breaks its grammar",
+        raise UsageError(say("{made} reads back as another address: a step of it breaks its grammar", made=str(made)),
                          code="bad-address", subject=str(made))
 
 
@@ -616,7 +621,7 @@ def _machine(machine: str) -> None:
     """``machine`` as one step of a run folder's path (projects.md §§ 2, 5): a machine record's name;
     a `ValueError` otherwise — femkit's defect, since the jobs domain names the machine."""
     if not re.fullmatch(STEPS["machine"], machine) or machine in (".", ".."):
-        raise ValueError(f"{quoted(machine)} is no machine's name: one step of a file's path")
+        raise ValueError(f"{machine!r} is no machine's name: one step of a file's path")
 
 
 def run_folder(opened: Opened, study: str, machine: str) -> Path:
@@ -654,7 +659,7 @@ def case_file(opened: Opened, study: str, id: str) -> str:
     — what `read_output` and `write_output` take."""
     names.check(study, what="a study's name")
     if not addresses.ID.fullmatch(id):
-        raise ValueError(f"{quoted(id)} is no case's ID: a SHA-256, in 64 hexadecimal digits")
+        raise ValueError(f"{id!r} is no case's ID: a SHA-256, in 64 hexadecimal digits")
     return _formed(opened, "case", study=study, id=id)
 
 
@@ -743,13 +748,14 @@ def unchanged(ctx: Context, home: Home, address: Address, sha256: str) -> Path:
     alike."""
     k = layouts.read_once(ctx).kinds[address.kind]
     if address.path or in_library(address) != isinstance(home, Library) or (address.file and k.shape != "folder"):
-        raise UsageError(f"{address} is no file that can be saved: a part, or a file of a part's folder, in the project "
-                         "or your global library", code="bad-address", subject=str(address))
+        raise UsageError(say("{address} is no file that can be saved: a part, or a file of a part's folder, in the "
+                             "project or your global library", address=str(address)), code="bad-address",
+                         subject=str(address))
     path = home.path(_where(k, address))
     now = persist.sha256(path)
     if now != sha256:
-        raise Refused(f"{shown_path(path)} {'is gone' if now is None else 'changed'} since you opened it, so it is "
-                      "not saved over: open it again", code="file-changed", subject=str(address))
+        raise Refused(say("{path} {how} since you opened it, so it is not saved over: open it again", path=path,
+                          how=say("is gone" if now is None else "changed")), code="file-changed", subject=str(address))
     return path
 
 
@@ -786,10 +792,10 @@ def new_part(home: Home, layout: Layout, kind: str, name: str) -> Path:
         relative = "/".join([k.folder, *steps[:i]])
         there = home.path(relative)
         if 0 < i < len(steps) and home.path(f"{relative}/{k.file}").is_file():
-            raise Refused(f"{shown_path(there)} is the {kind} {'/'.join(steps[:i])}: a new {kind} cannot go inside "
-                          "it", code="inside-part", subject=name)
+            raise Refused(say("{path} is the {kind} {part}: a new {kind} cannot go inside it", path=there,
+                              kind=spoken(kind), part="/".join(steps[:i])), code="inside-part", subject=name)
         if there.is_symlink() or (there.exists() and (i == len(steps) or not there.is_dir())):
-            raise Refused(f"{shown_path(there)} already exists; choose another name",
+            raise Refused(say("{path} already exists; choose another name", path=there),
                           code="exists", subject=name)
     return home.path(f"{k.folder}/{name}")
 
@@ -806,12 +812,13 @@ def write_part(home: Home, layout: Layout, kind: str, name: str, files: Mapping[
     return persist.write_folder(folder, files)
 
 
-def unloadable(opened: Opened, part: ProjectPart, why: str, next: Iterable[Action] = (), *,
+def unloadable(opened: Opened, part: ProjectPart, why: Sentence, next: Iterable[Action] = (), *,
                subject: Address | None = None) -> UsageError:
     """The one refusal of a part that does not load, or cannot be read (projects.md § 6): `UsageError`
     `unloadable`, its subject the address asked for — the part's, by default — carrying the findings
     on the part that say why (core.md § 9), with ``next``."""
-    return UsageError(f"{quoted(part.address)} {why}", tuple(next), code=schemas.UNLOADABLE, subject=str(subject or part.address),
+    return UsageError(say("{part} {why}", part=str(part.address), why=why), tuple(next), code=schemas.UNLOADABLE,
+                      subject=str(subject or part.address),
                       issues=[i for i in opened.issues if opened.owner(i.subject) is part])
 
 
@@ -819,7 +826,7 @@ def loaded(opened: Opened, part: ProjectPart, next: Iterable[Action] = ()) -> Pr
     """``part``, or refused, `unloadable` (`unloadable`), where it does not load: what every command
     that needs a part's content asks, and nothing else does."""
     if part.data is None:
-        raise unloadable(opened, part, "does not load", next)
+        raise unloadable(opened, part, say("does not load"), next)
     return part
 
 
@@ -831,15 +838,16 @@ def text(opened: Opened, address: Address) -> str:
     if address.file is not None:
         held = opened.held_by(part.address).get(address.file)
         if held is None:
-            raise unloadable(opened, part, f"holds no file {address.file} that could be read", subject=address)
+            raise unloadable(opened, part, say("holds no file {file} that could be read", file=address.file),
+                             subject=address)
         try:
             return held.data.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise unloadable(opened, part, f"holds {address.file}, which is not UTF-8 text, from byte "
-                                           f"{exc.start + 1}", subject=address) from None
+            raise unloadable(opened, part, say("holds {file}, which is not UTF-8 text, from byte {at}",
+                                               file=address.file, at=exc.start + 1), subject=address) from None
     held = opened.texts.get(part.file)
     if held is None:
-        raise unloadable(opened, part, "could not be read", subject=address)
+        raise unloadable(opened, part, say("could not be read"), subject=address)
     return held
 
 
@@ -892,12 +900,14 @@ def written(opened: Opened) -> tuple[list[str], list[Issue]]:
         if "/" in f and top in layout.folders:
             folders[top] = folders.get(top, 0) + 1
             continue
-        why = (f"{layout.writers[writer(kinds[f])]} this file" if f in kinds
-               else "femkit ignores this file: it is no part of the project")
-        left.append(Issue(severity="info", code="not-copied", subject=f, file=f, message=f"not copied: {why}"))
+        why = (say("{writes} this file", writes=Sentence.plain(layout.writers[writer(kinds[f])])) if f in kinds
+               else say("femkit ignores this file: it is no part of the project"))
+        left.append(Issue(severity="info", code="not-copied", subject=f, file=f,
+                          sentence=say("not copied: {why}", why=why)))
     left += [Issue(severity="info", code="not-copied", subject=f"{top}/", file=f"{top}/",
-                   message=f"not copied: {layout.writers[layout.folders[top].writer]} what this folder holds "
-                           f"({count(n, 'file')})")
+                   sentence=say("not copied: {writes} what this folder holds ({count})",
+                                writes=Sentence.plain(layout.writers[layout.folders[top].writer]),
+                                count=say(count(n, "file"))))
              for top, n in sorted(folders.items())]
     return sorted(kept), left
 

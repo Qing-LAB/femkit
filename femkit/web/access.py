@@ -10,6 +10,7 @@ from __future__ import annotations
 import hmac
 import re
 from http import HTTPStatus
+from typing import Any
 
 from flask import Flask, Response, jsonify, request
 
@@ -17,7 +18,7 @@ from femkit.config import settings
 from femkit.core import view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.operations import Context
-from femkit.core.text import said
+from femkit.core.sentence import Sentence, say_from
 from femkit.definitions import catalogue
 from femkit.page import Page
 from femkit.server.protocol import AUTHORIZATION, HEALTH_ROUTE, LOOPBACK, SCHEME, Listen
@@ -47,10 +48,16 @@ HTTP_ERRORS = {HTTPStatus.BAD_REQUEST: ("body", "unread"), HTTPStatus.NOT_FOUND:
 WHO = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
 
 
-def http_error(declared: Page, status: int) -> tuple[str, str]:
+def said_by(template: str, **values: Any) -> Sentence:
+    """One of the door's own sentences, the page declaration's `door` (web.md §§ 5, 8.1): each
+    placeholder it holds filled by the value of its name, formed by its type (`say_from`)."""
+    return say_from(template, values)
+
+
+def http_error(declared: Page, status: int) -> tuple[str, Sentence]:
     """The code and the sentence of the door's refusal of the HTTP error ``status``, one of `HTTP_ERRORS`."""
     code, saying = HTTP_ERRORS[HTTPStatus(status)]
-    return code, said(declared.door[saying], limit=JSON_MB)
+    return code, said_by(declared.door[saying], limit=JSON_MB)
 
 
 def answer(exc: Refusal, status: int) -> Response:
@@ -61,11 +68,11 @@ def answer(exc: Refusal, status: int) -> Response:
     return response
 
 
-def refusal(status: int, code: str, subject: str | None, message: str) -> Response:
+def refusal(status: int, code: str, subject: str | None, sentence: Sentence) -> Response:
     """A refusal at the door (web.md § 5): who may not ask (401, 403) is `Refused`, a request
     the door cannot take a `UsageError`; ``code`` says which, ``subject`` what it is about."""
     kind = Refused if status in WHO else UsageError
-    return answer(kind(message, code=code, subject=subject), status)
+    return answer(kind(sentence, code=code, subject=subject), status)
 
 
 def host_allowed(host: str, listen: Listen) -> bool:
@@ -91,24 +98,25 @@ def install(app: Flask, token: str, listen: Listen, declared: Page,
     def check():
         host = request.headers.get("Host", "")
         if not host_allowed(host, listen):
-            return refusal(HTTPStatus.FORBIDDEN, "host", "Host", door["host"])
+            return refusal(HTTPStatus.FORBIDDEN, "host", "Host", said_by(door["host"]))
         if request.method not in ("GET", "HEAD"):
             if request.path in uploads:
                 limit = settings.upload_limit(Context.from_process())   # read as the request comes
                 if limit is not None and (request.content_length or 0) > limit.bytes:
                     return refusal(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "size", request.path,
-                                   said(door["upload-size"], limit=limit.megabytes, setting=settings.UPLOAD_LIMIT))
+                                   said_by(door["upload-size"], limit=limit.megabytes, setting=settings.UPLOAD_LIMIT))
                 request.max_content_length = limit.bytes if limit is not None else json_limit
             elif request.mimetype != "application/json":
-                return refusal(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "content-type", "Content-Type", door["content-type"])
+                return refusal(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "content-type", "Content-Type",
+                               said_by(door["content-type"]))
             origin = request.headers.get("Origin")
             if origin is not None and origin != f"http://{host}":
-                return refusal(HTTPStatus.FORBIDDEN, "origin", "Origin", door["origin"])
+                return refusal(HTTPStatus.FORBIDDEN, "origin", "Origin", said_by(door["origin"]))
         if request.path.startswith(api) and request.path not in OPEN and not request.path.startswith(download):
             given = request.headers.get(AUTHORIZATION, "")
             scheme, _, value = given.partition(" ")
             if scheme != SCHEME or not hmac.compare_digest(value.encode(), token.encode()):
-                return refusal(HTTPStatus.UNAUTHORIZED, "token", AUTHORIZATION, door["token"])
+                return refusal(HTTPStatus.UNAUTHORIZED, "token", AUTHORIZATION, said_by(door["token"]))
         return None
 
     @app.after_request

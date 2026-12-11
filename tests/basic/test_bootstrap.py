@@ -16,7 +16,8 @@ from tests.kit import a_record, apply, ctx, installed, made, manager_root, plann
 from femkit.envs.records import CheckOutcome
 from femkit.config import settings
 from femkit.core import dirs
-from femkit.core.errors import PlanStale, Unstated, UsageError
+from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
+from femkit.core.sentence import Piece
 from femkit.definitions.catalogue import load_catalogue
 from femkit.envs import layout
 from femkit.envs.control import COMMAND
@@ -47,6 +48,8 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
     measured = {e.name: e.state for e in run("job.machines", name=record.LOCAL).environments}   # after the installs
     assert {n: measured[n] for n in DEFAULT} == {n: "incomplete" for n in DEFAULT}
     assert {i.code for i in plan.issues if i.code != "ready"} <= {i.code for i in outcome.issues}
+    failed = {i.subject: [(a.call.operation, a.call.request) for a in i.next] for i in outcome.issues if i.code == "failed"}
+    assert failed == {n: [("env.log", {"name": n})] for n in DEFAULT}             # the row of the state each is left in
     assert [e.command for e in outcome.entry] == ["source activate femkit", "femkit doctor"]   # STATED: no preamble
 
 
@@ -148,7 +151,7 @@ def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definition
             'describe = "build it from its definition, removing any old one first, then validate it"',
             'describe = "build {name}, as the table says"')
     steps = {s.id: s.describe for s in planned("env.bootstrap", **GIVEN)[1].steps}
-    assert all(f"build {n}, as the table says" in steps[f"install:{n}"] for n in DEFAULT), steps
+    assert all(f"build `{n}`, as the table says" in steps[f"install:{n}"] for n in DEFAULT), steps
 
 
 def test_a_part_refused_while_bootstrap_runs_is_said_and_the_next_still_runs(manager_doing):
@@ -313,8 +316,12 @@ def test_a_compiler_killed_under_the_build_tool_makes_its_step_killed(name, log_
     apply("config.set", key="build.cuda_architectures", value=["80"])     # what a CUDA build is compiled for
     lines = ["[ 63%] Built target CoilSolver", log_line, "gmake: *** [Makefile:166: all] Error 2"]
     manager_doing(f'  "create -y") printf "%s\\n" {" ".join(shlex.quote(x) for x in lines)}; exit 2 ;;')
-    apply("env.install", names=[name])
+    with refused(Refused, "not-allowed") as caught:                       # absent, never installed: no log to read
+        planned("env.validate", name=name)
+    assert "env.log" not in [a.call.operation for a in caught.value.next if a.call], caught.value.next
+    outcome = apply("env.install", names=[name])
     assert [(s.id, s.outcome) for s in run("env.log", name=name).steps] == [("create", expected)]
+    assert [(a.call.operation, a.call.request) for a in outcome.next] == [("env.log", {"name": name})]
 
 
 @pytest.mark.parametrize("inside_a_job", [False, True], ids=["login node", "scheduler job"])
@@ -354,7 +361,8 @@ def test_what_a_place_says_is_its_row_of_where_toml(definitions, manager_doing):
     (killed,) = [i for i in apply("env.install", names=["web"]).issues if i.code == "killed"]
     assert killed.message.endswith("; move to a compute node")
     (warned,) = [i for i in planned("env.bootstrap", **GIVEN)[1].issues if i.code == "login-node"]
-    assert warned.message == "a slurm login node: allocate first"
+    assert (warned.sentence.template, warned.sentence.values) == ("a {scheduler} login node: allocate first",
+                                                                  {"scheduler": (Piece("slurm", True),)})
 
 
 @pytest.mark.parametrize("activation_set, installs, measured", [

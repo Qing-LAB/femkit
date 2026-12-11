@@ -11,7 +11,6 @@ import getpass
 import os
 import platform
 import re
-import shlex
 import shutil
 from pathlib import Path
 from typing import Any
@@ -21,7 +20,7 @@ from femkit.config import settings
 from femkit.core import clock, dirs, persist, view
 from femkit.core.errors import Refusal, Unstated, UsageError
 from femkit.core.operations import Context
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, command_words, one_of, say
 from femkit.definitions import catalogue
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import inside
@@ -54,15 +53,15 @@ def scheduler_kind(ctx: Context, named: str | None, declared: dict[str, str]) ->
     kinds = catalogue.schedulers(ctx)
     if named is not None:
         if named not in kinds:
-            raise UsageError(f"no scheduler {quoted(named)}; femkit knows {', '.join(sorted(kinds))}", code="no-such-kind",
-                             subject=named)
+            raise UsageError(say("no scheduler {named}; femkit knows {kinds}", named=named, kinds=sorted(kinds)),
+                             code="no-such-kind", subject=named)
         return named, kinds[named], "named by --scheduler"
     name, why = config_probe.detect_scheduler(kinds, submit_declared=f"{SCHEDULER}.commands.submit" in declared)
     if name is None:
-        raise Unstated(why, (view.command(JOB_PROBE, note=f"one of: {', '.join(sorted(kinds))}",
+        raise Unstated(why, (view.command(JOB_PROBE, note=str(say("one of: {kinds}", kinds=one_of(sorted(kinds)))),
                                          fills=[view.Fill(field="scheduler", label="the scheduler")]),),
                       code="scheduler-unknown", subject="scheduler")
-    return name, kinds[name], why
+    return name, kinds[name], str(why)
 
 
 def locate(roles: dict[str, str], part: str, declared: dict[str, str], sources: dict) -> dict[str, Any]:
@@ -133,11 +132,13 @@ def _run_enters(ctx: Context, m) -> Any:
     ran = there.run(argv, declared=declared)
     said = ran.stdout.strip().splitlines()
     if not ran.ok:
-        how = "did not end in time" if ran.timed_out else f"failed (exit {ran.returncode})"
+        how = say("did not end in time") if ran.timed_out else say("failed (exit {code})", code=ran.returncode)
         first = (ran.stderr or ran.stdout).strip().splitlines()
-        return unknown(f"{quoted(shlex.join(argv[1:]))} {how}" + (f": {first[0][:200]}" if first else ""))
+        return unknown(str(say("{command} {how}: {first}", command=command_words(argv[1:]), how=how,
+                               first=Sentence.plain(first[0])) if first else
+                           say("{command} {how}", command=command_words(argv[1:]), how=how)))
     if not said:
-        return unknown(f"{quoted(shlex.join(argv[1:]))} printed no prefix")
+        return unknown(str(say("{command} printed no prefix", command=command_words(argv[1:]))))
     return Path(said[-1]).resolve() == control.resolve()
 
 
@@ -160,8 +161,9 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Ma
     for key in declared:                      # a role is the kind's: a mistyped one is never dropped silently
         _, part, role = key.split(".")
         if role not in getattr(kind, part):
-            raise UsageError(f"{key}: {kind_name} has no {part} command {quoted(role)}; "
-                             f"it has {', '.join(getattr(kind, part)) or 'none'}", code="no-such-role", subject=key)
+            raise UsageError(say("{key}: {kind} has no {part} command {role}; it has {roles}", key=key, kind=kind_name,
+                                 part=say(part), role=role, roles=list(getattr(kind, part))),
+                             code="no-such-role", subject=key)
     sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {config_probe.GPU_QUERY[0]}",
                                "manager": "the package manager's answers", "environments": "env list",
                                "settings": settings.FILE_NAME}

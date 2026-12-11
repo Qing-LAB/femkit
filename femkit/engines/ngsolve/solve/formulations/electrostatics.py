@@ -10,8 +10,8 @@ or a `natural` one, carries Φ_F = 0. Integrating by parts over each body gives 
 (science § 3). In 2-D `per unit depth` and in 3-D `full`, the equation is as written (science § 6).
 
 It answers the one call of a formulation's module, `parts`, with femkit's library; it is the same
-text for every case. In a run it lies beside the library and the tables' layout, imported as
-`femkit_ngsolve` and `tables`.
+text for every case. In a run it lies beside the library, the tables' layout and the message
+renderer, imported as `femkit_ngsolve`, `tables` and `sentence`.
 """
 
 from __future__ import annotations
@@ -19,10 +19,12 @@ from __future__ import annotations
 import ngsolve
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
+    from femkit.core.sentence import one_of, say
     from femkit.engines.ngsolve.solve import femkit_ngsolve as library, tables
 else:                                        # in a run, beside it
     import femkit_ngsolve as library
     import tables
+    from sentence import one_of, say
 
 #: The meanings of a dimension, by femkit's words, whose weak form is the equation as written.
 AS_WRITTEN = ("per unit depth", "full")
@@ -35,8 +37,8 @@ def parts(case: dict, step: str, physics: str, mesh, fields: dict) -> list:
     body's source less each face's flux. It takes no field of another step."""
     meaning = library.setting(case, step, physics, tables.MEANING)
     if meaning not in AS_WRITTEN:
-        raise ValueError(f"electrostatics states its weak form here for {' and '.join(AS_WRITTEN)}, "
-                         f"not {meaning!r}")
+        raise ValueError(say("electrostatics states its weak form here for {written}, not {meaning}",
+                             written=one_of(AS_WRITTEN), meaning=meaning))
     unknown = library.setting(case, step, physics, tables.UNKNOWN)
     space = library.space(case, step, physics, mesh, unknown)
     phi, v = space.TnT()

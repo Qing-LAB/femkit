@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from femkit.core.schema import MANUAL_DIR, Model, chapter_name, refuse
+from femkit.core.sentence import say
 
 #: A group's name: the first word of its commands, or `""` — femkit's own, the group of the commands
 #: that have none (`doctor`) and the help of `femkit` itself.
@@ -33,7 +34,8 @@ class CommandGroup(Model):
     @classmethod
     def _chapter(cls, value: str) -> str:
         if not chapter_name(value):
-            raise ValueError(f"{value!r} is no chapter of the manual: a file's name in {MANUAL_DIR}/, ending in .md")
+            raise ValueError(say("{value} is no chapter of the manual: a file's name in {folder}, ending in {suffix}",
+                                 value=value, folder=f"{MANUAL_DIR}/", suffix=".md"))
         return value
 
 
@@ -52,8 +54,8 @@ class Groups(Model):
     def _names(cls, value: dict[str, CommandGroup]) -> dict[str, CommandGroup]:
         bad = [name for name in value if not re.fullmatch(NAME, name)]
         if bad:
-            raise ValueError(f"{', '.join(map(repr, bad))}: a group's name is the first word of its commands, "
-                             "lowercase, or `\"\"` for femkit's own")
+            raise ValueError(say("{bad}: a group's name is the first word of its commands, lowercase, or {own} for "
+                                 "femkit's own", bad=bad, own='""'))
         return value
 
     @model_validator(mode="after")
@@ -62,9 +64,9 @@ class Groups(Model):
         if operations is None:
             return self
         named = {group_name(name) for name in operations}
-        refuse("Groups", [(("groups",), f"the operations of the group {g!r} have no row here") for g in sorted(named)
-                          if g not in self.groups]
-               + [(("groups", g), "no operation is of this group") for g in self.groups if g not in named])
+        refuse("Groups", [(("groups",), say("the operations of the group {group} have no row here", group=g))
+                          for g in sorted(named) if g not in self.groups]
+               + [(("groups", g), say("no operation is of this group")) for g in self.groups if g not in named])
         return self
 
 

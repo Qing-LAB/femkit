@@ -37,7 +37,8 @@ from femkit.core import persist, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
-from femkit.core.words import quoted
+from femkit.core.schema import none_of
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.materials import importer, material
 from femkit.materials.importer import Imported
@@ -77,8 +78,8 @@ def _library(ctx: Context, layout: Layout, kind: str) -> Home:
     holds none yet."""
     library = Library(location.root(ctx), layout.libraries()[kind])
     if not library.place.is_dir():
-        raise Refused(f"your projects root has no global library yet, {text.path(library.place)}: a new project makes "
-                      "it", (door.seeding(),),
+        raise Refused(say("your projects root has no global library yet, {place}: a new project makes it",
+                          place=Path(library.place)), (door.seeding(),),
                       code="no-library", subject=str(library.place))
     return library
 
@@ -126,8 +127,8 @@ def _new(home: Home, layout: Layout, kind: str, req: ImportRequest) -> Path:
     except Refused as exc:
         free = _free(home, layout, kind, req.name)
         fill = view.Fill(field="name", label="another name for the new material", example=free)
-        raise Refused(f"{exc}" + (f" ({quoted(free)} is free)" if free else "") + "; to add the dataset to the material there, "
-                      "copy its lines and table into it",
+        raise Refused(say("{why}{free}; to add the dataset to the material there, copy its lines and table into it",
+                          why=exc.sentence, free=say(" ({name} is free)", name=free) if free else say("")),
                       (_again(req, "the import under another name", fill),), code=exc.code,
                       subject=exc.subject) from None
 
@@ -142,8 +143,9 @@ def _found_first(home: Home, kind: str, req: ImportRequest, ctx: Context) -> lis
     if listed is None or req.name not in listed.names:
         return []
     return [Issue(severity="warning", code="found-first", subject=str(Address(kind, req.name)),
-                  message=f"your global library has a material {req.name} too: from now on {quoted(req.name)} names the "
-                          f"project's, and `{names.GLOBAL}{req.name}` the library's")]
+                  sentence=say("your global library has a material {name} too: from now on {name} names the "
+                               "project's, and {global_name} the library's", name=req.name,
+                               global_name=f"{names.GLOBAL}{req.name}"))]
 
 
 def _read(req: ImportRequest) -> bytes | None:
@@ -151,8 +153,8 @@ def _read(req: ImportRequest) -> bytes | None:
     try:
         return persist.read_bytes(Path.cwd() / req.file)
     except OSError as exc:
-        raise UsageError(f"{req.file}: femkit cannot read it: {exc.strerror or exc}", code="unreadable",
-                         subject=req.file) from None
+        raise UsageError(say("{file}: femkit cannot read it: {why}", file=Path(req.file),
+                             why=Sentence.plain(exc.strerror or str(exc))), code="unreadable", subject=req.file) from None
 
 
 def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path, Imported]:
@@ -160,7 +162,7 @@ def _planned(req: ImportRequest, ctx: Context) -> tuple[Home, Layout, str, Path,
     be new — and what the file becomes."""
     importers = catalogue.importers(ctx)
     if req.source not in importers:
-        raise UsageError(f"no importer is named {quoted(req.source)}; the importers: {', '.join(importers) or 'none'}",
+        raise UsageError(none_of(req.source, ImportRequest, "source", ctx),
                          tuple(_again(req, f"the file read as {s}'s", source=s) for s in importers),
                          code="no-such-source", subject=req.source)
     home, layout, kind = _target(req, ctx)

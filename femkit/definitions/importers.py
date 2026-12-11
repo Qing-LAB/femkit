@@ -28,8 +28,8 @@ from typing import Annotated, Any, Literal, Mapping, Union
 from pydantic import Discriminator, Field, Tag, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, as_quantity, refuse
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.units import UnitError, Units
-from femkit.core.words import quoted
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
 
@@ -153,13 +153,14 @@ class Importer(Model):
         """Each unit one the unit table reads, and a table's columns fit its convention (module
         docstring); what it names of the dispersion file, a check between files (`references`)."""
         units: Units | None = (info.context or {}).get("units")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for at, w in self._written():
-            problems += _written(at, w, units)
+            problems += _unit_read(at, w, units)
         for kind, record in self.records.items():
             if isinstance(record, TableRecord) and (len(record.columns) == 1) != (record.convention == REAL):
-                problems.append(((*_record_at(kind, record), "columns"), f"{quoted(record.convention)} data has "
-                                 f"{'one column' if record.convention == REAL else 'two columns'} after the variable"))
+                problems.append(((*_record_at(kind, record), "columns"),
+                                 say("{convention} data has {columns} after the variable", convention=record.convention,
+                                     columns=say("one column" if record.convention == REAL else "two columns"))))
         refuse("Importer", problems + self.references(info.context or {}))
         return self
 
@@ -167,7 +168,7 @@ class Importer(Model):
         """Each variable it writes data in, with its key: its own, and each condition's."""
         return [(("variable",), self.variable)] + [(("conditions", k), w) for k, w in self.conditions.items()]
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of the dispersion file, where ``context`` gives it, `dispersion`, with the
         `units` its units are read by — a check between files (definitions.md § 2.2): each variable one
         of its variables, in a unit of its dimension; each model one of its models, every parameter and
@@ -176,7 +177,7 @@ class Importer(Model):
         dispersion: Dispersion | None = context.get("dispersion")
         if dispersion is None:
             return []
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for at, w in self._written():
             problems += _named(at, w, units, dispersion)
         for kind, record in self.records.items():
@@ -190,43 +191,47 @@ def _record_at(kind: str, record: "Record") -> tuple:
     return "records", kind, next(tag for tag, form in MAPS.items() if isinstance(record, form))
 
 
-def _written(at: tuple, w: ImportedValue, units: Units | None) -> list[tuple[tuple, str]]:
+def _unit_read(at: tuple, w: ImportedValue, units: Units | None) -> list[tuple[tuple, Sentence]]:
     """A unit the unit table reads."""
     if units is None:
         return []
     try:
         units.unit(w.unit)
     except UnitError as exc:
-        return [((*at, "unit"), str(exc))]
+        return [((*at, "unit"), exc.sentence)]
     return []
 
 
-def _named(at: tuple, w: ImportedValue, units: Units | None, dispersion: Dispersion) -> list[tuple[tuple, str]]:
+def _named(at: tuple, w: ImportedValue, units: Units | None, dispersion: Dispersion) -> list[tuple[tuple, Sentence]]:
     """A variable the variables hold, and, its unit read, a unit of its dimension."""
     if w.name not in dispersion.variables:
-        return [((*at, "name"), f"{w.name!r} is none of the variables: {', '.join(dispersion.variables)}")]
+        return [((*at, "name"), say("{name} is none of the variables: {variables}", name=w.name,
+                                    variables=list(dispersion.variables)))]
     try:
         given = units.unit(w.unit) if units is not None else None
     except UnitError:
         return []                                     # said by its own loading
     if given is not None and given.dimension != units.unit(dispersion.variables[w.name].unit).dimension:
-        return [((*at, "unit"), f"{w.unit!r} is no unit of the {w.name}")]
+        return [((*at, "unit"), say("{unit} is no unit of the {variable}", unit=w.unit, variable=spoken(w.name)))]
     return []
 
 
-def _model(at: tuple, record: ModelRecord, units: Units | None, dispersion: Dispersion) -> list[tuple[tuple, str]]:
+def _model(at: tuple, record: ModelRecord, units: Units | None, dispersion: Dispersion) -> list[tuple[tuple, Sentence]]:
     """A model the list holds; its every parameter given and no other, each term's likewise, in a
     unit of a dimension the model's declaration allows it."""
     model = dispersion.models.get(record.model)
     if model is None:
-        return [((*at, "model"), f"{record.model!r} is no model of femkit's list: {', '.join(dispersion.models)}")]
+        return [((*at, "model"), say("{model} is no model of femkit's list: {models}", model=record.model,
+                                     models=list(dispersion.models)))]
     if record.sum not in model.sums:
-        return [((*at, "sum"), f"{quoted(record.model)} sums no list {quoted(record.sum)}: {', '.join(model.sums) or 'none'}")]
-    problems: list[tuple[tuple, str]] = []
+        return [((*at, "sum"), say("{model} sums no list {sum}: {sums}", model=record.model, sum=record.sum,
+                                   sums=list(model.sums)))]
+    problems: list[tuple[tuple, Sentence]] = []
     for key, declared, given in (("parameters", model.parameters, record.parameters),
                                  ("term", model.sums[record.sum].parameters, record.term)):
         if set(given) != set(declared):
-            problems.append(((*at, key), f"{quoted(record.model)} takes {', '.join(declared) or 'none'} here, each once"))
+            problems.append(((*at, key), say("{model} takes {declared} here, each once", model=record.model,
+                                             declared=list(declared))))
             continue
         for name, unit in given.items():
             if units is None:
@@ -234,11 +239,11 @@ def _model(at: tuple, record: ModelRecord, units: Units | None, dispersion: Disp
             try:
                 dimension = units.unit(unit).dimension
             except UnitError as exc:
-                problems.append(((*at, key, name), str(exc)))
+                problems.append(((*at, key, name), exc.sentence))
                 continue
             if dimension not in [units.unit(u).dimension for u in declared[name].units]:
-                problems.append(((*at, key, name), f"{unit!r} is in none of the dimensions of "
-                                                    f"{', '.join(declared[name].units)}"))
+                problems.append(((*at, key, name), say("{unit} is in none of the dimensions of {units}", unit=unit,
+                                                       units=list(declared[name].units))))
     return problems
 
 

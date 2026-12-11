@@ -32,7 +32,7 @@ class CleanRequest(Model):
 class LogRequest(Model):
     """One environment."""
 
-    name: str = Field(description="the environment", json_schema_extra=ENVIRONMENTS)
+    name: str = Field(description="the environment", title="environment", json_schema_extra=ENVIRONMENTS)
 
 
 class InstallRequest(Model):

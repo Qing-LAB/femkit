@@ -40,11 +40,12 @@ from typing import Any, Iterable, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from femkit.core import persist, text, view
+from femkit.core.operations import Context
 from femkit.core.errors import Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, decimal
-from femkit.core.words import quoted
 from femkit.geometry.component import Frame
 from femkit.geometry.recipe import Recipe
 from femkit.materials.material import FORMS
@@ -53,7 +54,6 @@ from femkit.models import definitions as defined
 from femkit.models.parts import (PROPERTY, Contract, Parameterized, called, contract, datasets, material,
                                  quantities, table)
 from femkit.models.physics import Physics
-from femkit.projects.requests import PROJECT_CHECK
 from femkit.models.study import Numerics, PhysicsStep, Study, cites, used
 from femkit.projects import door, names
 from femkit.projects import state as part_state
@@ -331,7 +331,8 @@ def _read(given: Any, names: dict[str, Quantity] | None, units: Units, where: Ad
     try:
         return units.measure(given, names)
     except UnitError as exc:
-        raise Refused(f"{where} does not read at this point: {exc}", code="bad-quantity", subject=str(where)) from None
+        raise Refused(say("{where} does not read at this point: {why}", where=str(where), why=exc.sentence),
+                      code="bad-quantity", subject=str(where)) from None
 
 
 # ------------------------------------------------------------------ one case
@@ -388,7 +389,8 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
         if name in applied.waits:
             raise Waits([name])
         if name not in applied.definitions:
-            raise Unstated(f"{where} reads the definition {name}, whose value is not at hand at this point",
+            raise Unstated(say("{where} reads the definition {name}, whose value is not at hand at this point",
+                               where=str(where), name=name),
                            code="definition-unresolved", subject=f"{where}:inputs.definitions.{name}")
         inputs[name] = exact(applied.definitions[name])
     assign = {}
@@ -400,12 +402,14 @@ def _component(c: Checking, k: Contract, applied: axes.Applied, needed: list[str
             chosen = applied.datasets.get((group, prop)) or assigned.datasets.get(prop) or (
                 next(iter(named)) if len(named) == 1 else None)
             if chosen not in named:
-                raise Unstated(f"{group}'s material {assigned.material} holds {', '.join(named) or 'no dataset'} for "
-                               f"{prop}: name one in the assignment's `datasets`", code="dataset-unstated",
-                               subject=f"{where}:assign.{group}.datasets.{prop}")
+                raise Unstated(say("{group}'s material {material} holds {sets} for {property}: name one in the "
+                                   "assignment's {datasets}", group=group, material=assigned.material,
+                                   sets=list(named) or say("no dataset"), property=prop, datasets="datasets"),
+                               code="dataset-unstated", subject=f"{where}:assign.{group}.datasets.{prop}")
             if named[chosen].form != prop:
-                raise Refused(f"{group}'s dataset {chosen} is held as {named[chosen].form}, which femkit does not convert "
-                              f"yet to the {prop} read: use a dataset of the {prop} itself",
+                raise Refused(say("{group}'s dataset {dataset} is held as {form}, which femkit does not convert yet to "
+                                  "the {property} read: use a dataset of the {property} itself", group=group,
+                                  dataset=chosen, form=named[chosen].form, property=prop),
                               code="form-unconverted", subject=f"{where}:assign.{group}.datasets.{prop}")
             properties[prop] = CaseDataset(dataset=chosen, data=content(named[chosen].data, applied.definitions,
                                                                         c.units, held.address))
@@ -440,20 +444,21 @@ class Valued:
     plain: dict[str, defined.Plain] = field(default_factory=dict)
 
 
-def makes(c: Checking, study: ProjectPart, issues: list[Issue], source: defined.Values
+def makes(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue], source: defined.Values
           ) -> tuple[list[MadeCase], list[Valued]]:
     """Every case ``study`` makes, one per axis point — two spellings of one point are one case
     (models.md § 5.3) — as `study prep`'s first two steps decide them (`ready`, `values`,
     `made`), the computed definitions taken from ``source``; refused as they refuse. Beside them,
     each point whose case waits for a computed value not at hand there."""
-    ready(c, study, issues)
+    ready(ctx, c, study, issues)
     return made(c, study, values(c, study, source))
 
 
-def readable(c: Checking, study: ProjectPart) -> ProjectPart:
+def readable(ctx: Context, c: Checking, study: ProjectPart) -> ProjectPart:
     """``study``, loaded; refused, `unloadable`, where its file does not load (`door.loaded`), its
-    next step `project check`."""
-    return door.loaded(c.opened, study, (view.command(PROJECT_CHECK, project=c.opened.project.name),))
+    next step `project check`, as the project folder's state allows it (`projects.state.checking`)."""
+    return door.loaded(c.opened, study, part_state.checking(ctx, c.opened.project.root, c.opened.layout,
+                                                            c.opened.project))
 
 
 def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple[view.Action, ...]) -> None:
@@ -463,8 +468,9 @@ def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple
     the study uses, it names that part, whose own card holds the error (projects.md § 8)."""
     if errors:
         first = c.opened.owner(errors[0].subject)
-        said = (f"{called(study.address)} has errors to fix" if first is study
-                else f"{called(study.address)} uses {called(first.address)}, which has a problem")
+        said = (say("{study} has errors to fix", study=called(study.address)) if first is study
+                else say("{study} uses {part}, which has a problem", study=called(study.address),
+                         part=called(first.address)))
         raise Refused(said, again, code="has-findings", subject=str(first.address), issues=errors)
 
 
@@ -476,12 +482,12 @@ def broken(c: Checking, study: ProjectPart, issues: list[Issue]) -> list[Issue]:
     return list(found.values())
 
 
-def ready(c: Checking, study: ProjectPart, issues: list[Issue]) -> None:
+def ready(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue]) -> None:
     """Refused, naming the part, while ``study`` has an error on it, or a part it uses does not load
     or has one (`broken`) — by the one predicate (`projects.state.errors`); a warning or a note stops
     nothing — and while the project file does not name the study or its component: inert, never
     made into a case (models.md § 5.3; projects.md §§ 3, 8)."""
-    again = (view.command(PROJECT_CHECK, project=c.opened.project.name),)
+    again = tuple(part_state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project))
     for _, p in used(c, study):
         door.loaded(c.opened, p, again)
     counted = {id(i) for i in (*part_state.errors(c.opened, study, issues), *broken(c, study, issues))}
@@ -491,8 +497,8 @@ def ready(c: Checking, study: ProjectPart, issues: list[Issue]) -> None:
     for kind, name, named in ((study.address.kind, study.address.name, project.studies),
                               (component, study.data.component, project.components)):
         if name not in named:
-            raise Refused(f"the project file does not list the {kind} {name}, so `study prep` makes no case of it",
-                          again, code="not-named", subject=str(Address(kind, name)))
+            raise Refused(say("the project file does not list the {kind} {name}, so `study prep` makes no case of it",
+                              kind=spoken(kind), name=name), again, code="not-named", subject=str(Address(kind, name)))
 
 
 def values(c: Checking, study: ProjectPart, source: defined.Values) -> list[Valued]:
@@ -539,9 +545,9 @@ def waiting(c: Checking, study: ProjectPart, waits: list[Valued]) -> Issue | Non
     kind = c.opened.layout.project_kind
     keys = c.opened.layout.objects[DEFINITION].keys
     return door.finding(c.opened, Address(kind, None, (*keys, names[0])), code="not-kept", severity="info",
-                        message=f"the cases of {called(study.address)} at {text.count(len(waits), 'point')} rest on "
-                                f"{', '.join(f'{quoted(n)}' for n in names)}, computed by definitions.py: their stages wait "
-                                "until `study prep` computes them")
+                        sentence=say("the cases of {study} at {points} rest on {names}, computed by {file}: their "
+                                     "stages wait until `study prep` computes them", study=called(study.address),
+                                     points=say(text.count(len(waits), "point")), names=names, file="definitions.py"))
 
 
 # ------------------------------------------------------------------ the cases written
@@ -553,7 +559,8 @@ def written(opened: door.Opened) -> dict[str, dict[str, Case | str]]:
     for study, held in door.cases(opened).items():
         for case, f in held.items():
             got = door.read_record(opened, f, Case)      # the one reader of a file femkit writes (core.md § 4)
-            found.setdefault(study, {})[case] = got.value if got.reads else got.problem or "there is no such file"
+            found.setdefault(study, {})[case] = got.value if got.reads else \
+                str(got.problem) if got.problem else "there is no such file"     # a row's why, its text
     return found
 
 
@@ -575,7 +582,7 @@ def at_point(point: dict[str, Any]) -> str:
 def as_written(value: Any) -> str:
     """An axis value as the study writes it: a number its exact decimal, with its axis's unit where
     it states one — `0.1 m` — a dataset's name as itself."""
-    return axes.written(value)
+    return axes.shown_value(value)
 
 
 def now(c: Checking, part: ProjectPart | None, written: dict[str, Case | str], making: set[str]
@@ -695,7 +702,8 @@ def _data_now(c: Checking, part: ProjectPart | None, prop: str, dataset: str) ->
         return None, "the material does not load now"
     answers = datasets(c, part).get(prop, {})
     if dataset not in answers:
-        return None, f"the material holds no dataset {quoted(dataset)} of its {prop} now"
+        return None, str(say("the material holds no dataset {dataset} of its {property} now", dataset=dataset,
+                             property=Sentence.plain(prop)))
     try:
         return content(answers[dataset].data, {}, c.units, part.address), None
     except Refused as exc:

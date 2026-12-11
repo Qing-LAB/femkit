@@ -37,12 +37,12 @@ from fractions import Fraction
 from typing import Any, Callable, Mapping
 
 from femkit.core.errors import Refused, Unstated
+from femkit.core.sentence import one_of, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, decimal
-from femkit.core.words import quoted
 from femkit.definitions.dispersion import REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
-from femkit.materials.material import (DatasetFault, Modelled, Rows, Span, TableDataset, ValueDataset, bounds, faults, measured, model_of,
-                                       parameters, rows, spoken)
+from femkit.materials.material import (DatasetFault, Modelled, Rows, Span, TableDataset, ValueDataset, bounds, faults,
+                                       key_said, measured, model_of, parameters, rows)
 
 
 @dataclass(frozen=True)
@@ -101,7 +101,7 @@ def _refused(fault: DatasetFault, subject: str) -> Refused | Unstated:
     """A dataset's fault as a case refuses it (core.md § 9): what it does not state, `Unstated`;
     anything else, `Refused` — each with the fault's code, about ``subject``."""
     kind = Unstated if fault.code == "not-stated" else Refused
-    return kind(fault.message, code=fault.code, subject=subject)
+    return kind(fault.sentence, code=fault.code, subject=subject)
 
 
 # ------------------------------------------------------------------ the variable
@@ -113,15 +113,15 @@ def stated_as(value: Quantity, variable: str, dispersion: Dispersion, units: Uni
     Refused, `not-a-form`, for a value in none of its forms, or of a variable the list lacks;
     `no-value`, for a spectral position of zero."""
     if variable not in dispersion.variables:
-        raise Refused(f"{quoted(variable)} is none of the variables: {', '.join(dispersion.variables)}", code="not-a-form",
-                      subject=subject)
+        raise Refused(say("{variable} is none of the variables: {variables}", variable=variable,
+                          variables=list(dispersion.variables)), code="not-a-form", subject=subject)
     try:
         found = dispersion.stated_as(value, variable, units)
     except ZeroDivisionError:
-        raise Refused(f"a spectral position of zero is no {spoken(variable)}", code="no-value",
+        raise Refused(say("a spectral position of zero is no {variable}", variable=spoken(variable)), code="no-value",
                       subject=subject) from None
     if found is None:
-        raise Refused(f"the value given is no {' or '.join(spoken(f) for f in dispersion.forms(variable))}",
+        raise Refused(say("the value given is no {forms}", forms=one_of(spoken(f) for f in dispersion.forms(variable))),
                       code="not-a-form", subject=subject)
     return found
 
@@ -133,8 +133,8 @@ def within(value: Quantity, bounds: tuple[Quantity, Quantity], variable: str, di
     low, high = sorted(stated_as(b, variable, dispersion, units, subject=subject).value for b in bounds)
     at = stated_as(value, variable, dispersion, units, subject=subject).value
     if not low <= at <= high:
-        raise Refused(f"the {spoken(variable)} asked lies outside the range its data holds in", code="out-of-range",
-                      subject=subject)
+        raise Refused(say("the {variable} asked lies outside the range its data holds in", variable=spoken(variable)),
+                      code="out-of-range", subject=subject)
 
 
 # ------------------------------------------------------------------ a table
@@ -146,8 +146,8 @@ def interpolate(table: Rows, x: Fraction, *, subject: str) -> tuple[Fraction, ..
     table is never extrapolated."""
     xs = [point[0] for point in table.points]
     if not xs[0] <= x <= xs[-1]:
-        raise Refused(f"{decimal(x)} lies beyond the table's first and last rows, {decimal(xs[0])} and "
-                      f"{decimal(xs[-1])}", code="out-of-range", subject=subject)
+        raise Refused(say("{x} lies beyond the table's first and last rows, {first} and {last}", x=decimal(x),
+                          first=decimal(xs[0]), last=decimal(xs[-1])), code="out-of-range", subject=subject)
     i = bisect.bisect_left(xs, x)
     if xs[i] == x:
         return table.points[i][1:]
@@ -200,14 +200,16 @@ def evaluate(dataset: Modelled, held: str, at: Quantity, dispersion: Dispersion,
     if isinstance(model, DatasetFault):
         raise _refused(model, subject)
     if dataset.model not in FORMULAS:
-        raise Refused(f"femkit has no formula for the model {quoted(dataset.model)} yet", code="no-formula", subject=subject)
+        raise Refused(say("femkit has no formula for the model {model} yet", model=dataset.model), code="no-formula",
+                      subject=subject)
     read, found = parameters(dataset, model, units, dispersion)
     if found:
         raise _refused(found[0], subject)
     try:
         return FORMULAS[dataset.model](read, at)
     except ZeroDivisionError:
-        raise Refused(f"{quoted(dataset.model)} has no value at this {spoken(model.variable)}: it divides by zero there",
+        raise Refused(say("{model} has no value at this {variable}: it divides by zero there", model=dataset.model,
+                          variable=spoken(model.variable)),
                       code="no-value", subject=subject) from None
 
 
@@ -229,8 +231,8 @@ def in_convention(value: Complex, source: Convention, target: Convention, *, sub
         return value
     if REAL in (source, target):
         if value.im != 0:
-            raise Refused(f"the data is complex, {decimal(value.re)} + {decimal(value.im)} i, where a real value is needed",
-                          code="not-real", subject=subject)
+            raise Refused(say("the data is complex, {value}, where a real value is needed",
+                              value=f"{decimal(value.re)} + {decimal(value.im)} i"), code="not-real", subject=subject)
         return value
     return value.conjugate()
 
@@ -250,32 +252,33 @@ def taken(dataset: ValueDataset | TableDataset | Modelled, held: str, read: str,
     docstring)."""
     listed = properties.get(held)
     if listed is None:
-        raise Refused(f"{quoted(held)} is not a material property femkit has", code="no-such-property",
+        raise Refused(say("{property} is not a material property femkit has", property=held), code="no-such-property",
                       subject=subject)
     for fault in faults(dataset, held, listed, file, units, dispersion):
         raise _refused(fault, subject)
     if isinstance(dataset, TableDataset) and file is None:
-        raise Refused(f"the table {dataset.table} is taken without its file", code="missing-file", subject=subject)
+        raise Refused(say("the table {table} is taken without its file", table=dataset.table), code="missing-file",
+                      subject=subject)
     model = model_of(dataset, held, dispersion) if isinstance(dataset, Modelled) else None
     variable = dataset.variable.name if isinstance(dataset, TableDataset) else model.variable if model else None
     variables = [variable] if variable else [v for v in listed.depends_on if v in dispersion.variables]
     span = bounds(dataset, variables, None, units, dispersion)
     if at is None and variable is not None:
-        raise Refused(f"the data varies with the {spoken(variable)}, and the step supplies none",
+        raise Refused(say("the data varies with the {variable}, and the step supplies none", variable=spoken(variable)),
                       code="dataset-varies", subject=subject)
     if at is None and isinstance(span, Span):
         low, high = (f"{decimal(Fraction(v))} {dataset.range.unit}" for v in dataset.range.value)
-        raise Refused(f"the value holds only within its range, {low} to {high}, never at zero frequency, and the step "
-                      "supplies no variable", code="dataset-varies", subject=subject)
+        raise Refused(say("the value holds only within its range, {low} to {high}, never at zero frequency, and the step "
+                          "supplies no variable", low=low, high=high), code="dataset-varies", subject=subject)
     if at is not None and isinstance(span, Span):
         within(at, span.bounds, span.variable, dispersion, units, subject=subject)
     if isinstance(dataset, ValueDataset):
-        value = Complex(measured(dataset.value, "`value`", [listed.unit], units, dispersion).value)
+        value = Complex(measured(dataset.value, key_said("value"), [listed.unit], units, dispersion).value)
     elif isinstance(dataset, TableDataset):
         try:
             x = units.convert(stated_as(at, variable, dispersion, units, subject=subject), dataset.variable.unit)
         except UnitError as exc:
-            raise Refused(str(exc), code="not-a-form", subject=subject) from None
+            raise Refused(exc.sentence, code="not-a-form", subject=subject) from None
         columns = interpolate(rows(file, dataset.convention), x, subject=subject)
         value = Complex(*columns) * units.unit(listed.unit).value
     else:
@@ -283,8 +286,8 @@ def taken(dataset: ValueDataset | TableDataset | Modelled, held: str, read: str,
                          subject=subject)
     if held != read:
         if held not in getattr(properties.get(read), "equivalents", ()):
-            raise Refused(f"the data is held as the {spoken(held)}, which is no equivalent form of the {spoken(read)} "
-                          "read", code="no-conversion", subject=subject)
+            raise Refused(say("the data is held as the {held}, which is no equivalent form of the {read} read",
+                              held=spoken(held), read=spoken(read)), code="no-conversion", subject=subject)
         value = from_form(value)
     source = model.convention if model is not None else dataset.convention
     return in_convention(value, source, convention, subject=subject)

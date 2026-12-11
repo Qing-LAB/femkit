@@ -12,7 +12,6 @@ context is handed, a result's text and a plan's read it too.
 from __future__ import annotations
 
 import functools
-import shlex
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping
@@ -21,7 +20,8 @@ from pydantic import BaseModel, Field
 from pydantic.fields import FieldInfo
 
 from femkit.core import dirs
-from femkit.core.schema import Model, alternatives, closed, field_extras, items_of, load_toml, parsed, templated
+from femkit.core.schema import Model, alternatives, closed, field_extras, items_of, load_toml, templated
+from femkit.core.sentence import Sentence, one_of, say, word
 
 #: A request field's annotation that makes it a positional argument (api.md § 4.1).
 ARGUMENT = {"cli": "argument"}
@@ -92,6 +92,8 @@ class CommandWords(Model):
     next: templated("sentence") = Field(description="the heading of next steps: `{sentence}`, what they are for")
     right: templated("value") = Field(description="a finding's one value that would be right: `{value}`")
     choices: templated("values") = Field(description="a finding's values that would be right: `{values}`")
+    more: templated("count") = Field(description="how many more of them a long list of them holds, after those it "
+                                                 "names: `{count}`")
     lines: Said = Field(description="how a list is answered at a question")
     none: Said = Field(description="the answer that states a list empty, at the question of a list a flag states "
                                    "empty")
@@ -209,7 +211,7 @@ def spelling(name: str, field: FieldInfo) -> Spelling:
     return Spelling("option", flag, many, element)
 
 
-def written(name: str, field: FieldInfo) -> str:
+def spelt(name: str, field: FieldInfo) -> str:
     """A request field as a person types it (api.md § 4.1): an argument by its name in capitals,
     `STUDY`, `NAMES...`; a flag as itself; an option with its value — its choices, each as the shell
     takes it, `--activation 'source activate'|…`, or its name in
@@ -227,34 +229,23 @@ def _named(model: type[BaseModel], name: str) -> str:
     """A field of ``model`` as a refusal of two fields names it: an argument by its name in
     capitals, `NAMES...`, a flag or an option by its flag alone, `--port`."""
     field = model.model_fields[name]
-    return written(name, field) if spelling(name, field).kind == "argument" else spelling(name, field).flag
+    return spelt(name, field) if spelling(name, field).kind == "argument" else spelling(name, field).flag
 
 
-def contradicting(model: type[BaseModel], first: str, second: str) -> str:
+def contradicting(model: type[BaseModel], first: str, second: str) -> Sentence:
     """What a request refused for two of ``model``'s fields given together says, on every surface
-    (core.md § 9): each as the person gave it (`_named`), and no next step, as the person keeps one
-    of them (`operations.paired`)."""
-    return f"{_named(model, first)} and {_named(model, second)} contradict each other: give one"
+    (core.md § 9): each as the person gave it (`_named`), set apart, and no next step, as the person
+    keeps one of them (`operations.paired`)."""
+    return say("{first} and {second} contradict each other: give one", first=_named(model, first),
+               second=_named(model, second))
 
 
-def neither(model: type[BaseModel], fields: Iterable[str]) -> str:
+def neither(model: type[BaseModel], fields: Iterable[str]) -> Sentence:
     """What a request refused for giving none of ``model``'s ``fields``, of which it takes exactly
     one (`either`), says, on every surface (core.md § 9): each as a person types it, with its value
-    (`written`); its next steps, the request again with each, are `operations.paired`'s."""
-    return f"{' or '.join(written(name, model.model_fields[name]) for name in fields)} is missing: give one"
-
-
-def word(value: Any) -> str:
-    """One word of a command line, quoted for the shell only when it needs it; a placeholder
-    (`{ranks}`) is part of the template, written as it is typed."""
-    shown = str(value)
-    bare, at = [], 0
-    for p in parsed(shown):   # a placeholder of a template stands for one shell-safe word
-        safe = p.name.isidentifier() and p.argument is None and not p.optional
-        bare += [shown[at:p.span[0]], "x" if safe else shown[p.span[0]:p.span[1]]]
-        at = p.span[1]
-    bare = "".join(bare) + shown[at:]
-    return shown if shlex.quote(bare) == bare else shlex.quote(shown)
+    (`spelt`), set apart item by item as choices are; its next steps, the request again with each,
+    are `operations.paired`'s."""
+    return say("{fields} is missing: give one", fields=one_of(spelt(name, model.model_fields[name]) for name in fields))
 
 
 def as_words(value: Any) -> list[str]:
@@ -301,9 +292,9 @@ def typed(args: list[str]) -> str:
 
 
 def metavar(name: str, field: FieldInfo) -> str:
-    """What an option's value is written as in its help — as a refusal writes it (`written`): its
+    """What an option's value is written as in its help — as a refusal writes it (`spelt`): its
     closed list's choices, or its field's name in capitals, `--from SOURCE` (api.md § 4.1)."""
-    return written(name, field).split(" ", 1)[1]
+    return spelt(name, field).split(" ", 1)[1]
 
 
 def hidden(field: FieldInfo) -> bool:

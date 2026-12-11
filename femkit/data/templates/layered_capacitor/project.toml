@@ -36,7 +36,7 @@ studies = ["potential_distribution"]
 
 # the slab's extent along x, from the frame's origin
 [definitions.length]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -49,7 +49,7 @@ unit = "m"
 
 # the slab's extent along y
 [definitions.height]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -62,7 +62,7 @@ unit = "m"
 
 # where the two materials meet, along x: between 0 and the length
 [definitions.interface]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 0.5
@@ -75,7 +75,7 @@ unit = "m"
 
 # the potential the right side is held at
 [definitions.bias]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1

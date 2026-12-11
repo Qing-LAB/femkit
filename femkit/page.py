@@ -29,12 +29,13 @@ from typing import Literal, Mapping, get_args
 
 from pydantic import Field, model_validator
 
-from femkit.core import commandline, dirs, persist, view
+from femkit.core import commandline, dirs, persist, sentence, view
 from femkit.core.eventlog import StepState
 from femkit.core.issues import Issue
 from femkit.core.operations import Applying, FileOutcome, Operation, Started
 from femkit.core.schema import (DefinitionError, Model, allowed, alternatives, classes, closed, field_extras,
-                                items_of, key_path, load_toml, parsed, placeholders, refuse)
+                                items_of, key_path, load_toml, placeholders, refuse)
+from femkit.core.sentence import Sentence, one_of, parsed, say
 from femkit.core.view import OBJECT, PART, STAGE, Effect, Family, GraphPort, Shows, Wire
 from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
@@ -227,8 +228,8 @@ class ContextPart(Model):
         """Its choices listed one way: by an operation of its own, or by the row chosen of another
         context."""
         refuse("ContextPart", [] if (self.choices is None) != (self.within is None) else [(
-            ("choices",), "its choices are listed by an operation of its own, `choices`, or held by the row chosen "
-                          "of the context it is `within`: one of the two")])
+            ("choices",), say("its choices are listed by an operation of its own, {choices}, or held by the row chosen "
+                              "of the context it is {within}: one of the two", choices="choices", within="within"))])
         return self
 
 
@@ -414,15 +415,17 @@ class Sentences(Model):
         """Each placeholder a field of its model that holds a text, and each list's last template
         filled by every one it says."""
         problems = []
-        for spoken, model in SPOKEN.items():
+        for said, model in SPOKEN.items():
             sayable, always = _texts(model)
-            templates = getattr(self, spoken)
+            templates = getattr(self, said)
             for i, template in enumerate(templates):
-                problems += [((spoken, i), f"{{{name}}} is no field of a {model.__name__} that holds a text")
+                problems += [((said, i), say("{name} is no field of a {model} that holds a text", name="{%s}" % name,
+                                             model=model.__name__))
                              for name in placeholders_of(template) if name not in sayable]
             if not set(placeholders_of(templates[-1])) <= always:
-                problems.append(((spoken,), f"the last template names only what every {model.__name__} holds — "
-                                            f"{', '.join('{%s}' % n for n in sorted(always))} — so each is said"))
+                problems.append(((said,), say("the last template names only what every {model} holds — {always} — so "
+                                              "each is said", model=model.__name__,
+                                              always=["{%s}" % n for n in sorted(always)])))
         refuse("Sentences", problems)
         return self
 
@@ -457,24 +460,27 @@ class ActionMachine(Model):
         once; every state reached from the start, and from each a state reached that shows how a run
         ended (`ENDS`) — so an action is never stuck where it cannot end (web.md § 9.1)."""
         keys = [s.key for s in self.states]
-        problems = [(("states",), f"the state {k!r} is declared twice") for k in sorted({k for k in keys if keys.count(k) > 1})]
-        problems += [(("start",), f"{self.start!r} is no state of the machine")] if self.start not in keys else []
+        problems = [(("states",), say("the state {state} is declared twice", state=k))
+                    for k in sorted({k for k in keys if keys.count(k) > 1})]
+        problems += [(("start",), say("{state} is no state of the machine", state=self.start))] \
+            if self.start not in keys else []
         seen: set[tuple[str, str]] = set()
         for i, m in enumerate(self.transitions):
-            problems += [(("transitions", i, end), f"{getattr(m, attr)!r} is no state of the machine")
+            problems += [(("transitions", i, end), say("{state} is no state of the machine", state=getattr(m, attr)))
                          for end, attr in (("from", "source"), ("to", "to")) if getattr(m, attr) not in keys]
             if (m.source, m.on) in seen:
-                problems.append((("transitions", i), f"{m.source!r} on {m.on!r} moves twice"))
+                problems.append((("transitions", i), say("{state} on {event} moves twice", state=m.source, event=m.on)))
             seen.add((m.source, m.on))
         if not problems:
             ends = {s.key for s in self.states if s.shows in ENDS}
             started = self.reached(self.start)
             for i, s in enumerate(self.states):
                 if s.key not in started:
-                    problems.append((("states", i), f"no move reaches {s.key!r} from {self.start!r}"))
+                    problems.append((("states", i), say("no move reaches {state} from {start}", state=s.key,
+                                                        start=self.start)))
                 elif not self.reached(s.key) & ends:
-                    problems.append((("states", i), f"no run in {s.key!r} can end: no move from it leads to a state "
-                                                    f"that shows {', '.join(ENDS)}"))
+                    problems.append((("states", i), say("no run in {state} can end: no move from it leads to a state "
+                                                        "that shows {ends}", state=s.key, ends=one_of(ENDS))))
         refuse("ActionMachine", problems)
         return self
 
@@ -702,116 +708,128 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
 
     for i, w in enumerate(p.workspaces):
         if w.document is not None and not reads(w.document):
-            problems.append((key_path(("workspaces", i, "document")), f"{w.document!r} is not a read-only operation"))
+            problems.append((key_path(("workspaces", i, "document")), _not_read_only(w.document)))
         if w.first is not None and w.first not in ops:
-            problems.append((key_path(("workspaces", i, "first")), f"{w.first!r} is no operation the page is served"))
+            problems.append((key_path(("workspaces", i, "first")), say("{operation} is no operation the page is served",
+                                                                       operation=w.first)))
         if w.landing is not None:
             problems += _landing(w.landing, w.first, ("workspaces", i, "landing"), p.context, ops)
-        problems += [(key_path(("workspaces", i, "context")), f"{c!r} is not a declared context") for c in set(w.context) - contexts]
-        problems += [(key_path(("workspaces", i, "context")), f"{w.document} takes no context {c!r}")
+        problems += [(key_path(("workspaces", i, "context")), _no_context(c)) for c in set(w.context) - contexts]
+        problems += [(key_path(("workspaces", i, "context")), _takes_none(w.document, c))
                      for c in sorted(set(w.context) - _taken(ops, w.document)) if w.document is None or w.document in ops]
         for j, panel in enumerate(w.panels):
             at = ("workspaces", i, "panels", j)
             if panel.document is not None and not reads(panel.document):
-                problems.append((key_path((*at, "document")), f"{panel.document!r} is not a read-only operation"))
+                problems.append((key_path((*at, "document")), _not_read_only(panel.document)))
             if panel.document is None and panel.shows == "issues":
-                problems.append((key_path((*at, "shows")), "a panel of no document has no findings to show"))
+                problems.append((key_path((*at, "shows")), say("a panel of no document has no findings to show")))
             if panel.document is not None and panel.shows == "parts":
-                problems.append((key_path((*at, "shows")), "the parts listed are its workspace's graph's, no "
-                                                           "panel document's"))
-            problems += [(key_path((*at, "context")), f"{c!r} is not a declared context")
-                         for c in set(panel.context) - contexts]
-            problems += [(key_path((*at, "context")), f"{panel.document} takes no context {c!r}")
+                problems.append((key_path((*at, "shows")), say("the parts listed are its workspace's graph's, no panel "
+                                                               "document's")))
+            problems += [(key_path((*at, "context")), _no_context(c)) for c in set(panel.context) - contexts]
+            problems += [(key_path((*at, "context")), _takes_none(panel.document, c))
                          for c in sorted(set(panel.context) - _taken(ops, panel.document))
                          if panel.document is None or panel.document in ops]
     drawn = [f for w in p.workspaces for f in w.families]
-    problems += [("workspaces", f"the family {f!r} is drawn by two workspaces: an address of it opens one")
+    problems += [("workspaces", say("the family {family} is drawn by two workspaces: an address of it opens one",
+                                    family=f))
                  for f in sorted({f for f in drawn if drawn.count(f) > 1})]
     if len({w.key for w in p.workspaces}) != len(p.workspaces):
-        problems.append(("workspaces", "two workspaces share a key"))
+        problems.append(("workspaces", say("two workspaces share a key")))
     parts = {c.key: c for c in p.context}
     for i, c in enumerate(p.context):
-        problems += [(key_path(("context", i, "depends")), f"{d!r} is not another declared context")
+        problems += [(key_path(("context", i, "depends")), say("{context} is not another declared context", context=d))
                      for d in set(c.depends) - (contexts - {c.key})]
         source = c if c.within is None else parts.get(c.within)          # the context whose operation lists them
         if c.within is not None and c.empty is None:
-            problems.append((key_path(("context", i, "empty")), f"the row chosen of {c.within!r} may hold no "
-                                                                "choice of it: what its chooser says then is unsaid"))
+            problems.append((key_path(("context", i, "empty")), say("the row chosen of {context} may hold no choice of "
+                                                                    "it: what its chooser says then is unsaid",
+                                                                    context=c.within)))
         if c.within is not None and (c.within not in c.depends or source is None or source.choices is None):
-            problems.append((key_path(("context", i, "within")), f"{c.within!r} is no other context it depends on "
-                                                                 "whose own operation lists its choices"))
+            problems.append((key_path(("context", i, "within")), say("{context} is no other context it depends on "
+                                                                     "whose own operation lists its choices",
+                                                                     context=c.within)))
             continue
         if not reads(source.choices):
             if c.within is None:                                         # else said at the context it is within
-                problems.append((key_path(("context", i, "choices")), f"{c.choices!r} is not a read-only operation"))
+                problems.append((key_path(("context", i, "choices")), _not_read_only(c.choices)))
             continue
         rows = ops[source.choices].result.model_fields.get(source.rows)
         if rows is None:
             if c.within is None:
-                problems.append((key_path(("context", i, "rows")), f"{c.choices}'s result has no field {c.rows!r}"))
+                problems.append((key_path(("context", i, "rows")), say("{operation}'s result has no field {field}",
+                                                                       operation=c.choices, field=c.rows)))
             continue
         records = classes(items_of(rows.annotation))                  # the row the page reads, when a record
         if c.within is not None:                                      # the list the row chosen there holds
             held = records[0].model_fields.get(c.rows) if records else None
             if held is None or items_of(held.annotation) is None:
-                problems.append((key_path(("context", i, "rows")), f"{source.choices}'s rows have no key {c.rows!r} "
-                                                                   "holding a list"))
+                problems.append((key_path(("context", i, "rows")), _no_row_key(source.choices, c.rows, "a list")))
                 continue
             records = classes(items_of(held.annotation))
-        problems += [(key_path(("context", i)), f"{source.choices}'s rows have no key {key!r}")
+        problems += [(key_path(("context", i)), _no_row_key(source.choices, key))
                      for key in filter(None, (c.value_key, c.label_key))
                      if not records or key not in records[0].model_fields]
         opens = records[0].model_fields.get(c.opens) if records and c.opens is not None else None
         if c.opens is not None and (opens is None or opens.annotation is not bool):
-            problems.append((key_path(("context", i, "opens")), f"{source.choices}'s rows have no key {c.opens!r} "
-                                                                "holding whether a row opens"))
-    problems += [("context", f"{op.name}'s field {name!r} takes the context {taken!r}, which is not declared")
+            problems.append((key_path(("context", i, "opens")), _no_row_key(source.choices, c.opens,
+                                                                            "whether a row opens")))
+    problems += [("context", say("{operation}'s field {field} takes the context {context}, which is not declared",
+                                 operation=op.name, field=name, context=taken))
                  for op in ops.values() for name, field in op.request.model_fields.items()
                  if (taken := field_extras(field).get("context")) is not None and taken not in contexts]
     layout = layouts.read(root)                              # refused, the layout's own refusal, when it does not load
     stages = defined.type("stages")
-    unmade = [(key_path(("kinds", k, "section")), f"{s.section!r} is no section of the project layout's")
+    unmade = [(key_path(("kinds", k, "section")), say("{section} is no section of the project layout's",
+                                                      section=s.section))
               for k, s in stages.kinds.items() if s.section not in layout.sections]
     if unmade:      # the stage kinds' own words, at their file: a stage's card wears the section it is made from
         raise DefinitionError(catalogue.located(root, "stages"), unmade)
     named = {PART: set(layout.kinds), OBJECT: set(layout.objects), STAGE: set(stages.kinds)}
     for family in get_args(Family):
         held = set(p.kinds.get(family, {}))
-        problems += [(key_path(("kinds", family)), f"the {family} kind {k!r} has no icon")
+        problems += [(key_path(("kinds", family)), say("the {family} kind {kind} has no icon", family=say(family),
+                                                       kind=k))
                      for k in sorted(named[family] - held)]
-        problems += [(key_path(("kinds", family)), f"{k!r} is no {family} kind femkit declares")
+        problems += [(key_path(("kinds", family)), say("{kind} is no {family} kind femkit declares", kind=k,
+                                                       family=say(family)))
                      for k in sorted(held - named[family])]
-    problems += [("shows", f"the word {w!r} has no color: a block showing it could not be drawn")
+    problems += [("shows", say("the word {word} has no color: a block showing it could not be drawn", word=w))
                  for w in get_args(Shows) if w not in p.shows]
-    problems += [("severities", f"the severity {s!r} has no look: a finding of it could not be marked")
+    problems += [("severities", say("the severity {severity} has no look: a finding of it could not be marked",
+                                    severity=s))
                  for s in get_args(Severity) if s not in p.severities]
-    problems += [("outcomes", f"the step word {w!r} has no color: a step showing it could not be marked")
+    problems += [("outcomes", say("the step word {word} has no color: a step showing it could not be marked", word=w))
                  for w in _words(StepWord) if w not in p.outcomes]
-    problems += [("sections", f"the section {s!r} has no colour: a block in it could not be drawn")
+    problems += [("sections", say("the section {section} has no colour: a block in it could not be drawn", section=s))
                  for s in layout.sections if s not in p.sections]
-    problems += [(key_path(("sections", s)), "no section of the project layout's") for s in p.sections
+    problems += [(key_path(("sections", s)), say("no section of the project layout's")) for s in p.sections
                  if s not in layout.sections]
-    problems += [("families", f"the family {f!r} has no drawing facts: a node of it could not be drawn")
+    problems += [("families", say("the family {family} has no drawing facts: a node of it could not be drawn",
+                                  family=f))
                  for f in get_args(Family) if f not in p.families]
     listers = [f for f, look in p.families.items() if look.lists]
     if len(listers) != 1:
-        problems.append(("families", f"one family's kind is the one the canvas lists, not {len(listers)}"))
+        problems.append(("families", say("one family's kind is the one the canvas lists, not {count}",
+                                         count=say(str(len(listers))))))
     elif p.canvas.listed not in named[listers[0]]:
-        problems.append((key_path(("canvas", "listed")), f"{p.canvas.listed!r} is no {listers[0]} kind femkit declares"))
-    problems += [(key_path(("canvas", "cards", i)), f"{k!r} is no object type of the project layout")
+        problems.append((key_path(("canvas", "listed")), say("{kind} is no {family} kind femkit declares",
+                                                             kind=p.canvas.listed, family=say(listers[0]))))
+    problems += [(key_path(("canvas", "cards", i)), say("{type} is no object type of the project layout", type=k))
                  for i, k in enumerate(p.canvas.cards) if k not in named[OBJECT]]
-    problems += [("wires", f"{k!r} has no colour: a wire carrying it could not be drawn")
+    problems += [("wires", say("{kind} has no colour: a wire carrying it could not be drawn", kind=k))
                  for k in sorted(named[PART] - set(p.wires))]
-    problems += [(key_path(("wires", k)), "no part kind or object type femkit declares")
+    problems += [(key_path(("wires", k)), say("no part kind or object type femkit declares"))
                  for k in sorted(set(p.wires) - named[PART] - named[OBJECT])]
     artifacts = defined.type("artifacts")
     categories = {category(a) for a in artifacts}
-    problems += [("files", f"the files of the category {c!r} have no colour: a wire carrying one could not be drawn")
+    problems += [("files", say("the files of the category {category} have no colour: a wire carrying one could not be "
+                               "drawn", category=c))
                  for c in sorted(categories - set(p.files))]
-    problems += [(key_path(("files", c)), "no category of the files femkit declares")
+    problems += [(key_path(("files", c)), say("no category of the files femkit declares"))
                  for c in sorted(set(p.files) - categories)]
-    problems += [("shortcuts", f"the page's command {c!r} is bound to no key") for c in get_args(Command)
-                 if c not in {s.command for s in p.shortcuts}]
+    problems += [("shortcuts", say("the page's command {command} is bound to no key", command=c))
+                 for c in get_args(Command) if c not in {s.command for s in p.shortcuts}]
     theme = themes.load(root)                                    # refused, the theme's own refusal, when it does not load
     seen = [(("shows", w), token) for w, token in p.shows.items()] \
         + [(("severities", s, "color"), look.color) for s, look in p.severities.items()] \
@@ -826,56 +844,67 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
         raise DefinitionError(catalogue.located(root, "groups"), accents)
     choices = [t.scheme for t in p.schemes]
     if choices != [None, *theme.schemes]:
-        problems.append(("schemes", f"the switch offers the system's first, then each scheme of {themes.path(root).name} "
-                                    f"once, in its order: {', '.join(theme.schemes)}"))
+        problems.append(("schemes", say("the switch offers the system's first, then each scheme of {file} once, in its "
+                                        "order: {schemes}", file=themes.path(root).name, schemes=list(theme.schemes))))
     if p.breadcrumb.context not in contexts:
-        problems.append(("breadcrumb.context", f"{p.breadcrumb.context!r} is not a declared context"))
-    problems += [(key_path(("breadcrumb", "titles", k)), "no workspace has this key")
+        problems.append(("breadcrumb.context", _no_context(p.breadcrumb.context)))
+    problems += [(key_path(("breadcrumb", "titles", k)), say("no workspace has this key"))
                  for k in p.breadcrumb.titles if k not in {w.key for w in p.workspaces}]
     home = next((w for w in p.workspaces if w.key == p.breadcrumb.workspace), None)
     if home is None or home.landing is None or home.landing.cards != p.breadcrumb.context:
-        problems.append(("breadcrumb.workspace", f"{p.breadcrumb.workspace!r} is no workspace whose landing lists "
-                                                 f"the choices of {p.breadcrumb.context!r}"))
+        problems.append(("breadcrumb.workspace", say("{workspace} is no workspace whose landing lists the choices of "
+                                                     "{context}", workspace=p.breadcrumb.workspace,
+                                                     context=p.breadcrumb.context)))
     if not reads(p.theme.operation):
-        problems.append(("theme.operation", f"{p.theme.operation!r} is not a read-only operation the page is served"))
+        problems.append(("theme.operation", say("{operation} is not a read-only operation the page is served",
+                                                operation=p.theme.operation)))
     elif not _text_field(ops[p.theme.operation].result, p.theme.sheet):
-        problems.append(("theme.sheet", f"{p.theme.operation}'s result has no field {p.theme.sheet!r} holding a text"))
-    problems += [(f"download.{key}", f"a file outcome has no field {field!r} holding a text")
+        problems.append(("theme.sheet", say("{operation}'s result has no field {field} holding a text",
+                                            operation=p.theme.operation, field=p.theme.sheet)))
+    problems += [(f"download.{key}", say("a file outcome has no field {field} holding a text", field=field))
                  for key, field in p.download if not _text_field(FileOutcome, field, maybe=True)]
     if view.verb(p.restart) is None:
-        problems.append(("restart", f"{p.restart!r} is no operation of femkit's"))
-    problems += [("controls", f"the control {c!r} has no words") for c in get_args(Control) if c not in p.controls]
-    problems += [("says", f"the sentence {s!r} is not written") for s in get_args(Saying) if s not in p.says]
-    problems += [(key_path(("says", s)), f"the template names {', '.join(sorted(needs))}, each once")
+        problems.append(("restart", say("{operation} is no operation of femkit's", operation=p.restart)))
+    problems += [("controls", say("the control {control} has no words", control=c)) for c in get_args(Control)
+                 if c not in p.controls]
+    problems += [("says", say("the sentence {saying} is not written", saying=s)) for s in get_args(Saying)
+                 if s not in p.says]
+    problems += [(key_path(("says", s)), _names_each(sorted(needs), "the template"))
                  for s, needs in TEMPLATES.items() if s in p.says and set(placeholders_of(p.says[s])) != needs]
-    problems += [("door", f"what the door says of {s!r} is not written") for s in get_args(DoorSaying) if s not in p.door]
-    problems += [(key_path(("door", s)), f"the sentence names {', '.join(sorted(DOOR_TEMPLATES.get(s, ()))) or 'nothing'}"
-                                         ", each once") for s, said in p.door.items()
-                 if sorted(placeholders_of(said)) != sorted(DOOR_TEMPLATES.get(s, ()))]
-    problems += [("effects", f"what a command that {e} says is not written") for e in get_args(Effect)
-                 if e not in p.effects]
+    problems += [("door", say("what the door says of {saying} is not written", saying=s)) for s in get_args(DoorSaying)
+                 if s not in p.door]
+    problems += [(key_path(("door", s)), _names_each(sorted(DOOR_TEMPLATES.get(s, ())), "the sentence"))
+                 for s, said in p.door.items() if sorted(placeholders_of(said)) != sorted(DOOR_TEMPLATES.get(s, ()))]
+    problems += [("effects", say("what a command that {effect} says is not written", effect=say(e)))
+                 for e in get_args(Effect) if e not in p.effects]
     for name in ("bundle", "api"):
         if not getattr(p.addresses, name).endswith("/"):
-            problems.append((f"addresses.{name}", "a path others are served under ends in `/`"))
-    problems += [("addresses.routes", f"the route {r!r} is not written") for r in ROUTES if r not in p.addresses.routes]
-    problems += [(key_path(("addresses", "routes", r)), "no route of the API's") for r in p.addresses.routes
+            problems.append((f"addresses.{name}", say("a path others are served under ends in {end}", end="/")))
+    problems += [("addresses.routes", say("the route {route} is not written", route=r)) for r in ROUTES
+                 if r not in p.addresses.routes]
+    problems += [(key_path(("addresses", "routes", r)), say("no route of the API's")) for r in p.addresses.routes
                  if r not in ROUTES]
-    problems += [(key_path(("addresses", "routes", r)), f"the route names {', '.join(sorted(ROUTES[r])) or 'nothing'}, "
-                                                        f"each once, each `{{name}}` or `{{name:{PATH}}}`")
+    problems += [(key_path(("addresses", "routes", r)), say("the route names {parts}, each once, each {form} or {path}",
+                                                            parts=sorted(ROUTES[r]) or say("nothing"), form="{name}",
+                                                            path="{name:%s}" % PATH))
                  for r, path in p.addresses.routes.items() if r in ROUTES and (
                      sorted(h.name for h in parsed(path)) != sorted(ROUTES[r])
                      or any(h.optional or h.argument not in (None, PATH) for h in parsed(path)))]
     if not protocol.HEALTH_ROUTE.startswith(p.addresses.api):
-        problems.append(("addresses.api", f"the health route, {protocol.HEALTH_ROUTE}, lies under no other path"))
+        problems.append(("addresses.api", say("the health route, {route}, lies under no other path",
+                                              route=protocol.HEALTH_ROUTE)))
     if not (dirs.checkout() / p.documents.first).is_file():
-        problems.append(("documents.first", f"{p.documents.first!r} is no file of the repository"))
+        problems.append(("documents.first", say("{file} is no file of the repository", file=p.documents.first)))
     languages = [e.language for e in p.editor.languages]
-    problems += [("editor.languages", f"the language {name!r} is declared twice: a file would be read in two")
+    problems += [("editor.languages", say("the language {language} is declared twice: a file would be read in two",
+                                          language=name))
                  for name in sorted({n for n in languages if languages.count(n) > 1})]
-    problems += [(key_path(("editor", "languages", i, "files")), "a language reads the files named here: none named")
+    problems += [(key_path(("editor", "languages", i, "files")), say("a language reads the files named here: none "
+                                                                     "named"))
                  for i, e in enumerate(p.editor.languages) if not e.files]
     addressed = {**{k: PART for k in named[PART]}, **{f: f for f in grammar.MADE if f in get_args(Family)}}
-    problems += [("workspaces", f"the family {f!r} is drawn by no workspace: an address of it opens none")
+    problems += [("workspaces", say("the family {family} is drawn by no workspace: an address of it opens none",
+                                    family=f))
                  for f in sorted(set(addressed.values()) - set(drawn))]
     if problems:
         raise DefinitionError(path(root), problems)
@@ -886,15 +915,43 @@ def load(ops: Mapping[str, Operation], root: Path, defined: catalogue.LoadedDefi
                                 "addressed": addressed, "file_types": files, "sheet": _css(_bound(files))})
 
 
-def _colours(seen: list[tuple[tuple, str]], theme: themes.Theme, root: Path) -> list[tuple[str, str]]:
+def _colours(seen: list[tuple[tuple, str]], theme: themes.Theme, root: Path) -> list[tuple[str, Sentence]]:
     """Each token ``seen`` names, at its key, that is no colour the theme declares, or one held to no
     contrast (web.md §§ 10.1, 10.2)."""
     held = set(theme.color.contrast.text) | set(theme.color.contrast.graphic)
-    return [(key_path(at), f"{token!r} is no colour the theme declares ({themes.path(root).name})")
+    return [(key_path(at), say("{token} is no colour the theme declares ({file})", token=token,
+                               file=themes.path(root).name))
             for at, token in seen if token not in theme.color.named] \
-        + [(key_path(at), f"{token!r} is held to no contrast in {themes.path(root).name}: what a person must see "
-                          "meets WCAG AA on its surfaces (web.md § 10.2)")
+        + [(key_path(at), say("{token} is held to no contrast in {file}: what a person must see meets WCAG AA on its "
+                              "surfaces", token=token, file=themes.path(root).name))
            for at, token in seen if token in theme.color.named and token not in held]
+
+
+def _not_read_only(operation: str) -> Sentence:
+    """An operation the page names to read, which is none it may read."""
+    return say("{operation} is not a read-only operation", operation=operation)
+
+
+def _no_context(context: str) -> Sentence:
+    """A context the page names, which it does not declare."""
+    return say("{context} is not a declared context", context=context)
+
+
+def _takes_none(operation: str | None, context: str) -> Sentence:
+    """A context a view takes, which its document's request takes no field of."""
+    return say("{operation} takes no context {context}", operation=operation, context=context)
+
+
+def _no_row_key(operation: str, key: str, holding: str | None = None) -> Sentence:
+    """A key the page reads of an operation's rows, which they lack — or lack holding ``holding``."""
+    return say("{operation}'s rows have no key {key} holding {holding}", operation=operation, key=key,
+               holding=say(holding)) if holding else \
+        say("{operation}'s rows have no key {key}", operation=operation, key=key)
+
+
+def _names_each(names: list[str], what: str) -> Sentence:
+    """A template that names other placeholders than its own: the names it must name, each once."""
+    return say("{what} names {names}, each once", what=say(what), names=names or say("nothing"))
 
 
 def _text_field(model: type[Model], name: str, *, maybe: bool = False) -> bool:
@@ -922,34 +979,33 @@ def placeholders_of(text: str) -> list[str]:
 
 
 def _landing(landing: Landing, first: str | None, at: tuple, context: list[ContextPart],
-             ops: Mapping[str, Operation]) -> list[tuple[str, str]]:
+             ops: Mapping[str, Operation]) -> list[tuple[str, Sentence]]:
     """A landing's problems: its cards no declared context's choices, its detail no key of their rows,
     its actions no key of their rows holding actions, its starts no field of its first step's request
     that names declared choices (api.md § 4.1)."""
     part = next((c for c in context if c.key == landing.cards), None)
     if part is None:
-        return [(key_path((*at, "cards")), f"{landing.cards!r} is not a declared context")]
+        return [(key_path((*at, "cards")), _no_context(landing.cards))]
     out = []
     rows = ops[part.choices].result.model_fields.get(part.rows) if part.choices in ops else None
     records = classes(items_of(rows.annotation)) if rows is not None else []
     if landing.detail is not None and (not records or landing.detail not in records[0].model_fields):
-        out.append((key_path((*at, "detail")), f"{part.choices}'s rows have no key {landing.detail!r}"))
+        out.append((key_path((*at, "detail")), _no_row_key(part.choices, landing.detail)))
     if landing.tag is not None:
         field = records[0].model_fields.get(landing.tag.key) if records else None
         if field is None or not set(alternatives(field.annotation)) <= {str, type(None)}:
-            out.append((key_path((*at, "tag", "key")), f"{part.choices}'s rows have no key {landing.tag.key!r} holding "
-                                                       "a word"))
+            out.append((key_path((*at, "tag", "key")), _no_row_key(part.choices, landing.tag.key, "a word")))
         if placeholders_of(landing.tag.says) != ["value"]:
-            out.append((key_path((*at, "tag", "says")), "the tag says the row's word once, `{value}`, and nothing else"))
+            out.append((key_path((*at, "tag", "says")), say("the tag says the row's word once, {value}, and nothing else",
+                                                            value="{value}")))
     held = records[0].model_fields.get(landing.actions) if records and landing.actions is not None else None
     if landing.actions is not None and (held is None or items_of(held.annotation) is not view.Action):
-        out.append((key_path((*at, "actions")), f"{part.choices}'s rows have no key {landing.actions!r} holding "
-                                                "their actions"))
+        out.append((key_path((*at, "actions")), _no_row_key(part.choices, landing.actions, "their actions")))
     if landing.starts is not None:
         field = ops[first].request.model_fields.get(landing.starts) if first in ops else None
         if field is None or field_extras(field).get("choices") is None:
-            out.append((key_path((*at, "starts")), f"{landing.starts!r} is no field of {first}'s request that names "
-                                                   "declared choices"))
+            out.append((key_path((*at, "starts")), say("{field} is no field of {operation}'s request that names declared "
+                                                       "choices", field=landing.starts, operation=first)))
     return out
 
 
@@ -1051,12 +1107,13 @@ def spoken() -> dict:
     (web.md § 8.1): the token's key in the address's fragment, the header it is sent in and its
     scheme, `Authorization: Bearer <token>` (`protocol`); the fields of an apply's body (`Applying`);
     a streamed answer's media type, and the key each of its lines is told apart by — a run started, a
-    refusal, a defect, each a field of its model; and what ends an address's form (projects.md § 5)."""
+    refusal, a defect, each a field of its model; what ends an address's form (projects.md § 5); and
+    the placeholder of a sentence's template, the renderer's own pattern (core.md §§ 2.1, 12)."""
     return {"token": protocol.TOKEN, "header": protocol.AUTHORIZATION, "scheme": protocol.SCHEME,
             "apply": {name: name for name in Applying.model_fields}, "stream": protocol.STREAM,
             "lines": {"started": _keyed(Started, "operation"), "refused": _keyed(view.RefusalAnswer, "refused"),
                       "defect": _keyed(view.DefectAnswer, "defect")},
-            "form": grammar.FORM_END}
+            "form": grammar.FORM_END, "placeholder": sentence.PLACEHOLDER}
 
 
 def bundle(p: Page, schemas: str) -> dict:

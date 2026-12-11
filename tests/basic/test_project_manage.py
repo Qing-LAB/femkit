@@ -325,6 +325,7 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     with kit.refused(Refused, "job-running", "first") as caught:
         kit.planned("project.rename", project="first", new="second")
     assert "job.cancel" not in {n.call.operation for n in caught.value.next if n.call}   # none here can stop it
+    assert kit.apart(caught.value.sentence, "jobs") == [there.id, there.host]          # each its own value
     assert addresses.moved(root / "first", root / "second") == [] and addresses.find(there.id).value == there
     assert addresses.moved(root / "first", None) == [] and addresses.find(there.id).value == there
 

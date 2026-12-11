@@ -11,7 +11,6 @@ from tests import kit
 from femkit.core.schema import described
 from femkit.models.study import Axis
 
-CONDITIONS = ('"potential"', '"insulating"', '"surface_charge"', '"normal_flux"', '"interface"')
 VALUES = "values = [0.1, 0.05, 0.025]\n"            # the Laplace study's one axis's values, then its unit
 #: The Laplace study's one axis's values and unit, after which an axis is added.
 AXIS = VALUES + f'# {described(Axis.model_fields["unit"])}\nunit = "m"\n'
@@ -36,11 +35,12 @@ def found(issues) -> list[tuple]:
     ("laplace_square", "physics/electrostatics.toml", 'formulation = "electrostatics"', 'formulation = "magnetics"',
      ("no-such-formulation", "physics:electrostatics:formulation", "formulation", None, ('"electrostatics"',))),
     ("laplace_square", "physics/electrostatics.toml", '2 = "per unit depth"', '2 = "flat"',
-     ("no-such-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"'))),
+     ("no-such-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"axisymmetric"', '"per unit depth"'))),
     ("laplace_square", "physics/electrostatics.toml", '2 = "per unit depth"', '4 = "per unit depth"',
      ("no-such-dimension", "physics:electrostatics:meaning.4", "meaning.4", None, ('"2"', '"3"'))),
-    ("laplace_square", "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "grounded"',
-     ("no-such-kind", "physics:electrostatics:conditions.sides.kind", "conditions.sides.kind", None, CONDITIONS)),
+    ("laplace_square", "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "interfac"',   # the nearest first
+     ("no-such-kind", "physics:electrostatics:conditions.sides.kind", "conditions.sides.kind", None,
+      ('"interface"', '"surface_charge"', '"potential"', '"insulating"', '"normal_flux"'))),
     ("laplace_square", "physics/electrostatics.toml", 'kind = "insulating"', 'kind = "insulating"\ncharge = "1 C"',
      ("unknown-parameter", "physics:electrostatics:conditions.sides.charge", "conditions.sides.charge", None, ())),
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', "",
@@ -160,7 +160,7 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(tmp_path,
     (STEP, STEP + 'takes_from = { a = "again.heat" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP,
      ("no-such-quantity", "study:potential_distribution:steps.potential.takes_from.a", "steps.potential.takes_from.a",
       None,
-      ('"again.potential"', '"again.electric_field"', '"again.displacement"', '"again.energy_density"'))),
+      ('"again.potential"', '"again.displacement"', '"again.electric_field"', '"again.energy_density"'))),
     (STEP, STEP + 'takes_from = { a = "again.potential" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP
      + 'takes_from = { b = "potential.potential" }\n',
      ("step-circle", "study:potential_distribution:steps.potential.takes_from", "steps.potential.takes_from", None, ())),
@@ -193,18 +193,20 @@ def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, ne
         check(tmp_path, "laplace_square", "studies/potential_distribution.toml", old, new))
 
 
-PROMISED = ('"domain"', '"left"', '"right"', '"sides"')   # the square's groups, as its contract promises them
 
 
 @pytest.mark.parametrize("old, new, finding", [
     ("[conditions.sides]", "[conditions.side]",
-     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side", PROMISED)),
+     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side",
+      ('"sides"', '"left"', '"right"', '"domain"'))),
     ("[conditions.sides]", "[conditions.top]",
-     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top", PROMISED)),
+     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top",
+      ('"left"', '"right"', '"domain"', '"sides"'))),
     ('kind = "insulating"\n',
      'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "middle"\n'
      'value = {value = 1, unit = "C/m^3"}\n',
-     ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle", PROMISED)),
+     ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle",
+      ('"sides"', '"left"', '"domain"', '"right"'))),
     ('2 = "per unit depth"', '3 = "full"',
      ("no-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"'))),
 ], ids=["a misspelled group", "a group not promised", "a source on a group not promised",

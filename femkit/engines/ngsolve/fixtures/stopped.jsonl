@@ -1,4 +1,4 @@
-{"engine": "ngsolve", "kind": "start", "schema": 1, "time": "2026-12-09T22:45:14+00:00"}
+{"engine": "ngsolve", "kind": "start", "schema": 2, "time": "2026-12-09T22:45:14+00:00"}
 {"kind": "step", "name": "mesh", "seconds": null, "time": "2026-12-09T22:45:14+00:00"}
 {"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "schema", "section": "case", "value": "1"}]}
 {"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "mesh", "section": "case", "value": "\"mesh.vol\""}]}

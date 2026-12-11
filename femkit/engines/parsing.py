@@ -11,7 +11,8 @@ needs of its environment imported inside it — and declares `FIXTURES`, what th
 every parser runs it on (`Fixture`).
 
 **Its command line**, in a stage's job, where it lies beside this module, `form.py`, the reporting
-module, the stage programs' `documents.py` and `values.py`, and ends
+module, the stage programs' `documents.py`, `values.py` and the message renderer, `sentence.py`, and
+ends
 `sys.exit(parsing.main(sys.modules[__name__], sys.argv[1:]))`:
 
     python parser.py status PARAMETERS LOG MESSAGES STATUS CHECKED OUTPUTS [OUTPUT ...]
@@ -42,11 +43,13 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 if __package__:                              # femkit's own process: the modules as femkit holds them
+    from femkit.core.sentence import Sentence, say
     from femkit.engines import reporting
     from femkit.engines.stages import documents
 else:                                        # in a stage's job, the modules beside it
     import documents
     import reporting
+    from sentence import Sentence, say
 
 #: The role under which a read is handed the solve's outputs and the engine's mesh report
 #: (stages.toml, the read kind's inputs); the run-status record among those outputs by the role its
@@ -140,24 +143,26 @@ class Fixture:
     expects: dict[str, Any]
 
 
-def record(outcome: str, exit: int | None, reason: str | None = None, steps=(), iterations=(), converged=None,
+def record(outcome: str, exit: int | None, reason: Sentence | None = None, steps=(), iterations=(), converged=None,
            used=None, norm=None) -> dict:
-    """A run-status record, the one shape every parser's status returns, checked."""
-    return documents.make("status", outcome=outcome, exit=exit, reason=reason, steps=list(steps),
+    """A run-status record, the one shape every parser's status returns, checked: its reason a
+    sentence's data, which femkit reads back whole (core.md § 12)."""
+    return documents.make("status", outcome=outcome, exit=exit, reason=reason.data() if reason is not None else None,
+                          steps=list(steps),
                           iterations=list(iterations), converged=dict(converged or {}), used=dict(used or {}),
                           norm=dict(norm or {}))
 
 
 def _status(parser, argv: list[str]) -> int:
     if len(argv) < 6:
-        return documents.stop("usage: python parser.py status PARAMETERS LOG MESSAGES STATUS CHECKED OUTPUTS "
-                              "[OUTPUT ...]", 2)
+        return documents.stop(say("usage: {usage}", usage="python parser.py status PARAMETERS LOG MESSAGES STATUS "
+                                                         "CHECKED OUTPUTS [OUTPUT ...]"), 2)
     parameters_file, log_file, messages_file, status_file, checked, outputs, *files = argv
     try:
         rows = documents.read(parameters_file, "parameters")["rows"]
         messages = reporting.records(messages_file)
     except (documents.Malformed, ValueError) as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(documents.said(exc), 2)
     try:
         with open(log_file, encoding="utf-8", errors="replace") as f:
             log = f.read()
@@ -166,17 +171,19 @@ def _status(parser, argv: list[str]) -> int:
     exit = documents.command_status() if os.environ.get(documents.COMMAND_STATUS) else None   # none: run by hand
     found = parser.status(Run(log=log, exit=exit, messages=messages))
     missing = [f for f in files if not os.path.exists(f)] if found["outcome"] != FAILED else []
-    if missing:
-        found = dict(found, outcome=FAILED, reason=f"it wrote no {', '.join(missing)}")
+    unwritten = say("it wrote no {files}", files=missing) if missing else None
+    if unwritten is not None:
+        found = dict(found, outcome=FAILED, reason=unwritten.data())
     documents.write(status_file, "status", found)
     print("the parameters, each with its default, what the case asked and what the engine used:")
     for row in rows:
         value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
         print(f"  {asked(row)}, used {value}")
-    print(f"outcome: {found['outcome']}" + (f" ({found['reason']})" if found["reason"] else ""))
-    reason = (found["reason"] or "it failed") if found["outcome"] == FAILED else None
-    warnings = [{"code": NOT_CONVERGED, "message": "the solver did not converge: "
-                 + ", ".join(s for s, c in found["converged"].items() if c is False)}] \
+    said = Sentence.of(found["reason"]) if found["reason"] else None      # the record's reason, back whole
+    print(f"outcome: {found['outcome']}" + (f" ({said})" if said else ""))
+    reason = (said or say("it failed")) if found["outcome"] == FAILED else None
+    warnings = [(NOT_CONVERGED, say("the solver did not converge: {solvers}",
+                                    solvers=[s for s, c in found["converged"].items() if c is False]))] \
         if found["outcome"] == NOT_CONVERGED else []
     documents.judged(checked, outputs, reason, [*files, status_file] if reason is None else [], warnings)
     return 0
@@ -184,13 +191,14 @@ def _status(parser, argv: list[str]) -> int:
 
 def _read(parser, argv: list[str]) -> int:
     if len(argv) < 3:
-        return documents.stop("usage: python parser.py read READ NODES RETURNED ROLE=PATH ...", 2)
+        return documents.stop(say("usage: {usage}", usage="python parser.py read READ NODES RETURNED ROLE=PATH ..."),
+                              2)
     read_file, nodes, returned, *words = argv
     try:
         doc = documents.read(read_file, "read")
         given = documents.pairs(words)
     except (documents.Malformed, ValueError) as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(documents.said(exc), 2)
     import pathlib
 
     if __package__:
@@ -206,11 +214,11 @@ def _read(parser, argv: list[str]) -> int:
         dataset = parser.read(Source(files=files, status=status, groups=groups, read=doc))
         wrong = values.formed(dataset, doc["form"])
         if wrong:
-            refused.append({"what": "the standard form", "why": wrong})
+            refused.append({"what": "the standard form", "why": wrong.data()})
         else:
             values.write_dataset(nodes, dataset, doc["attributes"])
     except Exception as exc:                  # the parser's own failure, said with where it came from
-        refused.append({"what": "the read", "why": "".join(traceback.format_exception_only(exc)).strip()})
+        refused.append({"what": "the read", "why": documents.ended(exc).data()})
         traceback.print_exc()
     documents.write(returned, "returned", documents.make("returned", refused=refused))
     return 0
@@ -223,5 +231,5 @@ COMMANDS: dict[str, Callable] = {"status": _status, "read": _read}
 def main(parser, argv: list[str]) -> int:
     """A parser run as a program in a stage's job: the function its first word names."""
     if not argv or argv[0] not in COMMANDS:
-        return documents.stop(f"usage: python parser.py {{{'|'.join(COMMANDS)}}} …", 2)
+        return documents.stop(say("usage: {usage}", usage=f"python parser.py {{{'|'.join(COMMANDS)}}} …"), 2)
     return COMMANDS[argv[0]](parser, argv[1:])

@@ -2,10 +2,13 @@
 // happened; the stack is drawn once, by the shell. How many notices stay at once is the
 // declaration's (`notices`); how long a notice stays, the theme's.
 
+import type { Sentence as Said } from "../generated/schemas";
 import { store } from "./store";
 import { measure } from "./tokens";
 
-export interface Note { id: number; tone: "ok" | "bad"; text: string; title?: string }
+/** A notice: its tone, what it says — a text of femkit's own, or the server's sentences, each drawn from
+ *  its data — and what it is about. */
+export interface Note { id: number; tone: "ok" | "bad"; text: (string | Said)[]; title?: string }
 
 let kept = 1;
 const notes = store<Note[]>([]);
@@ -16,9 +19,10 @@ export function keep(count: number): void {
   kept = count;
 }
 
-/** Say ``text`` — what it is about, under its ``title`` — in the stack, in the tone of how it went. */
-export function notify(tone: Note["tone"], text: string, title?: string): void {
-  const note = { id: next++, tone, text, title };
+/** Say ``text`` — a text, a sentence of the server's, or several, what it is about under its ``title`` — in
+ *  the stack, in the tone of how it went. */
+export function notify(tone: Note["tone"], text: string | Said | (string | Said)[], title?: string): void {
+  const note = { id: next++, tone, text: Array.isArray(text) ? text : [text], title };
   notes.set([...notes.get(), note].slice(-kept));
   if (tone !== "bad") setTimeout(() => dismiss(note.id), measure("motion-linger"));
 }

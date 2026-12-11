@@ -15,6 +15,7 @@ from typing import Any, Literal, Mapping
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, as_quantity, refuse
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import UnitError
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")   # a property's plain name with underscores; a symbol is never a name
@@ -40,28 +41,29 @@ class Property(Model):
     @model_validator(mode="after")
     def _unit(self, info: ValidationInfo) -> "Property":
         units = (info.context or {}).get("units")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if units is not None:
             try:
                 units.unit(self.unit)
             except UnitError as exc:
-                problems.append((("unit",), str(exc)))
-        problems += [(("depends_on", i), f"{v!r} is no variable's name")
+                problems.append((("unit",), exc.sentence))
+        problems += [(("depends_on", i), say("{name} is no variable's name", name=v))
                      for i, v in enumerate(self.depends_on) if not NAME.fullmatch(v)]
-        problems += [(("names", k), f"{k!r} is no source's ID") for k in self.names if not NAME.fullmatch(k)]
+        problems += [(("names", k), say("{name} is no source's ID", name=k)) for k in self.names if not NAME.fullmatch(k)]
         refuse("Property", problems + self.references(info.context or {}))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, where ``context`` gives them — a check between files
         (definitions.md § 2.2): each variable it depends on one of the dispersion file's `variables`
         (materials.md § 2), each source it names a name in a declared importer's, `sources`
         (materials.md § 7)."""
         variables, sources = context.get("variables"), context.get("sources")
-        problems = [(("depends_on", i), f"{v!r} is none of the variables: {', '.join(sorted(variables))}")
+        problems = [(("depends_on", i), say("{name} is none of the variables: {variables}", name=v,
+                                            variables=sorted(variables)))
                     for i, v in enumerate(self.depends_on)
                     if variables is not None and NAME.fullmatch(v) and v not in variables]
-        problems += [(("names", k), f"{k!r} is none of the sources: {', '.join(sorted(sources)) or 'none'}")
+        problems += [(("names", k), say("{name} is none of the sources: {sources}", name=k, sources=sorted(sources)))
                      for k in self.names if sources is not None and NAME.fullmatch(k) and k not in sources]
         return problems
 
@@ -73,11 +75,13 @@ class PropertyList(RootModel[dict[str, Property]]):
 
     @model_validator(mode="after")
     def _names(self) -> "PropertyList":
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for name, p in self.root.items():
             if not NAME.fullmatch(name):
-                problems.append(((name,), f"{name!r} is no property's name: its plain name, lowercase, with `_`"))
-            problems += [((name, "equivalents", i), f"{e!r} is {'itself' if e == name else 'no property of this list'}")
+                problems.append(((name,), say("{name} is no property's name: its plain name, lowercase, with {mark}",
+                                              name=name, mark="_")))
+            problems += [((name, "equivalents", i), say("{name} is itself", name=e) if e == name else
+                          say("{name} is no property of this list", name=e))
                          for i, e in enumerate(p.equivalents) if e == name or e not in self.root]
         refuse("PropertyList", problems)
         return self

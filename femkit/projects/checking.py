@@ -31,13 +31,12 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
-from femkit.core import persist
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import DeclaredKey, names_in
+from femkit.core.schema import DeclaredKey, closest, names_in
 from femkit.core.units import Dimension, Quantity, UnitError, Units
+from femkit.core.sentence import Sentence, in_file, say, toml_line
 from femkit.core.view import Action, Field
-from femkit.core.words import quoted, written
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
@@ -211,44 +210,48 @@ class Checking:
         complex_ = next((n for n in names if n in self.complex), None)
         if complex_ is not None:
             return None, [self.issue(part, *keys, code="bad-quantity",
-                                     message=f"{quoted(complex_)} is a complex definition, where a real number is needed")]
+                                     sentence=say("{name} is a complex definition, where a real number is needed",
+                                                  name=complex_))]
         if any(n in self.unresolved for n in names) or names and not self.known:
             other = next((n for n in names if dimension is not None
                           and self.dimensions.get(n) not in (None, dimension)), None)
             if other is not None:
                 return None, [self.issue(part, *keys, code="wrong-dimension",
-                                         message=f"the definition {quoted(other)} is not {what}")]
+                                         sentence=say("the definition {name} is not {what}", name=other,
+                                                      what=Sentence.plain(what)))]
             return None, []
         try:
             found = self.units.measure(value, self.definitions if definitions else None)
         except UnitError as exc:
             named = definitions and isinstance(value, str) and value.isidentifier() and exc.right is None
+            held = sorted(n for n, d in self.dimensions.items() if n not in self.complex
+                          and (dimension is None or d == dimension))
             return None, [self.issue(part, *keys, code="bad-quantity", right=exc.right,
-                                     choices=sorted(n for n, d in self.dimensions.items() if n not in self.complex
-                                                    and (dimension is None or d == dimension)) if named else (),
-                                     message=str(exc) if isinstance(value, str) else
-                                     f"{written(value)} does not read: {exc}")]
+                                     choices=closest(value, held) if named else (),
+                                     sentence=exc.sentence if isinstance(value, str) else
+                                     say("{value} does not read: {why}", value=in_file(value), why=exc.sentence))]
         if dimension is not None and any(q.dimension != dimension for q in _leaves(found)):
             plain = isinstance(value, (int, Decimal)) and not isinstance(value, bool)
             stated = unit or self.units.si(dimension)
             other = next((n for n in names if self.definitions[n].dimension != dimension), None)
-            said = f"the definition {quoted(other)}" if other is not None else written(value)
-            return None, [self.issue(part, *keys, code="wrong-dimension",
-                                     right={"value": value, "unit": stated} if plain else None,
-                                     message=f"{said} is not {what}"
-                                             + (f": a number with no unit; it is {{value = {written(value)}, "
-                                                f'unit = "{stated}"}}' if plain else ""))]
+            said = say("the definition {name}", name=other) if other is not None else in_file(value)
+            right = {"value": value, "unit": stated}
+            return None, [self.issue(part, *keys, code="wrong-dimension", right=right if plain else None,
+                                     sentence=say("{said} is not {what}: a number with no unit; it is {right}",
+                                                  said=said, what=Sentence.plain(what), right=in_file(right)) if plain
+                                     else say("{said} is not {what}", said=said, what=Sentence.plain(what)))]
         return found, []
 
-    def issue(self, part: ProjectPart, *keys: str, code: str, message: str, severity: str = "error", right: Any = None,
-              choices: Iterable[Any] = (), label: str | None = None, next: Iterable[Action] = ()) -> Issue:
+    def issue(self, part: ProjectPart, *keys: str, code: str, sentence: Sentence, severity: str = "error",
+              right: Any = None, choices: Iterable[Any] = (), label: str | None = None,
+              next: Iterable[Action] = ()) -> Issue:
         """A finding at ``part``'s file and the key ``keys`` name (core.md § 10): ``right``, the one
         value that would be right, or ``choices``, the values that would — each a plain value,
-        written as the file would write it."""
+        written as the file would write it (`sentence.toml_line`), never cut (core.md § 12)."""
         return door.finding(self.opened, Address(part.address.kind, part.address.name, keys), code=code,
-                            message=message, severity=severity, label=label, next=next,
-                            right=None if right is None else persist.inline_text(right),
-                            choices=[persist.inline_text(c) for c in choices])
+                            sentence=sentence, severity=severity, label=label, next=next,
+                            right=None if right is None else toml_line(right),
+                            choices=[toml_line(c) for c in choices])
 
 
 def _plans(ctx: Context) -> dict[str, EngineRoute]:
@@ -281,7 +284,7 @@ def at_line(opened: Opened, held: Held, fault: Fault) -> Issue:
     `definitions.py`, a part's `observe.py` — so the part holding it counts it (`Opened.owner`). The
     one maker of a finding at a line of the person's Python (models.md §§ 3, 5.2)."""
     return Issue(severity="error", code=fault.code, subject=str(Address(held.part.kind, held.part.name, file=held.name)),
-                 message=fault.message, file=held.file, line=fault.line, right=fault.right)
+                 sentence=fault.sentence, file=held.file, line=fault.line, right=fault.right)
 
 
 #: The order findings come in, by severity: the first finding is the next step (models.md § 11.2).

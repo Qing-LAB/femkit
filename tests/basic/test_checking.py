@@ -10,6 +10,7 @@ import pytest
 from tests import kit
 from tests.kit import slab  # noqa: F401 -- a fixture
 from femkit import registry
+from femkit.core.sentence import Piece, say
 from femkit.models import definitions
 from femkit.projects import checking, door, schemas
 from femkit.projects import state as part_state
@@ -30,20 +31,20 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
 
     def study(c: checking.Checking, part: door.ProjectPart):
         seen.append(str(part.address))
-        yield c.issue(part, "steps", "potential", "kind", code="no-such-kind", message="m", choices=["stationary"])
+        yield c.issue(part, "steps", "potential", "kind", code="no-such-kind", sentence=say("m"), choices=["stationary"])
 
     def physics(c: checking.Checking, part: door.ProjectPart):
         seen.append(str(part.address))
         assert c.opened.part(part.address) is part and c.properties and c.formulations
-        return [c.issue(part, "conditions", "left", "kind", code="wrong-kind", message="m", right="potential")]
+        return [c.issue(part, "conditions", "left", "kind", code="wrong-kind", sentence=say("m"), right="potential")]
 
     def mesh(c, part):
         raise AssertionError("a part that does not load is never checked")
 
     def material(c: checking.Checking, part: door.ProjectPart):
         seen.append(str(part.address))
-        return [c.issue(part, "properties", code="a-note", message="m", severity="info"),
-                *([c.issue(part, "display", code="a-warning", message="m", severity="warning")]
+        return [c.issue(part, "properties", code="a-note", sentence=say("m"), severity="info"),
+                *([c.issue(part, "display", code="a-warning", sentence=say("m"), severity="warning")]
                   if part.address.name == "dielectric_1" else [])]
 
     with kit.own_parts(checks={"models.study": study, "models.physics": physics, "geometry.recipe": mesh,
@@ -86,7 +87,7 @@ def test_every_finding_at_a_key_of_a_toml_part_names_the_line_its_key_stands_at(
     (slab / "notes.txt").write_text("")                                          # a stray: at no key
 
     def check(c: checking.Checking, part: door.ProjectPart):
-        return [c.issue(part, "conditions", "left", "kind", code="wrong-kind", message="m")]
+        return [c.issue(part, "conditions", "left", "kind", code="wrong-kind", sentence=say("m"))]
 
     with kit.own_parts(checks={"models.physics": check}):
         opened = kit.opened(slab)
@@ -106,32 +107,37 @@ def test_every_finding_at_a_key_of_a_toml_part_names_the_line_its_key_stands_at(
 
 
 def test_a_refusal_becomes_a_finding_one_way_placed_where_the_person_opens_its_part(slab):
-    """Fails if a refusal made a finding in a project loses its code, its subject or its next
-    steps, or — about a part or a value in it — is not placed where the person opens it: the part's
+    """Fails if a refusal made a finding in a project loses its code, its subject, its next steps
+    or its sentence — its values among it — where no other sentence is given, or keeps its own where
+    one is; or — about a part or a value in it — is not placed where the person opens it: the part's
     file, the key and the line it stands at, read by the door; or one about no part is given a
-    file; or one naming no subject becomes a finding at all (core.md § 10: `Issue.of`, "the one way,
-    never by hand"; § 9: every refusal names its subject; projects.md § 6)."""
+    file; or one naming no subject becomes a finding at all (core.md § 10: `Issue.of`, "its code,
+    subject, next and sentence kept, unless another sentence is given: the one way, never by hand";
+    § 9: every refusal names its subject; projects.md § 6)."""
     from femkit.core import view
     from femkit.core.errors import Refused, Unstated
     from femkit.projects.requests import PROJECT_CHECK
     opened = kit.opened(slab)
-    about = Unstated("no engine takes the mesh", (view.command(PROJECT_CHECK, project="slab"),),
+    about = Unstated(say("no engine takes the mesh {mesh}", mesh="uniform"), (view.command(PROJECT_CHECK, project="slab"),),
                      code="no-input", subject="study:potential_distribution:mesh")
-    found = door.finding_of(opened, about, "warning", "its stages wait")
+    given = say("its stages wait")
+    found = door.finding_of(opened, about, "warning", given)
     lines = (slab / "studies/potential_distribution.toml").read_text().splitlines()
-    assert (found.severity, found.code, found.subject, found.message, found.next) == (
-        "warning", "no-input", "study:potential_distribution:mesh", "its stages wait", about.next)
+    assert (found.severity, found.code, found.subject, found.sentence, found.next) == (
+        "warning", "no-input", "study:potential_distribution:mesh", given, about.next)
     assert (found.file, found.key, found.line) == (
         "studies/potential_distribution.toml", "mesh", lines.index('mesh = "uniform"') + 1)
-    elsewhere = door.finding_of(opened, Refused("the record is stale", code="stale", subject="local"), "warning")
+    kept = door.finding_of(opened, about, "warning")
+    assert kept.sentence == about.sentence and kept.sentence.values == {"mesh": (Piece("uniform", True),)}
+    elsewhere = door.finding_of(opened, Refused(say("the record is stale"), code="stale", subject="local"), "warning")
     assert (elsewhere.subject, elsewhere.file, elsewhere.key, elsewhere.line) == ("local", None, None, None)
     with pytest.raises(TypeError):
-        door.finding_of(opened, Refused("about nothing", code="stale"), "warning")
+        door.finding_of(opened, Refused(say("about nothing"), code="stale"), "warning")
 
 
 def a_note(c: checking.Checking, part: door.ProjectPart):
     """A check of the test's own: one note on each study."""
-    yield c.issue(part, "component", code="a-note", message="m", severity="info")
+    yield c.issue(part, "component", code="a-note", sentence=say("m"), severity="info")
 
 
 @pytest.mark.parametrize("changes, head", [

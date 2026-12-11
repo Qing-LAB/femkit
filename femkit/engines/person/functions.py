@@ -16,8 +16,9 @@ function must have is the caller's to hold it to, by `arguments`, and what it re
 of what it is handed to what it declares it takes, by `handed` — through each function of the file it
 calls, handed the same object first.
 
-Standard library only: it runs in the control process, and beside femkit's programs inside an
-environment (framework.md § 1).
+Standard library only, and the message renderer, by which each fault says its sentence (core.md
+§ 12): it runs in the control process, and beside femkit's programs inside an environment
+(framework.md § 1).
 """
 
 from __future__ import annotations
@@ -26,6 +27,11 @@ import ast
 import sys
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
+
+try:                                     # femkit's own process
+    from femkit.core.sentence import Sentence, say
+except ImportError:                      # in a run: beside it
+    from sentence import Sentence, say
 
 
 @dataclass(frozen=True)
@@ -47,11 +53,12 @@ class Function:
 
 @dataclass(frozen=True)
 class Fault:
-    """What is wrong in a file of the person's functions, at its line."""
+    """What is wrong in a file of the person's functions, at its line: its sentence, its values kept
+    apart (core.md § 12)."""
 
     line: int | None
     code: str
-    message: str
+    sentence: Sentence
     right: str | None = None    # the one value that would be right, as the file would write it
 
 
@@ -91,7 +98,7 @@ class Written:
 
 def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str] | None = None,
          always: Iterable[str] = (), handed: Iterable[str] = (),
-         beyond: Callable[[str], str] | None = None) -> Written:
+         beyond: Callable[[str], Sentence] | None = None) -> Written:
     """``text``, the file ``name`` of the person's functions, read without running it: each function
     at its top level, with what it reads of each table ``handed`` names of the object it is handed
     first; and each fault — a text Python does not read, a statement at its top level that is neither
@@ -105,7 +112,8 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str]
     try:
         tree = ast.parse(text)
     except SyntaxError as exc:
-        return Written({}, (Fault(exc.lineno, "not-python", f"{name} does not read as Python: {exc.msg}"),))
+        return Written({}, (Fault(exc.lineno, "not-python", say("{file} does not read as Python: {why}", file=name,
+                                                                 why=Sentence.plain(exc.msg or ""))),))
     functions: dict[str, Function] = {}
     faults: list[Fault] = []
     for node in tree.body:
@@ -113,45 +121,49 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str]
             functions[node.name] = _function(node, alias, frozenset(handed))
         elif not isinstance(node, (ast.Import, ast.ImportFrom)):
             line = node.decorator_list[0].lineno if getattr(node, "decorator_list", None) else node.lineno
-            faults.append(Fault(line, "top-level", f"{name} may hold only imports and functions, and this runs "
-                                                   "something when the file is read"))
+            faults.append(Fault(line, "top-level", say("{file} may hold only imports and functions, and this runs "
+                                                       "something when the file is read", file=name)))
     said = _said(module, alias, modules, always)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
                 if module is not None and a.name == module and a.asname != alias:
-                    faults.append(Fault(node.lineno, "bad-import", f"{name} imports {module} as "
-                                                                   f"`import {module} as {alias}`, and reads each "
-                                                                   f"of its values as `{alias}.<name>`",
+                    faults.append(Fault(node.lineno, "bad-import", say("{file} imports {module} as {line}, and reads "
+                                                                       "each of its values as {read}", file=name,
+                                                                       module=module, line=f"import {module} as {alias}",
+                                                                       read=f"{alias}.<name>"),
                                         right=f"import {module} as {alias}"))
                 elif a.name != module and a.name.split(".")[0] not in allowed:
-                    faults.append(Fault(node.lineno, "bad-import", f"{name} imports `{a.name}`, and may import "
-                                                                   f"only {said}" + _right(a.name, beyond)))
+                    faults.append(Fault(node.lineno, "bad-import", say("{file} imports {imported}, and may import only "
+                                                                       "{allowed}{right}", file=name, imported=a.name,
+                                                                       allowed=said, right=_right(a.name, beyond))))
         elif isinstance(node, ast.ImportFrom):
             source = node.module or ""
             if node.level or source.split(".")[0] not in allowed:
-                right = _right(source, beyond) if not node.level else ""
-                faults.append(Fault(node.lineno, "bad-import", f"{name} imports from `{'.' * node.level}{source}`, "
-                                                               f"and may import only {said}" + right))
+                right = _right(source, beyond) if not node.level else say("")
+                faults.append(Fault(node.lineno, "bad-import", say("{file} imports from {imported}, and may import "
+                                                                   "only {allowed}{right}", file=name,
+                                                                   imported=f"{'.' * node.level}{source}", allowed=said,
+                                                                   right=right)))
     return Written(functions, tuple(faults))
 
 
-def _right(imported: str, beyond: Callable[[str], str] | None) -> str:
-    """What would let a file import ``imported``, as the end of its fault's sentence: ``beyond`` of
-    its top-level module; nothing where its caller says nothing, or for a module of Python's own
-    standard library, which no package brings."""
+def _right(imported: str, beyond: Callable[[str], Sentence] | None) -> Sentence:
+    """What would let a file import ``imported``, as the end of its fault's sentence, a sentence's part:
+    ``beyond`` of its top-level module; nothing where its caller says nothing, or for a module of
+    Python's own standard library, which no package brings."""
     top = imported.split(".")[0]
-    return f"; {beyond(top)}" if beyond is not None and top not in sys.stdlib_module_names else ""
+    return say("; {beyond}", beyond=beyond(top)) if beyond is not None and top not in sys.stdlib_module_names \
+        else say("")
 
 
-def _said(module: str | None, alias: str | None, modules: list[str], always: list[str]) -> str:
-    """What a file may import, as a sentence names it."""
-    parts = [f"`import {module} as {alias}`"] if module is not None else []
-    if modules:
-        parts.append(f"the modules {', '.join(modules)}")
-    if always:
-        parts.append(" and ".join(f"`{m}`" for m in always))
-    return ", ".join(parts[:-1]) + (" — and " if len(parts) > 1 else "") + parts[-1] if parts else "nothing"
+def _said(module: str | None, alias: str | None, modules: list[str], always: list[str]) -> Sentence:
+    """What a file may import, a sentence's part: the line that imports the module femkit gives it,
+    the modules its environment provides, and those always allowed."""
+    parts = [say("{line}", line=f"import {module} as {alias}")] if module is not None else []
+    if modules or always:                    # one list, the renderer's one join (core.md § 12)
+        parts.append(say("the modules {modules}", modules=[*modules, *always]))
+    return say("{parts}", parts=parts) if parts else say("nothing")
 
 
 def _function(node: ast.FunctionDef, alias: str | None, tables: frozenset[str]) -> Function:

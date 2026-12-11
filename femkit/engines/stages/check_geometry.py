@@ -3,8 +3,9 @@
 
     python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
 
-A program run in the stage's job with `documents.py` and `report.py` beside it (framework.md § 1):
-it imports the standard library, Gmsh's Python module and those alone.
+A program run in the stage's job with `documents.py`, `report.py` and the message renderer,
+`sentence.py`, beside it (framework.md § 1): it imports the standard library, Gmsh's Python module
+and those alone.
 
 CONTRACT is a `contract` document — the frame's dimension, the groups the component's contract
 promises and the order of the mesh it declares the script writes too; MESH, given exactly when the
@@ -34,25 +35,27 @@ import gmsh
 
 import documents
 import report as reports
+from sentence import Sentence, say
 
-USAGE = "usage: python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
+USAGE = "python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
 
 
 def main(argv: list[str]) -> int:
     if len(argv) < 6:
-        return documents.stop(USAGE, 2)
+        return documents.stop(say("usage: {usage}", usage=USAGE), 2)
     contract_file, geometry, groups_file, brep, checked, outputs, *rest = argv
     try:
         contract = documents.read(contract_file, "contract")
         if len(rest) != (contract["mesh"] is not None):
-            raise documents.Malformed(f"{USAGE}: MESH given exactly when the contract declares a mesh")
+            raise documents.Malformed(say("usage: {usage}: {mesh} given exactly when the contract declares a mesh",
+                                          usage=USAGE, mesh="MESH"))
     except documents.Malformed as exc:
-        return verdict(checked, outputs, str(exc), [], 2)
+        return verdict(checked, outputs, exc.sentence, [], 2)
     if documents.command_status():
-        return verdict(checked, outputs, f"the script exited {documents.command_status()}", [])
+        return verdict(checked, outputs, say("the script exited {status}", status=documents.command_status()), [])
     mesh = rest[0] if contract["mesh"] is not None else None
     if not os.path.isfile(geometry):
-        return verdict(checked, outputs, f"the script wrote no {os.path.basename(geometry)}", [])
+        return verdict(checked, outputs, say("the script wrote no {file}", file=os.path.basename(geometry)), [])
 
     # No option file of the person's is read, so the check sees what any run sees; Gmsh's own
     # messages stay out of the log, whose last line is the reason.
@@ -62,7 +65,8 @@ def main(argv: list[str]) -> int:
         try:
             gmsh.open(geometry)
         except Exception as exc:
-            return verdict(checked, outputs, f"{os.path.basename(geometry)} does not open in Gmsh: {exc}", [])
+            return verdict(checked, outputs, say("{file} does not open in Gmsh: {why}", file=os.path.basename(geometry),
+                                                 why=Sentence.plain(str(exc))), [])
         made, above = observe(contract["dimension"])
         write_brep(brep)
         meshed = in_mesh(mesh, contract["groups"]) if mesh is not None else []
@@ -70,7 +74,8 @@ def main(argv: list[str]) -> int:
         gmsh.finalize()
 
     promised = contract["groups"]
-    problems = [f"the geometry holds {d}-D pieces; its frame is {contract['dimension']}-D" for d in above]
+    problems = [say("the geometry holds {dimension}-D pieces; its frame is {frame}-D", dimension=say(str(d)),
+                    frame=say(str(contract["dimension"]))) for d in above]
     groups, unpromised = {}, []
     for (name, dimension), pieces in sorted(made.items()):
         if promised.get(name) == dimension:
@@ -80,18 +85,20 @@ def main(argv: list[str]) -> int:
     for name, dimension in promised.items():
         if name in groups:
             if not groups[name]["pieces"]:
-                problems.append(f"`{name}` is in the geometry and holds nothing")
+                problems.append(say("{group} is in the geometry and holds nothing", group=name))
             continue
         other = sorted(d for n, d in made if n == name)
-        problems.append(f"`{name}` is a group of dimension {' and '.join(map(str, other))} in the geometry; its "
-                        f"contract promises {dimension}" if other else f"`{name}` is promised and not in the geometry")
+        problems.append(say("{group} is a group of dimension {dimensions} in the geometry; its contract promises "
+                            "{promised}", group=name, dimensions=other, promised=dimension) if other else
+                        say("{group} is promised and not in the geometry", group=name))
 
     documents.write(groups_file, "groups", documents.make("groups", dimension=contract["dimension"], groups=groups,
                                                           unpromised=unpromised))
     if unpromised:
-        print("made by the script and not promised, so never used downstream: "
-              + ", ".join(f"`{g['name']}` ({g['dimension']}-D)" for g in unpromised), flush=True)
-    return verdict(checked, outputs, "; ".join(problems + meshed) or None,
+        print(say("made by the script and not promised, so never used downstream: {groups}",
+                  groups=[say("{group} ({dimension}-D)", group=g["name"], dimension=say(str(g["dimension"])))
+                          for g in unpromised]), flush=True)
+    return verdict(checked, outputs, documents.reason_of(problems + meshed),
                    [f for f in (geometry, groups_file, mesh, brep) if f is not None])
 
 
@@ -103,18 +110,18 @@ def write_brep(brep: str) -> None:
     os.replace(part, brep)
 
 
-def in_mesh(mesh: str, promised: dict) -> list[str]:
+def in_mesh(mesh: str, promised: dict) -> list[Sentence]:
     """What does not hold of the mesh the script wrote (geometry.md § 3): every promised group a
     named group of it at its promised dimension, holding elements — each that does not, named, by
     the one rule of a mesh's groups (`report.held`) over the mesh's region map, each name's group at
     its promised dimension where it has one."""
     if not os.path.isfile(mesh):
-        return [f"the script wrote no {os.path.basename(mesh)}, which its contract declares"]
+        return [say("the script wrote no {file}, which its contract declares", file=os.path.basename(mesh))]
     gmsh.clear()   # the geometry, observed, leaves; the mesh is read alone
     try:
         gmsh.open(mesh)
     except Exception as exc:
-        return [f"{os.path.basename(mesh)} does not open in Gmsh: {exc}"]
+        return [say("{file} does not open in Gmsh: {why}", file=os.path.basename(mesh), why=Sentence.plain(str(exc)))]
     elements: dict[tuple[str, int], int] = {}
     for d, tag in gmsh.model.getPhysicalGroups():
         key = (gmsh.model.getPhysicalName(d, tag), d)
@@ -127,7 +134,7 @@ def in_mesh(mesh: str, promised: dict) -> list[str]:
     return list(reports.held({"groups": rows}, promised, "the script's mesh").values())
 
 
-def verdict(checked: str, outputs: str, reason: str | None, files: list[str], status: int = 1) -> int:
+def verdict(checked: str, outputs: str, reason: Sentence | None, files: list[str], status: int = 1) -> int:
     """The check's two records written — its verdict and, when it passed, each output's SHA-256
     (`documents.judged`) — and its exit status: 0 when it passed, else ``status``, the reason its
     last line."""

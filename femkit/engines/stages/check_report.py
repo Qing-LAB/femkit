@@ -12,8 +12,8 @@ MESH or REPORT not there, or a command that did not exit 0 (`FEMKIT_COMMAND_STAT
 block 13). It exits 0 when it passed, otherwise 1, its last line the reason; a document not of its
 shape fails it, exit 2.
 
-A program run in the stage's job with `documents.py` and `report.py` beside it (framework.md § 1):
-the standard library and those alone.
+A program run in the stage's job with `documents.py`, `report.py` and the message renderer,
+`sentence.py`, beside it (framework.md § 1): the standard library and those alone.
 """
 
 import os
@@ -21,8 +21,9 @@ import sys
 
 import documents
 import report as reports
+from sentence import say
 
-USAGE = "usage: python check_report.py HANDED REPORT CHECKED OUTPUTS MESH"
+USAGE = say("usage: {usage}", usage="python check_report.py HANDED REPORT CHECKED OUTPUTS MESH")
 
 
 def main(argv: list[str]) -> int:
@@ -31,20 +32,20 @@ def main(argv: list[str]) -> int:
     handed_file, report_file, checked, outputs, mesh = argv
     status = documents.command_status()
     if status:
-        reason = f"the conversion exited {status}"
+        reason = say("the conversion exited {status}", status=status)
         documents.judged(checked, outputs, reason, [])
         return documents.stop(reason)
     try:
         handed = documents.read(handed_file, "handed")
         report = documents.read(report_file, "report")
     except documents.Malformed as exc:
-        documents.judged(checked, outputs, str(exc), [])
-        return documents.stop(str(exc), 2)
+        documents.judged(checked, outputs, exc.sentence, [])
+        return documents.stop(exc.sentence, 2)
     problems = list(reports.held(report, handed["groups"], "the engine's mesh").values())
     files = documents.files_of(mesh)
     if not files:
-        problems.append(f"the conversion wrote no {os.path.basename(mesh)}")
-    reason = "; ".join(problems) or None
+        problems.append(say("the conversion wrote no {file}", file=os.path.basename(mesh)))
+    reason = documents.reason_of(problems)
     documents.judged(checked, outputs, reason, [*files, report_file])
     return 0 if reason is None else documents.stop(reason)
 

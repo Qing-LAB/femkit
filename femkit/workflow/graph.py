@@ -69,6 +69,7 @@ from femkit.core.errors import Refusal, Unstated
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import field_extras, render, render_arguments
+from femkit.core.sentence import Sentence, say
 from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import EngineRoute, blocks, route
@@ -82,7 +83,6 @@ from femkit.projects import door, state as part_state
 from femkit.projects.addresses import Stage as StageAddress
 from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
-from femkit.projects.requests import PROJECT_CHECK
 from femkit.workflow import identity, state
 
 NO_INPUT = "no-input"   # the study's mesh no block of the engine's plan makes (workflow.md § 2.2)
@@ -93,20 +93,20 @@ NOT_MATCHED = "not matched"
 
 # ------------------------------------------------------------------ the engine's plan for the mesh
 
-def taking(c: Checking, study: ProjectPart, engine: str) -> str:
+def taking(c: Checking, study: ProjectPart, engine: str) -> Sentence:
     """Why ``engine`` cannot take the mesh the study's recipe asks for, in the words its refusal at
     the study's `mesh` says it (workflow.md § 2.2)."""
     if engine not in c.plans:
-        return f"the engine {engine} declares no plan for the mesh yet"
+        return say("the engine {engine} declares no plan for the mesh yet", engine=engine)
     holder = studies.cites(c, "component", study.data.component)
     recipe = studies.cites(c, "mesh", study.data.mesh)
     if holder is None or recipe is None:
-        return f"the engine {engine} cannot take this recipe's mesh"
+        return say("the engine {engine} cannot take this recipe's mesh", engine=engine)
     if route(c.plans[engine], studies.given(holder.data)) is None:
-        return f"the plan of {engine} has no route for a mesh the component's script writes"
+        return say("the plan of {engine} has no route for a mesh the component's script writes", engine=engine)
     missing = [o for o in studies.orders(c, study, recipe) if not studies.takes(c, c.plans[engine], holder.data, o)]
-    return (f"the plan of {engine} makes no mesh at geometry order {', '.join(map(str, missing))}" if missing
-            else f"the engine {engine} cannot take this recipe's mesh")
+    return (say("the plan of {engine} makes no mesh at geometry order {orders}", engine=engine, orders=missing)
+            if missing else say("the engine {engine} cannot take this recipe's mesh", engine=engine))
 
 
 # ------------------------------------------------------------------ the stages
@@ -402,7 +402,7 @@ def _outputs(k: Context_, kind_name: str, kind: StageKind, filling: Filling | No
     return {**kind.stated_outputs(), **{r: ty for r, ty in kind.asked.items() if asks[r]}}, asks
 
 
-def job_resources(opened: Opened, study: ProjectPart, stages: Stages, job: str) -> Resources:
+def job_resources(ctx: Context, opened: Opened, study: ProjectPart, stages: Stages, job: str) -> Resources:
     """The resources ``study`` states for one of its jobs, read from the table `stages.toml`'s
     `[jobs]` names by the field the study's schema declares — the one reader of them (workflow.md
     § 5); refused, `Unstated` · `resource-unstated`, where the study states none."""
@@ -411,7 +411,9 @@ def job_resources(opened: Opened, study: ProjectPart, stages: Stages, job: str) 
     for step in table.split("."):
         held = getattr(held, step, None) if held is not None else None
     if held is None:
-        raise Unstated(f"the study {study.address.name} has no `[{table}]`: add it, with the resources of its {job} job", (view.command(PROJECT_CHECK, project=opened.project.name),),
+        raise Unstated(say("the study {study} has no {table}: add it, with the resources of its {job} job",
+                           study=study.address.name, table=f"[{table}]", job=job),
+                       tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project)),
                        code="resource-unstated", subject=table)
     return held
 
@@ -440,7 +442,8 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     origins = solving.Origins(study=study, physics=physics, component=component)
     handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status, shared=layout.read_once(ctx).name("shared"),
-                               formulation=formulation, opened=opened)
+                               formulation=formulation, opened=opened,
+                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project)))
     readers, read_after = _readers(opened, study), _read_after(k, given)
     held = [r for r in readers if part_state.errors(opened, r, found)]
     readers = [r for r in readers if r not in held]
@@ -451,7 +454,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
 
     def job(name: str) -> Resources:
         if name not in jobs:
-            jobs[name] = job_resources(opened, study, k.stages, name)
+            jobs[name] = job_resources(ctx, opened, study, k.stages, name)
         return jobs[name]
 
     def stage(m: cases.MadeCase, chain: list[Made], kind_name: str, kind: StageKind, block: str | None,
@@ -505,7 +508,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
                     chain.append(stage(m, chain, kind_name, kind, block, part, realises))
         order.append((m.id, list(dict.fromkeys(s.address for s in chain))))
     return Derived(opened=opened, study=study, engine=engine, stages=stages, cases=order,
-                   issues=[_held_back(opened, r, study) for r in held], engines=studies.solvers(c, study),
+                   issues=[_held_back(ctx, opened, r, study) for r in held], engines=studies.solvers(c, study),
                    made=list(made_now))
 
 
@@ -514,13 +517,13 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
 PART_ERRORS = "part-errors"
 
 
-def _held_back(opened: Opened, part: ProjectPart, study: ProjectPart) -> Issue:
+def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPart) -> Issue:
     """The warning `part-errors` of ``part``, which reads ``study`` and has an error: what holds its
     stages of the study back, its next step `project check` (workflow.md § 7)."""
     return door.finding(opened, part.address, code=PART_ERRORS, severity="warning",
-                        message=f"{called(part.address)} has errors, so its stages of {study.address.name} "
-                                f"are held back until they are fixed",
-                        next=(view.command(PROJECT_CHECK, project=opened.project.name),))
+                        sentence=say("{part} has errors, so its stages of {study} are held back until they are fixed",
+                                     part=called(part.address), study=study.address.name),
+                        next=part_state.checking(ctx, opened.project.root, opened.layout, opened.project))
 
 
 def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found: list[Issue], source: Any,
@@ -531,7 +534,7 @@ def formed(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, found:
     reason, a `Refusal` raised as the cases or the stages refuse it, which every reader says the
     same way: prep and `study flow` refuse with it, a job's next steps are its next steps, a save's
     impact says it and compares no stage."""
-    made, waits = cases.makes(c, study, found, source)
+    made, waits = cases.makes(ctx, c, study, found, source)
     return derive(ctx, opened, c, study, made, engine, found), cases.waiting(c, study, waits)
 
 
@@ -646,7 +649,8 @@ def outputs(ctx: Context, derived: Derived, seen: Mapping[str, state.Seen]
                 except Refusal as exc:
                     said.setdefault((exc.code, exc.subject), door.finding_of(
                         derived.opened, exc, "warning",
-                        f"the outputs made in {env} are shown without the command that opens them: {exc}"))
+                        say("the outputs made in {env} are shown without the command that opens them: {why}", env=env,
+                            why=exc.sentence)))
                 else:
                     actions = [there(derived.opened, t, view.shell(" && ".join([*entry.lines, shlex.join(
                         render_arguments(a.opened.command, {"file": located(derived.opened, t, file)}))])))]

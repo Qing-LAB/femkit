@@ -38,7 +38,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Measure, Number
 from femkit.core.units import MEMORY_LETTERS
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, lines, say
 from femkit.definitions import catalogue
 from femkit.definitions.programs import beside, is_path, monitor, reached, same_name
 from femkit.definitions.stages import file_of
@@ -151,8 +151,9 @@ def target(ctx: Context, folder: Path, named: str, asked: str | None) -> ChosenM
         if asked is not None and asked != name:
             other = record.read(_named_record(ctx, asked))
             if other.identity != copy.identity:
-                raise Refused(f"{named} is prepared for {name}, and {asked} is another machine: a folder is prepared "
-                              "for one machine only", (view.command(JOB_PREPARE, dir=named),),
+                raise Refused(say("{named} is prepared for {name}, and {asked} is another machine: a folder is "
+                                  "prepared for one machine only", named=named, name=name, asked=asked),
+                              (view.command(JOB_PREPARE, dir=named),),
                               code="target-other", subject=TARGET)
         return ChosenMachine(name=name, record=copy, copy=None, here=record.of_this_machine(copy))
     return choose(ctx, asked, lambda n: view.command(JOB_PREPARE, dir=named, target=n))
@@ -170,11 +171,11 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action])
         found = record.listing()
         others = sorted(n for n, *_ in found if not record.of_this_machine(n))
         if others:
-            raise Unstated(f"you keep records of other machines ({', '.join(others)}): name the machine to prepare "
-                           "for", tuple(again(n) for n, *_ in found), code=TARGET_UNCHOSEN, subject=TARGET)
+            raise Unstated(say("you keep records of other machines ({others}): name the machine to prepare for",
+                               others=others), tuple(again(n) for n, *_ in found), code=TARGET_UNCHOSEN, subject=TARGET)
         file = record.path(LOCAL)
         if not file.is_file():
-            raise Unstated(f"there is no record of this machine at {text.path(file)}",
+            raise Unstated(say("there is no record of this machine at {file}", file=file),
                            record_steps(ctx, LOCAL), code=NO_RECORD, subject=LOCAL)
         name = LOCAL
     else:
@@ -182,8 +183,8 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action])
     r = record.read(file)
     here = record.of_this_machine(r)
     if here and (drift := record.stale(r, settings.load(ctx).config)):
-        raise Refused(f"the record {name} is stale — {'; '.join(drift)}", record_steps(ctx, name), code=STALE,
-                      subject=name)
+        raise Refused(say("the record {name} is stale — {drift}", name=name, drift=lines(drift, "; ")),
+                      record_steps(ctx, name), code=STALE, subject=name)
     return ChosenMachine(name=name, record=r, copy=file, here=here)
 
 
@@ -199,15 +200,16 @@ def same_machine(ctx: Context, t: ChosenMachine, run_folder: Path, held: Iterabl
             continue
         copy = record.read(folder / name)
         if copy.identity != t.record.identity:
-            raise Refused(f"{text.path(run_folder)} is prepared for the machine {record.shown(copy.identity)}, and the "
-                          f"record {t.name} names {record.shown(t.record.identity)}: a run folder is one machine's",
+            raise Refused(say("{folder} is prepared for the machine {copied}, and the record {name} names {named}: a "
+                              "run folder is one machine's", folder=run_folder, copied=record.shown(copy.identity),
+                              name=t.name, named=record.shown(t.record.identity)),
                           (view.command(JOB_MACHINES),), code=MACHINE_DIFFERS, subject=str(run_folder))
 
 
 def _named_record(ctx: Context, asked: str) -> Path:
     file = record.path(asked)
     if not file.is_file():
-        raise UsageError(f"there is no record {quoted(asked)} at {text.path(file)}",
+        raise UsageError(say("there is no record {asked} at {file}", asked=asked, file=file),
                          (view.command(JOB_MACHINES), probe(ctx, asked)), code=NO_RECORD, subject=TARGET)
     return file
 
@@ -219,8 +221,9 @@ def _member_target(ctx: Context, t: ChosenMachine, folder: Path, named: str) -> 
         return ChosenMachine(name=t.name, record=t.record, copy=t.copy or record.path(t.name), here=t.here)
     copy = record.read(folder / layout.read_once(ctx).name("machine"))
     if copy.identity != t.record.identity:
-        raise Refused(f"{named} is prepared for {p.value.target}, another machine than {t.name}: a folder is prepared "
-                      "for one machine only", (view.command(JOB_PREPARE, dir=named),), code="target-other",
+        raise Refused(say("{named} is prepared for {target}, another machine than {name}: a folder is prepared for one "
+                          "machine only", named=named, target=p.value.target, name=t.name),
+                      (view.command(JOB_PREPARE, dir=named),), code="target-other",
                       subject=named)
     return ChosenMachine(name=p.value.target, record=copy, copy=None, here=t.here)
 
@@ -230,8 +233,9 @@ def _member_target(ctx: Context, t: ChosenMachine, folder: Path, named: str) -> 
 def _kind(ctx: Context, t: ChosenMachine) -> SchedulerKind:
     kinds = catalogue.schedulers(ctx)
     if t.record.scheduler.kind not in kinds:
-        raise UsageError(f"the record {t.name} names the scheduler {quoted(t.record.scheduler.kind)}, which femkit does not "
-                         f"know; it knows {', '.join(sorted(kinds))}", code="no-such-kind",
+        raise UsageError(say("the record {name} names the scheduler {kind}, which femkit does not know; it knows "
+                             "{kinds}", name=t.name, kind=t.record.scheduler.kind, kinds=sorted(kinds)),
+                         code="no-such-kind",
                          subject=t.record.scheduler.kind)
     return kinds[t.record.scheduler.kind]
 
@@ -253,8 +257,9 @@ def _activation(ctx: Context, t: ChosenMachine) -> None:
     (jobs.md § 3, step 3)."""
     unset = settings.unstated(t.record.settings, settings.ACTIVATION)
     if unset:
-        raise settings.unset_refusal(unset, f"the record {t.name} holds no {unset[0]}, which every run script needs "
-                                            "to enter its environment", t.machine, (probe(ctx, t.name),))
+        raise settings.unset_refusal(unset, say("the record {name} holds no {key}, which every run script needs to "
+                                                "enter its environment", name=t.name, key=unset[0]), t.machine,
+                                     (probe(ctx, t.name),))
 
 
 def record_checked(ctx: Context, t: ChosenMachine) -> None:
@@ -273,44 +278,57 @@ def statements(ctx: Context, t: ChosenMachine, kind: SchedulerKind, req: JobRequ
     r, res = t.record, req.resources
     _activation(ctx, t)
     if req.one_process and res.ranks != 1:
-        raise Refused(f"{where} runs one process but asks for {res.ranks} ranks: set `ranks = 1`", code="one-process",
+        raise Refused(say("{where} runs one process but asks for {ranks}: set {fix}", where=where,
+                          ranks=say(text.count(res.ranks, "rank")), fix="ranks = 1"), code="one-process",
                       subject="resources.ranks")
     if not kind.commands:
         return [Issue(severity="info", code="not-read", subject=where, key=f"resources.{k}",
-                      message=f"{t.name} has no scheduler: {k} is not read")
+                      sentence=say("{name} has no scheduler: {key} is not read", name=t.name, key=k))
                 for k in Resources.holding(SCHEDULER) if getattr(res, k) is not None]
     missing = [k for k in Resources.holding(SHARED) if k not in Resources.holding(QUEUE) and getattr(res, k) is None]
     if missing:
-        raise Unstated(f"{t.name} has a scheduler, and {where} states no {', '.join(missing)}: femkit sets no default",
+        raise Unstated(say("{name} has a scheduler, and {where} states no {missing}: femkit sets no default",
+                           name=t.name, where=where, missing=missing),
                        code="resource-unstated", subject=f"resources.{missing[0]}")
     if res.partition is None:
-        raise Unstated(f"{t.name} has a scheduler, and {where} names no queue: `partition`, and `qos` where the "
-                       "record lists one for it", code="queue-unstated", subject="resources.partition")
+        raise Unstated(say("{name} has a scheduler, and {where} names no queue: {partition}, and {qos} where the "
+                           "record lists one for it", name=t.name, where=where, partition="partition", qos="qos"),
+                       code="queue-unstated", subject="resources.partition")
     if not isinstance(r.queues, list) or not r.queues:
-        why = r.queues.unknown if isinstance(r.queues, NotMeasured) else "it lists none"
-        raise Unstated(f"the record {t.name} names no queue this account may submit to: {why}", (probe(ctx, t.name),),
+        why = Sentence.plain(r.queues.unknown) if isinstance(r.queues, NotMeasured) else say("it lists none")
+        raise Unstated(say("the record {name} names no queue this account may submit to: {why}", name=t.name, why=why),
+                       (probe(ctx, t.name),),
                        code="queue-unstated", subject="resources.partition")
     if not any(q.partition == res.partition and q.qos == res.qos for q in r.queues):
-        listed = ", ".join(f"{q.partition}/{q.qos or '(no QOS)'} ({_queue_fit(ctx, q, res)})" for q in r.queues)
+        queues = [say("{queue} ({fit})", queue=_queue(q.partition, q.qos), fit=_queue_fit(ctx, q, res))
+                  for q in r.queues]
         known = any(q.partition == res.partition for q in r.queues)
-        raise Refused(f"{res.partition}/{res.qos or '(no QOS)'} is not one of {t.name}'s queues: {listed}",
+        raise Refused(say("{queue} is not one of {name}'s queues: {queues}", queue=_queue(res.partition, res.qos),
+                          name=t.name, queues=queues),
                       code="queue-unknown", subject="resources.qos" if known else "resources.partition")
     return []
+
+
+def _queue(partition: str | None, qos: str | None):
+    """A queue as a sentence names it: its partition and its QOS, `p1/q1`, or `p1/(no QOS)`."""
+    return f"{partition}/{qos}" if qos else say("{partition}/(no QOS)", partition=partition)
 
 
 def within(member: Resources, job: Resources, named: str) -> None:
     """A member or part of a launch folder runs with what its job holds (jobs.md § 1.2): its queue,
     wall and memory are the job's, and its counts fit inside the job's."""
-    differ = [f"{k} {getattr(member, k) or 'unset'}, the job's {getattr(job, k) or 'unset'}"
+    differ = [say("{key} {member}, the job's {job}", key=k, member=getattr(member, k) or None,
+                  job=getattr(job, k) or None)
               for k in Resources.holding(SHARED) if getattr(member, k) != getattr(job, k)]
     if member.cores > job.cores:
-        differ.append(f"ranks × threads {member.ranks} × {member.threads} = {member.cores} cores, over the job's "
-                      f"{job.cores}")
+        differ.append(say("ranks × threads {ranks} × {threads} = {cores}, over the job's {job}",
+                          ranks=member.ranks, threads=member.threads, cores=say(text.count(member.cores, "core")),
+                          job=say(text.count(job.cores, "core"))))
     if member.gpus > job.gpus:
-        differ.append(f"gpus {member.gpus}, over the job's {job.gpus}")
+        differ.append(say("gpus {gpus}, over the job's {job}", gpus=member.gpus, job=job.gpus))
     if differ:
-        raise Refused(f"{named} does not run within its job: {'; '.join(differ)}", code="member-differs",
-                      subject=named)
+        raise Refused(say("{named} does not run within its job: {differ}", named=named, differ=lines(differ, "; ")),
+                      code="member-differs", subject=named)
 
 
 # ------------------------------------------------------------------ step 5: the fit
@@ -324,25 +342,25 @@ def _mib(ctx: Context, memory: str) -> int:
     return math.ceil(units.convert(held, record.MEBIBYTE))
 
 
-def _over_queue(ctx: Context, q: record.Queue, res: Resources) -> list[str]:
+def _over_queue(ctx: Context, q: record.Queue, res: Resources) -> list[Sentence]:
     """Each limit of the queue the request is over, with its numbers; a limit not stated, or
     stated `unlimited` or unknown, is not counted (jobs.md § 3, step 5)."""
     over = []
     asked = wall_seconds(res.wall or "")
     limit = wall_seconds(q.max_time) if isinstance(q.max_time, str) else None
     if asked is not None and limit is not None and asked > limit:
-        over.append(f"wall {res.wall} over its {q.max_time}")
+        over.append(say("wall {wall} over its {limit}", wall=res.wall, limit=q.max_time))
     for what, wanted, cap in (("cores", res.cores, q.max_cpus),
                               (record.MEBIBYTE, _mib(ctx, res.memory) if res.memory else None, q.max_memory_mib),
                               ("GPUs", res.gpus, q.max_gpus)):
         if isinstance(cap, int) and wanted is not None and wanted > cap:
-            over.append(f"{wanted} {what} over its {cap}")
+            over.append(say("{wanted} {what} over its {cap}", wanted=wanted, what=say(what), cap=cap))
     return over
 
 
-def _queue_fit(ctx: Context, q: record.Queue, res: Resources) -> str:
+def _queue_fit(ctx: Context, q: record.Queue, res: Resources) -> Sentence:
     over = _over_queue(ctx, q, res)
-    return "within its limits" if not over else "; ".join(over)
+    return say("within its limits") if not over else lines(over, "; ")
 
 
 def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, where: str) -> list[Issue]:
@@ -350,40 +368,52 @@ def fit(ctx: Context, t: ChosenMachine, kind: SchedulerKind, res: Resources, whe
     never a refusal, and the request is never changed (jobs.md § 3, step 5)."""
     r, name = t.record, t.name
     cores, gpus = res.cores, res.gpus
-    asked = f"{res.ranks} × {res.threads} = {cores} cores, {text.count(gpus, 'GPU')}"
+    asked = say("{ranks} × {threads} = {cores}, {gpus}", ranks=res.ranks, threads=res.threads,
+                cores=say(text.count(cores, "core")), gpus=say(text.count(gpus, "GPU")))
     if not kind.commands:
         h = r.host
         has_gpus = len(h.gpus) if isinstance(h.gpus, list) else None
-        lacks = ([f"{cores} cores, and it has {h.cores}"] if isinstance(h.cores, int) and cores > h.cores else []) + \
-                ([f"{gpus} GPUs, and it has {has_gpus}"] if has_gpus is not None and gpus > has_gpus else [])
-        shown = f"{asked} on {name}, the host {r.identity if isinstance(r.identity, str) else name}: " \
-                f"{h.cores if isinstance(h.cores, int) else 'unknown'} cores, " \
-                f"{text.count(has_gpus, 'GPU') if has_gpus is not None else 'GPUs unknown'}"
+        lacks = ([say("{cores}, and it has {has}", cores=say(text.count(cores, "core")), has=h.cores)]
+                 if isinstance(h.cores, int) and cores > h.cores else []) + \
+                ([say("{gpus}, and it has {has}", gpus=say(text.count(gpus, "GPU")), has=has_gpus)]
+                 if has_gpus is not None and gpus > has_gpus else [])
+        shown = say("{asked} on {name}, the host {host}: {cores}, {gpus}", asked=asked, name=name,
+                    host=r.identity if isinstance(r.identity, str) else name,
+                    cores=say(text.count(h.cores, "core") if isinstance(h.cores, int) else "cores unknown"),
+                    gpus=say(text.count(has_gpus, "GPU") if has_gpus is not None else "GPUs unknown"))
         return [Issue(severity="warning" if lacks else "info", code="over-host" if lacks else "fit", subject=where,
-                      message=shown + (f"; it asks for {', and '.join(lacks)}" if lacks else ""))]
+                      sentence=say("{shown}; it asks for {lacks}", shown=shown, lacks=lacks) if lacks else shown)]
     partitions = r.partitions if isinstance(r.partitions, dict) else {}
     part = partitions.get(res.partition)
     queue = next(q for q in r.queues if q.partition == res.partition and q.qos == res.qos)
     issues = [Issue(severity="warning", code="over-queue", subject=where,
-                    message=f"{res.partition}/{res.qos or '(no QOS)'}: {o}") for o in _over_queue(ctx, queue, res)]
+                    sentence=say("{queue}: {over}", queue=_queue(res.partition, res.qos), over=o))
+              for o in _over_queue(ctx, queue, res)]
     if part is None:
         return issues + [Issue(severity="info", code="fit", subject=where,
-                               message=f"{asked}: the record lists no nodes of {res.partition}")]
+                               sentence=say("{asked}: the record lists no nodes of {partition}", asked=asked,
+                                            partition=res.partition))]
     memory = _mib(ctx, res.memory) if res.memory else None
     holding, total, lacks = 0, 0, []
     for g in part.node_groups:
-        lack = ([f"{g.cores} cores"] if isinstance(g.cores, int) and g.cores < cores else []) + \
-               ([f"{g.memory_mib} MiB"] if isinstance(g.memory_mib, int) and memory and g.memory_mib < memory else []) + \
-               ([f"{sum(g.gpus.values())} GPUs"] if gpus and isinstance(g.gpus, dict) and sum(g.gpus.values()) < gpus
-                else [])   # GPUs the record could not read are no limit (framework.md § 4)
+        lack = ([say(text.count(g.cores, "core"))] if isinstance(g.cores, int) and g.cores < cores else []) + \
+               ([say("{memory}", memory=f"{g.memory_mib} MiB")] if isinstance(g.memory_mib, int) and memory   # a quantity
+                and g.memory_mib < memory
+                else []) + \
+               ([say(text.count(sum(g.gpus.values()), "GPU"))] if gpus and isinstance(g.gpus, dict)
+                and sum(g.gpus.values()) < gpus else [])   # GPUs the record could not read are no limit (framework.md § 4)
         total += g.count
         holding += 0 if lack else g.count
-        lacks += [f"{text.count(g.count, 'node')} with only {', '.join(lack)}"] if lack else []
-    share = f"{holding} of {total} nodes of {res.partition} hold it"
+        lacks += [say("{nodes} with only {lack}", nodes=say(text.count(g.count, "node")), lack=lack)] if lack else []
+    share = say("{holding} of {total} of {partition} hold it", holding=say(str(holding)),   # a count, of nodes
+                total=say(text.count(total, "node")),
+                partition=res.partition)
     if holding == 0 and total:
         return issues + [Issue(severity="warning", code="fits-no-node", subject=where,
-                               message=f"{asked}: no node of {res.partition} holds it — {'; '.join(lacks)}")]
-    return issues + [Issue(severity="info", code="fit", subject=where, message=f"{asked}: {share}")]
+                               sentence=say("{asked}: no node of {partition} holds it — {lacks}", asked=asked,
+                                            partition=res.partition, lacks=lines(lacks, "; ")))]
+    return issues + [Issue(severity="info", code="fit", subject=where,
+                           sentence=say("{asked}: {share}", asked=asked, share=share))]
 
 
 # ------------------------------------------------------------------ step 4: the environment
@@ -395,7 +425,8 @@ def twin(ctx: Context, environment: str, gpus: int) -> str:
     identity's (workflow.md § 4)."""
     env = catalogue.with_gpus(ctx, environment, gpus)
     if env is None:
-        raise UsageError(f"the request asks {text.count(gpus, 'GPU')}, and {environment} has no CUDA environment",
+        raise UsageError(say("the request asks {gpus}, and {environment} has no CUDA environment",
+                             gpus=say(text.count(gpus, "GPU")), environment=environment),
                          (view.command(ENV_LIST),), code="no-such-environment", subject=environment)
     return env
 
@@ -418,16 +449,18 @@ def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> 
     issues: list[Issue] = []
     if held.snapshot is None:
         issues.append(Issue(severity="warning", code="not-installed", subject=where,
-                            message=f"{env} is not installed on {name}, as the record measured it at "
-                                    f"{r.measured.time}", next=env_state.steps(ctx, env, m.states.absent, there)))
+                            sentence=say("{env} is not installed on {name}, as the record measured it at {time}",
+                                         env=env, name=name, time=r.measured.time),
+                            next=env_state.steps(ctx, env, m.states.absent, there)))
     elif held.state is None or not env_state.allows_use(ctx, held.state):
         issues.append(Issue(severity="warning", code="not-ready", subject=where,
-                            message=f"{env} is {held.said} on {name}, as the record measured it at "
-                                    f"{r.measured.time}",
+                            sentence=say("{env} is {state} on {name}, as the record measured it at {time}", env=env,
+                                         state=held.said, name=name, time=r.measured.time),
                             next=env_state.steps(ctx, env, held.state, there) if held.state is not None else ()))
     elif req.resources.gpus and not held.qualified:
         issues.append(Issue(severity="warning", code="not-gpu-qualified", subject=where,
-                            message=f"{env}'s GPU checks are {held.snapshot.gpu or 'not run'} on {name}",
+                            sentence=say("{env}'s GPU checks are {gpu} on {name}", env=env,
+                                         gpu=held.snapshot.gpu or say("not run"), name=name),
                             next=env_state.step(ctx, env, held.state, env_state.VALIDATE_GPU, there)))
     try:   # where no manager is named here, there is no place to look: the record alone is shown (envs.md § 2.1)
         now = env_state.observe(ctx, env)[1] if t.here else None
@@ -436,8 +469,8 @@ def environment(ctx: Context, t: ChosenMachine, req: JobRequest, where: str) -> 
     if now is not None:
         if now is not held.state:
             issues.append(Issue(severity="info", code="record-environments", subject=where,
-                                message=f"{env} is {now.value} here now; the record {name} has "
-                                        f"{held.said}",
+                                sentence=say("{env} is {now} here now; the record {name} has {held}", env=env,
+                                             now=now.value, name=name, held=held.said),
                                 next=(probe(ctx, name),)))
     return env, issues
 
@@ -454,8 +487,10 @@ def _manager(ctx: Context, name: str, r: MachineRecord) -> manager.Manager:
     refused, `manager-unknown`, where femkit has none for it (jobs.md § 3)."""
     kind_name = r.manager.kind
     if isinstance(kind_name, NotMeasured) or kind_name not in catalogue.managers(ctx):
-        why = kind_name.unknown if isinstance(kind_name, NotMeasured) else f"femkit does not know {kind_name}"
-        raise Unstated(f"the record {name} names no manager femkit can enter an environment with: {why}",
+        why = Sentence.plain(kind_name.unknown) if isinstance(kind_name, NotMeasured) else \
+            say("femkit does not know {kind}", kind=kind_name)
+        raise Unstated(say("the record {name} names no manager femkit can enter an environment with: {why}", name=name,
+                           why=why),
                        (probe(ctx, name),), code="manager-unknown", subject=name)
     return manager.recorded(ctx, kind_name, r.manager.path if isinstance(r.manager.path, str) else None)
 
@@ -467,7 +502,8 @@ def target_environment(ctx: Context, name: str, r: MachineRecord, env: str) -> s
     (envs.md § 3.8; jobs.md § 4, block 8), taken by `Manager.entry`; where it lies there is
     the manager's, asked by the activation."""
     entered = _manager(ctx, name, r).entry(ctx, env, r.settings.activation.preamble or (),
-                                           r.settings.activation.command, where=f"in the record {name}, ",
+                                           r.settings.activation.command, where=say("in the record {name}, ",
+                                                                                     name=name),
                                            then=(probe(ctx, name),),
                                            machine=None if record.of_this_machine(name) else view.OtherMachine(name))
     kinds = catalogue.schedulers(ctx)
@@ -486,8 +522,8 @@ def runs_with(ctx: Context, named: Iterable[str]) -> list[str]:
     registry, named = catalogue.programs(ctx), list(named)
     for path in named:
         if not (is_path(path) and path in registry):
-            raise UsageError(f"femkit has no program {quoted(path)} in its registry of programs", code="no-such-program",
-                             subject=path)
+            raise UsageError(say("femkit has no program {path} in its registry of programs", path=path),
+                             code="no-such-program", subject=path)
     return list(dict.fromkeys([*reached(registry, named), *beside(registry)]))
 
 
@@ -514,8 +550,8 @@ def femkit_code(ctx: Context, named: Iterable[str]) -> list[str]:
     held = [*runs_with(ctx, named), *watched(ctx)]
     if (clash := same_name(held)):
         path, first = clash[0]
-        raise UsageError(f"{quoted(path)} and {quoted(first)} would lie in one folder as {quoted(file_of(path))}: "
-                         "a folder holds one file of each name", code="same-name", subject="programs")
+        raise UsageError(say("{path} and {first} would lie in one folder as {file}: a folder holds one file of each "
+                             "name", path=path, first=first, file=file_of(path)), code="same-name", subject="programs")
     return held
 
 
@@ -552,8 +588,10 @@ def _job(ctx: Context, p: PreparePlan, t: ChosenMachine, folder: Path, named: st
     issues += more
     definition = env_state.definition(ctx, env)
     if req.resources.ranks > 1 and toolchain.launch(definition, req.resources.ranks) is None:
-        raise Refused(f"{named} asks for {req.resources.ranks} ranks, and {env} runs on no MPI, so nothing starts "
-                      "them: set `ranks = 1`", code="no-mpi", subject="resources.ranks")
+        raise Refused(say("{named} asks for {ranks}, and {env} runs on no MPI, so nothing starts them: set {fix}",
+                          named=named, ranks=say(text.count(req.resources.ranks, "rank")), env=env, fix="ranks = 1"),
+                      code="no-mpi",
+                      subject="resources.ranks")
     job = script.StageScript(name=req.name, target=script_target(t.name, p.kind), files=layout.read_once(ctx),
                      resources=req.resources,
                      environment=target_environment(ctx, t.name, t.record, env),
@@ -601,10 +639,11 @@ def _tree(ctx: Context, p: PreparePlan, t: ChosenMachine, folder: Path, named: s
         if v.above is not None:
             above = requests[v.above]
             if above.members is not None and req.walk is not None:
-                raise UsageError(f"{v.listed} is a job's folder: a batch lists stages' folders only",
+                raise UsageError(say("{listed} is a job's folder: a batch lists stages' folders only", listed=v.listed),
                                  code="member-is-launch", subject=here)
             if req.sequence is not None:
-                raise UsageError(f"{v.listed} is a sequence: a sequence lists batches or stages' folders",
+                raise UsageError(say("{listed} is a sequence: a sequence lists batches or stages' folders",
+                                     listed=v.listed),
                                  code="part-is-sequence", subject=here)
             within(req.resources, above.resources, here)
             mine = _member_target(ctx, targets[v.above], v.folder, here)
@@ -648,8 +687,9 @@ def planned(ctx: Context, named: str, asked: str | None, given: Mapping[Path, Jo
     p = PreparePlan(target=t, kind=kind, out=Preparation(target=t.name, launches=sends(kind), here=t.here), given=held)
     if kind.commands:
         p.out.issues.append(Issue(severity="info", code="no-header", subject=named,
-                                  message=f"submitting to {t.record.scheduler.kind} is not built yet: "
-                                          f"{layout.read_once(ctx).name('submit')} is not written"))
+                                  sentence=say("submitting to {kind} is not built yet: {submit} is not written",
+                                               kind=t.record.scheduler.kind,
+                                               submit=layout.read_once(ctx).name("submit"))))
     _tree(ctx, p, t, folder, named)
     p.out.issues = once(p.out.issues, named)
     return p.out
@@ -663,7 +703,8 @@ def once(issues: list[Issue], named: str) -> list[Issue]:
     for i in issues:
         by.setdefault((i.severity, i.code, i.message), []).append(i)
     return [held[0] if len(held) == 1 else held[0].model_copy(update={
-        "subject": named, "message": f"{held[0].message} — for each of {len(held)} folders of {named}"})
+        "subject": named, "sentence": say("{said} — for each of {count} of {named}", said=held[0].sentence,
+                                          count=say(text.count(len(held), "folder")), named=named)})
             for held in by.values()]
 
 

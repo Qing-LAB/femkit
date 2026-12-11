@@ -13,6 +13,7 @@ import pytest
 
 from femkit.core import dirs
 from femkit.core.errors import UsageError
+from femkit.core.sentence import Piece
 from tests.kit import refused, run
 
 
@@ -44,7 +45,7 @@ def test_a_relative_home_is_refused_naming_its_variable(monkeypatch):
 
 
 @pytest.mark.parametrize("old, new, where, said", [
-    ('state = "state", run = "run" }', 'state = "state" }', "folders", "`run`"),   # a folder of the home missing
+    ('state = "state", run = "run" }', 'state = "state" }', "folders", "run"),     # a folder of the home missing
 ])
 def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, old, new, where, said):
     """Fails if `schema check` passes a home rule that breaks its model — a folder of the home
@@ -52,9 +53,10 @@ def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, o
     from tests import kit
     kit.rewrite(definitions / dirs.HOME_RULE, old, new)
     result = run("schema.check")
-    found = [i.message for i in result.issues if i.code == "definition-invalid"
+    found = [i.sentence.values for i in result.issues if i.code == "definition-invalid"
              and Path(i.subject) == definitions / dirs.HOME_RULE]
-    assert not result.ok() and any(f": {where}: " in m and said in m for m in found), found
+    assert not result.ok() and any(v["at"] == (Piece(where, True),) and Piece(said, True) in v["reason"]
+                                   for v in found), found
 
 
 def test_git_keeps_out_every_folder_of_a_home_pointed_into_the_checkout():

@@ -1,9 +1,9 @@
 """What tests share, written once (testing.md § 3): a context for one command — the test's own
 definitions in it, while it holds a copy — an operation called through the registry as a surface
-calls it, a changing one planned again later, a refusal told apart by its code, the files this process opens counted, a lock held by
-another process, an environment left as an install leaves it, a machine record, part schemas,
-checks and makers of a test's own registered as a package's are, a project opened as femkit's start
-leaves the door, a projects root
+calls it, a changing one planned again later, a refusal told apart by its code, a sentence read by
+its values, the files this process opens counted, a lock held by another process, an environment
+left as an install leaves it, a machine record, part schemas, checks and makers of a test's own
+registered as a package's are, a project opened as femkit's start leaves the door, a projects root
 stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
 every command of the command line with its options, a contract or the plan cited as a text would
 cite it, a folder's files, a file of a test's own changed, what a writer is handed as an engine's
@@ -251,6 +251,12 @@ def refused(kind: type[Refusal], code: str, subject: str | None = None):
         yield caught
     assert caught.value.code == code, (caught.value.code, str(caught.value))
     assert subject is None or caught.value.subject == subject, (caught.value.subject, str(caught.value))
+
+
+def apart(sentence, *names: str) -> list[str]:
+    """Each value ``sentence`` sets apart, by its text, in its order — of the values ``names`` names,
+    or of every one: a sentence read by its values, never by its wording (core.md § 12)."""
+    return [p.text for name, pieces in sentence.values.items() if not names or name in names for p in pieces if p.apart]
 
 
 def hold(subject: str, mode: str) -> subprocess.Popen:

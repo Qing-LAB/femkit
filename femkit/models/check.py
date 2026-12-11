@@ -19,7 +19,7 @@ from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model
-from femkit.core.words import quoted
+from femkit.core.sentence import say
 from femkit.models import cases, definitions, study
 from femkit.models.requests import STUDY_LIST, StudyRequest
 from femkit.projects import checking, door, location
@@ -75,7 +75,7 @@ def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issu
     for part in sorted((p for p in opened.parts.values() if p.address.kind == kind), key=lambda p: p.file):
         engines = study.solvers(c, part) if part.data is not None else None
         try:
-            made, waits = cases.makes(c, cases.readable(c, part), found, kept(ctx, opened, part.address.name))
+            made, waits = cases.makes(ctx, c, cases.readable(ctx, c, part), found, kept(ctx, opened, part.address.name))
         except Refusal as exc:
             out.append((StudyRow(name=part.address.name, makes=False, why=str(exc), engines=engines), [], None))
             continue
@@ -85,20 +85,21 @@ def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issu
 
 
 def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
-         listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]] | None = None
+         listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]] | None = None, filtered: bool = True
          ) -> dict[str, part_state.PartSeen]:
     """Each part's state, its word and its next steps, as its state's table gives them (projects.md
     § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
     one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
     that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
-    a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and
-    none while an error stands anywhere in the project (`part_state.observe`)."""
+    a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and,
+    ``filtered``, none while an error stands anywhere in the project (`part_state.observe`)."""
     listed = studies(ctx, opened, c, found) if listed is None else listed
     kind = opened.layout.kind_of(study.KEY)
     broken = [str(p.address) for p in opened.parts.values()
               if p.address.kind == kind and p.data is not None and cases.broken(c, p, found)]
     return part_state.observe(ctx, opened, found,
-                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes}, broken)
+                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes}, broken,
+                              filtered)
 
 
 def named_study(opened: Opened, name: str) -> ProjectPart:
@@ -107,7 +108,7 @@ def named_study(opened: Opened, name: str) -> ProjectPart:
     asked = Address(opened.layout.kind_of(study.KEY), name)
     part = opened.parts.get(str(asked))
     if part is None:
-        raise UsageError(f"the project {opened.project.name} has no study {quoted(name)}",
+        raise UsageError(say("the project {project} has no study {name}", project=opened.project.name, name=name),
                          (view.command(STUDY_LIST, project=opened.project.name),), code="no-such-part",
                          subject=str(asked))
     return part
@@ -119,7 +120,7 @@ def study_of(req: StudyRequest, ctx: Context, *, compute: bool = False
     command on one study reads, ``compute`` as `checked` takes it; refused for a study the project
     lacks, or one not read whole (`cases.readable`)."""
     opened, c, found = checked(req, ctx, compute=compute)
-    return opened, c, cases.readable(c, named_study(opened, req.study)), found
+    return opened, c, cases.readable(ctx, c, named_study(opened, req.study)), found
 
 
 # ------------------------------------------------------------------ the check `project check` and `project graph` run

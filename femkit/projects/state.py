@@ -15,7 +15,9 @@ A project folder — the folder a project is, under the projects root — is ano
 be done to it, by the rules `femkit/data/states/project_folder.toml` declares over the facts gathered
 here (`folder_facts`): `held` while a job still runs in it, or one launched on another host may, past that a
 demo's states for a demo's place (`demos.py`), otherwise `free` (projects.md § 7); what each state
-refuses, in its table's words; and what `project demos` does to a demo's place in each."""
+refuses, in its table's words; and what `project demos` does to a demo's place in each. An entry of
+the trash is a third subject: what brings it back, and the trash's list, by the rules
+`femkit/data/states/trash_entry.toml` declares (`restoring`)."""
 
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ from typing import Iterable, Mapping, NamedTuple, Sequence
 from femkit.core import dirs, states, view
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
+from femkit.core.sentence import Sentence, say
 from femkit.core.view import Shows
 from femkit.definitions import catalogue
 from femkit.jobs import addresses
@@ -100,16 +103,18 @@ def erred(issues: Iterable[Issue]) -> bool:
 
 
 def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
-            broken: Iterable[str]) -> dict[str, PartSeen]:
+            broken: Iterable[str], filtered: bool = True) -> dict[str, PartSeen]:
     """Each part's state, its word and its next steps, by its address, from the project's findings
     ``issues``, the studies whose cases `study prep` can make, ``prepares``, by their addresses,
     each with the engines that can solve it, which its prep asks of, and the studies a part they use
     has an error on, ``broken``, by their addresses — every part's next steps none while an error stands among ``issues``
-    (`erred`): the one filter of every reader of the parts' steps, `project check`, `project graph`,
-    `study list` and `case list` (projects.md § 8)."""
+    (`erred`): the one filter of `project check`, `project graph`, `study list` and `case list`
+    (projects.md § 8). Not ``filtered``, each part's next steps are its own row's, whatever stands
+    elsewhere: a change's impact, whose line about a study waits for that study's prep (workflow.md
+    § 10)."""
     machine = catalogue.machine(ctx, BINDING)
     issues, broken = list(issues), frozenset(broken)
-    offered = not erred(issues)
+    offered = not (filtered and erred(issues))
     out = {}
     for address, part in opened.parts.items():
         f = facts(opened, part, issues, prepares, broken)
@@ -151,10 +156,12 @@ class ProjectFolderFacts:
         return next((a.id for a in self.held if a.host == here), None)
 
     @property
-    def jobs(self) -> str:
-        """Each job running in it, one launched on another host with where to ask."""
+    def jobs(self) -> list[str | Sentence]:
+        """Each job running in it, each its own value (core.md § 12), one launched on another host with
+        where to ask."""
         here = dirs.host()
-        return ", ".join(a.id if a.host == here else f"{a.id} (on {a.host}: ask there)" for a in self.held)
+        return [a.id if a.host == here else say("{job} (on {host}: ask there)", job=a.id, host=a.host)
+                for a in self.held]
 
 
 #: What `project demos` does to a demo's place, its table's tasks (projects.md § 7).
@@ -180,9 +187,16 @@ def checking(ctx: Context, top: Path, layout: Layout, project: Project) -> list[
     """The check of the project ``project`` under the projects root ``top``, as its folder's state
     allows it — its table's `check` row: what an operation that writes the project's files ends with
     (projects.md § 8; api.md § 2.3)."""
+    return folder_steps(ctx, top, layout, project, demos.CHECK)
+
+
+def folder_steps(ctx: Context, top: Path, layout: Layout, project: Project, *only: str) -> list[view.Action]:
+    """The steps of the rows ``only`` names that the folder of the project ``project`` under ``top``
+    allows in its state (`Machine.next`): one operation's step of the project's, never written by
+    hand (api.md § 2.3)."""
     m = folder_machine(ctx)
     f = folder_facts(ctx, top, layout, project)
-    return list(m.next(m.observe(f), f, demos.CHECK))
+    return list(m.next(m.observe(f), f, *only))
 
 
 def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
@@ -198,6 +212,34 @@ def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
             found |= {f"{top}/{f.path}" for f in door.walk(base, lambda path: not PurePosixPath(path).name.startswith("."))
                       if f.kind == "folder" and not PurePosixPath(f.path).name.startswith(".")}
     return tuple(sorted(found))
+
+
+# ------------------------------------------------------------------ an entry of the trash (projects.md § 7)
+
+@dataclass(frozen=True)
+class TrashFacts:
+    """What is observed of an entry of the trash: its name, as `project list --trash` shows it, and
+    whether it was removed from the demos' folder, femkit's, so it comes back under a name asked for."""
+
+    entry: str
+    demo: bool
+
+
+#: The trash entry's table's row the trash's list reads by name: what brings an entry back.
+RESTORE = "restore"
+
+TRASHED = states.Binding("trash_entry", {"demo": lambda f: f.demo}, values={"entry": lambda f: f.entry},
+                         acts=frozenset({RESTORE}))
+
+
+def restoring(ctx: Context, layout: Layout, entry: str, name: str, *only: str) -> list[view.Action]:
+    """What brings the trash's ``entry`` back — removed from ``name`` — and the trash's list, as its
+    table's rows give them (`trash_entry.toml`; projects.md § 7), given ``only``, the rows it names
+    alone: the one home of a removed project's restore, for its removal's next steps and its row in
+    the trash's list alike."""
+    m = catalogue.machine(ctx, TRASHED)
+    f = TrashFacts(entry, names.steps(name)[0] == layout.demos)
+    return list(m.next(m.observe(f), f, *only))
 
 
 def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False) -> ProjectFolderFacts:

@@ -35,12 +35,12 @@ forms (materials.md § 1; `material.answering`).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Iterator
 
-from femkit.core import text
 from femkit.core.issues import Issue
-from femkit.core.schema import Model, as_reference, meant, nearest
-from femkit.core.words import quoted
+from femkit.core.schema import Model, as_reference, closest, meant, nearest
+from femkit.core.sentence import one_of, say, spoken
 from femkit.materials import material as materials
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
@@ -87,13 +87,15 @@ def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
     kind = opened.layout.objects[PROPERTY].part
     for group, assignment in opened.layout.objects[ASSIGNMENT].entries(part.data).items():
         if group not in promised:
-            yield checking.issue(part, TABLE, group, code="not-promised", choices=promised,
-                                 message=f"{quoted(group)} is no group the component promises")
+            yield checking.issue(part, TABLE, group, code="not-promised", choices=closest(group, promised),
+                                 sentence=say("{group} is no group the component promises", group=group))
         if (why := names.broken(assignment.material)) is not None:
-            meant = names.mended(assignment.material)
+            mended = names.mended(assignment.material)
+            # the name the rule mends it to is the one it meant, however unlike: said by the one "did you mean"
             yield checking.issue(part, TABLE, group, "material", code="bad-name", label=assignment.material,
-                                 right=meant, message=f"{quoted(assignment.material)} is not a material's name: {why}"
-                                                      + (f"; did you mean {quoted(meant)}?" if meant else ""))
+                                 right=mended, sentence=say("{name} is not a material's name: {why}{meant}",
+                                                            name=assignment.material, why=why,
+                                                            meant=meant(mended, [mended]) if mended else say("")))
             continue
         found = door.named(opened, kind, assignment.material)
         if found is None:
@@ -115,17 +117,18 @@ def _nowhere(checking: Checking, part: ProjectPart, group: str, name: str, kind:
     listed = opened.libraries.get(kind)
     explicit = name.startswith(names.GLOBAL)
     there, missing = listed is not None and listed.there, listed is not None and not listed.there
-    looked = ([] if explicit else [f"the project's {opened.layout.kinds[kind].folder}/"]) + (
-        [f"the global library {text.path(listed.library.place)}"] if there else [])
+    looked = ([] if explicit else [say("the project's {folder}", folder=f"{opened.layout.kinds[kind].folder}/")]) + (
+        [say("the global library {place}", place=Path(listed.library.place))] if there else [])
     choices = door.known(opened, kind)
     pool = sorted(choices, key=lambda c: c.startswith(names.GLOBAL) != explicit)   # where the name points first
     near = nearest(names.bare(name), pool, names.whole_or_last)
-    none = (f"; your projects root has no global library yet, {text.path(listed.library.place)}: a new project "
-            "makes it" if missing else "")
+    none = say("; your projects root has no global library yet, {place}: a new project makes it",
+               place=Path(listed.library.place)) if missing else say("")
     return checking.issue(part, TABLE, group, "material", code="no-such-material", label=name, right=near,
                           choices=choices if near is None else (), next=(door.seeding(),) if missing else (),
-                          message=f"no material {quoted(name)}" + (f" in {' or in '.join(looked)}" if looked else "") + none
-                                  + meant(names.bare(name), pool, names.whole_or_last))
+                          sentence=say("no material {name}{looked}{none}{meant}", name=name,
+                                       looked=say(" in {places}", places=one_of(looked)) if looked else say(""),
+                                       none=none, meant=meant(names.bare(name), pool, names.whole_or_last)))
 
 
 def _datasets(checking: Checking, part: ProjectPart, group: str, assignment: Assignment,
@@ -137,19 +140,22 @@ def _datasets(checking: Checking, part: ProjectPart, group: str, assignment: Ass
     for name, dataset in assignment.datasets.items():
         if name not in answered:
             of = [p for p, listed in checking.properties.items() if name in listed.equivalents and p in answered]
-            said = (f"{quoted(name)} is a form of the {of[0]}: name the dataset under the {of[0]}"
-                    if of else f"the material {quoted(assignment.material)} holds no property {quoted(name)}")
-            yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-property", choices=sorted(answered),
-                                 message=said)
+            said = say("{name} is a form of the {property}: name the dataset under the {property}", name=name,
+                       property=spoken(of[0])) if of else \
+                say("the material {material} holds no property {name}", material=assignment.material, name=name)
+            yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-property",
+                                 choices=closest(name, sorted(answered)),
+                                 sentence=said)
         elif dataset not in answered[name]:
             yield checking.issue(part, TABLE, group, DATASETS, name, code="no-such-dataset",
-                                 choices=sorted(answered[name]),
-                                 message=f"the {name} of {quoted(assignment.material)} holds no dataset {quoted(dataset)}")
+                                 choices=closest(dataset, sorted(answered[name])),
+                                 sentence=say("the {property} of {material} holds no dataset {dataset}",
+                                              property=spoken(name), material=assignment.material, dataset=dataset))
     for name, datasets in answered.items():
         if len(datasets) > 1 and name not in assignment.datasets:
             yield checking.issue(part, TABLE, group, DATASETS, name, code="dataset-unchosen", choices=sorted(datasets),
-                                 message=f"the {name} of {quoted(assignment.material)} has several datasets: name the one "
-                                         "to use")
+                                 sentence=say("the {property} of {material} has several datasets: name the one to "
+                                              "use", property=spoken(name), material=assignment.material))
 
 
 REGISTERS = Registration(checks={COMPONENT: check})

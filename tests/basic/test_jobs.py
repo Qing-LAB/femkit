@@ -29,8 +29,9 @@ from tests import kit
 from tests.kit import NO_GPU, a_record, ahead, apply, ctx, files, hold, refused, run, wait_until
 from femkit.config import settings
 from femkit.config.probe import GPU_QUERY
-from femkit.core import dirs, persist, process
+from femkit.core import dirs, persist, process, text
 from femkit.core.errors import Busy, Refused, Unstated, UsageError
+from femkit.core.sentence import Piece, Sentence, say
 from femkit.core.schema import DefinitionError
 from femkit.envs import state as env_state
 from femkit.jobs import addresses, folders, layout, record, runs
@@ -346,7 +347,7 @@ def test_prepare_copies_the_programs_and_the_monitor_and_a_launch_refuses_one_ch
     calc = calculation(tmp_path / "calc", "echo ran\n", programs=["stages/check_geometry.py"])
     prepared(calc)
     p = folders.prepared(ctx(), calc).value
-    for name in ("check_geometry.py", kit.monitor(), "documents.py", "process.py", "clock.py",
+    for name in ("check_geometry.py", kit.monitor(), "documents.py", "process.py", "clock.py", "sentence.py",
                  files().name("script"), files().name("machine")):
         assert p.files[name] == persist.sha256(calc / name), name
     with refused(UsageError, "no-such-program", "absent.py"):
@@ -379,7 +380,7 @@ def test_a_run_takes_a_copy_of_each_file_prepared_json_records_and_of_that_recor
     prepared(calc)
     held = folders.prepared(ctx(), calc).value
     assert set(held.copied) == {"check_geometry.py", "report.py", "documents.py", "process.py", "clock.py",
-                                kit.monitor()}
+                                "sentence.py", kit.monitor()}
     out = launched(calc, foreground=True)
     made = Path(out.runs[0].run)
     assert out.ok()
@@ -409,6 +410,12 @@ def test_a_batch_is_prepared_whole_within_its_jobs_resources(here, tmp_path):
     held = folders.prepared(ctx(), fits).value
     assert not held.copied and set(held.files) == {files().name("machine")}
     assert not {f.name for f in fits.iterdir()} & set(prepare.sources(ctx(), ()))
+    for name in ("c", "d"):      # the tree's folders alike, the batch's own too: one fit, for the folder prepared, of 3
+        calculation(tmp_path / "runs" / name, f"echo {name}\n")
+    alike = launch_folder(tmp_path / "runs" / "launch" / "batch-003", "members", ["../../c", "../../d"])
+    (fit,) = [i for i in prepared(alike).issues if i.code == "fit"]
+    assert fit.subject == str(alike) and fit.sentence.values["named"] == (Piece(str(alike), True),)
+    assert fit.sentence.values["count"] == say(text.count(3, "folder")).pieces()
 
 
 #: The job's resources a member runs within: every field a job and its members share stated (jobs.md § 2).
@@ -425,7 +432,8 @@ def test_a_member_states_each_field_its_job_and_its_members_share_as_the_job_doe
     batch = launch_folder(tmp_path / "runs" / "launch" / "batch-001", "members", ["../../a"], resources=JOB)
     with refused(Refused, "member-differs", str(tmp_path / "runs" / "a")) as caught:
         apply("job.prepare", dir=str(batch))
-    assert f"{field} {value}, the job's {JOB[field]}" in str(caught.value), str(caught.value)
+    said = [p.text for p in caught.value.sentence.values["differ"] if p.apart]
+    assert said == [field, value, JOB[field]], str(caught.value)
 
 
 def test_a_field_read_only_with_a_scheduler_is_said_not_read_on_a_machine_without_one(here, tmp_path):
@@ -487,7 +495,7 @@ def test_a_launch_folder_whose_maker_names_an_operation_femkit_does_not_have_is_
     status = run("job.status", dir=str(batch))
     assert [a.call.operation for a in status.next] == ["job.status"]
     assert [(i.severity, i.code) for i in status.issues] == [("warning", "maker-unknown")]
-    assert "study.mesh" in status.issues[0].message and status.issues[0].next == ()
+    assert status.issues[0].sentence.values["unknown"] == (Piece("study.mesh", True),) and status.issues[0].next == ()
     with refused(Refused, "not-allowed", str(batch)) as caught:     # done: every member finished
         launched(batch)
     assert [(a.call.operation, a.call.request) for a in caught.value.next] == [("job.status", {"dir": str(batch)})]
@@ -708,9 +716,12 @@ def test_a_dry_run_says_what_it_would_run_once_the_environment_is_entered_with_e
 
 def a_check(reason: str | None, outputs: list[str] = ()) -> str:
     """A check program that writes its two records as the stage programs' documents shape them
-    (jobs.md § 2: the check writes them) and exits 0 when it held."""
+    (jobs.md § 2: the check writes them) — its reason a sentence's data (core.md § 12) — and exits 0
+    when it held."""
+    from femkit.core.sentence import Sentence
     from femkit.engines.stages import documents
-    return (f"import json, hashlib, os\nreason = {reason!r}\n"
+    said = None if reason is None else Sentence.plain(reason).data()
+    return (f"import json, hashlib, os\nreason = {said!r}\n"
             f"if reason is None:\n"
             f"    files = {{f: hashlib.sha256(open(f, 'rb').read()).hexdigest() for f in {list(outputs)!r}}}\n"
             f"    json.dump({{'schema': {documents.schema(documents.OUTPUTS)}, 'files': files}}, "
@@ -731,7 +742,8 @@ def test_a_check_that_does_not_hold_makes_a_clean_exit_failed(here, tmp_path):
     made = Path(out.runs[0].run)
     assert not out.ok() and out.runs[0].state == "failed"
     assert record_of(made, "ended").status == 0
-    assert (record_of(made, "checked").passed, record_of(made, "checked").reason) == (False, "the group is empty")
+    verdict = record_of(made, "checked")
+    assert (verdict.passed, str(Sentence.of(verdict.reason.model_dump()))) == (False, "the group is empty")
     assert not (made / files().name("outputs")).exists()
     again = tmp_path / "again"                       # the script's own exit, as whoever started it reads it
     shutil.copytree(made, again, ignore=lambda d, names: [n for n in names if n not in folders.prepared(ctx(), calc).value.files
@@ -1086,7 +1098,8 @@ def test_a_maker_states_a_requests_resources_again_alone_and_never_while_a_job_h
         with refused(Refused, code, str(about)) as caught:
             folders.restate(ctx(), folder, wider)
         assert any(s.command.startswith(offered) for s in caught.value.next), caught.value.next
-        assert folder is not b or str(caught.value) == f"{b} waits for job {out.job}: only that job may run it"
+        said = caught.value.sentence.values
+        assert folder is not b or (said["dir"] == (Piece(str(b), True),) and Piece(out.job, True) in said["holding"])
         assert (folder / files().name("request")).read_bytes() == written
 
 
@@ -1494,7 +1507,7 @@ def test_from_a_run_not_finished_is_read_as_named_with_a_warning(here, tmp_path)
         launched(user)
     out = launched(user, foreground=True, run=str(failed))
     assert [(i.severity, i.code, i.subject) for i in out.plan.issues] == [("warning", "from-unfinished", "--from")]
-    assert "failed" in out.plan.issues[0].message
+    assert out.plan.issues[0].sentence.values["state"] == (Piece("failed", True),)
     run_ = Path(out.runs[0].run)
     assert out.ok() and (run_ / "copy.txt").read_text() == "made\n"
     shared = persist.read_record(run_ / files().record("shared"), runs.model("shared")).value
@@ -1526,7 +1539,7 @@ def test_a_launch_folders_job_ends_with_its_makers_next_steps_and_a_makers_refus
 
     def steps(c, action):
         if told["refuse"]:
-            raise Refused("what it was made from is gone", (view.command(JOB_LIST),), code="gone",
+            raise Refused(say("what it was made from is gone"), (view.command(JOB_LIST),), code="gone",
                           subject=action.call.request["dir"])
         return [view.command(JOB_LIST)]
 

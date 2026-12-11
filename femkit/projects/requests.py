@@ -44,16 +44,17 @@ class NewRequest(Model):
 
     name: str = Field(description="the new project's name: its path under the projects root",
                       json_schema_extra={**ARGUMENT, "manual": NAMES_SECTION})
-    source: str | None = Field(default=None, description="what to copy: a template, by its name, or one of your "
-                                                         "projects, by its path",
+    source: str | None = Field(default=None, title="template or project",
+                               description="what to copy: a template, by its name, or one of your projects, by its path",
                                json_schema_extra={"cli": "--from", "choices": "templates", "manual": TEMPLATES_SECTION})
 
 
 class DemosRequest(Model):
     """femkit's demos placed in the projects root, or replaced (projects.md § 7)."""
 
-    names: list[str] = Field(default_factory=list, description="the demos to place or replace, by name; default: each "
-                             "missing demo, and each out-of-date one you have not changed",
+    names: list[str] = Field(default_factory=list, title="demo",
+                             description="the demos to place or replace, by name; default: each missing demo, and each "
+                                         "out-of-date one you have not changed",
                              json_schema_extra={**ARGUMENT, "choices": "templates", "manual": DEMOS_SECTION})
 
 
@@ -69,7 +70,8 @@ class RestoreRequest(Model):
 
     trashed: str = Field(description="the trash entry, as `project list --trash` shows it",
                          json_schema_extra={"manual": TRASH_SECTION})
-    name: str | None = Field(default=None, description="the name it comes back under; default: the name it had",
+    name: str | None = Field(default=None, title="the name it comes back under",
+                             description="the name it comes back under; default: the name it had",
                              json_schema_extra={"cli": "--as", "manual": TRASH_SECTION})
 
 

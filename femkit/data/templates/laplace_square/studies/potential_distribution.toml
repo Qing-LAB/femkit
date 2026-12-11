@@ -35,14 +35,14 @@ kind = "stationary"
 
 # the finite element
 [numerics.element]
-# the element family: one of `lagrange`, `nedelec`
+# the element family: one of `lagrange` or `nedelec`
 family = "lagrange"
 # its polynomial degree, 1 or more
 degree = 1
 
 # the linear solver
 [numerics.solver]
-# how the linear system is solved, exactly or to a tolerance: one of `direct`, `iterative`
+# how the linear system is solved, exactly or to a tolerance: one of `direct` or `iterative`
 kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10

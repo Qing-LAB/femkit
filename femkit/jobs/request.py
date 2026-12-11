@@ -16,16 +16,17 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, Field, ValidationInfo, field_validator, model_validator
 
-from femkit.core.schema import Model, check_arguments, field_extras, matching, parsed, refuse
+from femkit.core.schema import Model, check_arguments, field_extras, matching, refuse
+from femkit.core.sentence import Sentence, one_of, parsed, say
 from femkit.core.units import MEMORY_LETTERS
-from femkit.core.words import listed, quoted
 
 WALL = re.compile(r"(\d+-)?\d{1,2}:\d{2}:\d{2}")   # [D-]HH:MM:SS: never two parts, which a scheduler reads as MM:SS
 #: A request's memory: a whole number with its letter, the unit table's binary multiple of the byte
 #: it means, as a scheduler counts memory (`MEMORY_LETTERS`; jobs.md § 2) — a bare one is megabytes to
 #: SLURM.
 MEMORY = re.compile(rf"[1-9]\d*[{''.join(MEMORY_LETTERS)}]")
-LETTERS = listed(map(quoted, MEMORY_LETTERS), "or")
+#: Those letters as a help says them, the choices set apart item by item (core.md § 12).
+LETTERS = str(say("{letters}", letters=one_of(MEMORY_LETTERS)))
 
 # A path's step: letters, digits and `_ + = , . -`. Nothing a shell, a JSON text or a scheduler's
 # header would have to quote, so a run script names it as written.
@@ -61,13 +62,15 @@ def wall_seconds(wall: str) -> int | None:
 
 def _inside(text: str) -> str:
     if any(p in (".", "..") for p in text.split("/")):
-        raise ValueError(f"{quoted(text)} leaves the folder: a file is named by its path inside it, with no `.` or `..`")
+        raise ValueError(say("{text} leaves the folder: a file is named by its path inside it, with no {dot} or {up}",
+                             text=text, dot=".", up=".."))
     return text
 
 
 def _folder(text: str) -> str:
     if "." in text.split("/"):
-        raise ValueError(f"{quoted(text)} holds a `.` step: name the folder by its path, `../geometry/<id>`")
+        raise ValueError(say("{text} holds a {dot} step: name the folder by its path, {example}", text=text, dot=".",
+                             example="../geometry/<id>"))
     return text
 
 
@@ -118,15 +121,16 @@ class Resources(Model):
     @classmethod
     def _wall(cls, value: str | None) -> str | None:
         if value is not None and not WALL.fullmatch(value):
-            raise ValueError(f"{quoted(value)} is not [D-]HH:MM:SS (at least three parts: `04:30` would be four minutes "
-                             "and thirty seconds)")
+            raise ValueError(say("{value} is not {form} (at least three parts: {short} would be four minutes and thirty "
+                                 "seconds)", value=value, form="[D-]HH:MM:SS", short="04:30"))
         return value
 
     @field_validator("memory")
     @classmethod
     def _memory(cls, value: str | None) -> str | None:
         if value is not None and not MEMORY.fullmatch(value):
-            raise ValueError(f"{quoted(value)} is not a whole number with {LETTERS} (`16G`)")
+            raise ValueError(say("{value} is not a whole number with {letters} ({example})", value=value,
+                                 letters=one_of(MEMORY_LETTERS), example="16G"))
         return value
 
     @property
@@ -193,35 +197,36 @@ class JobRequest(Model):
 
     @model_validator(mode="after")
     def _one_shape(self, info: ValidationInfo) -> "JobRequest":
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         walks = [k for k in ("members", "sequence") if getattr(self, k) is not None]
         if len(walks) == 2:
-            problems.append((("sequence",), "a job's folder holds `members` or `sequence`, not both"))
+            problems.append((("sequence",), say("a job's folder holds {walks}, not both", walks=one_of(walks))))
         if walks:
-            problems += [((key,), f"a job's folder runs its stages' own scripts and states no {quoted(key)}")
+            problems += [((key,), say("a job's folder runs its stages' own scripts and states no {key}", key=key))
                          for key in ("environment", "command", "inputs", "programs", "outputs", "before", "check",
                                      "shares")
                          if getattr(self, key)]
             if self.one_process:
-                problems.append((("one_process",), "a job's folder runs no process of its own"))
-            listed = getattr(self, walks[0])
-            problems += [((walks[0], i), f"{folder} is listed twice")
-                         for i, folder in enumerate(listed) if folder in listed[:i]]
+                problems.append((("one_process",), say("a job's folder runs no process of its own")))
+            folders = getattr(self, walks[0])
+            problems += [((walks[0], i), say("{folder} is listed twice", folder=folder))
+                         for i, folder in enumerate(folders) if folder in folders[:i]]
         else:
-            problems += [((key,), f"{quoted(key)} is missing: a stage's folder states its environment and its command")
+            problems += [((key,), say("{key} is missing: a stage's folder states its environment and its command",
+                                      key=key))
                          for key in ("environment", "command") if getattr(self, key) is None]
         problems += self._names((info.context or {}).get(RESERVED, frozenset()))
         problems += self._placeholders()
         refuse("JobRequest", problems)
         return self
 
-    def _names(self, reserved: frozenset[str]) -> list[tuple[tuple, str]]:
+    def _names(self, reserved: frozenset[str]) -> list[tuple[tuple, Sentence]]:
         """A run holds one file of each name: an input, a program and an output each its own — an
         output may be an input the command writes over — and none of them a name of femkit's own.
         A shared file is read where it was made, never placed in the run, so it takes no name
         there: the shares are named one each among themselves alone, and a stage may share a file
         and write one of the same name (jobs.md § 2)."""
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for group in ((("inputs", self.inputs), ("programs", [PurePosixPath(p).name for p in self.programs]),
                        ("outputs", self.outputs), ("placed", [s.file for s in self.shares if s.placed])),
                       (("shares", [s.file for s in self.shares]),)):
@@ -231,26 +236,29 @@ class JobRequest(Model):
                     where = (key, i, "file") if key == "shares" else (key, i)
                     top = PurePosixPath(value).parts[0]
                     if top in reserved:
-                        problems.append((where, f"{quoted(value)} takes a name femkit keeps for itself: "
-                                                f"{', '.join(sorted(reserved))}"))
+                        problems.append((where, say("{value} takes a name femkit keeps for itself: {reserved}",
+                                                    value=value, reserved=sorted(reserved))))
                     elif value in named and not (key == "outputs" and named[value] == "inputs"):
-                        problems.append((where, f"{value} is named by {named[value]} too: a run holds one file of "
-                                                "each name, and each share names its own"))
+                        problems.append((where, say("{value} is named by {other} too: a run holds one file of each "
+                                                    "name, and each share names its own", value=value,
+                                                    other=named[value])))
                     named.setdefault(value, key)
         return problems
 
-    def _placeholders(self) -> list[tuple[tuple, str]]:
+    def _placeholders(self) -> list[tuple[tuple, Sentence]]:
         """Each `{share:FILE}` names a file the request shares; `{share}` names one."""
         shared = {s.file for s in self.shares}
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for key in ("command", "before", "check"):
             for i, word in enumerate(getattr(self, key) or []):
                 for p in parsed(word):
                     if p.name == SHARE and p.argument not in shared:
-                        problems.append(((key, i), f"{{share:{p.argument or ''}}} names no file the request shares "
-                                                    f"({', '.join(sorted(shared)) or 'it shares none'})"))
+                        problems.append(((key, i), say("{share} names no file the request shares ({shared})",
+                                                       share="{share:%s}" % (p.argument or ""),
+                                                       shared=sorted(shared) or say("it shares none"))))
                     elif p.name == PYTHON and p.argument is not None:
-                        problems.append(((key, i), f"{{python}} takes no argument, not {quoted(p.argument)}"))
+                        problems.append(((key, i), say("{python} takes no argument, not {argument}",
+                                                       python="{python}", argument=p.argument)))
         return problems
 
     @property

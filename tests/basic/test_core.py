@@ -28,6 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.eventlog import EventLog, fold
 from femkit.core.locks import subject_lock
 from femkit.core import states
+from femkit.core.sentence import Piece, say
 
 
 TABLE = """\
@@ -258,14 +259,17 @@ def test_a_state_refuses_what_it_does_not_allow_in_its_own_tables_words_its_next
     on, facts = m.states("on"), LampFacts(bulb=True, power=True, switch=False, timer=False, name="hall-1")
     with refused(Refused, "lamp-lit", "hall-1") as caught:
         m.require(on, "replace", facts, "hall-1")
-    assert str(caught.value) == "hall-1 is lit: switch it off first" and caught.value.next == m.next(on, facts)
+    said = caught.value.sentence
+    assert (said.template, said.values) == ("{name} is lit: switch it off first", {"name": (Piece("hall-1", True),)})
+    assert caught.value.next == m.next(on, facts)
     with refused(Refused, "not-allowed", "hall-1"):
         m.require(m.states("off"), "off", facts, "hall-1")
     p = porch(tmp_path, GRID_REFUSES)
     dark = p.observe(PorchFacts(bulb=True, down=True, name="hall"))
     with refused(Refused, "grid-down", "hall") as caught:
         p.require(dark, "replace", PorchFacts(bulb=True, down=True, name="hall"), "hall")
-    assert str(caught.value) == "the grid of feeder-hall is down"
+    said = caught.value.sentence
+    assert (said.template, said.values) == ("the grid of {feeder} is down", {"feeder": (Piece("feeder-hall", True),)})
     assert [a.call.request for a in caught.value.next] == [{"lamp": "feeder-hall"}]
     assert p.require(dark, "report", PorchFacts(bulb=True, down=True, name="hall"), "hall").operation == "lamp.off"
 
@@ -598,8 +602,9 @@ def test_users_share_a_lock_and_a_change_is_refused_naming_each_and_what_ends_it
         with refused(Busy, "held", "env-x") as caught:
             with subject_lock("env-x"):
                 pass
-        assert str(caught.value).count("a user of env-x") == 2 and [n.command for n in caught.value.next] == ["end it"]
-        assert "long gone" not in str(caught.value)            # a holder that ended is not named
+        named = [p.text for p in caught.value.sentence.values["users"] if p.apart]
+        assert named.count("a user of env-x") == 2 and [n.command for n in caught.value.next] == ["end it"]
+        assert "a holder long gone" not in named               # a holder that ended is not named
         with refused(Busy, "held", "env-x"):
             require_free("env-x")
         with subject_lock("env-x", shared=True):            # one more user
@@ -688,15 +693,44 @@ def test_a_finding_says_where_and_what_would_be_right_and_never_chooses():
     """Fails if a finding's file and key, the one value that would be right, or the values that
     would, do not reach the text a person reads under it — or a finding can name one right value
     and choices at once, so that a fix would choose among them (core.md § 10; api.md § 4.4)."""
-    one = Issue(severity="error", code="wrong-dimension", subject="component:slab:groups.left", message="m",
+    one = Issue(severity="error", code="wrong-dimension", subject="component:slab:groups.left", sentence=say("m"),
                 file="components/slab/component.toml", key="groups.left", right="1")
-    several = Issue(severity="error", code="no-such-group", subject="physics:p:conditions.lft", message="n",
+    several = Issue(severity="error", code="no-such-group", subject="physics:p:conditions.lft", sentence=say("n"),
                     file="physics/p.toml", key="conditions.lft", choices=('"left"', '"right"'))
     assert text.findings([one, several]) == [
-        "  x m", "      components/slab/component.toml: groups.left", "      right: 1",
-        "  x n", "      physics/p.toml: conditions.lft", '      one of: "left", "right"']
+        "  x m", "      components/slab/component.toml: groups.left", "      right: `1`",
+        "  x n", "      physics/p.toml: conditions.lft", '      one of: `"left"` or `"right"`']
     with pytest.raises(ValidationError):
-        Issue(severity="error", code="both", subject="x", message="m", right="1", choices=("2", "3"))
+        Issue(severity="error", code="both", subject="x", sentence=say("m"), right="1", choices=("2", "3"))
+
+
+def test_each_value_in_a_sentence_is_formed_by_its_type_and_kept_by_its_name():
+    """Fails if a value in a sentence is formed otherwise than its type says — a text from a file
+    without its quotes, `None` as Python writes it, a path not from `~`, a list or choices joined
+    another way or an item not set apart, a sentence's own part set apart, a long value from a file
+    left whole or a long name or path cut — or is not kept under its name (core.md § 12)."""
+    from decimal import Decimal
+    from femkit.core.sentence import LONG, Piece, in_file, one_of, say
+    home, long = Path.home(), "x" * 80
+    said = say("{name}, {text}, {table}, {number}, {none}; {path}; {items}; {choices}; {part}; {cut}; {whole}; {far}",
+               name="bowtie", text=in_file("4"), table=in_file({"value": Decimal("0.1"), "unit": "m"}), number=4,
+               none=None, path=home / "projects" / "bowtie", items=["a", "b", "a", "c"],
+               choices=one_of(["elmer", "ngsolve"]), part=say("the project file and {name}", name="slab"),
+               cut=in_file(long), whole=long, far=home / long)
+
+    def apart(text: str) -> tuple[Piece, ...]:
+        return (Piece(text, True),)
+
+    assert said.values == {
+        "name": apart("bowtie"), "text": apart('"4"'), "table": apart('{value = 0.1, unit = "m"}'),
+        "number": apart("4"), "none": (Piece("unset", False),), "path": apart("~/projects/bowtie"),
+        "items": (Piece("a", True), Piece(", ", False), Piece("b", True), Piece(" and ", False), Piece("c", True)),
+        "choices": (Piece("elmer", True), Piece(" or ", False), Piece("ngsolve", True)),
+        "part": (Piece("the project file and ", False), Piece("slab", True)),
+        "cut": apart('"' + "x" * (LONG - 2) + "…"), "whole": apart(long), "far": apart(f"~/{long}")}
+    assert str(said) == ('`bowtie`, `"4"`, `{value = 0.1, unit = "m"}`, `4`, unset; `~/projects/bowtie`; `a`, `b` and '
+                         f'`c`; `elmer` or `ngsolve`; the project file and `slab`; `"{"x" * (LONG - 2)}…`; `{long}`; '
+                         f'`~/{long}`')
 
 
 class Shelf(Model):
@@ -745,7 +779,7 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
     "The command line writes a report as text, and a graph as its tables"; § 7.5: "a graph is
     written as its tables: its nodes, its wires, and each output holding a file, with the line that
     opens it")."""
-    found = Issue(severity="error", code="x", subject="part:a", message="m")
+    found = Issue(severity="error", code="x", subject="part:a", sentence=say("m"))
     opens = view.shell("gmsh run/geometry.xao")
     graph = view.Graph(nodes=[view.GraphNode(address="part:a", family=view.PART, kind="part", type="kind-a", label="a",
                                              state="errors", shows="needs attention", issues=[found]),
@@ -1006,7 +1040,7 @@ limit = 4
 
 # the finite element
 [numerics.element]
-# the element family: one of `lagrange`,
+# the element family: one of `lagrange` or
 # `nedelec`
 family = "lagrange"
 # its polynomial degree, wrongly
@@ -1016,7 +1050,7 @@ colour = "red"
 
 # the linear solver
 # [numerics.solver]
-# how it is solved: one of `direct`, `iterative`
+# how it is solved: one of `direct` or `iterative`
 # kind = "direct"
 
 # its steps, by name
@@ -1025,7 +1059,7 @@ colour = "red"
 # a note on a step, never compared
 [steps.potential]
 physics = "electrostatics"
-# the geometry order: one of `1`, `2`
+# the geometry order: one of `1` or `2`
 # order = 1
 # its resources
 resources = { ranks = 2 }
@@ -1054,11 +1088,11 @@ def test_a_fields_help_is_its_description_and_its_closed_values_alone():
     from femkit.core.schema import DeclaredKey, declared_by
     fields = [*Element.model_fields.items(), *Step.model_fields.items(), *Part.model_fields.items()]
     help = {name: described(f) for name, f in fields}
-    assert help["family"] == "the element family: one of `lagrange`, `nedelec`"
-    assert help["order"] == "the geometry order: one of `1`, `2`"
-    assert help["kinds"] == "what each must be: one of `length`, `angle`"
+    assert help["family"] == "the element family: one of `lagrange` or `nedelec`"
+    assert help["order"] == "the geometry order: one of `1` or `2`"
+    assert help["kinds"] == "what each must be: one of `length` or `angle`"
     assert help["limit"] == "the most it may take"
-    assert described(Roles.model_fields["commands"]) == "each command's name, by its role: one of `submit`, `query`"
+    assert described(Roles.model_fields["commands"]) == "each command's name, by its role: one of `submit` or `query`"
     assert help["schema_"] == "the shape"                   # its `doc`, models.md § 2, never said
     kind = DeclaredKey(("kind",), "the kind of calculation", values=("stationary",), manual="3-write-each-part.md")
     assert declared_by([kind])(("kind",)) == kind.help() == "the kind of calculation: one of `stationary`"
@@ -1167,7 +1201,7 @@ def test_a_file_that_does_not_load_says_each_problem_plainly_at_its_key_with_wha
     assert problem.choices[:len(choices)] == choices and (choices or problem.choices == ())
     with pytest.raises(ValidationError) as raw:
         model.model_validate(tomllib.loads(text))
-    assert not [e["msg"] for e in raw.value.errors() if e["msg"] in problem.reason], problem.reason
+    assert not [e["msg"] for e in raw.value.errors() if e["msg"] in str(problem.reason)], str(problem.reason)
 
 
 @pytest.mark.parametrize("written, path, line, lines", [
@@ -1197,8 +1231,9 @@ def test_a_declared_file_absent_not_text_or_no_toml_is_refused_at_the_file_its_l
         load_toml(file, Part)
     (problem,) = caught.value.problems
     assert (problem.path, problem.line) == (path, line)
-    assert all(re.search(rf"\b{n}\b", problem.reason) for n in lines), problem.reason
-    said = str(caught.value).removeprefix(f"{file}: ")
+    held = problem.reason.values
+    assert tuple(int(held[k][0].text) for k in ("first", "last") if k in held) == lines, str(problem.reason)
+    said = str(caught.value).removeprefix(f"`{file}`: ")
     assert line is None or len(re.findall(rf"\b{line}\b", said)) == 1, said
     try:
         tomllib.loads((written or b"").decode("utf-8"))

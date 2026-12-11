@@ -41,8 +41,8 @@ from pydantic import Field, create_model, model_serializer
 from femkit.core import persist, view
 from femkit.core.operations import Context
 from femkit.core.schema import LENGTH, Model
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import Units
-from femkit.core.words import quoted
 from femkit.definitions import catalogue
 from femkit.definitions.stages import StageKind
 from femkit.core.errors import Refused
@@ -55,7 +55,6 @@ from femkit.models import cases
 from femkit.models.observables import OBSERVABLE, OBSERVED
 from femkit.projects import door
 from femkit.projects.addresses import Address
-from femkit.projects.requests import PROJECT_CHECK
 
 #: The shape `stage.json` is written in (models.md § 2): a file of another reads `unreadable`, never as
 #: a stage (workflow.md § 4) — part of a stage's ID, so raising it makes every stage anew once.
@@ -63,7 +62,8 @@ SHAPE = 8
 
 
 #: The key of a field's words in the person's terms, where a stage made anew names what differs
-#: (workflow.md §§ 4, 10): `{}` the name of the entry — a file, a document's file, a stage's kind.
+#: (workflow.md §§ 4, 10): a sentence of femkit's own, `{name}` the name of the entry — a file, a
+#: document's file, a stage's kind — set apart by the message renderer (core.md § 12).
 SAID = "said"
 
 
@@ -116,7 +116,7 @@ def recorded(shape: Any) -> Any:
                   if (shape, f.name) not in form.UNRECORDED}
         name = "WriterInput" + ("" if shape is form.Handed else shape.__name__)
         return create_model(name, __base__=Model, __doc__=f"Of a solve's writer input, as its record holds it: "
-                                                        f"{quoted(shape.__name__)} (`femkit/engines/form.py`).",
+                                                        f"`{shape.__name__}` (`femkit/engines/form.py`).",
                             **fields)
     held, args = typing.get_origin(shape), typing.get_args(shape)
     if held is tuple:
@@ -136,7 +136,7 @@ Documents = create_model(
     __doc__="Each document of a stage's record, by its kind, with its whole content, in the shape the stage "
             "programs' documents declare (`femkit/engines/stages/documents.py`), and a solve's writer input in "
             "the shape `femkit/engines/form.py` declares",
-    **{kind: (runs.model(kind) | None, Field(default=None, description=f"its {quoted(kind)} document"))
+    **{kind: (runs.model(kind) | None, Field(default=None, description=f"its `{kind}` document"))
        for kind in documents.SHAPES},
     **{WRITER_INPUT: (recorded(form.Handed) | None, Field(
         default=None, description="for a solve, its writer input: every value its engine's write is handed, with its "
@@ -172,14 +172,14 @@ class Record(Model):
                       json_schema_extra={"doc": "workflow.md § 2.1", **_said("its kind")})
     takes_from: dict[str, Took] = Field(description="each input it reads from a stage before it, by the role its "
                                                     "program calls it: the stage that writes it",
-                                        json_schema_extra=_said("the {} stage it reads"))
+                                        json_schema_extra=_said("the {name} stage it reads"))
     documents: Documents = Field(description="each document femkit writes for it, by its kind, with its whole "
-                                             "content", json_schema_extra=_said("the {} femkit writes for it"))
+                                             "content", json_schema_extra=_said("the {name} femkit writes for it"))
     filler: StageTool | None = Field(description="what fills it, where a filler does: its type, its name and the "
                                               "SHA-256 of the parts of its declaration it is made from",
-                                  json_schema_extra=_said("what fills it ({})"))
+                                  json_schema_extra=_said("what fills it ({name})"))
     brings: dict[str, str] = Field(description="each file of the part it brings, by its name, with its SHA-256",
-                                   json_schema_extra=_said("your file {}"))
+                                   json_schema_extra=_said("your file {name}"))
     extras: Extras = Field(description="for a solve, its case's ID, until checklist item 14b")
     engine: str | None = Field(description="the engine, for a kind keyed by it", json_schema_extra=_said("the engine"))
 
@@ -241,31 +241,39 @@ def _words(model: type[Model], field: str) -> str:
     return (model.model_fields[field].json_schema_extra or {})[SAID]
 
 
-def differs(old: Record, new: Record, files: Mapping[str, str]) -> list[str]:
+def _entry(words: str, name: Any) -> Sentence:
+    """An entry of a stage's record in the person's words (`SAID`), its name set apart where they
+    name it."""
+    return say(words, name=name) if "{name}" in words else say(words)
+
+
+def differs(old: Record, new: Record, files: Mapping[str, str]) -> list[Sentence]:
     """Each entry of a stage's record that differs between ``old`` and the ``new`` stage that
     replaces it, in the person's words, each its field's own (`SAID`; workflow.md §§ 4, 10): `your
     file geometry.py`, `the recipe.json femkit writes for it` — a document by its file in the
-    stage's folder, ``files`` — `the mesh stage it reads`, `the values femkit hands the engine`."""
+    stage's folder, ``files`` — `the mesh stage it reads`, `the values femkit hands the engine`;
+    each name in them set apart (core.md § 12)."""
     was, now = _held(old), _held(new)
     named_ = {"takes_from": lambda role, m: m.takes_from[role].kind, "documents": lambda kind, m: files.get(kind, kind),
               "brings": lambda name, m: name}
-    out: list[str] = []
+    out: list[Sentence] = []
     for key in Record.model_fields:
         a, b = was.get(key), now.get(key)
         if a == b:
             continue
         if key == "extras":
-            out += [_words(Extras, k) for k in Extras.model_fields if (a or {}).get(k) != (b or {}).get(k)]
+            out += [say(_words(Extras, k)) for k in Extras.model_fields if (a or {}).get(k) != (b or {}).get(k)]
         elif key in named_:
             a, b = a or {}, b or {}
             for name in sorted({*a, *b}):
                 if a.get(name) == b.get(name):
                     continue
                 own = (Documents.model_fields[name].json_schema_extra or {}).get(SAID) if key == "documents" else None
-                out.append(own or _words(Record, key).format(named_[key](name, new if name in b else old)))
+                out.append(say(own) if own else
+                           _entry(_words(Record, key), named_[key](name, new if name in b else old)))
         else:
             held = getattr(new, key)
-            out.append(_words(Record, key).format(held.name if isinstance(held, StageTool) else held))
+            out.append(_entry(_words(Record, key), held.name if isinstance(held, StageTool) else held))
     return list(dict.fromkeys(out))
 
 
@@ -322,8 +330,9 @@ def within(kind: StageKind, job: Resources) -> Resources:
 class Handing:
     """What building a stage's documents reads beside the stage (workflow.md § 5): the unit table;
     the artifact types; the programs; the artifact type of the run-status record (`stages.toml`'s
-    `status`); the name of a run's record of what it shared; the study's formulation; and the
-    project as opened — the part a stage brings, its files and its text."""
+    `status`); the name of a run's record of what it shared; the study's formulation; the project
+    as opened — the part a stage brings, its files and its text; and the project's check, as its
+    folder's state allows it (`projects.state.checking`): the next step of a refusal here."""
 
     units: Units
     artifacts: Mapping[str, Any]
@@ -332,6 +341,7 @@ class Handing:
     shared: str
     formulation: Any
     opened: door.Opened
+    check: tuple[view.Action, ...]
 
 
 def _number(held: cases.Exact | None) -> float | None:
@@ -450,10 +460,10 @@ def _observe(s: Any, h: Handing) -> dict:
     defs = {name: handed(s.values.get(name)) for name in sorted(taken)}
     lacking = [n for n, v in defs.items() if v is None]
     if lacking:
-        raise Refused(f"the observables of {part.address.name} take {quoted(lacking[0])}, which has no value at a case "
-                      f"of {s.study.address.name} femkit can hand them: a whole number, a real or a complex one",
-                      (view.command(PROJECT_CHECK, project=h.opened.project.name),),
-                      code=NOT_HANDED, subject=str(Address(part.address.kind, part.address.name, ("observables",))))
+        raise Refused(say("the observables of {part} take {name}, which has no value at a case of {study} femkit can "
+                          "hand them: a whole number, a real or a complex one", part=part.address.name, name=lacking[0],
+                          study=s.study.address.name),
+                      h.check, code=NOT_HANDED, subject=str(Address(part.address.kind, part.address.name, ("observables",))))
     solve = next(i.source for i in s.takes.values() if i.source.declared.sourced("outputs") == "form")
     script = h.opened.layout.script(part.address.kind)
     (program,) = programs_in([s.declared.program], h.programs)

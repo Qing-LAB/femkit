@@ -14,10 +14,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from femkit.config import settings
-from femkit.core import text, view
+from femkit.core import view
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
-from femkit.core.words import quoted
+from femkit.core.sentence import say
 from femkit.projects import layout as layouts
 from femkit.projects import names
 from femkit.projects.project import PROJECT_FILE, Project
@@ -45,7 +45,7 @@ def stated(ctx: Context) -> Path:
     setting is (`settings.unset_refusal`): `config init`, which asks for it, its next step."""
     folder = settings.load(ctx).config.paths.projects
     if folder is None:
-        raise settings.unset_refusal([KEY], f"no projects root: {KEY} is unset")
+        raise settings.unset_refusal([KEY], say("no projects root: {key} is unset", key=KEY))
     return folder
 
 
@@ -55,8 +55,9 @@ def root(ctx: Context) -> Path:
     when it is no folder."""
     folder = stated(ctx)
     if not folder.is_dir():
-        raise Refused(f"the projects root {text.path(folder)} ({KEY}) is not a folder: `project demos` or a first "
-                      "`project new` makes it", (*_make_root(), _change_root()), code="no-root", subject=str(folder))
+        raise Refused(say("the projects root {root} ({key}) is not a folder: `project demos` or a first `project new` "
+                          "makes it", root=folder, key=KEY), (*_make_root(), _change_root()), code="no-root",
+                      subject=str(folder))
     return folder
 
 
@@ -127,7 +128,7 @@ def named(ctx: Context, name: str) -> Project:
     top = root(ctx)
     wanted = Project(top, name)   # the name rule: `bad-name`
     if along(ctx, top, tuple(names.steps(name))) != wanted:
-        raise UsageError(f"no project {quoted(name)} under the projects root {text.path(top)}",
+        raise UsageError(say("no project {name} under the projects root {root}", name=name, root=top),
                          (view.command(PROJECT_LIST, note="the projects there"),), code="no-such-project",
                          subject=name)
     return wanted
@@ -146,8 +147,8 @@ def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
     here, real = cwd.resolve(), top.resolve()
     found = along(ctx, top, here.relative_to(real).parts) if here.is_relative_to(real) else None
     if found is None:
-        raise UsageError(f"{text.path(cwd)} is not in a project under {text.path(top)}: name one with --project, or "
-                         "run the command in its folder",
+        raise UsageError(say("{folder} is not in a project under {root}: name one with {option}, or run the command "
+                             "in its folder", folder=cwd, root=top, option="--project"),
                          (view.command(PROJECT_LIST, note="the projects there, to name one"),),
                          code="not-in-a-project", subject=str(cwd))
     return found

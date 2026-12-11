@@ -15,6 +15,7 @@ from femkit.core import view
 from femkit.core.errors import Refusal, Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
+from femkit.core.sentence import say
 from femkit.jobs import prepare
 from femkit.models import requests as engine_field
 from femkit.models import study
@@ -33,11 +34,12 @@ def again(req: Any, opened: Opened, verb: view.Verb, **more: Any) -> view.Action
     return view.command(verb, **{**held, "project": opened.project.name, **more})
 
 
-def engine(req: Any, opened: Opened, c: Checking, part: ProjectPart, verb: view.Verb) -> None:
+def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPart, verb: view.Verb) -> None:
     """The engine the request names, before anything else (workflow.md §§ 2.2, 7), for the command
     ``verb``: refused where it names none, one way in every command that names who solves
     (`requests.unchosen`) — and where no engine environment declares it, with the one
-    closest it may mean (`requests.unknown`), each refusal written once, with the field; `Refused` ·
+    closest it may mean among those ``ctx``'s definitions declare (`requests.unknown`), each refusal
+    written once, with the field; `Refused` ·
     `has-findings`, carrying the error `no-input` at the study's `mesh`, where its plan makes no mesh
     at a geometry order of the study's cases (`study.solvers`) — each refusal's next steps ``verb``
     with each engine that can solve the study."""
@@ -48,13 +50,13 @@ def engine(req: Any, opened: Opened, c: Checking, part: ProjectPart, verb: view.
     if named is None:
         raise engine_field.unchosen(address.name, steps)
     if named not in c.engines:
-        raise engine_field.unknown(named, known, steps)
+        raise engine_field.unknown(named, verb.request, steps, ctx)
     if can is not None and named not in can:
         why = graph.taking(c, part, named)
         mesh = Address(address.kind, address.name, ("mesh",))
-        raise Refused(f"the engine {named} cannot make the mesh the study {address.name} asks for", steps,
-                      code="has-findings", subject=str(mesh),
-                      issues=[door.finding(opened, mesh, code=graph.NO_INPUT, message=why)])
+        raise Refused(say("the engine {engine} cannot make the mesh the study {study} asks for", engine=named,
+                          study=address.name), steps, code="has-findings", subject=str(mesh),
+                      issues=[door.finding(opened, mesh, code=graph.NO_INPUT, sentence=why)])
 
 
 def flowed(req: Any, ctx: Context, verb: view.Verb) -> tuple[Opened, Checking, ProjectPart, graph.Derived, Issue | None]:
@@ -67,7 +69,7 @@ def flowed(req: Any, ctx: Context, verb: view.Verb) -> tuple[Opened, Checking, P
     the one reason the stages cannot form, as the cases or the stages refuse it, unchanged
     (workflow.md §§ 3, 7)."""
     opened, c, part, found = study_of(req, ctx)
-    engine(req, opened, c, part, verb)
+    engine(req, ctx, opened, c, part, verb)
     derived, waits = graph.formed(ctx, opened, c, part, found, kept(ctx, opened, req.study), req.engine)
     return opened, c, part, derived, waits
 

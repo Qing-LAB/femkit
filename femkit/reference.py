@@ -27,10 +27,10 @@ from femkit.core import dirs, homerule, markdown, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.persist import atomic_write_text, inline_text, json_text, read_text
+from femkit.core.persist import atomic_write_text, json_text, read_text
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say, toml_line
 from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
 from femkit.envs import control
@@ -149,8 +149,18 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
 
 
 def _issues(err: DefinitionError) -> list[Issue]:
-    """A file that does not load, as findings: one per problem, with its file and key path."""
-    return [Issue(severity="error", code="definition-invalid", subject=err.file, message=line) for line in err.lines()]
+    """A file that does not load, as findings: one per problem, its own sentence with its file and key
+    path (core.md § 12)."""
+    return [Issue(severity="error", code="definition-invalid", subject=err.file,
+                  sentence=say("{file}: {at}: {reason}", file=Path(err.file), at=p.at, reason=p.reason))
+            for p in err.problems]
+
+
+def _definition_invalid(file: str | Path, said: Sentence) -> Issue:
+    """A finding of `schema check` at a file of the definitions or of femkit's code: its file, then
+    what is wrong there."""
+    return Issue(severity="error", code="definition-invalid", subject=str(file),
+                 sentence=say("{file}: {said}", file=Path(file), said=said))
 
 
 def _machine_issues(root: Path) -> list[Issue]:
@@ -162,12 +172,11 @@ def _machine_issues(root: Path) -> list[Issue]:
     out: list[Issue] = []
     bound = {b.machine: b for b in states.bindings()}
     tables = {path.stem: path for path in catalogue.each(root, "states")}
-    out += [Issue(severity="error", code="definition-invalid", subject=str(path),
-                  message=f"{path}: no code of femkit's is bound to the machine {name!r}: its facts are gathered by none")
+    out += [_definition_invalid(path, say("no code of femkit's is bound to the machine {name}: its facts are gathered "
+                                          "by none", name=name))
             for name, path in tables.items() if name not in bound]
-    out += [Issue(severity="error", code="definition-invalid", subject=str(catalogue.state_file(root, name)),
-                  message=f"{catalogue.state_file(root, name)}: femkit's code binds the machine {name!r}, whose table "
-                          "is not there")
+    out += [_definition_invalid(catalogue.state_file(root, name), say("femkit's code binds the machine {name}, whose "
+                                                                      "table is not there", name=name))
             for name in bound if name not in tables]
     for name, binding in bound.items():
         if name in tables:
@@ -186,25 +195,25 @@ def _package_issues(cat, root: Path) -> list[Issue]:
     tables, schema, stages = set(project_file.tables()), Path(project_file.__file__), catalogue.located(root, "stages")
     running = {k.environment: name for name, k in cat.stages.kinds.items()
                if k.brings is not None and isinstance(k.environment, str)}
-    said = [(schema, f"the project file's table `[{t}]` is named after no tool environment, so what it lists "
-                     "would reach none") for t in sorted(tables)
+    said = [(schema, say("the project file's table {table} is named after no tool environment, so what it lists "
+                         "would reach none", table=f"[{t}]")) for t in sorted(tables)
             if t not in cat.environments or not cat.environments[t].tool]
-    said += [(stages, f"the stage kind {quoted(kind)} runs your scripts in {quoted(env)}, which has no table of packages in the "
-                      "project file, so what those scripts need could not be listed")
+    said += [(stages, say("the stage kind {kind} runs your scripts in {environment}, which has no table of packages in "
+                          "the project file, so what those scripts need could not be listed", kind=kind,
+                          environment=env))
              for env, kind in sorted(running.items()) if env not in tables]
-    said += [(schema, f"the project file's table `[{t}]`: no stage kind that runs your scripts runs in {quoted(t)}, so "
-                      "no script would import what it lists") for t in sorted(tables - set(running))]
-    return [Issue(severity="error", code="definition-invalid", subject=str(file), message=f"{file}: {m}")
-            for file, m in said]
+    said += [(schema, say("the project file's table {table}: no stage kind that runs your scripts runs in "
+                          "{environment}, so no script would import what it lists", table=f"[{t}]", environment=t))
+             for t in sorted(tables - set(running))]
+    return [_definition_invalid(file, m) for file, m in said]
 
 
 def _template_issues(cat) -> list[Issue]:
     """Each template is a project named bare — one step of the name rule — holding its project
     file (projects.md § 7). Here, above both layers, as the definitions may not import `projects`;
     each template's own check is `project check`'s."""
-    return [Issue(severity="error", code="definition-invalid", subject=str(folder),
-                  message=f"{folder}: a template is a project named by one step of the name rule, holding "
-                          f"{PROJECT_FILE}")
+    return [_definition_invalid(folder, say("a template is a project named by one step of the name rule, holding "
+                                            "{file}", file=PROJECT_FILE))
             for name, folder in cat.templates.items()
             if "/" in name or location.project_at(folder.parent, name) is None]
 
@@ -230,9 +239,9 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
         for name, b in f.benchmarks.items():
             subject = f"formulations/{fid}.toml: benchmarks.{name}"
 
-            def problem(message: str) -> None:
+            def problem(said: Sentence) -> None:
                 out.append(Issue(severity="error", code="benchmark-invalid", subject=subject,
-                                 message=f"{subject}: {message}"))
+                                 sentence=say("{subject}: {said}", subject=subject, said=said)))
             try:
                 opened = door.open_project(Project(cat.templates[b.project].parent, b.project), ctx)
             except DefinitionError as exc:
@@ -241,30 +250,39 @@ def _benchmark_issues(cat, ctx: Context) -> list[Issue]:
             c = checking.Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=False))
             for finding in checking.findings(c):
                 if finding.severity == "error":
-                    problem(f"{finding.file}: {finding.key or '<file>'}: {finding.message}")
+                    problem(say("{file}: {key}: {said}", file=finding.file, key=finding.key or say("<file>"),
+                                said=finding.sentence))
             study_kind, part_kind = opened.layout.kind_of(STUDY_SCHEMA), opened.layout.kind_of(OBSERVABLES_SCHEMA)
             studies = [p for p in opened.parts.values() if p.address.kind == study_kind and p.data is not None]
             if not studies:
-                problem(f"its project {b.project} holds no study that loads")
+                problem(say("its project {project} holds no study that loads", project=b.project))
                 continue
             for study in studies:
                 for step in study.data.steps.values():
                     physics = cites(c, "physics", step.physics, type(step))
                     if physics is not None and isinstance(physics.data, Physics) and physics.data.formulation != fid:
-                        problem(f"its study {study.address.name}'s step solves {physics.data.formulation}, not {fid}")
+                        problem(say("its study {study}'s step solves {solves}, not {formulation}",
+                                    study=study.address.name, solves=physics.data.formulation, formulation=fid))
             read = {s.address.name for s in studies}
             units = {o: spec.unit for p in opened.parts.values() if p.address.kind == part_kind and p.data is not None
                      and read & set(p.data.studies) for o, spec in p.data.observables.items()}
             for observable, value in b.reference.items():
                 if observable not in units:
-                    problem(f"reference.{observable}: no observables part reading its studies gives such an "
-                            "observable")
+                    problem(say("{key}: no observables part reading its studies gives such an observable",
+                                key=f"reference.{observable}"))
                 elif c.units.measure(value).dimension != c.units.unit(units[observable]).dimension:
-                    problem(f"reference.{observable}: {value.unit!r} is not in the dimension of {units[observable]}")
+                    problem(say("{key}: {unit} is not in the dimension of {its}", key=f"reference.{observable}",
+                                unit=value.unit, its=units[observable]))
     return out
 
 
 # ------------------------------------------------------------------ rendering
+
+def _code(value: Any) -> str:
+    """A value as the reference pages write it, as Markdown code — documents, not sentences
+    (core.md § 12): a name or a key as it is; any other value as its file writes it (`toml_line`)."""
+    return f"`{value if isinstance(value, str) else toml_line(value)}`"
+
 
 def _type_name(annotation: Any) -> str:
     name = " or ".join(_one_type(a) for a in alternatives(annotation))
@@ -273,13 +291,13 @@ def _type_name(annotation: Any) -> str:
 
 def _one_type(annotation: Any) -> str:
     if values := allowed(annotation):                            # a Literal's values, text or not
-        return " \\| ".join(quoted(a) for a in values)
+        return " \\| ".join(_code(a) for a in values)
     if (item := items_of(annotation)) is not None:
         return f"list of {_type_name(item)}"
     if (value := values_of(annotation)) is not None:
         return f"table of {_type_name(keys_of(annotation))} → {_type_name(value)}"
     if isinstance(annotation, type) and issubclass(annotation, enum.Enum):
-        return " \\| ".join(quoted(m.value) for m in annotation)
+        return " \\| ".join(_code(m.value) for m in annotation)
     if isinstance(annotation, type) and issubclass(annotation, Model):
         return f"[{annotation.__name__}](#{annotation.__name__.lower()})"
     return {str: "text", int: "integer", float: "number", Decimal: "number", bool: "boolean", Path: "path"}.get(
@@ -297,7 +315,7 @@ def _default(field: FieldInfo) -> str:
         return "—"
     if isinstance(value, Model):
         return "see table"
-    return quoted(inline_text(value)) if value not in ([], {}) else "empty"   # as the file writes it
+    return _code(toml_line(value)) if value not in ([], {}) else "empty"   # as the file writes it
 
 
 def _nested(annotation: Any) -> list[type[Model]]:
@@ -343,7 +361,7 @@ def render_model(model: type[Model], seen: set) -> list[str]:
             meaning += f". {QUANTITIES[extra['quantity']].sentence.capitalize()}"
         if "placeholders" in extra:
             meaning += ". Placeholders: " + ", ".join("`{%s}`" % p for p in extra["placeholders"])
-        lines.append(f"| {quoted(field.alias or name)} | {_type_name(field.annotation)} | {_default(field)} | {meaning} |")  # the key as written
+        lines.append(f"| {_code(field.alias or name)} | {_type_name(field.annotation)} | {_default(field)} | {meaning} |")  # the key as written
         nested += _nested(field.annotation)
     lines.append("")
     for sub in nested:
@@ -392,7 +410,7 @@ def _shown(value: Any) -> str:
         return ", ".join(_shown(v) for v in value) or "—"
     if isinstance(value, dict):
         return "; ".join(f"{k}: {_shown(v)}" for k, v in value.items()) or "—"
-    return quoted(inline_text(value))
+    return _code(toml_line(value))
 
 
 def _entries(entries: dict[str, Model], key: str) -> list[str]:
@@ -403,13 +421,13 @@ def _entries(entries: dict[str, Model], key: str) -> list[str]:
     model = type(next(iter(entries.values())))
     names = list(model.model_fields)
     return _table([key, *(model.model_fields[n].alias or n for n in names)],
-                  [[f"`{name}`", *(_shown(getattr(entry, n)) for n in names)] for name, entry in entries.items()])
+                  [[_code(name), *(_shown(getattr(entry, n)) for n in names)] for name, entry in entries.items()])
 
 
 def render_types(root: Path) -> list[str]:
     """The catalogue's one list of the types of shipped definition, in the order they load, each
     with where its files are and its model (definitions.md § 2.1)."""
-    rows = [[f"`{kind.name}`", kind.metadata['files'],
+    rows = [[_code(kind.name), kind.metadata['files'],
              f"[{model.__name__}](#{model.__name__.lower()})" if (model := kind.metadata["model"]) else
              "a project's parts"] for kind in fields(catalogue.Catalogue)]
     return ["## The types, in the order they load", "",
@@ -426,11 +444,11 @@ def render_home(root: Path) -> list[str]:
     tops = homerule.HomeFolders.model_fields
     inside = homerule.InsideFolders.model_fields
     places = rule.inside.model_dump()
-    rows = [[f"`{name}`", f"<home>/{place}/", tops[name].description]
+    rows = [[_code(name), f"<home>/{place}/", tops[name].description]
              for name, place in rule.folders.model_dump().items()]
-    rows += [[f"`{name}`", f"<home>/{getattr(rule.folders, held['folder'])}/{held['place']}/",
+    rows += [[_code(name), f"<home>/{getattr(rule.folders, held['folder'])}/{held['place']}/",
               inside[name].description] for name, held in places.items()]
-    listed = ", ".join(f"`{f}`" for f in rule.every_file)
+    listed = ", ".join(_code(f) for f in rule.every_file)
     return ["## Its folders", "",
             f"The home is the folder `{rule.variable}` names, else `~/{rule.default}`. Every folder femkit uses "
             f"in it lies at its place below; code takes each by its name. `config path` lists every file of "
@@ -449,7 +467,7 @@ def render_files(root: Path) -> list[str]:
             "from its folder as it opens, and what it holds.", "",
             *_entries(declared.files, "role"),
             "## What the run script says when it stops", "",
-            *_table(["reason", "it says"], [[f"`{r}`", said] for r, said in declared.stops.items()])]
+            *_table(["reason", "it says"], [[_code(r), said] for r, said in declared.stops.items()])]
 
 
 def render_layout(root: Path) -> list[str]:
@@ -479,18 +497,18 @@ def render_machines(root: Path) -> list[str]:
            "other kinds, and the module whose code gathers the facts its rules read. Each machine follows whole "
            "below.", "",
            *_table(["machine", "its label", "its facts gathered by"],
-                   [[f"[{name}](#{markdown.anchor(name)})", t.label or "—", f"`{bound.get(name, '—')}`"]
+                   [[f"[{name}](#{markdown.anchor(name)})", t.label or "—", _code(bound.get(name, '—'))]
                     for name, t in tables.items()])]
     for name, t in tables.items():
         rules: dict[str, list[str]] = {}
         for rule in t.rules:                  # in order: the first that holds gives the state
-            rules.setdefault(rule.state, []).append(f"`{rule.when}`")
+            rules.setdefault(rule.state, []).append(_code(rule.when))
         out += [f"## {name}", "", f"`femkit/data/states/{name}.toml`"
                 + (f"; past its own states, a subject is in `{t.past}`'s" if t.past else "") + ".", ""]
         out += _table(["state", "observed when", "it means", "it allows", "femkit does", "its word"],
-                      [[f"`{state}`", " or ".join(rules.get(state, [])) or "—", uncited(said),
-                        ", ".join(f"`{a}`" for a in t.actions.get(state, {})) or "—",
-                        ", ".join(f"`{d}`" for d in (t.does or {}).get(state, [])) or "—",
+                      [[_code(state), " or ".join(rules.get(state, [])) or "—", uncited(said),
+                        ", ".join(_code(a) for a in t.actions.get(state, {})) or "—",
+                        ", ".join(_code(d) for d in (t.does or {}).get(state, [])) or "—",
                         (t.shows or {}).get(state) or "—"] for state, said in t.states.items()])
         if t.tasks:
             out += ["Its tasks:", "", *_entries(t.tasks, "task")]

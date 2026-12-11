@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Document as DocumentPart } from "../generated/schemas";
+import type { Document as DocumentPart, Sentence as Said } from "../generated/schemas";
 import bundle from "../generated/bundle.json";
 import { server } from "../kernel/client";
 import { useDeclared } from "../kernel/declared";
 import { Banner } from "../elements/Banner";
 import { Document } from "../elements/Document";
 import { Empty } from "../elements/Empty";
+import { Sentence } from "../elements/Sentence";
 import { fragment, place as here } from "../kernel/documents";
 import "./Documents.css";
 
@@ -67,13 +68,13 @@ export function Documents() {
   const [files, setFiles] = useState<string[] | null>(null);
   const [place, setPlace] = useState(where(page.documents.first));
   const [doc, setDoc] = useState<DocumentPart | null>(null);
-  const [lost, setLost] = useState<string | null>(null);
+  const [lost, setLost] = useState<string | Said | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     void server.documents().then((o) => {
       if (o.kind === "ok") return setFiles(o.value.files);
-      setLost(o.kind === "refused" ? o.refusal.message : bundle.gate.says[o.kind === "unreachable" ? "unreachable" : "unreadable"]);
+      setLost(o.kind === "refused" ? o.refusal.sentence : bundle.gate.says[o.kind === "unreachable" ? "unreachable" : "unreadable"]);
     });
     const onHash = () => setPlace(where(page.documents.first));
     window.addEventListener("hashchange", onHash);
@@ -86,7 +87,7 @@ export function Documents() {
     if (doc?.path === place.doc) return;
     void server.document(place.doc).then((o) => {
       if (o.kind === "ok" && "text" in o.value) setDoc(o.value);
-      else setLost(o.kind === "refused" ? o.refusal.message : bundle.gate.says.unreadable);
+      else setLost(o.kind === "refused" ? o.refusal.sentence : bundle.gate.says.unreadable);
     });
   }, [place.doc]);
 
@@ -98,7 +99,7 @@ export function Documents() {
         <nav className="documents__nav">{files && <FolderView folder={tree(files)} open={open} toggle={toggle} current={place.doc} />}</nav>
       </aside>
       <main className="documents__main">
-        {lost && <Empty icon={page.controls.documents.icon ?? undefined} title={lost} />}
+        {lost && <Empty icon={page.controls.documents.icon ?? undefined} title={<Sentence text={lost} />} />}
         {!doc && !lost && <Empty title={page.says.loading} />}
         {doc && files && <Document document={doc} documents={files} at={place.at} />}
       </main>

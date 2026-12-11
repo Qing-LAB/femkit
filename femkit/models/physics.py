@@ -26,8 +26,8 @@ from pydantic import Field
 
 from femkit.core import view
 from femkit.core.issues import Issue
-from femkit.core.schema import DeclaredKey, as_reference, help_text, written_keys
-from femkit.core.words import quoted
+from femkit.core.schema import DeclaredKey, as_reference, closest, help_text, written_keys
+from femkit.core.sentence import Sentence, say
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
@@ -127,17 +127,21 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     yield from cited(c, part)
     f = c.formulations.get(data.formulation)
     if f is None:
-        yield c.issue(part, "formulation", code="no-such-formulation", choices=sorted(c.formulations),
-                      message=f"{quoted(data.formulation)} is not a formulation femkit has")
+        yield c.issue(part, "formulation", code="no-such-formulation",
+                      choices=closest(data.formulation, sorted(c.formulations)),
+                      sentence=say("{formulation} is not a formulation femkit has", formulation=data.formulation))
         return
     for dimension, meaning in data.meaning.items():
         if dimension not in f.meanings:
-            yield c.issue(part, "meaning", dimension, code="no-such-dimension", choices=sorted(f.meanings),
-                          message=f"{data.formulation} states what {' and '.join(sorted(f.meanings))} dimensions "
-                                  f"mean, not {dimension}")
+            yield c.issue(part, "meaning", dimension, code="no-such-dimension",
+                          choices=closest(dimension, sorted(f.meanings)),
+                          sentence=say("{formulation} states what {dimensions} dimensions mean, not {dimension}",
+                                       formulation=data.formulation, dimensions=sorted(f.meanings), dimension=dimension))
         elif meaning not in f.meanings[dimension]:
-            yield c.issue(part, "meaning", dimension, code="no-such-meaning", choices=f.meanings[dimension],
-                          message=f"{quoted(meaning)} is not what {dimension}-D can mean for {data.formulation}")
+            yield c.issue(part, "meaning", dimension, code="no-such-meaning",
+                          choices=closest(meaning, f.meanings[dimension]),
+                          sentence=say("{meaning} is not what {frame} can mean for {formulation}", meaning=meaning,
+                                       frame=Sentence.plain(f"{dimension}-D"), formulation=data.formulation))
     for table, (noun, _) in TABLES.items():
         allowed = kinds(f, table)
         for name, entry in getattr(data, table).items():
@@ -149,19 +153,21 @@ def _entry(c: Checking, part: ProjectPart, at: tuple[str, str], noun: str, entry
     """One condition or source: its kind, one the formulation allows, and the parameters it lists."""
     spec = allowed.get(entry.kind)
     if spec is None:
-        yield c.issue(part, *at, "kind", code="no-such-kind", choices=list(allowed),
-                      message=f"{quoted(entry.kind)} is no {noun} kind of {formulation}")
+        yield c.issue(part, *at, "kind", code="no-such-kind", choices=closest(entry.kind, allowed),
+                      sentence=say("{kind} is no {noun} kind of {formulation}", kind=entry.kind, noun=say(noun),
+                                   formulation=formulation))
         return
     for key in sorted(set(entry.parameters) - set(spec.parameters)):
         yield c.issue(part, *at, key, code="unknown-parameter",
-                      message=f"a {entry.kind} {noun} takes {', '.join(sorted(spec.parameters)) or 'no parameter'}, "
-                              f"not {key}")
+                      sentence=say("a {kind} {noun} takes {parameters}, not {key}", kind=entry.kind, noun=say(noun),
+                                   parameters=sorted(spec.parameters) or say("no parameter"), key=key))
     for key, parameter in spec.parameters.items():
         given: Any = entry.parameters.get(key)
         if given is None:
             yield c.issue(part, *at, key, code="missing-parameter",
-                          message=f"the {entry.kind} {noun} {at[1]} has no {key}: "
-                                  f"{help_text(parameter.description, unit=parameter.unit)}")
+                          sentence=say("the {kind} {noun} {name} has no {key}: {help}", kind=entry.kind,
+                                       noun=say(noun), name=at[1], key=key,
+                                       help=Sentence.plain(help_text(parameter.description, unit=parameter.unit))))
             continue
         yield from c.measure(part, (*at, key), given, c.units.unit(parameter.unit).dimension,
                              f"in the dimension of {parameter.unit}", unit=parameter.unit)[1]

@@ -26,6 +26,7 @@ import tomlkit
 
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.paths import nearest_existing
+from femkit.core.sentence import BARE, Sentence, number_text, say, toml_line
 
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
@@ -249,8 +250,8 @@ def move(source: Path, path: Path, *, replace: bool = True) -> Path:
 
 
 def _cross_device(source: Path, path: Path) -> Refused:
-    return Refused(f"{source} and {path} are on different file systems; femkit moves only within one",
-                   code="cross-device", subject=f"{source} -> {path}")
+    return Refused(say("{source} and {path} are on different file systems; femkit moves only within one",
+                       source=source, path=path), code="cross-device", subject=f"{source} -> {path}")
 
 
 def one_rename(source: Path, path: Path) -> None:
@@ -362,8 +363,10 @@ def zip_stream(entries: Iterable[ZipEntry], cut: Callable[[Path, int], None] | N
 
 def _changed(entry: ZipEntry) -> PlanStale:
     """A file of a zip that is shorter when it is read than when it was measured."""
-    return PlanStale(f"{entry.source} got shorter since the zip was planned ({entry.size} bytes then); "
-                     "the zip stops here", code="changed-since", subject=str(entry.source))
+    from femkit.core.text import count   # here, not at the top: the text a person reads lies above this module
+    return PlanStale(say("{source} got shorter since the zip was planned ({size} then); the zip stops here",
+                         source=Path(entry.source), size=say(count(entry.size, "byte"))), code="changed-since",
+                     subject=str(entry.source))
 
 
 def _dos_time(entry: ZipEntry) -> tuple[int, int]:
@@ -464,11 +467,11 @@ def json_value(text: str) -> Any:
 @dataclass(frozen=True)
 class Read:
     """A file femkit writes, as found (`read_record`): there or not, what it holds when it reads,
-    and why it does not."""
+    and why it does not, a sentence's part (core.md § 12)."""
 
     there: bool
     value: Any = None
-    problem: str | None = None
+    problem: Sentence | None = None
 
     @property
     def reads(self) -> bool:
@@ -497,7 +500,7 @@ def read_record(file: Path, model: type) -> Read:
     try:
         held = read_text(file)
     except UnicodeDecodeError as exc:
-        return Read(True, None, f"is not UTF-8 text: {exc}")
+        return Read(True, None, say("is not UTF-8 text: byte {at} is not", at=exc.start + 1))
     if held is None:
         return Read(False)
     try:
@@ -505,7 +508,7 @@ def read_record(file: Path, model: type) -> Read:
     except DefinitionError as exc:
         return Read(True, None, exc.summary())
     except ValueError as exc:
-        return Read(True, None, f"is not JSON: {exc}")
+        return Read(True, None, say("is not JSON: {why}", why=Sentence.plain(str(exc))))
 
 
 def _read_netcdf(file: Path, model: type, validate: Callable, error: type[Exception]) -> Read:
@@ -523,7 +526,7 @@ def _read_netcdf(file: Path, model: type, validate: Callable, error: type[Except
                                          "values": numpy.ma.getdata(v[:]).tolist()}
                                   for name, v in ds.variables.items()}}
     except OSError as exc:
-        return Read(True, None, f"is not netCDF: {exc}")
+        return Read(True, None, say("is not netCDF: {why}", why=Sentence.plain(str(exc))))
     try:
         return Read(True, validate(model, held, file))
     except error as exc:
@@ -568,20 +571,23 @@ def private_dir(path: Path, *, make: bool = True) -> Path:
         if missing and there is not None:
             for above in [there.resolve(), *there.resolve().parents]:
                 if _replaceable_by_others(above.stat()):
-                    raise UsageError(f"{above} lets other accounts replace what is inside it, so {path} below it "
-                                     "cannot be kept private", code="not-private", subject=str(path))
+                    raise UsageError(say("{above} lets other accounts replace what is inside it, so {path} below "
+                                         "it cannot be kept private", above=above, path=path), code="not-private",
+                                     subject=str(path))
             return path
     for folder in reversed(missing):
         folder.mkdir(mode=PRIVATE_DIR)
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or info.st_uid != os.getuid():
-        raise UsageError(f"{path} is not a folder this account owns", code="not-private", subject=str(path))
+        raise UsageError(say("{path} is not a folder this account owns", path=path), code="not-private",
+                         subject=str(path))
     if info.st_mode & 0o077 and make:
         os.chmod(path, PRIVATE_DIR)
     for above in path.resolve().parents:
         if _replaceable_by_others(above.stat()):
-            raise UsageError(f"{above} lets other accounts replace what is inside it, so {path} below it "
-                             "cannot be kept private", code="not-private", subject=str(path))
+            raise UsageError(say("{above} lets other accounts replace what is inside it, so {path} below it "
+                                 "cannot be kept private", above=above, path=path), code="not-private",
+                             subject=str(path))
     return path
 
 
@@ -622,23 +628,6 @@ def exact_number(text: str) -> Decimal | float:
     return held if held.is_finite() else float(text)
 
 
-def number_text(value: Fraction) -> str | None:
-    """An exact number's decimal text, exactly — `1/40` is `0.025`, `-3/2` is `-1.5`, `5` is `5` —
-    what `exact_number` reads back as the same number; None for one with no decimal, whose
-    denominator has a prime but 2 and 5, as 1/3."""
-    rest, twos, fives = value.denominator, 0, 0
-    while rest % 2 == 0:
-        rest, twos = rest // 2, twos + 1
-    while rest % 5 == 0:
-        rest, fives = rest // 5, fives + 1
-    if rest != 1:
-        return None
-    places = max(twos, fives)
-    digits = str(abs(value.numerator) * 10 ** places // value.denominator).rjust(places + 1, "0")
-    whole, part = digits[:len(digits) - places], digits[len(digits) - places:]
-    return ("-" if value < 0 else "") + whole + ("." + part if places else "")
-
-
 def read_document(path: Path, empty: str = "") -> TOMLDocument:
     """``path`` as an editable document, its comments kept; ``empty`` when it does not exist."""
     path = Path(path)
@@ -665,9 +654,9 @@ def plain_value(text: str) -> Any:
     try:
         doc = tomlkit.parse(f"value = {text}")
     except tomlkit.exceptions.TOMLKitError as exc:
-        raise ValueError(f"`{text}` is not a TOML value: {exc}") from None
+        raise ValueError(say("{text} is not a TOML value: {why}", text=text, why=Sentence.plain(str(exc)))) from None
     if list(doc) != ["value"]:
-        raise ValueError(f"`{text}` is not one TOML value")
+        raise ValueError(say("{text} is not one TOML value", text=text))
     return doc.unwrap()["value"]
 
 
@@ -739,7 +728,6 @@ class KeyComment:
                      # and joined by single spaces; "" when there are none
 
 
-BARE = re.compile(r"[A-Za-z0-9_-]+")   # a key TOML writes bare; any other it quotes (core.md § 2)
 _PART = rf'{BARE.pattern}|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\''
 _WRITES = re.compile(rf'\s*(\[\[?)?\s*((?:{_PART})(?:\s*\.\s*(?:{_PART}))*)\s*(?:\]\]?|=)')
 
@@ -872,11 +860,6 @@ def _written(statement: str) -> tuple[Key, bool, Any] | None:
     return tuple(path), bool(match.group(1)), value
 
 
-def inline_text(value: Any) -> str:
-    """A plain value as TOML text on one line: a table inline, a list's tables inline in it."""
-    return _inline(value).as_string()
-
-
 def _inline(value: Any) -> Any:
     """A plain value as an inline TOML item: a table inline, a list's tables inline in it."""
     if isinstance(value, dict):
@@ -942,7 +925,7 @@ def _commented(table: Any, at: Key, data: Mapping[str, Any], comment: Callable[[
             table.add(tomlkit.comment(said))
         if isinstance(value, CommentedKey):
             shown = f"[{'.'.join(tomlkit.key(k).as_string() for k in path)}]" if held == {} else \
-                f"{tomlkit.key(key).as_string()} = {inline_text(held)}"
+                f"{tomlkit.key(key).as_string()} = {toml_line(held)}"
             table.add(tomlkit.comment(shown))
         elif isinstance(value, Inline):
             table.add(key, _inline(dict(value.value)))

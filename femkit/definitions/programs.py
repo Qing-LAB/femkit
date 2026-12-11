@@ -40,6 +40,7 @@ from typing import Annotated, Iterable, Mapping
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
 from femkit.core.schema import SHA256, Model, check_placeholders, matching, refuse, whole
+from femkit.core.sentence import Sentence, one_of, say
 from femkit.definitions.stages import file_of
 
 #: A program's name: the key a caller reads it by.
@@ -49,7 +50,7 @@ NAME = r"[a-z][a-z0-9_-]*"
 PATH = r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*\.py"
 #: The paths outside `femkit/engines/` the path rule admits, from the femkit package: the
 #: standard-library modules every program a run carries has (framework.md § 1).
-OUTSIDE = ("core/process.py", "core/clock.py")
+OUTSIDE = ("core/process.py", "core/clock.py", "core/sentence.py")
 ProgramName = Annotated[str, Field(pattern=whole(f"(?:{NAME})|(?:{PATH})"))]
 ProgramPath = Annotated[str, Field(pattern=whole(PATH))]
 
@@ -113,16 +114,17 @@ class Program(Model):
 
     @model_validator(mode="after")
     def _one_entry(self) -> "Program":
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if self.module is not None and self.command is not None:
-            problems.append(((), "a program an operation starts is femkit's own `module` or a tool's `command`, "
-                                 "never both"))
+            problems.append(((), say("a program an operation starts is femkit's own {module} or a tool's {command}, "
+                                     "never both", module="module", command="command")))
         for name, value in self.sets.items():
             try:
                 check_placeholders(value, PLACES)
             except ValueError as exc:
-                problems.append((("sets", name), str(exc)))
-        problems += [(("files",), f"{v!r} is none of the variables it sets") for v in self.files if v not in self.sets]
+                problems.append((("sets", name), exc.args[0]))
+        problems += [(("files",), say("{variable} is none of the variables it sets", variable=v))
+                     for v in self.files if v not in self.sets]
         refuse("Program", problems)
         return self
 
@@ -144,45 +146,51 @@ class ProgramList(RootModel[dict[ProgramName, Program]]):
     def _references(self, info: ValidationInfo) -> "ProgramList":
         context = info.context or {}
         there, held = context.get("modules"), context.get("engines")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for name, program in self.root.items():
             if is_path(name):
                 if not program.by_path():
-                    problems.append(((name,), "a file a run holds is keyed by its path, states its `version`, and "
-                                              "states no `module`, `command`, `environment` or `sets`: it runs in "
-                                              "its stage's"))
+                    problems.append(((name,), say("a file a run holds is keyed by its path, states its {version}, and "
+                                                  "states no {fields}: it runs in its stage's", version="version",
+                                                  fields=one_of(["module", "command", "environment", "sets"]))))
                 if held is not None and not held(name):
-                    problems.append(((name,), f"{name!r} is no file of femkit/engines/ nor {' nor '.join(OUTSIDE)}"))
-                problems += [((name, "modules", i), f"{path!r} is no entry of its own: each module is one, keyed "
-                              "by its path, with its version") for i, path in enumerate(program.modules)
-                             if path not in self.root]
+                    problems.append(((name,), say("{name} is no file of {folders}", name=name,
+                                                  folders=one_of(["femkit/engines/", *OUTSIDE]))))
+                problems += [((name, "modules", i), say("{path} is no entry of its own: each module is one, keyed by its "
+                                                        "path, with its version", path=path))
+                             for i, path in enumerate(program.modules) if path not in self.root]
             elif program.modules or program.beside or program.every_run or program.version is not None:
-                problems.append(((name,), "`modules`, `beside`, `every_run` and `version` are a file a run holds, "
-                                          "keyed by its path"))
+                problems.append(((name,), say("{fields} are a file a run holds, keyed by its path",
+                                              fields=["modules", "beside", "every_run", "version"])))
             if there is not None and program.module is not None and not there(program.module):
-                problems.append(((name, "module"), f"{program.module!r} is no module of femkit's checkout"))
+                problems.append(((name, "module"), say("{module} is no module of femkit's checkout",
+                                                       module=program.module)))
         if sum(p.every_run for p in self.root.values()) > 1:
-            problems.append(((), "more than one program marked `every_run`: the monitor is one"))
+            problems.append(((), say("more than one program marked {every_run}: the monitor is one",
+                                     every_run="every_run")))
         every = always(self.root)
         for name in paths(self.root):
-            problems += [((name,), f"{a} and {b} would lie in its folder as {file_of(a)}")
+            problems += [((name,), say("{first} and {second} would lie in its folder as {file}", first=a, second=b,
+                                       file=file_of(a)))
                          for a, b in same_name([*reached(self.root, [name]), *every])]
         refuse("ProgramList", problems)
         return self
 
 
 def placed(registry: Mapping[str, Program], environments: Iterable[str],
-           provided: Iterable[str] = ()) -> list[tuple[tuple, str]]:
+           provided: Iterable[str] = ()) -> list[tuple[tuple, Sentence]]:
     """Each program of ``registry`` that names an environment none of ``environments`` is, and each
     file a run holds named like a module of ``provided`` — each module an environment provides, as
     `import` names it — which a program started beside it would import in its place (jobs.md § 1.1,
     the path rule), at its key: a check between `programs.toml` and the environments
     (definitions.md § 2.2)."""
     names, tops = set(environments), {m.split(".")[0] for m in provided}
-    return [((name, "environment"), f"{p.environment!r} is no environment (they are: {', '.join(sorted(names))})")
+    return [((name, "environment"), say("{environment} is no environment (they are: {environments})",
+                                        environment=p.environment, environments=sorted(names)))
             for name, p in registry.items() if p.environment is not None and p.environment not in names] + \
-           [((name,), f"{file_of(name)} is named like the module {PurePosixPath(name).stem}, which an environment "
-                      "provides: a program beside it would import this file in its place")
+           [((name,), say("{file} is named like the module {module}, which an environment provides: a program beside "
+                          "it would import this file in its place", file=file_of(name),
+                          module=PurePosixPath(name).stem))
             for name in paths(registry) if PurePosixPath(name).stem in tops]
 
 

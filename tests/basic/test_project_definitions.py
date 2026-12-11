@@ -254,6 +254,10 @@ def test_an_axis_sweeps_a_definition_written_as_its_value_never_a_computed_one(l
     assert ("bad-axis", "studies/potential_distribution.toml", 'axes."project:definitions.half"') in check()
     kit.rewrite(study, '[axes."project:definitions.half"]', '[axes."project:definitions.side"]')
     assert not [i for i in check() if i[1] == "studies/potential_distribution.toml" and i[0].startswith("bad-axis")]
+    define(laplace, '[definitions.size]\ntype = "float"\nvalue = 1\nunit = "m"\n')   # a last key two addresses end in
+    kit.rewrite(study, '[axes."project:definitions.side"]', "[axes.size]")
+    (said,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "bad-axis"]
+    assert said.right is None          # neither is the one it means, nor the next nearest, `side` (models.md § 5.1)
 
 
 def test_kept_values_are_compared_by_their_values_and_what_they_rest_on_a_complex_one_too():

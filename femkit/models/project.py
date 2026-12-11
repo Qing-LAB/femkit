@@ -28,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import (DefinitionError, Model, as_reference, classes, field_extras, matching, parse_text,
                                 validate, whole)
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, lines, say, spoken
 from femkit.definitions.models import CONSTRAINT, package_name, taken
 from femkit.envs import state as env_state
 from femkit.models.definitions import Definition
@@ -109,8 +109,8 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
         for other in sorted(p.address.name for p in c.opened.parts.values() if p.address.kind == kind):
             if other not in named and other not in meant_by:
                 yield c.issue(part, key, code="not-named", severity="warning", label=other, right=[*named, other],
-                              message=f"the {kind} {quoted(other)} is not listed in the project file, so it is not "
-                                      "used")
+                              sentence=say("the {kind} {name} is not listed in the project file, so it is not used",
+                                           kind=spoken(kind), name=other))
     for environment in sorted(tables()):
         for entry in listed(data, environment):
             constraint = PACKAGE.fullmatch(_name(entry))
@@ -118,9 +118,11 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
             if name in c.held[environment]:
                 yield c.issue(part, environment, PACKAGES, code="package-held", label=_name(entry),
                               severity="error" if version else "warning",
-                              message=f"{name} is in the {quoted(environment)} environment already, "
-                                      + ("at the version femkit sets, not this one: write it without the version, "
-                                         "or remove it" if version else "so this entry is ignored"))
+                              sentence=say("{name} is in the {environment} environment already, {rest}", name=name,
+                                           environment=environment,
+                                           rest=say("at the version femkit sets, not this one: write it without the "
+                                                    "version, or remove it") if version
+                                           else say("so this entry is ignored")))
 
 
 def _name(entry: str | Package) -> str:
@@ -154,14 +156,15 @@ def modules(data: Any, environment: str) -> list[str]:
     return [e.module if isinstance(e, Package) else package_name(e) for e in listed(data, environment)]
 
 
-def adding(module: str, environment: str) -> str:
+def adding(module: str, environment: str) -> Sentence:
     """What would let a project's script that runs in ``environment`` import ``module``, which
     neither the environment nor the project gives (models.md §§ 2, 5.2): its conda package added to
     the project file's table named after the environment, the line said whole — the package by the
-    module's own name, or a table naming both where the package is named otherwise."""
-    return (f"to import it, add its conda package to `[{environment}] {PACKAGES}` in the project file: "
-            f'`{PACKAGES} = ["{module}"]`, or `{{ conda = "NAME", module = "{module}" }}` where its conda name '
-            "differs")
+    module's own name, or a table naming both where the package is named otherwise; a sentence's
+    part (core.md § 12)."""
+    return say("to import it, add its conda package to {table} in the project file: {line}, or {both} where its "
+               "conda name differs", table=f"[{environment}] {PACKAGES}", line=f'{PACKAGES} = ["{module}"]',
+               both=f'{{ conda = "NAME", module = "{module}" }}')
 
 
 def own(data: Any, environment: str, held: frozenset[str]) -> list[str]:
@@ -195,10 +198,11 @@ def declared(ctx: Context) -> env_state.DeclaredPackages:
     for project in found:
         file = project.path(PROJECT_FILE)
 
-        def unread(why: str, *tables_: str) -> Issue:
-            where = f"its `[{tables_[0]}]` table" if len(tables_) == 1 else "its project file"
+        def unread(why: Sentence, *tables_: str) -> Issue:
+            where = say("its {table} table", table=f"[{tables_[0]}]") if len(tables_) == 1 else say("its project file")
             return Issue(severity="info", code="packages-unread", subject=project.name, file=str(file),
-                         message=f"the project {project.name} adds no package: {where} does not load: {why}")
+                         sentence=say("the project {project} adds no package: {where} does not load: {why}",
+                                      project=project.name, where=where, why=why))
 
         try:
             text = door.read_alone(project, layout, Address(layout.project_kind, None))
@@ -218,13 +222,14 @@ def declared(ctx: Context) -> env_state.DeclaredPackages:
     return env_state.DeclaredPackages(packages=packages, notes=notes)
 
 
-def _why(exc: DefinitionError | OSError, table: str | None) -> str:
+def _why(exc: DefinitionError | OSError, table: str | None) -> Sentence:
     """Why a project file, or its table ``table``, does not load: each problem at its key, the
-    table's own key before it."""
+    table's own key before it, each its own sentence (core.md § 12)."""
     if not isinstance(exc, DefinitionError):
-        return exc.strerror
+        return Sentence.plain(exc.strerror or str(exc))
     keys = [".".join(k for k in (table, p.path) if k) for p in exc.problems]
-    return "; ".join(f"{key}: {p.reason}" if key else p.reason for key, p in zip(keys, exc.problems))
+    return lines((say("{key}: {reason}", key=key, reason=p.reason) if key else p.reason
+                  for key, p in zip(keys, exc.problems)), "; ")
 
 
 KEY = "models.project"   # the key the layout names this schema by (projects.md § 4)

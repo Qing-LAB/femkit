@@ -33,7 +33,7 @@ chose when you installed femkit (chapter 1). If you have not set it yet:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170642.272266Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170642.272266Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 ```
@@ -43,7 +43,7 @@ femkit says so:
 
 ```console
 $ femkit project list
-[project list] refused: the projects root ~/femkit-projects (paths.projects) is not a folder: `project demos` or a first `project new` makes it
+[project list] refused: the projects root `~/femkit-projects` (`paths.projects`) is not a folder: `project demos` or a first `project new` makes it
 next -- instead:
     femkit project demos   # placing the demos makes it
     femkit project new NAME --from SOURCE   # or your first project makes it
@@ -70,7 +70,7 @@ $ femkit project demos --yes
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. place the demo laplace_square at ~/femkit-projects/demos/laplace_square
   4. place the demo layered_capacitor at ~/femkit-projects/demos/layered_capacitor
-[project demos] 4 steps; logs in ~/.local/share/femkit/state/operations/project.demos/20261130T220141.802737Z
+[project demos] 4 steps; logs in `~/.local/share/femkit/state/operations/project.demos/20261130T220141.802737Z`
 [1/4] make the projects root ~/femkit-projects
 [2/4] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/4] place the demo laplace_square at ~/femkit-projects/demos/laplace_square
@@ -122,7 +122,7 @@ templates:
 
 ```console
 $ femkit project new square
-[project new] refused: name what to copy with --from: a template or one of your projects; the templates: laplace_square, layered_capacitor
+[project new] refused: name what to copy with `--from`: a template or one of your projects; the templates: `laplace_square` and `layered_capacitor`
 next -- instead:
     femkit project new square --from laplace_square
     femkit project new square --from layered_capacitor
@@ -144,7 +144,7 @@ copies the template:
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-square/20261130T220146.468271Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261130T220146.468271Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -168,7 +168,7 @@ A second project, from the other template:
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 1 step
   1. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T220147.649312Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers/20261130T220147.649312Z`
 [1/1] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -246,7 +246,7 @@ your own, to keep related projects together:
 $ femkit project new gaps/narrow --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/gaps/narrow
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-gaps.narrow/20261130T220150.026613Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-gaps.narrow/20261130T220150.026613Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/gaps/narrow
 [project new] made ~/femkit-projects/gaps/narrow from laplace_square: 10 files
   copied
@@ -280,9 +280,9 @@ femkit never makes a project over anything that is there — and one in
 $ femkit project new Square_2 --from laplace_square --yes
 [project new] refused: `Square_2` is not a project's name: steps of lowercase letters, digits and `_`, each starting with a letter, joined by `/`
 $ femkit project new square --from laplace_square --yes
-[project new] refused: ~/femkit-projects/square already exists; choose another name
+[project new] refused: `~/femkit-projects/square` already exists; choose another name
 $ femkit project new demos/square --from laplace_square --yes
-[project new] refused: `demos/square` would lie in demos/, which holds the demos: only `project demos` places projects there
+[project new] refused: `demos/square` would lie in `demos/`, which holds the demos: only `project demos` places projects there
 ```
 
 ## From one of your own projects
@@ -306,7 +306,7 @@ print("my own plotting script")
 $ femkit project new layers_thin --from layers --yes
 [project new] plan: 1 step
   1. copy 14 files of layers to ~/femkit-projects/layers_thin, leaving out what the notes below name
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers_thin/20261130T220155.716594Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers_thin/20261130T220155.716594Z`
 [1/1] copy 14 files of layers to ~/femkit-projects/layers_thin, leaving out what the notes below name
 [project new] made ~/femkit-projects/layers_thin from layers: 14 files
   copied
@@ -379,7 +379,7 @@ the demo's folder `replaced/`, under the moment it was moved:
 $ femkit project demos laplace_square --yes
 [project demos] plan: 1 step
   1. replace the demo laplace_square, moving 1 file aside into ~/femkit-projects/demos/laplace_square/replaced, listed below
-[project demos] 1 step; logs in ~/.local/share/femkit/state/operations/project-demos.laplace_square/20261130T220158.051765Z
+[project demos] 1 step; logs in `~/.local/share/femkit/state/operations/project-demos.laplace_square/20261130T220158.051765Z`
 [1/1] replace the demo laplace_square, moving 1 file aside into ~/femkit-projects/demos/laplace_square/replaced, listed below
 [project demos] 0 demos placed and 1 replaced in ~/femkit-projects
   name            state    does      aside
@@ -405,7 +405,7 @@ works under its new name as before, its jobs too:
 $ femkit project rename thin --project layers_thin --yes
 [project rename] plan: 1 step
   1. move ~/femkit-projects/layers_thin to ~/femkit-projects/thin
-[project rename] 1 step; logs in ~/.local/share/femkit/state/operations/project.rename/20261130T170701.536712Z
+[project rename] 1 step; logs in `~/.local/share/femkit/state/operations/project.rename/20261130T170701.536712Z`
 [1/1] move ~/femkit-projects/layers_thin to ~/femkit-projects/thin
 [project rename] layers_thin renamed: ~/femkit-projects/thin
 next -- then:
@@ -420,18 +420,18 @@ empties the trash:
 $ femkit project remove --project thin --yes
 [project remove] plan: 1 step
   1. move thin (14 files) to the trash, ~/femkit-projects/.trash
-[project remove] 1 step; logs in ~/.local/share/femkit/state/operations/project-thin/20261130T220200.336920Z
+[project remove] 1 step; logs in `~/.local/share/femkit/state/operations/project-thin/20261130T220200.336920Z`
 [1/1] move thin (14 files) to the trash, ~/femkit-projects/.trash
 [project remove] thin moved to the trash: ~/femkit-projects/.trash/thin-20261130T220200.353455Z
 next -- then:
     femkit project restore --trashed thin-20261130T220200.353455Z   # bring it back
-    femkit project list --trash
+    femkit project list --trash   # list the trash
 $ femkit project list --trash
 [project list] 1 entry in the trash of ~/femkit-projects
   entry                         name  removed
   thin-20261130T220200.353455Z  thin  2026-11-30T22:02:00+00:00
 next -- bring one back:
-    femkit project restore --trashed thin-20261130T220200.353455Z
+    femkit project restore --trashed thin-20261130T220200.353455Z   # bring it back
 ```
 
 Each entry is named by the project's name and the moment it was removed, in
@@ -443,7 +443,7 @@ under the name it was removed from, or another with `--as` — type the entry
 $ femkit project restore --trashed thin-20261130T220200.353455Z --as thin_again --yes
 [project restore] plan: 1 step
   1. move ~/femkit-projects/.trash/thin-20261130T220200.353455Z back to ~/femkit-projects/thin_again
-[project restore] 1 step; logs in ~/.local/share/femkit/state/operations/project-thin_again/20261201T220604.690970Z
+[project restore] 1 step; logs in `~/.local/share/femkit/state/operations/project-thin_again/20261201T220604.690970Z`
 [1/1] move ~/femkit-projects/.trash/thin-20261130T220200.353455Z back to ~/femkit-projects/thin_again
 [project restore] thin-20261130T220200.353455Z restored: ~/femkit-projects/thin_again
 next -- then:
@@ -458,7 +458,7 @@ where to ask:
 
 ```console
 $ femkit project rename mine --project demos/layered_capacitor --yes
-[project rename] refused: demos/layered_capacitor is a demo, never renamed or removed; only `project demos` places and replaces it
+[project rename] refused: `demos/layered_capacitor` is a demo, never renamed or removed; only `project demos` places and replaces it
 next -- instead:
     femkit project new NAME --from demos/layered_capacitor   # copy it to a new project
     femkit project archive --project demos/layered_capacitor   # write it as one zip

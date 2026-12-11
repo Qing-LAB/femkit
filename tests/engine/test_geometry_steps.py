@@ -11,9 +11,11 @@ from pathlib import Path
 
 import pytest
 
+from femkit.core.sentence import Sentence
 from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
+from tests import kit
 from tests.kit import DISK, ctx, inside, mesh, said, staged, template_geometry
 
 # The unit disk again, its script meshing it too at order 2 and writing MESH (geometry.md § 3); with
@@ -75,8 +77,8 @@ def test_a_promised_group_the_script_does_not_make_fails_the_check_naming_it(tmp
     contract["groups"] |= {"ghost": 1, "left": 2}
     result = check(tmp_path, contract)
     assert not result.ok
-    assert said(result, "`ghost` is promised and not in the geometry",
-                "`left` is a group of dimension 1 in the geometry; its contract promises 2"), result.stdout
+    reason = Sentence.of(json.loads((tmp_path / "checked.json").read_text())["reason"])
+    assert {"ghost", "left"} <= set(kit.apart(reason)), result.stdout
     assert {"name": "left", "dimension": 1} in [{k: g[k] for k in ("name", "dimension")}
                                                  for g in observed(tmp_path)["unpromised"]]
 
@@ -248,8 +250,9 @@ def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check
                                                                "corner": 0}, mesh=None)
     assert check(tmp_path, contract).ok
     result = netgen(tmp_path, contract, size=0.25)
-    assert not result.ok and said(result, "`corner` is not in the mesh"), result.stdout
-    assert json.loads((tmp_path / "checked.json").read_text())["reason"] == "`corner` is not in the mesh"
+    assert not result.ok, result.stdout
+    reason = json.loads((tmp_path / "checked.json").read_text())["reason"]
+    assert reason["values"]["group"] == [{"text": "corner", "apart": True}] and said(result, str(Sentence.of(reason)))
 
 
 def test_the_gmsh_environments_own_check_passes(tmp_path):

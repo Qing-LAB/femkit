@@ -1,0 +1,27 @@
+# The states of an entry of the trash, a project moved there by `project remove` (projects.md § 7),
+# observed from the facts femkit/projects/state.py gathers and names: `demo`, it was removed from
+# the demos' folder, femkit's, so it comes back under a name of yours. The first rule that holds gives
+# the state. What brings an entry back is read here alone: the next steps of its removal, and its row
+# in `project list --trash`.
+
+[states]
+demo = "a demo, removed from the demos' folder: it comes back under a name of yours"
+yours = "one of your projects: it comes back under the name it had"
+
+[[rules]]
+state = "demo"
+when = "demo"
+
+[[rules]]
+state = "yours"
+when = "otherwise"
+
+# What each state allows: the entry brought back — under the name it had, or, for a demo's, under a
+# name asked for — and the trash's entries listed.
+[actions.demo]
+restore = { describe = "bring it back under a name of yours", operation = "project.restore", request = { trashed = "{entry}" }, fills = ["name"] }
+list = { describe = "list the trash", operation = "project.list", request = { trash = true } }
+
+[actions.yours]
+restore = { describe = "bring it back", operation = "project.restore", request = { trashed = "{entry}" } }
+list = { describe = "list the trash", operation = "project.list", request = { trash = true } }

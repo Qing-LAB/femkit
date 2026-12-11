@@ -29,6 +29,7 @@ from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, validate
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.jobs import addresses, layout, makers, record, runs
 from femkit.jobs.request import JobRequest, Resources, context
@@ -284,7 +285,8 @@ def after(ctx: Context, folder: Path) -> tuple[list[view.Action], list[Issue]]:
     try:
         return m.steps(ctx, action), []
     except Refusal as exc:
-        return [], [Issue.of(exc, "warning", f"the next steps after the job of {folder} are unknown for now: {exc}")]
+        return [], [Issue.of(exc, "warning", say("the next steps after the job of {folder} are unknown for now: {why}",
+                                                  folder=folder, why=exc.sentence))]
 
 
 def at(folder: Path, relative: str) -> Path:
@@ -357,7 +359,7 @@ BINDING = states.Binding("calculation", {
            "holding": lambda f: f.holding.why if f.holding else None,
            "run": lambda f: str(f.newest.run) if f.newest else None,
            "run_name": lambda f: f.newest.run.name if f.newest else None,
-           "run_words": lambda f: f.newest.words if f.newest else None,
+           "run_words": lambda f: Sentence.plain(f.newest.words) if f.newest else None,   # its records' words
            "run_record": lambda f: str(f.newest.run / f.newest.facts.files.name("launched")) if f.newest else None},
    reads=frozenset({"unprepared", "stale", "held", "done", "launched", "regrouped", "unready", "in_launch",
                     "prepared", "pending", "queued", "running", "finished", "failed", "unreadable"}),
@@ -377,8 +379,8 @@ def request(ctx: Context, folder: Path, named: str, given: Mapping[Path, JobRequ
         return given[folder]
     name = layout.read_once(ctx).name("request")
     if not (folder / name).is_file():
-        raise UsageError(f"{named} holds no {name}: it is not a stage's or a job's folder", code="no-request",
-                         subject=named)
+        raise UsageError(say("{folder} holds no {name}: it is not a stage's or a job's folder", folder=named, name=name),
+                         code="no-request", subject=named)
     return runs.request_of(ctx, folder)
 
 

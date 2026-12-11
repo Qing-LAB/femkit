@@ -258,11 +258,10 @@ has not given yet; such an item is built only after it.
     - A finding's choices on the command line: a long list (an unknown
       colour name of the theme, about 90 names) said in one short line,
       the nearest first; today every name is printed.
-    - The next steps still written by hand take their rows from their
-      subject's tables (`api.md` § 2.3): `env install`'s `env log` after a
-      failed install, a removed project's restore, a save's impact
-      (`workflow/impact.py`: `project check`, `case list`, `study prep`,
-      `job cancel`) and `doctor`'s (`jobs/setup.py`).
+    - Next steps (`api.md` § 2.3): a step its subject's table holds is read
+      from that table — a removed project's restore, a made-anew stage's
+      prep; a step whose situation is no table's state is built where it is
+      found — `env log` after any failed install, `case list` after a save.
 
 **The run layer: one job per case, and the sequence on its own**
 ([ADR 0032](../decisions/0032-one-job-per-case.md), the person, 2026-12-02;
@@ -339,6 +338,9 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
         `stages.toml` for the jobs' catalogue, `femkit/data/jobs/files.toml`,
         beside `[stops]`, composed by § 1.2's one function. Every next step
         femkit composes carries the run folder's `--machine` (§§ 1, 1.2).
+      - A save's impact offers `job cancel` for a job still running a stage
+        it replaces from the job's table, `job.toml`'s `running` row
+        (§ 5.5), never by hand (`api.md` § 2.3; 14f).
       - The run script, the opener and `job.sh` (§§ 4–4.2, 4.4): the run
         script making its `run-N`; the opener copying the prepared files
         and checking each against `prepared.json` (`prepared-changed`), and

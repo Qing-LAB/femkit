@@ -26,7 +26,7 @@ To follow along:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170727.872817Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170727.872817Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
@@ -34,7 +34,7 @@ $ femkit project new layers --from layered_capacitor --yes
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220326.130919Z
+[project new] 3 steps; logs in `~/.local/share/femkit/state/operations/project.new/20261130T220326.130919Z`
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
@@ -187,18 +187,18 @@ $ femkit project check
   Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
+  x no material `dielectric2` in the project's `materials/` or the global library `~/femkit-projects/materials`; did you mean `dielectric_2`?
       components/slab/component.toml, line 69: assign.high.material
-      right: "dielectric_2"
-  x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
+      right: `"dielectric_2"`
+  x `energy_low` reads `case.groups.low` (`observe.py`, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-      one of: "low", "high", "middle", "left", "right", "sides"
+      one of: `"low"`, `"left"`, `"middle"`, `"right"`, `"sides"` or `"high"`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
-      right: ["potential_distribution", "fine"]
-  ! femkit ignores this file: it is no part of the project; put your own files in custom/
+      right: `["potential_distribution", "fine"]`
+  ! femkit ignores this file: it is no part of the project; put your own files in `custom/`
       notes.txt
 ```
 
@@ -226,15 +226,15 @@ $ femkit project check
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
+  x `energy_low` reads `case.groups.low` (`observe.py`, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
-      one of: "low", "high", "middle", "left", "right", "sides"
+      one of: `"low"`, `"left"`, `"middle"`, `"right"`, `"sides"` or `"high"`
   ! the study `fine` is not listed in the project file, so it is not used
       project.toml, line 22: studies
-      right: ["potential_distribution", "fine"]
-  ! femkit ignores this file: it is no part of the project; put your own files in custom/
+      right: `["potential_distribution", "fine"]`
+  ! femkit ignores this file: it is no part of the project; put your own files in `custom/`
       notes.txt
 ```
 
@@ -337,7 +337,7 @@ from inside `layers`, another project is named with `--project`:
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-square/20261130T220335.218618Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261130T220335.218618Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied

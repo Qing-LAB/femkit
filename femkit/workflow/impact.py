@@ -36,20 +36,21 @@ without computing them — and reads no run but the records these comparisons na
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from femkit.definitions import catalogue
 from femkit.core import text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.words import listed, quoted
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.geometry import steps as geometry
 from femkit.jobs import addresses, record, runs
 from femkit.jobs.addresses import How
 from femkit.jobs.requests import JOB_CANCEL
 from femkit.materials.assign import GROUP
 from femkit.models import cases, definitions, study as studies
-from femkit.models.check import kept
+from femkit.models.check import kept, seen as part_steps
 from femkit.projects import state as part_state
 from femkit.models.parts import contract
 from femkit.projects import checking, door
@@ -57,9 +58,8 @@ from femkit.projects.addresses import Address, Job as JobAddress, Stage as Stage
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.project import Project
-from femkit.projects.requests import PROJECT_CHECK
 from femkit.workflow import graph, identity, state
-from femkit.workflow.requests import CASE_LIST, STUDY_PREP
+from femkit.workflow.requests import CASE_LIST
 
 #: Each line's code, by the comparison that says it (workflow.md § 10); a new finding keeps its own.
 RESOLVED, COMPUTED_AGAIN, PROMISE_NOT_HELD = "resolved", "computed-again", "promise-not-held"
@@ -78,6 +78,7 @@ class Side:
     c: Checking
     found: list[Issue]
     made: dict[str, tuple[list[cases.MadeCase], int] | Refusal] = field(default_factory=dict)
+    parts: dict[str, part_state.PartSeen] | None = None
 
     @classmethod
     def of(cls, ctx: Context, opened: Opened) -> "Side":
@@ -95,11 +96,26 @@ class Side:
         name = study.address.name
         if name not in self.made:
             try:
-                made, waits = cases.makes(self.c, study, self.found, kept(ctx, self.opened, name))
+                made, waits = cases.makes(ctx, self.c, study, self.found, kept(ctx, self.opened, name))
                 self.made[name] = (made, len(waits))
             except Refusal as exc:
                 self.made[name] = exc
         return self.made[name]
+
+    def prep(self, ctx: Context, study: ProjectPart) -> tuple[view.Action, ...]:
+        """The study's next steps on this side, its own row of its state's table (projects.md § 8):
+        its prep, asking the engine of those that can solve it, whatever error stands elsewhere in
+        the project — the next step of a line that waits for prep (workflow.md §§ 7, 10)."""
+        if self.parts is None:
+            self.parts = part_steps(ctx, self.opened, self.c, self.found, filtered=False)
+        seen = self.parts.get(str(study.address))
+        return seen.next if seen is not None else ()
+
+    def check(self, ctx: Context) -> list[view.Action]:
+        """The project's check, as its folder's state allows it (projects.md § 8): the next step of a
+        line the project's own check settles."""
+        project = self.opened.project
+        return part_state.checking(ctx, project.root, self.opened.layout, project)
 
 
 def of(ctx: Context, project: Project, address: Address, typed: str) -> list[Issue]:
@@ -144,7 +160,7 @@ def _findings(before: Side, after: Side, said: list[Issue]) -> list[Issue]:
     at the line that key stands at in the new text."""
     was, now, told = {_told(i) for i in before.found}, {_told(i) for i in after.found}, {_told(i) for i in said}
     new = [i for i in after.found if _told(i) not in was and _told(i) not in told]
-    gone = [i.model_copy(update={"severity": "info", "code": RESOLVED, "message": f"resolved: {i.message}",
+    gone = [i.model_copy(update={"severity": "info", "code": RESOLVED, "sentence": say("resolved: {was}", was=i.sentence),
                                  "right": None, "choices": (), "next": (),
                                  "line": door.line_of(after.opened, i.file, i.key) if i.file else None})
             for i in before.found if _told(i) not in now]
@@ -160,9 +176,9 @@ def _computed_again(ctx: Context, before: Side, after: Side) -> list[Issue]:
         return []
     kind, keys = after.opened.layout.project_kind, after.opened.layout.objects[DEFINITION].keys
     return [door.finding(after.opened, Address(kind, None, (*keys, now.order[0])), code=COMPUTED_AGAIN, severity="info",
-                         message=f"this changes what {', '.join(f'{quoted(n)}' for n in now.order)} are computed from: "
-                                 "the next `study prep` of each study computes them again",
-                         next=(view.command(PROJECT_CHECK, project=after.opened.project.name),))]
+                         sentence=say("this changes what {names} are computed from: the next `study prep` of each "
+                                      "study computes them again", names=list(now.order)),
+                         next=tuple(after.check(ctx)))]
 
 
 # ------------------------------------------------------------------ a built geometry's promise
@@ -191,9 +207,10 @@ def _promise(ctx: Context, after: Side, address: Address) -> list[Issue]:
                 out.append(door.finding(
                     after.opened, Address(holder.address.kind, holder.address.name, (*keys, group)),
                     code=PROMISE_NOT_HELD, severity="warning",
-                    message=f"the geometry built for {name} ({cases.short(sid)}) holds no group {quoted(group)} of dimension "
-                            f"{k.groups[group]}: the next geometry built shows whether the script makes it",
-                    next=(_prep(after, part),)))
+                    sentence=say("the geometry built for {study} ({stage}) holds no group {group} of dimension "
+                                 "{dimension}: the next geometry built shows whether the script makes it", study=name,
+                                 stage=cases.short(sid), group=group, dimension=k.groups[group]),
+                    next=after.prep(ctx, part)))
     return out
 
 
@@ -206,27 +223,30 @@ def _cases(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Proje
     name, project = now.address.name, after.opened.project.name
     held, made = before.cases(ctx, was), after.cases(ctx, now)
 
-    def line(code: str, severity: str, message: str, *next_: view.Action) -> Issue:
-        return door.finding(after.opened, now.address, code=code, severity=severity, message=message, next=next_)
+    def line(code: str, severity: str, sentence: Sentence, *next_: view.Action) -> Issue:
+        return door.finding(after.opened, now.address, code=code, severity=severity, sentence=sentence, next=next_)
 
     if isinstance(made, Refusal):
         return [] if isinstance(held, Refusal) else [line(
-            CASES_NOT_MADE, "warning", f"`study prep` can no longer make the cases of {name}: {made}",
-            *made.next)]
+            CASES_NOT_MADE, "warning", say("`study prep` can no longer make the cases of {study}: {why}", study=name,
+                                           why=made.sentence), *made.next)]
     old = {m.id for m in held[0]} if not isinstance(held, Refusal) else set()
     out = []
     if made[1]:
-        out.append(line(CASES_WAIT, "info", f"the cases of {name} at {text.count(made[1], 'point')} "
-                                            "wait for `study prep` to compute their definitions", _prep(after, now)))
+        out.append(line(CASES_WAIT, "info", say("the cases of {study} at {points} wait for `study prep` to compute "
+                                                "their definitions", study=name, points=say(text.count(made[1], "point"))),
+                        *after.prep(ctx, now)))
     gone = sorted(old - {m.id for m in made[0]}) if not made[1] else []
     new = [m.id for m in made[0] if m.id not in old]
     if gone:
-        out.append(line(CASES_GONE, "info", f"{text.count(len(gone), 'case')} of {name} no longer made, kept as "
-                                            f"written: {', '.join(cases.short(i) for i in gone)}",
+        out.append(line(CASES_GONE, "info", say("{count} of {study} no longer made, kept as written: {cases}",
+                                                count=say(text.count(len(gone), "case")), study=name,
+                                                cases=[cases.short(i) for i in gone]),
                         view.command(CASE_LIST, project=project)))
     if new:
-        out.append(line(CASES_NEW, "info", f"{text.count(len(new), 'new case')} of {name}, which `study prep` "
-                                           f"writes: {', '.join(cases.short(i) for i in new)}", _prep(after, now)))
+        out.append(line(CASES_NEW, "info", say("{count} of {study}, which `study prep` writes: {cases}",
+                                               count=say(text.count(len(new), "new case")), study=name,
+                                               cases=[cases.short(i) for i in new]), *after.prep(ctx, now)))
     return out
 
 
@@ -283,7 +303,7 @@ def _workflow(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Pr
     its own kind and engine, serving a point of its own — and whether that one's finished run is no
     longer used; each one no longer the study's, made impossible where its mesh has no input
     (§ 2.2), else no longer needed; and the stages replaced or dropped, for the jobs going."""
-    name, project = now.address.name, after.opened.project.name
+    name = now.address.name
     out: list[Issue] = []
     dropped: list[graph.Made] = []
     held = door.stages(after.opened, name)
@@ -292,14 +312,15 @@ def _workflow(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Pr
         unformed = next((d for d in (new, old) if isinstance(d, Refusal)), None)
         if unformed is not None:
             out.append(door.finding(after.opened, now.address, code=NOT_COMPARED, severity="info",
-                                    message=f"the stages of {name} in {engine} are not compared: {unformed}",
+                                    sentence=say("the stages of {study} in {engine} are not compared: {why}", study=name,
+                                                 engine=engine, why=unformed.sentence),
                                     next=unformed.next))
             continue
         stages = new.stages
         old_points, new_points = _points(before, ctx, was, old), _points(after, ctx, now, new)
         impossible = next((i for i in part_state.on(after.opened, now, after.found) if i.code == graph.NO_INPUT),
                           None)          # the study's error: its mesh has no input (§ 2.2)
-        prep = view.command(STUDY_PREP, project=project, study=name, engine=engine)
+        prep = _stage_prep(ctx, after, name, engine)
 
         def finished(s: graph.Made) -> bool:
             """Whether the stage's newest run finished, in any machine's run folder of the study."""
@@ -316,13 +337,13 @@ def _workflow(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Pr
             if address in old.stages:
                 continue
             gone = replaced_by(s)
-            what = f"the {s.kind} {cases.short(s.id)} is made anew"
+            what = say("the {kind} {stage} is made anew", kind=spoken(s.kind), stage=cases.short(s.id))
             if gone:
                 why = identity.differs(gone[0].record, s.record, s.declared.documents)
-                what += f", in place of {cases.short(gone[0].id)}" \
-                    + (f": {listed(why)} changed" if why else "") \
-                    + ("; its finished run is no longer used" if finished(gone[0]) else "")
-            out.append(_stage_line(gone[0].address if gone else address, MADE_ANEW, "info", what, prep))
+                what = say("{what}, in place of {old}{changed}{unused}", what=what, old=cases.short(gone[0].id),
+                           changed=say(": {entries} changed", entries=why) if why else say(""),
+                           unused=say("; its finished run is no longer used" if finished(gone[0]) else ""))
+            out.append(_stage_line(gone[0].address if gone else address, MADE_ANEW, "info", what, *prep))
         replacing = {o.address for s in stages.values() if s.address not in old.stages for o in replaced_by(s)}
         for address, o in old.stages.items():
             if address in stages:
@@ -332,26 +353,29 @@ def _workflow(ctx: Context, before: Side, after: Side, was: ProjectPart, now: Pr
                 continue
             if impossible is not None:
                 out.append(_stage_line(address, MADE_IMPOSSIBLE, "warning",
-                                       f"the {o.kind} {cases.short(o.id)} is made impossible: {impossible.message}",
-                                       view.command(PROJECT_CHECK, project=project)))
+                                       say("the {kind} {stage} is made impossible: {why}", kind=spoken(o.kind),
+                                           stage=cases.short(o.id), why=impossible.sentence), *after.check(ctx)))
             else:
                 out.append(_stage_line(address, NO_LONGER_NEEDED, "info",
-                                       f"the {o.kind} {cases.short(o.id)} is no longer needed by any case of {name}"
-                                       + (", its finished run kept" if finished(o) else ""), prep))
+                                       say("the {kind} {stage} is no longer needed by any case of {study}{kept}",
+                                           kind=spoken(o.kind), stage=cases.short(o.id), study=name,
+                                           kept=say(", its finished run kept" if finished(o) else "")), *prep))
     return out, dropped
 
 
-def _prep(side: Side, study: ProjectPart, **values: str) -> view.Action:
-    """`study prep` of ``study`` with ``values``, the engine it asks of the person — one of those
-    that can solve the study, by the models' one rule (`study.solvers`) — as prep requires one
-    (workflow.md § 7): the next step of a line that waits for prep."""
-    return view.command(STUDY_PREP, project=side.opened.project.name, study=study.address.name, **values,
-                        fills=[view.Fill.of(STUDY_PREP.request, "engine", choices=studies.solvers(side.c, study))])
+def _stage_prep(ctx: Context, side: Side, study: str, engine: str) -> tuple[view.Action, ...]:
+    """What a stage of ``study`` keyed by ``engine`` allows while it has no folder, as the stage's
+    table gives it — the study's prep carrying the engine, which a stage keyed by its engine carries
+    (workflow.md § 7) — for no machine, as a save's impact names none (§ 10): its target left out."""
+    facts = state.StageFacts(project=side.opened.project.name, study=study, target=None, folder=Path(), there=False,
+                             engine=engine)
+    m = state.machine(ctx)
+    return m.next(m.observe(facts), facts)
 
 
-def _stage_line(subject: str, code: str, severity: str, message: str, *next_: view.Action) -> Issue:
+def _stage_line(subject: str, code: str, severity: str, sentence: Sentence, *next_: view.Action) -> Issue:
     """A line about a stage, by its address: the stage diagram marks it there (web.md § 2.4)."""
-    return Issue(severity=severity, code=code, subject=subject, message=message, next=next_)
+    return Issue(severity=severity, code=code, subject=subject, sentence=sentence, next=next_)
 
 
 # ------------------------------------------------------------------ the jobs going
@@ -371,7 +395,8 @@ def _jobs(ctx: Context, after: Side, dropped: list[tuple[str, graph.Made]]) -> l
             continue
         said.add(job.id)
         out.append(Issue(severity="warning", code=JOB_GOING, subject=str(JobAddress(job.id)),
-                         message=f"the job {job.id} is still running the {s.kind} {cases.short(s.id)} as it was "
-                                 f"given; its result serves no case of {name} once changed",
+                         sentence=say("the job {job} is still running the {kind} {stage} as it was given; its result "
+                                      "serves no case of {study} once changed", job=job.id, kind=spoken(s.kind),
+                                      stage=cases.short(s.id), study=name),
                          next=(view.command(JOB_CANCEL, id=job.id),) if job.how is How.background else ()))
     return out

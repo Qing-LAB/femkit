@@ -61,7 +61,7 @@ def test_a_plain_install_leaves_the_opt_in_records_out_of_its_solve_and_its_fing
     assert not {"playwright", "pytest-playwright"} & set(create.argv)
     assert not [s for s in plan.steps if "dev-tools" in s.id]
     (left,) = [i for i in plan.issues if i.code == "opt-in-left-out"]
-    assert "playwright" in left.message and [n.call.request for n in left.next] == \
+    assert "playwright" in kit.apart(left.sentence) and [n.call.request for n in left.next] == \
         [{"names": [WEB], "with_dev_tools": True}]
     declared = facts(ctx(), WEB).install_fingerprint
     file = definitions / "environments" / "web.toml"           # the same definition, its opt-in records gone
@@ -123,7 +123,7 @@ def test_all_with_dev_tools_says_which_environments_it_takes_none_for(manager):
     named uses, with the command that takes each environment's that declares some (envs.md § 3.7)."""
     (note,) = [i for i in planned("env.install", all=True, with_dev_tools=True)[1].issues if i.code == "no-opt-in"]
     defaults = sorted(n for n, e in catalogue.environments(ctx()).items() if e.default)
-    assert note.severity == "info" and all(n in note.message for n in defaults)
+    assert note.severity == "info" and set(defaults) <= set(kit.apart(note.sentence))
     assert [n.call.request for n in note.next] == [{"names": [WEB], "with_dev_tools": True}]
     assert not [i for i in planned("env.install", all=True)[1].issues if i.code == "no-opt-in"]
 
@@ -154,7 +154,7 @@ def test_doctor_says_the_absent_tooling_with_its_reason_and_never_counts_it(mana
     (row,) = [r for r in found.rows if r.subject == f"{WEB} opt-in"]
     assert not row.ready and not row.counted and row.state == "absent"
     reason = next(r.opt_in for _, r in catalogue.environments(ctx())[WEB].packages.opted if r.name == "pytest-playwright")
-    assert f"pytest-playwright ({reason})" in row.detail
+    assert f"`pytest-playwright` ({reason})" in row.detail
     assert [n.call.request for n in row.next] == [{"names": [WEB], "with_dev_tools": True}]
     assert type(found)(rows=[row]).ok()                             # this row alone: the machine is ready
 

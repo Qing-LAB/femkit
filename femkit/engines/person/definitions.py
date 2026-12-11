@@ -27,7 +27,9 @@ written is in SI, as the function returned it; femkit converts it into its decla
 It prints, as it goes, one JSON line before each call — `{"computing": <name>, "point": <n>}` — so
 a run stopped past its time limit names the call it was in; and, at its end, one JSON line holding
 every failure, `{"failures": [...]}`, each with the definition, the point, the line of the person's
-file it failed at and why; a definition reading one that failed at a point is not called there.
+file it failed at and why — a sentence written whole, its template and its values (`Sentence.data`,
+core.md § 12), which femkit reads back whole; a definition reading one that failed at a point is not
+called there.
 Those keys are named here alone (`COMPUTING`, `POINT`, `FAILURES`), which femkit reads them by.
 With no failure it writes VALUES whole, through the one store's writer (`values.write`), and exits
 0; otherwise it writes nothing and exits 1.
@@ -40,8 +42,9 @@ moment (`clock.stamp`): provenance alone, never compared.
 
 It runs inside `model_prep`, through the environment's own `run`, from the clean start, femkit's checkout on its
 import path: it imports the standard library, its own package's modules, numpy and xarray, which
-the environment provides, and femkit's clock, `core/clock.py`, standard library only by design, so
-its moment is written as femkit writes every moment — nothing else of femkit's.
+the environment provides, and femkit's clock, `core/clock.py`, and its message renderer,
+`core/sentence.py`, standard library only by design, so its moment is written as femkit writes
+every moment, and a value in its sentences as femkit says one — nothing else of femkit's.
 """
 
 from __future__ import annotations
@@ -54,6 +57,7 @@ import traceback
 import types
 
 from femkit.core import clock
+from femkit.core.sentence import Sentence, say
 from femkit.engines.person import values as typed
 from femkit.engines.person.values import Failed
 
@@ -81,7 +85,8 @@ def read(path: str) -> dict:
     with open(path, encoding="utf-8") as f:
         document = json.load(f)
     if not isinstance(document, dict) or document.get("schema") != DOCUMENT:
-        raise ValueError(f"{os.path.basename(path)} is not a document of schema {DOCUMENT}")
+        raise ValueError(say("{file} is not a document of schema {schema}", file=os.path.basename(path),
+                             schema=DOCUMENT))
     return document
 
 
@@ -110,11 +115,13 @@ def imported(file: str, defs: types.ModuleType) -> types.ModuleType:
     try:
         spec.loader.exec_module(module)
     except Exception as exc:
-        raise Failed(where(exc, file, None), f"importing it raised {type(exc).__name__}: {exc}") from None
+        raise Failed(where(exc, file, None), say("importing it raised {error}: {why}", error=type(exc).__name__,
+                                                 why=Sentence.plain(str(exc)))) from None
     return module
 
 
-def say(line: dict) -> None:
+def tell(line: dict) -> None:
+    """One JSON line of what it says as it goes, printed at once."""
     print(json.dumps(line), flush=True)
 
 
@@ -142,7 +149,7 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict]]:
     try:
         module = imported(file, defs)
     except Failed as exc:
-        return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason}]
+        return [], [{"definition": None, "point": None, "line": exc.line, "reason": exc.reason.data()}]
     values, failures, failed_once = [], [], set()
     for point, constants in enumerate(document["sets"]):
         held = {name: number(declared[name]["type"], value) for name, value in constants.items()}
@@ -154,21 +161,22 @@ def compute(document: dict, file: str) -> tuple[list[dict], list[dict]]:
             if failed & set(spec["needs"]):
                 failed.add(name)
                 continue
-            say({COMPUTING: name, POINT: point})
+            tell({COMPUTING: name, POINT: point})
             try:
                 value, line = called(getattr(module, spec["function"]))
                 held[name] = typed.checked(spec["type"], value, line or spec["line"])
             except Failed as exc:
                 failed.add(name)
                 failures += [] if name in failed_once else [
-                    {"definition": name, "point": point, "line": exc.line, "reason": exc.reason}]
+                    {"definition": name, "point": point, "line": exc.line, "reason": exc.reason.data()}]
                 failed_once.add(name)
                 continue
             except Exception as exc:
                 failed.add(name)
                 failures += [] if name in failed_once else [
                     {"definition": name, "point": point, "line": where(exc, file, spec["line"]),
-                     "reason": f"raised {type(exc).__name__}: {exc}"}]
+                     "reason": say("raised {error}: {why}", error=type(exc).__name__,
+                                   why=Sentence.plain(str(exc))).data()}]
                 failed_once.add(name)
                 continue
             setattr(defs, name, held[name])
@@ -195,7 +203,7 @@ def main(argv: list[str]) -> int:
     document = read(argv[0])
     file = os.path.abspath(os.path.join(os.path.dirname(argv[0]), document["file"]))
     values, failures = compute(document, file)
-    say({FAILURES: failures})
+    tell({FAILURES: failures})
     if failures:
         return 1
     write(argv[1], document, values)

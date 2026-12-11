@@ -893,6 +893,12 @@ Not built yet (plan § 4, checklist item 14b): today a job's folder is
     the person's that stood in a demo's place. It comes back only under a
     name of theirs, `--as`, since `demos/` is femkit's (`in-demos`). So its
     restore asks for one.
+  - **A trash entry's state and its actions, in one declared table**,
+    `femkit/data/states/trash_entry.toml` ([`core.md`](core.md) § 7): `demo`,
+    an entry removed from `demos/`, and `yours`, any other. Each offers its
+    restore, the `demo` one asking for `--as`, and `project list --trash`.
+    The one source of the restore that `project remove` ends with and that
+    each row of `project list --trash` offers.
   - **The copy**, `project new NAME --from <project>`, is one of a project's
     actions on the page, as on the command line (§ 7, below).
   - **`project archive [--with-runs]`** is a changing operation, so the

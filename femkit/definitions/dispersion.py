@@ -23,6 +23,7 @@ from pydantic import Field, ValidationInfo, model_validator
 from femkit.core import dirs, persist
 from femkit.core.markdown import headings
 from femkit.core.schema import Measure, Model, Number, as_quantity, refuse
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.definitions.formulations import Described
 from femkit.definitions.properties import NAME
@@ -110,49 +111,53 @@ class Dispersion(Model):
     @model_validator(mode="after")
     def _declared(self, info: ValidationInfo) -> "Dispersion":
         units = (info.context or {}).get("units")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         science = persist.read_text(dirs.checkout() / self.science)
         if science is None:
-            problems.append((("science",), f"{self.science} does not exist"))
+            problems.append((("science",), say("{science} does not exist", science=self.science)))
         anchors = {h.anchor for h in headings(science)} if science is not None else set()
         for table in ("constants", "variables", "models"):
-            problems += [((table, n), f"{n!r} is no name: its plain name, lowercase, with `_`")
+            problems += [((table, n), say("{name} is no name: its plain name, lowercase, with {mark}", name=n, mark="_"))
                          for n in getattr(self, table) if not NAME.fullmatch(n)]
-        problems += [(("variables",), f"no variable {n!r}: a dataset states the {n} its data holds at as a value of it")
+        problems += [(("variables",), say("no variable {name}: a dataset states the {words} its data holds at as a "
+                                          "value of it", name=n, words=spoken(n)))
                      for n in CONDITIONS if n not in self.variables]
-        problems += [((t, n, "section"), f"{self.science} has no section #{d.section}") for t in ("constants", "models")
+        problems += [((t, n, "section"), say("{science} has no section {section}", science=self.science,
+                                             section=f"#{d.section}"))
+                     for t in ("constants", "models")
                      for n, d in getattr(self, t).items() if anchors and d.section not in anchors]
         for name, v in self.variables.items():
             if v.spectral is not None and v.spectral.constant is not None and v.spectral.constant not in self.constants:
                 problems.append((("variables", name, "spectral", "constant"),
-                                 f"{v.spectral.constant!r} is none of the constants: {', '.join(self.constants)}"))
+                                 say("{name} is none of the constants: {constants}", name=v.spectral.constant,
+                                     constants=list(self.constants))))
         bases = [n for n, v in self.variables.items() if v.spectral and v.spectral == Spectral(power=1)]
         if any(v.spectral for v in self.variables.values()) and len(bases) != 1:
-            problems.append((("variables",), "exactly one spectral variable is the frequency itself — no constant, "
-                                             "power 1 — and the others are stated from it"))
+            problems.append((("variables",), say("exactly one spectral variable is the frequency itself — no constant, "
+                                                 "power 1 — and the others are stated from it")))
         for name, m in self.models.items():
             if m.variable not in self.variables:
-                problems.append((("models", name, "variable"), f"{m.variable!r} is none of the variables: "
-                                                               f"{', '.join(self.variables)}"))
-            problems += [(("models", name, "sums", s), f"{s!r} is also one of its parameters")
+                problems.append((("models", name, "variable"), say("{name} is none of the variables: {variables}",
+                                                                   name=m.variable, variables=list(self.variables))))
+            problems += [(("models", name, "sums", s), say("{name} is also one of its parameters", name=s))
                          for s in m.sums if s in m.parameters]
         if units is not None and not problems:
             problems += self._dimensions(units, bases[0] if bases else None)
         refuse("Dispersion", problems + self.references(info.context or {}))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """Each model's property one of the property list's `properties`, where ``context`` gives
         them: a check between files (definitions.md § 2.2; materials.md § 2)."""
         properties = context.get("properties")
-        return [(("models", name, "gives"), f"{m.gives!r} is no property of femkit's list: "
-                                            f"{', '.join(sorted(properties))}")
+        return [(("models", name, "gives"), say("{name} is no property of femkit's list: {properties}", name=m.gives,
+                                                properties=sorted(properties)))
                 for name, m in self.models.items() if properties is not None and m.gives not in properties]
 
-    def _dimensions(self, units: Units, base: str | None) -> list[tuple[tuple, str]]:
+    def _dimensions(self, units: Units, base: str | None) -> list[tuple[tuple, Sentence]]:
         """Every value and unit read by the unit table, and each spectral variable's unit of the
         dimension its relation to the frequency gives it."""
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         texts = [(("constants", n, "value", "unit"), c.value.unit) for n, c in self.constants.items()]
         texts += [(("variables", n, "unit"), v.unit) for n, v in self.variables.items()]
         texts += [(("models", n, "parameters", p, "units", i), u) for n, m in self.models.items()
@@ -163,7 +168,7 @@ class Dispersion(Model):
             try:
                 units.unit(text)
             except UnitError as exc:
-                problems.append((at, str(exc)))
+                problems.append((at, exc.sentence))
         if problems or base is None:
             return problems
         frequency = units.unit(self.variables[base].unit)
@@ -171,8 +176,9 @@ class Dispersion(Model):
             if v.spectral is not None:
                 given = self.constant(v.spectral, units) * Quantity(Fraction(1), frequency.dimension) ** v.spectral.power
                 if units.unit(v.unit).dimension != given.dimension:
-                    problems.append((("variables", name, "unit"), f"{v.unit!r} is not of the dimension its relation to "
-                                                                  f"the frequency, {base}, gives it"))
+                    problems.append((("variables", name, "unit"), say("{unit} is not of the dimension its relation to "
+                                                                      "the frequency, {base}, gives it", unit=v.unit,
+                                                                      base=base)))
         return problems
 
     # ------------------------------------------------------------ the spectral variables

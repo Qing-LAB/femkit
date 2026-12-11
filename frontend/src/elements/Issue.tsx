@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Issue as IssuePart } from "../generated/schemas";
 import { said, useDeclared } from "../kernel/declared";
+import { piecesOf } from "../kernel/sentence";
 import { Actions } from "./ActionButton";
 import { Icon } from "./Icon";
 import { Press } from "./Press";
@@ -25,9 +26,9 @@ export function Issue({ issue, also = [], compact }: { issue: IssuePart; also?: 
     <article className={`issue ${compact ? "issue--compact" : ""}`} data-severity={issue.severity}>
       <span className="issue__mark" title={look.label}><Icon name={look.icon} size="sm" label={look.label} /></span>
       <div className="issue__body">
-        <p className="issue__message" title={compact ? issue.message : undefined}>
-          {compact && open ? <Press look="plain" onClick={() => open(issue)}><Sentence text={issue.message} /></Press>
-                           : <Sentence text={issue.message} />}
+        <p className="issue__message" title={compact ? piecesOf(issue.sentence).map((p) => p.text).join("") : undefined}>
+          {compact && open ? <Press look="plain" onClick={() => open(issue)}><Sentence text={issue.sentence} /></Press>
+                           : <Sentence text={issue.sentence} />}
           {also.length > 0 && <span className="issue__count">{also.length + 1}</span>}
         </p>
         {also.length === 0 && !compact && <p className="issue__where">{lead(issue)}</p>}

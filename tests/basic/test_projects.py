@@ -277,7 +277,7 @@ def test_a_file_no_part_kind_declares_is_a_stray_finding_and_never_read(demo, to
         (demo.folder / relative).write_text("")
     opened = door.open_project(demo, kit.ctx(), toy_layout)
     assert findings(opened) == [("stray", relative, "warning") for relative in sorted(STRAYS)]
-    assert all(i.file == i.subject and "custom/" in i.message for i in opened.issues)
+    assert all(i.file == i.subject and "custom/" in kit.apart(i.sentence) for i in opened.issues)
     assert not set(EDITORS) & set(opened.files)
     assert set(opened.parts) == PARTS and all(p.data is not None for p in opened.parts.values())
     assert [f for f in opened.texts if f in STRAYS or f.startswith(("runs/", ".femkit/", "custom/"))] == []

@@ -17,8 +17,9 @@ from pathlib import Path
 import pytest
 
 from femkit.core import dirs
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
-from femkit.engines import form, parsing, reporting
+from femkit.engines import form, parsing
 from femkit.engines.ngsolve.solve import tables
 from femkit.engines.stages import documents
 from femkit.models import inputs as solving
@@ -26,7 +27,6 @@ from tests import kit
 from tests.kit import laplace  # noqa: F401 -- fixture
 
 SHIPPED = dirs.definitions()   # femkit's shipped definitions: no test here edits a copy of its own
-STAGES = Path(documents.__file__).parent
 
 
 # ------------------------------------------------------------------ every parser, by the one API
@@ -254,30 +254,32 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
         assert set(want) <= set(lines.get(heading, ())), (heading, lines.get(heading))
 
 
-def _fixture_run(p, fixture: parsing.Fixture) -> parsing.Run:
-    """The run a parser's status fixture declares: the engine's log and the run's messages, each
-    where the run wrote them, and its exit."""
-    held = Path(p.__file__).parent / "fixtures"
-    given = fixture.given
-    return parsing.Run(log=(held / given["log"]).read_text(encoding="utf-8") if "log" in given else "",
-                       exit=given["exit"],
-                       messages=reporting.records(str(held / given["messages"])) if "messages" in given else [])
-
-
 @pytest.mark.parametrize("engine,fixture", _status_fixtures(),
                          ids=lambda v: v if isinstance(v, str) else v.given.get("log", v.given.get("messages")))
-def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixture):
-    """Fails if a parser's `status`, run on a log its engine wrote and its exit code, does not give
-    the one run-status record in its one shape, holding what its fixture says — the outcome,
-    `finished`, `failed` or `not-converged`, whether each solve converged, the values used — the
-    one generic test of every parser over its declared fixtures (models.md § 9.1: "femkit holds
-    every parser to it by one generic test of any parser over the fixtures it declares")."""
+def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixture, tmp_path, monkeypatch):
+    """Fails if a parser's `status`, run as the solve's check runs it on a log its engine wrote and
+    its exit code, does not write the one run-status record in its one shape, holding what its
+    fixture says — the outcome, `finished`, `failed` or `not-converged`, whether each solve
+    converged, the values used, and why it failed, a sentence's data — or if the check's verdict
+    does not pass exactly a run that did not fail, carrying a failed one's reason whole: the one
+    generic test of every parser over its declared fixtures (models.md § 9.1: "femkit holds every
+    parser to it by one generic test of any parser over the fixtures it declares"; core.md § 12: a
+    program's sentence "reaches femkit's own process whole: its template and its values")."""
+    from femkit.core.sentence import Sentence
     p = dict(_parsers())[engine]
-    record = p.status(_fixture_run(p, fixture))
-    documents.check("status", record)
+    held, given = Path(p.__file__).parent / "fixtures", fixture.given
+    log, messages = (str(held / given[k]) if k in given else str(tmp_path / f"absent.{k}") for k in ("log", "messages"))
+    documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[]))
+    files = [str(tmp_path / f) for f in ("parameters.json", "status.json", "checked.json", "outputs.json")]
+    monkeypatch.setenv(documents.COMMAND_STATUS, str(given["exit"]))
+    assert parsing.main(p, ["status", files[0], log, messages, *files[1:]]) == 0
+    record = documents.read(files[1], "status")
     for key, want in fixture.expects.items():
         head, _, rest = key.partition(".")
         assert (record[head][rest] if rest else record[head]) == want, key
+    verdict, failed = documents.read(files[2], documents.CHECKED), record["outcome"] == parsing.FAILED
+    assert verdict["passed"] is not failed
+    assert not failed or Sentence.of(verdict["reason"]) == Sentence.of(record["reason"])
 
 
 @pytest.mark.parametrize("engine,section,keyword,run,used", [
@@ -501,16 +503,21 @@ def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters
 # ------------------------------------------------------------------ the stage programs, as a job runs them
 
 def _run(program: str, *args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
-    for name in (program, "documents.py", "report.py"):
-        if (STAGES / name).is_file():
-            (cwd / name).write_bytes((STAGES / name).read_bytes())
-    return subprocess.run([sys.executable, program, *args], cwd=cwd, capture_output=True, text=True,
-                          env={**os.environ, **(env or {})})
+    """The stage program ``program`` run in ``cwd`` as a stage's job holds it — copied in with every
+    module its chain reaches and those every such program has (`kit.staged`)."""
+    return subprocess.run([sys.executable, kit.staged(f"stages/{program}", cwd), *args], cwd=cwd, capture_output=True,
+                          text=True, env={**os.environ, **(env or {})})
 
 
 def _write(path: Path, kind: str, **fields) -> str:
     path.write_text(json.dumps(documents.make(kind, **fields)), encoding="utf-8")
     return path.name
+
+
+def _reason(work: Path) -> dict:
+    """The reason a stage's check wrote into its run's `checked.json`, as a sentence's data, each
+    value by its name (core.md § 12)."""
+    return json.loads((work / "checked.json").read_text(encoding="utf-8"))["reason"]
 
 
 def _report(groups: dict) -> dict:
@@ -538,10 +545,10 @@ def test_a_report_missing_a_handed_group_fails_the_conversion(tmp_path):
     report = _write(tmp_path / "report.json", "report", groups=_report({"left": 1}))
     args = (handed, report, "checked.json", "outputs.json", "mesh")
     done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and "`right`" in done.stderr
+    assert done.returncode == 1 and _reason(tmp_path)["values"]["group"] == [{"text": "right", "apart": True}]
     _write(tmp_path / "report.json", "report", groups={**_report({"left": 1}), "right": {"regions": [2], "elements": 0}})
     done = _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and "`right`" in done.stderr
+    assert done.returncode == 1 and _reason(tmp_path)["values"]["group"] == [{"text": "right", "apart": True}]
     _write(tmp_path / "report.json", "report", groups=_report({"left": 1, "right": 1}))
     assert _run("check_report.py", *args, cwd=tmp_path, env={documents.COMMAND_STATUS: "0"}).returncode == 0
     assert set(json.loads((tmp_path / "outputs.json").read_text())["files"]) == {"mesh/mesh.names", "report.json"}
@@ -552,9 +559,7 @@ def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_
     """Fails if femkit's observe program does not hand the person's functions each group with its
     regions from the engine's mesh report and its dimension from the `groups.json` of the geometry
     that mesh was made from (models.md § 5.2: `case.groups.<name>`; geometry.md § 7)."""
-    person = STAGES.parent / "person"
-    for source in (person / "observing.py", person / "values.py", STAGES / "documents.py"):
-        (tmp_path / source.name).write_bytes(source.read_bytes())
+    kit.staged("person/observing.py", tmp_path)
     _write(tmp_path / "shared.json", documents.SHARED, shares=[])
     _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
     piece = {"dimension": 1, "tag": 1, "centre": [0.0, 0.5, 0.0], "measure": 1.0}
@@ -573,10 +578,10 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
     refusal, naming it (workflow.md § 2.1)."""
     (tmp_path / "nodes.nc").write_bytes(b"x")
     returned = _write(tmp_path / "returned.json", "returned", refused=[{"what": "potential_middle",
-                                                                       "why": "returned None"}])
+                                                                       "why": say("returned None").data()}])
     done = _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"})
-    assert done.returncode == 1 and "potential_middle" in done.stderr
+    assert done.returncode == 1 and _reason(tmp_path)["values"]["what"] == [{"text": "potential_middle", "apart": True}]
     returned = _write(tmp_path / "returned.json", "returned", refused=[])
     assert _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"}).returncode == 0

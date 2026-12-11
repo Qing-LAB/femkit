@@ -7,7 +7,9 @@ observable's alike: a plain number of its declared type — an `int` a whole num
 kept as the double it is, a `complex` a finite complex number, Python's or numpy's — or, for a value
 declared over named dimensions, an xarray DataArray of its type over exactly those dimensions, a
 coordinate for each, every value finite. Never its physical dimension: that is the person's promise,
-written as its unit. What does not hold is `Failed`, with the line of the person's file and why.
+written as its unit. What does not hold is `Failed`, with the line of the person's file and why, a
+sentence made by the message renderer: the value as Python writes it (`returned`), cut at its one
+length (core.md § 12).
 
 **The check of a standard form** (`formed`) holds a dataset a parser's read or a translator returns
 to the form's declaration in `artifacts.toml` (workflow.md § 2.4): its dimension, its coordinates
@@ -24,8 +26,8 @@ to a name beside the file and renames it in, whole. It runs in a process of its 
 thread, so it holds no lock: the one lock around the netCDF-C library is the control process's,
 where the web server's threads read (`persist.NETCDF_LOCK`, core.md § 4).
 
-Standard library only at import (framework.md § 1): numpy and xarray, which the environments it runs
-in provide, are imported where they are used.
+Standard library only at import, and the message renderer beside it (framework.md § 1): numpy and
+xarray, which the environments it runs in provide, are imported where they are used.
 """
 
 from __future__ import annotations
@@ -34,6 +36,11 @@ import cmath
 import math
 import os
 from typing import Any, Mapping
+
+try:                                     # femkit's own process
+    from femkit.core.sentence import Sentence, returned, say
+except ImportError:                      # in a run: beside it
+    from sentence import Sentence, returned, say
 
 #: How each declared type is held in a file of the store: netCDF's 64-bit integer, its double, and
 #: netCDF4's complex convention.
@@ -44,9 +51,9 @@ SCHEMA = "schema"
 
 class Failed(Exception):
     """A returned value that does not hold to its declaration: the line of the person's file, and
-    why."""
+    why, a sentence (core.md § 12)."""
 
-    def __init__(self, line: int | None, reason: str):
+    def __init__(self, line: int | None, reason: Sentence):
         super().__init__(reason)
         self.line, self.reason = line, reason
 
@@ -63,52 +70,47 @@ def checked(kind: str, value: Any, line: int | None, dims: Mapping[str, str] | N
     if kind in ("int", "float") and isinstance(value, real) and not isinstance(value, (bool, numpy.bool_)):
         whole = isinstance(value, (int, numpy.integer))
         if not whole and not math.isfinite(value):
-            raise Failed(line, f"returned {_said(value)}, which is no finite number")
+            raise Failed(line, say("returned {value}, which is no finite number", value=returned(value)))
         if kind == "float":
             return float(value)
         if whole or float(value).is_integer():          # an `int` holds a whole number, 4 and 4.0 alike
             return int(value)
-        raise Failed(line, f"returned {_said(value)}, which is no whole number, and an `int` is one")
+        raise Failed(line, say("returned {value}, which is no whole number, and an {int} is one", value=returned(value),
+                               int="int"))
     if kind == "complex" and isinstance(value, (complex, numpy.complexfloating)):
         if not cmath.isfinite(value):
-            raise Failed(line, f"returned {_said(value)}, which is no finite number")
+            raise Failed(line, say("returned {value}, which is no finite number", value=returned(value)))
         return complex(value)
-    raise Failed(line, f"returned {_said(value)}, of type {type(value).__name__}, which is no {kind}")
+    raise Failed(line, say("returned {value}, of type {type}, which is no {kind}", value=returned(value),
+                           type=type(value).__name__, kind=kind))
 
 
 def _array(kind: str, value: Any, line: int | None, dims: Mapping[str, str]) -> Any:
     """An array declared over ``dims``, as `checked` holds it."""
     import numpy
     import xarray
-    over = ", ".join(f"`{d}`" for d in dims)
+    over = [str(d) for d in dims]
     if not isinstance(value, xarray.DataArray):
-        raise Failed(line, f"returned {_said(value)}, of type {type(value).__name__}, but it is listed as a {kind} "
-                           f"array over {over}: return an xarray DataArray")
+        raise Failed(line, say("returned {value}, of type {type}, but it is listed as a {kind} array over {dims}: "
+                               "return an xarray DataArray", value=returned(value), type=type(value).__name__,
+                               kind=kind, dims=over))
     if set(value.dims) != set(dims) or len(value.dims) != len(dims):
-        raise Failed(line, f"returned an array over {', '.join(f'`{d}`' for d in value.dims) or 'no dimension'}, "
-                           f"but it is listed over {over}")
-    lacking = [d for d in dims if d not in value.coords]
+        raise Failed(line, say("returned an array over {held}, but it is listed over {dims}",
+                               held=[str(d) for d in value.dims] or say("no dimension"), dims=over))
+    lacking = [str(d) for d in dims if d not in value.coords]
     if lacking:
-        raise Failed(line, f"returned an array with no coordinate for {', '.join(f'`{d}`' for d in lacking)}: give "
-                           "each dimension one")
+        raise Failed(line, say("returned an array with no coordinate for {dims}: give each dimension one", dims=lacking))
     held = value.dtype.kind
     takes = {"int": "iu", "float": "iuf", "complex": "c"}[kind]
     if held not in takes and not (kind == "int" and held == "f"):
-        raise Failed(line, f"returned an array of {value.dtype}, which holds no {kind}")
+        raise Failed(line, say("returned an array of {dtype}, which holds no {kind}", dtype=str(value.dtype), kind=kind))
     data = numpy.asarray(value.values)
     if not numpy.all(numpy.isfinite(data)):
-        raise Failed(line, "returned an array holding a value that is no finite number")
+        raise Failed(line, say("returned an array holding a value that is no finite number"))
     if kind == "int" and held == "f" and not numpy.all(numpy.equal(numpy.mod(data, 1), 0)):
-        raise Failed(line, "returned an array holding a number that is no whole number, and an `int` is one")
+        raise Failed(line, say("returned an array holding a number that is no whole number, and an {int} is one",
+                               int="int"))
     return value.astype(DTYPES[kind])
-
-
-def _said(value: Any) -> str:
-    """A value a person's Python returned, for a sentence: as Python writes it, on one line, cut
-    short, set apart in backticks (api.md § 4.4). This layer reads no femkit module but the core's
-    process and clock, so it keeps this one line of its own."""
-    text = " ".join(repr(value).split())
-    return f"`{text if len(text) <= 60 else text[:59] + '…'}`"
 
 
 def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Mapping[str, Any]) -> None:
@@ -137,33 +139,35 @@ def write(path: str, variables: Mapping[str, Mapping[str, Any]], attributes: Map
     os.replace(part, path)
 
 
-def formed(dataset: Any, form: Mapping[str, Any]) -> str | None:
-    """Why ``dataset`` is not of the standard form ``form`` declares, or None (workflow.md § 2.4)."""
+def formed(dataset: Any, form: Mapping[str, Any]) -> Sentence | None:
+    """Why ``dataset`` is not of the standard form ``form`` declares, a sentence, or None
+    (workflow.md § 2.4)."""
     import numpy
     import xarray
     if not isinstance(dataset, xarray.Dataset):
-        return f"returned {_said(dataset)}, of type {type(dataset).__name__}: an xarray Dataset"
+        return say("returned {value}, of type {type}: an xarray Dataset", value=returned(dataset),
+                   type=type(dataset).__name__)
     over, groups, member = form["over"], form["groups"], form["membership"]
     for name, unit in {**form["coordinates"], **{k: v for k, v in form.get("optional", {}).items()
                                                   if k in dataset.variables}}.items():
         if name not in dataset.variables:
-            return f"it holds no coordinate `{name}`"
+            return say("it holds no coordinate {name}", name=name)
         if dataset[name].dims != (over,) or dataset[name].attrs.get("units") != unit:
-            return f"`{name}` is not over `{over}` in {unit}"
+            return say("{name} is not over {over} in {unit}", name=name, over=over, unit=unit)
     if groups not in dataset.variables or dataset[groups].dims != (groups,):
-        return f"it holds no coordinate `{groups}` of the groups' names"
+        return say("it holds no coordinate {groups} of the groups' names", groups=groups)
     if member not in dataset.variables or set(dataset[member].dims) != {over, groups}:
-        return f"it holds no `{member}` over `{over}` and `{groups}`"
+        return say("it holds no {member} over {over} and {groups}", member=member, over=over, groups=groups)
     known = {*form["coordinates"], *form.get("optional", {}), groups, member}
     fields = [v for v in dataset.data_vars if v not in known]
     if not fields:
-        return "it holds no field"
+        return say("it holds no field")
     for name in fields:
         held = dataset[name]
         if held.dims != (over,) or "units" not in held.attrs:
-            return f"the field `{name}` is not over `{over}` with its units"
+            return say("the field {name} is not over {over} with its units", name=str(name), over=over)
         if not numpy.all(numpy.isfinite(numpy.asarray(held.values))):
-            return f"the field `{name}` holds a value that is no finite number"
+            return say("the field {name} holds a value that is no finite number", name=str(name))
     return None
 
 

@@ -14,6 +14,7 @@ from typing import Iterable, Iterator
 from femkit.core import dirs
 from femkit.core.errors import Busy
 from femkit.core.process import Identity, identify
+from femkit.core.sentence import say
 
 #: A subject's name — `env-ngsolve`, `machine-Sol`, `server-<host>-8000` — which its lock file and its
 #: operations' folder are called (core.md § 5).
@@ -96,7 +97,8 @@ def _busy(subject: str, fd: int) -> Busy:
             if raw.strip():
                 said[raw] = {"by": raw.strip()}          # a line it cannot read: named as it is
     live = [(k, v) for k, v in said.items() if not isinstance(k, Identity) or k.alive()]
-    who = "; ".join(f"{v.get('by')} (pid {k.pid})" if isinstance(k, Identity) else str(v["by"]) for k, v in live)
+    users = [say("{by} (pid {pid})", by=str(v.get("by")), pid=k.pid) if isinstance(k, Identity) else str(v["by"])
+             for k, v in live]
     steps: list[Action] = []
     for _, v in live:
         written = v.get("next")
@@ -105,8 +107,8 @@ def _busy(subject: str, fd: int) -> Busy:
                 steps.append(Action.model_validate(c))
             except ValidationError:                      # one it cannot read offers nothing
                 pass
-    return Busy(f"{subject} is in use by {who or 'another process'}", {s.command: s for s in steps}.values(),
-                code="held", subject=subject)
+    return Busy(say("{subject} is in use by {users}", subject=subject, users=users or say("another process")),
+                {s.command: s for s in steps}.values(), code="held", subject=subject)
 
 
 @contextmanager

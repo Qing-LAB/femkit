@@ -28,6 +28,7 @@ from pydantic import Field
 
 from femkit.core.issues import Issue
 from femkit.core.schema import LENGTH, Measured, as_quantity, as_reference
+from femkit.core.sentence import say
 from femkit.core.units import Quantity
 from femkit.definitions.meshers import Order
 from femkit.projects.checking import Checking, Registration
@@ -75,15 +76,18 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
         size, found = c.measure(part, keys, value, LENGTH, length)
         yield from found
         if size is not None and size.value <= 0:
-            yield c.issue(part, *keys, code="out-of-range", message=f"a size must be above 0, not {shown(size, c)}")
+            yield c.issue(part, *keys, code="out-of-range", sentence=say("a size must be above 0, not {size}",
+                                                                         size=shown(size, c)))
     if recipe.growth is None and recipe.sizes:
         yield c.issue(part, "growth", code="growth-required",
-                      message="sizes on groups need a `growth`: how fast the size grows away from them")
+                      sentence=say("sizes on groups need a {growth}: how fast the size grows away from them",
+                                   growth="growth"))
     if recipe.growth is not None:
         growth, found = c.measure(part, ("growth",), recipe.growth, PLAIN, plain, definitions=False)
         yield from found
         if growth is not None and growth.value <= 0:
-            yield c.issue(part, "growth", code="out-of-range", message=f"the growth must be above 0, not {shown(growth, c)}")
+            yield c.issue(part, "growth", code="out-of-range", sentence=say("the growth must be above 0, not {growth}",
+                                                                            growth=shown(growth, c)))
 
 
 def shown(value: Quantity, c: Checking) -> str:

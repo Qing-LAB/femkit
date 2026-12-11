@@ -112,7 +112,7 @@ def test_a_run_ended_by_an_error_records_it_and_exits_1(tmp_path):
     work, result = ran(tmp_path, TABLES.replace("fixed.right]", "fixed.top]"))
     assert not result.ok and result.returncode == 1 and said(result, "top")
     held = reporting.records(str(work / "messages.jsonl"))
-    assert held[-1]["kind"] == "error" and "top: no face of the mesh" in held[-1]["message"]
+    assert held[-1]["kind"] == "error" and "`top`: no face of the mesh" in held[-1]["message"]   # its value set apart
     assert reporting.steps(held)[-1] == {"name": "potential: parts", "time": held[-1]["seconds"]}
     assert not (work / "nodes.npz").exists()
 

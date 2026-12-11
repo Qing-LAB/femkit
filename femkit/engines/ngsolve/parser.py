@@ -35,6 +35,7 @@ from __future__ import annotations
 import sys
 
 if __package__:                              # femkit's own process
+    from femkit.core.sentence import Sentence, one_of, say
     from femkit.engines import form, parsing, reporting
     from femkit.engines.ngsolve.solve import tables
     from femkit.engines.stages import documents
@@ -44,6 +45,7 @@ else:                                        # in a stage's job, beside it
     import parsing
     import reporting
     import tables
+    from sentence import Sentence, one_of, say
 
 #: The tables' file, the one file of NGSolve's input, its comment marker and the indent of an entry.
 INPUT, COMMENT, INDENT = "tables.toml", "#", ""
@@ -76,7 +78,7 @@ class _Tables:
         self.named: dict[tuple[str, str | None], tuple[str, ...]] = {}
         self.keys: dict[tuple[str, str | None], set[str]] = {}
         self.rows: list[form.Row] = []
-        self.refused: list[tuple[str, str]] = []
+        self.refused: list[tuple[str, Sentence]] = []
 
     def at(self, section: str, group: form.Group | None) -> tuple[str, str | None]:
         """Where a line of ``section`` goes: of ``group`` where the section lies at a group."""
@@ -96,8 +98,8 @@ class _Tables:
         ``row`` where one is named; a second line of the same key in a section refused by name."""
         at = self.at(section, group)
         if key in self.keys.setdefault(at, set()):
-            self.refused += [(h, f"two values of {key} in [{_heading(self.handed, section, at[1])}]: the tables hold "
-                                 "one") for h in handles]
+            self.refused += [(h, say("two values of {key} in {section}: the tables hold one", key=key,
+                                     section=f"[{_heading(self.handed, section, at[1])}]")) for h in handles]
             return
         self.section(section, group)
         self.keys[at].add(key)
@@ -129,10 +131,9 @@ def write(handed: form.Handed) -> form.Form:
     definition declares no solve of — none whose module femkit's main loop runs with — refused by
     name."""
     if NODES not in handed.writes:
-        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, "NGSolve's definition "
-                                                                    f"declares no solve of {handed.formulation}: "
-                                                                    "femkit's main loop for NGSolve has no module "
-                                                                    "of it"),))
+        return form.Form(files={}, command=(), writes=(), refused=((handed.formulation, say(
+            "NGSolve's definition declares no solve of {formulation}: femkit's main loop for NGSolve has no module of "
+            "it", formulation=handed.formulation)),))
     t = _Tables(handed)
     _case(t)
     _step(t)
@@ -161,7 +162,8 @@ def _word(t: _Tables, row: form.Word | None, v: form.Value, what: str, *also: fo
     """The line spelling the handed word ``v`` by its row, in NGSolve's own word; none, refused by
     name, where its definition's table has no row for it."""
     if row is None:
-        t.refused.append((v.handle, f"femkit has no translation of the {what} {v.value} for NGSolve"))
+        t.refused.append((v.handle, say("femkit has no translation of the {what} {value} for NGSolve", what=say(what),
+                                        value=v.value)))
         return
     t.put(row.section, row.keyword, tables.spell(row.word), (v.handle, *(a.handle for a in also)), row=v)
 
@@ -171,9 +173,9 @@ def _step(t: _Tables) -> None:
     h = t.handed
     _word(t, h.steps.get(h.step.value), h.step, "step kind")
     if h.physics_name in tables.taken:
-        t.refused.append((f"physics:{h.physics_name}", f"a physics named {h.physics_name} cannot lie in its step's "
-                                                       f"tables, which name {', '.join(sorted(tables.taken))} as "
-                                                       "their own: rename the physics"))
+        t.refused.append((f"physics:{h.physics_name}", say("a physics named {physics} cannot lie in its step's "
+                                                           "tables, which name {taken} as their own: rename the physics",
+                                                           physics=h.physics_name, taken=sorted(tables.taken))))
         return
     t.fixed(tables.STEP, tables.PHYSICS_KEY, [h.physics_name])
 
@@ -193,19 +195,20 @@ def _numerics(t: _Tables) -> None:
     family, degree = h.numerics["element.family"], h.numerics["element.degree"]
     degrees = h.elements.get(family.value)
     if degrees is None:
-        t.refused.append((family.handle, f"femkit has no translation of the element family {family.value} for "
-                                         f"NGSolve: it writes {', '.join(h.elements) or 'none'}"))
+        t.refused.append((family.handle, say("femkit has no translation of the element family {family} for NGSolve: "
+                                             "it writes {families}", family=family.value, families=list(h.elements))))
     elif degree.value not in degrees:
-        t.refused.append((degree.handle, f"femkit has no translation of {family.value} elements of degree "
-                                         f"{degree.value} for NGSolve: it writes degree "
-                                         f"{', '.join(map(str, degrees))}"))
+        t.refused.append((degree.handle, say("femkit has no translation of {family} elements of degree {degree} for "
+                                             "NGSolve: it writes degree {degrees}", family=family.value,
+                                             degree=degree.value, degrees=one_of(degrees))))
     else:
         _word(t, degrees[degree.value], family, "element family", degree)
         t.put(tables.NUMERICS, tables.DEGREE, tables.spell(degree.value), (degree.handle,), row=degree)
     kind = h.numerics["solver.kind"]
     if kind.value != "direct":
-        t.refused += [(v.handle, f"femkit's library for NGSolve solves a step directly alone: a {kind.value} solve "
-                                 "is not built") for v in (kind, h.numerics.get("solver.tolerance")) if v is not None]
+        t.refused += [(v.handle, say("femkit's library for NGSolve solves a step directly alone: a {kind} solve is "
+                                     "not built", kind=kind.value))
+                      for v in (kind, h.numerics.get("solver.tolerance")) if v is not None]
         return
     d, place = h.defaults[DIRECT], h.default_rows[DIRECT]
     spelled = tables.spell(d.value)
@@ -223,7 +226,8 @@ def _constants(t: _Tables) -> None:
     for name, v in h.constants.items():
         row = h.constant_rows.get(name)
         if row is None:
-            t.refused.append((v.handle, f"femkit has no translation of the constant {name} for NGSolve"))
+            t.refused.append((v.handle, say("femkit has no translation of the constant {name} for NGSolve",
+                                            name=name)))
             continue
         t.put(row.section, row.keyword, _translated(row, v), (v.handle,), row=v)
 
@@ -246,18 +250,21 @@ def _groups(t: _Tables) -> None:
     for what, g, kind, values, rows in stated:
         handles = [v.handle for v in values.values()] or [g.value.handle]
         if not g.kept:
-            t.refused.append((g.value.handle, f"NGSolve's mesh keeps no name of `{g.name}`, of dimension "
-                                              f"{g.dimension}, so nothing can be written on it; state it on a group "
-                                              "the mesh keeps"))
-            t.refused += [(hd, f"it stands on `{g.name}`") for hd in handles if hd != g.value.handle]
+            t.refused.append((g.value.handle, say("NGSolve's mesh keeps no name of {group}, of dimension {dimension}, "
+                                                  "so nothing can be written on it; state it on a group the mesh keeps",
+                                                  group=g.name, dimension=g.dimension)))
+            t.refused += [(hd, say("it stands on {group}", group=g.name)) for hd in handles if hd != g.value.handle]
             continue
         if documents.placed(g.dimension, h.dimension) != ON[what]:
-            t.refused += [(hd, f"femkit's library for NGSolve applies a {what} {'on a face' if ON[what] == 'boundary' else 'over a body'} "
-                               f"alone, and `{g.name}` is of dimension {g.dimension} in a {h.dimension}-D frame")
+            t.refused += [(hd, say("femkit's library for NGSolve applies a {what} {where} alone, and {group} is of "
+                                   "dimension {dimension} in a {frame}-D frame", what=say(what),
+                                   where=say("on a face" if ON[what] == "boundary" else "over a body"), group=g.name,
+                                   dimension=g.dimension, frame=say(str(h.dimension))))
                           for hd in handles]
             continue
         if rows is None:
-            t.refused += [(hd, f"femkit has no translation of the {what} {kind} for NGSolve") for hd in handles]
+            t.refused += [(hd, say("femkit has no translation of the {what} {kind} for NGSolve", what=say(what),
+                                   kind=kind)) for hd in handles]
             continue
         if not values:                 # a kind with no parameter: its natural section alone
             t.section(tables.NATURAL, g)
@@ -265,9 +272,9 @@ def _groups(t: _Tables) -> None:
         for name, v in values.items():
             row = rows.get(name)
             if row is None:
-                t.refused.append((v.handle, f"femkit has no translation of {kind}'s {name} for NGSolve"
-                                  if what != "material" else f"femkit has no translation of the property {name} "
-                                                             "for NGSolve"))
+                t.refused.append((v.handle, say("femkit has no translation of {kind}'s {name} for NGSolve", kind=kind,
+                                                name=name) if what != "material" else
+                                  say("femkit has no translation of the property {name} for NGSolve", name=name)))
                 continue
             t.put(row.section, row.keyword, _translated(row, v), (v.handle,), group=g, row=v)
 
@@ -293,18 +300,19 @@ def status(run: "parsing.Run") -> dict:
         elif kind == reporting.NORM:
             norm[r.get("solve") or running] = r["norm"]
         elif kind == reporting.ERROR:
-            errors.append(r.get("message", ""))
+            errors.append(Sentence.of(r["sentence"]))          # the error's own sentence, back whole
         elif kind == reporting.DONE:
             done = True
-    exited = f", and it exited {run.exit}" if run.exit not in (0, None) else ""
+    exited = say(", and it exited {status}", status=run.exit) if run.exit not in (0, None) else say("")
     if errors:
         why = errors[0]
     elif not held:
-        why = f"the main loop wrote no messages{exited}"
+        why = say("the main loop wrote no messages{exited}", exited=exited)
     elif not done:
-        why = f"the run stopped before its end, during {running or 'its start'}{exited}"
+        why = say("the run stopped before its end, during {step}{exited}", step=running or say("its start"),
+                  exited=exited)
     elif run.exit not in (0, None):
-        why = f"the main loop reached its end, but its command exited {run.exit}"
+        why = say("the main loop reached its end, but its command exited {status}", status=run.exit)
     else:
         why = None
     if why is not None:
@@ -344,8 +352,9 @@ def read(source: "parsing.Source"):
 #: its heading; the runs that measured each row of its definition's translation table; and the
 #: messages and nodes runs of femkit's main loop wrote, 2026-12-09 with NGSolve 6.2.2606 — the
 #: Laplace demo's solve at 0.1 m through femkit, finished; one whose tables name a face its mesh
-#: lacks, ended by its error; and the finished run's messages cut inside the record after its solve
-#: step, as a run stopped while writing it leaves them.
+#: lacks, ended by its error, run again 2026-12-11 on the same tables and mesh by the main loop as it
+#: now writes an error, its sentence whole; and the finished run's messages cut inside the record
+#: after its solve step, as a run stopped while writing it leaves them.
 FIXTURES = (
     parsing.Fixture("write", {"measured": "measured.json"}, {}),
     parsing.Fixture("write", {"handed": "handed.json"},
@@ -360,11 +369,13 @@ FIXTURES = (
                     {"outcome": "finished", "converged": {}, "norm": {"potential": 6.863765937277635},
                      "used.steps.potential.electrostatics.fixed.right :: value": "1.0"}),
     parsing.Fixture("status", {"messages": "failed.jsonl", "exit": 1},
-                    {"outcome": "failed",
-                     "reason": "LookupError: top: no face of the mesh of that name (it has: left, right, sides)"}),
+                    {"outcome": "failed", "reason": say("{missing}: no {kind} of the mesh of that name (it has: "
+                                                        "{held})", missing=["top"], kind=say("face"),
+                                                        held=["left", "right", "sides"]).data()}),
     parsing.Fixture("status", {"messages": "stopped.jsonl", "exit": 143},
-                    {"outcome": "failed",
-                     "reason": "the run stopped before its end, during potential: solve, and it exited 143"}),
+                    {"outcome": "failed", "reason": say("the run stopped before its end, during {step}{exited}",
+                                                        step="potential: solve",
+                                                        exited=say(", and it exited {status}", status=143)).data()}),
     parsing.Fixture("read", {"files": {"outputs.ngsolve_npz": "nodes.npz"}, "messages": "finished.jsonl", "exit": 0,
                              "formulation": "electrostatics", "dimension": 2,
                              "groups": {"domain": ["domain"], "left": ["left"], "right": ["right"],

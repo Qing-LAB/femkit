@@ -27,8 +27,8 @@ from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context
-from femkit.core.schema import Model, chapter_name, field_named, load_toml, parsed, refuse
-from femkit.core.words import quoted
+from femkit.core.schema import Model, chapter_name, field_named, load_toml, refuse
+from femkit.core.sentence import Sentence, parsed, say
 from femkit.projects import addresses, schemas
 from femkit.projects.addresses import Address
 from femkit.projects.names import FILE, STEP
@@ -76,24 +76,26 @@ class PartKind(Model):
     @model_validator(mode="after")
     def _shape(self) -> "PartKind":
         if self.shape == "file" and (self.file is not None or not self.folder):
-            raise ValueError("a `file` part kind has a folder and no `file`: each part is <folder>/<name>.toml")
+            raise ValueError(say("a `file` part kind has a folder and no `file`: each part is {path}",
+                                 path="<folder>/<name>.toml"))
         if self.shape == "folder" and (self.file is None or not self.folder):
-            raise ValueError("a `folder` part kind has a folder and names its parts' own `file`")
+            raise ValueError(say("a `folder` part kind has a folder and names its parts' own `file`"))
         if self.shape == "single" and (self.file is not None or self.folder):
-            raise ValueError("the `single` part kind is the project file, project.toml: it names no file or folder")
+            raise ValueError(say("the `single` part kind is the project file, {file}: it names no file or folder",
+                                 file="project.toml"))
         if self.files and self.shape != "folder":
-            raise ValueError("only a `folder` part holds other files by a fixed name that it must hold")
+            raise ValueError(say("only a `folder` part holds other files by a fixed name that it must hold"))
         if self.optional and self.shape == "file":
-            raise ValueError("a `file` part has no folder to hold other files in")
+            raise ValueError(say("a `file` part has no folder to hold other files in"))
         bad = [f for f in [*self.files, *self.optional] if not FILE.fullmatch(f) or f == self.file
                or (self.shape == "single" and "/" in f)]
         if bad:
-            raise ValueError(f"a fixed file is a path from the part's folder, other than its own file — the project "
-                             f"file's, a name at the project's top: {', '.join(bad)}")
+            raise ValueError(say("a fixed file is a path from the part's folder, other than its own file — the "
+                                 "project file's, a name at the project's top: {files}", files=bad))
         if both := sorted(set(self.files) & set(self.optional)):
-            raise ValueError(f"a file is fixed or optional, never both: {', '.join(both)}")
+            raise ValueError(say("a file is fixed or optional, never both: {files}", files=both))
         if self.library and self.shape == "single":
-            raise ValueError("the project file has no library")
+            raise ValueError(say("the project file has no library"))
         return self
 
     @property
@@ -127,25 +129,27 @@ class Folder(Model):
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
 
 
-def _formed_problems(what: str, path: str) -> list[str]:
+def _formed_problems(what: str, path: str) -> list[Sentence]:
     """What is wrong with ``path``, the declared path of what the door forms as ``what``: a
     relative path of steps, each a placeholder of its own or a fixed name, naming each step
     ``what`` is formed from once and nothing else."""
     if what not in FORMED:
-        return [f"the door forms no {what!r}: it forms {', '.join(FORMED)}"]
+        return [say("the door forms no {what}: it forms {formed}", what=what, formed=list(FORMED))]
     problems = []
     steps = path.split("/")
     if any(s in ("", ".", "..") for s in steps):
-        problems.append(f"{path!r} is no path inside its folder: steps joined by `/`, none `.` or `..`")
+        problems.append(say("{path} is no path inside its folder: steps joined by `/`, none `.` or `..`", path=path))
     found = [(s, p) for s in steps for p in parsed(s)]
     if any(p.optional or p.argument is not None or p.span != (0, len(s)) for s, p in found):
-        problems.append(f"{path!r}: each placeholder is a whole step of its own, `{{study}}`, with no `?` or argument")
+        problems.append(say("{path}: each placeholder is a whole step of its own, {example}, with no `?` or argument",
+                            path=path, example="{study}"))
     named = sorted(p.name for _, p in found)
     if named != sorted(FORMED[what]):
-        problems.append(f"{path!r} names {', '.join('{%s}' % n for n in named) or 'nothing'}; a {what} is formed "
-                        f"from {', '.join('{%s}' % n for n in FORMED[what])}, each once")
+        problems.append(say("{path} names {named}; a {what} is formed from {formed}, each once", path=path,
+                            named=["{%s}" % n for n in named] or say("nothing"), what=what,
+                            formed=["{%s}" % n for n in FORMED[what]]))
     if not problems and not all(FILE.fullmatch(s) for s in steps if not parsed(s)):
-        problems.append(f"{path!r}: a fixed step is a file's name: letters, digits, `.`, `_` and `-`")
+        problems.append(say("{path}: a fixed step is a file's name: letters, digits, `.`, `_` and `-`", path=path))
     return problems
 
 
@@ -216,54 +220,60 @@ class Layout(Model):
 
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Layout":
-        problems: list[tuple[tuple, str]] = []
-        problems += [(("kinds", k), "a kind's name is one step of the name rule") for k in self.kinds
+        problems: list[tuple[tuple, Sentence]] = []
+        problems += [(("kinds", k), say("a kind's name is one step of the name rule")) for k in self.kinds
                      if not re.fullmatch(STEP, k)]
-        problems += [(("writers",), f"what is said of {w!r} is not given: every writer's is")
+        problems += [(("writers",), say("what is said of {writer} is not given: every writer's is", writer=w))
                      for w in typing.get_args(Writer) if w not in self.writers]
-        problems += [(("kinds", k), f"`{k}:` names what femkit makes, so no part kind is named {k!r} (they are: "
-                                    f"{', '.join(addresses.MADE)})") for k in self.kinds if k in addresses.MADE]
+        problems += [(("kinds", k), say("{form} names what femkit makes, so no part kind is named {kind} (they are: "
+                                        "{made})", form=f"{k}:", kind=k, made=list(addresses.MADE)))
+                     for k in self.kinds if k in addresses.MADE]
         single = [k for k, v in self.kinds.items() if v.shape == "single"]
         if len(single) != 1:
-            problems.append((("kinds",), f"one part kind is the project file (`shape = \"single\"`); here {len(single)}"))
+            problems.append((("kinds",), say("one part kind is the project file ({shape}); here {count}",
+                                             shape='shape = "single"', count=len(single))))
         places = [v.folder for v in self.kinds.values() if v.folder] + list(self.folders)
-        problems += [(("folders",), f"a folder is one step at the project's top: {p}") for p in sorted(places)
-                     if "/" in p or p in ("", ".", "..")]
-        problems += [(("folders",), f"a folder holds one kind of thing: {p} declared twice")
+        problems += [(("folders",), say("a folder is one step at the project's top: {folder}", folder=p))
+                     for p in sorted(places) if "/" in p or p in ("", ".", "..")]
+        problems += [(("folders",), say("a folder holds one kind of thing: {folder} declared twice", folder=p))
                      for p in sorted({p for p in places if places.count(p) > 1})]
         problems += [(("folders", f, "holds", what), problem) for f, v in self.folders.items()
                      for what, path in v.holds.items() for problem in _formed_problems(what, path)]
         declared = [what for v in self.folders.values() for what in v.holds]
-        problems += [(("folders",), f"the door forms a {what} in one folder: declared "
-                                    f"{'in none' if declared.count(what) == 0 else 'twice'}")
+        problems += [(("folders",), say("the door forms a {what} in one folder: declared {times}", what=what,
+                                        times=say("in none" if declared.count(what) == 0 else "twice")))
                      for what in FORMED if declared.count(what) != 1]
         for name, o in self.objects.items():
             at = ("objects", name)
             if not re.fullmatch(STEP, name) or name in self.kinds:
-                problems.append((at, "an object type's name is one step of the name rule, and no part kind's"))
+                problems.append((at, say("an object type's name is one step of the name rule, and no part kind's")))
             if o.part not in self.kinds:
-                problems.append(((*at, "part"), f"{o.part!r} is no part kind"))
+                problems.append(((*at, "part"), say("{part} is no part kind", part=o.part)))
             if not all(KEY.fullmatch(k) for k in o.keys):
-                problems.append(((*at, "table"), f"{o.table!r} is no table: bare keys joined by `.`"))
-        problems += [(("editor_files",), f"{p!r} is no pattern of a file's name: not empty, and no `/`")
+                problems.append(((*at, "table"), say("{table} is no table: bare keys joined by `.`", table=o.table)))
+        problems += [(("editor_files",), say("{pattern} is no pattern of a file's name: not empty, and no `/`",
+                                             pattern=p))
                      for p in self.editor_files if not p or "/" in p]
         if "/" in self.trash or self.trash in ("", ".", "..") or re.fullmatch(STEP, self.trash):
-            problems.append((("trash",), f"{self.trash!r} is no folder the name rule keeps from a project: one step, "
-                                         "which no project's name can be — `.trash`"))
+            problems.append((("trash",), say("{folder} is no folder the name rule keeps from a project: one step, which "
+                                             "no project's name can be — {example}", folder=self.trash,
+                                             example=".trash")))
         if not re.fullmatch(STEP, self.demos) or self.demos in self.libraries().values():
-            problems.append((("demos",), f"{self.demos!r} is no folder of the demos: one step of the name rule, no "
-                                         "library's"))
+            problems.append((("demos",), say("{folder} is no folder of the demos: one step of the name rule, no "
+                                             "library's", folder=self.demos)))
         if self.listed is not None and not (self.listed in self.kinds and self.kinds[self.listed].named):
-            problems.append((("listed",), f"{self.listed!r} is no part kind whose parts are named"))
-        problems += [(("sections",), f"{s!r} is declared twice: each section once, in its order")
+            problems.append((("listed",), say("{kind} is no part kind whose parts are named", kind=self.listed)))
+        problems += [(("sections",), say("{section} is declared twice: each section once, in its order", section=s))
                      for s in sorted({s for s in self.sections if self.sections.count(s) > 1})]
-        problems += [(("kinds", k, "section"), f"{v.section!r} is none of the sections ({', '.join(self.sections)})")
+        problems += [(("kinds", k, "section"), say("{section} is none of the sections ({sections})",
+                                                   section=v.section, sections=list(self.sections)))
                      for k, v in self.kinds.items() if v.section not in self.sections]
-        problems += [(("kinds", k, "manual"), f"{v.manual!r} is no chapter of the manual: a file's name in "
-                                               "docs/manual/, ending in .md")
+        problems += [(("kinds", k, "manual"), say("{chapter} is no chapter of the manual: a file's name in {folder}, "
+                                                  "ending in {suffix}", chapter=v.manual, folder="docs/manual/",
+                                                  suffix=".md"))
                      for k, v in self.kinds.items() if v.manual is not None and not chapter_name(v.manual)]
         registered = (info.context or {}).get("schemas")
-        problems += [(("kinds", k, "schema"), f"no package registered the schema {v.schema_!r}")
+        problems += [(("kinds", k, "schema"), say("no package registered the schema {schema}", schema=v.schema_))
                      for k, v in self.kinds.items() if registered is not None and v.schema_ not in registered]
         refuse("Layout", problems)
         return self
@@ -337,8 +347,8 @@ class Layout(Model):
         found = addresses.parse(text, self.named(), self.libraries(),
                                 {k: v.file for k, v in self.kinds.items() if v.shape == "folder"})
         if not made and not isinstance(found, Address):
-            raise UsageError(f"{quoted(text)} names a stage, a job's folder or a job; name a part, a value in it, or a part's "
-                             "file", code="bad-address", subject=text)
+            raise UsageError(say("{text} names a stage, a job's folder or a job; name a part, a value in it, or a "
+                                 "part's file", text=text), code="bad-address", subject=text)
         return found
 
     def fixed(self) -> dict[str, list[str]]:

@@ -44,9 +44,9 @@ from pydantic import Field
 
 from femkit.core import text
 from femkit.core.issues import Issue
-from femkit.core.schema import field_extras, Model, as_quantity, as_reference, meant, whole
+from femkit.core.schema import field_extras, Model, as_quantity, as_reference, closest, meant, whole
 from femkit.core.units import UnitError
-from femkit.core.words import listed, quoted
+from femkit.core.sentence import Sentence, lines, say
 from femkit.engines.person import functions
 from femkit.models import project as projects
 from femkit.models.parts import Contract, cited, contract, objects
@@ -138,35 +138,38 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
                       and p.data is not None), None)
         if study is not None and getattr(study.data, "observe", "") is None:
             yield c.issue(study, "observe", code="resource-unstated",
-                          message=f"{part.address} reads the study {study_name}, which has no `[observe]`: add it, "
-                                  "with the resources of the job that computes its observables")
+                          sentence=say("{part} reads the study {study}, which has no {observe}: add it, with the "
+                                       "resources of the job that computes its observables", part=str(part.address),
+                                       study=study_name, observe="[observe]"))
     for name, o in data.observables.items():
         at = (*table, name)
         missing = [d for d in o.takes.definitions if d not in known] if known is not None else []
         if missing:
             yield c.issue(part, *at, "takes", "definitions", code="no-such-definition", label=missing[0],
-                          choices=known, message=f"{quoted(name)} takes {_the('definition', missing)}, which the project "
-                                                 "does not define" + (meant(missing[0], known) if len(missing) == 1
-                                                                      else ""))
+                          choices=closest(missing[0], known),
+                          sentence=say("{name} takes {missing}, which the project does not define{meant}",
+                                       name=name, missing=_the("definition", missing),
+                                       meant=meant(missing[0], known) if len(missing) == 1 else say("")))
         said = unit_said(c.units, o, name)
         if said.problem is not None:
-            yield c.issue(part, *at, "unit", code="bad-unit", right=said.right, message=said.problem)
+            yield c.issue(part, *at, "unit", code="bad-unit", right=said.right, sentence=said.problem)
         for dim, unit in o.dims.items():
             try:
                 c.units.unit(unit)
             except UnitError as exc:
                 yield c.issue(part, *at, "dims", dim, code="bad-unit",
-                              message=f"the unit of {quoted(name)}'s coordinate {quoted(dim)} does not read: {exc}")
+                              sentence=say("the unit of {name}'s coordinate {dim} does not read: {why}", name=name,
+                                           dim=dim, why=exc.sentence))
         if written is not None and o.function in written.functions:
             yield from _taken(c, part, at, name, o, written)
     yield from _groups(c, part, data, table)
     yield from _twice(c, part, data, table)
 
 
-def _the(noun: str, names: list[str]) -> str:
+def _the(noun: str, names: list[str]) -> Sentence:
     """`the definition `a``, `the definitions `a` and `b``, `the studies …` — the plural every count
-    a person reads takes (`text.count`)."""
-    return f"the {text.count(len(names), noun).partition(' ')[2]} {listed(map(quoted, names))}"
+    a person reads takes (`text.count`) — a sentence's part."""
+    return say("the {noun} {names}", noun=say(text.count(len(names), noun).partition(" ")[2]), names=names)
 
 
 def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]
@@ -191,7 +194,8 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
             beyond=(lambda module: projects.adding(module, running.environment)) if running is not None else None)
     except UnicodeDecodeError as exc:
         yield at_line(c.opened, held, functions.Fault(None, "not-python",
-                                                      f"{script} is not UTF-8 text, from byte {exc.start + 1}"))
+                                                      say("{script} is not UTF-8 text, from byte {at}", script=script,
+                                                          at=exc.start + 1)))
         return None
     for f in written.faults:
         yield at_line(c.opened, held, f)
@@ -199,13 +203,15 @@ def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
     for name, o in data.observables.items():
         found = written.functions.get(o.function)
         if found is None and not any(f.code == "not-python" for f in written.faults):
-            yield c.issue(part, *table, name, "function", code="no-such-function", label=o.function, choices=there,
-                          message=f"{script} has no function {quoted(o.function)}" + meant(o.function, there))
+            yield c.issue(part, *table, name, "function", code="no-such-function", label=o.function,
+                          choices=closest(o.function, there),
+                          sentence=say("{script} has no function {function}{meant}", script=script,
+                                       function=o.function, meant=meant(o.function, there)))
         elif found is not None and found.arguments != ARGUMENTS:
-            took = "other arguments" if found.arguments is None else \
-                f"{found.arguments} argument{'' if found.arguments == 1 else 's'}"
+            took = say("other arguments") if found.arguments is None else say(text.count(found.arguments, "argument"))
             yield c.issue(part, *table, name, "function", code="takes-arguments", label=o.function,
-                          message=f"{quoted(o.function)} takes {took}; an observable's function takes one, `case`")
+                          sentence=say("{function} takes {took}; an observable's function takes one, {case}",
+                                       function=o.function, took=took, case="case"))
     return written
 
 
@@ -223,21 +229,23 @@ def _taken(c: Checking, part: ProjectPart, at: tuple[str, ...], name: str, o: Ob
                          key=lambda item: item[1])
         if outside:
             yield c.issue(part, *at, "takes", field, code="not-taken", label=outside[0][0],
-                          message=quoted(o.function) + (f", which computes {quoted(name)}," if o.function != name else "")
-                                  + " reads "
-                                  + listed(f"`case.{handed}.{n}` ({script}, line {line})" for n, line in outside)
-                                  + f", but its `takes.{field}` lists {_none(outside)}: list in `takes` what the "
-                                    "function reads")
+                          sentence=say("{function}{computes} reads {reads}, but its {takes} lists {none}: list in "
+                                       "`takes` what the function reads", function=o.function,
+                                       computes=say(", which computes {name},", name=name) if o.function != name
+                                       else say(""),
+                                       reads=[say("{read} ({script}, line {line})", read=f"case.{handed}.{n}",
+                                                  script=script, line=say(str(line))) for n, line in outside],
+                                       takes=f"takes.{field}", none=_none(outside)))
 
 
-def _none(outside: list[tuple[str, int]]) -> str:
-    """`no `a``, `neither `a` nor `b``, `none of `a`, `b` and `c``."""
-    names = [quoted(n) for n, _ in outside]
+def _none(outside: list[tuple[str, int]]) -> Sentence:
+    """`no `a``, `neither `a` nor `b``, `none of `a`, `b` and `c``, a sentence's part."""
+    names = [n for n, _ in outside]
     if len(names) == 1:
-        return f"no {names[0]}"
+        return say("no {name}", name=names[0])
     if len(names) == 2:
-        return f"neither {names[0]} nor {names[1]}"
-    return f"none of {listed(names)}"
+        return say("neither {first} nor {second}", first=names[0], second=names[1])
+    return say("none of {names}", names=names)
 
 
 def reads(c: Checking, part: ProjectPart) -> list[ProjectPart]:
@@ -268,12 +276,14 @@ def _groups(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[
             continue
         groups = list(dict.fromkeys(g for _, _, missing in lacking.values() for g in missing))
         promised = [g for g in held[0][0].groups if all(g in k.groups for k, _ in held)]
-        said = "; ".join(f"the component {quoted(k.part.address.name)} {_the('study', studies)} "
-                         f"{'solves' if len(studies) == 1 else 'solve'} promises {_none([(g, 0) for g in missing])}"
-                         for k, studies, missing in lacking.values())
-        yield c.issue(part, *table, name, "takes", "groups", code="not-promised", label=groups[0], choices=promised,
-                      message=f"{quoted(name)} takes {_the('group', groups)}, and {said}"
-                              + (meant(groups[0], promised) if len(groups) == 1 else ""))
+        said = lines((say("the component {component} {studies} {solve} promises {none}", component=k.part.address.name,
+                          studies=_the("study", studies), solve=say("solves" if len(studies) == 1 else "solve"),
+                          none=_none([(g, 0) for g in missing]))
+                      for k, studies, missing in lacking.values()), "; ")
+        yield c.issue(part, *table, name, "takes", "groups", code="not-promised", label=groups[0],
+                      choices=closest(groups[0], promised),
+                      sentence=say("{name} takes {groups}, and {said}{meant}", name=name, groups=_the("group", groups),
+                                   said=said, meant=meant(groups[0], promised) if len(groups) == 1 else say("")))
 
 
 def _twice(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
@@ -289,9 +299,11 @@ def _twice(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[s
         others = [(o, shared) for o, shared in others if shared]
         if others:
             yield c.issue(part, *table, name, code="observable-twice", label=name,
-                          message=f"{quoted(name)} is an observable of " + "; and of ".join(
-                              f"{quoted(o.address)} too, which reads {listed(map(quoted, shared))} as this part does" for o, shared in others)
-                                  + ": give each observable of a study its own name")
+                          sentence=say("{name} is an observable of {others}: give each observable of a study its own "
+                                       "name", name=name,
+                                       others=lines((say("{part} too, which reads {studies} as this part does",
+                                                         part=str(o.address), studies=shared)
+                                                     for o, shared in others), "; and of ")))
 
 
 REGISTERS = Registration(schemas={KEY: ObservablesPart}, checks={KEY: check})

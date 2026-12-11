@@ -7,7 +7,7 @@ from fractions import Fraction
 
 import pytest
 
-from femkit.core import dirs, persist
+from femkit.core import dirs, persist, sentence
 from femkit.core.schema import DefinitionError, Measure, Measured, Model, Number, load_text, validate
 from femkit.core.units import Quantity, UnitError, UnitTable, Units
 from femkit.definitions.catalogue import load_units
@@ -44,7 +44,7 @@ def test_a_toml_number_is_read_exactly_from_the_text_written():
         with pytest.raises(DefinitionError) as caught:
             load_text(f'size = 1\nplain = {wrong}\npoint = {{ value = [1], unit = "m" }}\n', Written, "written.toml")
         assert [p.path for p in caught.value.problems] == ["plain"]
-        assert "instance" not in caught.value.problems[0].reason    # never pydantic's own words
+        assert "instance" not in str(caught.value.problems[0].reason)    # never pydantic's own words
 
 
 def test_one_quantity_is_one_exact_value_however_its_unit_is_written(units):
@@ -75,7 +75,7 @@ def test_a_text_is_never_read_as_a_quantity_and_says_the_table_to_write(units, w
     table to write")."""
     with pytest.raises(UnitError) as caught:
         units.measure(written)
-    assert (caught.value.right if right is None else persist.inline_text(caught.value.right)) == right
+    assert (caught.value.right if right is None else sentence.toml_line(caught.value.right)) == right
 
 
 def test_a_definitions_name_is_read_only_where_a_definition_may_stand(units):
@@ -195,7 +195,7 @@ def test_a_value_is_shown_as_its_exact_decimal_where_it_has_one(value, shown):
     assert decimal(value) == shown
     if "/" not in shown:
         assert number(shown) == value
-        assert persist.exact_number(shown) == value and persist.inline_text(value) == shown
+        assert persist.exact_number(shown) == value and sentence.toml_line(value) == shown
 
 
 def test_a_value_is_shown_in_the_first_display_unit_of_its_dimension_else_its_canonical_one():

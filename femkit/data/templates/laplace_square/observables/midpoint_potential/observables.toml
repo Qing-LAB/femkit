@@ -18,7 +18,7 @@ studies = ["potential_distribution"]
 [observables.potential_centre]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_centre"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"

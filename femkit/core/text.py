@@ -10,9 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-from femkit.core.commandline import declared, word
+from femkit.core.commandline import declared
 from femkit.core.issues import Issue
-from femkit.core.schema import render
+from femkit.core.sentence import LONG, Sentence, from_home, one_of, say, typed
 from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text,
                               Wire, column)
 
@@ -20,7 +20,9 @@ PAD = "    "
 
 
 def show(value: Any) -> str:
-    """A value as a person would type it: no quotes, no brackets; a path as `path` writes it."""
+    """A value as a person would type it, outside a sentence: no quotes, no brackets; a path as
+    `path` writes it; a list as a command line's words — each by the message renderer's writer of
+    its form, the one (core.md § 12)."""
     if value is None:
         return "unset"
     if isinstance(value, bool):
@@ -28,14 +30,14 @@ def show(value: Any) -> str:
     if isinstance(value, Path):
         return path(value)
     if isinstance(value, (list, tuple)):
-        return "none" if not value else " ".join(word(v) for v in value)
+        return "none" if not value else typed(value)
     return str(value)
 
 
 def path(value: str | Path) -> str:
-    """A path as a person reads it: under the home directory, written from `~`."""
-    shown, home = str(value), str(Path.home())
-    return "~" + shown[len(home):] if shown == home or shown.startswith(home + "/") else shown
+    """A path as a person reads it, outside a sentence: under the home directory, written from `~`,
+    by the message renderer's writer of a path (core.md § 12)."""
+    return from_home(value)
 
 
 def duration(seconds: float) -> str:
@@ -79,17 +81,32 @@ def commands(steps: Iterable[Action]) -> list[str]:
     return [PAD + str(step) for step in steps]
 
 
-def said(template: str, **values: Any) -> str:
-    """One of the command line's own words (`commandline.toml`, api.md § 4.4), each placeholder the
-    value given under its name — the one way a text of the command line's own is written."""
-    return render(template, {k: str(v) for k, v in values.items()})
-
-
-def next_block(sentence: str, steps: Sequence[Action]) -> list[str]:
+def next_block(sentence: str | Sentence, steps: Sequence[Action]) -> list[str]:
     """The declaration's heading of next steps, `next -- <sentence>:`, and the commands under it, each
     written as every step is, its label and its remarks after `#` (`Action.__str__`); nothing when
-    there are none (api.md § 4.4)."""
-    return [said(declared().words.next, sentence=sentence), *commands(steps)] if steps else []
+    there are none (api.md § 4.4). The heading's sentence is a sentence's part, its words as they
+    are (core.md § 12)."""
+    part = sentence if isinstance(sentence, Sentence) else Sentence.plain(sentence)
+    return [str(say(declared().words.next, sentence=part)), *commands(steps)] if steps else []
+
+
+def choices(values: Sequence[str]) -> Sentence:
+    """A finding's values that would be right as the command line says them in one short line
+    (core.md § 12): in their order, the nearest first, as many whole as fit in `LONG` characters,
+    then how many more, in the command line's own words — `` `ink`, `info`, `inset` or 87 more ``;
+    every one where all fit, or all but one, which takes no more room than its count. `--json` and
+    the page hold every choice."""
+    shown, used = [], 0
+    for value in values:
+        used += len(value) + 4                         # its backticks, and the joiner before it
+        if shown and used > LONG:
+            break
+        shown.append(value)
+    if len(values) - len(shown) == 1:
+        shown = list(values)
+    rest = len(values) - len(shown)
+    more = [say(declared().words.more, count=say(str(rest)))] if rest else []
+    return say(declared().words.choices, values=one_of([*shown, *more]))
 
 
 def findings(issues: Iterable[Issue]) -> list[str]:
@@ -102,12 +119,12 @@ def findings(issues: Iterable[Issue]) -> list[str]:
         out.append(f"  {getattr(held.marks, issue.severity)} {issue.message}")
         if issue.file is not None:
             out.append(f"  {PAD}{path(issue.file)}"
-                       + (f", {said(words.at_line, line=issue.line)}" if issue.line else "")
+                       + (f", {say(words.at_line, line=say(str(issue.line)))}" if issue.line else "")
                        + (f": {issue.key}" if issue.key else ""))
         if issue.right is not None:
-            out.append(f"  {PAD}{said(words.right, value=issue.right)}")
+            out.append(f"  {PAD}{say(words.right, value=issue.right)}")
         if issue.choices:
-            out.append(f"  {PAD}{said(words.choices, values=', '.join(issue.choices))}")
+            out.append(f"  {PAD}{choices(issue.choices)}")
         out += [f"  {line}" for line in commands(issue.next)]
     return out
 
@@ -119,7 +136,7 @@ def rows(shown: Table) -> list[str]:
     return table([[c.label for c in shown.columns]] + cells) if shown.rows else []
 
 
-def typed(node: GraphNode) -> str:
+def kind_of(node: GraphNode) -> str:
     """A node's kind as a person reads it, with its type where it has one — `condition: potential`:
     the one writer of it, for its table and its Mermaid box alike."""
     return f"{node.kind}: {node.type}" if node.type else node.kind
@@ -131,7 +148,7 @@ def typed(node: GraphNode) -> str:
 #: the box it sits in — shown only where some row holds a value for it, a state's word before its
 #: name (api.md § 4.4); then each fact a node shows, a column of its own under the fact's own label
 #: (`facts`).
-NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: typed(n),
+NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: kind_of(n),
         (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "shows"): lambda n, b: n.shows or "",
         (GraphNode, "state"): lambda n, b: n.state or "", (Box, "label"): lambda n, b: b.label if b else "",
         (GraphNode, "issues"): lambda n, b: len(n.issues) or ""}
@@ -199,7 +216,7 @@ def drawn(graph: Graph) -> list[Table]:
 
 def mermaid(graph: Graph) -> str:
     """A graph as Mermaid text, for a terminal or a document (models.md § 11.1): each node a box
-    holding the objects inside it, labelled by its kind as its table writes it (`typed`), with the
+    holding the objects inside it, labelled by its kind as its table writes it (`kind_of`), with the
     count of its findings; each wire an arrow from what gives or is named to what takes or names
     it, labelled by the port it reaches."""
     nodes = graph.nodes
@@ -208,7 +225,7 @@ def mermaid(graph: Graph) -> str:
 
     def box(n: GraphNode) -> str:
         mark = f" ({count(len(n.issues), 'finding')})" if n.issues else ""
-        return f'{ids[n.address]}["{n.label}<br/>{typed(n)}{mark}"]'
+        return f'{ids[n.address]}["{n.label}<br/>{kind_of(n)}{mark}"]'
 
     for n in nodes:
         if n.part is not None:

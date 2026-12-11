@@ -22,6 +22,7 @@ from femkit.core import dirs, eventlog
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.persist import write_toml
+from femkit.core.sentence import Piece
 from femkit.core.schema import DefinitionError, validate
 from femkit.definitions.catalogue import CatalogueError, load_catalogue, load_schedulers
 from femkit.definitions.models import SchedulerKind
@@ -51,7 +52,7 @@ def test_a_record_of_another_schema_version_does_not_load_and_names_its_version(
     file.write_text("schema = 0\n")
     with pytest.raises(DefinitionError) as caught:
         record.read(file)
-    assert caught.value.problems[0][0] == "schema" and "0" in caught.value.problems[0][1]
+    assert caught.value.problems[0][0] == "schema" and caught.value.problems[0][1].values["written"] == (Piece("0", True),)
 
 
 def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_machines(manager, workstation):
@@ -187,9 +188,9 @@ def test_a_changed_record_names_each_value_that_changed_as_a_person_reads_it():
     old = a_record()
     queue = {**old.data()["queues"][0], "max_time": "2-00:00:00"}
     new = a_record(queues=[queue], host={**old.data()["host"], "gpus": {"unknown": "nvidia-smi printed nothing"}})
-    assert record.differences(old, new) == [
-        "host.gpus: unknown (nvidia-smi not found on PATH) -> unknown (nvidia-smi printed nothing)",
-        "queues[0].max_time: 1-00:00:00 -> 2-00:00:00"]
+    assert [str(d) for d in record.differences(old, new)] == [
+        "`host.gpus`: `unknown (nvidia-smi not found on PATH)` -> `unknown (nvidia-smi printed nothing)`",
+        "`queues[0].max_time`: `1-00:00:00` -> `2-00:00:00`"]
 
 
 def test_job_machines_names_the_probe_that_rewrites_a_record_that_does_not_load():
@@ -272,7 +273,7 @@ def test_whether_the_manager_runs_inside_a_prefix_is_unknown_when_running_it_fai
     manager_doing('  "run --no-capture-output") echo "the prefix is locked" >&2; exit 3 ;;')
     made(dirs.CONTROL)
     enters = apply("job.probe").record.manager.run_enters
-    assert isinstance(enters, NotMeasured) and "exit 3" in enters.unknown and "the prefix is locked" in enters.unknown
+    assert isinstance(enters, NotMeasured) and "exit `3`" in enters.unknown and "the prefix is locked" in enters.unknown
 
 
 def test_a_probe_that_writes_nothing_names_the_log_it_wrote(manager, workstation):

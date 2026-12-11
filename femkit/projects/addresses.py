@@ -23,9 +23,9 @@ from dataclasses import dataclass
 from typing import Collection, Mapping
 
 from femkit.core.errors import UsageError
-from femkit.core.persist import BARE, plain_value
+from femkit.core.persist import plain_value
+from femkit.core.sentence import BARE, Sentence, one_of, say
 from femkit.core.schema import key_path
-from femkit.core.words import quoted
 from femkit.projects import names
 
 #: What ends an address's form, its first word (projects.md § 5): `component:` of `component:box`. The
@@ -37,9 +37,10 @@ ID = re.compile(r"[0-9a-f]{64}")
 FILE_STEP = re.compile(names.FILE_STEP)
 
 
-def _refuse(text: str, why: str) -> UsageError:
-    return UsageError(f"{quoted(text)} is not an address: {why}; an address is <kind>:<name>[:<dotted path>], "
-                      f"<kind>:<name>@<file>, or one of {', '.join(f'{form}:…' for form in MADE)}",
+def _refuse(text: str, why: Sentence) -> UsageError:
+    return UsageError(say("{text} is not an address: {why}; an address is {forms}", text=text, why=why,
+                          forms=one_of(["<kind>:<name>[:<dotted path>]", "<kind>:<name>@<file>",
+                                        *(f"{form}:…" for form in MADE)])),
                       code="bad-address", subject=text)
 
 
@@ -53,24 +54,25 @@ def split_path(text: str, whole: str | None = None) -> tuple[str, ...]:
             while end < len(text) and text[end] != '"':
                 end += 2 if text[end] == "\\" else 1
             if end >= len(text):
-                raise _refuse(whole or text, "a quoted key is not closed")
+                raise _refuse(whole or text, say("a quoted key is not closed"))
             try:
                 keys.append(plain_value(text[i:end + 1]))
             except ValueError as exc:
-                raise _refuse(whole or text, f"a quoted key is not one TOML reads: {exc}") from None
+                raise _refuse(whole or text, say("a quoted key is not one TOML reads: {why}",
+                                                 why=Sentence.plain(str(exc)))) from None
             i = end + 1
         else:
             match = BARE.match(text, i)
             if not match:
-                raise _refuse(whole or text, f"a key must be bare or quoted, at {quoted(text[i:])}")
+                raise _refuse(whole or text, say("a key must be bare or quoted, at {at}", at=text[i:]))
             keys.append(match.group())
             i = match.end()
         if i < len(text):
             if text[i] != ".":
-                raise _refuse(whole or text, f"keys are joined by `.`, at {quoted(text[i:])}")
+                raise _refuse(whole or text, say("keys are joined by `.`, at {at}", at=text[i:]))
             i += 1
             if i == len(text):
-                raise _refuse(whole or text, "a dotted path does not end with `.`")
+                raise _refuse(whole or text, say("a dotted path does not end with `.`"))
     return tuple(keys)
 
 
@@ -132,29 +134,29 @@ def _stage(text: str, rest: str) -> Stage:
     steps = rest.split("/")
     study = "/".join(steps[:-2])
     if len(steps) < 3 or not names.valid(study):
-        raise _refuse(text, "a stage is named by its study's name, then its kind and its ID")
+        raise _refuse(text, say("a stage is named by its study's name, then its kind and its ID"))
     kind, id_ = steps[-2:]
     if not re.fullmatch(names.STEP, kind):
-        raise _refuse(text, f"{quoted(kind)} is no stage kind's name: one step of the name rule")
+        raise _refuse(text, say("{kind} is no stage kind's name: one step of the name rule", kind=kind))
     if not ID.fullmatch(id_):
-        raise _refuse(text, f"{quoted(id_)} is no stage's ID: a SHA-256, in 64 hexadecimal digits")
+        raise _refuse(text, say("{id} is no stage's ID: a SHA-256, in 64 hexadecimal digits", id=id_))
     return Stage(study, kind, id_)
 
 
 def _launch(text: str, rest: str) -> Launch:
     study, _, name = rest.rpartition("/")
     if not names.valid(study):
-        raise _refuse(text, "a launch folder is named by its study's name, then its own")
+        raise _refuse(text, say("a launch folder is named by its study's name, then its own"))
     if not FILE_STEP.fullmatch(name):
-        raise _refuse(text, f"{quoted(name)} is no launch folder's name: letters, digits, `.`, `_` and `-`, not starting "
-                            "with `.` or `-`")
+        raise _refuse(text, say("{name} is no launch folder's name: letters, digits, `.`, `_` and `-`, not starting "
+                                "with `.` or `-`", name=name))
     return Launch(study, name)
 
 
 def _job(text: str, rest: str) -> Job:
     if not FILE_STEP.fullmatch(rest):
-        raise _refuse(text, f"{quoted(rest)} is no job's ID: letters, digits, `.`, `_` and `-`, not starting with `.` or "
-                            "`-`")
+        raise _refuse(text, say("{id} is no job's ID: letters, digits, `.`, `_` and `-`, not starting with `.` or "
+                                "`-`", id=rest))
     return Job(rest)
 
 
@@ -172,28 +174,29 @@ def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),
     if kind in MADE:
         return MADE[kind](text, rest)
     if kind not in kinds:
-        raise _refuse(text, f"no kind {quoted(kind)}; kinds: {', '.join(sorted(kinds))}")
+        raise _refuse(text, say("no kind {kind}; kinds: {kinds}", kind=kind, kinds=sorted(kinds)))
     if not kinds[kind]:
         return Address(kind, None, split_path(rest, text) if sep and rest else ())
     if not sep or not rest:
-        raise _refuse(text, f"a {kind} is named")
+        raise _refuse(text, say("a {kind} is named", kind=kind))
     head, at, file = rest.partition("@")
     name, sep, path = head.partition(":")
     bare = name.removeprefix(names.GLOBAL)
     if bare != name and kind not in libraries:
-        raise _refuse(text, f"only a name of a kind with a global library opens with {quoted(names.GLOBAL)}: "
-                            f"{', '.join(sorted(libraries)) or 'none'}")
+        raise _refuse(text, say("only a name of a kind with a global library opens with {opening}: {kinds}",
+                                opening=names.GLOBAL, kinds=sorted(libraries)))
     if not names.valid(bare):
-        raise _refuse(text, f"{quoted(name)} breaks the name rule: lowercase steps joined by `/`")
+        raise _refuse(text, say("{name} breaks the name rule: lowercase steps joined by `/`", name=name))
     if not at:
         return Address(kind, name, split_path(path, text) if sep and path else ())
     own = (folders or {}).get(kind)
     if own is None or sep:
-        raise _refuse(text, f"only a part that is a folder holds files, each named after the part's name: "
-                            f"{', '.join(sorted(folders or {})) or 'none'}")
+        raise _refuse(text, say("only a part that is a folder holds files, each named after the part's name: "
+                                "{kinds}", kinds=sorted(folders or {})))
     if not names.FILE.fullmatch(file):
-        raise _refuse(text, f"{quoted(file)} is no file of a part's folder: steps of letters, digits, `.`, `_` and `-`, "
-                            "none starting with `.` or `-`")
+        raise _refuse(text, say("{file} is no file of a part's folder: steps of letters, digits, `.`, `_` and `-`, "
+                                "none starting with `.` or `-`", file=file))
     if file == own:
-        raise _refuse(text, f"{own} is the {kind}'s own file, which `{kind}:{name}` names")
+        raise _refuse(text, say("{own} is the {kind}'s own file, which {address} names", own=own, kind=kind,
+                                address=f"{kind}:{name}"))
     return Address(kind, name, file=file)

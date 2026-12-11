@@ -44,7 +44,8 @@ from typing import Annotated, Any, Iterable, Literal, Mapping
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
-from femkit.core.schema import Model, check_arguments, parsed, refuse, templated, whole
+from femkit.core.schema import Model, check_arguments, refuse, templated, whole
+from femkit.core.sentence import Sentence, parsed, say
 
 #: An artifact type's name: what it is, its category, then its form (workflow.md § 2.2).
 TYPE = re.compile(r"([a-z]+)/[a-z0-9][a-z0-9.-]*")
@@ -121,28 +122,33 @@ class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ArtifactList":
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for name, artifact in self.root.items():
             if not PATH.fullmatch(artifact.file):
-                problems.append(((name, "file"), f"{artifact.file!r} is no path in a run: steps of letters, digits, "
-                                                  "`.`, `_` and `-`, none hidden"))
+                problems.append(((name, "file"), say("{file} is no path in a run: steps of letters, digits, {marks}, "
+                                                     "none hidden", file=artifact.file, marks=_marks())))
             if artifact.opened is None:
                 continue
             try:
                 check_arguments(artifact.opened.command, frozenset({"file"}))
             except ValueError as exc:
-                problems.append(((name, "opened", "command"), str(exc)))
+                problems.append(((name, "opened", "command"), exc.args[0]))
         environments = (info.context or {}).get("environments")
         refuse("ArtifactList", problems + (opened(self.root, environments) if environments is not None else []))
         return self
 
 
-def opened(artifacts: dict[str, Artifact], environments) -> list[tuple[tuple, str]]:
+def _marks() -> Sentence:
+    """The marks a file's name may hold beside letters and digits, as a sentence lists them."""
+    return say("{marks}", marks=[".", "_", "-"])
+
+
+def opened(artifacts: dict[str, Artifact], environments) -> list[tuple[tuple, Sentence]]:
     """Each artifact type opened in an environment none of ``environments`` is, at its key: a check
     between `artifacts.toml` and the environments (definitions.md § 2.2)."""
     names = set(environments)
-    return [((name, "opened", "environment"), f"{a.opened.environment!r} is no environment "
-                                              f"(they are: {', '.join(sorted(names))})")
+    return [((name, "opened", "environment"), say("{environment} is no environment (they are: {environments})",
+                                                  environment=a.opened.environment, environments=sorted(names)))
             for name, a in artifacts.items() if a.opened is not None and a.opened.environment not in names]
 
 
@@ -168,7 +174,8 @@ class InputRole(Model):
     @model_validator(mode="after")
     def _one(self) -> "InputRole":
         if (self.type is None) == (self.source is None):
-            refuse("InputRole", [((), "an input role states its artifact type or names its source: one of the two")])
+            refuse("InputRole", [((), say("an input role states its artifact type or names its source: one of the "
+                                          "two"))])
         return self
 
 
@@ -183,8 +190,8 @@ class ConceptualStep(Model):
     @model_validator(mode="after")
     def _one(self) -> "ConceptualStep":
         if (self.kinds is not None) == self.plan:
-            refuse("ConceptualStep", [((), "a step names the kinds that realise it, or is left to the plan: one of "
-                                            "the two")])
+            refuse("ConceptualStep", [((), say("a step names the kinds that realise it, or is left to the plan: one of "
+                                               "the two"))])
         return self
 
 
@@ -221,10 +228,10 @@ class ToolType(Model):
     @model_validator(mode="after")
     def _own(self) -> "ToolType":
         if self.own and self.declarations != "environments":
-            refuse("ToolType", [(("own",), "a kind runs in the environment its filler's declaration is only where its "
-                                         "declarations are `environments`")])
-        problems = [(("own",), f"{kind!r} runs in its filler's own environment and in the one a field names: one of "
-                               "the two") for kind in self.own if self.slot(kind, "environment") is not None]
+            refuse("ToolType", [(("own",), say("a kind runs in the environment its filler's declaration is only where "
+                                               "its declarations are {environments}", environments="environments"))])
+        problems = [(("own",), say("{kind} runs in its filler's own environment and in the one a field names: one of "
+                                   "the two", kind=kind)) for kind in self.own if self.slot(kind, "environment") is not None]
         refuse("ToolType", problems)
         return self
 
@@ -373,66 +380,70 @@ class Stages(Model):
     @model_validator(mode="after")
     def _whole(self, info: ValidationInfo) -> "Stages":
         context = info.context or {}
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         planned = self.planned()
         if PYTHON not in self.placeholders:
-            problems.append((("placeholders",), f"{PYTHON!r}, the environment's own python every program runs on, is "
-                                                "not among them"))
-        problems += [(("placeholders",), f"{p!r} is named twice") for p in sorted(set(self.placeholders))
+            problems.append((("placeholders",), say("{python}, the environment's own python every program runs on, is "
+                                                    "not among them", python=PYTHON)))
+        problems += [(("placeholders",), say("{name} is named twice", name=p)) for p in sorted(set(self.placeholders))
                      if self.placeholders.count(p) > 1]
         types = context.get("types")
-        problems += [(("fillers", name, "declarations"), f"{f.declarations!r} is no type of shipped definition (they "
-                                                         f"are: {', '.join(sorted(types))})")
+        problems += [(("fillers", name, "declarations"), say("{declarations} is no type of shipped definition (they "
+                                                             "are: {types})", declarations=f.declarations,
+                                                             types=sorted(types)))
                      for name, f in self.fillers.items() if types is not None and f.declarations not in types]
         for name, f in self.fillers.items():          # each part a stage is made from a field of its declarations
             model = types.get(f.declarations) if types is not None else None
-            problems += [(("fillers", name, "stage_parts"), f"{p!r} is no field of an entry of "
-                                                            f"`{f.declarations}`")
+            problems += [(("fillers", name, "stage_parts"), say("{part} is no field of an entry of {declarations}",
+                                                                part=p, declarations=f.declarations))
                          for p in f.stage_parts if model is not None and p not in model.model_fields]
         plans = context.get("plans")                  # the parts of an engine's plan, each a step it is left
-        problems += [(("steps", name), f"{name!r} is left to the engine's plan, which has no part of that name (its "
-                                       f"parts are: {', '.join(sorted(plans))})")
+        problems += [(("steps", name), say("{name} is left to the engine's plan, which has no part of that name (its "
+                                           "parts are: {parts})", name=name, parts=sorted(plans)))
                      for name, step in self.steps.items() if plans is not None and step.plan and name not in plans]
-        problems += [(("steps",), f"an engine's plan holds {name!r}, which no step leaves to it")
+        problems += [(("steps",), say("an engine's plan holds {name}, which no step leaves to it", name=name))
                      for name in sorted(plans or ()) if not (name in self.steps and self.steps[name].plan)]
         for name, step in self.steps.items():
-            problems += [(("steps", name, "kinds"), f"{k!r} is no kind `stages.toml` declares")
+            problems += [(("steps", name, "kinds"), say("{kind} is no kind `stages.toml` declares", kind=k))
                          for k in step.kinds or () if k not in self.kinds]
         for name, kind in self.kinds.items():
             problems += [(("kinds", name, *at), why)
                          for at, why in _kind_problems(name, kind, self, name in planned, context)]
         for job in {k.job for k in self.kinds.values()} - set(self.jobs):
-            problems.append((("jobs",), f"{job!r} is a kind's job, and no `[jobs]` declares it"))
+            problems.append((("jobs",), say("{job} is a kind's job, and no {jobs} declares it", job=job, jobs="[jobs]")))
         given: set[str] = set()                  # each kind taking only from kinds before it (workflow.md § 7)
         for name, kind in self.kinds.items():
-            problems += [(("kinds", name, "inputs", r), f"{i.type!r} is given by no kind declared before it: a job "
-                                                        "runs its batches in the kinds' order")
+            problems += [(("kinds", name, "inputs", r), say("{type} is given by no kind declared before it: a job runs "
+                                                            "its batches in the kinds' order", type=i.type))
                          for r, i in kind.stated_inputs().items()
                          if i.type is not None and i.takes_from is None and i.type not in given]
             given |= {*kind.stated_outputs().values(), *kind.asked.values()}
         batches = [(k.job, k.batch) for k in self.kinds.values()]
-        problems += [(("kinds", name, "batch"), f"{kind.batch!r} is another kind's batch in {kind.job} too")
+        problems += [(("kinds", name, "batch"), say("{batch} is another kind's batch in {job} too", batch=kind.batch,
+                                                    job=kind.job))
                      for name, kind in self.kinds.items() if batches.count((kind.job, kind.batch)) > 1]
         refuse("Stages", problems + self.references(context))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where
         it gives none (definitions.md §§ 2.2, 2.3): the `environments`, the `artifacts`' types and
         femkit's `programs` a stage runs, as the catalogue loaded them; the project layout's `parts`,
         each with the files every part of it holds by a fixed name, and the registered `operations`,
         each with its request model, as `schema check` gives them."""
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         artifacts, operations = context.get("artifacts"), context.get("operations")
         if artifacts is not None and self.status not in artifacts:
-            problems.append((("status",), f"{self.status!r} is no artifact type `artifacts.toml` declares"))
+            problems.append((("status",), _no_type(self.status)))
         for name, kind in self.kinds.items():
             problems += [(("kinds", name, *at), why) for at, why in _kind_references(kind, self, context)]
         if operations is not None:               # the closing step, as a state table's action is (core.md § 7)
             request = operations.get(self.closing.operation)
-            problems += [(("closing", "operation"), f"{self.closing.operation!r} is no registered operation")] \
+            problems += [(("closing", "operation"), say("{operation} is no registered operation",
+                                                        operation=self.closing.operation))] \
                 if request is None else \
-                [(("closing", "request", key), f"{self.closing.operation}'s request has no field {key!r}")
+                [(("closing", "request", key), say("{operation}'s request has no field {key}",
+                                                   operation=self.closing.operation, key=key))
                  for key in self.closing.request if key not in request.model_fields]
         return problems
 
@@ -447,43 +458,56 @@ class Stages(Model):
         return list(self.kinds)
 
 
+def _no_type(name: str) -> Sentence:
+    """An artifact type `artifacts.toml` does not declare."""
+    return say("{type} is no artifact type `artifacts.toml` declares", type=name)
+
+
+def _source_on(source: str, on: str) -> Sentence:
+    """A source on a kind it cannot be on: `{source}` and what the kind lacks."""
+    return say("a {source} source on a kind {on}", source=source, on=say(on))
+
+
 def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
-                   context: dict) -> list[tuple[tuple, str]]:
+                   context: dict) -> list[tuple[tuple, Sentence]]:
     """What is wrong with one stage kind, each at its key (workflow.md § 2.1; definitions.md § 2.2)."""
-    problems: list[tuple[tuple, str]] = []
+    problems: list[tuple[tuple, Sentence]] = []
     filler = whole_.fillers.get(kind.filled_by) if kind.filled_by is not None else None
     if kind.filled_by is not None and filler is None:
-        problems.append((("filled_by",), f"{kind.filled_by!r} is no filler type `stages.toml` declares"))
+        problems.append((("filled_by",), say("{filler} is no filler type `stages.toml` declares", filler=kind.filled_by)))
     for slot in SLOTS:
         value = getattr(kind, slot)
         if value is None and slot not in ("check",):
-            problems.append(((slot,), "a slot is stated or names its source: this one is neither"))
+            problems.append(((slot,), say("a slot is stated or names its source: this one is neither")))
         if value is None and slot == "check":
-            problems.append(((slot,), "every kind's check is a program, stated or sourced"))
+            problems.append(((slot,), say("every kind's check is a program, stated or sourced")))
     sources = {slot: kind.sourced(slot) for slot in SLOTS}
     sources |= {f"inputs.{r}": i.source for r, i in kind.stated_inputs().items() if i.source is not None}
     for at, source in sources.items():
         key = tuple(at.split("."))
         if source == "filler" and filler is None:
-            problems.append((key, "a `filler` source on a kind no filler type fills"))
+            problems.append((key, _source_on("filler", "no filler type fills")))
         if source == "filler" and filler is not None and filler.slot(name, key[0]) is None \
                 and not (key[0] == "environment" and name in filler.own):
-            problems.append((key, f"its filler type {kind.filled_by} maps no field of its declaration to {key[0]}"))
+            problems.append((key, say("its filler type {filler} maps no field of its declaration to {slot}",
+                                      filler=kind.filled_by, slot=key[0])))
         if source == "plan" and not planned:
-            problems.append((key, "a `plan` source on a kind no conceptual step leaves to the engine's plan"))
+            problems.append((key, _source_on("plan", "no conceptual step leaves to the engine's plan")))
         if source == "form" and not (filler is not None and filler.engine):
-            problems.append((key, "a `form` source on a kind no engine fills"))
+            problems.append((key, _source_on("form", "no engine fills")))
         if source == "brings" and kind.brings is None:
-            problems.append((key, "a `brings` source on a kind that brings no part"))
+            problems.append((key, _source_on("brings", "that brings no part")))
     roles = kind.stated_inputs()
-    problems += [(("inputs", r, "takes_from"), f"{i.takes_from!r} is no input role of the kind")
+    problems += [(("inputs", r, "takes_from"), say("{role} is no input role of the kind", role=i.takes_from))
                  for r, i in roles.items() if i.takes_from is not None and i.takes_from not in roles]
     documents = context.get("documents")
-    problems += [(("documents", d), f"{f!r} is no file's name in a run: letters, digits, `.`, `_` and `-`, in no "
-                                    "folder and not hidden") for d, f in kind.documents.items() if not FILE.fullmatch(f)]
+    problems += [(("documents", d), say("{file} is no file's name in a run: letters, digits, {marks}, in no folder and "
+                                        "not hidden", file=f, marks=_marks()))
+                 for d, f in kind.documents.items() if not FILE.fullmatch(f)]
     if documents is not None and set(kind.documents) - documents:
-        problems.append((("documents",), f"{', '.join(sorted(set(kind.documents) - documents))}: no document a stage "
-                                         f"is handed (they are: {', '.join(sorted(documents))})"))
+        problems.append((("documents",), say("{named}: no document a stage is handed (they are: {documents})",
+                                             named=sorted(set(kind.documents) - documents),
+                                             documents=sorted(documents))))
     for field in ("program", "check", "before"):
         template = getattr(kind, field)
         if isinstance(template, list) and (why := arguments_problem(template)) is not None:
@@ -492,27 +516,26 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
     return problems
 
 
-def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
     """What one stage kind names of other files, against what ``context`` gives, each at its key
     (definitions.md §§ 2.2, 2.3): its environment; the part it brings, among the layout's; each artifact
     type it names; and each program it runs, femkit's, a file the part it brings holds, or one its
     filler type gives — judged only where it is known which: a kind that brings a part, once the
     layout is given."""
-    problems: list[tuple[tuple, str]] = []
+    problems: list[tuple[tuple, Sentence]] = []
     filler = whole_.fillers.get(kind.filled_by) if kind.filled_by is not None else None
     roles = kind.stated_inputs()
     environments, artifacts = context.get("environments"), context.get("artifacts")
     programs, parts = context.get("programs"), context.get("parts")
     if environments is not None and isinstance(kind.environment, str) and kind.environment not in environments:
-        problems.append((("environment",), f"{kind.environment!r} is no environment"))
+        problems.append((("environment",), say("{environment} is no environment", environment=kind.environment)))
     if parts is not None and kind.brings is not None and kind.brings not in parts:
-        problems.append((("brings",), f"{kind.brings!r} is no part kind of the project layout (they are: "
-                                      f"{', '.join(sorted(parts))})"))
+        problems.append((("brings",), say("{part} is no part kind of the project layout (they are: {parts})",
+                                          part=kind.brings, parts=sorted(parts))))
     typed = [(("inputs", r, "type"), i.type) for r, i in roles.items() if i.type is not None]
     typed += [(("outputs", r), t) for r, t in kind.stated_outputs().items()]
     typed += [(("asked", r), t) for r, t in kind.asked.items()]
-    problems += [(at, f"{t!r} is no artifact type `artifacts.toml` declares")
-                 for at, t in typed if artifacts is not None and t not in artifacts]
+    problems += [(at, _no_type(t)) for at, t in typed if artifacts is not None and t not in artifacts]
     gives = set(filler.programs) if filler is not None else set()
     for field in ("program", "check", "before"):
         template = getattr(kind, field)
@@ -524,29 +547,34 @@ def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, An
         unknown = field == "program" and kind.brings is not None and parts is None   # the layout's, given by schema check
         if not (is_placeholder(runs) and runs[1:-1] in gives) and runs not in programs and runs not in own \
                 and not unknown:
-            problems.append(((field,), f"{runs!r} is none of femkit's programs in `programs.toml`"
-                                       + (f", nor a file every {kind.brings} holds" if own else "")))
+            problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`, nor a file every "
+                                           "{part} holds", program=runs, part=kind.brings) if own else
+                             say("{program} is none of femkit's programs in `programs.toml`", program=runs)))
     return problems
 
 
-def _placeholder_problems(kind: StageKind, gives: set[str], fixed: list[str]) -> list[tuple[tuple, str]]:
+def _placeholder_problems(kind: StageKind, gives: set[str], fixed: list[str]) -> list[tuple[tuple, Sentence]]:
     """Each name two sources of placeholders give — a role named like a document or a name of the
     closed list ``fixed`` (`stages.toml`'s `placeholders`), a document named like one of those, a
     program its filler gives named like any of them — so one placeholder would name two; and, in
     each argument list the kind states, each placeholder naming none of them — checked where the
     kind states its roles — one it writes only when asked named as always handed, or one always
     written named as one it may lack (workflow.md § 2.1; definitions.md § 2.2)."""
-    problems: list[tuple[tuple, str]] = []
+    problems: list[tuple[tuple, Sentence]] = []
     taken = reserved(fixed, kind.documents)
-    problems += [(("documents", d), f"{{{d}}} would name a placeholder of `placeholders` as well as this document")
+    problems += [(("documents", d), say("{name} would name a placeholder of {placeholders} as well as this document",
+                                        name="{%s}" % d, placeholders="placeholders"))
                  for d in kind.documents if d in fixed]
     roles = {**{("inputs", r): r for r in kind.stated_inputs()}, **{("outputs", r): r for r in kind.stated_outputs()},
              **{("asked", r): r for r in kind.asked}}
     several = {("inputs", r) for r, i in kind.stated_inputs().items() if i.source in SEVERAL}
-    problems += [(at, f"{{{r}}} would name a document or a record of the run as well as this file")
+    problems += [(at, say("{name} would name a document or a record of the run as well as this file",
+                          name="{%s}" % r))
                  for at, r in roles.items() if r in taken and at not in several]
-    problems += [(("filled_by",), f"{{{g}}}, a program its filler gives, would name a document, a role or a "
-                                  "placeholder of `placeholders` as well") for g in sorted(gives & {*taken, *roles.values()})]
+    problems += [(("filled_by",), say("{name}, a program its filler gives, would name a document, a role or a "
+                                      "placeholder of {placeholders} as well", name="{%s}" % g,
+                                      placeholders="placeholders"))
+                 for g in sorted(gives & {*taken, *roles.values()})]
     known = isinstance(kind.inputs, dict) and isinstance(kind.outputs, dict)
     names = {*taken, *roles.values(), *gives}
     always = set(kind.stated_outputs())
@@ -556,11 +584,14 @@ def _placeholder_problems(kind: StageKind, gives: set[str], fixed: list[str]) ->
             continue
         for p in (p for argument in template for p in parsed(argument)):
             if known and p.name not in names:
-                problems.append(((field,), f"{{{p.name}}} names none of the kind's files, documents or records"))
+                problems.append(((field,), say("{name} names none of the kind's files, documents or records",
+                                               name="{%s}" % p.name)))
             elif p.name in kind.asked and not p.optional:
-                problems.append(((field,), f"{{{p.name}}} is written only when asked: `{{{p.name}?}}`"))
+                problems.append(((field,), say("{name} is written only when asked: {asked}", name="{%s}" % p.name,
+                                               asked="{%s?}" % p.name)))
             elif p.name in always and p.optional:
-                problems.append(((field,), f"{{{p.name}?}} is always written: `{{{p.name}}}`"))
+                problems.append(((field,), say("{name} is always written: {always}", name="{%s?}" % p.name,
+                                               always="{%s}" % p.name)))
     return problems
 
 
@@ -591,19 +622,21 @@ def reserved(fixed: Iterable[str], documents: Iterable[str]) -> set[str]:
     return {*fixed, *documents}
 
 
-def arguments_problem(template: list[str], run: bool = True) -> str | None:
+def arguments_problem(template: list[str], run: bool = True) -> Sentence | None:
     """Why an argument list is not one a stage runs, or None: with ``run``, `{python}`, then a
     program, then its arguments; each placeholder a whole argument with no argument of its own."""
     try:
         check_arguments(template, frozenset({p.name for a in template for p in parsed(a)}))
     except ValueError as exc:
-        return str(exc)
+        return exc.args[0]
     if run and (len(template) <= RUNS or template[0] != "{" + PYTHON + "}"):
-        return "a stage's program runs on its environment's own python: `{python}`, then the program it runs"
+        return say("a stage's program runs on its environment's own python: {python}, then the program it runs",
+                   python="{%s}" % PYTHON)
     for argument in template[RUNS + 1:] if run else template:
         for p in parsed(argument):
             if p.argument is not None or p.span != (0, len(argument)):
-                return f"{argument!r}: a placeholder is a whole argument, with no argument of its own"
+                return say("{argument}: a placeholder is a whole argument, with no argument of its own",
+                           argument=argument)
             if not re.fullmatch(ROLE, p.name):
-                return f"{argument!r}: {{{p.name}}} is no role"
+                return say("{argument}: {name} is no role", argument=argument, name="{%s}" % p.name)
     return None

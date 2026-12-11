@@ -19,7 +19,7 @@ studies = ["potential_distribution"]
 [observables.energy_low]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_low"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"
@@ -39,7 +39,7 @@ groups = ["low"]
 [observables.energy_high]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_high"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"

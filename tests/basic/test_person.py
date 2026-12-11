@@ -14,8 +14,9 @@ from typing import Literal
 import pytest
 from pydantic import Field
 
-from femkit.core import persist
+from femkit.core import persist, sentence
 from femkit.core.schema import Model
+from femkit.core.sentence import Piece
 from femkit.engines.person import functions, values
 
 OBSERVE = """import numpy as np
@@ -58,7 +59,12 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     faults = {(f.code, f.line) for f in written.faults}
     assert faults == {("bad-import", lines.index("import os") + 1),
                       ("top-level", lines.index(f"open({str(mark)!r}, \"w\")") + 1)}
-    assert all("observe.py" in f.message for f in written.faults) and not mark.exists()
+    assert all(f.sentence.values["file"] == (Piece("observe.py", True),) for f in written.faults) and not mark.exists()
+    plus = functions.read(text, name="observe.py", modules=["numpy", "xarray"], always=["math", "cmath"])
+    (bad,) = [f for f in plus.faults if f.code == "bad-import"]          # what it may import: one list, one joiner
+    allowed = bad.sentence.values["allowed"]                              # (core.md § 12)
+    assert [p.text for p in allowed if p.apart] == ["numpy", "xarray", "math", "cmath"]
+    assert [p.text for p in allowed if not p.apart][1:] == [sentence.COMMA, sentence.COMMA, sentence.AND]
 
 
 def test_the_module_femkit_gives_is_read_as_its_alias_and_nothing_else_of_it():
@@ -149,7 +155,7 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
     assert type(held.value.variables["layers"].values[0]) is int
     assert held.value.variables["gap"].attributes == {"units": "m"}
     other = persist.read_record(stored(tmp_path / "other.nc", schema=1, gap=[1.0]), Stored)
-    assert other.there and not other.reads and "schema" in other.problem
+    assert other.there and not other.reads and "schema" in str(other.problem)
     (tmp_path / "text.nc").write_text("no netCDF")
     broken = persist.read_record(tmp_path / "text.nc", Stored)
     assert broken.there and not broken.reads

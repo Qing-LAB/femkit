@@ -260,7 +260,8 @@ Moving or merging a document is a review, not a file move:
   and settings to the run folders, in two layers (§ 7).
 - [`contracts/core.md`](contracts/core.md) — what every package builds on:
   schema, directories, persistence, locks, event logs, state machines,
-  processes, errors.
+  processes, errors, findings, units, and the message renderer that forms
+  every value in a sentence a person reads.
 - [`contracts/api.md`](contracts/api.md) — how an operation is declared, and
   how the command line serves it.
 - [`contracts/web.md`](contracts/web.md) — the web surface: its routes,

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import kit
 from tests.kit import activation_stated, apply, ctx, hold, planned, refused, run, wait_until
 from femkit import registry
 from femkit.core import clock, dirs, locks
@@ -110,7 +111,7 @@ def test_a_running_server_holds_its_environments_until_it_stops(server, subject)
     outlives the server (web.md § 4, envs.md § 8.2, core.md § 5)."""
     with refused(Busy, "held", subject) as caught:
         locks.require_free(subject)
-    assert f"the web server on 127.0.0.1:{server}" in str(caught.value)      # the holder named, as the person reads it
+    assert f"the web server on 127.0.0.1:{server}" in kit.apart(caught.value.sentence, "users")   # the holder named
     assert [n.command for n in caught.value.next] == [f"femkit serve stop --port {server}"]
     assert apply("serve.stop", port=server).ok()
     locks.require_free(subject)
@@ -198,9 +199,9 @@ def test_a_port_stated_beside_the_socket_is_refused_not_dropped(verb):
     """Fails if `--socket --port N` acts on the socket's server and drops the port stated, or is
     refused otherwise than as the request's own refusal, naming both, with no next step (web.md § 4;
     api.md § 4.1)."""
-    with refused(UsageError, "invalid-request", verb) as caught:
+    with refused(UsageError, "options-contradict", verb) as caught:
         (run if verb == "serve.status" else apply)(verb, socket=True, port=9000)
-    assert "--socket and --port" in str(caught.value) and caught.value.next == ()
+    assert kit.apart(caught.value.sentence, "first", "second") == ["--socket", "--port"] and caught.value.next == ()
 
 
 def test_a_plan_to_start_makes_nothing_not_even_the_runtime_folder():
@@ -316,7 +317,7 @@ def test_stop_is_refused_while_the_child_holds_an_operation_lock_unless_forced(s
         Pidfile(supervisor=p.supervisor, child=identify(os.getpid()), host=p.host, listen=p.listen, foreground=p.foreground).write()
         with refused(Refused, "operation-running", str(server)) as caught:
             apply("serve.stop", port=server)
-        assert "env-demo" in str(caught.value)                       # the lock it holds, named
+        assert "env-demo" in kit.apart(caught.value.sentence, "held")   # the lock it holds, named
         op, ctx = registry.operations()["serve.stop"], Context.from_process()
         Pidfile(supervisor=p.supervisor, child=p.child, host=p.host, listen=p.listen, foreground=p.foreground).write()
         planned = op.plan(op.request_from({"port": server}, ctx), ctx)  # planned while the child held nothing
@@ -412,7 +413,7 @@ def test_a_server_another_command_is_starting_is_refused_naming_that_command(ver
     try:
         with refused(Busy, "starting", str(port)) as caught:
             apply(verb, port=port, **({"tcp": True} if verb == "serve.start" else {}))
-        assert f"process {holder.pid}" in str(caught.value)
+        assert kit.apart(caught.value.sentence, "holder") == [str(holder.pid)]
     finally:
         holder.stdin.close()
         holder.wait()

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from femkit.core import process
+from femkit.core.sentence import say
 from femkit.engines import report
 from femkit.engines.stages import documents
 
@@ -141,7 +142,8 @@ def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "check":
         asked = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         if not isinstance(asked, dict) or asked.get("schema") != SCHEMA:
-            print(f"{Path(argv[1]).name} is not a document of schema {SCHEMA}", file=sys.stderr)
+            print(say("{file} is not a document of schema {schema}", file=Path(argv[1]).name, schema=SCHEMA),
+                  file=sys.stderr)
             return 2
         report(SCHEMA, check(asked, Path(argv[2])))
         return 0

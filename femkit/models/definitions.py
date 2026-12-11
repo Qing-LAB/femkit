@@ -73,9 +73,9 @@ from femkit.core import dirs, persist, text, view
 from femkit.core.errors import Refusal, Refused
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import Model, meant
+from femkit.core.schema import Model, closest, meant
+from femkit.core.sentence import Sentence, in_file, lines, say, toml_line
 from femkit.core.units import Dimension, Quantity, Units
-from femkit.core.words import quoted, written
 from femkit.definitions import catalogue
 from femkit.engines.person import definitions as program
 from femkit.engines.person import functions as reader
@@ -83,8 +83,7 @@ from femkit.engines.person.functions import Fault, Written
 from femkit.engines.person.values import SCHEMA
 from femkit.envs import inside
 from femkit.envs import state as env_state
-from femkit.projects.requests import PROJECT_CHECK
-from femkit.projects import door
+from femkit.projects import door, state as part_state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Defined, at_line
 from femkit.projects.door import Held, Opened
@@ -202,11 +201,11 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     def at(name: str, *keys: str) -> Address:
         return Address(kind, None, (*opened.layout.objects[DEFINITION].keys, name, *keys))
 
-    def finding(name: str, *keys: str, code: str, message: str, right: Any = None, choices: Iterable[Any] = ()
+    def finding(name: str, *keys: str, code: str, sentence: Sentence, right: Any = None, choices: Iterable[Any] = ()
                 ) -> None:
-        found.append(door.finding(opened, at(name, *keys), code=code, message=message,
-                                  right=None if right is None else written(right),
-                                  choices=[written(c) for c in choices]))
+        found.append(door.finding(opened, at(name, *keys), code=code, sentence=sentence,
+                                  right=None if right is None else toml_line(right),
+                                  choices=[toml_line(c) for c in choices]))
         broken.add(name)
 
     dimensions: dict[str, Dimension] = {}
@@ -214,15 +213,17 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
     complexes: dict[str, tuple[Fraction, Fraction]] = {}
     for name, d in table.items():
         if not name.isidentifier() or keyword.iskeyword(name):
-            finding(name, code="bad-name", message=f"{quoted(name)} cannot be read as `{ALIAS}.{name}`: use letters, "
-                                                   "digits and `_`, not starting with a digit, and no Python keyword")
+            finding(name, code="bad-name", sentence=say("{name} cannot be read as {read}: use letters, digits and "
+                                                        "{mark}, not starting with a digit, and no Python keyword",
+                                                        name=name, read=f"{ALIAS}.{name}", mark="_"))
         if (d.value is None) == (d.function is None):
             finding(name, code="value-or-function",
-                    message=f"{quoted(name)} sets {'both' if d.value is not None else 'neither'} of `value` and "
-                            "`function`: set one of them")
+                    sentence=say("{name} sets {which} of {value} and {function}: set one of them", name=name,
+                                 which=say("both" if d.value is not None else "neither"), value="value",
+                                 function="function"))
         said = unit_said(units, d, name)
         if said.problem is not None:
-            finding(name, "unit", code="bad-unit", right=said.right, message=said.problem)
+            finding(name, "unit", code="bad-unit", right=said.right, sentence=said.problem)
         if said.dimension is None:
             continue
         dimensions[name] = said.dimension
@@ -232,8 +233,8 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
         held_value = _typed(d)
         if held_value is None:
             finding(name, "value", code="wrong-type",
-                    message=f"{quoted(name)}'s value is {written(d.value)}, not {_TYPES[d.type]}; write its unit "
-                            "apart, in `unit`")
+                    sentence=say("{name}'s value is {value}, not {type}; write its unit apart, in {unit}", name=name,
+                                 value=in_file(d.value), type=Sentence.plain(_TYPES[d.type]), unit="unit"))
         elif name not in broken:
             if d.type == "complex":
                 complexes[name] = (held_value[0] * one.value, held_value[1] * one.value)
@@ -245,8 +246,8 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
         try:
             script = read(held_file.data.decode("utf-8"), provided(ctx))
         except UnicodeDecodeError as exc:
-            script = Written({}, (Fault(None, "not-python", f"definitions.py is not UTF-8 text, from byte "
-                                                             f"{exc.start + 1}"),))
+            script = Written({}, (Fault(None, "not-python", say("{file} is not UTF-8 text, from byte {at}",
+                                                                file=held_file.name, at=exc.start + 1)),))
         found += [at_line(opened, held_file, f) for f in script.faults]
     functions = script.functions if script is not None else {}
     runs = script is not None and not script.faults        # a file with a fault runs nothing
@@ -256,26 +257,31 @@ def _declared(opened: Opened, ctx: Context) -> Declared:
         if not runs:
             broken.add(name)
         if d.function not in functions:
-            finding(name, "function", code="no-such-function", choices=sorted(functions),
-                    message=f"definitions.py holds no function {quoted(d.function)}" + meant(d.function, functions))
+            finding(name, "function", code="no-such-function", choices=closest(d.function, sorted(functions)),
+                    sentence=say("{file} holds no function {function}{meant}", file=held_file.name if held_file
+                                 else "definitions.py", function=d.function, meant=meant(d.function, functions)))
         elif functions[d.function].takes:
             found.append(at_line(opened, held_file, Fault(functions[d.function].line, "takes-arguments",
-                                                          f"{quoted(d.function)}, which computes {quoted(name)}, takes no "
-                                                          f"arguments: it reads definitions as `{ALIAS}.<name>`")))
+                                                          say("{function}, which computes {name}, takes no arguments: "
+                                                              "it reads definitions as {read}", function=d.function,
+                                                              name=name, read=f"{ALIAS}.<name>"))))
             broken.add(name)
     for fname, function in functions.items():
         for read_, line in function.reads.items():
             if read_ not in table:
                 found.append(at_line(opened, held_file, Fault(line, "no-such-definition",
-                                                              f"`{ALIAS}.{read_}` names no definition"
-                                                              + meant(read_, table, shown=lambda n: f"{ALIAS}.{n}"))))
+                                                              say("{read} names no definition{meant}",
+                                                                  read=f"{ALIAS}.{read_}",
+                                                                  meant=meant(read_, table,
+                                                                              shown=lambda n: f"{ALIAS}.{n}")))))
     reads = {n: list(script.reads(d.function)) for n, d in table.items()
              if d.function is not None and d.value is None and script is not None and d.function in functions}
     broken |= {n for n, r in reads.items() if set(r) - set(table)}     # it reads what no definition is
     order, circles = _ordered(reads)
     for circle in circles:
         finding(circle[0], code="definition-circle",
-                message=f"the definitions {' → '.join(circle)} are computed from each other in a circle")
+                sentence=say("the definitions {circle} are computed from each other in a circle",
+                             circle=lines((say("{name}", name=n) for n in circle), " → ")))
     resting = {n for n in order if set(_all(reads, n)) & broken} | broken
     return Declared(table=table, dimensions=dimensions, exact=exact, complexes=complexes,
                     order=tuple(n for n in order if n not in resting),
@@ -509,23 +515,29 @@ class Ran:
     file: Path | None = None
     failures: list[dict[str, Any]] = field(default_factory=list)
 
-    def findings(self, opened: Opened, d: Declared, points: list[str] | None = None) -> list[Issue]:
+    def findings(self, opened: Opened, d: Declared, points: list[Sentence] | None = None) -> list[Issue]:
         """Each failure as a finding (models.md § 3): at its definition's key, its file and line
         said, and, given ``points`` — each set as a person names it — the point it failed at; one
-        failing as the file is imported, at the file and its line."""
+        failing as the file is imported, at the file and its line. Each failure's reason is the
+        sentence the program wrote, its template and its values, read back whole (core.md § 12)."""
         out = []
         for f in self.failures:
+            reason = Sentence.of(f["reason"])
             if f["definition"] is None:
-                out.append(at_line(opened, d.held, Fault(f["line"], "function-failed", f"definitions.py {f['reason']}")))
+                out.append(at_line(opened, d.held, Fault(f["line"], "function-failed",
+                                                         say("{file} {reason}", file=d.held.name if d.held
+                                                             else "definitions.py", reason=reason))))
                 continue
             name = f["definition"]
-            where = f" at {points[f['point']]}" if points and f.get("point") is not None else ""
-            line = f", line {f['line']}" if f.get("line") else ""
+            where = say(" at {point}", point=points[f["point"]]) if points and f.get("point") is not None else say("")
+            line = say(", line {line}", line=say(str(f["line"]))) if f.get("line") else say("")
             out.append(door.finding(opened, Address(opened.layout.project_kind, None,
                                                     (*opened.layout.objects[DEFINITION].keys, name)),
                                     code="function-failed",
-                                    message=f"{quoted(d.table[name].function)}, which computes {quoted(name)}, {f['reason']}"
-                                            f"{where} ({d.held.file if d.held else 'definitions.py'}{line})"))
+                                    sentence=say("{function}, which computes {name}, {reason}{where} ({file}{line})",
+                                                 function=d.table[name].function, name=name, reason=reason,
+                                                 where=where, file=d.held.file if d.held else "definitions.py",
+                                                 line=line)))
         return out
 
 
@@ -590,8 +602,9 @@ class Computing:
             persist.remove(work)
             return Ran(failures=[{"definition": last[program.COMPUTING] if last else None,
                                   "point": last[program.POINT] if last else None, "line": None,
-                                  "reason": f"did not return within {declared.timeout} s, the time limit of "
-                                            f"femkit's program in {declared.environment}"}])
+                                  "reason": say("did not return within {limit}, the time limit of femkit's "
+                                                "program in {environment}", limit=f"{declared.timeout} s",   # a quantity
+                                                environment=declared.environment).data()}])
         failures = next((s[program.FAILURES] for s in reversed(said) if program.FAILURES in s), None)
         if failures is None or (result.ok and failures):
             raise RuntimeError(f"femkit's program in {declared.environment} ended with {result.returncode} and said "
@@ -616,8 +629,9 @@ class Computing:
         ran = self.ran = self.run(_distinct(sets))
         if ran.failures:   # every finding it rests on carried, shown before its sentence (core.md § 9)
             found = ran.findings(self.opened, self.d, [_point(self.d, s) for s in _distinct(sets)])
-            raise Refused(f"{text.count(len(found), 'computed definition')} failed",
-                          (view.command(PROJECT_CHECK, project=self.opened.project.name),),
+            raise Refused(say("{count} failed", count=say(text.count(len(found), "computed definition"))),
+                          tuple(part_state.checking(self.ctx, self.opened.project.root, self.opened.layout,
+                                                    self.opened.project)),
                           code="has-findings", subject=found[0].subject, issues=found)
         by_set = {_key(self.d, v): v for v in ran.values}
         return [by_set.get(_key(self.d, s)) for s in sets]
@@ -650,11 +664,13 @@ def _key(d: Declared, values: Mapping[str, Plain]) -> str:
     return persist.canonical_sha256(_plain({n: v for n, v in values.items() if n not in d.order and n in d.table}))
 
 
-def _point(d: Declared, values: Mapping[str, Plain]) -> str:
-    """A set of the constants as a person names it, each differing from its written value."""
+def _point(d: Declared, values: Mapping[str, Plain]) -> Sentence:
+    """A set of the constants as a person names it, each differing from its written value, a
+    sentence's part."""
     constants = d.constants()
     differs = {n: v for n, v in values.items() if n in constants and constants[n] != v}
-    return ", ".join(f"{n} = {written(v)} in SI" for n, v in differs.items()) or "the constants as written"
+    return lines((say("{name} = {value} in SI", name=n, value=in_file(v)) for n, v in differs.items()), ", ") \
+        if differs else say("the constants as written")
 
 
 # ------------------------------------------------------------------ kept by `study prep`

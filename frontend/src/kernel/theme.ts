@@ -31,5 +31,5 @@ export async function wear(page: Page, operations: Map<string, OperationInfo>): 
   if (worn) worn.replaceSync(text);
   else if (text) worn = adopt(text);
   const findings = read.value.result.issues ?? [];
-  if (findings.length) notify("bad", findings.map((i) => i.message).join(page.says.between), op.words.join(" "));
+  if (findings.length) notify("bad", findings.map((i) => i.sentence), op.words.join(" "));
 }

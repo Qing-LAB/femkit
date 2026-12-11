@@ -32,8 +32,7 @@ from femkit.core.errors import Busy, PlanStale, Refusal
 from femkit.core.operations import (Applying, Context, FileOutcome, Operation, OperationAddress, Plan, PlanAnswer,
                                     SilentObserver, Started, operations_root, upload_field)
 from femkit.core.process import TAIL_LINES, tail
-from femkit.core.text import said
-from femkit.core.schema import parsed
+from femkit.core.sentence import parsed
 from femkit.definitions import catalogue, groups
 from femkit.server import health, protocol
 from femkit import page as page_declaration
@@ -202,7 +201,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
 
     @app.errorhandler(_BadBody)
     def bad_body(exc: _BadBody):
-        return access.refusal(HTTPStatus.BAD_REQUEST, "body", request.path, str(exc))
+        return access.refusal(HTTPStatus.BAD_REQUEST, "body", request.path, access.said_by(str(exc)))
 
     @app.errorhandler(Exception)
     def defect(exc: Exception):
@@ -220,7 +219,8 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         nonce = request.args.get("nonce", "")
         least, most = NONCE
         if not least <= len(nonce) <= most:
-            return access.refusal(HTTPStatus.BAD_REQUEST, "nonce", "nonce", said(door["nonce"], least=least, most=most))
+            return access.refusal(HTTPStatus.BAD_REQUEST, "nonce", "nonce",
+                                  access.said_by(door["nonce"], least=least, most=most))
         return _json(view.Proof(proof=health.proof(token, nonce)))
 
     @app.get(_rule(addresses, "operations"))
@@ -277,7 +277,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         req = op.request_from(applying.request, ctx)
         plan = op.plan(req, ctx)
         if plan.digest() != applying.digest:   # the same request planned again, its next step (api.md § 3)
-            raise PlanStale(door["plan-differs"],
+            raise PlanStale(access.said_by(door["plan-differs"]),
                             (view.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                             code="plan-differs", subject=op.name)
         observer, done = _Started(), queue.Queue(maxsize=1)
@@ -327,7 +327,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         op = lookup(words)
         if op.changes:
             served = addresses.served(op.name, op.changes)
-            return access.refusal(HTTPStatus.METHOD_NOT_ALLOWED, "method", request.path, said(
+            return access.refusal(HTTPStatus.METHOD_NOT_ALLOWED, "method", request.path, access.said_by(
                 door["changes"], operation=op.name, plan=served["plan"], apply=served["apply"]))
         ctx = Context.from_process()
         req = op.request_from(_body(door), ctx)
@@ -358,7 +358,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
             # The slot is taken here, when the stream is read, so a response never read (HEAD)
             # holds none; a client that went away is found by the next keep-alive line.
             if not streams.acquire(blocking=False):
-                yield _line(view.RefusalAnswer.of(Busy(said(door["streams"], count=STREAMS), code="streams",
+                yield _line(view.RefusalAnswer.of(Busy(access.said_by(door["streams"], count=STREAMS), code="streams",
                                                        subject=path)))
                 return
             try:

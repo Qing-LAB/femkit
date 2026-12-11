@@ -23,7 +23,7 @@ from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.persist import TOMLDocument, document_set, plain_value, read_document, write_document
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.definitions.catalogue import shipped, templates_dir
 
@@ -65,7 +65,7 @@ def _absolute(path: Path) -> Path:
     the working directory (config.md § 2)."""
     path = path.expanduser()
     if not path.is_absolute():
-        raise ValueError(f"{path} is relative; give an absolute path")
+        raise ValueError(say("{path} is relative; give an absolute path", path=path))
     return path
 
 
@@ -250,7 +250,7 @@ def key(dotted: str) -> Key:
     for k in keys():
         if k.dotted == dotted:
             return k
-    raise UsageError(f"no key {quoted(dotted)}; keys: {', '.join(k.dotted for k in keys())}", code="no-such-key",
+    raise UsageError(say("no key {key}; keys: {keys}", key=dotted, keys=[k.dotted for k in keys()]), code="no-such-key",
                      subject=dotted)
 
 
@@ -318,7 +318,7 @@ def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachi
 UNSET = "setting-unset"
 
 
-def unset_refusal(dotted: list[str], said: str, machine: view.OtherMachine | None = None,
+def unset_refusal(dotted: list[str], said: Sentence, machine: view.OtherMachine | None = None,
                   more: Iterable[view.Action] = ()) -> Unstated:
     """The refusal of a step that needs these keys while they are unset — `Unstated` · `setting-unset`,
     about the first of them, one key, never several joined — its next steps each key's (`steps`), for

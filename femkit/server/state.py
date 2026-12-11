@@ -9,6 +9,7 @@ from enum import Enum
 
 from femkit.core import dirs, locks, states, text
 from femkit.core.operations import Context
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.server import protocol
 from femkit.server.protocol import Listen, Pidfile
@@ -81,4 +82,5 @@ def does(ctx: Context, f: ServerFacts, state: Enum) -> tuple[str, ...]:
 def require(ctx: Context, f: ServerFacts, state: Enum, action: str) -> None:
     """Refused as the state says (core.md § 7): `elsewhere` and `starting` in their table's own
     words, any other with what it allows."""
-    machine(ctx).require(state, action, f, f.name, f"the server on {Listen.named(f.name).describe()}")
+    machine(ctx).require(state, action, f, f.name, say("the server on {address}",
+                                                       address=Listen.named(f.name).describe()))

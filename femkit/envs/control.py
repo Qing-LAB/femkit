@@ -25,6 +25,7 @@ from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model, render
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.definitions.groups import group_name
 from femkit.envs import layout, requests, start
@@ -277,7 +278,7 @@ class Linking(Model):
 def not_a_link(at: Path) -> UsageError:
     """The refusal of a file of the person's at the link, which bootstrap never replaces, with the line
     that moves it aside (envs.md § 8.3)."""
-    return UsageError(f"{text.path(at)} is a file of yours, not femkit's link; nothing is changed there",
+    return UsageError(say("{file} is a file of yours, not femkit's link; nothing is changed there", file=at),
                       (view.shell(f"mv {shlex.quote(str(at))} {shlex.quote(str(at))}.yours",
                                   note="then run bootstrap again"),),
                       code="not-a-link", subject=str(at))
@@ -309,13 +310,14 @@ def linking(ctx: Context, folder: Path | None) -> tuple[Linking | None, list[Iss
     f, state = observe(ctx)
     where = prefix(ctx)
     if not f.prefix or where is None:
-        raise Refused(f"the {m.label} is {state.value}", m.next(state, f), code="control-absent", subject=COMMAND)
+        raise Refused(say("the {label} is {state}", label=say(m.label or ""), state=state.value), m.next(state, f),
+                      code="control-absent", subject=COMMAND)
     folder = folder or (f.link.parent if f.link else Path.home() / LINK_FOLDER)
     at, launcher = folder / dirs.COMMAND, where / LAUNCHER
     issues = [] if on_path(ctx, folder) else [Issue(
         severity="info", code="not-on-path", subject=str(folder),
-        message=f"{text.path(folder)} is not on this shell's PATH: add this line to your ~/.bashrc, or enter the "
-                "control environment by the lines bootstrap ends with",
+        sentence=say("{folder} is not on this shell's PATH: add this line to your {rc}, or enter the control "
+                     "environment by the lines bootstrap ends with", folder=folder, rc="~/.bashrc"),
         next=(view.shell(f'export PATH={shlex.quote(str(folder))}:"$PATH"'),))]
     held = launcher_text(ctx, dirs.checkout(), layout.python(where), str(resolve(ctx).path))
     if f.launcher == held.encode("utf-8", "surrogateescape") and f.linked and f.link == at:

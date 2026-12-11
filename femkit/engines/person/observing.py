@@ -20,11 +20,13 @@ script once and calls each observable's function with `case`, each call within t
 entry in `programs.toml` states, held by the one check of a typed value (`values.checked`). With
 none refused it writes VALUES through the one store's writer, its attributes the provenance the
 document gives and the SHA-256 of the script it ran; it writes RETURNED, a `returned`
-document — each refusal, the observable and why — which the generic check of declared outputs reads.
+document — each refusal, the observable and why, a sentence written whole (core.md § 12) — which the
+generic check of declared outputs reads.
 It exits 0 when it ran through, whatever its functions did; a malformed call exits 2.
 
-A program run in the stage's job with `documents.py` and `values.py` beside it
-(framework.md § 1): the standard library, what `postprocess` provides, and those.
+A program run in the stage's job with `documents.py`, `values.py` and the message renderer,
+`sentence.py`, beside it (framework.md § 1): the standard library, what `postprocess` provides, and
+those.
 """
 
 import importlib.util
@@ -37,6 +39,7 @@ import types
 
 import documents
 import values
+from sentence import Sentence, say
 
 #: The time limit of each call into the person's functions, in seconds, as `programs.toml` states
 #: it for this program: handed by folder writing in the document, the one home being that entry.
@@ -68,17 +71,22 @@ def case_of(doc: dict, shared: dict[str, str]) -> types.SimpleNamespace:
         forms={role.partition(".")[2]: pathlib.Path(path) for role, path in shared.items() if role.startswith("forms.")})
 
 
+def _raised(exc: Exception) -> dict:
+    """What a call into the person's script raised, as Python says it, set apart nowhere: a
+    sentence's data."""
+    return Sentence.plain("".join(traceback.format_exception_only(exc)).strip()).data()
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
-        print("usage: python observing.py OBSERVE VALUES RETURNED ROLE=PATH ...", file=sys.stderr)
-        return 2
+        return documents.stop(say("usage: {usage}", usage="python observing.py OBSERVE VALUES RETURNED ROLE=PATH ..."),
+                              2)
     observe_file, values_file, returned, *words = argv
     try:
         doc = documents.read(observe_file, "observe")
         shared = documents.pairs(words)
     except (documents.Malformed, ValueError) as exc:
-        print(exc, file=sys.stderr)
-        return 2
+        return documents.stop(documents.said(exc), 2)
     refused: list[dict] = []
     held: dict = {}
     try:
@@ -88,7 +96,7 @@ def main(argv: list[str]) -> int:
         spec.loader.exec_module(script)
     except Exception as exc:
         traceback.print_exc()
-        refused.append({"what": doc["script"], "why": "".join(traceback.format_exception_only(exc)).strip()})
+        refused.append({"what": doc["script"], "why": _raised(exc)})
     else:
         signal.signal(signal.SIGALRM, _alarm)
         for name, o in doc["observables"].items():
@@ -97,12 +105,13 @@ def main(argv: list[str]) -> int:
                 value = getattr(script, o["function"])(case)
                 held[name] = values.checked(o["type"], value, o.get("line"), o.get("dims") or None)
             except TooLong:
-                refused.append({"what": name, "why": f"its function ran past its time limit, {doc[LIMIT]} s"})
+                refused.append({"what": name, "why": say("its function ran past its time limit, {limit}",
+                                                         limit=f"{doc[LIMIT]} s").data()})   # a quantity
             except values.Failed as exc:
-                refused.append({"what": name, "why": exc.reason})
+                refused.append({"what": name, "why": exc.reason.data()})
             except Exception as exc:
                 traceback.print_exc()
-                refused.append({"what": name, "why": "".join(traceback.format_exception_only(exc)).strip()})
+                refused.append({"what": name, "why": _raised(exc)})
             finally:
                 signal.alarm(0)
     if not refused:

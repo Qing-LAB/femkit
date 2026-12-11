@@ -14,7 +14,7 @@ from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model, pointer
 from femkit.definitions import catalogue, programs
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say
 from femkit.jobs import addresses, folders, launch, layout, prepare, probe, record, runs
 from femkit.jobs.addresses import How
 from femkit.jobs.record import LOCAL, MachineRecord, shown
@@ -176,17 +176,18 @@ class JobProbe:
         file = record.path(name)
         declared = probe.declarations(req.set)
         if req.write and (unset := settings.unstated(settings.load(ctx).config, settings.ACTIVATION)):
-            raise settings.unset_refusal(unset, f"{unset[0]} is unset: every job prepared for this record needs it "
-                                                f"{pointer(settings.MANUAL)}")
+            raise settings.unset_refusal(unset, say("{key} is unset: every job prepared for this record needs it "
+                                                    "{manual}", key=unset[0], manual=say(pointer(settings.MANUAL))))
         new = probe.measure(ctx, req.scheduler, declared)
         if req.write and isinstance(new.scheduler.commands.get("submit"), record.NotMeasured):
-            raise Unstated(f"the {new.scheduler.kind} submit command was not found",
+            raise Unstated(say("the {kind} submit command was not found", kind=new.scheduler.kind),
                           (view.command(JOB_PROBE, write=True, scheduler=new.scheduler.kind,
                                         fills=[view.Fill(field="set", label="scheduler.commands.submit",
                                                                 example="scheduler.commands.submit=PATH")]),),
                           code="command-not-found", subject="scheduler.commands.submit")
-        issues = [Issue(severity="info", code="note", subject=name, message=n) for n in new.notes]
-        issues += [Issue(severity="info", code="not-measured", subject=where, message=f"{where}: {why}")
+        issues = [Issue(severity="info", code="note", subject=name, sentence=Sentence.plain(n)) for n in new.notes]
+        issues += [Issue(severity="info", code="not-measured", subject=where,
+                         sentence=say("{key}: {why}", key=where, why=Sentence.plain(why)))
                    for where, why in record.unknowns(new)]
         steps: tuple[Step, ...] = ()
         if req.write:
@@ -195,10 +196,10 @@ class JobProbe:
                 try:
                     changed = record.differences(record.read(file), new)
                     describe += f" — {text.count(len(changed), 'difference')} from the record there"
-                    issues += [Issue(severity="info", code="changed", subject=name, message=c) for c in changed]
+                    issues += [Issue(severity="info", code="changed", subject=name, sentence=c) for c in changed]
                 except DefinitionError as exc:  # a file there that does not load is said, and replaced only on consent
                     describe += " — replacing a file that does not load"
-                    issues.append(Issue(severity="warning", code="unreadable", subject=str(file), message=str(exc)))
+                    issues.append(Issue(severity="warning", code="unreadable", subject=str(file), sentence=exc.sentence))
             else:
                 describe += " — a new record"
             steps = (Step(id="write", describe=describe),)
@@ -276,7 +277,7 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
     if req.name is not None:
         found = [f for f in found if f[0] == req.name]
         if not found:
-            raise UsageError(f"no machine record {quoted(req.name)} at {text.path(record.path(req.name))}",
+            raise UsageError(say("no machine record {name} at {file}", name=req.name, file=record.path(req.name)),
                              (view.command(JOB_MACHINES),), code="no-such-record", subject=req.name)
     m = record.machine(ctx)
     rows, issues, now = [], [], {}
@@ -297,11 +298,12 @@ def job_machines(req: MachinesRequest, ctx: Context) -> MachinesResult:
                                summary=summary))
         if state is not m.states.current:
             issues.append(Issue(severity="error" if r is None and name == req.name else "warning",
-                                code=state.value, subject=name, message=why, next=m.next(state, f)))
+                                code=state.value, subject=name, sentence=Sentence.plain(why), next=m.next(state, f)))
         if r is not None and name == req.name and (now := record.environments_now(ctx, r)):
-            changed = ", ".join(f"{env} {was or 'none'} -> {here}" for env, (was, here) in now.items())
+            changed = [say("{env} {was} -> {here}", env=env, was=was or say("none"), here=here)
+                       for env, (was, here) in now.items()]
             issues.append(Issue(severity="info", code="environments-changed", subject=name,
-                                message=f"the environments here differ from the record: {changed}",
+                                sentence=say("the environments here differ from the record: {changed}", changed=changed),
                                 next=m.next(state, f)))     # its probe, as the record's table gives its state
     one = found[0][2] if req.name is not None else None
     return MachinesResult(rows=rows, record=one, now=now, directory=str(dirs.config_dir()), issues=issues,
@@ -474,14 +476,14 @@ class JobLaunch:
         held = {"folder": str(l.folder), "named": l.named, "request": l.request.model_dump(mode="json"),
                 "target": l.target, "identity": l.identity, "walk": l.walk,
                 "listed": [[name, str(path)] for name, path in l.listed],
-                "left": [[x.named, x.why] for x in l.left],
+                "left": [[x.named, x.why.data()] for x in l.left],
                 "inside": {"folder": str(l.inside.folder), "record": l.inside.record.model_dump(mode="json")}
                 if l.inside else None,
                 "openings": [{"folder": str(o.folder), "named": o.named, "run": str(o.run), "refill": o.refill,
                               "files": {n: str(s) for n, s in o.files.items()}, "script": o.script,
                               "links": o.links, "shared": o.shared}
                              for o in l.openings]}
-        issues = [*l.warnings, *(Issue(severity="info", code="left-out", subject=x.named, message=x.why)
+        issues = [*l.warnings, *(Issue(severity="info", code="left-out", subject=x.named, sentence=x.why)
                                  for x in l.left)]
         return Plan(subjects=_subjects([l.folder, *(p for _, p in l.listed), *(o.folder for o in l.openings)]),
                     steps=tuple(steps), holds=held, issues=issues)
@@ -497,7 +499,7 @@ class JobLaunch:
         l = launch.Launching(folder=Path(h["folder"]), named=h["named"], request=JobRequest.model_validate(h["request"]),
                              target=h["target"], identity=h["identity"], walk=h["walk"],
                              openings=[_opening(o) for o in h["openings"]],
-                             left=[launch.Left(n, w) for n, w in h["left"]],
+                             left=[launch.Left(n, Sentence.of(w)) for n, w in h["left"]],
                              listed=[(n, Path(p)) for n, p in h["listed"]],
                              inside=launch.EnclosingJob(Path(inside["folder"]), folders.LaunchRecord.model_validate(
                                  inside["record"])) if inside else None)
@@ -588,8 +590,8 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
     folder = Path(req.dir).resolve()
     request = layout.read_once(ctx).name("request")
     if not (folder / request).is_file():
-        raise UsageError(f"{req.dir} holds no {request}: it is not a stage's or a job's folder",
-                         code="no-request", subject=req.dir)
+        raise UsageError(say("{folder} holds no {request}: it is not a stage's or a job's folder", folder=req.dir,
+                             request=request), code="no-request", subject=req.dir)
     m = folders.machine(ctx)
     f, state = folders.observe(ctx, folder)
     rows = [FileRun(run=r.name, shows=(x := runs.observe(ctx, r)).shows, state=x.state.value, words=x.words,
@@ -602,11 +604,11 @@ def job_status(req: JobStatusRequest, ctx: Context) -> JobStatusResult:
         mf, ms = folders.observe(ctx, member)
         members.append(MemberRow(folder=str(member), shows=m.word(ms) or "", state=ms.value,
                                  run=mf.newest.run.name if mf.newest else "",
-                                 words=mf.newest.words if mf.newest else (mf.holding.why if mf.holding else "")))
+                                 words=mf.newest.words if mf.newest else (str(mf.holding.why) if mf.holding else "")))
     unknown = folders.maker(ctx, folder).unknown
     said = [Issue(severity="warning", code="maker-unknown", subject=str(folder / layout.read_once(ctx).name(
-        "maker_action")), message=f"{req.dir} was written by {quoted(unknown)}, a command femkit does not have: nothing "
-                                  "can write it again")] if unknown else []
+        "maker_action")), sentence=say("{folder} was written by {unknown}, a command femkit does not have: nothing can "
+                                       "write it again", folder=req.dir, unknown=unknown))] if unknown else []
     over = state is m.states.done or (state is m.states.launched and not folders.going(ctx, folder))
     given, refused = folders.after(ctx, folder) if over else ([], [])
     return JobStatusResult(folder=req.dir, shows=m.word(state) or "", state=state.value, describe=_said(m, state, f),
@@ -618,7 +620,7 @@ def _said(m, state, f: folders.FolderFacts) -> str:
     """A folder's state in words: the table's sentence, and what its newest run's records say."""
     words = next(r.describe for r in m.rules if r.state is state)
     if f.holding is not None and state is m.states.held:
-        return f"{words}: {f.holding.why}"
+        return f"{words}: {f.holding.why}"   # the run's table's words and the catalogue's, written whole
     if f.newest is not None and f.newest.words and state.value == f.newest.state.value:
         return f"{words}: {f.newest.words}"
     return words
@@ -724,7 +726,8 @@ class JobCancel:
         c = launch.cancelling(ctx, req.id)
         if not c.going:
             return Plan(holds={"runs": []}, issues=[Issue(severity="info", code="ended", subject=req.id,
-                                                          message=f"{req.id} has ended already: nothing to stop")])
+                                                          sentence=say("{job} has ended already: nothing to stop",
+                                                                       job=req.id))])
         return Plan(holds={"runs": [str(r) for r in c.runs]}, steps=(Step(
             id="cancel", describe=f"send SIGTERM to job {req.id} (process {c.address.job.pid}), on {c.address.folder}; "
                                   f"write {layout.read_once(ctx).name('cancel')} into its "

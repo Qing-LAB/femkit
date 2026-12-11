@@ -28,7 +28,8 @@ HIGH = "materials/dielectric_2/material.toml"
 GLASS = "materials/glass/material.toml"
 STUDY = "studies/potential_distribution.toml"
 ROWS = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,0.1\n"
-VARIABLES = ('"wavelength"', '"frequency"', '"photon_energy"', '"temperature"')   # the permittivity's, in order
+#: The permittivity's variables, the nearest `colour` first (core.md § 12).
+VARIABLES = ('"photon_energy"', '"temperature"', '"frequency"', '"wavelength"')
 
 
 def checked(slab: Path, *files: str) -> list[tuple]:

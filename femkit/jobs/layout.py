@@ -14,7 +14,8 @@ from typing import Iterable, Literal
 from pydantic import Field, PrivateAttr, model_validator
 
 from femkit.core.operations import Context
-from femkit.core.schema import DefinitionError, Model, key_path, load_toml, parsed, refuse, templated
+from femkit.core.schema import DefinitionError, Model, key_path, load_toml, refuse, templated
+from femkit.core.sentence import parsed, say
 from femkit.definitions import catalogue
 from femkit.definitions import programs
 from femkit.definitions.stages import file_of
@@ -68,9 +69,8 @@ class RunCatalogue(Model):
         """Each sentence in the grammar of placeholders, each a value the script fills by its name
         alone: none optional, none with an argument (core.md § 2.1). Which values it may name are
         those it names (`stop`)."""
-        refuse("RunCatalogue", [(("stops", r), f"{{{p.name}{'?' if p.optional else ''}"
-                                            f"{':' + p.argument if p.argument is not None else ''}}} is no value the "
-                                            f"run script fills: write `{{{p.name}}}`")
+        refuse("RunCatalogue", [(("stops", r), say("{written} is no value the run script fills: write {name}",
+                                                   written=said[p.span[0]:p.span[1]], name="{%s}" % p.name))
                              for r, said in self.stops.items() for p in parsed(said)
                              if p.optional or p.argument is not None])
         return self
@@ -81,13 +81,14 @@ class RunCatalogue(Model):
         reason, or its sentence names a value the script does not give there, ``given``."""
         said = self.stops.get(reason)
         if said is None:
-            raise DefinitionError(self._source, [(key_path(("stops", reason)), "the run script stops for this "
-                                                  "reason, and the catalogue says nothing for it")])
+            raise DefinitionError(self._source, [(key_path(("stops", reason)), say("the run script stops for this "
+                                                                                    "reason, and the catalogue says "
+                                                                                    "nothing for it"))])
         unknown = sorted({p.name for p in parsed(said)} - set(given))
         if unknown:
-            raise DefinitionError(self._source, [(key_path(("stops", reason)), f"{', '.join(f'{{{n}}}' for n in unknown)} "
-                                                  f"is no value the run script gives when it stops so (it gives: "
-                                                  f"{', '.join(f'{{{n}}}' for n in sorted(given)) or 'none'})")])
+            raise DefinitionError(self._source, [(key_path(("stops", reason)), say(
+                "{unknown} is no value the run script gives when it stops so (it gives: {given})",
+                unknown=["{%s}" % n for n in unknown], given=["{%s}" % n for n in sorted(given)]))])
         return said
 
     @model_validator(mode="after")
@@ -95,13 +96,14 @@ class RunCatalogue(Model):
         """Each record a stage's check writes, as the stage programs' documents name them
         (`documents.RECORDS`), held by one file, and no file holding another document."""
         kinds = [r.document for r in self.files.values() if r.document is not None]
-        refuse("RunCatalogue", [(("files", role, "document"), f"{r.document!r} is no record a stage's check writes "
-                                                           f"(they are: {', '.join(documents.RECORDS)})")
+        refuse("RunCatalogue", [(("files", role, "document"), say("{document} is no record a stage's check writes "
+                                                               "(they are: {records})", document=r.document,
+                                                               records=list(documents.RECORDS)))
                              for role, r in self.files.items()
                              if r.document is not None and r.document not in documents.RECORDS]
-               + [(("files",), f"two files hold the record {k!r}") for k in sorted({k for k in kinds
-                                                                                     if kinds.count(k) > 1})]
-               + [(("files",), f"no file holds the record {k!r} a stage's check writes")
+               + [(("files",), say("two files hold the record {record}", record=k))
+                  for k in sorted({k for k in kinds if kinds.count(k) > 1})]
+               + [(("files",), say("no file holds the record {record} a stage's check writes", record=k))
                   for k in documents.RECORDS if k not in kinds])
         return self
 

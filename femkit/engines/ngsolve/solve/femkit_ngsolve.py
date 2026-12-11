@@ -23,7 +23,8 @@ applied at prep. It never calls a formulation's module.
 
 Each group is NGSolve's region of its name, a body or a face; its name is matched whole, as written.
 A program module of the `ngsolve` environment: it imports what that environment provides, the
-reporting module and the tables' layout, beside it in a run (framework.md § 1).
+reporting module, the tables' layout and the message renderer, `sentence`, by which it says what it
+refuses, beside it in a run (framework.md § 1).
 """
 
 from __future__ import annotations
@@ -38,11 +39,13 @@ import numpy
 from netgen import meshing
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
+    from femkit.core.sentence import say
     from femkit.engines import reporting
     from femkit.engines.ngsolve.solve import tables
 else:                                        # in a run, the modules beside it
     import reporting
     import tables
+    from sentence import say
 
 #: The step kinds a step's solve takes, by the tables' word for each.
 STATIONARY = "stationary"
@@ -69,7 +72,8 @@ def load(path: str) -> dict:
         case = tomllib.load(f)
     held = tables.table(case, tables.CASE).get(tables.SCHEMA_KEY)
     if held != tables.SCHEMA:
-        raise ValueError(f"the tables are schema {held}; this library reads schema {tables.SCHEMA}")
+        raise ValueError(say("the tables are schema {stated}; this library reads schema {current}", stated=held,
+                             current=tables.SCHEMA))
     _used(tables.heading(tables.CASE), tables.SCHEMA_KEY, held)
     return case
 
@@ -86,7 +90,8 @@ def mesh(case: dict):
     held.Scale(scaling)
     made = ngsolve.Mesh(held)
     if made.dim != dimension:
-        raise ValueError(f"the mesh {file} is {made.dim}-D; the tables say {dimension}-D")
+        raise ValueError(say("the mesh {file} is {dimension}-D; the tables say {stated}-D", file=file,
+                             dimension=say(str(made.dim)), stated=say(str(dimension))))
     _used(section, tables.MESH, file)
     _used(section, tables.DIMENSION, made.dim)
     _used(section, tables.SCALING, scaling)          # Netgen's mesh keeps no factor: as handed
@@ -113,7 +118,7 @@ def _key(case: dict, step: str | None, physics: str | None, key: str):
     section = _level(step, physics)
     held = tables.table(case, section, step, physics)
     if key not in held:
-        raise LookupError(f"[{tables.heading(section, step, physics)}] has no {key}")
+        raise LookupError(say("{section} has no {key}", section=f"[{tables.heading(section, step, physics)}]", key=key))
     return held[key]
 
 
@@ -127,7 +132,8 @@ def space(case: dict, step: str, physics: str, mesh, unknown: str):
     numerics = tables.table(case, tables.NUMERICS, step)
     missing = [k for k in (tables.ELEMENT, tables.DEGREE) if k not in numerics]
     if missing:
-        raise LookupError(f"[{section}] has no {', '.join(missing)}: the element of {unknown}")
+        raise LookupError(say("{section} has no {keys}: the element of {unknown}", section=f"[{section}]",
+                              keys=missing, unknown=unknown))
     faces = list(tables.groups(case, tables.FIXED, step, physics))
     made = ngsolve.FESpace(numerics[tables.ELEMENT], mesh, order=numerics[tables.DEGREE],
                            **({"dirichlet": _pattern(mesh, ngsolve.BND, faces)} if faces else {}))
@@ -145,7 +151,7 @@ def coefficient(case: dict, step: str, physics: str, mesh, property: str):
     _pattern(mesh, ngsolve.VOL, held)
     bare = sorted(set(mesh.GetMaterials()) - set(held))
     if bare:
-        raise LookupError(f"{property} has no value on the bodies {', '.join(bare)}")
+        raise LookupError(say("{property} has no value on the bodies {bodies}", property=property, bodies=bare))
     made = mesh.MaterialCF(held)
     for group in held:
         _used(tables.heading(tables.COEFFICIENT, step, physics, group), property,
@@ -158,7 +164,7 @@ def constant(case: dict, name: str):
     in no object of its own."""
     held = tables.table(case, tables.CONSTANTS)
     if name not in held:
-        raise LookupError(f"[{tables.heading(tables.CONSTANTS)}] has no {name}")
+        raise LookupError(say("{section} has no {name}", section=f"[{tables.heading(tables.CONSTANTS)}]", name=name))
     _used(tables.heading(tables.CONSTANTS), name, held[name])
     return held[name]
 
@@ -218,13 +224,14 @@ def solve(case: dict, step: str, mesh, parts: list[Part]) -> dict:
     (models.md § 4.5; not built)."""
     kind = setting(case, step, None, tables.KIND)
     if kind not in SOLVES:
-        raise ValueError(f"the library solves no {kind!r} step: it solves {', '.join(SOLVES)}")
+        raise ValueError(say("the library solves no {kind} step: it solves {solves}", kind=kind, solves=list(SOLVES)))
     if len(parts) != 1:
-        raise ValueError(f"step {step} has {len(parts)} unknowns: several are solved together with couplings, "
-                         "not built (models.md § 4.5)")
+        raise ValueError(say("the step {step} has {count} unknowns: several are solved together with couplings, not "
+                             "built yet", step=step, count=len(parts)))
     numerics = tables.table(case, tables.NUMERICS, step)
     if tables.SOLVER not in numerics:
-        raise LookupError(f"[{tables.heading(tables.NUMERICS, step)}] has no {tables.SOLVER}")
+        raise LookupError(say("{section} has no {key}", section=f"[{tables.heading(tables.NUMERICS, step)}]",
+                              key=tables.SOLVER))
     solver = numerics[tables.SOLVER]
     _used(tables.heading(tables.NUMERICS, step), tables.SOLVER, solver)   # an inverse keeps no name: as handed
     return SOLVES[kind](step, parts[0], solver)
@@ -266,7 +273,8 @@ def export(case: dict, mesh, fields: dict) -> None:
     arrays = {axis: numpy.ascontiguousarray(points[:, i]) for i, axis in enumerate("xyz"[:mesh.dim])}
     for name, field in fields.items():
         if field.dim != 1 or name in arrays:
-            raise ValueError(f"the field {name} is exported at each node as one number, by a name no coordinate has")
+            raise ValueError(say("the field {name} is exported at each node as one number, by a name no coordinate has",
+                                 name=name))
         values = field.vec.FV().NumPy()
         arrays[name] = numpy.array([values[field.space.GetDofNrs(ngsolve.NodeId(ngsolve.VERTEX, v))[0]]
                                     for v in range(mesh.nv)])
@@ -298,7 +306,8 @@ def _pattern(mesh, vb, groups) -> str:
     missing = [g for g in groups if g not in held]
     if missing:
         kind = {ngsolve.VOL: "body", ngsolve.BND: "face"}.get(vb, "region")
-        raise LookupError(f"{', '.join(missing)}: no {kind} of the mesh of that name (it has: {', '.join(sorted(held))})")
+        raise LookupError(say("{missing}: no {kind} of the mesh of that name (it has: {held})", missing=missing,
+                              kind=say(kind), held=sorted(held)))
     return "|".join(re.escape(g) for g in groups)
 
 
@@ -324,8 +333,8 @@ def _values(case: dict, section: str, step: str, physics: str) -> dict:
     held = tables.groups(case, section, step, physics)
     bare = [g for g, t in held.items() if tables.VALUE not in t]
     if bare:
-        raise LookupError(", ".join(f"[{tables.heading(section, step, physics, g)}]" for g in bare)
-                          + f" has no {tables.VALUE}")
+        raise LookupError(say("{sections} has no {key}", sections=[f"[{tables.heading(section, step, physics, g)}]"
+                                                                   for g in bare], key=tables.VALUE))
     return {g: t[tables.VALUE] for g, t in held.items()}
 
 

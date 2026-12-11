@@ -10,27 +10,29 @@ exits 1, its last line naming each missing, and the run stops before the engine 
 both engines drop a section whose name their mesh lacks without a word (measured 2026-11-28). A
 document not of its shape exits 2.
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1).
+A program run in the stage's job with `documents.py` and the message renderer, `sentence.py`, beside
+it (framework.md § 1).
 """
 
 import sys
 
 import documents
+from sentence import say
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        return documents.stop("usage: python check_names.py NAMES REPORT", 2)
+        return documents.stop(say("usage: {usage}", usage="python check_names.py NAMES REPORT"), 2)
     try:
         names = documents.read(argv[0], "names")["names"]
         report = documents.read(argv[1], "report")
     except documents.Malformed as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(exc.sentence, 2)
     missing = sorted(set(names) - set(report["groups"]))
     if missing:
-        return documents.stop(f"the input names {', '.join(f'`{n}`' for n in missing)}, which the mesh lacks: the "
-                              "engine would silently ignore each")
-    print(f"every group name the input uses is the mesh's: {', '.join(sorted(names))}", flush=True)
+        return documents.stop(say("the input names {groups}, which the mesh lacks: the engine would silently ignore "
+                                  "each", groups=missing))
+    print(say("every group name the input uses is the mesh's: {groups}", groups=sorted(names)), flush=True)
     return 0
 
 

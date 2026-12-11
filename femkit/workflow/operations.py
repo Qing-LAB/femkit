@@ -50,7 +50,8 @@ from femkit.core import persist, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
-from femkit.core.schema import Model
+from femkit.core.schema import Model, render
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import route
 from femkit.jobs import folders, makers, prepare, record, runs
@@ -194,10 +195,12 @@ def _recorded(ctx: Context, folder: Path, kind: str) -> tuple[identity.StageFile
     held = identity.read(ctx, folder)
     if held.reads and held.value.kind == kind:
         return held.value, None
-    why = ("is not there" if not held.there else held.problem if not held.reads
-           else f"names the stage kind {held.value.kind}, in a {kind} stage's folder")
+    why = (say("is not there") if not held.there else held.problem if not held.reads
+           else say("names the stage kind {named}, in a {kind} stage's folder", named=held.value.kind,
+                    kind=spoken(kind)))
     return None, Issue(severity="warning", code=state.UNREADABLE, subject=str(file),
-                       message=f"{text.path(file)} {why}, so the stage in {text.path(folder)} cannot be read")
+                       sentence=say("{file} {why}, so the stage in {folder} cannot be read", file=Path(file), why=why,
+                                    folder=Path(folder)))
 
 
 def _unread(ctx: Context, derived: graph.Derived) -> list[Issue]:
@@ -364,7 +367,8 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
         if not chosen.machine_step(exc):
             raise
         t = None
-        issues.append(door.finding_of(opened, exc, "warning", f"no machine's runs are shown: {exc}"))
+        issues.append(door.finding_of(opened, exc, "warning", say("no machine's runs are shown: {why}",
+                                                                   why=exc.sentence)))
     seen, made_now, found = None, {}, graph.Unused()
     if t is not None:
         graph.on(ctx, derived, t)
@@ -638,7 +642,7 @@ def _step_definitions(p: Prep, ctx: Context) -> None:
     constants, once per plan (models.md § 3): refused, `has-findings`, at a definition that does
     not compute, its file and line said; where `model_prep`'s state does not allow its use, by its
     one check, with that state's own next steps (envs.md § 2.2)."""
-    cases.ready(p.c, p.part, p.found)
+    cases.ready(ctx, p.c, p.part, p.found)
     p.computing = definitions.Computing(ctx, p.opened, definitions.declared(p.opened, ctx), study=p.req.study)
     p.valued = cases.values(p.c, p.part, p.computing)
 
@@ -705,8 +709,9 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
     solves = [s for s in p.derived.stages.values() if s.handed is not None]
     if not solves:
         return []
-    engine, study_name, said = p.req.engine, p.req.study, ", ".join(cases.short(s.id) for s in solves)
-    concerns = f"{text.count(len(solves), 'solve')} of {study_name} ({said})"
+    engine, study_name = p.req.engine, p.req.study
+    concerns = say("{count} of {study} ({solves})", count=say(text.count(len(solves), "solve")), study=study_name,
+                   solves=[cases.short(s.id) for s in solves])
     out: list[Issue] = []
     recipe = study.cites(p.c, "mesh", p.part.data.mesh)
     component = study.cites(p.c, "component", p.part.data.component)
@@ -716,19 +721,21 @@ def _notes(p: Prep, ctx: Context) -> list[Issue]:
         if row.status == "unsupported" and stated not in (None, {}, []):
             out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
                                     code=RECIPE_NOT_TAKEN, severity="info",
-                                    message=f"{engine} meshes without this recipe's {key}: {row.setting}. It concerns "
-                                            f"{concerns}"))
+                                    sentence=say("{engine} meshes without this recipe's {key}: {setting}. It concerns "
+                                                 "{concerns}", engine=engine, key=key,
+                                                 setting=Sentence.plain(row.setting), concerns=concerns)))
     definition = catalogue.environments(ctx)[p.c.engines[engine]]
     declared = catalogue.stages(ctx)
     job = declared.kinds[p.c.plans[engine].solve.kind].job
-    ranks = graph.job_resources(p.opened, p.part, declared, job).ranks
+    ranks = graph.job_resources(ctx, p.opened, p.part, declared, job).ranks
     if definition.parser.solve is not None and ranks > 1:
         table = declared.jobs[job].resources
         out.append(door.finding(p.opened, Address(p.part.address.kind, study_name, (*table.split("."), "ranks")),
                                 code=WHOLE_ON_EACH_RANK, severity="info",
-                                message=f"{engine} runs femkit's main loop whole on each of the {ranks} ranks asked: "
-                                        f"each rank solves the whole problem and writes the same files. It concerns "
-                                        f"{concerns}"))
+                                sentence=say("{engine} runs femkit's main loop whole on each of the {ranks} asked: "
+                                             "each rank solves the whole problem and writes the same files. It "
+                                             "concerns {concerns}", engine=engine, ranks=say(text.count(ranks, "rank")),
+                                             concerns=concerns)))
     return out
 
 
@@ -765,8 +772,9 @@ def _step_machine(p: Prep, ctx: Context) -> None:
     refuses prep, which writes nothing (workflow.md § 7)."""
     t = prepare.choose(ctx, p.req.target, lambda name: chosen.again(p.req, p.opened, STUDY_PREP, target=name))
     if t.name in names.steps(p.req.study):
-        raise Refused(f"the study {p.req.study} has a step named {t.name}, the machine it is prepared for: its run "
-                      f"folder would lie inside another study's; rename the study", code=MACHINE_IN_NAME,
+        raise Refused(say("the study {study} has a step named {machine}, the machine it is prepared for: its run "
+                          "folder would lie inside another study's; rename the study", study=p.req.study,
+                          machine=t.name), code=MACHINE_IN_NAME,
                       subject=str(Address(p.part.address.kind, p.req.study)))
     chosen.held_to(ctx, p.opened, p.req.study, t)
     prepare.record_checked(ctx, t)
@@ -791,7 +799,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     seen = graph.observed(ctx, derived, p.req.target)
     declared = catalogue.stages(ctx)
     for job in {s.declared.job for s in derived.stages.values()}:
-        p.resources[job] = graph.job_resources(p.opened, p.part, declared, job)
+        p.resources[job] = graph.job_resources(ctx, p.opened, p.part, declared, job)
     for s in derived.stages.values():                # a stage after every stage it takes from
         now = seen[s.address]
         job = p.resources[s.declared.job]
@@ -943,8 +951,8 @@ PREP = (
 )
 
 
-def _engine(p: Prep) -> None:
-    chosen.engine(p.req, p.opened, p.c, p.part, STUDY_PREP)
+def _engine(p: Prep, ctx: Context) -> None:
+    chosen.engine(p.req, ctx, p.opened, p.c, p.part, STUDY_PREP)
 
 
 def prepped(req: PrepRequest, ctx: Context) -> Prep:
@@ -954,7 +962,7 @@ def prepped(req: PrepRequest, ctx: Context) -> Prep:
     def decided() -> Prep:
         opened, c, part, found = study_of(req, ctx, compute=True)
         p = Prep(req=req, opened=opened, c=c, part=part, found=found)
-        _engine(p)
+        _engine(p, ctx)
         for step in PREP:
             step.decides(p, ctx)
         return p
@@ -1044,7 +1052,7 @@ def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.C
         values = {"project": opened.project.name, "study": derived.study.address.name, "engine": derived.engine}
         closing = declared.closing                # its operation registered: `schema check` holds it so
         return closing.heading, [view.command(view.verb(closing.operation), label=closing.describe,
-                                              **{k: text.said(v, **values) for k, v in closing.request.items()})]
+                                              **{k: render(v, values) for k, v in closing.request.items()})]
     return words.stages, [chosen.again(req, opened, STUDY_FLOW)]
 
 
@@ -1346,12 +1354,13 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
     found = [(study_name, case_id) for study_name, held in written.items() if req.study in (None, study_name)
              for case_id in held if case_id.startswith(req.case)]
     if not found:
-        raise UsageError(f"no case written for {req.study or 'any study'} has an ID starting {req.case}",
+        raise UsageError(say("no case written for {study} has an ID starting {case}",
+                             study=req.study if req.study else say("any study"), case=req.case),
                          (view.command(CASE_LIST, project=opened.project.name),), code="no-such-case",
                          subject=req.case)
     if len(found) > 1:
-        raise UsageError(f"{req.case} matches {text.count(len(found), 'case')}: give more of its ID, or its "
-                         "study", tuple(view.command(CASE_SHOW, project=opened.project.name, case=cid,
+        raise UsageError(say("{case} matches {count}: give more of its ID, or its study", case=req.case,
+                             count=say(text.count(len(found), "case"))), tuple(view.command(CASE_SHOW, project=opened.project.name, case=cid,
                                                          study=s) for s, cid in found),
                          code="case-ambiguous", subject=req.case)
     (study_name, case_id), = found

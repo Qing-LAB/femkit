@@ -48,10 +48,11 @@ import yaml
 from femkit.core.errors import UsageError
 from femkit.core.markdown import plain
 from femkit.core import persist
+from femkit.core.text import count
 from femkit.core.persist import Inline, CommentedKey, commented_text
 from femkit.core.schema import Declared, Model, allowed, declared_by, described, field_named, pointer
+from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.units import Quantity, UnitError, Units, number
-from femkit.core.words import quoted
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.importers import Importer, ModelRecord, TableRecord, property_of
 from femkit.definitions.properties import Property
@@ -96,8 +97,8 @@ def dataset_name(file: str) -> str:
     Refused, `bad-name`, where that is no step of the name rule."""
     name = re.sub(r"[^a-z0-9_]+", "_", PurePath(file).stem.lower()).strip("_")
     if not re.fullmatch(names.STEP, name):
-        raise UsageError(f"the name of {file} gives no dataset name, which must start with a letter: rename the file "
-                         "and import it again", code="bad-name", subject=file)
+        raise UsageError(say("the name of {file} gives no dataset name, which must start with a letter: rename the "
+                             "file and import it again", file=PurePath(file)), code="bad-name", subject=file)
     return name
 
 
@@ -109,43 +110,46 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     ``source``, becomes by ``importer``, its declaration (module docstring); refused as the module
     docstring lists, each a `UsageError` about ``file``."""
 
-    def refused(code: str, message: str) -> UsageError:
-        return UsageError(f"{file}: {message}", code=code, subject=file)
+    def refused(code: str, why: Sentence) -> UsageError:
+        return UsageError(say("{file}: {why}", file=PurePath(file), why=why), code=code, subject=file)
 
     if data is None:
-        raise refused("no-such-file", "no file is there")
+        raise refused("no-such-file", say("no file is there"))
     dataset = dataset_name(file)
     keys = importer.keys
     doc = _document(importer, data, refused)
     _known(doc, "it", importer.mapped, importer.unmapped, refused)
     references = doc.get(keys.references)
     if not isinstance(references, str) or not references.strip():
-        raise refused("no-source", f"it has no {quoted(keys.references)}: femkit imports no data without its source")
+        raise refused("no-source", say("it has no {key}: femkit imports no data without its source",
+                                       key=keys.references))
     records = doc.get(keys.records)
     if records is not None and (not isinstance(records, list) or not all(isinstance(r, dict) for r in records)):
-        raise refused("unreadable", f"its {quoted(keys.records)} is not a list of records, each a table")
+        raise refused("unreadable", say("its {key} is not a list of records, each a table", key=keys.records))
     if not records:
-        raise refused("no-record", f"it holds no record in {quoted(keys.records)}")
+        raise refused("no-record", say("it holds no record in {key}", key=keys.records))
     if len(records) > 1:
-        raise refused("several-records", f"it holds {len(records)} records "
-                                         f"({', '.join(str(r.get(keys.type)) for r in records)}), and one import "
-                                         "makes one dataset: femkit never resamples a source's data to merge them. "
-                                         "Import a file holding one record of a type femkit imports: "
-                                         f"{', '.join(importer.records)}")
+        raise refused("several-records", say("it holds {count} ({types}), and one import makes one dataset: "
+                                             "femkit never resamples a source's data to merge them. Import a file "
+                                             "holding one record of a type femkit imports: {imported}",
+                                             count=say(count(len(records), "record")),
+                                             types=[str(r.get(keys.type)) for r in records],
+                                             imported=one_of(importer.records)))
     record = records[0]
     kind = record.get(keys.type)
     mapping = importer.records.get(kind) if isinstance(kind, str) else None
     if mapping is None:
-        raise refused("unmapped-record", f"its record's type is {quoted(kind)}, which femkit cannot import; it imports "
-                                         f"{', '.join(importer.records)}")
+        raise refused("unmapped-record", say("its record's type is {type}, which femkit cannot import; it imports "
+                                             "{imported}", type=str(kind), imported=list(importer.records)))
     _known(record, "its record", (keys.type, keys.range, *mapping.holds()), {}, refused)
 
-    def read(value: Any, what: str) -> str:
+    def read(value: Any, what: Sentence) -> str:
         """``value``, a number as the source wrote it; `bad-value` where the grammar does not read it."""
         try:
             number(value if isinstance(value, str) else "")
         except UnitError:
-            raise refused("bad-value", f"{what} is {quoted(value)}, not a decimal number") from None
+            raise refused("bad-value", say("{what} is {value}, not a decimal number", what=what,
+                                           value=str(value))) from None
         return value
 
     def quantity(value: str | list[str], unit: str) -> Any:
@@ -159,16 +163,17 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     stated: dict[str, Any] = {}
     for key, value in _conditions(doc, keys.conditions, refused).items():
         if key not in importer.conditions:
-            raise refused("unmapped-condition", f"it states the condition {quoted(key)}, which femkit cannot import; it "
-                                                f"imports {', '.join(importer.conditions) or 'none'}")
+            raise refused("unmapped-condition", say("it states the condition {key}, which femkit cannot import; it "
+                                                    "imports {imported}", key=key, imported=list(importer.conditions)))
         condition = importer.conditions[key]
-        stated[condition.name] = quantity(read(value, f"its condition {key}"), condition.unit)
+        stated[condition.name] = quantity(read(value, say("its condition {key}", key=key)), condition.unit)
     span = record.get(keys.range)
     if span is not None:
         bounds = span.split() if isinstance(span, str) else []
         if len(bounds) != 2:
-            raise refused("bad-value", f"its record's {quoted(keys.range)} is {quoted(span)}, not two numbers")
-        span = quantity([read(b, f"its record's {keys.range}") for b in bounds], variable.unit)
+            raise refused("bad-value", say("its record's {key} is {span}, not two numbers", key=keys.range,
+                                           span=str(span)))
+        span = quantity([read(b, say("its record's {key}", key=keys.range)) for b in bounds], variable.unit)
     stated["source"] = plain(references, lambda shown, to: next((f"{shown}, doi:{to.removeprefix(p)}"
                                                                  for p in importer.doi if to.startswith(p)), shown))
     files: dict[str, bytes] = {}
@@ -202,96 +207,101 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
     return Imported(property=prop, dataset=dataset, files={own: text.encode("utf-8"), **files})
 
 
-def _document(importer: Importer, data: bytes, refused: Callable[[str, str], UsageError]) -> dict[str, Any]:
+def _document(importer: Importer, data: bytes, refused: Callable[[str, Sentence], UsageError]) -> dict[str, Any]:
     """The file read in its format: a table at its top; `unreadable` otherwise."""
     try:
         doc = READERS[importer.format](data.decode("utf-8"))
     except UnicodeDecodeError as exc:
-        raise refused("unreadable", f"this is not UTF-8 text, from byte {exc.start + 1}") from None
+        raise refused("unreadable", say("this is not UTF-8 text, from byte {at}", at=exc.start + 1)) from None
     except ValueError as exc:
-        raise refused("unreadable", f"it does not read as {importer.format.upper()}: {exc}") from None
+        raise refused("unreadable", say("it does not read as {format}: {why}", format=say(importer.format.upper()),
+                                        why=Sentence.plain(str(exc)))) from None
     if not isinstance(doc, dict):
-        raise refused("unreadable", "it holds no table at its top, as files from this source do")
+        raise refused("unreadable", say("it holds no table at its top, as files from this source do"))
     return doc
 
 
 def _known(held: Mapping[str, Any], where: str, mapped: Iterable[str], unmapped: Mapping[str, str],
-           refused: Callable[[str, str], UsageError]) -> None:
+           refused: Callable[[str, Sentence], UsageError]) -> None:
     """Each key ``held`` — the file's top, or its record — holds is one ``mapped`` names: nothing a
     file says is dropped (materials.md § 7). `unmapped-key` otherwise, naming it, and saying what
     it can state for one of ``unmapped``, which the declaration knows and does not map."""
     mapped = tuple(mapped)
     for key in held:
         if key in unmapped:
-            raise refused("unmapped-key", f"{where} holds {quoted(key)}, which femkit cannot import and never drops: "
-                                          f"{unmapped[key]}")
+            raise refused("unmapped-key", say("{where} holds {key}, which femkit cannot import and never drops: {why}",
+                                              where=say(where), key=key, why=Sentence.plain(unmapped[key])))
         if key not in mapped:
-            raise refused("unmapped-key", f"{where} holds {quoted(key)}, which femkit does not know (it reads "
-                                          f"{', '.join(f'{quoted(k)}' for k in mapped)}) and never drops; if it does not "
-                                          "change the data, import a copy of the file without it")
+            raise refused("unmapped-key", say("{where} holds {key}, which femkit does not know (it reads {mapped}) and "
+                                              "never drops; if it does not change the data, import a copy of the file "
+                                              "without it", where=say(where), key=key, mapped=list(mapped)))
 
 
-def _conditions(doc: dict[str, Any], key: str, refused: Callable[[str, str], UsageError]) -> dict[str, Any]:
+def _conditions(doc: dict[str, Any], key: str, refused: Callable[[str, Sentence], UsageError]) -> dict[str, Any]:
     """The conditions the file states, by name; none where it states none."""
     held = doc.get(key)
     if held is not None and not isinstance(held, dict):
-        raise refused("unreadable", f"its {quoted(key)} is not a table of conditions")
+        raise refused("unreadable", say("its {key} is not a table of conditions", key=key))
     return held or {}
 
 
-def _notes(doc: dict[str, Any], keys: list[str], refused: Callable[[str, str], UsageError]) -> str | None:
+def _notes(doc: dict[str, Any], keys: list[str], refused: Callable[[str, Sentence], UsageError]) -> str | None:
     """The source's notes, under today's name or an older one, as written, without the white
     space at either end; None where it states none. `unreadable` where they are not text, or
     stated under two of their names."""
     given = [k for k in keys if k in doc]
     if len(given) > 1:
-        raise refused("unreadable", f"it states its notes twice, under {' and '.join(f'{quoted(k)}' for k in given)}: "
-                                    f"import a copy holding them under {quoted(keys[0])} alone")
+        raise refused("unreadable", say("it states its notes twice, under {given}: import a copy holding them under "
+                                        "{key} alone", given=given, key=keys[0]))
     notes = doc[given[0]] if given else None
     if notes is not None and not isinstance(notes, str):
-        raise refused("unreadable", f"its {quoted(given[0])} is not text")
+        raise refused("unreadable", say("its {key} is not text", key=given[0]))
     return (notes.strip() or None) if notes is not None else None
 
 
-def _table(record: dict[str, Any], mapping: TableRecord, variable: str, read: Callable[[Any, str], str],
-           refused: Callable[[str, str], UsageError]) -> tuple[bytes, list[str]]:
+def _table(record: dict[str, Any], mapping: TableRecord, variable: str, read: Callable[[Any, Sentence], str],
+           refused: Callable[[str, Sentence], UsageError]) -> tuple[bytes, list[str]]:
     """A table record's rows as the table's file (materials.md § 3): a first row naming the
     variable and each column, then one row per point, each number as the source wrote it — read
     by `rows`, the one reader of a table's shape, so a table whose variable does not increase is
     refused here; and its first and last rows' variable, as the source wrote them."""
     data = record.get(mapping.data)
     if not isinstance(data, str):
-        raise refused("bad-value", f"its record states no {quoted(mapping.data)}")
+        raise refused("bad-value", say("its record states no {key}", key=mapping.data))
     width = 1 + len(mapping.columns)
     lines = [line.split() for line in data.splitlines() if line.strip()]
     for i, cells in enumerate(lines, 1):
         if len(cells) != width:
-            raise refused("bad-value", f"row {i} of its {quoted(mapping.data)} holds {len(cells)} numbers, not {width}: the "
-                                       f"{variable}, then {', '.join(mapping.columns)}")
+            raise refused("bad-value", say("row {row} of its {key} holds {count}, not {width}: the {variable}, then "
+                                           "{columns}", row=say(str(i)), key=mapping.data,
+                                           count=say(count(len(cells), "number")), width=say(str(width)),
+                                           variable=spoken(variable), columns=list(mapping.columns)))
         for cell in cells:
-            read(cell, f"a value of row {i} of its {quoted(mapping.data)}")
+            read(cell, say("a value of row {row} of its {key}", row=say(str(i)), key=mapping.data))
     out = "".join(",".join(row) + "\n" for row in [[variable, *mapping.columns], *lines]).encode("utf-8")
     try:
         rows(out, mapping.convention)
     except TableError as exc:
-        raise refused("bad-value", f"row {exc.line - 1} of its {quoted(mapping.data)}: {exc.why}") from None
+        raise refused("bad-value", say("row {row} of its {key}: {why}", row=say(str(exc.line - 1)), key=mapping.data,
+                                       why=exc.why)) from None
     return out, [lines[0][0], lines[-1][0]]
 
 
-def _parameters(record: dict[str, Any], mapping: ModelRecord, read: Callable[[Any, str], str],
-                quantity: Callable[[str, str], Any], refused: Callable[[str, str], UsageError]) -> dict[str, Any]:
+def _parameters(record: dict[str, Any], mapping: ModelRecord, read: Callable[[Any, Sentence], str],
+                quantity: Callable[[str, str], Any], refused: Callable[[str, Sentence], UsageError]) -> dict[str, Any]:
     """A model record's coefficients as its model's parameters, in the order its declaration gives
     them: the leading parameters, then the list of terms, term after term — each with its unit."""
     given = record.get(mapping.coefficients)
     if not isinstance(given, str):
-        raise refused("bad-value", f"its record states no {quoted(mapping.coefficients)}")
-    coefficients = [read(c, f"a coefficient in its {quoted(mapping.coefficients)}") for c in given.split()]
+        raise refused("bad-value", say("its record states no {key}", key=mapping.coefficients))
+    coefficients = [read(c, say("a coefficient in its {key}", key=mapping.coefficients)) for c in given.split()]
     lead, term = list(mapping.parameters.items()), list(mapping.term.items())
     rest = coefficients[len(lead):]
     if len(coefficients) < len(lead) or len(rest) % len(term):
-        raise refused("bad-value", f"its {quoted(mapping.coefficients)} hold {len(coefficients)} numbers: "
-                                   f"{', '.join(k for k, _ in lead) or 'none'} first, then "
-                                   f"{', '.join(k for k, _ in term)} for each term, so whole terms")
+        raise refused("bad-value", say("its {key} hold {count}: {lead} first, then {term} for each term, so "
+                                       "whole terms", key=mapping.coefficients,
+                                       count=say(count(len(coefficients), "number")),
+                                       lead=[k for k, _ in lead], term=[k for k, _ in term]))
     out: dict[str, Any] = {k: quantity(c, unit) for (k, unit), c in zip(lead, coefficients)}
     out[mapping.sum] = [{k: quantity(c, unit) for (k, unit), c in zip(term, rest[i:i + len(term)])}
                         for i in range(0, len(rest), len(term))]
@@ -335,7 +345,7 @@ def _comments(form: type[Model], helps: Declared) -> Callable[[tuple[str, ...]],
         if path[0] != PROPERTIES or len(path) < 3:
             return None
         if len(path) == 3:
-            return f"the dataset named {quoted(path[2])}"
+            return str(say("the dataset named {name}", name=path[2]))
         if len(path) == 4:
             return schema_help(form, path[3])
         return schema_help(TableVariable, path[4]) if len(path) == 5 and path[3] == "variable" else None

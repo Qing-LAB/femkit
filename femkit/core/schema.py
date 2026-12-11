@@ -27,7 +27,8 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 from femkit.core import dirs, persist
 from femkit.core.errors import Refusal
 from femkit.core.markdown import headings
-from femkit.core.words import listed, quoted, written
+from femkit.core.sentence import (BARE, Placeholder, Sentence, in_file, lines, one_of, parsed, say, spoken,
+                                   toml_line)
 
 if TYPE_CHECKING:
     from femkit.core.operations import Context
@@ -39,10 +40,10 @@ SHA256 = re.compile(r"[0-9a-f]{64}")   # a SHA-256 digest, as its hex text
 
 
 def titled(name: str, field: Any) -> str:
-    """A field's short name, where its declaration gives no `title`: its key, with spaces for
-    underscores — the label of its form's field, of its table's column and of its key in a record a
-    form asks for (web.md §§ 7.2, 7.5, 9.2): the one rule, every field's `title` made by it."""
-    return name.replace("_", " ")
+    """A field's short name, where its declaration gives no `title`: its key in words (`spoken`) —
+    the label of its form's field, of its table's column and of its key in a record a form asks for
+    (web.md §§ 7.2, 7.5, 9.2): the one rule, every field's `title` made by it."""
+    return str(spoken(name))
 
 
 class Model(BaseModel):
@@ -57,8 +58,9 @@ class Model(BaseModel):
 class Problem(tuple):
     """One problem of a file that does not load (core.md § 2): the pair every reader unpacks — its
     key path, as the file writes it ("" for the file as a whole), and its reason, one plain
-    sentence — and what would be right there: ``right``, the one value, or ``choices``, the values
-    or keys that would do, closest first, each as the file would write it; and ``line``, for a text
+    sentence with its values (core.md § 12) — and what would be right there: ``right``, the one
+    value, or ``choices``, the values or keys that would do, closest first, each as the file would
+    write it; and ``line``, for a text
     that is not TOML, where it stops reading — the line tomllib names, a key set twice's second —
     none where none is said, a problem at a key's line then read from the text by its key (core.md
     § 10); a reason names no line `line` holds, which a finding and a message each say once
@@ -68,8 +70,10 @@ class Problem(tuple):
     choices: tuple[str, ...]
     line: int | None
 
-    def __new__(cls, path: str, reason: str, *, right: str | None = None, choices: Iterable[str] = (),
+    def __new__(cls, path: str, reason: Sentence, *, right: str | None = None, choices: Iterable[str] = (),
                 line: int | None = None) -> "Problem":
+        if not isinstance(reason, Sentence):
+            raise TypeError(f"a problem's reason is a Sentence (core.md § 12), not {type(reason).__name__}: {reason!r}")
         made = super().__new__(cls, (path, reason))
         made.right, made.choices, made.line = right, tuple(choices), line
         return made
@@ -79,7 +83,7 @@ class Problem(tuple):
         return self[0]
 
     @property
-    def reason(self) -> str:
+    def reason(self) -> Sentence:
         return self[1]
 
     @property
@@ -89,29 +93,42 @@ class Problem(tuple):
         whole."""
         return self.path or (f"line {self.line}" if self.line is not None else "")
 
+    @property
+    def at(self) -> Sentence | str:
+        """Where a sentence places it (`where`): its key path, set apart as a name; its line, or the
+        file as a whole, `<file>`, in words."""
+        return self.path or say(self.where or "<file>")
+
 
 class DefinitionError(Refusal):
-    """A declared file that does not load: every problem, each with its key path."""
+    """A declared file that does not load: every problem, each its own sentence at its key path
+    (core.md § 12: several problems, several sentences), its sentence writing them one to a line,
+    each with its file and where it lies (`Problem.where`)."""
 
-    def __init__(self, file: Path | str, problems: Iterable[tuple[str, str]], next: Iterable[Action] = ()):
+    def __init__(self, file: Path | str, problems: Iterable[tuple[str, Sentence]], next: Iterable[Action] = ()):
         self.file = str(file)
         self.problems = [p if isinstance(p, Problem) else Problem(*p) for p in problems]
-        super().__init__("\n".join(self.lines()), next, code="definition-invalid", subject=self.file)
+        super().__init__(said_at(Path(self.file), self.problems, "\n"), next, code="definition-invalid",
+                         subject=self.file)
 
-    def lines(self) -> list[str]:
-        """Each problem on its own line, with its file and where it lies (`Problem.where`)."""
-        return [f"{self.file}: {p.where or '<file>'}: {p.reason}" for p in self.problems]
-
-    def summary(self) -> str:
+    def summary(self) -> Sentence:
         """Every problem on one line, each where it lies: for a row or a listing that names the file apart."""
-        return "; ".join(f"{p.where or '<file>'}: {p.reason}" for p in self.problems)
+        return said_at(None, self.problems, "; ")
 
 
-def refuse(model: str, problems: list[tuple[tuple, str]]) -> None:
+def said_at(file: Path | None, problems: Iterable[Problem], between: str) -> Sentence:
+    """Each of ``problems`` as its own sentence where it lies — after ``file``, where given — joined
+    by ``between``: a file's problems said one way (core.md § 12)."""
+    return lines((say("{file}: {at}: {reason}", file=file, at=p.at, reason=p.reason) if file is not None
+                  else say("{at}: {reason}", at=p.at, reason=p.reason) for p in problems), between)
+
+
+def refuse(model: str, problems: list[tuple[tuple, Sentence]]) -> None:
     """Raise every cross-reference problem at once, each at its own key path.
 
     For a model validator (core.md § 2): ``problems`` are ``(location, reason)``
-    with the location relative to the model, e.g. ``("builds", 1, "source")``.
+    with the location relative to the model, e.g. ``("builds", 1, "source")``, each reason a
+    sentence with its values (core.md § 12), carried whole to the problem it becomes.
     """
     if problems:
         raise ValidationError.from_exception_data(model, [
@@ -119,6 +136,19 @@ def refuse(model: str, problems: list[tuple[tuple, str]]) -> None:
                              loc=loc, input=None)
             for loc, reason in problems
         ])
+
+
+def reason_of(err: dict) -> Sentence:
+    """What one of pydantic's errors says, as a sentence: the one a validator raised — a
+    `ValueError` of a sentence, a cross-reference problem's (`refuse`) — whole, values and all; any
+    other in its own words, set apart nowhere (core.md § 12)."""
+    ctx = err.get("ctx") or {}
+    held = ctx.get("reason", ctx.get("error"))
+    if isinstance(held, Sentence):
+        return held
+    if isinstance(held, Exception) and held.args and isinstance(held.args[0], Sentence):
+        return held.args[0]
+    return Sentence.plain(err["msg"].removeprefix("Value error, "))
 
 
 def key_path(loc: tuple) -> str:
@@ -129,7 +159,7 @@ def key_path(loc: tuple) -> str:
         if isinstance(part, int):
             out += f"[{part}]"
         else:
-            key = part if persist.BARE.fullmatch(str(part)) else json.dumps(str(part))
+            key = part if BARE.fullmatch(str(part)) else json.dumps(str(part))
             out += f".{key}" if out else key
     return out
 
@@ -241,12 +271,25 @@ def nearest(name: str, among: Iterable[str], forms: Callable[[str], Iterable[str
 
 
 def meant(name: str, among: Iterable[str], forms: Callable[[str], Iterable[str]] = lambda c: (c,),
-          shown: Callable[[str], str] = lambda n: n) -> str:
+          shown: Callable[[str], str] = lambda n: n) -> Sentence:
     """`; did you mean `x`?` for the one of ``among`` closest to ``name`` (`nearest`), as ``shown``
-    writes it — `defs.x` for a definition a function reads — the end of a sentence a finding says;
-    nothing where none is close."""
+    writes it — `defs.x` for a definition a function reads — a sentence's part (core.md § 12), the
+    end of every sentence that offers the closest name; empty where none is close: the one "did you
+    mean"."""
     near = nearest(name, among, forms)
-    return f"; did you mean {quoted(shown(near))}?" if near is not None else ""
+    return say("; did you mean {near}?", near=shown(near)) if near is not None else say("")
+
+
+def none_of(name: str, model: type[BaseModel], key: str, ctx: "Context") -> Sentence:
+    """The one sentence for ``name`` where it is none of the declared choices of ``model``'s field
+    ``key`` (core.md § 12): the name, the field's title — its declared one, else its key in words
+    (`titled`) — then the "did you mean" among the names its declaration holds under ``ctx``
+    (`choices`): `` `elmr` is no engine; did you mean `elmer`? ``. Its choices are the refusal's next
+    steps or the finding's `choices`, never a second list in it."""
+    field = model.model_fields[key]
+    held = choices(field, ctx)
+    return say("{name} is no {title}{meant}", name=name, title=spoken(field.title or key),
+               meant=meant(name, held[1] if held else ()))
 
 
 @dataclass(frozen=True)
@@ -255,8 +298,8 @@ class _Said:
     or what the value there should have been (``wanted``), with the values that would do."""
 
     path: tuple                      # the keys it is said at
-    reason: str | None = None        # a whole reason
-    wanted: str | None = None        # what the value should be, for a value of the wrong kind
+    reason: Sentence | None = None   # a whole reason
+    wanted: Sentence | None = None   # what the value should be, for a value of the wrong kind
     given: Any = None                # the value written, for one of the wrong kind
     values: tuple = ()               # the values that would do, for a closed list
     missing: tuple | None = None     # a missing key's path, said at its table
@@ -272,8 +315,8 @@ def problems(model: type[BaseModel], data: Any, errors: Iterable[dict]) -> list[
     one beside it most nearly spells it. The problems at one key are joined into one, as the
     members of a union each give theirs."""
     said = [_said(model, data, err) for err in errors]
-    meant = {s.meant for s in said if s.meant is not None}
-    said = [s for s in said if s.missing is None or s.missing not in meant]
+    spelt = {s.meant for s in said if s.meant is not None}
+    said = [s for s in said if s.missing is None or s.missing not in spelt]
     grouped: dict[tuple, list[_Said]] = {}
     for s in said:
         grouped.setdefault(s.path, []).append(s)
@@ -285,12 +328,12 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
     kind, name = err["type"], keys[-1] if keys else None
     if kind == "extra_forbidden" and name is not None:
         table = keys[:-1]
-        written = _at(data, table)
+        held = _at(data, table)
         free = [k for k in _keys_of(_walk(model, err["loc"][:-1])[1])
-                if not isinstance(written, dict) or k not in written]
+                if not isinstance(held, dict) or k not in held]
         ranked = closest(str(name), free)
         near = nearest(str(name), ranked)
-        return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
+        return _Said(keys, say("{name} is no key here{meant}", name=str(name), meant=meant(str(name), ranked)),
                      values=tuple(key_path((k,)) for k in ranked), meant=(*table, near) if near else None)
     if kind == "missing" and name is not None:
         return _Said(keys[:-1], missing=keys)
@@ -299,18 +342,19 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
             if kind == "literal_error" else []
         if closed_keys:                                  # a table whose keys are a closed list: as a model's key
             ranked = closest(str(name), closed_keys)
-            return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
+            return _Said(keys, say("{name} is no key here{meant}", name=str(name), meant=meant(str(name), ranked)),
                          values=tuple(key_path((k,)) for k in ranked))
-        return _Said(keys, f"{quoted(name)} cannot name an entry of this table: its help says how one is named")
+        return _Said(keys, say("{name} cannot name an entry of this table: its help says how one is named",
+                               name=str(name)))
     values = [v for m in members or () for v in allowed(m)] if kind == "literal_error" else []
     if values:
-        return _Said(keys, wanted=listed([quoted(v) for v in values], "or"),
+        return _Said(keys, wanted=say("{values}", values=one_of(values)),
                      given=err["input"], values=tuple(values))         # each value as its help names it
     if kind in WANTED:
-        return _Said(keys, wanted=WANTED[kind], given=err["input"])
+        return _Said(keys, wanted=Sentence.plain(WANTED[kind]), given=err["input"])
     if kind == "is_instance_of" and (err.get("ctx") or {}).get("class") in INSTANCES:
-        return _Said(keys, wanted=INSTANCES[err["ctx"]["class"]], given=err["input"])
-    return _Said(keys, err["msg"].removeprefix("Value error, "))
+        return _Said(keys, wanted=Sentence.plain(INSTANCES[err["ctx"]["class"]]), given=err["input"])
+    return _Said(keys, reason_of(err))
 
 
 def _joined(path: tuple, said: list[_Said]) -> Problem:
@@ -318,30 +362,31 @@ def _joined(path: tuple, said: list[_Said]) -> Problem:
     each member of a union takes — with the closed values that would do, the one that is right
     when there is one."""
     reasons = list(dict.fromkeys(s.reason for s in said if s.reason is not None))
-    gone = list(dict.fromkeys(quoted(s.missing[-1]) for s in said if s.missing is not None))
+    gone = list(dict.fromkeys(str(s.missing[-1]) for s in said if s.missing is not None))
     if gone:
-        reasons.append(f"{listed(gone, 'or')} {'is' if len(gone) == 1 else 'are'} missing")
+        reasons.append(say("{keys} is missing" if len(gone) == 1 else "{keys} are missing", keys=gone))
     wanted = [s for s in said if s.wanted is not None]
-    choices: list[str] = next((list(s.values) for s in said if s.reason is not None and s.values), [])
+    would: list[str] = next((list(s.values) for s in said if s.reason is not None and s.values), [])
     if wanted:
         given = wanted[0].given
         values = [v for s in wanted for v in s.values]
         kinds = list(dict.fromkeys(s.wanted for s in wanted))
         ranked = closest(given, values) if isinstance(given, str) else values
-        near = nearest(given, [v for v in ranked if isinstance(v, str)]) if isinstance(given, str) else None
-        reasons.insert(0, f"{_named(path)} is {written(given, short=True)}; "
-                       + (f"did you mean {written(near, short=True)}?" if near is not None
-                          else f"it should be {listed(kinds, 'or')}"))
+        near = meant(given, [v for v in ranked if isinstance(v, str)], shown=in_file) if isinstance(given, str) \
+            else say("")
+        reasons.insert(0, say("{key} is {given}{meant}", key=_named(path), given=in_file(given), meant=near) if near
+                       else say("{key} is {given}; it should be {kinds}", key=_named(path), given=in_file(given),
+                                kinds=one_of(kinds)))
         if len(values) == 1 and len(kinds) == 1:
-            return Problem(key_path(path), reasons[0], right=written(values[0], short=True))
-        choices = [written(v, short=True) for v in ranked]
-    return Problem(key_path(path), "; ".join(reasons), choices=choices)
+            return Problem(key_path(path), reasons[0], right=toml_line(values[0]))
+        would = [toml_line(v) for v in ranked]
+    return Problem(key_path(path), lines(reasons, "; "), choices=would)
 
 
-def _named(path: tuple) -> str:
+def _named(path: tuple) -> Sentence | str:
     """How a reason names the key at ``path``: its last key, with the items after it — `values[0]`."""
     last = max((i for i, k in enumerate(path) if not isinstance(k, int)), default=None)
-    return quoted(key_path(path[last:])) if last is not None else "the file"
+    return key_path(path[last:]) if last is not None else say("the file")
 
 
 def _keys_of(members: list | None) -> list[str]:
@@ -366,12 +411,11 @@ def _alike(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-def closest(written: str, candidates: Iterable[Any]) -> list[Any]:
-    """``candidates``, the most like ``written`` first, the rest in their own order: the choices a
+def closest(name: str, candidates: Iterable[Any]) -> list[Any]:
+    """``candidates``, the most like ``name`` first, the rest in their own order: the choices a
     finding at an unknown name or a value outside a closed list carries, the closest first (core.md
     §§ 2, 10)."""
-    listed = list(candidates)
-    return sorted(listed, key=lambda c: -_alike(written, c) if isinstance(c, str) else 0)
+    return sorted(candidates, key=lambda c: -_alike(name, c) if isinstance(c, str) else 0)
 
 
 def load_text(text: str, model: type[M], file: Path | str, context: dict | None = None) -> M:
@@ -430,24 +474,27 @@ def not_toml(text: str, exc: tomllib.TOMLDecodeError) -> Problem:
     own, but where tomllib stops at the end of the text, which no line holds."""
     found = _AT.fullmatch(str(exc))
     if found is None:
-        return Problem("", f"this is not TOML ({exc})")
+        return Problem("", say("this is not TOML ({why})", why=Sentence.plain(str(exc))))
     what, line = found["what"], int(found["line"]) if found["line"] else None
-    end = "" if line else "at the end of the file: "
+    end = say("" if line else "at the end of the file: ")
     if twice := _TWICE.match(what):
         if twice["inline"] is not None:
-            return Problem("", f"{end}{quoted(twice['inline'])} is set twice in one table", line=line)
-        written = [e for e in persist.key_comments(text) if not e.shown and (line is None or e.line <= line)]
-        if written:
-            last = written[-1]
-            first = next((e for e in written if e.path == last.path and e.line < last.line), None)
-            lines = f" (lines {first.line} and {last.line})" if first else ""
+            return Problem("", say("{end}{key} is set twice in one table", end=end, key=twice["inline"]), line=line)
+        entries = [e for e in persist.key_comments(text) if not e.shown and (line is None or e.line <= line)]
+        if entries:
+            last = entries[-1]
+            first = next((e for e in entries if e.path == last.path and e.line < last.line), None)
+            both = " (lines {first} and {last})" if first else ""
+            at = {"first": say(str(first.line)), "last": say(str(last.line))} if first else {}   # places, in words
             if last.header and (first is None or first.header):
-                return Problem(key_path(last.path), f"the table `[{key_path(last.path)}]` is written twice{lines}",
-                               line=last.line)
-            return Problem(key_path(last.path), f"{quoted(key_path(last.path[-1:]))} is set twice{lines}", line=last.line)
-        return Problem("", f"{end}a key or a table is set twice", line=line)
+                return Problem(key_path(last.path), say("the table {header} is written twice" + both,
+                                                        header=f"[{key_path(last.path)}]", **at), line=last.line)
+            return Problem(key_path(last.path), say("{key} is set twice" + both, key=key_path(last.path[-1:]), **at),
+                           line=last.line)
+        return Problem("", say("{end}a key or a table is set twice", end=end), line=line)
     plain = next((said for pattern, said in _PLAIN_TOML if pattern.match(what)), None)
-    return Problem("", f"{end}{plain}" if plain else f"{end}this is not TOML ({what})", line=line)
+    return Problem("", say("{end}{why}", end=end, why=Sentence.plain(plain)) if plain else
+                   say("{end}this is not TOML ({why})", end=end, why=Sentence.plain(what)), line=line)
 
 
 def load_toml(path: Path, model: type[M], context: dict | None = None) -> M:
@@ -456,9 +503,10 @@ def load_toml(path: Path, model: type[M], context: dict | None = None) -> M:
     try:
         text = persist.read_text(path)
     except UnicodeDecodeError as exc:
-        raise DefinitionError(path, [("", f"this is not text written in UTF-8: byte {exc.start + 1} is not")]) from None
+        raise DefinitionError(path, [("", say("this is not text written in UTF-8: byte {at} is not",
+                                              at=exc.start + 1))]) from None
     if text is None:
-        raise DefinitionError(path, [("", "there is no such file")])
+        raise DefinitionError(path, [("", say("there is no such file"))])
     return load_text(text, model, path, context)
 
 
@@ -466,29 +514,8 @@ def load_toml(path: Path, model: type[M], context: dict | None = None) -> M:
 #
 # One grammar everywhere (core.md § 2.1): `{name}`, `{name:argument}`, and, alone in an argument
 # of an argument list, `{name?}`. Which names a field accepts is declared by that field, never
-# guessed.
-
-_PLACEHOLDER = re.compile(r"\{([^{}:?]*)(\?)?(?::([^{}]*))?\}")
-
-
-@dataclass(frozen=True)
-class Placeholder:
-    """One placeholder as written: its name, whether it is optional, its argument; ``key`` is
-    what its value is found by."""
-
-    name: str
-    optional: bool
-    argument: str | None
-    span: tuple[int, int]
-
-    @property
-    def key(self) -> str:
-        return self.name if self.argument is None else f"{self.name}:{self.argument}"
-
-
-def parsed(text: str) -> list[Placeholder]:
-    """Every placeholder in ``text``, in order: the grammar's one reader."""
-    return [Placeholder(m.group(1), m.group(2) is not None, m.group(3), m.span()) for m in _PLACEHOLDER.finditer(text)]
+# guessed. Its one reader, `parsed`, lies in the message renderer's module (core/sentence.py), so a
+# program a run carries reads a sentence's template by it too.
 
 
 def placeholders(text: str) -> list[tuple[str, str | None]]:
@@ -499,11 +526,11 @@ def _check(text: str, allowed: frozenset[str], optional_alone: bool) -> str:
     found = parsed(text)
     for p in found:
         if p.name not in allowed:
-            names = ", ".join("{%s}" % n for n in sorted(allowed)) or "none"
-            raise ValueError(f"placeholder {{{p.name}}} is not allowed here (allowed: {names})")
+            raise ValueError(say("the placeholder {name} is not allowed here; it may be {allowed}",
+                                 name="{%s}" % p.name, allowed=one_of("{%s}" % n for n in sorted(allowed))))
         if p.optional and not (optional_alone and p.argument is None and p.span == (0, len(text))):
-            raise ValueError(f"{text}: an optional placeholder, {{{p.name}?}}, stands alone in an argument of an "
-                             "argument list, or nowhere")
+            raise ValueError(say("{text}: an optional placeholder, {name}, stands alone in an argument of an argument "
+                                 "list, or nowhere", text=text, name="{%s?}" % p.name))
     return text
 
 
@@ -516,15 +543,15 @@ def templated(*names: str) -> Any:
     """The type of a sentence femkit says of its own, written as a template of the grammar (core.md
     § 2.1): a text whose every placeholder is one of ``names`` by its name alone — none optional,
     none with an argument — declared beside it (`placeholders`, which the reference lists) and
-    refused at load, at its key, otherwise; what `text.said` fills. The one way a word table's field
-    names the values it is filled with."""
+    refused at load, at its key, otherwise; what the message renderer fills (core.md § 12). The one
+    way a word table's field names the values it is filled with."""
     allowed = frozenset(names)
 
     def check(text: str) -> str:
         for p in parsed(text):
             if p.optional or p.argument is not None:
-                raise ValueError(f"{text[p.span[0]:p.span[1]]}: a sentence's placeholder is a name alone, "
-                                 f"`{{{p.name}}}`")
+                raise ValueError(say("{written}: a sentence's placeholder is a name alone, {name}",
+                                     written=text[p.span[0]:p.span[1]], name="{%s}" % p.name))
         return check_placeholders(text, allowed)
 
     return Annotated[str, AfterValidator(check), Field(json_schema_extra={"placeholders": sorted(allowed)})]
@@ -799,8 +826,8 @@ def field_extras(field: FieldInfo) -> dict:
 
 def described(field: FieldInfo, ctx: "Context | None" = None) -> str:
     """A field's help, one text (core.md § 2): its description; then, when its value — or a
-    table's values, or else its keys — is a closed list, `: one of` and each allowed value in
-    backticks; then, for a field whose values a declaration holds (`choices`), the names it holds
+    table's values, or else its keys — is a closed list, `: one of` and each allowed value, as
+    choices are said (core.md § 12); then, for a field whose values a declaration holds (`choices`), the names it holds
     now under ``ctx``'s definitions. Never the manual's chapter, which the command or the file
     holding the field names once (`pointer`), and never its `doc`, the developer's."""
     values = (_closed_list(field.annotation) or _closed_list(values_of(field.annotation))
@@ -813,15 +840,16 @@ def help_text(sentence: str | None, values: Iterable[Any] = (), *, unit: str | N
     """A help, one text (core.md § 2; projects.md § 7): ``sentence``; then, for a key a
     declaration states with its ``unit`` — a formulation's parameter, the property list's
     property — `, in` and the unit; then, when ``values`` — a closed list — are given, `: one of`
-    and each in backticks; then, for ``among`` — a declaration's name and the names it holds —
-    `: one of` and each name in backticks, as a closed list is said. The one builder of a help:
+    and each as choices are said, set apart item by item, `a, b or c` (core.md § 12); then, for
+    ``among`` — a declaration's name and the names it holds — `: one of` and each name, as a closed
+    list is said. The one builder of a help:
     what `described` makes of a field, and what each `declared` makes of a declaration's key."""
-    shown = [quoted(v if isinstance(v, str) else persist.inline_text(v)) for v in values]
-    closed_list = shown and "one of " + ", ".join(shown)
+    shown = list(values)
+    closed_list = shown and f"one of {say('{values}', values=one_of(shown))}"
     said = f"{sentence}, in {unit}" if sentence and unit else sentence
     text = ": ".join(part for part in (said, closed_list) if part)
     if among is not None:
-        text += (": " if text else "") + "one of " + (", ".join(quoted(name) for name in among[1]) or "none")
+        text += (": " if text else "") + f"one of {say('{names}', names=one_of(among[1]))}"
     return text
 
 

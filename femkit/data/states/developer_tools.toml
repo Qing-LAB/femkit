@@ -1,0 +1,24 @@
+# The states of an environment's developer tools — the opt-in items of its definition: its opt-in
+# packages and its steps' results, which a plain install leaves out (envs.md § 3.7) — said beside
+# the environment's own state and never changing it (envs.md § 2.1), observed from the one fact
+# femkit/envs/state.py names, by the environment table's name for it: `opt_in_missing`, its prefix,
+# or the prefix the install being planned leaves, lacks one of them, as read off disk. An environment
+# declaring none lacks none. The row of each state is the step `env list`, `doctor` and `env install`
+# offer for them (api.md § 2.3).
+
+[states]
+absent = "one of its developer tools is not installed"
+present = "every developer tool it declares is installed"
+
+[[rules]]
+state = "absent"
+when = "opt_in_missing"
+
+[[rules]]
+state = "present"
+when = "otherwise"
+
+[actions.absent]
+install = { describe = "install its developer tools", operation = "env.install", request = { names = ["{name}"], with_dev_tools = true } }
+
+[actions.present]

@@ -126,7 +126,7 @@ tools/             developer tools that import nothing from femkit (testing.md �
 | layer | packages | may import |
 |---|---|---|
 | core | `core` | the standard library and declared third-party libraries |
-| programs and readers | `engines`, `schedulers` | The standard library, `femkit.core.process`, `femkit.core.clock` and their own package, and nothing else, because their programs run inside an environment that holds no femkit dependency. Some of their modules also serve femkit's own process: a parser's `write` at prep, the form (`form.py`), the parser's API (`parsing.py`), the engines' list (`engines.registered`), and the readers of what a program reports back (`documents.py`, `summary.py`, `junit.py`, `toolchain.py`, `audit.py`, `reporting.py`). They keep the same imports, so one file serves both. A scheduler's readers, which run in the control process, also import `femkit.core.units`, and `femkit.core.schema`'s `Measure`, the value it measures. A check program also imports what its environment provides (ngsolve, mpi4py, …). An engine never imports another engine. These packages lie lowest of the domains, so the loader of the definitions reads their registries directly. A program a run carries is stricter (below) |
+| programs and readers | `engines`, `schedulers` | The standard library, `femkit.core.process`, `femkit.core.clock`, the message renderer `femkit.core.sentence` ([`core.md`](core.md) § 12) and their own package, and nothing else, because their programs run inside an environment that holds no femkit dependency. Some of their modules also serve femkit's own process: a parser's `write` at prep, the form (`form.py`), the parser's API (`parsing.py`), the engines' list (`engines.registered`), and the readers of what a program reports back (`documents.py`, `summary.py`, `junit.py`, `toolchain.py`, `audit.py`, `reporting.py`). They keep the same imports, so one file serves both. A scheduler's readers, which run in the control process, also import `femkit.core.units`, and `femkit.core.schema`'s `Measure`, the value it measures. A check program also imports what its environment provides (ngsolve, mpi4py, …). An engine never imports another engine. These packages lie lowest of the domains, so the loader of the definitions reads their registries directly. A program a run carries is stricter (below) |
 | domains | `definitions`, `config`, `envs`, `jobs`, `projects`, `materials`, `geometry`, `models`, `workflow`, `results`, `server` | core, the programs and readers, and any domain earlier in this list |
 | registry | `registry.py`, `reference.py`, `page.py` | every domain |
 | surfaces | `cli`, `web` | everything below, and never each other |
@@ -143,8 +143,8 @@ against it. No test reads code ([`testing.md`](testing.md) § 3).
 
 1. In the control process, only `core/persist.py` opens or writes a file.
    Code that runs inside an environment (`engines/`) holds to its own
-   package's one writer, since it imports nothing of femkit's but `process`
-   and `clock`.
+   package's one writer, since it imports nothing of femkit's but `process`,
+   `clock` and `sentence`.
 2. Only `projects` forms a path inside a project
    ([`projects.md`](projects.md) § 6). Inside the run folder that the door
    hands over, the jobs domain writes the stage and job folders, and each
@@ -178,16 +178,19 @@ against it. No test reads code ([`testing.md`](testing.md) § 3).
   femkit's packages cannot be imported.
   - Beside it lie the modules every such program has, declared once in
     `programs.toml`: `documents.py` (`engines/stages/`), `process.py`
-    (`core/process.py`) and `clock.py` (`core/clock.py`), each standard
-    library only by design, so a program writes a moment as femkit does.
-    Every module its entry's chain reaches lies beside it too:
-    each entry names the modules its own file imports, and prep follows the
-    chain ([`workflow.md`](workflow.md) § 2.1).
+    (`core/process.py`), `clock.py` (`core/clock.py`) and `sentence.py`
+    (`core/sentence.py`), each standard library only by design, so a program
+    writes a moment, and a value in a sentence, as femkit does
+    ([`core.md`](core.md) § 12). Every module its entry's
+    chain reaches lies beside it too: each entry names the modules its own
+    file imports, and prep follows the chain ([`workflow.md`](workflow.md)
+    § 2.1).
   - It imports the standard library, what its environment provides, and
     those modules, by those names. It imports nothing else of femkit's.
   - It starts a process only through `process.run`. It writes a document
     only through `documents.write`, and a run's messages only through
-    `reporting.py`, where its entry names it. It writes a file in another program's
+    `reporting.py`, where its entry names it. It forms a value in a sentence
+    only through the message renderer. It writes a file in another program's
     format, such as a mesh, only through the library whose format it is: to
     a name beside the file, then renamed whole into place.
   - So a prepared folder runs on its own in its environment, with nothing
@@ -383,7 +386,7 @@ it is not.
 | a field declared | its schema model, once, with `as_quantity`, `as_reference` and `as_path` | [`core.md`](core.md) § 2 |
 | a quantity read | `Units.measure` | [`core.md`](core.md) § 11 |
 | a value shown | `Units.shown`, in a study's display units | [`core.md`](core.md) § 11 |
-| a value inside a sentence a person reads | `core/words.py` (`quoted`, `written`, `listed`, `spoken`); `text.show` for typed words; `engines/person/values.py` for a value a person's Python returned | [`api.md`](api.md) § 4.4 |
+| a value inside a sentence a person reads | the message renderer, `core/sentence.py`. A sentence is a template with named values, kept apart for `--json` and the page, and each value is formed by its type. The renderer uses the standard library alone, and travels beside every program a run carries, as `process.py` and `clock.py` do | [`core.md`](core.md) § 12 |
 | the line a key of a TOML text stands at | `persist.key_line`; for a part's file, the door's `line_of` | [`core.md`](core.md) § 10 |
 | what a key of a part's file is, in the person's words | the door's `comment`, over `persist.key_comments` | [`models.md`](models.md) § 3 |
 | a size in bytes | `core/units.py`, one meaning of a megabyte | [`core.md`](core.md) § 11; [`config.md`](config.md) § 3.1 |
@@ -403,7 +406,7 @@ it is not.
 | a refusal | a kind of `core/errors.py`, with its `code`, `subject`, `next` and `issues` | [`core.md`](core.md) § 9 |
 | a finding | an `Issue` at its file, line and key; `Issue.of`, and `door.finding_of` for a part | [`core.md`](core.md) § 10 |
 | a finding at a line of the person's Python | `checking.at_line` | [`projects.md`](projects.md) § 6; [`models.md`](models.md) §§ 3, 5.2 |
-| a next step | its subject's state table row (`Machine.next`, `[next_from]`), written by `view.command`, or `view.at` for another machine; a job's from its stages' rows; a job run by `bash job.sh` ends with the next line to type, which prep composes | [`core.md`](core.md) § 7; [`web.md`](web.md) § 7.2; [`jobs.md`](jobs.md) |
+| a next step | its subject's state table row (`Machine.next`, `[next_from]`), written by `view.command`, or `view.at` for another machine; a step whose situation is no table's state, by `view.command` where it is found ([`api.md`](api.md) § 2.3); a job's from its stages' rows; a job run by `bash job.sh` ends with the next line to type, which prep composes | [`core.md`](core.md) § 7; [`web.md`](web.md) § 7.2; [`jobs.md`](jobs.md) |
 | a step needing a setting | `config/settings.py`: `asking`, `setting`, `options` and `unset_refusal`; the activation's two keys one name, `ACTIVATION` | [`config.md`](config.md) § 3.2 |
 | a subject's state, what code does in it, and what it refuses | its table in `femkit/data/states/`, bound by `catalogue.machine`, with `Machine.does` and `Machine.require` | [`core.md`](core.md) § 7 |
 | where the web server listens when no port or socket is named | `socket` in `femkit/data/where.toml`, read by `server/operations.py`'s `_socket_here` | [`web.md`](web.md) § 4 |
@@ -487,7 +490,7 @@ it is not.
 | the page talking to the server | `frontend/src/kernel/client.ts` alone, the server's grammar received as data | [`web.md`](web.md) §§ 8.1, 9.1 |
 | the page never a blank window | `main.tsx`'s one answer to `vite:preloadError`; the shell's `shell/Recover.tsx` | [`web.md`](web.md) § 9.1 |
 | a file's text shown and edited on the page | `elements/TextEditor.tsx`, on CodeMirror 6; `kernel/editor.ts`'s `languageOf`; `kernel/toml.ts`'s `keyAt` | [`web.md`](web.md) §§ 8.3, 9.2 |
-| a sentence's backticks drawn as code, and a style applied | `kernel/sentence.ts`, and `kernel/styles.ts`'s `adopt` | [`web.md`](web.md) §§ 9.2, 5 |
+| a sentence drawn, each value from the data and femkit's own backticks as code, and a style applied | `kernel/sentence.ts`, and `kernel/styles.ts`'s `adopt` | [`web.md`](web.md) §§ 9.1, 9.2, 5 |
 | what a shown plan's findings are about, marked on the diagrams | `kernel/marks.ts` | [`web.md`](web.md) § 2.4 |
 | an action on the page | the action machine, declared in the page declaration and run by `kernel/action.ts`; `kernel/flows.ts` for its dialogs | [`web.md`](web.md) § 9.1 |
 | the page's context, workspace and selection, and their address | `kernel/state.ts` | [`web.md`](web.md) § 9.1 |
@@ -503,7 +506,7 @@ it is not.
 | the page's theme the person chooses | their `<config>/theme.toml`, laid over the shipped one key by key; `config theme`; `kernel/theme.ts`'s `wear` | [`web.md`](web.md) § 10.3; [`config.md`](config.md) § 3.3 |
 | femkit's defaults, written for the person to copy | `config init`, by the one writer of such a file, `persist.commented_text` | [`config.md`](config.md) §§ 3.2, 3.3 |
 | the page's workspaces, context, icons, colours, canvas, schemes, address forms, controls, words and keys, a stage card's words among them | `femkit/data/web/page.toml`, checked when it loads | [`web.md`](web.md) § 8.1 |
-| a sentence femkit says of its own | its table of words: `commandline.toml`, a state's table, `where.toml`, `jobs/files.toml` for the run script's stops (`[stops]`) and the lines a job ends with (`[next]`, `[closing]`), `page.toml` for the page; filled by `text.said` | [`core.md`](core.md) §§ 2.1, 7; [`jobs.md`](jobs.md) §§ 1.2, 4 |
+| a sentence femkit says of its own | its table of words: `commandline.toml`, a state's table, `where.toml`, `jobs/files.toml` for the run script's stops (`[stops]`) and the lines a job ends with (`[next]`, `[closing]`), `page.toml` for the page; filled by the message renderer, but the run script's stops, which the shell fills as the run goes ([`jobs.md`](jobs.md) § 4) | [`core.md`](core.md) §§ 2.1, 7, 12; [`jobs.md`](jobs.md) §§ 1.2, 4 |
 | the command groups | `femkit/data/groups.toml`, read by `catalogue.groups` | [`api.md`](api.md) § 6; [`web.md`](web.md) § 8.1 |
 | the command line's own words | `femkit/data/commandline.toml`, read by `core/commandline.py`'s `CommandLine` | [`api.md`](api.md) §§ 2, 4 |
 | a help, a field's or a declared key's | `schema.help_text`, the one builder | [`core.md`](core.md) § 2 |

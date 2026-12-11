@@ -26,7 +26,7 @@ To follow along:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170743.946425Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170743.946425Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new square --from laplace_square --yes
@@ -34,7 +34,7 @@ $ femkit project new square --from laplace_square --yes
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220342.461299Z
+[project new] 3 steps; logs in `~/.local/share/femkit/state/operations/project.new/20261130T220342.461299Z`
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
@@ -84,7 +84,7 @@ steps that write the record:
 
 ```console
 $ femkit study prep potential_distribution --project square --engine elmer --dry-run
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -149,7 +149,7 @@ second order:
 
 <!-- edit ~/femkit-projects/square/mesh/uniform.toml -->
 ```diff
- # the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
+ # the geometry order: 2 bends elements to follow a curved surface: one of `1` or `2`
 -order = 1
 +order = 2
 ```
@@ -168,7 +168,7 @@ recipe, so each has a new name. Cases prep wrote before stay, marked
 
 ```console
 $ femkit study prep potential_distribution --project square --engine elmer --yes
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -195,7 +195,7 @@ meet, and the mesh size with it, in `potential_distribution`:
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 1 step
   1. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261130T170750.230148Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers/20261130T170750.230148Z`
 [1/1] copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
   copied
@@ -239,7 +239,7 @@ $ femkit study list --project layers
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 $ femkit study prep potential_distribution --project layers --engine elmer --dry-run
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -276,7 +276,7 @@ engine that can:
 
 ```console
 $ femkit study prep potential_distribution --project layers --dry-run
-[study prep] refused: no engine is named for the study potential_distribution: choose the one that solves it with --engine
+[study prep] refused: no engine is named for the study `potential_distribution`: choose the one that solves it with `--engine`
 next -- instead:
     femkit study prep --project layers potential_distribution --engine elmer
     femkit study prep --project layers potential_distribution --engine ngsolve
@@ -287,7 +287,7 @@ again each engine that can solve the study:
 
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmr --dry-run
-[study prep] refused: `elmr` is not an engine; the engines: elmer, ngsolve; did you mean `elmer`?
+[study prep] refused: `elmr` is no engine; did you mean `elmer`?
 next -- instead:
     femkit study prep --project layers potential_distribution --engine elmer
     femkit study prep --project layers potential_distribution --engine ngsolve

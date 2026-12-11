@@ -10,20 +10,20 @@ schema = 1
 
 # the space the script draws in: its dimension and unit; other files' points are measured from its origin
 [frame]
-# the geometry's dimension, drawn in the x-y plane when 2: one of `2`, `3`
+# the geometry's dimension, drawn in the x-y plane when 2: one of `2` or `3`
 dimension = 2
 # the length unit of the script's numbers, and of the lengths it is handed
 unit = "m"
 
 # for an axisymmetric 2-D geometry, the axis it turns about
 # [frame.symmetry]
-# the axis of revolution, in the drawing's plane: one of `x`, `y`
+# the axis of revolution, in the drawing's plane: one of `x` or `y`
 # axis = "y"
 
 # what the script reads beside its own numbers
 [inputs]
 
-# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle`, `number`
+# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle` or `number`
 [inputs.definitions]
 side = "length"
 
@@ -36,7 +36,7 @@ side = "length"
 
 # a mesh the script writes too, naming every group, for one no recipe can describe; engines use it unchanged
 # [outputs.mesh]
-# its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1`, `2`
+# its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1` or `2`
 # order = 2
 
 # the groups the script promises, each with its dimension: the frame's for a body, one less for a face, 0 for a point

@@ -17,10 +17,10 @@ Why only bodies and faces (measured 2026-11-25, ElmerGrid of Elmer 26.2): ElmerG
 group's name, and in 3-D an edge or a point group makes it read the mesh as 2-D and drop every body's
 and face's name. OUT is named without a dot, since ElmerGrid cuts an output name at its first dot.
 
-A program run in the meshing job with `documents.py`, `process.py` and `report.py` beside it
-(framework.md § 1): it imports the standard library, what the `elmer` environment holds — meshio
-and NumPy — `documents`, `process`, through which it starts ElmerGrid, and `report`, the one writer
-of a report. It exits 0 when it wrote the report;
+A program run in the meshing job with `documents.py`, `process.py`, `report.py` and the message
+renderer, `sentence.py`, beside it (framework.md § 1): it imports the standard library, what the
+`elmer` environment holds — meshio and NumPy — `documents`, `process`, through which it starts
+ElmerGrid, `report`, the one writer of a report, and `sentence`, by which it says its stop. It exits 0 when it wrote the report;
 1, its last line the reason, when ElmerGrid failed or wrote no `mesh.names`; 2 for a malformed call.
 A handed group whose name ElmerGrid did not keep is left out of the report, and the conversion's
 check names it (`check_report.py`, geometry.md § 8).
@@ -36,6 +36,7 @@ import numpy
 import documents
 import process
 import report as reports
+from sentence import command_words, say
 
 #: The two parts of ElmerGrid's `mesh.names`, by the comment line that opens each.
 PARTS = {"names for bodies": "bodies", "names for boundaries": "boundaries"}
@@ -99,15 +100,16 @@ def report(out: str, groups: dict, dimension: int) -> dict:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 5:
-        return documents.stop("usage: python convert.py MESH HANDED RANKS OUT REPORT", 2)
+        return documents.stop(say("usage: {usage}", usage="python convert.py MESH HANDED RANKS OUT REPORT"), 2)
     mesh, handed_file, ranks_file, out, report_file = argv
     if "." in os.path.basename(out):
-        return documents.stop(f"{out}: ElmerGrid cuts an output name at its first dot; name it without one", 2)
+        return documents.stop(say("{file}: ElmerGrid cuts an output name at its first dot; name it without one",
+                                  file=out), 2)
     try:
         doc = documents.read(handed_file, "handed")
         ranks = documents.read(ranks_file, "ranks")["ranks"]
     except documents.Malformed as exc:
-        return documents.stop(str(exc), 2)
+        return documents.stop(exc.sentence, 2)
     groups, dimension = doc["groups"], doc["dimension"]
     given = os.path.join(os.path.dirname(os.path.abspath(out)), HANDED)
     handed(mesh, groups, given)
@@ -117,7 +119,8 @@ def main(argv: list[str]) -> int:
         result = process.run(command)
         print(result.stdout, result.stderr, sep="", end="", flush=True)   # into the run's log
         if not result.ok:
-            return documents.stop(f"{' '.join(command[:3])} exited with {result.returncode}")
+            return documents.stop(say("{command} exited with {status}", command=command_words(command[:3]),
+                                      status=result.returncode))
     return reported(out, groups, dimension, report_file)
 
 
@@ -127,7 +130,7 @@ def reported(out: str, groups: dict, dimension: int, report_file: str) -> int:
     `mesh.names`. A handed group ElmerGrid kept no name of is left out of the report, and the
     conversion's check, the one check of a report (`report.held`), names it."""
     if not os.path.isfile(os.path.join(out, "mesh.names")):
-        return documents.stop(f"ElmerGrid wrote no {os.path.join(out, 'mesh.names')}")
+        return documents.stop(say("ElmerGrid wrote no {file}", file=os.path.join(out, "mesh.names")))
     reports.write(report_file, report(out, groups, dimension))
     return 0
 

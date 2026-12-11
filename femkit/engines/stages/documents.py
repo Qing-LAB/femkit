@@ -3,8 +3,8 @@ jobs.md §§ 2, 5.1; models.md § 9.1): each defined once, here, with its `schem
 checked by this module, written and read through it by every program that runs inside an
 environment.
 
-Standard library only: it lies beside each femkit program that runs in a job, which imports it as
-`documents` (framework.md § 1) — `job prepare` copies it into the calculation folder with the
+Standard library only, and the message renderer beside it (`sentence`, core.md § 12): it lies beside
+each femkit program that runs in a job, which imports it as `documents` (framework.md § 1) — `job prepare` copies it into the calculation folder with the
 programs a request names (jobs.md § 1.1); femkit's control process imports it as
 `femkit.engines.stages.documents`, builds a document with `make` and writes it with its own writer
 (`core.persist`), and checks one it reads with `check`. This folder has no `__init__.py`, so the
@@ -43,22 +43,23 @@ the fields below:
 - `parameters` — `parameters.json`, each parameter of a solve's form as asked: its `handle`, the
   `section` and `keyword` the engine names it by, its `default` and what is `asked`;
 - `status` — a solve's `status.json`, the run-status record its engine's parser's status writes
-  (models.md § 9.1): `outcome`, `exit`, `reason`, `steps`, `iterations`, `converged`, `used`,
-  `norm`;
+  (models.md § 9.1), schema 2: `outcome`, `exit`, `reason` — a sentence's data, null where it did
+  not fail — `steps`, `iterations`, `converged`, `used`, `norm`;
 - `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
   `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`;
 - `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 2:
   among it `defs`, each definition its observables take at the case's point by its declared type —
   a whole number, a real number, a complex one as `[real, imaginary]`;
 - `returned` — a run's `returned.json`, what a read's, a translator's or an observe program's
-  functions returned: each `refused`, what and why;
+  functions returned, schema 2: each `refused`, what, and why as a sentence — its template and its
+  values (`SENTENCE`) — so femkit reads it back whole;
 - `shared` — a run's `shared.json`, written by `job launch` as it fills the run (jobs.md § 2):
   each share's `folder`, the `run` it was read in by its path from this run, its `file` and its
   `sha256`, whether `--from` named it (`named`), the run whose record it was read `through`, and
   its link's name where it is `placed`;
-- `checked` — a run's `checked.json`, a stage's check's verdict (jobs.md §§ 2, 5.1), schema 2:
-  `passed`, its `reason`, null when passed, and the `warnings` a passed run carries, each its
-  `code` and `message`;
+- `checked` — a run's `checked.json`, a stage's check's verdict (jobs.md §§ 2, 5.1), schema 3:
+  `passed`, its `reason`, a sentence (`SENTENCE`), null when passed, and the `warnings` a passed run
+  carries, each its `code` and its `sentence`;
 - `outputs` — a run's `outputs.json`, written by a stage's check when it passed (jobs.md § 2):
   `files`, each output the stage wrote, by its path from the run — a folder's file by file — with
   its SHA-256.
@@ -66,7 +67,9 @@ the fields below:
 A program checks only a document's shape — its keys and the kind of each value; what a value
 may be is checked where the person wrote it (`project check`), before anything runs. A document of
 another schema than its kind's is refused before its shape is read, naming the schema it states
-and the one read (models.md § 2).
+and the one read (models.md § 2). A sentence a program says — a stop, a verdict's reason, a refused
+value's why — is made by the message renderer and written as its `data`: its template and each
+value by its name, which femkit reads back whole (`Sentence.of`, core.md § 12).
 
 Beside the documents lies the one rule of where an engine's input puts a group, read from the
 group's dimension and the frame's (`placed`, geometry.md § 7), and how far below the frame's it
@@ -80,10 +83,16 @@ import json
 import math
 import os
 import sys
+import traceback
+
+try:                                     # femkit's own process
+    from femkit.core.sentence import Sentence, lines, say
+except ImportError:                      # in a run: beside it
+    from sentence import Sentence, lines, say
 
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
 SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 3, "groups": 4, "recipe": 2, "regions": 2, "report": 3,
-                           "checked": 2, "observe": 2}
+                           "checked": 3, "observe": 2, "returned": 2, "status": 2}
 
 
 def schema(kind: str) -> int:
@@ -92,7 +101,11 @@ def schema(kind: str) -> int:
 
 
 class Malformed(ValueError):
-    """A document that is not of its kind's shape, with what is wrong."""
+    """A document that is not of its kind's shape, with what is wrong: its sentence (core.md § 12)."""
+
+    def __init__(self, sentence: Sentence):
+        super().__init__(sentence)
+        self.sentence = sentence
 
 
 # A shape: `int`, `float` (any finite number), `str`, `bool`; `None` (null); a tuple, one of its
@@ -114,6 +127,9 @@ RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED)
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
 PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
+#: A sentence as a document holds it (`Sentence.data`, core.md § 12): its template, and each value by
+#: its name as its pieces, each a text set apart or not.
+SENTENCE = {"template": str, "values": Each([{"text": str, "apart": bool}])}
 GROUPS = Each(int)   # each group by name, with its dimension
 
 SHAPES = {
@@ -129,7 +145,7 @@ SHAPES = {
     "report": {"groups": Each({"regions": [(int, str)], "elements": int})},
     "names": {"names": [str]},
     "parameters": {"rows": [{"handle": str, "section": str, "keyword": str, "default": (str, None), "asked": str}]},
-    "status": {"outcome": str, "exit": (int, None), "reason": (str, None),
+    "status": {"outcome": str, "exit": (int, None), "reason": (SENTENCE, None),
                "steps": [{"name": str, "time": (NUMBER, None)}],
                "iterations": [{"solve": str, "n": int, "residual": NUMBER}],
                "converged": Each((bool, None)), "used": Each(str), "norm": Each(NUMBER)},
@@ -139,10 +155,10 @@ SHAPES = {
                                      "long_name": str, "dims": Each(str), "line": (int, None)}),
                 "defs": Each((NUMBER, [NUMBER])), "study": str, "engine": str, "solve": str, "shared": str,
                 "script": str, "timeout": int, "attributes": Each((int, str))},
-    RETURNED: {"refused": [{"what": str, "why": str}]},
+    RETURNED: {"refused": [{"what": str, "why": SENTENCE}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
                          "through": (str, None), "placed": (str, None)}]},
-    CHECKED: {"passed": bool, "reason": (str, None), "warnings": [{"code": str, "message": str}]},
+    CHECKED: {"passed": bool, "reason": (SENTENCE, None), "warnings": [{"code": str, "sentence": SENTENCE}]},
     OUTPUTS: {"files": Each(str)},
 }
 
@@ -160,10 +176,12 @@ def check(kind: str, document) -> dict:
     current = schema(kind)
     stated = document.get("schema") if isinstance(document, dict) else None
     if isinstance(stated, int) and not isinstance(stated, bool) and stated != current:
-        raise Malformed(f"the {kind} document is schema {stated}; this program reads schema {current}")
+        raise Malformed(say("the {kind} document is schema {stated}; this program reads schema {current}", kind=kind,
+                            stated=stated, current=current))
     wrong = _wrong(document, {"schema": int, **SHAPES[kind]}, kind)
     if wrong is not None:
-        raise Malformed(f"not a {kind} document of schema {current}: {wrong}")
+        raise Malformed(say("not a {kind} document of schema {current}: {wrong}", kind=kind, current=current,
+                            wrong=wrong))
     return document
 
 
@@ -174,7 +192,8 @@ def read(path: str, kind: str) -> dict:
         with open(path, encoding="utf-8") as f:
             document = json.load(f)
     except (OSError, ValueError) as exc:
-        raise Malformed(f"{os.path.basename(path)} does not read: {exc}") from None
+        raise Malformed(say("{file} does not read: {why}", file=os.path.basename(path),
+                            why=Sentence.plain(str(exc)))) from None
     return check(kind, document)
 
 
@@ -196,29 +215,59 @@ def write_bytes(path: str, data: bytes) -> None:
     os.replace(part, path)
 
 
-def judged(checked: str, outputs: str, reason: str | None, files: list[str], warnings=()) -> None:
+def judged(checked: str, outputs: str, reason: Sentence | None, files: list[str],
+           warnings: tuple[tuple[str, Sentence], ...] = ()) -> None:
     """A stage's check's two records (jobs.md §§ 2, 5.1): when ``reason`` is None, each of
     ``files`` — the stage's outputs, by their paths as given, a folder by each file in it — with its
     SHA-256, into ``outputs``, each made read-only; then the verdict into ``checked``, passed with
-    its ``warnings``, or failed with ``reason`` — a check never passing a run whose command did not
-    exit 0 (`command_status`). The verdict is written last, so a passed one is never read without
-    what it recorded."""
+    its ``warnings``, each its code and its sentence, or failed with ``reason`` — each sentence
+    written whole, its template and its values (core.md § 12) — a check never passing a run whose
+    command did not exit 0 (`command_status`). The verdict is written last, so a passed one is never
+    read without what it recorded."""
     if reason is None and command_status():
-        reason = f"the command exited {command_status()}"
+        reason = say("the command exited {status}", status=command_status())
     if reason is None:
         every = [f for given in files for f in files_of(given)]
         write(outputs, OUTPUTS, make(OUTPUTS, files={f: sha256(f) for f in every}))
         for f in every:   # what a workflow shares is never changed where it was made (jobs.md § 2)
             os.chmod(f, os.stat(f).st_mode & ~0o222)
-    write(checked, CHECKED, make(CHECKED, passed=reason is None, reason=reason,
-                                 warnings=list(warnings) if reason is None else []))
+    write(checked, CHECKED, make(CHECKED, passed=reason is None, reason=reason.data() if reason is not None else None,
+                                 warnings=[{"code": code, "sentence": said.data()} for code, said in warnings]
+                                 if reason is None else []))
 
 
-def stop(reason: str, status: int = 1) -> int:
-    """A program's stop: ``reason`` as the last line of its output — what its run's log ends with
-    (jobs.md § 2) — after all it printed before, and the status it exits with, 1 unless given."""
+def _carried(exc: BaseException) -> Sentence | None:
+    """The sentence an exception carries: a malformed document's, or that of an exception raised with
+    one; none for any other."""
+    held = getattr(exc, "sentence", None) or (exc.args[0] if exc.args and isinstance(exc.args[0], Sentence) else None)
+    return held if isinstance(held, Sentence) else None
+
+
+def said(exc: Exception) -> Sentence:
+    """What an exception a program meets says, as a sentence: the one it carries, whole (`_carried`);
+    any other in its own words, set apart nowhere."""
+    return _carried(exc) or Sentence.plain(str(exc))
+
+
+def ended(exc: BaseException) -> Sentence:
+    """What ended a program's work, as its run's records keep it: the sentence its exception
+    carries, whole (`_carried`); else the exception's own line, its type before its words, set apart
+    nowhere."""
+    return _carried(exc) or Sentence.plain("".join(traceback.format_exception_only(exc)).strip())
+
+
+def reason_of(problems: list[Sentence]) -> Sentence | None:
+    """The one reason a check's problems give (core.md § 12: several problems, several sentences):
+    none for none; else each its own sentence, `; ` between them — one alone itself (`lines`)."""
+    return lines(problems, "; ") if problems else None
+
+
+def stop(reason: Sentence, status: int = 1) -> int:
+    """A program's stop: ``reason``, a sentence, written whole as the last line of its output — what
+    its run's log ends with (jobs.md § 2) — after all it printed before, and the status it exits
+    with, 1 unless given."""
     sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
+    print(str(reason), file=sys.stderr, flush=True)
     return status
 
 
@@ -263,32 +312,39 @@ def codimension(dimension: int, frame: int) -> int:
     return frame - dimension
 
 
-def _wrong(value, shape, at: str) -> str | None:
-    """Where ``value`` first departs from ``shape``, in words; None when it does not."""
+def _wrong(value, shape, at: str) -> Sentence | None:
+    """Where ``value`` first departs from ``shape``, a sentence naming the place by its key path,
+    `key`; None when it does not."""
     if isinstance(shape, tuple):
         if any(_wrong(value, s, at) is None for s in shape):
             return None
-        return f"{at} is {_kind(value)}, not {' or '.join(_kind_of(s) for s in shape)}"
+        return _not(at, value, " or ".join(_kind_of(s) for s in shape))
     if shape is None:
-        return None if value is None else f"{at} is {_kind(value)}, not null"
+        return None if value is None else _not(at, value, "null")
     if shape is NUMBER:
         ok = isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-        return None if ok else f"{at} is {_kind(value)}, not a finite number"
+        return None if ok else _not(at, value, "a finite number")
     if shape in (int, str, bool):
         ok = isinstance(value, shape) and (shape is bool or not isinstance(value, bool))
-        return None if ok else f"{at} is {_kind(value)}, not {_kind_of(shape)}"
+        return None if ok else _not(at, value, _kind_of(shape))
     if isinstance(shape, list):
         if not isinstance(value, list):
-            return f"{at} is {_kind(value)}, not a list"
+            return _not(at, value, "a list")
         return next((w for i, v in enumerate(value) if (w := _wrong(v, shape[0], f"{at}[{i}]"))), None)
     if not isinstance(value, dict):
-        return f"{at} is {_kind(value)}, not an object"
+        return _not(at, value, "an object")
     if isinstance(shape, Each):
         return next((w for k, v in value.items() if (w := _wrong(v, shape.shape, f"{at}.{k}"))), None)
     missing, extra = sorted(shape.keys() - value.keys()), sorted(value.keys() - shape.keys())
     if missing or extra:
-        return f"{at} lacks {', '.join(missing)}" if missing else f"{at} holds {', '.join(extra)}, no key of it"
+        return say("{key} lacks {keys}", key=at, keys=missing) if missing else \
+            say("{key} holds {keys}, no key of it", key=at, keys=extra)
     return next((w for k, s in shape.items() if (w := _wrong(value[k], s, f"{at}.{k}"))), None)
+
+
+def _not(at: str, value, wanted: str) -> Sentence:
+    """The place ``at``, `key`, holding a value of another kind than ``wanted``, each kind in words."""
+    return say("{key} is {kind}, not {wanted}", key=at, kind=say(_kind(value)), wanted=say(wanted))
 
 
 def _kind(value) -> str:
@@ -311,6 +367,6 @@ def pairs(words: list[str]) -> dict[str, str]:
     for word in words:
         role, sep, path = word.partition("=")
         if not sep:
-            raise ValueError(f"{word!r} is no ROLE=PATH")
+            raise ValueError(say("{word} is no {form}", word=word, form="ROLE=PATH"))
         out[role] = path
     return out

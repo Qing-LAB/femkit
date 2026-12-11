@@ -1,7 +1,7 @@
 # The command line's own declaration (api.md §§ 4.2, 4.4): its own options, and what it writes of its
 # own — every sentence and heading the command line says that no operation's result says. Each text is
 # a sentence a person reads (docs/README.md § 3.2), or a template of the core's grammar, `{name}`, its
-# placeholders the values the command line fills (core.md § 2.1). `schema check` loads it; the test of
+# placeholders the values the message renderer fills, each formed by its type (core.md §§ 2.1, 12). `schema check` loads it; the test of
 # every help holds each to its length.
 schema = 1
 
@@ -50,6 +50,7 @@ instead = "instead"
 next = "next -- {sentence}:"
 right = "right: {value}"
 choices = "one of: {values}"
+more = "{count} more"
 lines = "a line each, then an empty line"
 none = "none"
 empty = "type {none} if {says}"

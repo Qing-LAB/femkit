@@ -1246,13 +1246,16 @@ A field that names another object is a port of its node
 
 ### 7.4 Issue
 
-`Issue {severity, code, subject, label, message, file, line, key, right,
-choices, next}` is one finding, with one name everywhere
+`Issue {severity, code, subject, label, sentence, message, file, line,
+key, right, choices, next}` is one finding, with one name everywhere
 ([`core.md`](core.md) § 10):
 
 - `subject` is the address.
 - `label` is what a person calls it.
-- `message` is a whole sentence.
+- `sentence` is what it says: its template, and its values kept apart as
+  data ([`core.md`](core.md) § 12). The page draws the finding's sentence
+  from it.
+- `message` is the same sentence whole, as the command line prints it.
 - `file`, `line` and `key` are where the person opens it in their editor.
   Every finding at a key has a `line`. The door reads it from the file's own
   text, a TOML key's line as a Python file's.
@@ -1811,8 +1814,14 @@ holds this ([`testing.md`](testing.md) § 3).
   server's answers. Each answer comes back as ok, refused (with its next
   steps), defect (with its log), token missing, unreachable or unreadable.
   Each is said one way, and never painted as data. One renderer draws the
-  server's sentences, with a command or a value in backticks drawn as code
-  (`Sentence`, § 9.2).
+  server's sentences (`Sentence`, § 9.2).
+  - A refusal's and a finding's sentence comes as its template and its
+    values ([`core.md`](core.md) § 12). The page draws each value from that
+    data, each piece set apart drawn as code. It never finds a value by splitting a
+    sentence on backticks.
+  - A backtick in femkit's own words marks a word of femkit's as code: in a
+    template, a help's sentence or a word of the declaration. The page
+    draws it so.
 - **Never a blank window.** When femkit is rebuilt under an open page, a
   piece of the old page is gone from the server. Asking for it fails, and
   the page reads itself again, once for each build of it (`main.tsx`,
@@ -1929,7 +1938,7 @@ The elements `Keys`, `Confirm` and `Busy` are not built yet: plan § 4, G.
 | `Field` | a `Fill` | One request field, from its schema fragment: text, number, choice, boolean, list or record |
 | `Steps` | a list of steps | Steps under their headings. Each heading stands once, above the steps after it that share it. The steps are numbered on across headings ([`api.md`](api.md) § 3). This is the one way a list of steps is shown |
 | `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | A plan's steps, by `Steps`, each with its command, then its Preview and its findings. A run's steps as they go, by `Steps`, each said as its start line states it (§ 1), with the running step said |
-| `Sentence` | a sentence the server wrote | Its words as they are, each part between backticks drawn as code. It is the one renderer of the server's sentences (§ 9.1) |
+| `Sentence` | a sentence the server wrote: a `Sentence`, its template and its values, or a text of femkit's own | Its words as they are, a word of femkit's own between backticks drawn as code; each value from its pieces, a piece set apart drawn as code. It is the one renderer of the server's sentences (§ 9.1) |
 | `Key` | one `Field` of a node's keys | One key a file may hold: its path, its sentence, whether it must be stated, its choices and units, and its place in the manual. The text editor shows it on hover and beside a suggestion |
 | `Help`, `ManualPlace`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `Chapter`, a `ContextPart`, a run's end, a document | `Help` and `ManualPlace`: a sentence on hover and on focus of its `?`. The `?` opens its place in the manual, where it names one: the chapter, at its section, in the document viewer. That place is said in the declaration's `sentences.manual`, in a help and beside a key in the text editor alike. `Context` and `Chooser`: the context's choosers; one with no choice to offer says its `empty`. `Notifications`: the one stack of what applied and what failed. `Document`: a document of the viewer |
 | `Keys` | a node's keys | The help of every key an object may hold, beside its text |

@@ -26,6 +26,7 @@ from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, St
 from femkit.core.persist import open_private, private_dir
 from femkit.core.process import GRACE, TAIL_LINES, Identity, end, start_detached, tail
 from femkit.core.schema import DefinitionError, Model
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.envs import manager, start
 from femkit.server import health, protocol, startup, supervisor
@@ -59,11 +60,13 @@ def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> Listen:
     return Listen.unix() if _socket_here(ctx) else Listen(port=DEFAULT_PORT)
 
 
-def _holds(listen: Listen) -> tuple[str, list[dict]]:
-    """What the server's locks' files say holds them, and what ends the hold, as its JSON
-    (core.md § 5): written by `serve start` and handed to the supervisor, which writes it."""
+def _holds(ctx: Context, listen: Listen) -> tuple[str, list[dict]]:
+    """What the server's locks' files say holds them, and what ends the hold — the `stop` of the
+    running server's state, as its table gives it (api.md § 2.3) — as its JSON (core.md § 5):
+    written by `serve start` and handed to the supervisor, which writes it."""
+    m = machine(ctx)
     return (f"the web server on {listen.describe()}",
-            [view.command(SERVE_STOP, **protocol.target(listen.name)).model_dump(mode="json")])
+            [a.model_dump(mode="json") for a in m.next(m.states.running, facts(listen.name), "stop")])
 
 
 def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
@@ -73,7 +76,7 @@ def _listen(req: ServeRequest, ctx: Context, verb: view.Verb) -> Listen:
     here, offering ``verb`` again over TCP."""
     if req.socket or (_socket_here(ctx) and not req.tcp):
         if req.port is not None:  # a port stated is never dropped
-            raise UsageError(f"the server would listen on a Unix socket here, not on port {req.port}",
+            raise UsageError(say("the server would listen on a Unix socket here, not on port {port}", port=req.port),
                              (view.command(verb, tcp=True, port=req.port), view.command(verb, socket=True)),
                              code="port-without-tcp", subject="port")
         return Listen.unix()
@@ -115,10 +118,16 @@ def _entering(ctx: Context, config: settings.UserConfig) -> str:
     needing a setting is (`settings.unset_refusal`); refused where the manager's kind has no form of
     the command (`manager.unusable`, envs.md § 3.8)."""
     if unset := settings.unstated(config, settings.ACTIVATION):   # the keys a run script enters by too
-        raise settings.unset_refusal(unset, f"{unset[0]} is unset: the web server enters its environment the way "
-                                            "you enter one")
+        raise settings.unset_refusal(unset, say("{key} is unset: the web server enters its environment the way you "
+                                                "enter one", key=unset[0]))
     return "\n".join(manager.resolve(ctx).entry(ctx, _child(ctx).environment, config.activation.preamble or (),
                                                 config.activation.command).lines)
+
+
+def _why(exc: Exception):
+    """Why a file does not load, as a sentence's part: a declared file's problems, or the system's
+    own words for one that cannot be read."""
+    return exc.sentence if isinstance(exc, DefinitionError) else Sentence.plain(exc.strerror or type(exc).__name__)
 
 
 def _preflight(listen: Listen, ctx: Context) -> str:
@@ -130,20 +139,23 @@ def _preflight(listen: Listen, ctx: Context) -> str:
     try:
         config = settings.load(ctx, fresh=True).config
     except (DefinitionError, OSError) as exc:
-        raise Refused(f"{settings.FILE_NAME} does not load, so the server could not start: {exc}",
+        raise Refused(say("{file} does not load, so the server could not start: {why}", file=settings.FILE_NAME,
+                          why=_why(exc)),
                       (view.command(CONFIG_SHOW),), code="config-does-not-load", subject=settings.FILE_NAME) from None
     for declared in startup.registered():
         try:
             declared.load(ctx)
         except DefinitionError as exc:
-            raise Refused(f"{declared.what} does not load, so the server could not start: {exc}", declared.next,
+            raise Refused(say("{what} does not load, so the server could not start: {why}", what=say(declared.what),
+                              why=exc.sentence), declared.next,
                           code=declared.code, subject=exc.file) from None
     web_python(ctx)
     enter = _entering(ctx, config)
     private_dir(dirs.runtime_dir(), make=False)   # made by the apply, never by a plan
     if listen.socket and len(listen.socket.encode()) > protocol.SOCKET_PATH_MAX:
-        raise UsageError(f"the socket's path is longer than a Unix socket's {protocol.SOCKET_PATH_MAX} bytes: "
-                         f"{listen.socket}; give femkit's home a shorter path",
+        raise UsageError(say("the socket's path is longer than a Unix socket's {most}: {socket}; give femkit's home a "
+                             "shorter path", most=say(text.count(protocol.SOCKET_PATH_MAX, "byte")),
+                             socket=Path(listen.socket)),
                          (dirs.home_step("femkit's home, at a shorter path"),),
                          code="socket-path-too-long", subject=listen.socket)
     return enter
@@ -155,7 +167,8 @@ def _clear_left_socket(path: Path) -> None:
     if not path.exists() and not path.is_symlink():
         return
     if not stat.S_ISSOCK(path.lstat().st_mode):
-        raise Refused(f"{path} is in the way and is not a socket; remove it, or give femkit another home",
+        raise Refused(say("{path} is in the way and is not a socket; remove it, or give femkit another home",
+                          path=path),
                       code="not-a-socket", subject=str(path))
     probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -165,7 +178,8 @@ def _clear_left_socket(path: Path) -> None:
         return
     finally:
         probe.close()
-    raise Refused(f"{path} is held by another program", (view.command(SERVE_STATUS),), code="address-held",
+    raise Refused(say("{path} is held by another program", path=path), (view.command(SERVE_STATUS),),
+                  code="address-held",
                   subject=str(path))
 
 
@@ -180,7 +194,8 @@ def _bind(listen: Listen) -> socket.socket:
             sock.bind(listen.socket)
         except OSError as exc:
             sock.close()
-            raise Refused(f"{listen.socket} cannot be listened on: {exc.strerror}", code="cannot-listen",
+            raise Refused(say("{socket} cannot be listened on: {why}", socket=Path(listen.socket),
+                              why=Sentence.plain(exc.strerror or "")), code="cannot-listen",
                           subject=listen.socket) from None
         finally:
             os.umask(old)
@@ -192,7 +207,7 @@ def _bind(listen: Listen) -> socket.socket:
         except OSError as exc:
             sock.close()
             if exc.errno == errno.EADDRINUSE:
-                raise Refused(f"{listen.describe()} is held by another program",
+                raise Refused(say("{address} is held by another program", address=listen.describe()),
                               (view.shell(f"ss -ltnp 'sport = :{listen.port}'", note="which one"),
                                view.command(SERVE_START, note="another port",
                                             fills=[view.Fill(field="port", label="another port")])),
@@ -287,7 +302,7 @@ class ServeOutcome(Outcome):
         if self.address and self.status == "done":
             blocks += _serving(self.listen or "", self.forwarding, self.address)
         if self.server_log:
-            blocks.append(view.Text(text=text.said(commandline.declared().words.log, path=text.path(self.server_log))))
+            blocks.append(view.Text(text=str(say(commandline.declared().words.log, path=Path(self.server_log)))))
         return view.Report(blocks=blocks)
 
 
@@ -331,7 +346,7 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
     if detached:
         shown = supervisor.argv(sys.executable, child["python"], child["module"], enter, listen,
                                 {"socket": "<socket>", "lock": "<lock>", "use": [f"<{s}>" for s in uses]},
-                                json.dumps(_holds(listen)), catalogue.units(ctx).megabytes(req.log_max_mb),
+                                json.dumps(_holds(ctx, listen)), catalogue.units(ctx).megabytes(req.log_max_mb),
                                 req.log_keep)
         steps += [_step(m, f, DETACH, shown), _step(m, f, ANSWER)]
         return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
@@ -343,7 +358,7 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
 def _step(m, f, task: str, argv=None) -> Step:
     """The plan's step that does the server's task ``task``, by its name, its sentence the table's
     (web.md § 4; core.md § 7)."""
-    return Step(id=task, describe=m.said(task, f), argv=tuple(argv) if argv is not None else None)
+    return Step(id=task, describe=str(m.said(task, f)), argv=tuple(argv) if argv is not None else None)
 
 
 def _started(plan: Plan) -> tuple[Listen, object]:
@@ -443,7 +458,7 @@ class ServeForeground:
                 held["token"] = _write_token(listen)
             elif step.id == ATTACH:
                 for subject in (protocol.subject(listen.name), *plan.shared):  # the runner's holds, named as the server
-                    locks.adopt(locks.held_fd(subject), *_holds(listen))
+                    locks.adopt(locks.held_fd(subject), *_holds(ctx, listen))
                 child = plan.holds["child"]                                     # the child the plan showed
                 code = supervisor.supervise(listen, held["socket"].fileno(), child["python"], child["module"],
                                             child["enter"], start.clean(ctx),
@@ -472,7 +487,7 @@ def _child_locks(f, force: bool, verb: view.Verb) -> None:
     own = protocol.subject(f.name)  # the kernel names the process that took a lock; the server's was taken by `start`
     held = sorted(s for s, pid in locks.holders().items() if pid == child.pid and s != own)
     if held:
-        raise Refused(f"a command started from the page is running ({', '.join(held)}) and would stop with it",
+        raise Refused(say("a command started from the page is running ({held}) and would stop with it", held=held),
                       (view.command(verb, force=True, **protocol.target(f.name)),), code="operation-running",
                       subject=f.name)
 
@@ -481,7 +496,7 @@ def _signal(f, sig: int) -> Identity:
     """Signal the supervisor the pidfile names, only when it is that process (core.md § 8)."""
     who = f.pidfile.supervisor
     if not process.signal(who, sig):
-        raise PlanStale("the server ended since the plan was made; plan again", (view.command(SERVE_STATUS),),
+        raise PlanStale(say("the server ended since the plan was made; plan again"), (view.command(SERVE_STATUS),),
                         code="supervisor-ended", subject=f.name)
     return who
 

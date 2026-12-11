@@ -71,7 +71,7 @@ To follow along, make the two projects of chapter 2:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170705.978712Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170705.978712Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
@@ -79,7 +79,7 @@ $ femkit project new layers --from layered_capacitor --yes
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220303.796751Z
+[project new] 3 steps; logs in `~/.local/share/femkit/state/operations/project.new/20261130T220303.796751Z`
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
@@ -103,7 +103,7 @@ next -- check the new project:
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 1 step
   1. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 1 step; logs in ~/.local/share/femkit/state/operations/project-square/20261130T220304.957826Z
+[project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261130T220304.957826Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] made ~/femkit-projects/square from laplace_square: 10 files
   copied
@@ -170,7 +170,7 @@ studies = ["potential_distribution"]
 
 # the slab's extent along x, from the frame's origin
 [definitions.length]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -183,7 +183,7 @@ unit = "m"
 
 # the slab's extent along y
 [definitions.height]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -196,7 +196,7 @@ unit = "m"
 
 # where the two materials meet, along x: between 0 and the length
 [definitions.interface]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 0.5
@@ -209,7 +209,7 @@ unit = "m"
 
 # the potential the right side is held at
 [definitions.bias]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -266,7 +266,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x `interface`'s value is "0.5 m", not a real number (`float`); write its unit apart, in `unit`
+  x `interface`'s value is `"0.5 m"`, not a real number (`float`); write its unit apart, in `unit`
       project.toml, line 68: definitions.interface.value
 ```
 
@@ -312,7 +312,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
-  ! numpy is in the `postprocess` environment already, so this entry is ignored
+  ! `numpy` is in the `postprocess` environment already, so this entry is ignored
       project.toml, line 90: postprocess.packages
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
@@ -412,7 +412,7 @@ display = "Dielectric 2"
 [properties.relative_permittivity.demo_value]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
-# the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
+# the convention of the source's complex values: one of `real`, `exp(-iwt)` or `exp(+iwt)`
 convention = "real"
 # where the data comes from: a citation, with its DOI where it has one
 source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
@@ -454,7 +454,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x `value` is {value = 4, unit = "V"}, a quantity of current^-1 length^2 mass time^-3; it needs a number with no unit
+  x `value` is `{value = 4, unit = "V"}`, a quantity of `current^-1 length^2 mass time^-3`; it needs a number with no unit
       materials/dielectric_2/material.toml, line 28: properties.relative_permittivity.demo_value.value
 ```
 
@@ -505,20 +505,20 @@ schema = 1
 
 # the space the script draws in: its dimension and unit; other files' points are measured from its origin
 [frame]
-# the geometry's dimension, drawn in the x-y plane when 2: one of `2`, `3`
+# the geometry's dimension, drawn in the x-y plane when 2: one of `2` or `3`
 dimension = 2
 # the length unit of the script's numbers, and of the lengths it is handed
 unit = "m"
 
 # for an axisymmetric 2-D geometry, the axis it turns about
 # [frame.symmetry]
-# the axis of revolution, in the drawing's plane: one of `x`, `y`
+# the axis of revolution, in the drawing's plane: one of `x` or `y`
 # axis = "y"
 
 # what the script reads beside its own numbers
 [inputs]
 
-# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle`, `number`
+# the definitions the script reads, by name: a length in the frame's unit, an angle in degrees: one of `length`, `angle` or `number`
 [inputs.definitions]
 length = "length"
 height = "length"
@@ -533,7 +533,7 @@ interface = "length"
 
 # a mesh the script writes too, naming every group, for one no recipe can describe; engines use it unchanged
 # [outputs.mesh]
-# its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1`, `2`
+# its geometry order, as a mesh recipe's — 2 for elements bent to follow a curved surface: one of `1` or `2`
 # order = 2
 
 # the groups the script promises, each with its dimension: the frame's for a body, one less for a face, 0 for a point
@@ -736,7 +736,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `top` is no group the component promises
       components/slab/component.toml, line 67: assign.top
-      one of: "high", "left", "low", "middle", "right", "sides"
+      one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
 ```
 
 `one of:` lists the groups the component promises. femkit does not judge
@@ -785,23 +785,23 @@ formulation = "electrostatics"
 [conditions]
 
 [conditions.left]
-# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
+# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
 # the potential the face is held at, in V
 value = {value = 0, unit = "V"}
 
 [conditions.right]
-# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
+# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "potential"
 # the potential the face is held at, in V
 value = "bias"
 
 [conditions.sides]
-# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
+# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "insulating"
 
 [conditions.middle]
-# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux`, `interface`
+# which condition holds on the group: one of `potential`, `insulating`, `surface_charge`, `normal_flux` or `interface`
 kind = "interface"
 
 # each source, by name: its kind, its group and its parameters
@@ -856,7 +856,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x the study `potential_distribution` pairs this physics with the component `slab`, which promises no group `top`
       physics/electrostatics.toml, line 34: conditions.top
-      one of: "low", "high", "middle", "left", "right", "sides"
+      one of: `"low"`, `"left"`, `"right"`, `"high"`, `"middle"` or `"sides"`
 ```
 
 The physics names groups only, so the finding names the study that pairs it
@@ -896,7 +896,7 @@ schema = 3
 # the largest element size anywhere: a length above 0
 size = {value = 0.1, unit = "m"}
 
-# the geometry order: 2 bends elements to follow a curved surface: one of `1`, `2`
+# the geometry order: 2 bends elements to follow a curved surface: one of `1` or `2`
 order = 1
 
 # how fast the size grows away from a group of `sizes`, per unit of distance: above 0; needed with `sizes`
@@ -976,7 +976,7 @@ $ femkit project check --project square
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
   x `szie` is no key here; did you mean `size`?
       mesh/uniform.toml, line 13: szie
-      one of: size, sizes, note, growth
+      one of: `size`, `sizes`, `note` or `growth`
 ```
 
 A key femkit does not know makes the file unreadable — its state is
@@ -1040,14 +1040,14 @@ kind = "stationary"
 
 # the finite element
 [numerics.element]
-# the element family: one of `lagrange`, `nedelec`
+# the element family: one of `lagrange` or `nedelec`
 family = "lagrange"
 # its polynomial degree, 1 or more
 degree = 1
 
 # the linear solver
 [numerics.solver]
-# how the linear system is solved, exactly or to a tolerance: one of `direct`, `iterative`
+# how the linear system is solved, exactly or to a tolerance: one of `direct` or `iterative`
 kind = "direct"
 # the relative tolerance an iterative solver stops at: a plain number; required with `iterative`
 # tolerance = 1e-10
@@ -1186,9 +1186,9 @@ $ femkit project check --project square
   Mesh         mesh:uniform                    mesh/uniform.toml                                up to date       complete
   Study        study:potential_distribution    studies/potential_distribution.toml              needs attention  errors    elmer, ngsolve
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
-  x electrostatics does not support the `static` kind of calculation
+  x `electrostatics` does not support the `static` kind of calculation
       studies/potential_distribution.toml, line 29: steps.potential.kind
-      one of: "stationary"
+      one of: `"stationary"`
 ```
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
@@ -1253,7 +1253,7 @@ $ femkit project check --project square
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date       complete
   x `engine` is no key here
       studies/potential_distribution.toml, line 15: engine
-      one of: together, note
+      one of: `together` or `note`
 ```
 
 <!-- edit ~/femkit-projects/square/studies/potential_distribution.toml -->
@@ -1303,7 +1303,7 @@ studies = ["potential_distribution"]
 [observables.potential_low]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_low"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
@@ -1323,7 +1323,7 @@ definitions = ["interface", "height"]
 [observables.potential_middle]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_middle"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
@@ -1343,7 +1343,7 @@ definitions = ["interface", "height"]
 [observables.potential_high]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "potential_high"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "V"
@@ -1383,7 +1383,7 @@ studies = ["potential_distribution"]
 [observables.energy_low]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_low"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"
@@ -1403,7 +1403,7 @@ groups = ["low"]
 [observables.energy_high]
 # its function in `observe.py`: it takes `case` and returns a number, or an xarray DataArray over `dims`, in SI units
 function = "energy_high"
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its unit, such as `nm` or `F/m`; `1` for a plain number, and always for an `int`
 unit = "J/m"
@@ -1548,9 +1548,9 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x observe.py has no function `energy_lwo`; did you mean `energy_low`?
+  x `observe.py` has no function `energy_lwo`; did you mean `energy_low`?
       observables/layer_energies/observables.toml, line 21: observables.energy_low.function
-      one of: "energy_high", "energy_low"
+      one of: `"energy_low"` or `"energy_high"`
 ```
 
 <!-- edit ~/femkit-projects/layers/observables/layer_energies/observables.toml -->
@@ -1586,7 +1586,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x `potential_middle` reads `case.defs.length` (observe.py, line 17), but its `takes.definitions` lists no `length`: list in `takes` what the function reads
+  x `potential_middle` reads `case.defs.length` (`observe.py`, line 17), but its `takes.definitions` lists no `length`: list in `takes` what the function reads
       observables/layer_potentials/observables.toml, line 52: observables.potential_middle.takes.definitions
 ```
 
@@ -1622,7 +1622,7 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  needs attention  errors
-  x observe.py imports `skimage`, and may import only the modules matplotlib, meshio, netCDF4, numpy, scipy, xarray; to import it, add its conda package to `[postprocess] packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs
+  x `observe.py` imports `skimage`, and may import only the modules `matplotlib`, `meshio`, `netCDF4`, `numpy`, `scipy` and `xarray`; to import it, add its conda package to `[postprocess] packages` in the project file: `packages = ["skimage"]`, or `{ conda = "NAME", module = "skimage" }` where its conda name differs
       observables/layer_potentials/observe.py, line 8
 ```
 

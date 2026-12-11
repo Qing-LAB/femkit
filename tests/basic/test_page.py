@@ -15,6 +15,7 @@ from femkit.definitions import theme as themes
 from femkit.core.operations import Result, operation
 from femkit.core.schema import DefinitionError, Model
 from femkit.core import view
+from femkit.core.sentence import say
 from femkit.core.view import Verb
 
 
@@ -218,7 +219,7 @@ def test_the_bundle_carries_the_grammar_the_server_speaks_each_from_its_home():
     applied = Applying.model_validate({said["apply"]["request"]: {"name": "x"}, said["apply"]["digest"]: "d"})
     assert (applied.request, applied.digest) == ({"name": "x"}, "d")
     lines = said["lines"]
-    assert lines["refused"] in view.RefusalAnswer.of(Refused("no", code="c")).model_dump()
+    assert lines["refused"] in view.RefusalAnswer.of(Refused(say("no"), code="c")).model_dump()
     assert lines["defect"] in view.DefectAnswer.of(RuntimeError("no")).model_dump()
     assert lines["started"] in Started(operation="config/now").model_dump()
     assert len(set(lines.values())) == len(lines)

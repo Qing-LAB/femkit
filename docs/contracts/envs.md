@@ -798,7 +798,11 @@ reinventing wheels".
   flag, an environment that declares none is refused before anything runs
   (`UsageError` · `no-opt-in`); `--all --with-dev-tools` notes, in its plan,
   those it installs that declare none (`no-opt-in`). Each names the
-  environments that declare some, with the command that takes them.
+  environments that declare some, with the command that takes them: the
+  `install` row of the developer tools' own table,
+  `femkit/data/states/developer_tools.toml`, whose states are `absent` and
+  `present`, the one source of that step for these findings, `env list`
+  and `doctor`'s opt-in row.
 - **Inside the prefix, no elevated privilege.** The browser lies in the
   prefix's `share/ms-playwright`, where the step's hook points Playwright,
   and is removed with the environment. `playwright install-deps`, which

@@ -37,16 +37,16 @@ from __future__ import annotations
 import itertools
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from pydantic import BaseModel
 
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.schema import (QUANTITIES, DefinitionError, Measure, Number, field_extras, key_path, nearest,
-                                validate)
+from femkit.core.schema import (QUANTITIES, DefinitionError, Measure, Number, closest, field_extras, key_path, meant,
+                                nearest, validate)
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import Dimension, Quantity, UnitError, decimal
-from femkit.core.words import quoted
 from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, material, quantity_kind
 from femkit.projects import checking
 from femkit.projects.addresses import Address
@@ -74,25 +74,25 @@ class Varied:
     quantity: str | None = None
 
 
-def written(value: Any) -> str:
+def shown_value(value: Any) -> str:
     """An axis's value as a person reads it: a number its exact decimal, with its unit where its
     axis has one — `0.1 m`, `2` — a dataset's name as itself."""
     if isinstance(value, Measure):
-        return f"{written(value.value)} {value.unit}"
+        return f"{shown_value(value.value)} {value.unit}"
     return value if isinstance(value, str) else decimal(Fraction(value))
 
 
-def target(c: Checking, study: ProjectPart, key: str) -> Varied | str | None:
+def target(c: Checking, study: ProjectPart, key: str) -> Varied | Sentence | None:
     """What the axis ``key`` of ``study`` varies; or why it varies nothing an axis may; None for
     a part of the study's that does not load — the project file, its recipe, its component —
     whose own finding says why."""
     try:
         address = c.opened.layout.address(key)
     except UsageError as exc:
-        return str(exc)
+        return exc.sentence
     part = c.opened.parts.get(str(address.part))
     if part is None:
-        return f"{address.part} is no part of the project"
+        return say("{part} is no part of the project", part=str(address.part))
     data, layout, path = study.data, c.opened.layout, address.path
     refs = {name: field_extras(f).get("ref") for name, f in type(data).model_fields.items()}
     definitions = layout.objects[DEFINITION]
@@ -104,8 +104,8 @@ def target(c: Checking, study: ProjectPart, key: str) -> Varied | str | None:
     if address.kind == definitions.part and path[:-1] == definitions.keys and path[-1] in _table(c):
         held_now = _table(c)[path[-1]]
         if held_now.function is not None:
-            return (f"{quoted(key)} is computed by {quoted(held_now.function)}: an axis varies a definition given as a value; vary "
-                    "one it is computed from")
+            return say("{key} is computed by {function}: an axis varies a definition given as a value; vary one it "
+                       "is computed from", key=key, function=held_now.function)
         return Varied(address, part, "definition", c.definitions.get(path[-1]), "any")
     if (address.part == Address(refs["mesh"], data.mesh) or (address.part == study.address and path[:1] == (NUMERICS,))) \
             and (now := _at(part.data, path)) is not None:
@@ -117,9 +117,9 @@ def target(c: Checking, study: ProjectPart, key: str) -> Varied | str | None:
     return _none(key)
 
 
-def _none(key: str) -> str:
-    return (f"{quoted(key)} cannot be varied: an axis varies a definition given as a value, a value of the mesh "
-            f"recipe or of {quoted(NUMERICS)}, or a material's dataset")
+def _none(key: str) -> Sentence:
+    return say("{key} cannot be varied: an axis varies a definition given as a value, a value of the mesh recipe or "
+               "of {numerics}, or a material's dataset", key=key, numerics=NUMERICS)
 
 
 def varied(c: Checking, study: ProjectPart) -> list[str]:
@@ -165,23 +165,35 @@ def _leaves(data: Any, at: tuple[str, ...]) -> list[tuple[str, ...]]:
     return [at] if at and data is not None and not isinstance(data, list) else []
 
 
-def address_meant(c: Checking, study: ProjectPart, key: str) -> str | None:
-    """The address an axis keyed ``key`` most likely means, of those it may vary: for an address
-    of a part, the value of that part whose key path is closest to its own; for a key that is no
-    address, the one whose last key it is, or whose last key is closest to it — where only one
-    is."""
+def _meanings(c: Checking, study: ProjectPart, key: str
+              ) -> tuple[str, list[str], Callable[[str], tuple[str, ...]], Callable[[str], str | None]]:
+    """What an axis keyed ``key`` is compared with to read what it most likely means, as
+    `schema.nearest` and `schema.meant` take it — the name, the candidates, each candidate's forms,
+    and how the one meant is written: for an address of a part, its key path among the values of
+    that part, each written as its address; for a key that is no address, itself among every last
+    key, written as the one address that ends in it — none where several do, so a shared last key
+    means none, never the next nearest."""
     found = varied(c, study)
     try:
         address = c.opened.layout.address(key)
     except UsageError:
-        last = {a: a.replace(":", ".").rpartition(".")[2] for a in found}
-        near = key if key in last.values() else nearest(key, sorted(set(last.values())))
-        meant_by = [a for a, step in last.items() if step == near]
-        return meant_by[0] if len(meant_by) == 1 else None
+        ending: dict[str, list[str]] = {}
+        for a in found:
+            ending.setdefault(a.replace(":", ".").rpartition(".")[2], []).append(a)
+        return key, sorted(ending), lambda s: (s,), lambda s: ending[s][0] if len(ending[s]) == 1 else None
     head = f"{address.part}:"
     paths = {a.removeprefix(head): a for a in found if a.startswith(head)}
-    near = nearest(key_path(address.path), paths)
-    return paths[near] if near is not None else None
+    return key_path(address.path), list(paths), lambda p: (p,), lambda p: paths[p]
+
+
+def address_meant(c: Checking, study: ProjectPart, key: str) -> str | None:
+    """The address an axis keyed ``key`` most likely means, of those it may vary: for an address
+    of a part, the value of that part whose key path is closest to its own; for a key that is no
+    address, the one whose last key, of every last key, is closest to it — where only one ends in
+    it (`_meanings`)."""
+    name, among, forms, shown = _meanings(c, study, key)
+    near = nearest(name, among, forms)
+    return shown(near) if near is not None else None
 
 
 def _at(data: Any, path: tuple[str, ...]) -> Any:
@@ -211,25 +223,25 @@ def check(c: Checking, study: ProjectPart) -> Iterator[Issue]:
         found = target(c, study, key)
         if found is None:
             continue                                        # its part does not load: its own finding says why
-        if isinstance(found, str):
+        if isinstance(found, Sentence):
             near = address_meant(c, study, key)
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, code="bad-axis", right=near,
-                          message=f"{quoted(key)} is no address of what an axis may vary; did you mean {quoted(near)}?" if near
-                          else found)
+                          sentence=say("{key} is no address of what an axis may vary{meant}", key=key,
+                                       meant=meant(*_meanings(c, study, key))) if near else found)
             continue
         wrong = unit_refused(c, found, axis.unit)
         if wrong is not None:
             why, right = wrong
             yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "unit", code="bad-axis-unit", right=right,
-                          message=f"the axis {quoted(key)} {why}")
+                          sentence=say("the axis {key} {why}", key=key, why=why))
             continue
         for value in axis.values:
             why = refused(c, study, found, value, axis.unit)
             if why is not None:
-                said = written(given(value, axis.unit))
+                said = shown_value(given(value, axis.unit))
                 yield c.issue(study, *c.opened.layout.objects[AXIS].keys, key, "values", code="bad-axis-value", label=said,
-                              choices=_held_datasets(c, found) if found.how == "dataset" else (),
-                              message=f"the axis {quoted(key)} cannot take {quoted(said)}: {why}")
+                              choices=closest(said, _held_datasets(c, found)) if found.how == "dataset" else (),
+                              sentence=say("the axis {key} cannot take {value}: {why}", key=key, value=said, why=why))
     yield from _together(c, study)
 
 
@@ -256,7 +268,7 @@ def dimension(c: Checking, found: Varied) -> tuple[Dimension, str | None] | None
     return held, current.unit if isinstance(current, Measure) and now == held else None
 
 
-def unit_refused(c: Checking, found: Varied, unit: str | None) -> tuple[str, Any] | None:
+def unit_refused(c: Checking, found: Varied, unit: str | None) -> tuple[Sentence, Any] | None:
     """Why an axis over ``found`` cannot state ``unit`` — none stated where what it varies has a
     dimension, one that does not read or is of another dimension, or one stated where what it
     varies has none — with the one unit that would be right; None where it can, or where what it
@@ -273,28 +285,28 @@ def unit_refused(c: Checking, found: Varied, unit: str | None) -> tuple[str, Any
                 return None
         except UnitError:
             pass
-        said = "a material's dataset, by its name" if found.how == "dataset" else "a value with no unit"
-        return f"varies {said}, so it takes no unit: remove `unit = \"{unit}\"`", None
+        what = say("a material's dataset, by its name") if found.how == "dataset" else say("a value with no unit")
+        return say("varies {what}, so it takes no unit: remove {line}", what=what, line=f'unit = "{unit}"'), None
     right = written_in or c.units.si(wanted)
     if unit is None:
-        return f"has no unit: add `unit = \"{right}\"`", right
+        return say("has no unit: add {line}", line=f'unit = "{right}"'), right
     try:
         one = c.units.unit(unit)
     except UnitError as exc:
-        return f"has a unit femkit cannot read: {exc}", right
+        return say("has a unit femkit cannot read: {why}", why=exc.sentence), right
     if one.dimension != wanted:
-        return f"has the unit {quoted(unit)}, but what it varies is in {right}", right
+        return say("has the unit {unit}, but what it varies is in {right}", unit=unit, right=right), right
     return None
 
 
-def refused(c: Checking, study: ProjectPart, found: Varied, value: Any, unit: str | None) -> str | None:
+def refused(c: Checking, study: ProjectPart, found: Varied, value: Any, unit: str | None) -> Sentence | None:
     """Why ``found`` cannot take ``value``, given in ``unit``, in its key's place; None when it can,
     or when only what its part finds wrong of its own stands in the way — that part's own finding
     says why."""
     if found.how == "dataset":
         return _dataset(c, found, value)
     if isinstance(value, str):
-        return "it is a text: write a plain number" + (f", in {unit}" if unit else "")
+        return say("it is a text: write a plain number{unit}", unit=say(", in {unit}", unit=unit) if unit else say(""))
     if found.how == "definition":
         return _definition(c, _table(c)[found.address.path[-1]], given(value, unit))
     try:
@@ -319,11 +331,11 @@ def put(value: Any, unit: str | None) -> Any:
     return held.model_dump() if isinstance(held, Measure) else held
 
 
-def _own(c: Checking, part: ProjectPart, path: tuple[str, ...]) -> str | None:
+def _own(c: Checking, part: ProjectPart, path: tuple[str, ...]) -> Sentence | None:
     """The first error ``part``'s own checks find at ``path``; None where they find none."""
     at = key_path(path)
     for rule in checking.registered().get(c.opened.layout.kinds[part.address.kind].schema_, ()):
-        mine = [i.message for i in rule(c, part) if i.key == at and i.severity == "error"]
+        mine = [i.sentence for i in rule(c, part) if i.key == at and i.severity == "error"]
         if mine:
             return mine[0]
     return None
@@ -338,7 +350,7 @@ def _held_datasets(c: Checking, found: Varied) -> list[str]:
     return sorted(datasets(c, m).get(found.address.path[-1], {})) if m is not None else []
 
 
-def _dataset(c: Checking, found: Varied, value: Any) -> str | None:
+def _dataset(c: Checking, found: Varied, value: Any) -> Sentence | None:
     """Why the dataset of a property of a group's material cannot be ``value``: the group is
     assigned no material, or its material holds no such dataset; None where its material is found
     nowhere or does not load, the component's or the material's own finding saying why."""
@@ -347,9 +359,10 @@ def _dataset(c: Checking, found: Varied, value: Any) -> str | None:
     assigned = k.assign.get(g) if k else None
     m = material(c.opened, assigned.material) if assigned and assigned.material else None
     if m is None:
-        return None if assigned is not None else f"{g} is assigned no material"
+        return None if assigned is not None else say("{group} is assigned no material", group=g)
     held_sets = datasets(c, m).get(prop, {})
-    return None if value in held_sets else f"its material holds {', '.join(held_sets) or 'no dataset'} for {prop}"
+    return None if value in held_sets else say("its material holds {sets} for {property}",
+                                               sets=list(held_sets) or say("no dataset"), property=prop)
 
 
 def _table(c: Checking) -> dict[str, Any]:
@@ -359,15 +372,15 @@ def _table(c: Checking) -> dict[str, Any]:
     return table.entries(project.data) if project is not None and project.data is not None else {}
 
 
-def _definition(c: Checking, d: Any, value: Measure | Number) -> str | None:
+def _definition(c: Checking, d: Any, value: Measure | Number) -> Sentence | None:
     """Why the definition ``d``, written as its value, cannot take ``value``, as its axis gives it
     (models.md § 3): it is complex — a pair no axis's number gives — or, for an `int`, no whole
     number; None where it can. Its dimension is its axis's unit's (`unit_refused`)."""
     if d.type == "complex":
-        return "an axis cannot vary a complex definition: its value is a pair, `[real, imaginary]`"
+        return say("an axis cannot vary a complex definition: its value is a pair, {pair}", pair="[real, imaginary]")
     number = value.value if isinstance(value, Measure) else value
     if d.type == "int" and Fraction(number).denominator != 1:
-        return "it is no whole number, and the definition is an `int`"
+        return say("it is no whole number, and the definition is an {type}", type="int")
     return None
 
 
@@ -379,21 +392,22 @@ def _together(c: Checking, study: ProjectPart) -> Iterator[Issue]:
         unknown = [a for a in group.axes if a not in data.axes]
         if unknown:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-unknown", label=unknown[0],
-                          choices=[a for a in data.axes if a not in group.axes],
-                          message=f"the group {quoted(name)} names {quoted(unknown[0])}, which is no axis of the study")
+                          choices=closest(unknown[0], [a for a in data.axes if a not in group.axes]),
+                          sentence=say("the group {group} names {axis}, which is no axis of the study", group=name,
+                                       axis=unknown[0]))
         twice = [a for a in group.axes if a in seen]
         if twice:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-twice", label=twice[0],
-                          message=f"the axis {quoted(twice[0])} is in the group {quoted(seen[twice[0]])} already: an axis is in "
-                                  "one group only")
+                          sentence=say("the axis {axis} is in the group {group} already: an axis is in one group only",
+                                       axis=twice[0], group=seen[twice[0]]))
         seen.update({a: name for a in group.axes if a not in seen})
         known = [a for a in group.axes if a in data.axes]
         counts = {a: len(data.axes[a].values) for a in known}
         if len(set(counts.values())) > 1:
             yield c.issue(study, *c.opened.layout.objects[TOGETHER].keys, name, code="together-lengths",
-                          message=f"the group {quoted(name)} steps axes holding different numbers of values together ("
-                                  + ", ".join(f"{quoted(a)} {n}" for a, n in counts.items())
-                                  + "): give each as many values")
+                          sentence=say("the group {group} steps axes holding different numbers of values together "
+                                       "({counts}): give each as many values", group=name,
+                                       counts=[say("{axis} {n}", axis=a, n=say(str(n))) for a, n in counts.items()]))
 
 
 def crossed(study: ProjectPart) -> list[tuple[str, ...]]:

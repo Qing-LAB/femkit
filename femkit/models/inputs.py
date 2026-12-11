@@ -40,8 +40,8 @@ from fractions import Fraction
 from typing import Any
 
 from femkit.core.errors import Refused
+from femkit.core.sentence import Sentence, lines, say
 from femkit.core.units import Quantity, UnitError, Units
-from femkit.core.words import quoted
 from femkit.engines import form, parsing
 from femkit.models import cases
 from femkit.projects.addresses import Address
@@ -120,9 +120,11 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
             held = getattr(ds.data, "value", None)
             said = f"{Address('material', a.material)}, its dataset {ds.dataset}"
             if held is None:
-                raise Refused(f"femkit writes a material property for {definition.engine} as a single value alone, and "
-                              f"the {prop} of {group} ({said}) is no single value", code=UNSUPPORTED,
-                              subject=f"material:{group}:{prop}")
+                raise Refused(say("femkit writes a material property for {engine} as a single value alone, and the "
+                                  "{property} of {group} ({material}, its dataset {dataset}) is no single value",
+                                  engine=definition.engine, property=prop, group=group,
+                                  material=str(Address("material", a.material)), dataset=ds.dataset),
+                              code=UNSUPPORTED, subject=f"material:{group}:{prop}")
             props[prop] = _translated(f"material:{group}:{prop}", cases.quantity(held), units, eu,
                                       property_rows.get(prop), said, f"{prop} = value (femkit)", definition.engine)
         materials[group] = props
@@ -164,7 +166,8 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
                            origin=f"{Address(component_address.kind, component_address.name, ('frame', 'unit'))}: "
                                   f"{frame_unit} to the engine's length unit, {eu['length']}"),
         mesh=form.Value(handle="mesh", value=mesh[0], unit="1",
-                        origin=f"the name the solve's run reads its mesh by: its share {quoted(mesh[1])}, placed"),
+                        origin=str(say("the name the solve's run reads its mesh by: its share {share}, placed",
+                                       share=mesh[1]))),
         groups=tuple(groups), materials=materials, conditions=tuple(conditions), sources=tuple(sources),
         numerics=numerics, constants=stated, statements={}, **filled)
 
@@ -250,7 +253,8 @@ def _translated(handle: str, q: Quantity, units: Units, engine_units: dict[str, 
     try:
         value = float(units.convert(q, row.unit))
     except UnitError as exc:
-        raise Refused(f"{said}: femkit writes {engine}'s {row.keyword} in {row.unit}, and {exc}", code=UNSUPPORTED,
+        raise Refused(say("{origin}: femkit writes {engine}'s {keyword} in {unit}, and {why}", origin=Sentence.plain(said),
+                          engine=engine, keyword=row.keyword, unit=row.unit, why=exc.sentence), code=UNSUPPORTED,
                       subject=handle) from None
     return form.Value(handle=handle, value=value, unit=row.unit,
                       origin=f"{said}: {fixes}; {row.keyword} = {'-' if row.sign < 0 else ''}value ({engine})")
@@ -283,16 +287,18 @@ def defaults(definition: Any) -> dict[str, form.Value]:
 UNSUPPORTED = "unsupported"
 
 
-def writable(refused: dict[str, tuple[tuple[str, str], ...]], engine: str) -> None:
+def writable(refused: dict[str, tuple[tuple[str, Sentence], ...]], engine: str) -> None:
     """Nothing, where no solve's form refuses an element; else prep refused before it writes
     anything, `Refused` · `unsupported`, in one refusal listing each element some solve's writer
-    refused and why, once however many solves it stands in — never an element dropped silently
+    refused and why — each its own sentence, as the writer said it, values and all, one to a line
+    (core.md § 12) — once however many solves it stands in — never an element dropped silently
     (models.md §§ 7, 9.1: "an input writer behind its engine's declared abilities is refused, never
-    silent"). ``refused`` is each solve's refused elements, by the solve."""
-    lines = list(dict.fromkeys(line for elements in refused.values() for line in elements))
-    if lines:
-        raise Refused(f"femkit cannot write these for {engine}, so nothing of the study was written:"
-                      + "".join(f"\n  - {quoted(h)}: {why}" for h, why in lines), code=UNSUPPORTED, subject=lines[0][0])
+    silent"). ``refused`` is each solve's refused elements, by the solve: each its handle and why."""
+    held = list(dict.fromkeys(line for elements in refused.values() for line in elements))
+    if held:
+        head = say("femkit cannot write these for {engine}, so nothing of the study was written:", engine=engine)
+        raise Refused(lines([head, *(say("{handle}: {why}", handle=h, why=why) for h, why in held)], "\n  - "),
+                      code=UNSUPPORTED, subject=held[0][0])
 
 
 # ------------------------------------------------------------------ the renderer and the check

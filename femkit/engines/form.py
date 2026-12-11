@@ -16,7 +16,8 @@ syntax that spells none; or a `Block`, text no entry says — with the file's
 comment marker, its indent and the line that closes a section; the command; the artifact types this
 solve writes, of those its engine's definition declares; each parameter's row — its name in the
 engine, its default and what the case asks; and what it refuses, each element by its address and
-why. "Nothing" is an answer: an empty slot, never a slot left out.
+why, a sentence made by the message renderer, its values kept apart (core.md § 12). "Nothing" is an
+answer: an empty slot, never a slot left out.
 
 The renderer is femkit's (`femkit/models/inputs.py`); this module holds the markers it writes —
 the word before an origin (`ORIGIN`) and the parameters block's fences (`PARAMETERS`) — which the
@@ -30,7 +31,10 @@ it as `femkit.engines.form` (framework.md § 1).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
-from typing import Any, Union
+from typing import TYPE_CHECKING, Any, Union
+
+if TYPE_CHECKING:                        # the type of a refused element's why, never imported here
+    from femkit.core.sentence import Sentence
 
 #: The shape of what a writer is handed and returns (models.md § 2).
 SCHEMA = 5
@@ -216,7 +220,7 @@ class Form:
     command: tuple[str, ...]
     writes: tuple[str, ...]
     parameters: tuple[Row, ...] = ()
-    refused: tuple[tuple[str, str], ...] = ()
+    refused: tuple[tuple[str, Sentence], ...] = ()
     schema: int = SCHEMA
 
 

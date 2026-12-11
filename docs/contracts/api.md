@@ -158,12 +158,16 @@ class Outcome(Result):                    # the result of apply
   import` into a project and `project demos` end with the project folder's
   `check`. The line a job ends with is prep's, composed by one function and
   written into the job's folder ([`jobs.md`](jobs.md) § 1.2), and no domain
-  hands one down (§ 6). No operation writes a next step by hand. Not built
+  hands one down (§ 6). No operation writes by hand a step its subject's
+  table holds. A step whose situation is no state of any table is built
+  by `view.command` where that situation is found: an install that failed
+  offers its log, a name that is none of its kind's offers their listing,
+  a request is offered again, a setting a command lacks is offered by
+  `config/settings.py`. Not built
   yet: the job commands' and `result show`'s next steps come from the run
-  layer's tables with plan § 4, 14b; the rest that still stand in code —
-  `env install`'s `env log` after a failed install, a removed project's
-  restore, a save's impact (`project check`, `case list`, `study prep`,
-  `job cancel`) and `doctor`'s — with plan § 4, checklist item 14f.
+  layer's tables with plan § 4, 14b, a save's impact's `job cancel`, for a
+  job still running a stage it replaces, among them
+  ([`jobs.md`](jobs.md) § 5.5).
 - **An upload in, a file out: one shape each, served by every surface.**
   - **An upload** is a request field declared `upload`
     (`json_schema_extra={"upload": true}`, [`core.md`](core.md) § 2). That
@@ -498,14 +502,15 @@ with plan § 4, 14b.
   missing argument and a word that is no number are the request's problems
   like any other. Both surfaces get one refusal for them
   (`Operation.request_from`, built by `operations.refused`): a
-  `UsageError`, code `invalid-request`, its subject the operation. A
-  refusal of the declared pairs below has the same kind, code and subject;
-  telling them apart by code is not built yet
-  ([`../plans/plan.md`](../plans/plan.md) § 4, 14f). It names each
-  field as the person writes it (`commandline.written`: `STUDY`, `--as
-  NAME`), with its help or its choices, never in pydantic's words. Its next
-  step is the request offered again, with the fields given right kept. It
-  exits 2, and under `--json` it prints the refusal's JSON.
+  `UsageError`, its subject the operation. Its code is `field-missing`
+  where every field it names is missing, and `invalid-request` otherwise.
+  It names each field as the person writes it (`commandline.spelt`:
+  `STUDY`, `--as NAME`), with its help or its choices, never in pydantic's
+  words. Its next step is the request offered again, with the fields given
+  right kept. It exits 2, and under `--json` it prints the refusal's JSON.
+  A refusal of the declared pairs below has the same kind and subject, and
+  a code of its own: `options-contradict` for two that clash, and
+  `option-unchosen` for none given of a pair.
 - **A problem of the whole request names no field to give again.** So its
   refusal says why, and offers no next step ([`core.md`](core.md) § 9).
   Two such problems exist:
@@ -543,7 +548,7 @@ with plan § 4, 14b.
     own section of the manual, by its field's `manual`
     ([`core.md`](core.md) § 2).
   - An option's metavar is what a refusal writes it with
-    (`commandline.written`). It is its closed list's choices, each as the
+    (`commandline.spelt`). It is its closed list's choices, each as the
     shell takes it (`--activation 'source activate'|…`), or else its
     field's name in capitals (`--from SOURCE`), never click's type. `...`
     follows an option given once for each value: `--mpi MPI...`.
@@ -568,7 +573,7 @@ refusal names them by it. Each option is declared with:
 
 | option | on | meaning |
 |---|---|---|
-| `--json` | all | print exactly one JSON document on stdout. It is the result (for a changing operation, its outcome, even when there was nothing to do). For `--dry-run`, it is the plan. For a refusal, it is `{"refused": …, "code": …, "subject": …, "message": …, "next": […], "issues": […]}`. For a defect, it is `{"defect": …, "message": …, "log": …}` (core.md § 9), and the traceback goes to stderr |
+| `--json` | all | print exactly one JSON document on stdout. It is the result (for a changing operation, its outcome, even when there was nothing to do). For `--dry-run`, it is the plan. For a refusal, it is `{"refused": …, "code": …, "subject": …, "message": …, "sentence": {…}, "next": […], "issues": […]}`, its `sentence` the template and the values as [`core.md`](core.md) § 12 holds them. For a defect, it is `{"defect": …, "message": …, "log": …}` (core.md § 9), and the traceback goes to stderr |
 | `--dry-run` | changing | print the plan and stop. It never asks. It writes nothing but what any reader of a run writes through the run door (§ 2). It starts nothing but the plan's read-only probes, and runs nothing but its declared pure computations (§ 3) |
 | `--yes`, `-y` | changing | consent given in advance |
 | `--to FILE` | one whose outcome is a file (§ 2.3) | the file the outcome is written into, by its path from the folder the command runs in, with `~` expanded. It is required, except with `--dry-run`: without it, the command is refused, `UsageError` · `to-missing`. It never writes over a file there: that is refused, `Refused` · `to-exists`. The one function that owns the destination refuses both, before the plan is shown. It is never inside a folder the file is made from (`Operation.sources`): that is refused once the plan is made, before it is shown, `Refused` · `to-inside`, naming a place outside. The file is written whole or not at all, and a file that appears there meanwhile is never written over (`persist.write_stream(…, replace=False)`) |
@@ -602,27 +607,19 @@ written by [`../README.md`](../README.md) § 3.2.
   (`stale`) ([`web.md`](web.md) § 7.6). A subject that is not drawn as a
   card has no word, and its state's name stands alone
   ([`core.md`](core.md) § 7).
-- **A value inside a sentence** — a refusal's, a finding's, a file's
-  problem's — is set apart in backticks, `` `Bowtie` ``, never in Python's
-  quotes. A name or a word the person typed is shown as typed. A value
-  from a file is shown as its file writes it, `` `{value = 0.1, unit =
-  "m"}` ``, as are the values after `right:` and `one of:`. A value the
-  person's Python returned is shown as Python writes it, in backticks.
-  femkit's checks of its own declarations, which a person using femkit
-  never meets, may show a value as Python does. One module,
-  `core/words.py`, says a value so. Every sentence saying its values
-  through one renderer — the programs' and the parsers' that run inside
-  an environment among them, a list of choices set apart item by item and
-  joined one way, one "did you mean" — is not built yet
-  ([`../plans/plan.md`](../plans/plan.md) § 4, 14f).
+- **A sentence with values** — a refusal's, a finding's, a file's
+  problem's — is a template with named values, and the message renderer
+  forms each value by its type, in every layer that writes one
+  ([`core.md`](core.md) § 12).
 - **Rows are aligned columns.** A note about a row follows it, after `#`.
 - **A finding** is one line, marked `x` (error), `!` (warning) or `-`
   (info). Each mark is the command line's declaration's (`commandline.toml`,
   `[marks]`). Indented under it come:
   - where the person opens it: `<file>, line <n>: <key>`;
   - the one value that would be right, `right: <value>`, or the values that
-    would, `one of: <a>, <b>`, each as the file writes it
-    ([`core.md`](core.md) § 10);
+    would, `one of: <a> or <b>`, each as the file writes it
+    ([`core.md`](core.md) § 10), a long list in one short line
+    ([`core.md`](core.md) § 12);
   - the commands that resolve it.
 - **What to do next** is `next -- <sentence>:` and the commands, one to a
   line, indented, with prose after `#`.

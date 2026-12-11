@@ -9,7 +9,7 @@ import pytest
 
 import shlex
 
-from tests.kit import apply, ctx, installed, made, planned, refused, rewrite, run
+from tests.kit import apply, ctx, installed, laplace, made, planned, refused, rewrite, run  # noqa: F401 -- a fixture
 from femkit.core.errors import PlanStale, Unstated
 from femkit.core.operations import Plan
 from femkit.envs import layout
@@ -117,7 +117,7 @@ def test_a_step_writes_a_path_under_the_home_directory_from_tilde_and_its_comman
     installed(NAME)                                    # where the stand-in keeps it: under the home
     steps = plan(clean=True).steps
     assert not [s.describe for s in steps if f"{home}/" in s.describe]
-    assert next(s for s in steps if s.id.endswith("/remove")).describe.startswith(f"remove femkit-{NAME}, at ~/")
+    assert next(s for s in steps if s.id.endswith("/remove")).describe.startswith(f"remove `femkit-{NAME}`, at `~/")
     assert f"{home}/" in " ".join(next(s for s in steps if s.id.endswith("/configure:ngsolve")).argv)
 
 
@@ -174,6 +174,23 @@ def test_an_engine_environments_version_is_what_its_declared_command_states(mana
     step = next(s for s in install.plan_steps(t) if s.id == "manifest")
     assert install.run_step(t, step, tmp_path / "logs")[0] == "done"
     assert json.loads(layout.manifest_file(t.prefix).read_text())["version"] == pinned
+
+
+@pytest.mark.parametrize("name, request_, left", [("web", {"with_dev_tools": True}, "ready"), ("gmsh", {}, "unchecked")],
+                         ids=["developer tools", "delivery"])
+def test_an_install_that_fails_on_an_installed_environment_offers_its_log(name, request_, left, manager_doing, laplace):
+    """Fails if an install whose step fails on an environment already installed — web's developer
+    tools' pip, leaving it ready; gmsh's delivery of a package a project adds, before its validate,
+    leaving it unchecked — offers anything but `env log` for it, as a failed build does (api.md
+    § 2.3: "an install that failed offers its log"; envs.md §§ 3.6, 3.7)."""
+    manager_doing('  "run --no-capture-output"|"install "*) exit 1 ;;')
+    installed("web", outcomes=[])                                  # web declares no check: ready
+    installed("gmsh")                                              # its check not run: unchecked
+    with open(laplace / "project.toml", "a", encoding="utf-8") as f:
+        f.write('\n[gmsh]\npackages = ["shapely"]\n')             # what gmsh lacks: delivered first
+    outcome = apply("env.install", names=[name], **request_)
+    assert [(e.status, e.state) for e in outcome.environments] == [("failed", left)]
+    assert [(a.call.operation, a.call.request) for a in outcome.next] == [("env.log", {"name": name})]
 
 
 def test_an_install_that_ended_done_leaves_nothing_to_resume(manager):

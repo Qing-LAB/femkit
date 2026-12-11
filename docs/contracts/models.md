@@ -1972,8 +1972,9 @@ So adding an engine is its files ([`translation.md`](translation.md) § 11),
 and the test takes it without an edit.
 
 Engine code imports only the standard library, `femkit.core.process`,
-`femkit.core.clock` and its own package ([`framework.md`](framework.md)
-§ 1). What a read needs of its environment is imported in the function that
+`femkit.core.clock`, the message renderer `femkit.core.sentence`
+([`core.md`](core.md) § 12) and its own package
+([`framework.md`](framework.md) § 1). What a read needs of its environment is imported in the function that
 reads. In a job, engine code runs with `form.py`, `parsing.py` and the
 stage programs' modules beside it, and `reporting.py`, which writes and
 reads a run's messages ([`translation.md`](translation.md) § 12.4). Every

@@ -25,13 +25,14 @@ a study's check (models.md § 5.1).
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Iterator, Literal
 
 from pydantic import Field
 
 from femkit.core.issues import Issue
-from femkit.core.schema import LENGTH, Model, as_quantity, as_reference
-from femkit.core.words import quoted
+from femkit.core.schema import LENGTH, Model, as_quantity, as_reference, closest
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.definitions.meshers import FRAMES, Order
 from femkit.geometry.recipe import CURVED_SECTION
 from femkit.materials import assign as assignments
@@ -124,24 +125,28 @@ def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
     lengths = checking.units.of(LENGTH)
     if frame.unit not in lengths:
         yield checking.issue(part, "frame", "unit", code="not-a-length-unit",
-                             choices=sorted(lengths, key=lambda u: (checking.units.unit(u).value, u)),
-                             message=f"the frame's unit {quoted(frame.unit)} is not a length, such as `nm` or `m`")
+                             choices=closest(frame.unit,
+                                             sorted(lengths, key=lambda u: (checking.units.unit(u).value, u))),
+                             sentence=say("the frame's unit {unit} is not a length, such as `nm` or `m`",
+                                          unit=frame.unit))
     if frame.symmetry is not None and frame.dimension != 2:
         yield checking.issue(part, "frame", "symmetry", code="symmetry-not-2d",
-                             message=f"only a 2-D frame has an axis of revolution; this frame is "
-                                     f"{frame.dimension}-D")
+                             sentence=say("only a 2-D frame has an axis of revolution; this frame is {frame}",
+                                          frame=Sentence.plain(f"{frame.dimension}-D")))
     for group, dimension in component.groups.items():
         if not 0 <= dimension <= frame.dimension:
             yield checking.issue(part, "groups", group, code="impossible-dimension",
                                  choices=list(range(frame.dimension + 1)),
-                                 message=f"the group {quoted(group)} has dimension {dimension}, which a "
-                                         f"{frame.dimension}-D geometry does not have")
+                                 sentence=say("the group {group} has dimension {dimension}, which a {frame} geometry "
+                                              "does not have", group=group, dimension=dimension,
+                                              frame=Sentence.plain(f"{frame.dimension}-D")))
     yield from _definitions(checking, part, component.inputs)
     held = checking.opened.held_by(part.address)
     for path, digest in component.inputs.files.items():
         if path in held and held[path].sha256 != digest:
             yield checking.issue(part, "inputs", "files", path, code="digest-differs", right=held[path].sha256,
-                                 message=f"{held[path].file} changed: its SHA-256 is not the one written here")
+                                 sentence=say("{file} changed: its SHA-256 is not the one written here",
+                                              file=Path(held[path].file)))
 
 
 def _definitions(checking: Checking, part: ProjectPart, inputs: Inputs) -> Iterator[Issue]:
@@ -155,17 +160,19 @@ def _definitions(checking: Checking, part: ProjectPart, inputs: Inputs) -> Itera
     defined = sorted({*checking.definitions, *checking.unresolved, *checking.complex})
     for name, kind in inputs.definitions.items():
         if name not in defined:
-            yield checking.issue(part, "inputs", "definitions", name, code="no-such-definition", choices=defined,
-                                 message=f"the script reads the definition {quoted(name)}, which the project does not "
-                                         "define")
+            yield checking.issue(part, "inputs", "definitions", name, code="no-such-definition",
+                                 choices=closest(name, defined),
+                                 sentence=say("the script reads the definition {name}, which the project does not "
+                                              "define", name=name))
         elif name in checking.complex:
             yield checking.issue(part, "inputs", "definitions", name, code="wrong-dimension",
-                                 message=f"the script reads {quoted(name)}, a complex definition: a script reads a real "
-                                         "number")
+                                 sentence=say("the script reads {name}, a complex definition: a script reads a real "
+                                              "number", name=name))
         elif name in checking.dimensions and checking.dimensions[name] != INPUTS[kind]:
             right = next((k for k, dimension in INPUTS.items() if dimension == checking.dimensions[name]), None)
             yield checking.issue(part, "inputs", "definitions", name, code="wrong-dimension", right=right,
-                                 message=f"the script reads {quoted(name)} as a {kind}, which the project's {name} is not")
+                                 sentence=say("the script reads {name} as a {kind}, which the project's {name} is not",
+                                              name=name, kind=spoken(kind)))
 
 
 REGISTERS = Registration(schemas={KEY: Component}, checks={KEY: check})

@@ -38,7 +38,8 @@ def folder_from(variable: str, value: str, what: str) -> Path:
     path = Path(value).expanduser()
     if not path.is_absolute():
         from femkit.core import view  # here, not at the top: the supervisor imports this module (web.md § 4)
-        raise UsageError(f"{what} must be an absolute path, not {path}", (view.shell(
+        from femkit.core.sentence import say
+        raise UsageError(say("{what} must be an absolute path, not {path}", what=say(what), path=path), (view.shell(
             f"export {variable}={{path}}", fills=[view.Fill(field="path", label=f"{what}, an absolute path",
                                                             example="/absolute/path")]),),
             code="not-absolute", subject=variable)

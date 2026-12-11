@@ -20,7 +20,8 @@ import pytest
 
 from tests.kit import apply, copy_template, wait_until
 from femkit import page, registry
-from femkit.core import dirs, text
+from femkit.core import dirs
+from femkit.core.schema import render
 from femkit.server import protocol
 
 #: The copied definition, and the cards whose inputs it feeds: the component's, and three rows of the
@@ -189,7 +190,7 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     opened(tab, port, token)
     declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())
     label = NODE.rsplit(".", 1)[-1]
-    named = text.said(declared.says["labelled"], label=declared.controls["duplicate"].label, value=label)
+    named = render(declared.says["labelled"], {"label": declared.controls["duplicate"].label, "value": label})
 
     def card(id_: str):
         return tab.locator(f'.react-flow__node[data-id="{id_}"]')

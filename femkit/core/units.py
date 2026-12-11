@@ -20,18 +20,18 @@ from typing import Any, Iterable
 
 from pydantic import Field, model_validator
 
-from femkit.core import persist
 from femkit.core.schema import Measure, Model, meant, nearest, refuse
-from femkit.core.words import quoted, written
+from femkit.core.sentence import Sentence, in_file, number_text, say, spoken
 
 
 class UnitError(ValueError):
-    """A value or a unit not read: names what is written and what in it is wrong — and, where one
-    value would be right, that value, a plain one, as the file would hold it (`right`)."""
+    """A value or a unit not read: names what is written and what in it is wrong, its sentence with
+    its values (core.md § 12) — and, where one value would be right, that value, a plain one, as
+    the file would hold it (`right`)."""
 
-    def __init__(self, message: str, right: Any = None):
-        super().__init__(message)
-        self.right = right
+    def __init__(self, sentence: Sentence, right: Any = None):
+        super().__init__(sentence)
+        self.sentence, self.right = sentence, right
 
 
 Dimension = tuple[tuple[str, int], ...]
@@ -93,9 +93,10 @@ class UnitEntry(Model):
     @model_validator(mode="after")
     def _one_definition(self) -> UnitEntry:
         if (self.dimension is None) == (self.equals is None):
-            raise ValueError("give either `dimension` or `equals`")
+            raise ValueError(say("give either {dimension} or {equals}", dimension="dimension", equals="equals"))
         if self.equals is not None and "factor" in self.model_fields_set:
-            raise ValueError("`factor` goes with `dimension`; an `equals` states its own")
+            raise ValueError(say("{factor} goes with {dimension}; an {equals} states its own", factor="factor",
+                                 dimension="dimension", equals="equals"))
         return self
 
 
@@ -114,54 +115,59 @@ class UnitTable(Model):
         return self
 
 
-def _build(table: UnitTable) -> tuple[dict[str, Quantity], list[tuple[tuple, str]]]:
+def _build(table: UnitTable) -> tuple[dict[str, Quantity], list[tuple[tuple, Sentence]]]:
     """Every symbol the table reads, prefixed ones included, and every problem with the table."""
-    problems: list[tuple[tuple, str]] = []
+    problems: list[tuple[tuple, Sentence]] = []
     symbols: dict[str, Quantity] = {}
-    readings: dict[str, list[str]] = defaultdict(list)
+    readings: dict[str, list[Sentence]] = defaultdict(list)
 
     for name in table.dimensions:
         if not DIMENSION_NAME.fullmatch(name):
-            problems.append((("dimensions", name), "a dimension's name is lower-case letters and `_`"))
+            problems.append((("dimensions", name), say("a dimension's name is lower-case letters and {mark}",
+                                                       mark="_")))
     for prefix, power in table.prefixes.items():
         if not PREFIX.fullmatch(prefix) or power == 0:
-            problems.append((("prefixes", prefix), "a prefix is letters, with a power of ten other than 0"))
+            problems.append((("prefixes", prefix), say("a prefix is letters, with a power of ten other than 0")))
 
     for symbol, entry in table.units.items():
         if not SYMBOL.fullmatch(symbol):
-            problems.append((("units", symbol), "not a symbol the grammar reads: a letter, then letters, digits or `_`"))
+            problems.append((("units", symbol), say("not a symbol the grammar reads: a letter, then letters, digits "
+                                                    "or {mark}", mark="_")))
             continue
         if entry.dimension is not None and entry.dimension not in table.dimensions:
             problems.append((("units", symbol, "dimension"),
-                             f"{entry.dimension!r} is not a dimension (the dimensions: {', '.join(table.dimensions)})"))
+                             say("{dimension} is not a dimension (the dimensions: {dimensions})",
+                                 dimension=entry.dimension, dimensions=list(table.dimensions))))
             continue
         field, text = ("factor", entry.factor) if entry.dimension is not None else ("equals", entry.equals)
         try:
             quantity = _Parser(symbols, text).parse()
         except UnitError as exc:
-            problems.append((("units", symbol, field), str(exc)))
+            problems.append((("units", symbol, field), exc.sentence))
             continue
         if entry.dimension is not None:
             if quantity.dimension:
-                problems.append((("units", symbol, "factor"), f"{entry.factor!r} is not a plain number"))
+                problems.append((("units", symbol, "factor"), say("{factor} is not a plain number",
+                                                                  factor=entry.factor)))
                 continue
             quantity = Quantity(quantity.value, ((entry.dimension, 1),))
         if quantity.value <= 0:
-            problems.append((("units", symbol), "a unit is positive"))
+            problems.append((("units", symbol), say("a unit is positive")))
             continue
-        readings[symbol].append(f"the unit {symbol!r}")
+        readings[symbol].append(say("the unit {symbol}", symbol=symbol))
         symbols.setdefault(symbol, quantity)
         if entry.prefixes:
             for prefix, power in table.prefixes.items():
-                readings[prefix + symbol].append(f"{prefix!r} with {symbol!r}")
+                readings[prefix + symbol].append(say("{prefix} with {symbol}", prefix=prefix, symbol=symbol))
                 symbols.setdefault(prefix + symbol, Quantity(quantity.value * Fraction(10) ** power, quantity.dimension))
 
     for text, ways in readings.items():
         if len(ways) > 1:
-            problems.append((("units",), f"{text!r} reads two ways: {' and '.join(ways)}"))
+            problems.append((("units",), say("{text} reads two ways: {ways}", text=text, ways=ways)))
     for name, canonical in table.dimensions.items():
         if symbols.get(canonical) != Quantity(Fraction(1), ((name, 1),)):
-            problems.append((("dimensions", name), f"its canonical unit {canonical!r} is not exactly one {name}"))
+            problems.append((("dimensions", name), say("its canonical unit {canonical} is not exactly one {name}",
+                                                       canonical=canonical, name=spoken(name))))
     return symbols, problems
 
 
@@ -180,7 +186,7 @@ _SIGNED = re.compile(rf"[-+]?{NUMBER}")
 def decimal(value: Fraction) -> str:
     """``value`` for a person, still exact: its decimal where it has one — `1/40` is `0.025` —
     else `p/q`, as `1/3`; the inverse of `number` where the decimal exists."""
-    return persist.number_text(Fraction(value)) or str(value)
+    return number_text(Fraction(value)) or str(value)
 
 
 def number(text: str) -> Fraction:
@@ -189,7 +195,7 @@ def number(text: str) -> Fraction:
     a number a source's file writes as text (§ 7); a `UnitError` naming the text for anything
     else, a unit or an expression among it."""
     if not _SIGNED.fullmatch(text):
-        raise UnitError(f"{quoted(text)} is no decimal number")
+        raise UnitError(say("{text} is no decimal number", text=text))
     return Fraction(text)
 
 
@@ -209,7 +215,7 @@ def _tokens(text: str) -> list[_Token]:
         match = _TOKEN.match(text, at)
         if not match or match.lastgroup is None:
             bad = text[at:].lstrip()[0]
-            raise UnitError(f"{quoted(text)}: {quoted(bad)} is not part of a quantity")
+            raise UnitError(say("{text}: {bad} is not part of a quantity", text=text, bad=bad))
         kind = match.lastgroup
         out.append(_Token(kind, match.group(kind), match.start(kind), match.end(kind)))
         at = match.end()
@@ -234,14 +240,14 @@ class _Parser:
 
     def unknown(self, name: str) -> UnitError:
         """A symbol that is no unit, with the unit it most likely means."""
-        return UnitError(f"{quoted(name)} is not a unit" + meant(name, self.symbols))
+        return UnitError(say("{name} is not a unit{meant}", name=name, meant=meant(name, self.symbols)))
 
     def parse(self) -> Quantity:
         if not self.tokens:
-            raise UnitError(f"{quoted(self.text)} holds no quantity")
+            raise UnitError(say("{text} holds no quantity", text=self.text))
         value, _, _ = self.expression()
         if self.at < len(self.tokens):
-            raise UnitError(f"{quoted(self.text)}: {quoted(self.tokens[self.at].text)} does not follow")
+            raise UnitError(say("{text}: {token} does not follow", text=self.text, token=self.tokens[self.at].text))
         return value
 
     def _peek(self) -> _Token | None:
@@ -250,7 +256,7 @@ class _Parser:
     def _take(self) -> _Token:
         token = self._peek()
         if token is None:
-            raise UnitError(f"{quoted(self.text)} ends too early")
+            raise UnitError(say("{text} ends too early", text=self.text))
         self.at += 1
         return token
 
@@ -264,8 +270,8 @@ class _Parser:
             op = self._take().text
             right, right_start, right_end = self.term()
             if left.dimension != right.dimension:
-                raise UnitError(f"{quoted(self.text)}: {quoted(self.text[start:end])} and "
-                                f"{quoted(self.text[right_start:right_end])} have different dimensions")
+                raise UnitError(say("{text}: {left} and {right} have different dimensions", text=self.text,
+                                    left=self.text[start:end], right=self.text[right_start:right_end]))
             left = Quantity(left.value + right.value if op == "+" else left.value - right.value, left.dimension)
             end = right_end
         return left, start, end
@@ -283,7 +289,7 @@ class _Parser:
             else:
                 return left, start, end
             if op == "/" and right.value == 0:
-                raise UnitError(f"{quoted(self.text)} divides by zero")
+                raise UnitError(say("{text} divides by zero", text=self.text))
             left = left * right if op == "*" else left / right
 
     def unary(self) -> tuple[Quantity, int, int]:
@@ -310,18 +316,20 @@ class _Parser:
                 sign = -1
             power = self._take()
             if power.kind != "number" or not _INTEGER.fullmatch(power.text):
-                raise UnitError(f"{quoted(self.text)}: a power is an integer, not {quoted(power.text)}")
+                raise UnitError(say("{text}: a power is an integer, not {power}", text=self.text, power=power.text))
             return value ** (sign * int(power.text)), token.start, power.end
         elif token.text == "(":
             value, _, _ = self.expression()
             close = self._take()
             if close.text != ")":
-                raise UnitError(f"{quoted(self.text)}: {quoted(close.text)} where `)` closes")
+                raise UnitError(say("{text}: {close} where {closes} closes", text=self.text, close=close.text,
+                                    closes=")"))
             end = close.end
         else:
-            raise UnitError(f"{quoted(self.text)}: {quoted(token.text)} where a value belongs")
+            raise UnitError(say("{text}: {token} where a value belongs", text=self.text, token=token.text))
         if self._is("^"):
-            raise UnitError(f"{quoted(self.text)}: a power applies to a unit symbol only, not {quoted(self.text[token.start:end])}")
+            raise UnitError(say("{text}: a power applies to a unit symbol only, not {base}", text=self.text,
+                                base=self.text[token.start:end]))
         return value, token.start, end
 
 
@@ -350,7 +358,7 @@ class Units:
         for any other: one that does not read, or a number in it but a power's and the `1` of a
         plain number or of `1/s`, or a sum — the one reading of a unit (core.md § 11)."""
         if not isinstance(text, str):
-            raise UnitError(f"{written(text)} is not a unit: write a unit as text, in quotes")
+            raise UnitError(say("{text} is not a unit: write a unit as text, in quotes", text=in_file(text)))
         found = _Parser(self._symbols, text).parse()
         tokens = _tokens(text)
         for i, token in enumerate(tokens):
@@ -358,11 +366,12 @@ class Units:
                 tokens[i - 1].text == "-"
             one = token.text == "1" and i == 0 and (len(tokens) == 1 or tokens[1].text == "/")
             if token.kind == "number" and not (power or one):
-                raise UnitError(f"{quoted(text)} is not a unit: it holds the number {token.text}; a unit is a known unit or "
-                                "a product of them, `1` for none")
+                raise UnitError(say("{text} is not a unit: it holds the number {number}; a unit is a known unit or a "
+                                    "product of them, {one} for none", text=text, number=token.text, one="1"))
             if token.kind == "op" and token.text in "+-" and not (token.text == "-" and i > 0
                                                                     and tokens[i - 1].text == "^"):
-                raise UnitError(f"{quoted(text)} is not a unit: a unit is a known unit or a product of them, never a sum")
+                raise UnitError(say("{text} is not a unit: a unit is a known unit or a product of them, never a sum",
+                                    text=text))
         return found
 
     def shown(self, quantity: Quantity, display: Iterable[str] = ()) -> str:
@@ -390,8 +399,8 @@ class Units:
         """The quantity's value in ``unit``; refused when the unit measures another dimension."""
         one = self.unit(unit)
         if one.dimension != quantity.dimension:
-            raise UnitError(f"a value of dimension {_show(quantity.dimension)} is not in {quoted(unit)}, "
-                            f"of dimension {_show(one.dimension)}")
+            raise UnitError(say("a value of dimension {dimension} is not in {unit}, of dimension {other}",
+                                dimension=_show(quantity.dimension), unit=unit, other=_show(one.dimension)))
         return quantity.value / one.value
 
     def megabytes(self, count: int) -> int:
@@ -408,11 +417,11 @@ class Units:
         value = quantity.value
         for name, power in quantity.dimension:
             if name not in base:
-                raise UnitError(f"the engine has no unit of {name}, and is given a value of dimension "
-                                f"{_show(quantity.dimension)}")
+                raise UnitError(say("the engine has no unit of {name}, and is given a value of dimension {dimension}",
+                                    name=spoken(name), dimension=_show(quantity.dimension)))
             one = self.unit(base[name])
             if one.dimension != ((name, 1),):
-                raise UnitError(f"{quoted(base[name])} is no unit of {name}")
+                raise UnitError(say("{unit} is no unit of {name}", unit=base[name], name=spoken(name)))
             value /= one.value ** power
         return value
 
@@ -455,9 +464,9 @@ class Units:
         exactly from its text, an exact rational."""
         if isinstance(value, bool) or not isinstance(value, (int, Fraction, Decimal)) or \
                 isinstance(value, Decimal) and not value.is_finite():
-            raise UnitError(f"{written(value)} is no number"
-                            + (", and a number is finite" if isinstance(value, float) else
-                               ": write a number, or `{value = <number>, unit = \"<unit>\"}`"))
+            raise UnitError(say("{value} is no number, and a number is finite", value=in_file(value))
+                            if isinstance(value, float) else
+                            say("{value} is no number: write a number, or {form}", value=in_file(value), form=FORM))
         return value
 
     def _text(self, text: str, names: Mapping[str, Quantity] | None, among: bool = False) -> UnitError:
@@ -473,20 +482,28 @@ class Units:
         except UnitError:
             right = None
         if right is not None and among:
-            return UnitError(f"{written(text)} in `value` is a text: write each number bare, in its `unit`")
+            return UnitError(say("{text} in {value} is a text: write each number bare, in its {unit}",
+                                 text=in_file(text), value="value", unit="unit"))
         if right is not None:
-            return UnitError(f"{written(text)} is a text: write {written(right)}", right=right)
+            return UnitError(say("{text} is a text: write {right}", text=in_file(text), right=in_file(right)), right=right)
         if among:
-            return UnitError(f"{written(text)} in `value` is a text: write each number bare, in its `unit`; no "
-                             "definition's name goes here")
+            return UnitError(say("{text} in {value} is a text: write each number bare, in its {unit}; no "
+                                 "definition's name goes here", text=in_file(text), value="value", unit="unit"))
         if names is None:
-            return UnitError(f"{written(text)} is a text: write `{{value = <number>, unit = \"<unit>\"}}`, or a plain "
-                             "number where it has no unit; no definition's name goes here")
+            return UnitError(say("{text} is a text: write {form}, or a plain number where it has no unit; no "
+                                 "definition's name goes here", text=in_file(text), form=FORM))
         if not text.isidentifier():
-            return UnitError(f"{written(text)} names no definition, and femkit reads no expression: compute such a "
-                             "value with a function in definitions.py")
-        return UnitError(f"the project defines no {quoted(text)}" + meant(text, names), right=nearest(text, names))
+            return UnitError(say("{text} names no definition, and femkit reads no expression: compute such a value "
+                                 "with a function in {file}", text=in_file(text), file="definitions.py"))
+        return UnitError(say("the project defines no {name}{meant}", name=text, meant=meant(text, names)),
+                         right=nearest(text, names))
 
 
-def _show(dimension: Dimension) -> str:
-    return " ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension) or "none (a plain number)"
+#: How a quantity is written, as a sentence names the form.
+FORM = '{value = <number>, unit = "<unit>"}'
+
+
+def _show(dimension: Dimension) -> Sentence | str:
+    """A dimension as a sentence names it: its base dimensions with their powers, set apart; a plain
+    number's in words."""
+    return " ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension) or say("none (a plain number)")

@@ -14,11 +14,12 @@ Its finding, on the library material the project uses (core.md § 10):
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Iterator
 
 from femkit.core.issues import Issue
 from femkit.core.schema import key_path, load_text
-from femkit.core.words import quoted
+from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.materials.material import KEY
 from femkit.projects import door, names
@@ -54,12 +55,12 @@ def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     theirs = load_text(catalogue.shipped(now.file), type(part.data), now.file, {"units": c.units}) \
         if part.data is not None else None
     keys = differing(part.data.model_dump(by_alias=True), theirs.model_dump(by_alias=True)) if theirs else []
-    which = (f"these keys differ from your copy, some perhaps your own edits: "
-             f"{', '.join(f'{quoted(key_path(k))}' for k in keys)}" if keys
-             else "its keys are your copy's; its comments or its other files differ")
+    which = say("these keys differ from your copy, some perhaps your own edits: {keys}",
+                keys=[key_path(k) for k in keys]) if keys \
+        else say("its keys are your copy's; its comments or its other files differ")
     yield c.issue(part, code="shipped-changed", severity="info",
-                  message=f"femkit's {quoted(name)} changed since it was copied into your library; nothing is "
-                          f"applied: {which}; femkit's file is {now.file}")
+                  sentence=say("femkit's {name} changed since it was copied into your library; nothing is applied: "
+                               "{which}; femkit's file is {file}", name=name, which=which, file=Path(now.file)))
 
 
 REGISTERS = Registration(checks={KEY: check})

@@ -15,16 +15,22 @@ A piece the same as no shape, or as more than one, is not carried: the mesher re
 with its values. A shape two groups' pieces are the same as is named once by the mesher, which says
 so.
 
-Standard library only: it lies beside the programs that run with it in a job (framework.md § 1).
+Standard library and the message renderer, `sentence`, only: it lies beside the programs that run
+with it in a job (framework.md § 1).
 """
 
+try:                                     # femkit's own process
+    from femkit.core.sentence import Sentence, say
+except ImportError:                      # in a run: beside it
+    from sentence import Sentence, say
 
-def carried(groups: dict, shapes: dict, tolerance: float, extent: float) -> tuple[dict, list[str]]:
+
+def carried(groups: dict, shapes: dict, tolerance: float, extent: float) -> tuple[dict, list[Sentence]]:
     """``groups`` — each group of a `groups` document by name, with its pieces — carried onto
     ``shapes``, the mesher's: by dimension, each distinct shape's centre and measure, in its order.
     Returns the groups each shape is a piece of, sorted, by its dimension and its place in that
-    order; and each piece the same as no shape of its dimension, or as more than one, named with its
-    values."""
+    order; and each piece the same as no shape of its dimension, or as more than one, a sentence naming
+    its group, `group`, with its values."""
     names: dict[tuple[int, int], list[str]] = {}
     problems = []
     for name in sorted(groups):
@@ -36,9 +42,10 @@ def carried(groups: dict, shapes: dict, tolerance: float, extent: float) -> tupl
                 names.setdefault((d, same[0]), []).append(name)
                 continue
             centre = ", ".join(f"{x:.12g}" for x in piece["centre"])
-            problems.append(f"`{name}`'s {d}-D piece {piece['tag']}, centre ({centre}) and measure "
-                            f"{piece['measure']:.12g}, is the same as {len(same) or 'none'} of the {d}-D shapes the "
-                            "mesher read")
+            problems.append(say("{group}'s {dimension}-D piece {tag}, centre {centre} and measure {measure}, is the "
+                                "same as {count} of the {dimension}-D shapes the mesher read", group=name,
+                                dimension=say(str(d)), tag=piece["tag"], centre=f"({centre})",
+                                measure=f"{piece['measure']:.12g}", count=say(str(len(same) or "none"))))
     return names, problems
 
 

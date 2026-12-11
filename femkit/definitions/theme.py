@@ -28,7 +28,7 @@ from femkit.core.issues import Issue
 from femkit.core.persist import Inline, Key, CommentedKey, commented_text, key_comments, key_line
 from femkit.core.schema import (DefinitionError, Model, closest, key_path, meant, parse_text, pointer, problems, refuse,
                                  render)
-from femkit.core.words import listed, quoted
+from femkit.core.sentence import Sentence, say
 
 #: A design token's name within its namespace: lower case, words joined by `-`.
 TOKEN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -116,7 +116,7 @@ class Motion(Model):
 
     @model_validator(mode="after")
     def _apart(self) -> "Motion":
-        refuse("Motion", [(("timing", n), "a duration has this name: each is a token of its own")
+        refuse("Motion", [(("timing", n), say("a duration has this name: each is a token of its own"))
                           for n in self.timing if n in self.duration])
         return self
 
@@ -169,24 +169,28 @@ class Theme(Model):
             + [(("type", part, n), n) for part in ("size", "weight", "leading", "tracking")
                for n in getattr(self.type, part)] \
             + [(("motion", part, n), n) for part in ("duration", "easing", "timing") for n in getattr(self.motion, part)]
-        problems_ = [(at, "a token's name is lower case, its words joined by `-`") for at, n in names
+        problems_ = [(at, say("a token's name is lower case, its words joined by {mark}", mark="-")) for at, n in names
                      if not TOKEN.fullmatch(n)]
-        problems_ += [(("color", "scale", n), f"{quoted(v)} is no colour: a scale's colour is `#rrggbb`")
+        problems_ += [(("color", "scale", n), say("{value} is no colour: a scale's colour is {form}", value=v,
+                                                  form="#rrggbb"))
                       for n, v in c.scale.items() if not (HEX.fullmatch(v) and len(v) == 7)]
-        problems_ += [(("color", "opacity", n), f"{v} is no opacity: one is from 0 to 1") for n, v in c.opacity.items()
-                      if not 0 <= v <= 1]
+        problems_ += [(("color", "opacity", n), say("{value} is no opacity: one is from 0 to 1", value=v))
+                      for n, v in c.opacity.items() if not 0 <= v <= 1]
         for n, shades in c.named.items():
             if set(shades) != set(self.schemes):
-                problems_.append((("color", "named", n), f"a colour is given for each scheme: {', '.join(self.schemes)}"))
-            problems_ += [(("color", "named", n, side), f"{quoted(v)} is neither a colour of the scale nor `#rrggbb[aa]`")
+                problems_.append((("color", "named", n), say("a colour is given for each scheme: {schemes}",
+                                                             schemes=list(self.schemes))))
+            problems_ += [(("color", "named", n, side), say("{value} is neither a colour of the scale nor {form}",
+                                                            value=v, form="#rrggbb[aa]"))
                           for side, v in shades.items() if not HEX.fullmatch(v) and v not in c.scale]
         for kind, pairs in (("text", c.contrast.text), ("graphic", c.contrast.graphic)):
             for fore, backs in pairs.items():
-                problems_ += [(("color", "contrast", kind, fore, i), f"{listed(map(quoted, missing))} is no colour "
-                                                                     "the theme names")
+                problems_ += [(("color", "contrast", kind, fore, i), say("{missing} is no colour the theme names",
+                                                                         missing=missing))
                               for i, back in enumerate(backs) if (missing := [n for n in (fore, back) if n not in c.named])]
-        problems_ += [(("space", n), f"{v} px is off the {GRID} px grid") for n, v in self.space.items() if v % GRID]
-        problems_ += [(("layer", n, "shadow", i, "color"), f"{quoted(s.color)} is no colour of the theme")
+        problems_ += [(("space", n), say("{value} is off the {grid} grid", value=f"{v} px", grid=f"{GRID} px"))
+                      for n, v in self.space.items() if v % GRID]
+        problems_ += [(("layer", n, "shadow", i, "color"), say("{color} is no colour of the theme", color=s.color))
                       for n, layer in self.layer.items() for i, s in enumerate(layer.shadow) if s.color not in c.named]
         refuse("Theme", problems_)
         return self
@@ -210,12 +214,15 @@ class Low:
         """Their contrast; none where either is not opaque."""
         return contrast(self.a, self.b) if len(self.a) == len(self.b) == 7 else None
 
-    def __str__(self) -> str:
-        pair = f"{self.fore} ({self.a}) on {self.back} ({self.b}) in the {self.scheme} scheme"
+    @property
+    def sentence(self) -> Sentence:
+        """What the pair is, as a sentence: each colour with its value, and its contrast or why it has none."""
+        pair = say("{fore} ({a}) on {back} ({b}) in the {scheme} scheme", fore=self.fore, a=self.a, back=self.back,
+                   b=self.b, scheme=self.scheme)
         if self.ratio is None:
-            return f"{pair} is held to a contrast, so both are opaque: `#rrggbb`"
-        return (f"{pair} is {self.ratio:.2f}:1, under WCAG AA's {AA[self.kind]}:1 for "
-                f"{'text' if self.kind == 'text' else 'a graphic'}")
+            return say("{pair} is held to a contrast, so both are opaque: {form}", pair=pair, form="#rrggbb")
+        return say("{pair} is {ratio}:1, under WCAG AA's {aa}:1 for {what}", pair=pair, ratio=f"{self.ratio:.2f}",
+                   aa=say(str(AA[self.kind])), what=say("text" if self.kind == "text" else "a graphic"))
 
 
 def low_contrast(theme: Theme) -> list[Low]:
@@ -254,14 +261,14 @@ def helps(text: str) -> dict[Key, str]:
 def _text(file: Path) -> str:
     text = persist.read_text(file)
     if text is None:
-        raise DefinitionError(file, [("", "there is no such file")])
+        raise DefinitionError(file, [("", say("there is no such file"))])
     return text
 
 
-def _refused(theme: Theme) -> list[tuple[str, str]]:
+def _refused(theme: Theme) -> list[tuple[str, Sentence]]:
     """The pairs under their contrast, each a problem at its place: femkit's own theme, and its preset,
     are held to WCAG AA."""
-    return [(key_path(low.at), str(low)) for low in low_contrast(theme)]
+    return [(key_path(low.at), low.sentence) for low in low_contrast(theme)]
 
 
 def load(root: Path) -> Theme:
@@ -273,8 +280,9 @@ def load(root: Path) -> Theme:
     data = parse_text(text, file)
     theme = _validated(data, file)
     said = helps(text)
-    unsaid = [(key_path((*NAMED, n)), "a colour the page names says what it colours: one sentence, its help, in the "
-                                      "comment directly above it") for n in theme.color.named if (*NAMED, n) not in said]
+    unsaid = [(key_path((*NAMED, n)), say("a colour the page names says what it colours: one sentence, its help, in "
+                                          "the comment directly above it"))
+              for n in theme.color.named if (*NAMED, n) not in said]
     refused = _refused(theme) + unsaid
     if refused:
         raise DefinitionError(file, refused)
@@ -298,7 +306,8 @@ def load_preset(root: Path) -> Theme:
     preset = parse_text(_text(preset_file), preset_file)
     entries, unknown = _entries(preset, shipped)
     refused = [(key_path(at), reason) for at, reason, _ in unknown]
-    refused += [(key_path(at), "the preset sets only colours the page names, under `[color.named]`")
+    refused += [(key_path(at), say("the preset sets only colours the page names, under {table}",
+                                   table="[color.named]"))
                 for at, _ in entries if at[:len(NAMED)] != NAMED]
     if refused:
         raise DefinitionError(preset_file, refused)
@@ -318,7 +327,7 @@ def _entries(data: Mapping[str, Any], shipped: Mapping[str, Any], at: Key = ()) 
     unknown key of a model is said (core.md § 2): each the file does not set, or sets in part — a
     colour given for one scheme may still take another."""
     entries: list[tuple[Key, Any]] = []
-    unknown: list[tuple[Key, str, tuple[str, ...]]] = []
+    unknown: list[tuple[Key, Sentence, tuple[str, ...]]] = []
     free = [k for k, v in shipped.items() if k not in data
             or isinstance(v, dict) and isinstance(data[k], dict) and set(v) - set(data[k])]
     for name, value in data.items():
@@ -327,7 +336,8 @@ def _entries(data: Mapping[str, Any], shipped: Mapping[str, Any], at: Key = ()) 
             noun = "colour" if at[:2] in (NAMED, ("color", "scale")) and len(at) == 2 else "key"
             ranked = closest(name, free)
             near = meant(name, ranked)
-            unknown.append((here, f"{quoted(name)} is no {noun} here" + (near or ": femkit's theme holds no such key"),
+            unknown.append((here, say("{name} is no {noun} here{meant}", name=name, noun=say(noun),
+                                      meant=near or say(": femkit's theme holds no such key")),
                             tuple(key_path((k,)) for k in ranked)))
         elif isinstance(value, dict) and isinstance(shipped[name], dict):
             more, missed = _entries(value, shipped[name], here)
@@ -382,9 +392,9 @@ def laid(text: str, file: Path, root: Path) -> Laid:
     shipped = parse_text(_text(shipped_file), shipped_file)
     base = _validated(shipped, shipped_file)
 
-    def at_key(severity: str, code: str, where: str, message: str, right: str | None = None,
+    def at_key(severity: str, code: str, where: str, sentence: Sentence, right: str | None = None,
                choices: tuple[str, ...] = ()) -> Issue:
-        return Issue(severity=severity, code=code, subject=where or str(file), message=message, file=str(file),
+        return Issue(severity=severity, code=code, subject=where or str(file), sentence=sentence, file=str(file),
                      key=where or None, line=key_line(text, where) if where else None, right=right, choices=choices)
 
     try:
@@ -393,9 +403,10 @@ def laid(text: str, file: Path, root: Path) -> Laid:
         (p, *_) = exc.problems
         return Laid(base, [], [Issue(severity="error", code="not-toml", subject=str(file), file=str(file),
                                      key=p.path or None, line=p.line,
-                                     message=f"nothing of it is taken, femkit's theme is drawn: {p.reason}")])
+                                     sentence=say("nothing of it is taken, femkit's theme is drawn: {reason}",
+                                                  reason=p.reason))])
     entries, unknown = _entries(data, shipped)
-    issues = [at_key("error", "not-in-theme", key_path(at), f"left out: {reason}", choices=choices)
+    issues = [at_key("error", "not-in-theme", key_path(at), say("left out: {reason}", reason=reason), choices=choices)
               for at, reason, choices in unknown]
     while True:
         try:
@@ -408,19 +419,20 @@ def laid(text: str, file: Path, root: Path) -> Laid:
                 owner = _owner(p.path, entries)
                 if owner is None:              # a problem no entry of the person's makes: nothing taken
                     out = dict(enumerate(entries))
-                    issues.append(at_key("error", "bad-value", p.path, f"nothing of the file is taken: {p.reason}",
+                    issues.append(at_key("error", "bad-value", p.path,
+                                         say("nothing of the file is taken: {reason}", reason=p.reason),
                                          p.right, p.choices))
                     break
                 out.setdefault(owner, p)
             else:
-                issues += [at_key("error", "bad-value", key_path(entries[i][0]), f"left out, femkit's value kept: "
-                                                                                    f"{p.reason}", p.right, p.choices)
+                issues += [at_key("error", "bad-value", key_path(entries[i][0]),
+                                  say("left out, femkit's value kept: {reason}", reason=p.reason), p.right, p.choices)
                            for i, p in sorted(out.items())]
             entries = [e for i, e in enumerate(entries) if i not in out]
     set_by = {at[2]: key_path(at[:3]) for at, _ in entries if at[:2] == NAMED and len(at) >= 3}
     for low in low_contrast(theme):
         where = set_by.get(low.fore) or set_by.get(low.back) or ""
-        issues.append(at_key("warning", "low-contrast", where, f"drawn as written: {low}"))
+        issues.append(at_key("warning", "low-contrast", where, say("drawn as written: {pair}", pair=low.sentence)))
     return Laid(theme, entries, issues)
 
 

@@ -40,11 +40,8 @@ def test_schema_check_holds_the_project_files_tables_to_the_environments_your_sc
     assert kit.run("schema.check").issues == []
     stages = definitions / "stages.toml"
     kit.rewrite(stages, 'environment = "postprocess"', 'environment = "model_prep"')
-    said = sorted(i.message.split(": ", 1)[1] for i in kit.run("schema.check").issues)
-    assert said == ["the project file's table `[postprocess]`: no stage kind that runs your scripts runs in "
-                    "`postprocess`, so no script would import what it lists",
-                    "the stage kind `observe` runs your scripts in `model_prep`, which has no table of packages "
-                    "in the project file, so what those scripts need could not be listed"]
+    said = sorted(kit.apart(i.sentence, "said") for i in kit.run("schema.check").issues)
+    assert said == [["[postprocess]", "postprocess"], ["observe", "model_prep"]]     # the table; the kind, its environment
 
 
 def test_a_project_declares_its_scripts_packages_each_with_the_name_it_is_imported_by(laplace):

@@ -11,11 +11,14 @@ reads a test's outcome, nor writes a line of the runner's.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import Field
 
 from femkit.core import dirs, text, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
+from femkit.core.sentence import say
 from femkit.envs import inside, layout
 from femkit.envs.state import observe, usable
 from femkit.server.requests import WEB_TEST, PageTestsRequest
@@ -37,7 +40,7 @@ class PageTestsOutcome(Outcome):
     def report(self) -> view.Report:
         blocks = [view.Text(text=line) for line in self.said]
         if self.status != "done":
-            blocks.append(view.Text(text=text.said(declared().words.log, path=text.path(self.log))))
+            blocks.append(view.Text(text=str(say(declared().words.log, path=Path(self.log)))))
         return view.Report(blocks=blocks)
 
 

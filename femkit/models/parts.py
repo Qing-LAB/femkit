@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from femkit.core.issues import Issue
 from femkit.core.schema import (Measured, Model, allowed, classes, field_extras, field_named, meant, nearest,
                                 references, values_of)
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.materials.assign import ASSIGNMENT, DATASETS, GROUP, PROPERTY
 from femkit.materials.material import Answer, answering
 from femkit.projects import door
@@ -127,13 +127,14 @@ def datasets(c: Checking, part: ProjectPart) -> dict[str, dict[str, Answer]]:
 
 # ------------------------------------------------------------------ what every part of this package checks
 
-def called(address: Address) -> str:
-    """A part as a sentence names it: `the project file`; any other by its address, as a person
-    names it in a command and `project check` lists it — `` `observables:layer_energies` `` — so a
-    kind named in the plural, as an observables part's is, never reads as many (projects.md § 5)."""
+def called(address: Address) -> Sentence | str:
+    """A part as a sentence names it, a value for `say`: `the project file`, in words; any other by
+    its address, set apart, as a person names it in a command and `project check` lists it —
+    `` `observables:layer_energies` `` — so a kind named in the plural, as an observables part's is,
+    never reads as many (projects.md § 5)."""
     if address.name is None:
-        return "the project file"
-    return quoted(address)
+        return say("the project file")
+    return str(address)
 
 
 @dataclass(frozen=True)
@@ -177,7 +178,8 @@ def cited(c: Checking, part: ProjectPart) -> Iterator[Issue]:
             right = [m.near if n == m.name else n for n in _value(part.data, m.keys)]
         yield c.issue(part, *m.keys, code="no-such-part", label=m.name, right=right,
                       choices=() if right is not None else m.there,
-                      message=f"the project holds no {' or '.join(m.kinds)} {quoted(m.name)}" + meant(m.name, m.there))
+                      sentence=say("the project holds no {kinds} {name}{meant}", kinds=one_of(spoken(k) for k in m.kinds),
+                                   name=m.name, meant=meant(m.name, m.there)))
 
 
 def _value(data: Any, keys: tuple[str, ...]) -> Any:

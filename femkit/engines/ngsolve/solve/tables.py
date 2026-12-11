@@ -22,8 +22,9 @@ femkit's own process; femkit's library and main loop find each section by it, in
 So a physics is never named as a key or a section of its step: `kind`, `physics`, `takes_from`,
 `numerics` (`taken`).
 
-Standard library only, and no import of femkit's: it lies beside the main loop in a run, imported
-as `tables`, and femkit's own process imports it as `femkit.engines.ngsolve.solve.tables`
+Standard library only, and no import of femkit's but the message renderer, `sentence`, by which it
+says a section the tables lack: it lies beside the main loop in a run, imported as `tables`, with
+`sentence` beside it, and femkit's own process imports it as `femkit.engines.ngsolve.solve.tables`
 (framework.md § 1). It imports no solver library.
 """
 
@@ -32,6 +33,11 @@ from __future__ import annotations
 import json
 import math
 import re
+
+try:                                     # femkit's own process
+    from femkit.core.sentence import say
+except ImportError:                      # in a run: beside it
+    from sentence import say
 
 #: The tables' schema number, which `[case]` states and femkit's library checks.
 SCHEMA = 1
@@ -107,7 +113,7 @@ def table(case: dict, section: str, step: str | None = None, physics: str | None
     Refused, a LookupError naming its heading: a section the tables lack."""
     held = _at(case, path(section, step, physics))
     if held is None:
-        raise LookupError(f"the tables have no section [{heading(section, step, physics)}]")
+        raise LookupError(say("the tables have no section {section}", section=f"[{heading(section, step, physics)}]"))
     return held
 
 

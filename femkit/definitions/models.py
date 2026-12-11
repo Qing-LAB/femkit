@@ -17,7 +17,7 @@ from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveIn
 
 from femkit.core.schema import (SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
                                  templated)
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.definitions.meshers import EngineRoute
 from femkit.definitions.programs import PATH as PROGRAM_PATH, is_path, paths, reached
 from femkit.engines import GENERIC
@@ -42,9 +42,9 @@ class ControlDefinition(Model):
     def _bare_names(cls, channels: list[str]) -> list[str]:
         if any(not c or c != c.strip() or " " in c or c.startswith("#") for c in channels) \
                 or len(set(channels)) != len(channels):
-            raise ValueError("one bare channel name a line, none repeated: the install script passes each line "
-                             "to the manager as it stands, so a blank line, a space or a comment would be a "
-                             "channel")
+            raise ValueError(say("one bare channel name a line, none repeated: the install script passes each line "
+                                 "to the manager as it stands, so a blank line, a space or a comment would be a "
+                                 "channel"))
         return channels
 
 
@@ -53,7 +53,8 @@ class ControlDefinition(Model):
     def _one_python(cls, deps: list[str]) -> list[str]:
         pins = [d for d in deps if _PYTHON_PIN.match(d)]
         if len(pins) != 1:
-            raise ValueError("needs exactly one `python=X.Y` line: it is the Python minor every environment shares")
+            raise ValueError(say("needs exactly one {pin} line: it is the Python minor every environment shares",
+                                 pin="python=X.Y"))
         return deps
 
     @property
@@ -72,7 +73,7 @@ Id = Annotated[str, matching(_ID)]
 def _relative_path(text: str) -> str:
     p = PurePosixPath(text)
     if p.is_absolute() or ".." in p.parts or not p.parts:
-        raise ValueError(f"{text!r} must be a relative path inside the tree")
+        raise ValueError(say("{text} must be a relative path inside the tree", text=text))
     return text
 
 
@@ -120,9 +121,9 @@ class Packages(Model):
     @classmethod
     def _no_pip(cls, pip: list[str | OptInPackage]) -> list[str | OptInPackage]:
         if any(isinstance(p, str) for p in pip):
-            raise ValueError("femkit installs nothing with pip — but an opt-in record of test tooling, "
-                             "{ spec = \"…\", opt_in = \"…\" }: what pip installs sits outside the solve; take each "
-                             "from conda-forge, or build it (envs.md § 3.7)")
+            raise ValueError(say("femkit installs nothing with pip — but an opt-in record of test tooling, {record}: "
+                                 "what pip installs sits outside the solve; take each from conda-forge, or build it",
+                                 record='{ spec = "…", opt_in = "…" }'))
         return pip
 
     @property
@@ -192,11 +193,12 @@ LAUNCH_PLACEHOLDERS = frozenset({"ranks"})
 def _launcher(argv: list[str]) -> list[str]:
     """How a program starts on several ranks (envs.md § 3.3): not empty, and passes {ranks}."""
     if not argv:
-        raise ValueError("an empty launch line starts nothing")
+        raise ValueError(say("an empty launch line starts nothing"))
     for arg in argv:
         check_placeholders(arg, LAUNCH_PLACEHOLDERS)
     if not any("{ranks}" in a for a in argv):
-        raise ValueError("the launch line must pass {ranks}, or every program runs on the wrong number of processes")
+        raise ValueError(say("the launch line must pass {ranks}, or every program runs on the wrong number of processes",
+                             ranks="{ranks}"))
     return argv
 
 
@@ -261,20 +263,21 @@ class Toolchain(Model):
 
     @model_validator(mode="after")
     def _languages(self) -> "Toolchain":
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if self.mpi is not None and set(self.mpi.wrappers) - set(self.compilers):
-            problems.append(((), "mpi.wrappers: a wrapper for a language the toolchain has no compiler for"))
+            problems.append(((), say("{wrappers}: a wrapper for a language the toolchain has no compiler for",
+                                     wrappers="mpi.wrappers")))
         if "fortran" in self.compilers and self.fortran is None:
-            problems.append((("fortran",), "a Fortran toolchain names the package whose pin sets its Fortran "
-                                           "libraries' limit, and the runtime held below it: "
-                                           "fortran = { compiler = \"…\", runtime = \"…\" }"))
+            problems.append((("fortran",), say("a Fortran toolchain names the package whose pin sets its Fortran "
+                                               "libraries' limit, and the runtime held below it: {form}",
+                                               form='fortran = { compiler = "…", runtime = "…" }')))
         elif "fortran" not in self.compilers and self.fortran is not None:
-            problems.append((("fortran",), "`compilers` names no fortran: there is no Fortran compiler whose pin "
-                                           "would set a limit"))
+            problems.append((("fortran",), say("{compilers} names no fortran: there is no Fortran compiler whose pin "
+                                               "would set a limit", compilers="compilers")))
         elif self.fortran is not None and self.fortran_major is None:
-            problems.append((("packages",), f"a Fortran toolchain pins {self.fortran.compiler} to a version, e.g. "
-                                            f"{self.fortran.compiler}=14.4: its Fortran libraries' limit follows "
-                                            "from it"))
+            problems.append((("packages",), say("a Fortran toolchain pins {compiler} to a version, e.g. {example}: its "
+                                                "Fortran libraries' limit follows from it", compiler=self.fortran.compiler,
+                                                example=f"{self.fortran.compiler}=14.4")))
         refuse(type(self).__name__, problems)
         return self
 
@@ -352,7 +355,7 @@ BUILD_OPTION_PLACEHOLDERS = frozenset({"prefix", "source", "build"})
 
 def _option_value(value: Any) -> bool | int | float | str:
     if not isinstance(value, (bool, int, float, str)):
-        raise ValueError("a CMake option is a boolean, a number or text")
+        raise ValueError(say("a CMake option is a boolean, a number or text"))
     return value
 
 
@@ -383,7 +386,8 @@ class Build(Model):
     def _one_place_per_option(self) -> "Build":
         both = sorted(set(self.options) & set(self.cuda_options))
         if both:
-            raise ValueError(f"in both options and cuda_options: {', '.join(both)}")
+            raise ValueError(say("in both {options} and {cuda_options}: {both}", options="options",
+                                 cuda_options="cuda_options", both=both))
         return self
 
     @field_validator("options", "cuda_options")
@@ -391,13 +395,13 @@ class Build(Model):
     def _options(cls, options: dict) -> dict:
         owned = sorted(set(options) & FRAMEWORK_OPTIONS.keys())
         if owned:
-            raise ValueError(f"framework-owned options cannot be declared: {', '.join(owned)}")
+            raise ValueError(say("options femkit sets itself cannot be declared: {owned}", owned=owned))
         for key, value in options.items():
             if isinstance(value, str):
                 try:
                     check_placeholders(value, BUILD_OPTION_PLACEHOLDERS)
                 except ValueError as exc:
-                    raise ValueError(f"{key}: {exc}") from None
+                    raise ValueError(say("{key}: {why}", key=key, why=exc.args[0])) from None
         return options
 
 
@@ -422,7 +426,7 @@ class Expectation(Model):
     @model_validator(mode="after")
     def _some_bound(self) -> "Expectation":
         if self.min is None and self.max is None and self.equals is None:
-            raise ValueError("states no bound: give min, max or equals")
+            raise ValueError(say("states no bound: give {bounds}", bounds=one_of(["min", "max", "equals"])))
         return self
 
 
@@ -464,15 +468,18 @@ class Check(Model):
     @model_validator(mode="after")
     def _kind_fields(self) -> "Check":
         needs = {"command": ("run",), "ctest": ("build", "test"), "pytest": ("source", "tests")}[self.kind]
-        problems = [((name,), f"a {self.kind} check needs {name}") for name in needs if not getattr(self, name)]
+        problems = [((name,), say("a {kind} check needs {name}", kind=self.kind, name=name)) for name in needs
+                    if not getattr(self, name)]
         if self.kind == "command" and self.run and not (len(self.run) > RUNS and self.run[0] == PYTHON
                                                          and re.fullmatch(PROGRAM_PATH, self.run[RUNS])):
-            problems.append((("run",), f"a command check runs `{PYTHON}`, then its program by its key in "
-                                       "`programs.toml`, its path from femkit/engines/, then its arguments"))
+            problems.append((("run",), say("a command check runs {python}, then its program by its key in "
+                                           "`programs.toml`, its path from {folder}, then its arguments", python=PYTHON,
+                                           folder="femkit/engines/")))
         if not self.upstream_verdict and self.kind != "ctest":
-            problems.append((("upstream_verdict",), "only a ctest has an upstream verdict to set aside"))
-        problems += [(("expect", name), f"the runner compares the {name} the reader reports with the check's own "
-                                        f"{quoted(name)}: `expect` does not name them") for name in RUN_QUANTITIES
+            problems.append((("upstream_verdict",), say("only a ctest has an upstream verdict to set aside")))
+        problems += [(("expect", name), say("the runner compares the {quantity} the reader reports with the check's own "
+                                            "{name}: {expect} does not name them", quantity=spoken(name), name=name,
+                                            expect="expect")) for name in RUN_QUANTITIES
                      if name in self.expect]
         refuse(type(self).__name__, problems)
         return self
@@ -630,18 +637,21 @@ class EngineInputs(Model):
     def _sections(self) -> "EngineInputs":
         """Each row's `section` one its closed list declares; where it declares one, each row names
         its section, and each default its keyword too (translation.md §§ 6.2–6.4)."""
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         for at, row in self.rows():
             if row.section is not None and row.section not in self.sections:
-                problems.append(((*at, "section"), f"{row.section!r} is no section `sections` declares"
-                                                   + (f" (they are: {', '.join(self.sections)})" if self.sections
-                                                      else ": it declares none")))
+                problems.append(((*at, "section"), say("{section} is no section {sections} declares (they are: "
+                                                       "{declared})", section=row.section, sections="sections",
+                                                       declared=list(self.sections)) if self.sections else
+                                 say("{section} is no section {sections} declares: it declares none",
+                                     section=row.section, sections="sections")))
             elif row.section is None and self.sections:
-                problems.append(((*at,), "names no `section`: where `sections` is declared, each row names the "
-                                         "one its line goes in"))
+                problems.append(((*at,), say("names no {section}: where {sections} is declared, each row names the one "
+                                             "its line goes in", section="section", sections="sections")))
             if isinstance(row, Default) and row.keyword is None and self.sections:
-                problems.append(((*at,), "names no `keyword`: where `sections` is declared, each default names the "
-                                         "keyword its line spells it under"))
+                problems.append(((*at,), say("names no {keyword}: where {sections} is declared, each default names the "
+                                             "keyword its line spells it under", keyword="keyword",
+                                             sections="sections")))
         refuse("EngineInputs", problems)
         return self
 
@@ -740,27 +750,29 @@ class EnvironmentDefinition(Model):
         the registered engines with the reader IDs each registers, when the context gives them
         (core.md § 2: an outside fact arrives in the context, never from a global)."""
         engines = (info.context or {}).get("engines")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if engines is not None and self.engine is not None and self.engine not in engines:
-            problems.append((("engine",), f"no engine adapter registers {self.engine!r} "
-                                          f"(registered: {', '.join(sorted(engines)) or 'none'})"))
+            problems.append((("engine",), say("no engine adapter registers {engine} (registered: {registered})",
+                                              engine=self.engine, registered=sorted(engines))))
         problems += self._mpi_problems()
         if self.tool:
             for key in ("toolchain", "sources", "builds", "agreements", "cuda", "thread_variables", "fixed_variables"):
                 if getattr(self, key):
-                    problems.append(((key,), "a tool environment has none: it runs no engine (envs.md § 3.6)"))
+                    problems.append(((key,), say("a tool environment has none: it runs no engine")))
             for n, c in enumerate(self.checks):  # no build or source to test, no engine to read with
                 if c.kind != "command":
-                    problems.append((("checks", n, "kind"), f"a tool environment's checks are commands, not {c.kind} "
-                                                             "(envs.md § 3.6)"))
+                    problems.append((("checks", n, "kind"), say("a tool environment's checks are commands, not {kind}",
+                                                                kind=c.kind)))
                 if c.read not in GENERIC:
-                    problems.append((("checks", n, "read"), f"no reader {c.read!r} for a tool environment, which has "
-                                     f"no engine: the generic readers are {', '.join(sorted(GENERIC))}"))
+                    problems.append((("checks", n, "read"), say("no reader {read} for a tool environment, which has no "
+                                                                "engine: the generic readers are {generic}",
+                                                                read=c.read, generic=sorted(GENERIC))))
         elif self.control_packages:
-            problems.append((("control_packages",), "only a tool environment takes the control environment's "
-                                                   "packages; an engine's are its own"))
+            problems.append((("control_packages",), say("only a tool environment takes the control environment's "
+                                                        "packages; an engine's are its own")))
         for var in sorted(set(self.thread_variables) & set(self.fixed_variables)):
-            problems.append((("fixed_variables", var), "also in thread_variables; a variable is in one or the other"))
+            problems.append((("fixed_variables", var), say("also in {thread_variables}; a variable is in one or the "
+                                                           "other", thread_variables="thread_variables")))
         part = self.cuda_part
         own = {"source": {s.id for s in self.sources}, "build": {b.id for b in self.builds}}
         known = {"source": own["source"] | {s.id for s in part.sources},
@@ -772,28 +784,31 @@ class EnvironmentDefinition(Model):
             seen: set[str] = set()
             for where, item in items:
                 if item.id in seen:
-                    problems.append(((*where, "id"), f"ID {item.id!r} repeats"))
+                    problems.append(((*where, "id"), say("the ID {id} repeats", id=item.id)))
                 seen.add(item.id)
         if (self.builds or part.builds) and self.toolchain is None:
-            problems.append((("toolchain",), "an environment with builds declares the toolchain they use"))
+            problems.append((("toolchain",), say("an environment with builds declares the toolchain they use")))
         marked = any(b.cuda_architectures or b.cuda_options for b in self.builds) or any(c.device for c in self.checks)
         if self.cuda is None and marked:
-            problems.append((("cuda",), "a build compiled for CUDA, a CUDA option or a device check needs the [cuda] part"))
+            problems.append((("cuda",), say("a build compiled for CUDA, a CUDA option or a device check needs the "
+                                            "{cuda} part", cuda="[cuda]")))
         if self.cuda is not None and not (marked or part.packages or part.executables or part.sources or part.builds):
-            problems.append((("cuda",), "adds nothing: its environment would be this one under another name"))
+            problems.append((("cuda",), say("adds nothing: its environment would be this one under another name")))
         for n, b in enumerate(part.builds):
             if b.cuda_options:
-                problems.append((("cuda", "builds", n, "cuda_options"), "a [cuda] build exists only in the CUDA "
-                                 "environment: its options go in `options`"))
+                problems.append((("cuda", "builds", n, "cuda_options"), say("a {cuda} build exists only in the CUDA "
+                                                                            "environment: its options go in {options}",
+                                                                            cuda="[cuda]", options="options")))
         # A build of the definition builds the definition's sources, and names [cuda]'s ids only where the CUDA
         # environment alone reads them: in `after` (dropped without CUDA) and in `cuda_options`.
         for where, b in located["builds"]:
             reach = known if where[0] == "cuda" else own
             if b.source not in reach["source"]:
-                problems.append(((*where, "source"), f"no source {b.source!r} is declared where this build may use it"))
+                problems.append(((*where, "source"), say("no source {source} is declared where this build may use it",
+                                                         source=b.source)))
             for m, dep in enumerate(b.after):
                 if dep not in known["build"]:
-                    problems.append(((*where, "after", m), f"no build {dep!r} is declared"))
+                    problems.append(((*where, "after", m), say("no build {build} is declared", build=dep)))
             for field, scope, values in (("options", reach, b.options), ("cuda_options", known, b.cuda_options)):
                 for key, value in values.items():
                     if not isinstance(value, str):
@@ -801,64 +816,73 @@ class EnvironmentDefinition(Model):
                     for name, arg in placeholders(value):
                         at = (*where, field, key)
                         if name in known and arg is None:
-                            problems.append((at, f"{{{name}}} needs an ID: {{{name}:<id>}}"))
+                            problems.append((at, say("{placeholder} needs an ID: {form}", placeholder="{%s}" % name,
+                                                     form="{%s:<id>}" % name)))
                         elif name in known and arg not in scope[name]:
-                            problems.append((at, f"{{{name}:{arg}}}: no {name} {arg!r} is declared where this "
-                                                 "option may name it"))
+                            problems.append((at, say("{placeholder}: no {kind} {id} is declared where this option may "
+                                                     "name it", placeholder="{%s:%s}" % (name, arg), kind=spoken(name),
+                                                     id=arg)))
                         elif name not in known and arg is not None:
-                            problems.append((at, f"{{{name}:{arg}}}: {{{name}}} takes no argument"))
+                            problems.append((at, say("{placeholder}: {name} takes no argument",
+                                                     placeholder="{%s:%s}" % (name, arg), name="{%s}" % name)))
         members: dict[str, int] = {}
         for n, c in enumerate(self.checks):
             reach = known if c.device else own  # a check every environment runs uses what every one has
             if c.build is not None and c.build not in reach["build"]:
-                problems.append((("checks", n, "build"), f"no build {c.build!r} is declared where this check runs"))
+                problems.append((("checks", n, "build"), say("no build {build} is declared where this check runs",
+                                                             build=c.build)))
             if c.source is not None and c.source not in reach["source"]:
-                problems.append((("checks", n, "source"), f"no source {c.source!r} is declared where this check runs"))
+                problems.append((("checks", n, "source"), say("no source {source} is declared where this check runs",
+                                                              source=c.source)))
             if c.agree is not None:
                 if c.agree not in self.agreements:
-                    problems.append((("checks", n, "agree"), f"no agreement {c.agree!r} is declared"))
+                    problems.append((("checks", n, "agree"), say("no agreement {agree} is declared", agree=c.agree)))
                 members[c.agree] = members.get(c.agree, 0) + 1
         for group in self.agreements:
             if members.get(group, 0) < 2:
-                problems.append((("agreements", group), "an agreement group needs at least two checks"))
+                problems.append((("agreements", group), say("an agreement group needs at least two checks")))
         cycle = _cycle({b.id: b.after for b in [*self.builds, *part.builds]})
         if cycle:
-            problems.append((("builds",), f"builds depend on each other in a cycle: {' -> '.join(cycle)}"))
+            problems.append((("builds",), say("builds depend on each other in a cycle: {cycle}",
+                                              cycle=" -> ".join(cycle))))
         readers = engines.get(self.engine) if engines is not None and self.engine is not None else None
         if readers is not None:
             for n, c in enumerate(self.checks):
                 if c.read not in readers | GENERIC.keys():
-                    problems.append((("checks", n, "read"), f"no reader {c.read!r}: the generic readers and "
-                                     f"{self.engine}'s are {', '.join(sorted(readers | GENERIC.keys()))}"))
+                    problems.append((("checks", n, "read"), say("no reader {read}: the generic readers and {engine}'s "
+                                                                "are {readers}", read=c.read, engine=self.engine,
+                                                                readers=sorted(readers | GENERIC.keys()))))
         refuse(type(self).__name__, problems + self.references(info.context or {}))
         return self
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
         gives none (definitions.md § 2.2): against femkit's `programs`, its parser's path, its main loop,
         each formulation's module among those its main loop runs with (workflow.md § 2.1; models.md
         § 9.1), and each command check's program (envs.md § 5.2); against the `environments`' names,
         the one its parser's read runs in."""
         programs, environments = context.get("programs"), context.get("environments")
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if environments is not None and self.parser is not None and self.parser.read not in environments:
-            problems.append((("parser", "read"), f"{self.parser.read!r} is no environment (they are: "
-                                                 f"{', '.join(sorted(environments))})"))
+            problems.append((("parser", "read"), say("{environment} is no environment (they are: {environments})",
+                                                     environment=self.parser.read, environments=sorted(environments))))
         if programs is None:
             return problems
-        problems += [(("checks", n, "run"), f"{c.run[RUNS]!r} is none of femkit's programs in `programs.toml`")
+        problems += [(("checks", n, "run"), say("{program} is none of femkit's programs in `programs.toml`",
+                                                program=c.run[RUNS]))
                      for n, c in enumerate(self.checks)
                      if c.kind == "command" and c.run and len(c.run) > RUNS and c.run[RUNS] not in paths(programs)]
         if self.parser is None:
             return problems
-        problems += [(("parser", key), f"{path!r} is none of femkit's programs in `programs.toml`")
+        problems += [(("parser", key), say("{program} is none of femkit's programs in `programs.toml`", program=path))
                      for key, path in (("path", self.parser.path), ("solve", self.parser.solve))
                      if path is not None and not (is_path(path) and path in programs)]
         if self.parser.solve is None or self.parser.solve not in programs:
             return problems
         chain = reached(programs, [self.parser.solve])
-        return problems + [(("inputs", "writes", f), f"its module, {self.parser.formulation(f)}, is none of the "
-                                                     f"modules its main loop, {self.parser.solve}, runs with")
+        return problems + [(("inputs", "writes", f), say("its module, {module}, is none of the modules its main loop, "
+                                                         "{loop}, runs with", module=self.parser.formulation(f),
+                                                         loop=self.parser.solve))
                            for f in (self.inputs.writes if self.inputs is not None else ())
                            if self.parser.formulation(f) not in chain]
 
@@ -874,24 +898,24 @@ class EnvironmentDefinition(Model):
         which `built` adds to them. None without a toolchain, where no build compiles."""
         return self.toolchain.killed if self.toolchain is not None else []
 
-    def _mpi_problems(self) -> list[tuple[tuple, str]]:
+    def _mpi_problems(self) -> list[tuple[tuple, Sentence]]:
         """What is wrong with the MPI it runs on (envs.md § 3.3): libraries taken as an MPI's build
         without one, or listed in `conda` too; a command check on several ranks with no launch line
         to start it."""
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if self.packages.mpi and not self.on_mpi:
-            problems.append((("packages", "mpi"), "libraries taken as an MPI's build need a `[toolchain.mpi]`: "
-                                                  "without it the environment runs on no MPI"))
+            problems.append((("packages", "mpi"), say("libraries taken as an MPI's build need a {mpi}: without it the "
+                                                      "environment runs on no MPI", mpi="[toolchain.mpi]")))
         conda = {package_name(c if isinstance(c, str) else c.spec) for c in self.packages.conda}
         for n, name in enumerate(self.packages.mpi):
             if name in conda:
-                problems.append((("packages", "mpi", n), f"{name} is in `conda` too: list it once, here, where it "
-                                                         "is taken as the MPI's build"))
+                problems.append((("packages", "mpi", n), say("{name} is in {conda} too: list it once, here, where it is "
+                                                             "taken as the MPI's build", name=name, conda="conda")))
         for n, c in enumerate(self.checks):
             if c.kind == "command" and c.ranks > 1 and not self.on_mpi:
-                problems.append((("checks", n, "ranks"), "a command on several ranks starts by the launch line of "
-                                                         "the MPI its environment runs on, and this one has no "
-                                                         "`[toolchain.mpi]`"))
+                problems.append((("checks", n, "ranks"), say("a command on several ranks starts by the launch line of "
+                                                             "the MPI its environment runs on, and this one has no "
+                                                             "{mpi}", mpi="[toolchain.mpi]")))
         return problems
 
     def built(self, cuda: bool) -> "EnvironmentDefinition":
@@ -989,12 +1013,12 @@ def _manager_argv(*passes: str) -> Any:
 
     def check(argv: list[str]) -> list[str]:
         if not argv or argv[0] != "{exe}":
-            raise ValueError("a manager command starts with {exe}")
+            raise ValueError(say("a manager command starts with {exe}", exe="{exe}"))
         for arg in argv:
             check_placeholders(arg, own)
         missing = [p for p in passes if not any("{%s}" % p in a for a in argv)]
         if missing:
-            raise ValueError("must pass " + ", ".join("{%s}" % p for p in missing))
+            raise ValueError(say("must pass {missing}", missing=["{%s}" % p for p in missing]))
         return argv
 
     return Annotated[list[str], AfterValidator(check), Field(json_schema_extra={"placeholders": sorted(own)})]
@@ -1013,7 +1037,7 @@ def _passing(passes: str) -> Any:
         for arg in argv:
             check_placeholders(arg, frozenset({passes}))
         if not any("{%s}" % passes in a for a in argv):
-            raise ValueError("must pass {%s}" % passes)
+            raise ValueError(say("must pass {placeholder}", placeholder="{%s}" % passes))
         return argv
 
     return Annotated[list[str], AfterValidator(check), Field(json_schema_extra={"placeholders": [passes]})]
@@ -1058,7 +1082,7 @@ class Settings(Model):
     def _once(self) -> "Settings":
         both = sorted(set(self.neutralised) & set(self.refused))
         if both:
-            raise ValueError(f"{', '.join(both)}: a setting is set aside or refused, never both")
+            raise ValueError(say("{both}: a setting is set aside or refused, never both", both=both))
         return self
 
 
@@ -1162,9 +1186,9 @@ class ManagerKind(Model):
         try:
             compiled = re.compile(pattern)
         except re.error as exc:
-            raise ValueError(f"not a regular expression: {exc}") from None
+            raise ValueError(say("not a regular expression: {why}", why=Sentence.plain(str(exc)))) from None
         if compiled.groups < 1:
-            raise ValueError("needs a group that captures the version")
+            raise ValueError(say("needs a group that captures the version"))
         return pattern
 
 
@@ -1180,9 +1204,10 @@ class Naming(Model):
     def _named(cls, text: str) -> str:
         check_placeholders(text, frozenset({"name"}))
         if "{name}" not in text:
-            raise ValueError("must pass {name}: two environments would have one name")
+            raise ValueError(say("must pass {name}: two environments would have one name", name="{name}"))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", text.replace("{name}", "x")):
-            raise ValueError("a name is a letter or digit, then letters, digits, '.', '_' or '-'")
+            raise ValueError(say("a name is a letter or digit, then letters, digits, {marks}",
+                                 marks=one_of([".", "_", "-"])))
         return text
 
 
@@ -1235,11 +1260,12 @@ class ProcessStart(Model):
     def _no_path(self) -> "ProcessStart":
         named = [*self.passes, *self.sets]
         if "PATH" in named:
-            raise ValueError("`PATH` is `path`, the system's own: it is neither passed nor set")
+            raise ValueError(say("{variable} is {path}, the system's own: it is neither passed nor set",
+                                 variable="PATH", path="path"))
         idle = [r for r in self.removes if not any(meet(r, p) for p in self.passes)]
         if idle:
-            raise ValueError(f"removes {', '.join(idle)}, which no pattern of passes takes: a variable no pattern "
-                             "passes is never kept, so the entry removes nothing")
+            raise ValueError(say("removes {idle}, which no pattern of {passes} takes: a variable no pattern passes is "
+                                 "never kept, so the entry removes nothing", idle=idle, passes="passes"))
         return self
 
     @field_validator("step_variables")
@@ -1248,8 +1274,8 @@ class ProcessStart(Model):
         outside = [name for name, value in values.items()
                    if not value.startswith("{prefix}/") or ".." in PurePosixPath(value).parts]
         if outside:
-            raise ValueError(f"{', '.join(outside)}: each is a folder inside the prefix, `{{prefix}}/…`, so removing "
-                             "the environment removes it")
+            raise ValueError(say("{outside}: each is a folder inside the prefix, {form}, so removing the environment "
+                                 "removes it", outside=outside, form="{prefix}/…"))
         return values
 
     @field_validator("function")
@@ -1257,7 +1283,7 @@ class ProcessStart(Model):
     def _function(cls, text: str) -> str:
         check_placeholders(text, frozenset({"name"}))
         if "{name}" not in text:
-            raise ValueError("must pass {name}")
+            raise ValueError(say("must pass {name}", name="{name}"))
         return text
 
 
@@ -1308,9 +1334,9 @@ class SchedulerKind(Model):
     @model_validator(mode="after")
     def _roles(self) -> "SchedulerKind":
         if self.commands and "submit" not in self.commands:
-            raise ValueError("a kind with commands names its submit command")
+            raise ValueError(say("a kind with commands names its submit command"))
         if self.commands and "id" not in self.job_variables:
-            raise ValueError("a kind with commands declares job_variables.id")
+            raise ValueError(say("a kind with commands declares {key}", key="job_variables.id"))
         return self
 
 
@@ -1354,6 +1380,6 @@ class WhereTable(RootModel[dict[Where, WhereWords]]):
 
     @model_validator(mode="after")
     def _every(self) -> "WhereTable":
-        refuse("WhereTable", [((), f"{quoted(w)} is not said: every place a process runs is")
+        refuse("WhereTable", [((), say("{place} is not said: every place a process runs is", place=w))
                               for w in closed(Where) if w not in self.root])
         return self

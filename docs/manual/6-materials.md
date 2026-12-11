@@ -27,7 +27,7 @@ To follow along:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170810.600329Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170810.600329Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new layers --from layered_capacitor --yes
@@ -35,7 +35,7 @@ $ femkit project new layers --from layered_capacitor --yes
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220409.350013Z
+[project new] 3 steps; logs in `~/.local/share/femkit/state/operations/project.new/20261130T220409.350013Z`
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
@@ -99,7 +99,7 @@ aliases = ["free space"]
 [properties.relative_permittivity.definition]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 1
-# the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
+# the convention of the source's complex values: one of `real`, `exp(-iwt)` or `exp(+iwt)`
 convention = "real"
 # where the data comes from: a citation, with its DOI where it has one
 source = "the definition of vacuum: its permittivity is the vacuum electric permittivity ε0 itself, so its relative permittivity is exactly 1"
@@ -169,7 +169,7 @@ display = "Dielectric 2"
 [properties.relative_permittivity.demo_value]
 # a real constant: `{value, unit}`, a plain number where it has no unit
 value = 4
-# the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
+# the convention of the source's complex values: one of `real`, `exp(-iwt)` or `exp(+iwt)`
 convention = "real"
 # where the data comes from: a citation, with its DOI where it has one
 source = "the layered capacitor benchmark's choice (docs/science/electrostatics.md § 9.1)"
@@ -225,9 +225,9 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x the table ellipsometry.csv has no `sha256`, so no case can use it yet
+  x the table `ellipsometry.csv` has no `sha256`, so no case can use it yet
       materials/film/material.toml, line 4: properties.refractive_index.ellipsometry.sha256
-      right: "9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"
+      right: `"9b09b863f2e1d753a0b5fa08629e5e3ea283e2cb384bb51e4256b63f5df83628"`
 ```
 
 A table must state its file's **SHA-256** — the 64-character fingerprint
@@ -331,7 +331,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `drude_lorentz` has no parameter `gama0`
       materials/gold_drude/material.toml, line 15: properties.relative_permittivity.rakic.parameters.gama0
-      one of: "eps_inf", "plasma", "f0", "gamma0", "oscillators"
+      one of: `"gamma0"`, `"plasma"`, `"f0"`, `"oscillators"` or `"eps_inf"`
   x `drude_lorentz` needs the parameter `gamma0` (Gamma0, the free electrons' damping); it is not given
       materials/gold_drude/material.toml, line 11: properties.relative_permittivity.rakic.parameters.gamma0
 ```
@@ -451,7 +451,7 @@ $ femkit study prep potential_distribution --project layers --engine elmer --yes
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
 [study prep] refused: `study:potential_distribution` uses `component:slab`, which has a problem
 next -- instead:
-    femkit project check --project layers
+    femkit project check --project layers   # check it
 ```
 
 For a static calculation, write the material's static relative permittivity
@@ -498,9 +498,9 @@ $ femkit project check --project layers
   Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
-  x the relative_permittivity of `dielectric_2` has several datasets: name the one to use
+  x the relative permittivity of `dielectric_2` has several datasets: name the one to use
       components/slab/component.toml, line 67: assign.high.datasets.relative_permittivity
-      one of: "demo_value", "measured"
+      one of: `"demo_value"` or `"measured"`
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -564,7 +564,7 @@ $ femkit project check --project layers
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `Global/vacuum` is not a material's name: `Global` is not `GLOBAL`: a name is in lowercase, and `GLOBAL/`, which names the global library's, alone is in capitals; did you mean `GLOBAL/vacuum`?
       components/slab/component.toml, line 63: assign.low.material
-      right: "GLOBAL/vacuum"
+      right: `"GLOBAL/vacuum"`
 ```
 
 <!-- edit ~/femkit-projects/layers/components/slab/component.toml -->
@@ -602,7 +602,7 @@ and `case list` shows the one case the study makes:
 
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -629,7 +629,7 @@ has no `vacuum` of its own — is the same case, and prep keeps it:
 
 ```console
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -666,7 +666,7 @@ potential_distribution: 0 cases written; makes 1 case
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -741,7 +741,7 @@ DATA:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --library --yes
-[material import] refused: --as NAME is missing: the new material's name: its path in the library or the project's `materials/`
+[material import] refused: `--as NAME` is missing: the new material's name: its path in the library or the project's `materials/`
 next -- instead:
     femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as NAME --library
 ```
@@ -751,7 +751,7 @@ refused, and femkit offers each:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --yes
-[material import] refused: --library or --project PROJECT is missing: give one
+[material import] refused: `--library` or `--project PROJECT` is missing: give one
 next -- instead:
     femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as fused_silica --library   # put the new material in your global library
     femkit material import refractiveindex_info /home/you/Downloads/Malitson.yml --as fused_silica --project PROJECT   # the project to put the new material in, by its path under the projects root
@@ -761,7 +761,7 @@ Both together are refused too, naming both; you keep the one you meant:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --library --project layers --yes
-[material import] refused: --library and --project contradict each other: give one
+[material import] refused: `--library` and `--project` contradict each other: give one
 ```
 
 Into your library, for every project:
@@ -770,7 +770,7 @@ Into your library, for every project:
 $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fused_silica --library --yes
 [material import] plan: 1 step
   1. write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
-[material import] 1 step; logs in ~/.local/share/femkit/state/operations/library-materials/20261203T211739.045727Z
+[material import] 1 step; logs in `~/.local/share/femkit/state/operations/library-materials/20261203T211739.045727Z`
 [1/1] write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
 [material import] made the material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: its relative_permittivity, the dataset malitson
   files
@@ -803,7 +803,7 @@ display = "fused_silica"
 [properties.relative_permittivity.malitson]
 # the dispersion model, by name
 model = "sellmeier"
-# the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
+# the convention of the source's complex values: one of `real`, `exp(-iwt)` or `exp(+iwt)`
 convention = "real"
 # where the data comes from: a citation, with its DOI where it has one
 source = "1) I. H. Malitson. Interspecimen comparison of the refractive index of fused silica. J. Opt. Soc. Am. 55, 1205-1208 (1965), doi:10.1364/JOSA.55.001205 2) C. Z. Tan. Determination of refractive index of silica glass for infrared wavelengths by IR spectroscopy. J. Non-Cryst. Solids 223, 158-163 (1998), doi:10.1016/S0022-3093(97)00438-9 Sellmeier formula is reported in Ref. 1 for the 0.21–3.71 μm wavelength range. Ref. 2 verifies the validity of the formula up to 6.7 μm."
@@ -934,7 +934,7 @@ Into the project's own materials this time:
 $ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --project layers --yes
 [material import] plan: 1 step
   1. write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
-[material import] 1 step; logs in ~/.local/share/femkit/state/operations/project-layers/20261203T211746.598054Z
+[material import] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers/20261203T211746.598054Z`
 [1/1] write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
 [material import] made the material gold in ~/femkit-projects/layers/materials/gold: its refractive_index, the dataset johnson
   files
@@ -982,7 +982,7 @@ table = "johnson.csv"
 sha256 = "d4687f44d70e49930fb10cc3c864ee64d0a9b80f9ea71fb4b1eb13382c9eaf91"
 # how it is read between two rows: one of `linear`
 interpolation = "linear"
-# the convention of the source's complex values: one of `real`, `exp(-iwt)`, `exp(+iwt)`
+# the convention of the source's complex values: one of `real`, `exp(-iwt)` or `exp(+iwt)`
 convention = "exp(-iwt)"
 # where the data comes from: a citation, with its DOI where it has one
 source = "P. B. Johnson and R. W. Christy. Optical constants of the noble metals. Phys. Rev. B 6, 4370-4379 (1972), doi:10.1103/PhysRevB.6.4370"
@@ -1012,7 +1012,7 @@ the material you have instead:
 
 ```console
 $ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold --project layers --yes
-[material import] refused: ~/femkit-projects/layers/materials/gold already exists; choose another name (`gold_2` is free); to add the dataset to the material there, copy its lines and table into it
+[material import] refused: `~/femkit-projects/layers/materials/gold` already exists; choose another name (`gold_2` is free); to add the dataset to the material there, copy its lines and table into it
 next -- instead:
     femkit material import refractiveindex_info /home/you/Downloads/Johnson.yml --as NAME --project layers   # the import under another name; NAME e.g. gold_2
 ```

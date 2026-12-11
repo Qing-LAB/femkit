@@ -14,6 +14,7 @@ import pytest
 from tests import kit
 from femkit.core.persist import read_json
 from femkit.core.schema import LENGTH
+from femkit.core.sentence import Piece, Sentence
 from femkit.definitions import catalogue
 from tests.kit import slab  # noqa: F401 -- a fixture
 
@@ -90,7 +91,7 @@ def test_each_definition_the_script_reads_is_the_projects_and_what_the_contract_
     assert checked(slab) == [
         ("wrong-dimension", COMPONENT, "inputs.definitions.height", '"length"', ()),
         ("no-such-definition", COMPONENT, "inputs.definitions.gap", None,
-         ('"bias"', '"broken"', '"height"', '"interface"', '"length"')),
+         ('"bias"', '"height"', '"length"', '"interface"', '"broken"')),          # the nearest `gap` first
         ("wrong-dimension", COMPONENT, "inputs.definitions.bias", None, ())]
     kit.rewrite(slab / "project.toml", "[definitions]\n", "[definitions\n")
     assert checked(slab) == []
@@ -123,7 +124,7 @@ def test_a_material_fills_any_group_the_component_promises(slab):
     kit.rewrite(slab / COMPONENT, "[assign.high]", '[assign.middle]\nmaterial = "dielectric_1"\n\n[assign.void]\n'
                                            'material = "dielectric_1"\n\n[assign.high]')
     assert checked(slab) == [("not-promised", COMPONENT, "assign.void", None,
-                              ('"high"', '"left"', '"low"', '"middle"', '"right"', '"sides"'))]
+                              ('"sides"', '"middle"', '"low"', '"high"', '"right"', '"left"'))]   # nearest `void` first
 
 
 def library_names(slab: Path) -> tuple[str, ...]:
@@ -173,9 +174,11 @@ def test_a_material_name_the_name_rule_refuses_is_an_error_whose_right_value_is_
     `material`, its right value the name it most likely meant, by the rule, where there is one
     (materials.md § 4: "A name the name rule refuses, such as `Global/gold`, is `bad-name` at the same
     key. It says what in the name breaks the rule. Its right value is the name the person most likely
-    meant"; projects.md § 3)."""
+    meant"; projects.md § 3) — its sentence ending with that name as its "did you mean" (core.md § 12)."""
     kit.rewrite(slab / COMPONENT, 'material = "dielectric_2"', f'material = "{name}"')
     assert on_component(slab) == [("error", "bad-name", "assign.high.material", meant, (), [])]
+    (said,) = [i for i in kit.run("project.check", project=slab.name).issues if i.code == "bad-name"]
+    assert kit.apart(said.sentence, "meant") == ([meant.strip('"')] if meant else [])
 
 
 def test_a_material_name_close_to_one_either_place_holds_is_an_error_whose_right_value_is_it(slab):
@@ -258,13 +261,13 @@ def test_a_recipes_values_are_each_what_it_is_its_own_numbers_or_definitions(sla
 RECIPE = {"dimension": 2, "groups": {"domain": 2, "left": 1}, "size": 0.1, "order": 1, "growth": None, "sizes": {}}
 
 
-@pytest.mark.parametrize("document, wrong", [
-    ({k: v for k, v in RECIPE.items() if k != "sizes"}, "recipe lacks sizes"),
-    (RECIPE | {"mesher": "gmsh"}, "recipe holds mesher, no key of it"),
-    (RECIPE | {"size": "0.1 m"}, "recipe.size is a text, not a finite number"),
-    (RECIPE | {"growth": float("nan")}, "recipe.growth is a number, not a finite number or null"),
+@pytest.mark.parametrize("document, where", [
+    ({k: v for k, v in RECIPE.items() if k != "sizes"}, ["recipe", "sizes"]),
+    (RECIPE | {"mesher": "gmsh"}, ["recipe", "mesher"]),
+    (RECIPE | {"size": "0.1 m"}, ["recipe.size"]),
+    (RECIPE | {"growth": float("nan")}, ["recipe.growth"]),
 ], ids=["a key missing", "a key of no shape", "a value of another kind", "no number"])
-def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, wrong):
+def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, where):
     """Fails if a stage's document — here the mesh stage's recipe — that lacks a key, holds one its
     shape has not, a value of another kind or a number that is no finite number is built or read as
     if it were whole, or the refusal does not say where; or one stating another schema is read, or
@@ -272,13 +275,15 @@ def test_a_stage_document_not_of_its_shape_is_refused_naming_where(document, wro
     crossing the boundary is defined once, in the standard library only, with a `schema` number";
     "every stage program's documents: in `femkit/engines/stages/documents.py`. That module builds and
     checks each")."""
-    import re
+    from femkit.core.sentence import Piece
     from femkit.engines.stages import documents
-    with pytest.raises(documents.Malformed, match=re.escape(wrong)):
+    with pytest.raises(documents.Malformed) as caught:
         documents.make("recipe", **document)
+    assert [p.text for p in caught.value.sentence.values["wrong"] if p.apart][:len(where)] == where
     with pytest.raises(documents.Malformed) as caught:
         documents.check("recipe", {"schema": 1, **RECIPE})
-    assert "schema 1" in str(caught.value) and "schema 2" in str(caught.value)
+    said = caught.value.sentence.values
+    assert [said[k] for k in ("stated", "current")] == [(Piece("1", True),), (Piece("2", True),)]
     assert documents.make("recipe", **RECIPE) == {"schema": 2, **RECIPE}
 
 
@@ -320,26 +325,27 @@ def test_the_mesh_check_passes_a_mesh_holding_every_promised_group_and_records_i
     jobs.md § 2)."""
     result, verdict, outputs = mesh_check(tmp_path, REGIONS)
     assert result.returncode == 0, result.stderr
-    assert verdict == {"schema": 2, "passed": True, "reason": None, "warnings": []}
+    assert verdict == {"schema": 3, "passed": True, "reason": None, "warnings": []}
     assert outputs == {"schema": 1, "files": {f: hashlib.sha256((tmp_path / f).read_bytes()).hexdigest()
                                               for f in ("regions.json", "mesh.msh")}}
 
 
-@pytest.mark.parametrize("change, said", [
-    ({"left": None}, "`left` is not in the mesh"),
-    ({"left": REGIONS["groups"]["left"] | {"dimension": 0}},
-     "`left` is a group of dimension 0 in the mesh; its contract promises 1"),
-    ({"left": REGIONS["groups"]["left"] | {"elements": 0}}, "`left` holds no element in the mesh"),
+@pytest.mark.parametrize("change, named", [
+    ({"left": None}, {"group": "left"}),
+    ({"left": REGIONS["groups"]["left"] | {"dimension": 0}}, {"group": "left", "dimension": "0", "promised": "1"}),
+    ({"left": REGIONS["groups"]["left"] | {"elements": 0}}, {"group": "left"}),
 ], ids=["a group missing", "a group at another dimension", "a group holding nothing"])
-def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_path, change, said):
+def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_path, change, named):
     """Fails if the one check of every mesher's mesh passes a region map missing a promised group,
     or holding it at another dimension or empty; or fails without naming the group in its verdict
     and its last line, or records outputs (geometry.md § 5; jobs.md § 2: "passed, or failed with
     its reason")."""
     groups = {n: g for n, g in (REGIONS["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(tmp_path, REGIONS | {"groups": groups})
-    assert result.returncode == 1 and result.stderr.splitlines()[-1] == said
-    assert verdict == {"schema": 2, "passed": False, "reason": said, "warnings": []} and outputs is None
+    reason = verdict["reason"]
+    assert result.returncode == 1 and result.stderr.splitlines()[-1] == str(Sentence.of(reason))
+    assert {k: reason["values"][k] for k in named} == {k: [{"text": v, "apart": True}] for k, v in named.items()}
+    assert (verdict["schema"], verdict["passed"], verdict["warnings"], outputs) == (3, False, [], None)
 
 
 # The report of a mesh Netgen made for NGSolve, each group's region its own name, as Netgen's mesher
@@ -347,11 +353,9 @@ def test_the_mesh_check_refuses_a_mesh_missing_a_promised_group_naming_it(tmp_pa
 REPORT = {"groups": {"domain": {"regions": ["domain"], "elements": 32}, "left": {"regions": ["left"], "elements": 4}}}
 
 
-@pytest.mark.parametrize("change, said", [
-    ({"left": None}, "`left` is not in the engine's mesh"),
-    ({"left": {"regions": [], "elements": 0}}, "`left` holds no element in the engine's mesh"),
-], ids=["a group missing", "a group holding nothing"])
-def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh(tmp_path, change, said):
+@pytest.mark.parametrize("change", [{"left": None}, {"left": {"regions": [], "elements": 0}}],
+                         ids=["a group missing", "a group holding nothing"])
+def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh(tmp_path, change):
     """Fails if the mesh check, handed the report of a mesher that makes the engine's mesh, passes
     a report missing a promised group, or holding no element of it, though the region map holds
     every one; or fails without naming the group; or passes a whole report without recording it
@@ -365,8 +369,9 @@ def test_the_mesh_check_holds_the_report_of_a_mesher_that_makes_the_engines_mesh
     assert set(outputs["files"]) == {"regions.json", "mesh.msh", "report.json"}
     groups = {n: g for n, g in (REPORT["groups"] | change).items() if g is not None}
     result, verdict, outputs = mesh_check(lacking, REGIONS, report={"groups": groups})
-    assert result.returncode == 1 and result.stderr.splitlines()[-1] == said
-    assert verdict["reason"] == said and outputs is None
+    reason = verdict["reason"]
+    assert result.returncode == 1 and result.stderr.splitlines()[-1] == str(Sentence.of(reason))
+    assert reason["values"]["group"] == [{"text": "left", "apart": True}] and outputs is None
 
 
 # ------------------------------------------------------------------ a built geometry's groups, carried onto Netgen's shapes
@@ -399,8 +404,9 @@ def test_each_piece_is_carried_onto_the_one_shape_of_its_centre_and_measure_and_
     twice = {**NETGEN, 1: NETGEN[1] + [((0.0, 0.5, 0.0), 1.0)]}
     for shapes, how in ((far, "none"), (twice, "2")):
         names, problems = carry.carried({"left": SQUARE["left"]}, shapes, 1e-9, extent)
-        assert names == {} and problems == [f"`left`'s 1-D piece 4, centre (0, 0.5, 0) and measure 1, is the same "
-                                            f"as {how} of the 1-D shapes the mesher read"], problems
+        assert names == {} and [{k: "".join(p.text for p in v) for k, v in said.values.items()} for said in problems] \
+            == [{"group": "left", "dimension": "1", "tag": "4", "centre": "(0, 0.5, 0)", "measure": "1",
+                 "count": how}], problems
 
 
 # ------------------------------------------------------------------ the material
@@ -419,7 +425,7 @@ def test_a_materials_properties_are_the_lists_each_value_a_quantity_naming_no_pa
     kit.rewrite(slab / HIGH, "value = 4", 'value = {value = 4, unit = "furlong"}')
     assert checked(slab) == [
         ("wrong-dimension", LOW, "properties.relative_permittivity.demo_value.value", None, ()),
-        ("no-such-property", LOW, "properties.conductivity", None, ('"refractive_index"', '"relative_permittivity"')),
+        ("no-such-property", LOW, "properties.conductivity", None, ('"relative_permittivity"', '"refractive_index"')),
         ("bad-quantity", HIGH, "properties.relative_permittivity.demo_value.value", None, ())]
     kit.rewrite(slab / HIGH, 'value = {value = 4, unit = "furlong"}', 'value = "length"')
     kit.rewrite(slab / HIGH, 'range = "all"', 'range = {value = [400, 800], unit = "furlong"}')

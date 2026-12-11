@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from femkit.core.errors import UsageError
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, in_file, say
 
 STEP = r"[a-z][a-z0-9_]*"
 NAME = re.compile(rf"{STEP}(?:/{STEP})*")
@@ -31,8 +31,9 @@ def valid(name: str) -> bool:
 def check(name: str, *, what: str = "a name") -> str:
     """``name``, or a refusal saying the rule."""
     if not isinstance(name, str) or not valid(name):
-        raise UsageError(f"{quoted(name)} is not {what}: steps of lowercase letters, digits and `_`, each starting "
-                         "with a letter, joined by `/`", code="bad-name", subject=str(name))
+        raise UsageError(say("{name} is not {what}: steps of lowercase letters, digits and `_`, each starting with a "
+                             "letter, joined by `/`", name=name if isinstance(name, str) else in_file(name),
+                             what=say(what)), code="bad-name", subject=str(name))
     return name
 
 
@@ -77,23 +78,25 @@ def whole_or_last(name: str) -> tuple[str, ...]:
     return (held, last(held))
 
 
-def broken(name: str) -> str | None:
+def broken(name: str) -> Sentence | None:
     """What in ``name`` breaks the name rule, `GLOBAL/` allowed before it, as a plain sentence;
     None for a name that keeps it (materials.md § 4: "says what in it breaks the rule")."""
     for i, step in enumerate(bare(name).split("/")):
         if re.fullmatch(STEP, step):
             continue
         if not step:
-            return "it has an empty step: two `/` together, or one at an end"
+            return say("it has an empty step: two `/` together, or one at an end")
         if i == 0 and step != GLOBAL[:-1] and step.upper() == GLOBAL[:-1]:
-            return (f"{quoted(step)} is not {quoted(GLOBAL[:-1])}: a name is in lowercase, and {quoted(GLOBAL)}, which names the "
-                    "global library's, alone is in capitals")
+            return say("{step} is not {upper}: a name is in lowercase, and {opening}, which names the global "
+                       "library's, alone is in capitals", step=step, upper=GLOBAL[:-1], opening=GLOBAL)
         if step != step.lower():
-            return f"{quoted(step)} holds capital letters, and a name is in lowercase"
+            return say("{step} holds capital letters, and a name is in lowercase", step=step)
         if not step[0].isalpha():
-            return f"{quoted(step)} starts with {quoted(step[0])}, and each step starts with a lowercase letter"
+            return say("{step} starts with {first}, and each step starts with a lowercase letter", step=step,
+                       first=step[0])
         other = next(ch for ch in step if not re.fullmatch(r"[a-z0-9_]", ch))
-        return f"{quoted(step)} holds {quoted(other)}, and a step holds lowercase letters, digits and `_` alone"
+        return say("{step} holds {other}, and a step holds lowercase letters, digits and `_` alone", step=step,
+                   other=other)
     return None
 
 

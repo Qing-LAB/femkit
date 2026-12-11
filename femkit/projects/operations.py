@@ -31,8 +31,8 @@ from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
-from femkit.core.schema import Model
-from femkit.core.words import quoted, spoken
+from femkit.core.schema import Model, none_of
+from femkit.core.sentence import lines, say, spoken
 from femkit.definitions import catalogue
 from femkit.jobs import addresses, makers
 from femkit.projects import demos, door, location, names, state
@@ -114,7 +114,7 @@ def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], li
         rows.append(ProjectRow(name=p.name, path=str(p.folder), there=p.folder.is_dir(), state=s.value,
                                actions=list(m.next(s, f)),
                                studies=(door.listing(p, layout).get(layout.listed, []) if layout.listed else [])
-                               if p.folder.is_dir() else [], demo=spoken(demo.value) if demo is not None else None))
+                               if p.folder.is_dir() else [], demo=str(spoken(demo.value)) if demo is not None else None))
         if demo is not None:
             allowed = dm.allowed(demo)
             own += [step for n in (demos.PLACE, demos.REPLACE) if n in allowed
@@ -131,16 +131,7 @@ def _entry(name: str, moment: str) -> str:
     return f"{names.flat(name)}-{moment}"
 
 
-def _restoring(entry: str, name: str, layout: Layout, note: str | None = None) -> view.Action:
-    """What brings the trash's ``entry`` back: under ``name``, the name it was removed from — or, for
-    one removed from the demos' folder, femkit's, under a name of the person's, asked for, `--as`
-    (projects.md § 7)."""
-    theirs = names.steps(name)[0] == layout.demos
-    return view.command(PROJECT_RESTORE, trashed=entry, note=note,
-                        fills=[view.Fill(field="name", label="the name it comes back under")] if theirs else [])
-
-
-def _trash(top: Path, layout: Layout) -> list[TrashRow]:
+def _trash(ctx: Context, top: Path, layout: Layout) -> list[TrashRow]:
     """Each entry of the trash, oldest first, each with its restore (projects.md § 7)."""
     folder = top / layout.trash
     if not folder.is_dir():
@@ -152,7 +143,8 @@ def _trash(top: Path, layout: Layout) -> list[TrashRow]:
             continue
         rows.append(TrashRow(entry=entry.name, name=names.unflat(m["flat"]), path=str(entry),
                              removed=clock.stamp(clock.from_name(m["moment"])),
-                             restore=_restoring(entry.name, names.unflat(m["flat"]), layout)))
+                             restore=state.restoring(ctx, layout, entry.name, names.unflat(m["flat"]),
+                                                     state.RESTORE)[0]))
     return rows
 
 
@@ -163,7 +155,7 @@ def project_list(req: ProjectListRequest, ctx: Context) -> ProjectList:
     top = location.root(ctx)
     layout = layouts.read_once(ctx)
     if req.trash:
-        return ProjectList(root=str(top), trashed=True, trash=_trash(top, layout))
+        return ProjectList(root=str(top), trashed=True, trash=_trash(ctx, top, layout))
     rows, own = _rows(ctx, top, layout)
     return ProjectList(root=str(top), projects=rows, next=own)
 
@@ -188,6 +180,12 @@ class NewOutcome(Outcome):
             *([view.Next(label="check the new project", actions=self.next)] if self.next else [])])
 
 
+def _no_root(top: Path) -> Refused:
+    """The projects root stated, that is something other than a folder: no project goes there."""
+    return Refused(say("the projects root {root} ({key}) is not a folder", root=top, key=location.KEY), code="no-root",
+                   subject=str(top))
+
+
 def _choose(templates: dict[str, Path], name: str) -> list[view.Action]:
     """`project new` of the project ``name`` from each template."""
     return [view.command(PROJECT_NEW, name=name, source=template) for template in templates]
@@ -199,20 +197,21 @@ def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
     template (projects.md § 7)."""
     templates = catalogue.templates(ctx)
     if given is None:
-        raise UsageError(f"name what to copy with --from: a template or one of your projects; the "
-                         f"templates: {', '.join(templates) or 'none'}", _choose(templates, name),
+        raise UsageError(say("name what to copy with {option}: a template or one of your projects; the templates: "
+                             "{templates}", option="--from", templates=list(templates)), _choose(templates, name),
                          code="no-source", subject="source")
     names.check(given, what="a template's or a project's name")
     project = location.along(ctx, top, tuple(names.steps(given))) if top.is_dir() else None
     project = project if project == Project(top, given) else None
     template = Project(templates[given].parent, given) if given in templates else None
     if project is not None and template is not None:
-        raise UsageError(f"{quoted(given)} names both a template and your project {text.path(project.folder)}",
+        raise UsageError(say("{given} names both a template and your project {project}", given=given,
+                             project=project.folder),
                          (view.command(PROJECT_LIST, note="your projects' names, for --from"),
                           *_choose({t: p for t, p in templates.items() if t != given}, name)),
                          code="ambiguous-source", subject=given)
     if project is None and template is None:
-        raise UsageError(f"no template or project is named {quoted(given)}; the templates: {', '.join(templates) or 'none'}",
+        raise UsageError(none_of(given, NewRequest, "source", ctx),
                          (view.command(PROJECT_LIST), *_choose(templates, name)), code="no-such-source", subject=given)
     return project or template
 
@@ -225,20 +224,20 @@ def _target(ctx: Context, top: Path, name: str, layout: Layout) -> Project:
     names.check(name, what="a project's name")
     steps = names.steps(name)
     if steps[0] in layout.libraries().values():
-        raise UsageError(f"{quoted(name)} would lie in {steps[0]}/, a global library, which holds no project; choose "
-                         "another name", code="in-library", subject=name)
+        raise UsageError(say("{name} would lie in {folder}, a global library, which holds no project; choose another "
+                             "name", name=name, folder=f"{steps[0]}/"), code="in-library", subject=name)
     if steps[0] == layout.demos:
-        raise UsageError(f"{quoted(name)} would lie in {steps[0]}/, which holds the demos: only `project demos` places "
-                         "projects there", code="in-demos", subject=name)
+        raise UsageError(say("{name} would lie in {folder}, which holds the demos: only `project demos` places "
+                             "projects there", name=name, folder=f"{steps[0]}/"), code="in-demos", subject=name)
     inner = location.along(ctx, top, tuple(steps[:-1])) if top.is_dir() else None
     if inner is not None:
-        raise UsageError(f"{quoted(name)} would lie inside the project {inner.name}", code="inside-project", subject=name)
+        raise UsageError(say("{name} would lie inside the project {project}", name=name, project=inner.name),
+                         code="inside-project", subject=name)
     target = Project(top, name)
     for i in range(1, len(steps) + 1):
         there = Project(top, "/".join(steps[:i])).folder
         if there.is_symlink() or (there.exists() and (i == len(steps) or not there.is_dir())):
-            raise Refused(f"{text.path(there)} already exists; choose another name", code="exists",
-                          subject=name)
+            raise Refused(say("{path} already exists; choose another name", path=there), code="exists", subject=name)
     return target
 
 
@@ -261,8 +260,7 @@ def _planned(req: NewRequest, ctx: Context) -> tuple[Path, Project, Project, lis
     global library the root lacks with what femkit ships of it."""
     top = location.stated(ctx)
     if top.exists() and not top.is_dir():
-        raise Refused(f"the projects root {text.path(top)} ({location.KEY}) is not a folder", code="no-root",
-                      subject=str(top))
+        raise _no_root(top)
     layout = layouts.read_once(ctx)
     target = _target(ctx, top, req.name, layout)
     source = _source(ctx, req.source, top, req.name)
@@ -425,20 +423,19 @@ def _demoing(req: DemosRequest, ctx: Context) -> tuple[Path, Layout, list[_Demo]
     (projects.md § 7)."""
     top = location.stated(ctx)
     if top.exists() and not top.is_dir():
-        raise Refused(f"the projects root {text.path(top)} ({location.KEY}) is not a folder", code="no-root",
-                      subject=str(top))
+        raise _no_root(top)
     layout = layouts.read_once(ctx)
     templates = catalogue.templates(ctx)
     unknown = [n for n in req.names if n not in templates]
     if unknown:
-        raise UsageError(f"no demo is named {', '.join(unknown)}; the demos: "
-                         f"{', '.join(templates) or 'none'}",
+        raise UsageError(lines(none_of(n, DemosRequest, "names", ctx) for n in unknown),
                          tuple(view.command(PROJECT_DEMOS, names=[t]) for t in templates), code="no-such-demo",
                          subject=unknown[0])
     place = top / layout.demos
     if place.is_symlink() or (place.exists() and not place.is_dir()) or (place / PROJECT_FILE).exists():
-        raise Refused(f"{text.path(place)} is {'a project' if (place / PROJECT_FILE).exists() else 'no folder'}: "
-                      "no demo can be placed in it", code="demos-taken", subject=str(place))
+        raise Refused(say("{place} is {what}: no demo can be placed in it", place=place,
+                          what=say("a project" if (place / PROJECT_FILE).exists() else "no folder")),
+                      code="demos-taken", subject=str(place))
     m = state.folder_machine(ctx)
     chosen: list[_Demo] = []
     issues: list[Issue] = []
@@ -474,7 +471,8 @@ class ProjectDemos:
                 "libraries": {library.folder: {n: s.digest for n, s in copies.items()} for library, copies in seeds}}
 
     def _rows(self, chosen: list[_Demo], top: Path, layout: Layout) -> list[DemoRow]:
-        return [DemoRow(name=d.template, project=d.project.name, state=spoken(d.state.value), task=d.task, does=d.does,
+        return [DemoRow(name=d.template, project=d.project.name, state=str(spoken(d.state.value)), task=d.task,
+                        does=d.does,
                         aside=str(d.project.path(demos.replaced_folder(layout))) if d.aside is not None else None,
                         moved=[*(f"{t}/" for t in d.aside.folders), *d.aside.files] if d.aside is not None else [])
                 for d in chosen]
@@ -679,8 +677,8 @@ class ProjectRemove(_Move):
                 "describe": f"move {project.name} ({text.count(files, 'file')}) to the trash, {text.path(trash)}"}
 
     def _then(self, at: dict[str, Any], ctx: Context) -> list[view.Action]:
-        """What brings it back, and the trash's list: a trash entry is no project folder, whose
-        table would give its steps (projects.md § 7)."""
+        """What brings it back, and the trash's list: its trash entry's table's rows (projects.md
+        § 7), as the move named them when it ran."""
         return [view.Action.model_validate(a) for a in at["next"]]
 
     def _arriving(self, held: dict[str, Any], ctx: Context) -> dict[str, Any]:
@@ -688,8 +686,8 @@ class ProjectRemove(_Move):
         back."""
         entry = _entry(held["project"], clock.moment_name(ctx.now()))
         return {"name": entry, "to": str(Path(held["to"]) / entry),
-                "next": [_restoring(entry, held["project"], layouts.read_once(ctx), note="bring it back")
-                         .model_dump(mode="json"), view.command(PROJECT_LIST, trash=True).model_dump(mode="json")]}
+                "next": [a.model_dump(mode="json")
+                         for a in state.restoring(ctx, layouts.read_once(ctx), entry, held["project"])]}
 
 
 @operation(PROJECT_RESTORE, result=MoveOutcome, subject="plan")
@@ -703,7 +701,8 @@ class ProjectRestore(_Move):
         entry = top / layout.trash / req.trashed
         found = TRASHED.fullmatch(req.trashed)
         if found is None or names.unflat(found["flat"]) is None or not entry.is_dir() or entry.is_symlink():
-            raise UsageError(f"the trash holds no entry {quoted(req.trashed)}", (view.command(PROJECT_LIST, trash=True),),
+            raise UsageError(say("the trash holds no entry {entry}", entry=req.trashed),
+                             (view.command(PROJECT_LIST, trash=True),),
                              code="no-such-trashed", subject=req.trashed)
         target = _target(ctx, top, req.name or names.unflat(found["flat"]), layout)
         persist.one_rename(entry, target.folder)
@@ -895,10 +894,10 @@ def _limit(ctx: Context, size: int) -> None:
     past it."""
     key, limit = settings.UPLOAD_LIMIT, settings.upload_limit(ctx)
     if limit is None:
-        raise settings.unset_refusal([key], f"uploads are off while {key} is unset")
+        raise settings.unset_refusal([key], say("uploads are off while {key} is unset", key=key))
     if size > limit.bytes:
-        raise Refused(f"the file is {size} bytes, over {key} ({limit.megabytes} MB)",
-                      tuple(settings.setting([key])), code="too-large", subject=key)
+        raise Refused(say("the file is {size}, over {key} ({limit})", size=say(text.count(size, "byte")), key=key,
+                          limit=f"{limit.megabytes} MB"), tuple(settings.setting([key])), code="too-large", subject=key)
 
 
 def _uploading(req: UploadRequest, ctx: Context) -> tuple[Project, Path, str, str | None]:
@@ -909,22 +908,25 @@ def _uploading(req: UploadRequest, ctx: Context) -> tuple[Project, Path, str, st
     folder = view.Fill.of(UploadRequest, "folder", choices=f.folders)
     yours = view.command(PROJECT_UPLOAD, project=project.name, fills=[folder, view.Fill(field="file", label="the file")])
     if req.folder not in f.folders or any(p.is_symlink() for p in _along(project, req.folder)):
-        raise UsageError(f"{quoted(req.folder)} is not a folder you upload to in {project.name}; yours: {', '.join(f.folders)}",
-                         (yours,), code="not-a-folder-of-yours", subject=req.folder)
+        raise UsageError(say("{folder} is not a folder you upload to in {project}; yours: {folders}", folder=req.folder,
+                             project=project.name, folders=list(f.folders)), (yours,), code="not-a-folder-of-yours",
+                         subject=req.folder)
     name = req.file.name
     relative = name if req.folder == "." else f"{req.folder}/{name}"
     path = project.path(relative) if re.fullmatch(names.FILE_STEP, name) else None
     if path is None or path.is_symlink() or path.is_dir():
-        raise UsageError(f"{quoted(name)} cannot be a file's name here: use letters, digits, `.`, `_` and `-`, not starting "
-                         "with `.` or `-`, and no folder's or link's name", (yours,), code="bad-file-name", subject=name)
+        raise UsageError(say("{name} cannot be a file's name here: use letters, digits, `.`, `_` and `-`, not starting "
+                             "with `.` or `-`, and no folder's or link's name", name=name), (yours,),
+                         code="bad-file-name", subject=name)
     _limit(ctx, req.file.size)
     opened = door.open_project(project, ctx)
     own = next((p.address for p in opened.parts.values() if p.file == relative and not p.library), None)
     own = own or next((Address(h.part.kind, h.part.name, file=h.name) for h in opened.held.values()
                        if h.file == relative and not door.in_library(h.part)), None)
     if own is not None:
-        raise Refused(f"{relative} is the file of {own.part}: change it in the editor, which first shows what the "
-                      "change does", (door.file(opened, own).save,), code="part-file", subject=str(own))
+        raise Refused(say("{file} is the file of {part}: change it in the editor, which first shows what the change "
+                          "does", file=relative, part=str(own.part)), (door.file(opened, own).save,), code="part-file",
+                      subject=str(own))
     return project, path, relative, persist.sha256(path)
 
 
@@ -973,8 +975,9 @@ class ProjectUpload:
 
         def do(step: Step, where: Path):
             if not persist.write_stream(Path(held["path"]), upload, accept):
-                raise Refused(f"the file sent is not the one planned ({req.file.size} bytes, SHA-256 "
-                              f"{req.file.sha256}); nothing is written", (view.command(PROJECT_UPLOAD, **plan.request),),
+                raise Refused(say("the file sent is not the one planned ({size}, SHA-256 {sha256}); nothing is "
+                                  "written", size=say(text.count(req.file.size, "byte")), sha256=req.file.sha256),
+                              (view.command(PROJECT_UPLOAD, **plan.request),),
                               code="upload-differs", subject=held["file"])
             return "done", None
 

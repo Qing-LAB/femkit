@@ -11,6 +11,7 @@ from tests import kit
 from tests.kit import apply, ctx, hold, installed, laplace, made, planned, refused, rewrite, run  # noqa: F401 -- a fixture
 from femkit.core.errors import Busy, PlanStale, Refused, Unstated
 from femkit.core.persist import write_json
+from femkit.core.sentence import Piece
 from femkit.definitions.models import Check
 from femkit.core import dirs
 from femkit.definitions.catalogue import CUDA_SUFFIX, load_managers
@@ -243,7 +244,7 @@ def test_what_install_does_to_an_environment_is_said_in_its_tables_sentences(def
                       ("remove it, build it again, then validate it", "makes it anew"),
                       ("remove {managed}, at {folder}", "takes {managed} away")):
         rewrite(table, f'describe = "{said}"', f'describe = "{new}"')
-    checks, removal = f"checks {NAME} here", f"takes femkit-{NAME} away"
+    checks, removal = f"checks `{NAME}` here", f"takes `femkit-{NAME}` away"   # each value set apart (core.md § 12)
     plan = planned("env.install", names=[NAME])[1]
     assert [(s.under, s.describe) for s in plan.steps] == [(f"{NAME}: {checks}", checks)] and checks in plan.text()
     clean = planned("env.install", names=[NAME], clean=True)[1]
@@ -472,7 +473,8 @@ def test_the_persons_script_starts_clean_through_the_one_door(manager_doing, mon
     models.md § 3)."""
     seen = tmp_path / "definitions.env"
     log = manager_doing(f'  "run --no-capture-output") env > {seen}; echo \'{{"failures": [{{"definition": "half", '
-                  '"point": null, "line": null, "reason": "the stand-in computes nothing"}]}\'; exit 1 ;;')
+                  '"point": null, "line": null, "reason": {"template": "the stand-in computes nothing", '
+                  '"values": {}}}]}\'; exit 1 ;;')
     give_checks("model_prep", [CPU])
     installed("model_prep", outcomes=[passed("cpu")])
     with open(laplace / "project.toml", "a") as f:
@@ -562,7 +564,7 @@ def test_a_setting_nothing_sets_aside_refuses_an_install_before_any_create(manag
         with refused(Refused, "setting-refused", str(file)) as caught:
             planned("env.install", names=["gmsh"])
         (issue,) = caught.value.issues
-        assert issue.file == str(file) and "override_channels_enabled" in issue.message
+        assert issue.file == str(file) and issue.sentence.values["key"] == (Piece("override_channels_enabled", True),)
     else:
         assert any(s.id == "gmsh/create" for s in planned("env.install", names=["gmsh"])[1].steps)
     assert not manager.exists() or not [l for l in manager.read_text().splitlines() if l.startswith("create")]

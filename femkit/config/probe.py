@@ -13,6 +13,7 @@ from typing import Any
 
 from femkit.core import process
 from femkit.core.operations import Context
+from femkit.core.sentence import Sentence, say
 from femkit.definitions.models import SchedulerKind, Where
 
 GPU_QUERY = ("nvidia-smi", "--query-gpu=name,compute_cap,memory.total", "--format=csv,noheader,nounits")
@@ -30,7 +31,7 @@ def gpus() -> tuple[list[dict] | None, str]:
     result = process.run(GPU_QUERY, timeout=GPU_TIMEOUT)
     if not result.ok:
         said = (result.stderr or result.stdout).strip().splitlines()
-        return None, f"{GPU_QUERY[0]} failed" + (f": {said[0][:200]}" if said else "")
+        return None, f"{GPU_QUERY[0]} failed" + (f": {said[0]}" if said else "")
     found = []
     for line in filter(str.strip, result.stdout.splitlines()):
         parts = [p.strip() for p in line.rsplit(",", 2)]     # a model's name may hold a comma; the numbers do not
@@ -50,21 +51,21 @@ def gpu_architectures() -> tuple[list[str] | None, str]:
     return sorted({g["compute_capability"].replace(".", "") for g in found}), why
 
 
-def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = False) -> tuple[str | None, str]:
+def detect_scheduler(kinds: dict[str, SchedulerKind], submit_declared: bool = False) -> tuple[str | None, Sentence]:
     """The kind whose submit command is found, or declared (jobs.md § 9.2) — a declared one
-    stands for every kind with commands; a kind without commands when none is. A login node may
-    lack the kind's other commands; they are located apart."""
+    stands for every kind with commands; a kind without commands when none is — with why, as a
+    sentence (core.md § 12). A login node may lack the kind's other commands; they are located apart."""
     found = [name for name, kind in kinds.items()
              if kind.commands and (submit_declared or shutil.which(kind.commands["submit"]))]
     if len(found) > 1:
-        return None, f"more than one scheduler found: {', '.join(found)}"
+        return None, say("more than one scheduler found: {found}", found=found)
     if found:
-        return found[0], ("its submit command is declared" if submit_declared
-                          else f"{kinds[found[0]].commands['submit']} is on PATH")
+        return found[0], (say("its submit command is declared") if submit_declared
+                          else say("{submit} is on PATH", submit=kinds[found[0]].commands["submit"]))
     plain = [name for name, kind in kinds.items() if not kind.commands]
-    if len(plain) != 1:
-        return None, f"{len(plain)} kinds have no commands; cannot tell which applies"  # never one: 0 or 2+
-    return plain[0], "no scheduler's commands are on PATH"
+    if len(plain) != 1:   # never one: 0 or 2+
+        return None, say("{n} kinds have no commands; cannot tell which applies", n=say(str(len(plain))))
+    return plain[0], say("no scheduler's commands are on PATH")
 
 
 def where(kind: SchedulerKind, env: Mapping[str, str]) -> Where:

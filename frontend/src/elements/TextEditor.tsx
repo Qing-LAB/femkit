@@ -24,7 +24,7 @@ import { useDeclared } from "../kernel/declared";
 import { changed } from "../kernel/document";
 import { forget, keep, languageOf, type Language, useEdit } from "../kernel/editor";
 import { useMarks } from "../kernel/marks";
-import { pieces } from "../kernel/sentence";
+import { drawn } from "../kernel/sentence";
 import { adopting } from "../kernel/styles";
 import { keyAt, tableFold, type KeyPlace } from "../kernel/toml";
 import { kindOf, optional, type Schema } from "../kernel/schema";
@@ -126,10 +126,11 @@ function spot(state: EditorState, issue: IssuePart): { from: number; to: number 
   return { from: line.from + lead, to: Math.max(line.from + lead, line.to) };
 }
 
-/** A sentence of the server's as the diagnostics' own tooltip shows it: its code as code. */
-function said(text: string): Node {
+/** A finding's sentence as the diagnostics' own tooltip shows it: each value from its pieces, a piece set
+ *  apart as code (`drawn`). */
+function said(sentence: IssuePart["sentence"]): Node {
   const out = document.createElement("span");
-  for (const p of pieces(text)) {
+  for (const p of drawn(sentence)) {
     const part = document.createElement(p.code ? "code" : "span");
     part.textContent = p.text;
     out.append(part);
@@ -264,7 +265,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
     if (!v) return;
     const diagnostics: Diagnostic[] = shown.flatMap((i) => {
       const at = spot(v.state, i);
-      return at ? [{ ...at, severity: i.severity, message: i.message, renderMessage: () => said(i.message) }] : [];
+      return at ? [{ ...at, severity: i.severity, message: i.message, renderMessage: () => said(i.sentence) }] : [];
     });
     v.dispatch(setDiagnostics(v.state, diagnostics));
     v.dispatch({ effects: setNotes.of(placed.map((p) => ({ line: p.line, severity: p.found[0].severity, box: p.box }))) });

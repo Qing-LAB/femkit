@@ -34,7 +34,7 @@ export function RefusalShown({ refusal }: { refusal: RefusalAnswer }) {
     <section className="action__refusal">
       <h4 className="action__heading">{heading}</h4>
       <Issues issues={refusal.issues} />
-      <p className="action__message"><Sentence text={refusal.message} /></p>
+      <p className="action__message"><Sentence text={refusal.sentence} /></p>
       {refusal.next.length > 0 && <Actions actions={refusal.next} />}
     </section>
   );

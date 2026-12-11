@@ -27,7 +27,7 @@ from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, load_toml
-from femkit.core.words import quoted
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
 from femkit.engines.stages.documents import CHECKED, OUTPUTS, SHARED
@@ -108,8 +108,8 @@ def model(kind: str) -> type[Model]:
     § 4); the same model each time it is asked."""
     name = "".join(word.title() for word in kind.split("_"))
     return _shaped(name, {"schema": Literal[documents.schema(kind)], **documents.SHAPES[kind]},
-                   f"The stage programs' {quoted(kind)} document, in the shape `femkit/engines/stages/documents.py` "
-                   "declares, the one home of its fields.")
+                   str(say("The stage programs' {kind} document, in the shape `femkit/engines/stages/documents.py` "
+                           "declares, the one home of its fields.", kind=kind)))
 
 
 def _shaped(name: str, shape: dict, doc: str | None = None) -> type[Model]:
@@ -357,12 +357,19 @@ def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
         out.append(_running(f))
     elif state is m.states.finished:
         out.append("ended, exit 0" + (", its check passed" if f[CHECKED].reads else ""))
-        out += [f"warning {w.code}: {w.message}" for w in (f[CHECKED].value.warnings if f[CHECKED].reads else [])]
+        out += [f"warning {w.code}: {held_sentence(w.sentence)}"   # a run's words, its check's sentence whole
+                for w in (f[CHECKED].value.warnings if f[CHECKED].reads else [])]
     else:
         out += _failed(f)
     if f.asked:
         out.append(f.asked)
     return "; ".join(out)
+
+
+def held_sentence(held: Model) -> Sentence:
+    """A sentence a stage's program wrote into a record of its run (`documents.SENTENCE`), as its
+    model reads it, back whole: its template and its values (core.md § 12)."""
+    return Sentence.of(held.model_dump(by_alias=True))
 
 
 def _running(f: RunFacts) -> str:
@@ -387,7 +394,9 @@ def _failed(f: RunFacts) -> list[str]:
     if checked.there and not checked.reads:
         out.append(f"{f.files.record(CHECKED)} {checked.problem}")
     elif checked.reads and not checked.value.passed:
-        out.append(f"its check did not hold: {checked.value.reason or 'no reason given'}")
+        reason = checked.value.reason
+        out.append(str(say("its check did not hold: {reason}",
+                           reason=held_sentence(reason) if reason is not None else say("no reason given"))))
     elif ended.reads and ended.value.status == 0 and f.check_stated and not checked.there:
         out.append("its check stopped before its verdict")
     if out:

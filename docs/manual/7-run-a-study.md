@@ -68,7 +68,7 @@ writes the record:
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261130T170843.769779Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170843.769779Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 $ femkit project new square --from laplace_square --yes
@@ -76,7 +76,7 @@ $ femkit project new square --from laplace_square --yes
   1. make the projects root ~/femkit-projects
   2. make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
   3. copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] 3 steps; logs in ~/.local/share/femkit/state/operations/project.new/20261130T220444.918776Z
+[project new] 3 steps; logs in `~/.local/share/femkit/state/operations/project.new/20261130T220444.918776Z`
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
@@ -95,7 +95,7 @@ $ femkit project new square --from laplace_square --yes
 next -- check the new project:
     femkit project check --project square   # check it
 $ femkit study prep --project square potential_distribution --engine elmer --yes
-[study prep] refused: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+[study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
@@ -180,7 +180,7 @@ $ femkit study flow --project square potential_distribution --engine elmer
   stage:potential_distribution/solve/2842d4d6d9c658cc6c1163c0cb0ac8e8677828be756cbfbffe4733dc322e4385     status     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  outputs.status
   stage:potential_distribution/convert/0a8496b7724e9ff93119817542abe54501035681733355310aa270d5041ca976   report     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  report
   stage:potential_distribution/geometry/5b678f0f2df588edcaf155982d8d2d3bbafd8f688a3ffd7a667324bb193a71f7  groups     stage:potential_distribution/observe/6ff9f95b742c243724b53da869dbfb9bb6401cd87abe93d39f102e131e58bfe1  groups
-  ! no machine's runs are shown: there is no record of this machine at ~/.local/share/femkit/config/machine.toml
+  ! no machine's runs are shown: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
       femkit config init   # asks for activation.preamble and activation.command
       femkit job probe --write   # measure this machine, and write its record
 ```

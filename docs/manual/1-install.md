@@ -277,7 +277,7 @@ Usage: femkit project new [OPTIONS] NAME
 
 Options:
   --from SOURCE  what to copy: a template, by its name, or one of your
-                 projects, by its path: one of `laplace_square`,
+                 projects, by its path: one of `laplace_square` or
                  `layered_capacitor`
   --json         print one JSON document on stdout
   --dry-run      print the plan; change nothing
@@ -340,7 +340,7 @@ $ femkit config set paths.projects ~/femkit-projects --dry-run
 $ femkit config set paths.projects ~/femkit-projects --yes
 [config set] plan: 1 step
   1. set paths.projects: unset -> ~/femkit-projects
-[config set] 1 step; logs in ~/.local/share/femkit/state/operations/config/20261125T181904.913703Z
+[config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261125T181904.913703Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
 [config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
 ```
@@ -360,7 +360,7 @@ to copy:
 
 ```console
 $ femkit config set build.jobs 8 16 --yes
-[config set] refused: build.jobs takes one value, and 2 were given: 8 16; a value with spaces goes in quotes
+[config set] refused: `build.jobs` takes one value, and 2 were given: `8 16`; a value with spaces goes in quotes
 next -- instead:
     femkit config set build.jobs VALUE   # VALUE e.g. 8
 ```
@@ -372,7 +372,7 @@ femkit refuses the two together, naming both, and you keep the one you meant:
 
 ```console
 $ femkit config set activation.preamble 'module load conda' --no-preamble --yes
-[config set] refused: VALUE... and --no-preamble contradict each other: give one
+[config set] refused: `VALUE...` and `--no-preamble` contradict each other: give one
 ```
 
 `config show` now reads the file:
@@ -494,7 +494,7 @@ $ femkit config theme
   color.named.section-mesh.light  "#0072b2"
   x left out: `section-msh` is no colour here; did you mean `section-mesh`?
       ~/.local/share/femkit/config/theme.toml, line 4: color.named.section-msh
-      one of: section-mesh, section-study, section-physics, section-results, section-component, section-definitions, wire-mesh, scrim, hero-from, wire-mesh-file, block-attention, wire-definition, text-muted, text-faint, on-primary, hero-muted, code-active, code-string, line-strong, accent-strong, hero-to, block-waiting, shadow-strong, primary-strong, wire-component, on-accent, hero-glow, wire-form, code-number, accent-text, text, ring, info, code-comment, group-config, group-schema, wire-project, wire-physics, surface-hover, error, block-running, group-project, wire-material, tag-1, tag-2, tag-3, tag-4, tag-5, tag-6, surface-sunken, group-material, accent, shadow, surface, primary, warning, wire-observables, code-key, hero-via, hero-text, group-job, group-env, group-case, wire-group, wire-study, wire-solve, accent-soft, group-study, group-serve, code-keyword, group-result, group-femkit, wire-geometry, surface-raised, ok, code, line, dots, wire, canvas, group-web, block-update, block-failed, block-up-to-date
+      one of: `section-mesh`, `section-study`, `section-physics` or 81 more
 ```
 
 `one of:` lists the names that would do there, the closest first. A value

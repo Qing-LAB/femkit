@@ -16,12 +16,13 @@ from typing import Annotated, Any, Iterable, Literal, get_args
 from pydantic import BaseModel, ConfigDict, Discriminator, Field as Describe, computed_field, model_validator
 from pydantic.fields import FieldInfo
 
-from femkit.core import commandline, persist
+from femkit.core import commandline
 from femkit.core.errors import Refusal
 from femkit.core.schema import (MANUAL_DIR, PAIRS, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
                                 described, field_extras, field_named, fragment, key_path, may_hold, naming, narrowed,
                                 parse_text, path_fields, render, section, titled, written_keys)
 from femkit.core.units import Dimension, UnitError, Units
+from femkit.core.sentence import Sentence, toml_line, typed
 
 
 #: What an operation does when it runs (api.md § 2; web.md § 7.2): it only reads; or, planned and
@@ -277,7 +278,7 @@ class Action(Model):
             given = self.call is not None and any(self.call.request.get(k) is not None
                                                   for k in path_fields(self.verb().request))
             where = [f"on the machine {self.on} describes" + (", in the project's folder there" if given else "")]
-        examples = [f"{f.field.upper()} e.g. {' '.join(map(commandline.word, commandline.as_words(f.example)))}"
+        examples = [f"{f.field.upper()} e.g. {typed(commandline.as_words(f.example))}"
                     for f in self.fills if f.example is not None]
         return [*filter(None, [self.note]), *where, *examples]
 
@@ -452,7 +453,7 @@ def _set(data: Any, path: tuple[str, ...], leaf: bool) -> str | None:
         if not isinstance(data, dict) or key not in data:
             return None
         data = data[key]
-    return persist.inline_text(data) if leaf or not isinstance(data, dict) else None
+    return toml_line(data) if leaf or not isinstance(data, dict) else None
 
 
 class Column(Model):
@@ -694,15 +695,17 @@ class RefusalAnswer(Model):
     refused: str = Describe(description="the kind of refusal, `Refused`, `PlanStale`, …")
     code: str = Describe(description="which refusal of its kind: what a script tells it apart by")
     subject: str | None = Describe(default=None, description="what it is about")
-    message: str = Describe(description="why")
+    message: str = Describe(description="why: its sentence written whole")
+    sentence: Sentence = Describe(description="why, its template and its values kept apart, each value by its name",
+                                  json_schema_extra={"doc": "core.md § 12"})
     issues: list[_issues.Issue] = Describe(default_factory=list, description="the findings it rests on, every one, "
                                            "shown before its sentence", json_schema_extra={"doc": "core.md § 9"})
     next: list[Action] = Describe(default_factory=list, description="what you may do instead")
 
     @classmethod
     def of(cls, exc: Refusal) -> "RefusalAnswer":
-        return cls(refused=exc.kind, code=exc.code, subject=exc.subject, message=str(exc),
-                   issues=list(exc.issues), next=list(exc.next))
+        return cls(refused=exc.kind, code=exc.code, subject=exc.subject, message=str(exc.sentence),
+                   sentence=exc.sentence, issues=list(exc.issues), next=list(exc.next))
 
 
 class DefectAnswer(Model):

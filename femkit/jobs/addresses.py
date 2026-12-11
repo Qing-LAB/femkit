@@ -23,7 +23,8 @@ from pydantic import Field
 
 from femkit.core import dirs, persist
 from femkit.core.operations import Context
-from femkit.core.schema import DefinitionError, Model, render
+from femkit.core.schema import DefinitionError, Model
+from femkit.core.sentence import Sentence, say
 from femkit.jobs import layout, runs
 from femkit.jobs.runs import RunJob
 
@@ -156,10 +157,10 @@ def moved(folder: Path, to: Path | None) -> list[str]:
 
 @dataclass(frozen=True)
 class Holding:
-    """A job still going that holds a folder, and why."""
+    """A job still going that holds a folder, and why, in the catalogue's words (jobs.md § 5.5)."""
 
     address: JobAddress
-    why: str
+    why: Sentence
 
 
 def holding(ctx: Context, folder_: Path, here: str) -> Holding | None:
@@ -174,12 +175,12 @@ def holding(ctx: Context, folder_: Path, here: str) -> Holding | None:
         files = layout.read_once(ctx)    # what the held folder says of its job: the catalogue's words
         for run in map(Path, a.runs):
             if run.parent.resolve() == target and not (run / files.name("started")).exists():
-                return Holding(a, render(files.holds.run, {"job": a.id}))
+                return Holding(a, say(files.holds.run, job=a.id))
         for part in map(Path, a.sequence or []):
             if _reached(ctx, part, a):
                 continue
             if part.resolve() == target or target in _members(ctx, part):
-                return Holding(a, render(files.holds.part, {"job": a.id}))
+                return Holding(a, say(files.holds.part, job=a.id))
     return None
 
 

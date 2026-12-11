@@ -22,6 +22,7 @@ from typing import Any
 
 from femkit.core import process
 from femkit.core.schema import Measure, Number
+from femkit.core.sentence import Sentence, command_words, say
 from femkit.core.units import MEMORY_LETTERS, Units
 
 UNLIMITED = "unlimited"
@@ -46,7 +47,8 @@ def _ask(argv: list[str]) -> tuple[str | None, str]:
     if result.ok:
         return result.stdout, ""
     said = (result.stderr or result.stdout).strip().splitlines()
-    return None, f"`{' '.join(argv[:3])}` failed" + (f": {said[0][:200]}" if said else "")
+    return None, str(say("{command} failed: {said}", command=command_words(argv[:3]), said=Sentence.plain(said[0])) if said
+                     else say("{command} failed", command=command_words(argv[:3])))
 
 
 # ------------------------------------------------------------------ quantities
@@ -75,7 +77,7 @@ def wall(text: str | None) -> Any:
     try:
         wall_seconds(text)
     except ValueError:
-        return unknown(f"not a wall time: `{text.strip()}`")
+        return unknown(str(say("not a wall time: {text}", text=text.strip())))
     return text.strip()
 
 
@@ -90,7 +92,7 @@ def count(text: str | None) -> Any:
     try:
         return int(text)
     except ValueError:
-        return unknown(f"not a number: `{text.strip()}`")
+        return unknown(str(say("not a number: {text}", text=text.strip())))
 
 
 #: The unit of a memory amount SLURM writes with no suffix, as SLURM reads one (jobs.md § 7) — not
@@ -105,7 +107,7 @@ def mib(text: str, units: Units) -> int:
     letter's, `MEMORY_LETTERS`; none, `BARE` — read and converted by the unit table."""
     m = re.fullmatch(rf"(\d+(?:\.\d+)?)([{''.join(MEMORY_LETTERS)}]?)", text.strip().upper())
     if not m:
-        raise ValueError(f"not a memory amount: `{text.strip()}`")
+        raise ValueError(say("not a memory amount: {text}", text=text.strip()))
     held = units.measure(Measure[Number](value=Decimal(m.group(1)), unit=MEMORY_LETTERS.get(m.group(2), BARE)))
     return math.floor(units.convert(held, KEPT))
 
@@ -127,7 +129,7 @@ def gres(text: str | None) -> Any:
         try:
             n = int(number)
         except ValueError:
-            return unknown(f"the GPU entry `{token.strip()}` states no count")
+            return unknown(str(say("the GPU entry {entry} states no count", entry=token.strip())))
         out[kind] = max(out.get(kind, 0), n)
     return out
 
@@ -194,7 +196,7 @@ def _node_count(kv: dict[str, str], key: str) -> Any:
     try:
         return int(said)
     except ValueError:
-        return unknown(f"{key} is not a number: `{said}`")
+        return unknown(str(say("{key} is not a number: {said}", key=key, said=said)))
 
 
 def read_pairs(text: str) -> dict[str, str]:

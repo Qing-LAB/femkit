@@ -28,6 +28,11 @@ from __future__ import annotations
 import math
 import re
 
+try:                                     # femkit's own process, or a check run with its checkout
+    from femkit.core.sentence import Sentence, say
+except ImportError:                      # beside it
+    from sentence import Sentence, say
+
 from femkit.engines import Output
 
 _NORM = re.compile(r"Solver\s+(?P<solver>[0-9]+)\s+(?:PASSED|FAILED):\s+Norm\s*=\s*(?P<norm>[+\-0-9.Ee]+)"
@@ -53,29 +58,29 @@ def read_version(stdout: str, stderr: str) -> str | None:
 def solver_log(output: Output) -> dict:
     logs = output.written(f"test-stdout_{output.ranks}.log") or output.written("test-stdout.log")
     if not logs:
-        raise ValueError("no test-stdout log from this run in the test's working directory")
+        raise ValueError(say("no test-stdout log from this run in the test's working directory"))
     (name, held), = logs.items()
     markers = output.written("TEST.PASSED*")
     if output.upstream_verdict and (not markers or any(
             m.decode("utf-8", errors="replace").strip() != "1" for m in markers.values())):
-        raise ValueError("Elmer wrote no passing TEST.PASSED marker in this run")
+        raise ValueError(say("Elmer wrote no passing TEST.PASSED marker in this run"))
     text = held.decode("utf-8", errors="replace")
     version = VERSION.search(text)
     if version is None or version.group(1) != output.version:
-        raise ValueError(f"{name} reports Elmer {version.group(1) if version else 'of no version'}; "
-                         f"the environment pins {output.version}")
+        raise ValueError(say("{file} reports Elmer {version}; the environment pins {pinned}", file=name,
+                             version=version.group(1) if version else say("of no version"), pinned=output.version))
 
     norms, errors, by_solver = [], [], {}
     for match in _NORM.finditer(text):
         norm, reference = float(match.group("norm")), float(match.group("reference"))
         error = abs(norm - reference) / abs(reference) if reference else abs(norm - reference)
         if not all(math.isfinite(v) for v in (norm, reference, error)):
-            raise ValueError(f"Elmer reported a non-finite norm: {match.group(0)}")
+            raise ValueError(say("Elmer reported a non-finite norm: {line}", line=match.group(0)))
         norms.append(norm)
         errors.append(error)
         by_solver[f"norm_{match.group('solver')}"] = norm
     if not norms:
-        raise ValueError(f"{name} holds no Norm / RefNorm line")
+        raise ValueError(say("{file} holds no Norm / RefNorm line", file=name))
     quantities: dict = {"norms": norms, "reference_error": max(errors), **by_solver,
                         "mmg_runs": len(_MMG.findall(text)), "parmmg_runs": len(_PARMMG.findall(text)),
                         "adaptive_converged": len(_ADAPTIVE_CONVERGED.findall(text)),
@@ -87,10 +92,10 @@ def solver_log(output: Output) -> dict:
 
     iterations, residuals = _AMGX_ITERATIONS.findall(text), _AMGX_RESIDUAL.findall(text)
     if len(iterations) != len(residuals):
-        raise ValueError("AmgX solve statistics are incomplete")
+        raise ValueError(say("AmgX solve statistics are incomplete"))
     values = [float(r) for r in residuals]
     if any(not math.isfinite(v) or v < 0 for v in values):
-        raise ValueError("AmgX reported a non-finite or negative final residual")
+        raise ValueError(say("AmgX reported a non-finite or negative final residual"))
     quantities["amgx_solves"] = len(values)
     if values:
         quantities["amgx_final_residual"] = max(values)

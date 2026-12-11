@@ -27,6 +27,7 @@ import sys
 import traceback
 
 if __package__:                              # femkit's own tree: the modules as femkit holds them
+    from femkit.core.sentence import say
     from femkit.engines import reporting
     from femkit.engines.ngsolve.solve import tables
     from femkit.engines.stages import documents
@@ -34,6 +35,7 @@ else:                                        # in a run, the modules beside it
     import documents
     import reporting
     import tables
+    from sentence import say
 
 #: The engine its messages name.
 ENGINE = "ngsolve"
@@ -76,11 +78,12 @@ def run(case_file: str, messages: str) -> int:
         for step, made in fields.items():
             for name, field in made.items():
                 if name in exported:
-                    raise ValueError(f"two steps give the field {name}: the export holds one of each name")
+                    raise ValueError(say("two steps give the field {name}: the export holds one of each name",
+                                         name=name))
                 exported[name] = field
         library.export(case, mesh, exported)
     except BaseException as exc:             # what ended the run, recorded as its reason, then told
-        reporting.error("".join(traceback.format_exception_only(exc)).strip())
+        reporting.error(documents.ended(exc))
         traceback.print_exc()
         return 1
     reporting.done()
@@ -89,7 +92,7 @@ def run(case_file: str, messages: str) -> int:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        return documents.stop("usage: python main.py TABLES MESSAGES", 2)
+        return documents.stop(say("usage: {usage}", usage="python main.py TABLES MESSAGES"), 2)
     return run(*argv)
 
 

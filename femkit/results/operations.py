@@ -30,6 +30,7 @@ from femkit.core import persist, text, view
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
+from femkit.core.sentence import say
 from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.models import cases
@@ -217,8 +218,8 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     seen = graph.observed(ctx, derived, req.target)
     named = [m for m in derived.made if req.case is None or m.id.startswith(req.case)]
     if req.case is not None and not named:
-        raise UsageError(f"no case of {req.study} has an ID starting {req.case}", code="no-such-case",
-                         subject=req.case)
+        raise UsageError(say("no case of {study} has an ID starting {case}", study=req.study, case=req.case),
+                         code="no-such-case", subject=req.case)
     artifacts, status = catalogue.artifacts(ctx), catalogue.stages(ctx).status
     reading = {k for k, kind in opened.layout.kinds.items() if kind.reads is not None}
     rows: list[ResultRow] = []

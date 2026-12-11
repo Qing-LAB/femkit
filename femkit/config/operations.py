@@ -17,8 +17,8 @@ from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core import persist
-from femkit.core.persist import inline_text
 from femkit.core.schema import DefinitionError, Model, key_path
+from femkit.core.sentence import Sentence, command_words, say, toml_line
 from femkit.config.requests import EMPTIES, OPTION_KEYS, PathRequest, SetRequest, ShowRequest, ThemeRequest
 from femkit.config.requests import CONFIG_INIT, CONFIG_PATH, CONFIG_SET, CONFIG_SHOW, CONFIG_THEME
 from femkit.definitions import theme as themes
@@ -78,7 +78,7 @@ def config_path(req: PathRequest, ctx: Context) -> PathResult:
     try:
         projects, unloaded = settings.load(ctx).config.paths.projects, None
     except DefinitionError as exc:
-        projects, unloaded = None, exc.summary()
+        projects, unloaded = None, str(exc.summary())
     return PathResult(home=str(home), chosen=chosen, folders=rows, projects=str(projects) if projects else None,
                       unloaded=unloaded)
 
@@ -129,7 +129,7 @@ class SetOutcome(Outcome):
         return view.Report(blocks=[view.Text(text=f"{self.plan.steps[0].describe}, in {text.path(self.file)}")])
 
 
-def _wrong(req, k: settings.Key) -> str | None:
+def _wrong(req, k: settings.Key) -> Sentence | None:
     """What is wrong with the form of `config set`'s value for the key ``k``, or None (config.md
     § 3.2): no words, more than one for a key of one value, or a flag stating a list empty for
     another key. Words beside that flag the request's door refuses: its `value` field declares it
@@ -137,15 +137,15 @@ def _wrong(req, k: settings.Key) -> str | None:
     given = [f for f in EMPTIES if getattr(req, f)]
     other = next((f for f in given if EMPTIES[f].dotted != k.dotted), None)
     if other is not None:
-        return f"{commandline.spelling(other, type(req).model_fields[other]).flag} is for {EMPTIES[other].dotted}, " \
-               f"not {k.dotted}"
+        return say("{flag} is for {key}, not {other}", flag=commandline.spelling(other, type(req).model_fields[other]).flag,
+                   key=EMPTIES[other].dotted, other=k.dotted)
     if given:
         return None
     if not req.value:
-        return f"no value given for {k.dotted}"
+        return say("no value given for {key}", key=k.dotted)
     if len(req.value) > 1 and not k.many:
-        return (f"{k.dotted} takes one value, and {len(req.value)} were given: {text.show(req.value)}; "
-                "a value with spaces goes in quotes")
+        return say("{key} takes one value, and {n} were given: {given}; a value with spaces goes in quotes",
+                   key=k.dotted, n=say(str(len(req.value))), given=command_words(req.value))
     return None
 
 
@@ -275,13 +275,15 @@ def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, An
     file holds already, ignored; a key only the person states, left unset. A key it keeps is said
     once, on its row of the outcome, never here too."""
     issues = [Issue(severity="warning", code="value-ignored", subject=k,
-                     message=f"{k} is already {settings.key(k).shown(present[k])}; the value given is ignored",
+                     sentence=say("{key} is already {value}; the value given is ignored", key=k,
+                                  value=settings.key(k).shown(present[k])),
                      next=settings.setting_to(k, [given[k]]))
                for k in given if k in present and given[k] != present[k]]
     for dotted in settings.person_states():
         if dotted not in present and dotted not in adding:
             issues.append(Issue(severity="warning", code="stated-unset", subject=dotted,
-                                message=f"{dotted} is unset: {settings.key(dotted).unset}",
+                                sentence=say("{key} is unset: {means}", key=dotted,
+                                             means=Sentence.plain(settings.key(dotted).unset or "")),
                                 next=settings.options([dotted])))
     return issues
 
@@ -389,7 +391,8 @@ def config_theme(req: ThemeRequest, ctx: Context) -> ThemeResult:
     except UnicodeDecodeError as exc:            # a file that is no text lays nothing, as one that is not TOML
         return ThemeResult(file=str(file), present=True, issues=[Issue(
             severity="error", code="not-text", subject=str(file), file=str(file),
-            message=f"not UTF-8 text (byte {exc.start + 1}): none of it is used, the page keeps femkit's theme")])
+            sentence=say("not UTF-8 text (byte {at}): none of it is used, the page keeps femkit's theme",
+                         at=exc.start + 1))])
     if written is None:
         return ThemeResult(file=str(file), present=False)
     laid = themes.laid(written, file, ctx.definitions)
@@ -397,4 +400,4 @@ def config_theme(req: ThemeRequest, ctx: Context) -> ThemeResult:
     css = themes.sheet(laid.theme).changed(shipped).css(f"your theme, {file}, laid over femkit's") \
         if laid.taken else ""
     return ThemeResult(file=str(file), present=True, issues=laid.issues, css=css,
-                       values=[ThemeValue(key=key_path(at), value=inline_text(v)) for at, v in laid.taken])
+                       values=[ThemeValue(key=key_path(at), value=toml_line(v)) for at, v in laid.taken])

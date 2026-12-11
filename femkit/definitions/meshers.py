@@ -26,8 +26,8 @@ from typing import Any, Literal, Mapping
 
 from pydantic import Field, ValidationInfo, model_validator
 
-from femkit.core.schema import Model, parsed, placeholders, refuse
-from femkit.core.words import quoted
+from femkit.core.schema import Model, placeholders, refuse
+from femkit.core.sentence import Sentence, one_of, parsed, say
 from femkit.definitions.stages import ArtifactType, Role, arguments_problem, reserved
 
 Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
@@ -58,8 +58,8 @@ class ToolDefinition(Model):
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ToolDefinition":
-        problems: list[tuple[tuple, str]] = []
-        problems += [(("reads", role), f"{quoted(role)} names a file it writes too: one name, one file")
+        problems: list[tuple[tuple, Sentence]] = []
+        problems += [(("reads", role), say("{role} names a file it writes too: one name, one file", role=role))
                      for role in sorted(set(self.reads) & set(self.writes))]
         why = self._arguments_problem()
         if why is not None:
@@ -70,52 +70,56 @@ class ToolDefinition(Model):
         refuse(type(self).__name__, problems + self.references(info.context or {}))
         return self
 
-    def _arguments_problem(self) -> str | None:
+    def _arguments_problem(self) -> Sentence | None:
         """Why its program's arguments are not what it is handed, as far as its own file says: an
         argument list a stage runs, naming every file it writes, none optional."""
         why = arguments_problem(self.arguments, run=False)
         named = {p for a in self.arguments for p, _ in placeholders(a)}
         if why is None and set(self.writes) - named:
-            why = f"its program is handed no {', '.join('{%s}' % r for r in sorted(set(self.writes) - named))}: every " \
-                  "file it writes is named"
+            why = say("its program is handed no {roles}: every file it writes is named",
+                      roles=one_of("{%s}" % r for r in sorted(set(self.writes) - named)))
         optional = sorted({p.name for a in self.arguments for p in parsed(a) if p.optional})
         if why is None and optional:
-            why = f"{', '.join('{%s?}' % r for r in optional)}: every file it reads or writes is handed, none optional"
+            why = say("{roles}: every file it reads or writes is handed, none optional",
+                      roles=["{%s?}" % r for r in optional])
         return why
 
-    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, Sentence]]:
         """What it names of other files, against what ``context`` gives — each check left out where it
         gives none (definitions.md § 2.2): the `environments`, `artifacts` and femkit's `programs` a
         stage runs, and the `documents` the stage it fills is handed, as the catalogue loaded them."""
         environments, artifacts = context.get("environments"), context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
         fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list (workflow.md § 2.1)
-        problems: list[tuple[tuple, str]] = []
+        problems: list[tuple[tuple, Sentence]] = []
         if environments is not None and self.provided_by not in environments:
-            problems.append((("provided_by",), f"{self.provided_by!r} is not an environment "
-                                               f"(they are: {', '.join(sorted(environments))})"))
+            problems.append((("provided_by",), say("{environment} is not an environment (they are: {environments})",
+                                                   environment=self.provided_by, environments=sorted(environments))))
         for field, program in (("program", self.program), ("check", self.check[1] if len(self.check) > 1 else "")):
             if programs is not None and program not in programs:
-                problems.append(((field,), f"{program!r} is none of femkit's programs in `programs.toml`"))
+                problems.append(((field,), say("{program} is none of femkit's programs in `programs.toml`",
+                                               program=program)))
         for table in ("reads", "writes"):
             for role, typ in getattr(self, table).items():
                 if artifacts is not None and typ not in artifacts:
-                    problems.append(((table, role), f"{typ!r} is no artifact type `artifacts.toml` declares"))
+                    problems.append(((table, role), say("{type} is no artifact type `artifacts.toml` declares",
+                                                        type=typ)))
         if documents is None:
             return problems
-        problems += [((table, role), f"{quoted(role)} names a document or a run's record: one placeholder, one file")
+        problems += [((table, role), say("{role} names a document or a run's record: one placeholder, one file",
+                                         role=role))
                      for table in ("reads", "writes")
                      for role in sorted(set(getattr(self, table)) & reserved(fixed, documents))]
         roles = {*self.reads, *self.writes}
         named = {p for a in self.arguments for p, _ in placeholders(a)}
         if self._arguments_problem() is None and named - roles - set(documents):
-            problems.append((("arguments",), f"{', '.join(sorted(named - roles - set(documents)))}: neither a file it "
-                                             "reads or writes nor a document its stage is handed"))
+            problems.append((("arguments",), say("{names}: neither a file it reads or writes nor a document its stage "
+                                                 "is handed", names=sorted(named - roles - set(documents)))))
         checked = {p.name for a in self.check for p in parsed(a)}
         if arguments_problem(self.check) is None and checked - roles - reserved(fixed, documents):
-            problems.append((("check",), f"{', '.join(sorted(checked - roles - reserved(fixed, documents)))}: neither "
-                                         "a file it reads or writes, nor a document its stage is handed, nor a record "
-                                         "its run writes"))
+            problems.append((("check",), say("{names}: neither a file it reads or writes, nor a document its stage is "
+                                             "handed, nor a record its run writes",
+                                             names=sorted(checked - roles - reserved(fixed, documents)))))
         return problems
 
 
@@ -166,8 +170,8 @@ class Route(Model):
 
     @model_validator(mode="after")
     def _one_block(self) -> "Route":
-        refuse("Route", [(("blocks",), "a route has at least one block: each block is its own stage, and no plan "
-                                       "places the mesh inside another")] if not self.blocks else [])
+        refuse("Route", [(("blocks",), say("a route has at least one block: each block is its own stage, and no plan "
+                                           "places the mesh inside another"))] if not self.blocks else [])
         return self
 
 

@@ -19,6 +19,7 @@ types in `core/operations.py` are governed by [`api.md`](api.md).
 | Every external command starts through **`process`**: `run` for a command femkit waits for, and the one `Child` block for one femkit reads, stops or leaves running | 8 |
 | A refusal is one of seven **`Refusal`** types (exit 2). Any other exception is a defect or an unavailable system (exit 1) | 9 |
 | A value with a dimension is an **exact rational** in its dimension's canonical unit. One grammar reads it, from a unit table that is data | 11 |
+| A sentence a person reads is a **template with named values**, kept apart from it. One renderer forms each value by its type, in femkit and in every program a run carries | 12 |
 
 The core imports only the standard library and declared third-party
 libraries. It never imports a domain, a surface, a solver or a scheduler.
@@ -31,10 +32,10 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `dirs` | femkit's home, `FEMKIT_HOME`, and each folder derived from it. It also offers the checkout femkit runs from, its install script, and how femkit starts its own Python programs | 3 |
 | `homerule` | the schema of the home's rule, `home.toml`, which is `HomeRule` with its folders, `HomeFolders`, and its one load, `load(root)`. `VARIABLE` is the pattern of the variable's name it holds. `dirs` reads the rule by it, and so does the catalogue, for `schema check` | 3 |
 | `clock` | how femkit writes a moment, `stamp`: in UTC, as ISO 8601, to the second. Every record, event log and server log line writes moments so, and so do a study's kept values, in their `date_created` ([`models.md`](models.md) § 3). It also offers the one moment for a name, `moment_name`: UTC to the microsecond, `%Y%m%dT%H%M%S.%fZ`, safe in any file system, and its one reader, `from_name`. An operation's folder, a trash entry and a demo's `replaced/<moment>/` are named by it. Each such moment is taken when its step runs, and a plan never holds one ([`api.md`](api.md) § 3). The module uses the standard library only, by design, because the supervisor and a program inside an environment write moments too. It travels beside each program a run carries, as `process` does ([`framework.md`](framework.md) § 1), so that program writes moments by it too | 6 |
+| `sentence` | the message renderer: a sentence a person reads, held as its template and its values, each value formed by its type. It also holds the placeholder grammar's one reader, `parsed`. It uses the standard library alone, lies below every other module of the core, and travels beside each program a run carries | 12 |
 | `paths` | `inside(path, root)`: the one test that a path resolves within a prefix or a tree. `nearest_existing(path)`: where a place not made yet would be made | 3 |
 | `schema` | `Model`, the loader and `DefinitionError`. Each `Problem`, said in plain words with what would be right. The placeholder grammar. A field's help, and the check that holds a template to it. The one reading of what a name most likely meant, `nearest` and `meant`: "did you mean `x`?", and `closest`, the names that would do, the closest first | 2 |
 | `persist` | every write. It writes atomic files and streams, appends, copies and removes. It writes a new folder whole, empties or replaces a folder whole, and unpacks an archive. It reads and writes TOML and JSON, and reads a TOML text's keys with the comments above them | 4 |
-| `words` | how a value reads inside a sentence a person reads: set apart in backticks (`quoted`), as its file writes it (`written`), several joined (`listed`), and a declared name in words (`spoken`). It lies just above `persist` and below `schema` and `units`. Every sentence saying its values through it is not built yet ([`../plans/plan.md`](../plans/plan.md) § 4, 14f) | [`api.md`](api.md) § 4.4 |
 | `locks` | `subject_lock`, the grammar of a subject's name, and a lock file's name and place | 5 |
 | `eventlog` | `EventLog`, its file's name, the record kinds, the step outcomes, and its fold | 6 |
 | `states` | `StateTable`, a machine's table as data, with the model of each of its rows. `Binding`, what code gives the table. `load`. `Machine`, `Rule`, `Allowed` and `Refusing`. The grammar of a condition. The bindings femkit's start hands down, through `provide` and `bindings` | 7 |
@@ -42,7 +43,7 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `errors` | `Refusal` and its seven kinds | 9 |
 | `issues` | `Issue` | 10 |
 | `units` | the unit table's schema, `Quantity` and `Units`. One grammar reads a quantity, a unit and an expression of named quantities, and converts between units. Beside it lies the grammar of a formula of a value varying in space, `Units.formula`, not built yet (§ 11.1) | 11, 11.1 |
-| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. It also fills a sentence of femkit's own with its values, `said` (§ 2.1). A value inside a sentence is `words`' | [`api.md`](api.md) § 4.4 |
+| `text` | how each of these is shown: a value as a person types it (`show`), a path (from `~`), a count (`1 step`, `16 steps`), a length of time (`3 min 05 s`), a table, a finding and a "next" block. A sentence, and each value in it, is the message renderer's (§ 12) | [`api.md`](api.md) § 4.4 |
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
 | `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
@@ -70,14 +71,16 @@ WANTED, INSTANCES                                       # what a value of each p
 def not_toml(text, exc) -> Problem                      # why a text is not TOML, in plain words, at its line
 def nearest(name, among, forms=…) -> str | None         # the one of `among` closest to `name`, as alike as NEAR
                                                         # (difflib's own default, 0.6) at least; None where none is
-def meant(name, among, forms=…, shown=…) -> str         # `; did you mean `x`?` for `nearest`'s answer; nothing where
-                                                        # there is none: the one "did you mean"
-def closest(written, candidates) -> list                # candidates, the most like `written` first: the choices of
+def meant(name, among, forms=…, shown=…) -> Sentence    # `; did you mean `x`?` for `nearest`'s answer, a sentence's
+                                                        # part (§ 12); empty where there is none: the one "did you mean"
+def none_of(name, model, key, ctx) -> Sentence          # the one sentence for a name that is none of a field's
+                                                        # declared choices (§ 12)
+def closest(name, candidates) -> list                   # candidates, the most like `name` first: the choices of
                                                         # an unknown name or a value outside a closed list
-class Problem(tuple):                                   # (path, reason), which every reader unpacks; and what
-    path: str; reason: str; right: str | None; choices: tuple[str, ...]   # would be right there, as the file
-    line: int | None                                    # writes it; and the line, where the reader knows it:
-                                                        # a text that is not TOML
+class Problem(tuple):                                   # (path, reason), which every reader unpacks, the reason
+    path: str; reason: Sentence                         # a sentence with its values (§ 12); and what would be
+    right: str | None; choices: tuple[str, ...]         # right there, as the file writes it; and the line,
+    line: int | None                                    # where the reader knows it: a text that is not TOML
 def refuse(model: str, problems: list[tuple[location, reason]]) -> None
                                                         # in a model validator: every cross-reference problem at once
 def field_extras(field: FieldInfo) -> dict              # a field's annotations, its Annotated type's included
@@ -171,11 +174,11 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   description, and nothing restates it.
   - A field's **help** is one text, which `described` makes of it. It is the
     field's description, and nothing more but this: when its value is a
-    closed list, the help adds `: one of` and each allowed value in
-    backticks, joined by `, `. For a table, the closed list is its values, or
-    else its keys.
+    closed list, the help adds `: one of` and each allowed value, as choices
+    are said (§ 12). For a table, the closed list is its values, or else its
+    keys.
   - An example: an element's `family` is described as "the element family".
-    Its help is "the element family: one of \`lagrange\`, \`nedelec\`".
+    Its help is "the element family: one of \`lagrange\` or \`nedelec\`".
   - So a description never lists the allowed values itself, and never a
     table's allowed keys. A `Literal` key lists them.
   - A value is a closed list when every alternative it allows is a
@@ -342,7 +345,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
 ### 2.1 Placeholders
 
 ```python
-@dataclass(frozen=True)
+@dataclass(frozen=True)                               # these two lie in core/sentence.py (§ 12)
 class Placeholder: name: str; optional: bool; argument: str | None; span: tuple[int, int]; key: str
 def parsed(text: str) -> list[Placeholder]           # the grammar's one reader
 def placeholders(text: str) -> list[tuple[str, str | None]]
@@ -353,8 +356,10 @@ def render(text: str, values: dict[str, str]) -> str  # keys: "name" or "name:ar
 def render_arguments(arguments: list[str], values: dict[str, str | None]) -> list[str]
 ```
 
-One grammar serves everywhere, and it lives here alone: `{name}`,
-`{name:argument}`, and, in an argument list, `{name?}`.
+One grammar serves everywhere: `{name}`, `{name:argument}`, and, in an
+argument list, `{name?}`. Its rules live here alone. Its one reader,
+`parsed`, lies in the message renderer's module (§ 12), so a program a run
+carries reads a sentence's template by it too.
 
 - Each templated field declares which names it accepts. It validates with
   `check_placeholders`, or with `check_arguments` for an argument list.
@@ -362,7 +367,8 @@ One grammar serves everywhere, and it lives here alone: `{name}`,
 - A sentence femkit says of its own, in a table of its words, is typed
   `templated(*names)`. The command line's words, a stage's and a held
   folder's are such tables. The type both declares the names and checks
-  them, each placeholder a name alone. `text.said` fills the sentence.
+  them, each placeholder a name alone. The message renderer fills the
+  sentence (§ 12).
 - A name the field does not accept fails at load. So does `{name?}` anywhere
   but alone in an argument of an argument list.
 - When it is rendered, an argument holding `{name?}` is left out when its
@@ -599,7 +605,6 @@ def commented_text(data, comment, prose="") -> str    # the inverse of key_comme
                                                        # (a quantity). The one writer of such a file
 class Shown: value; class Inline: value               # a key left unset, shown with what it would take; a table
                                                        # written on one line
-def inline_text(value) -> str                          # a plain value as TOML text on one line
 def private_dir(path: Path, *, make=True) -> Path   # 0700; refused when another account could enter it or
                                                    # replace it. make=False only refuses: what a plan checks
 def open_private(path: Path, mode: str) -> IO   # 0600 from its first byte, never through a link.
@@ -1025,7 +1030,8 @@ class Machine:                             # observe(facts) -> state: its own, o
 - **One source of "next".** Refusals, findings, `doctor` and every next step
   read the machine's allowed actions. No message writes a remedy by hand.
 - **One machine per subject.** The subject is the thing whose state it is:
-  an environment, the server, a part of a project, a stage, a solve's and an
+  an environment, its developer tools, the server, a part of a project, a
+  project in the trash, a stage, a solve's and an
   observe's among them, a run, and a job.
   A count over subjects, such as a project's parts or a study's cases, is a
   summary, never a machine.
@@ -1152,6 +1158,8 @@ STATE, GROUP, START, ENDED                       # the fields of /proc/<pid>/sta
 
 ```python
 class Refusal(Exception):        # refused before acting: exit 2
+    sentence: Sentence           # what it says: its template and its values, kept apart (§ 12); str() is the
+                                 # sentence whole
     code: str                    # which refusal of its kind; without one of its own, its kind's: `plan-stale`
     subject: str | None          # what it is about: a setting, an environment, a file, an address
     next: tuple[Action, ...]     # what a person may do instead (core/view.py)
@@ -1160,11 +1168,13 @@ class Refusal(Exception):        # refused before acting: exit 2
 
 class DefinitionError(Refusal)   # a declared file does not load (§ 2); defined in core/schema.py
 class Refused(Refusal)           # a state does not allow the action (§ 7)
-class Unstated(Refusal)          # something the work needs is not stated, and femkit never guesses it
+class Unstated(Refusal)          # something the work needs is not stated outside the request, and femkit
+                                 # never guesses it
 class Busy(Refusal)              # the subject's lock is held (§ 5)
 class ConsentDeclined(Refusal)   # the person said no, or there is no terminal and no --yes
 class PlanStale(Refusal)         # the state changed between plan and apply (api.md § 3)
-class UsageError(Refusal)        # a request that does not validate (api.md § 4.1)
+class UsageError(Refusal)        # the request's own problem: a field it needs and does not give, or one that
+                                 # does not validate (api.md § 4.1)
 ```
 
 Every refusal is one of these kinds, never a bare `Refusal`. A narrower
@@ -1173,6 +1183,9 @@ class that a domain keeps for itself is answered as the kind it belongs to.
 - The kind tells a surface or a script what sort of problem it is.
 - Its code and its subject say which problem it is, and what it is about,
   as a finding's do (§ 10). Every refusal names its code and subject.
+- Its sentence is a template with its values, kept apart (§ 12). A surface
+  prints the sentence whole. `--json` and the page receive the template and
+  each value by its name ([`api.md`](api.md) § 4.2).
 - Its next steps say what to do instead, wherever there is something to do.
 - A request refused as a whole names no field to give
   again. So its refusal says why, and offers no next step
@@ -1185,11 +1198,21 @@ class that a domain keeps for itself is answered as the kind it belongs to.
   offers the request again with each.
 
 A script, a surface or a test tells two refusals apart by kind, code and
-subject, never by their wording. `Unstated` is the missing statement that
-[`framework.md`](framework.md) § 4 refuses: a setting, the package manager,
-a scheduler's kind or command. A request that names what does not exist is
-a `UsageError`. A request that makes what exists already is `Refused`, as
-the state of the thing it names does not allow it.
+subject, and reads a value by its name, never from the wording. What is
+missing decides the kind:
+
+- **A missing choice of a request is a `UsageError`**: a field the request
+  needs and does not give, such as `engine-unchosen`. It is the request's own
+  problem, and the request given again fixes it. A request that names what
+  does not exist is a `UsageError` too.
+- **`Unstated` is a statement missing outside the request**, which
+  [`framework.md`](framework.md) § 4 refuses: a setting, the package manager,
+  a scheduler's kind or command, a resource the study does not state, a
+  machine's record. `machine-unchosen`, and `no-record` where this machine
+  has no record, stay `Unstated`: each names what is absent on the machine,
+  not a field ([`jobs.md`](jobs.md) § 3).
+- A request that makes what exists already is `Refused`, as the state of
+  the thing it names does not allow it.
 
 A finding that a person should act on, but that does not stop the
 operation, is an `Issue` in the result (§ 10), not an exception.
@@ -1208,7 +1231,9 @@ class Issue(Model):
                                  # when made
     subject: str                 # what it is about: an environment, a key, a file, an address
     label: str | None = None     # what a person calls the subject, where its address is not that
-    message: str                 # one whole sentence for a person
+    sentence: Sentence           # what it says: its template and its values, kept apart (§ 12)
+    message: str                 # one whole sentence for a person: the sentence written whole, never given
+                                 # apart from it
     file: str | None = None      # the file it is about, as the person opens it: a project's file, from the
                                  # project's folder
     line: int | None = None      # the line of that file where its key stands. Every finding at a key has it, in
@@ -1218,13 +1243,15 @@ class Issue(Model):
     choices: tuple[str, ...] = ()  # the values that would be right, when more than one would do
     next: tuple[Action, ...] = ()  # what would resolve it (core/view.py): operations that exist
     @classmethod
-    def of(cls, refusal, severity, message=None) -> Issue  # a refusal as an issue, its code, subject and
-                                                           # next kept: the one way, never by hand. The door's
+    def of(cls, refusal, severity, sentence=None) -> Issue # a refusal as an issue, its code, subject, next and
+                                                           # sentence kept, unless another sentence is given:
+                                                           # the one way, never by hand. The door's
                                                            # `finding_of` (projects.md § 6), built on it, places
                                                            # it at its part's file, key and line
 ```
 
-`code` is what tests and programs match on. `message` is free to change.
+`code` is what tests and programs match on, with each value by its name
+(§ 12). The sentence's words are free to change.
 
 - **A finding says where it is, and what would be right.** A finding about a
   project's part carries the file and the key the person opens in their
@@ -1509,3 +1536,157 @@ Its variable's `units` are read by this table and grammar, and so is each
 coordinate's. `in_base` gives the factor from each into the engine's base
 units, and these factors are handed to the input writer as converted values
 ([`models.md`](models.md) § 3).
+
+## 12. The message renderer — `core/sentence.py`
+
+```python
+LONG = 60                                        # the one cut length, in characters (below)
+
+@dataclass(frozen=True)
+class Piece:                                     # one part of a sentence
+    text: str
+    apart: bool                                  # set apart: drawn as code on the page, between backticks on
+                                                 # the command line and in a log
+@dataclass(frozen=True)
+class Sentence:                                  # a sentence, its values kept apart from its words
+    template: str                                # its words, each value a placeholder of the grammar (§ 2.1)
+    values: dict[str, tuple[Piece, ...]]         # each value by its name, formed by its type (below)
+    def __str__(self) -> str                     # the sentence whole, each set-apart piece between backticks
+    def data(self) -> dict; of(data)             # as JSON holds it, and read back whole: a program's document
+    plain(text) -> Sentence                      # words no template shapes, set apart nowhere: a help's
+                                                 # text, a library's own message
+
+def say(template: str, **values) -> Sentence     # the one renderer: each value formed by its type
+def in_file(value), command_words(words), returned(value), one_of(items)
+                                                 # what marks a value whose Python type does not say its form
+def spoken(name: str) -> Sentence                # a declared name in words: `photon_energy`, photon energy
+def say_from(template, values) -> Sentence       # a table's sentence filled from what its subject gives: only
+                                                 # the names its template holds
+def lines(sentences, between="\n") -> Sentence  # several sentences, each kept whole: one to a line
+def toml_line(value), from_home(path), word(w), typed(words)
+                                                 # the writer of each form: a value from a file, a path,
+                                                 # a word of a command line, a command line's words
+Placeholder, parsed, PLACEHOLDER                 # the grammar's one reader (§ 2.1), and its pattern, which
+                                                 # the page reads from the bundle's grammar (web.md § 8.1)
+```
+
+A sentence a person reads is made here: a refusal's (§ 9), a finding's
+(§ 10) and a file's problem's (§ 2). One module forms every value in it, by
+the value's type, in femkit's own process and in every program a run
+carries.
+
+- **A sentence is a template with named values.** A check writes its
+  sentence once, beside it, and hands each value by its name:
+
+  ```python
+  raise UsageError(say("{name} would lie inside the project {project}", name=name, project=inner.name),
+                   code="inside-project", subject=name)
+  ```
+
+  - The template holds the sentence's words, and sets no value apart
+    itself: no backticks around a value, and no join. Both names
+    above are set apart alike, because both are names.
+  - A backtick the template writes marks a word of femkit's own as code,
+    such as a command it names: `` `project check` ``.
+  - A sentence of femkit's own, read from a table of its words (§ 2.1), is
+    filled the same way.
+  - `schema.render` fills a template that is no sentence, such as a
+    command's argument list (§ 2.1).
+- **Its values are kept apart from it.** A refusal, a finding and a file's
+  problem each hold their sentence as a `Sentence`: its template, and each
+  value by its name, as the pieces the value was formed into. A piece is a
+  text, set apart or not.
+  - `--json` and the page receive the template and the values as data
+    ([`api.md`](api.md) § 4.2; [`web.md`](web.md) § 9.1). A test reads a
+    value by its name.
+  - The sentence written whole, each set-apart piece between backticks, is
+    the refusal's and the finding's `message`. The command line prints it,
+    and a log holds it.
+  - A sentence a program makes in its environment, such as a stage
+    program's stop or a parser's refused line, reaches femkit's own process
+    whole: its template and its values. So the refusal or the finding made
+    of it keeps them apart too.
+- **Each value is formed by its type**, one form for each:
+
+  | the value | its form | an example |
+  |---|---|---|
+  | a name or a word, a `str`: a key, a part's, a group's or a project's name, an option, a word the person typed | as it is, set apart | `` `bowtie` `` |
+  | a quantity, the text `Units.shown` writes (§ 11) | as a name is | `` `0.1 m` `` |
+  | a value from a file, by `in_file`; a number, a table, `true` or `false`, by its type | as its file writes it, TOML on one line, set apart; cut | `` `{value = 0.1, unit = "m"}` ``, `` `"bias"` ``, `` `4` `` |
+  | a path, a `Path` | from `~` where it lies under the home folder, set apart | `` `~/projects/bowtie` `` |
+  | a command line's words, by `command_words` | as a person types them: each word quoted for the shell only where it needs it, the words joined by spaces, set apart | `` `module load mamba` `` |
+  | a value a person's Python returned, by `returned` | as Python writes it, on one line, set apart; cut | `` `array([1., 2.])` `` |
+  | none, `None` | the word `unset`, not set apart | unset |
+  | a list, a `list` or a `tuple` | each item formed by its own type, joined by `and` | `` `a`, `b` and `c` `` |
+  | choices, by `one_of` | each item formed by its own type, joined by `or` | `` `elmer` or `ngsolve` `` |
+  | a sentence's part, a `Sentence`: words the code chooses, a count (`text.count`), a declared name in words (`spoken`), `schema.meant`'s "did you mean" | as it is: its words never set apart, its values as they were formed | the project file; 3 steps |
+
+  - In every form, a character that is not printable is written as its
+    escape, such as `\x1b[A`. So no value breaks a line. An answer the
+    person typed at a question is such a value ([`api.md`](api.md) § 3.1).
+  - A text from a file keeps its quotes, `` `"4"` ``, never `` `4` ``. A
+    value of the wrong kind reads right only so, and `right:` and `one of:`
+    write it so, as the person types it back. A name stays bare, even where
+    a file holds it as a text, such as the material a component names.
+  - Each form has one writer, here. `text.show` and `text.path` write a
+    value so outside a sentence ([`api.md`](api.md) § 4.4). A finding's
+    `right` and `choices` are written by the form of a value from a file
+    (§ 10), and `persist` writes a value on one line by that form too.
+- **One cut length.** `LONG` is 60 characters. A value from a file, or one a
+  person's Python returned, that is longer is cut to it inside a sentence,
+  its last character `…`.
+  - Nothing else is cut. A name, a path and a command line are needed whole
+    to act on.
+  - A finding's `right` and `choices` are never cut: the person copies them
+    into the file.
+  - Its basis: half of the 120 characters one sentence may take
+    ([`../README.md`](../README.md) § 3.2, T2), so a cut value leaves its
+    sentence room.
+- **One joiner.** A list reads `a`, `a and b`, `a, b and c`: each item once,
+  in its order, `and` for a list and `or` for choices. No other join is
+  written.
+- **Several problems, several sentences.** A file's problems are each its
+  own sentence, at its key (§ 2). A refusal that holds several problems
+  keeps each as its own sentence, a field a request lacks among them, with
+  its help, and its `message` writes them one to a line (`lines`).
+- **femkit's own sentences are filled the same way**, read from its tables
+  of words (§ 2.1): each value set apart by its type, a step's own
+  description handed as a sentence's part. `right:` sets its value apart,
+  as `one of:` does.
+- **Choices are set apart item by item**: `` `elmer` or `ngsolve` ``, never
+  `` `elmer or ngsolve` ``. A request's closed list ([`api.md`](api.md)
+  § 4.1, `commandline.neither`) and a file's are said alike.
+- **One "did you mean".** `schema.meant` (§ 2) gives a sentence's part,
+  `` ; did you mean `size`? ``, from `nearest`'s answer. Every sentence that
+  offers the closest name ends with it.
+- **One sentence for a name that is none of a field's choices.** A name
+  that is none of a field's declared choices (`choices`, § 2) is said in one
+  sentence, made from the field: the name, the field's title (`titled`),
+  then the "did you mean", as in `` `elmr` is no engine; did you mean
+  `elmer`? ``. The choices are the refusal's next steps or the finding's
+  `choices`, never a second list in the sentence. Its code is the one its
+  operation states today, such as `no-such-engine`.
+- **A long list of choices takes one short line.** On the command line, a
+  finding's `one of:` line names its choices in their order, the nearest
+  first (`closest`, § 2). It names as many whole choices as fit in `LONG`
+  characters, then how many more, in the command line's own words:
+  `` one of: `ink`, `info`, `inset` or 87 more ``. One left over is named
+  too, since its count takes as much room. `--json` and the page hold every
+  choice.
+- **A declared name in words** is `spoken`: `photon_energy` reads photon
+  energy. It is the one function that makes a label from a name, a field's
+  title (`titled`, § 2) among them.
+- **Where it lives.** `core/sentence.py` uses the standard library alone and
+  imports nothing of femkit's. So it lies below every other module of the
+  core, `persist` among them, whose own sentences say their values through
+  it. It holds the grammar's one reader, `parsed` (§ 2.1), for the same
+  reason. femkit and the programs form a value by this one module, never by
+  a second beside it.
+  - It is declared in `programs.toml` with `beside`, as `process` and
+    `clock` are, so it travels beside every program a run carries
+    ([`framework.md`](framework.md) § 1).
+  - So a stage program, an engine's parser and femkit itself form a value
+    one way, and a run's log reads the same when a job runs with no femkit.
+- **The reference pages are documents, not sentences.** Their generator
+  writes a value as Markdown code itself
+  ([`definitions.md`](definitions.md) § 2.3).

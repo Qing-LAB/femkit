@@ -101,7 +101,7 @@ for name, value, dims in [("kept", line, {"x": "nm"}), ("other dims", line, {"y"
         values.checked("float", value, 3, dims)
         said[name] = "kept"
     except values.Failed as exc:
-        said[name] = exc.reason
+        said[name] = str(exc.reason)
 print(__import__("json").dumps(said))
 """
 
@@ -169,4 +169,7 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     (failure,) = [i for i in kit.run("project.check", project=laplace.name).issues if i.code == "function-failed"]
     line = (laplace / "definitions.py").read_text().splitlines().index("    return defs.side / 0") + 1
     assert (failure.file, failure.key) == ("project.toml", "definitions.half")
-    assert "ZeroDivisionError" in failure.message and f"definitions.py, line {line}" in failure.message
+    said = failure.sentence.values
+    assert "ZeroDivisionError" in kit.apart(failure.sentence, "reason")
+    assert (kit.apart(failure.sentence, "file"), "".join(p.text for p in said["line"])) == (["definitions.py"],
+                                                                                         f", line {line}")

@@ -35,7 +35,7 @@ studies = ["potential_distribution"]
 
 # the square's side; its script reads it
 [definitions.side]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
@@ -48,7 +48,7 @@ unit = "m"
 
 # the potential the right side is held at
 [definitions.bias]
-# the number's type: one of `int`, `float`, `complex`
+# the number's type: one of `int`, `float` or `complex`
 type = "float"
 # its value, in its unit; a `complex` as `[real, imaginary]`; else set `function`
 value = 1
