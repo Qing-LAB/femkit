@@ -15,34 +15,36 @@ import secrets
 import threading
 import time
 import traceback
+from http import HTTPStatus
 from pathlib import Path
 from typing import Iterator
+
+from pydantic import ValidationError
 
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 from femkit import reference, registry
-from femkit.core import commandline, eventlog, persist, view
+from femkit.core import commandline, eventlog, view
 from femkit.core.schema import choices
 from femkit.core.markdown import headings
 from femkit.core.errors import Busy, PlanStale, Refusal
-from femkit.core.operations import (Context, FileOutcome, Operation, OperationAddress, Plan, PlanAnswer, SilentObserver,
-                                    Started, operations_root, upload_field)
+from femkit.core.operations import (Applying, Context, FileOutcome, Operation, OperationAddress, Plan, PlanAnswer,
+                                    SilentObserver, Started, operations_root, upload_field)
 from femkit.core.process import TAIL_LINES, tail
 from femkit.core.text import said
 from femkit.core.schema import parsed
-from femkit.definitions import groups
-from femkit.server import health
+from femkit.definitions import catalogue, groups
+from femkit.server import health, protocol
 from femkit import page as page_declaration
-from femkit.server.protocol import HEALTH_ROUTE, Listen
+from femkit.server.protocol import HEALTH_ROUTE, STREAM, TICK, Listen
 from femkit.web import access, docs
 
 STATIC = Path(__file__).parent / "static"
 STREAMS = 8              # open event streams at most, below the thread pool's size (web.md § 5; serving.py)
-POLL = 0.25              # seconds between looks at a growing event log
 KEEPALIVE = 5.0          # seconds of quiet after which a stream sends an empty line
 
-REFUSAL_STATUS = 409
+REFUSAL_STATUS = HTTPStatus.CONFLICT   # a refusal's answer (api.md § 4.3)
 DOWNLOAD_FOR = 300.0         # seconds a download's address is good for, once
 NONCE = (8, 128)             # the length of a health route's nonce, at least and at most
 
@@ -62,7 +64,7 @@ class _Downloads:
         """``outcome`` with its download's address, where it is done."""
         if not outcome.ok():
             return outcome
-        token = secrets.token_urlsafe(32)
+        token = secrets.token_urlsafe(protocol.TOKEN_BYTES)
         with self.lock:
             now = time.monotonic()
             self.held = {t: h for t, h in self.held.items() if h[2] > now}
@@ -104,22 +106,28 @@ def _started(observer: "_Started") -> Iterator[str]:
         yield _line(observer.started.get())
 
 
-def _ended(kind: str, value, app: Flask) -> str:
+def _ended(kind: str, value) -> str:
     """The last line of an apply's answer: how it ended — its outcome, a refusal, or a defect, said
     in the log as every defect is (web.md § 1)."""
     if kind == "outcome":
         return _line(view.Ended(ok=value.ok(), outcome=value.model_dump(mode="json")))
     if isinstance(value, Refusal):
         return _line(view.RefusalAnswer.of(value))
-    app.logger.error("defect: %s", "".join(traceback.format_exception(value)))
+    _told(value)
     return _line(view.DefectAnswer.of(value))
 
 
-def _defect(exc: BaseException, app: Flask) -> Response:
-    """A defect: the reason and the operation's log, never a stack trace (web.md § 5)."""
-    app.logger.error("defect: %s", "".join(traceback.format_exception(exc)))
+def _told(exc: BaseException) -> None:
+    """A defect's traceback, into the server's log, as every line of it is written (web.md § 4)."""
+    protocol.told("defect", "".join(traceback.format_exception(exc)))
+
+
+def _defect(exc: BaseException) -> Response:
+    """A defect: the reason and the operation's log, never a stack trace (web.md § 5); its traceback in
+    the server's log."""
+    _told(exc)
     response = _json(view.DefectAnswer.of(exc))
-    response.status_code = 500
+    response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
     return response
 
 
@@ -149,10 +157,10 @@ class _Started(SilentObserver):
 def _operation_dir(subject: str, at: str) -> Path:
     address = OperationAddress.parse(subject, at)
     if address is None:
-        abort(404)
+        abort(HTTPStatus.NOT_FOUND)
     root, where = operations_root().resolve(), address.folder().resolve()
     if root not in where.parents or not (where / eventlog.FILE).is_file():
-        abort(404)
+        abort(HTTPStatus.NOT_FOUND)
     return where
 
 
@@ -165,13 +173,14 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     app.url_map.merge_slashes = False  # a path is taken as written, never rewritten into another
     app.json.sort_keys = False         # an answer keeps its model's order: the declaration's groups in the person's (web.md § 8.1)
     ops = registry.offered(operations, "page")
-    declared = page_declaration.load(ops, Context.from_process().definitions)
+    begun = Context.from_process()
+    declared = page_declaration.load(ops, begun.definitions)
     door, addresses = declared.door, declared.addresses
     access.install(app, token, listen, declared,
-                   uploads={addresses.route("apply", words=name.replace(".", "/")) for name, op in ops.items()
+                   uploads={addresses.served(name, op.changes)["apply"] for name, op in ops.items()
                             if op.changes and upload_field(op.request) is not None})
     downloads = _Downloads(addresses)
-    documents = checkout
+    documents, document_limit = checkout, catalogue.units(begun).megabytes(docs.LIMIT_MB)
     # The digest of the declaration and the schemas this server serves, as its own code gives them: a page
     # built from others — femkit updated under a running server — says the server is older (web.md § 9.1).
     served = page_declaration.digest(declared, reference.page_schemas())
@@ -181,10 +190,10 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     stopping = threading.Event()  # set when the server stops: every event stream ends
     app.extensions["femkit.stopping"] = stopping
 
-    def lookup(name: str) -> Operation:
-        op = ops.get(name.replace("/", "."))
+    def lookup(words: str) -> Operation:
+        op = ops.get(addresses.named(words))
         if op is None:
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         return op
 
     @app.errorhandler(Refusal)
@@ -193,7 +202,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
 
     @app.errorhandler(_BadBody)
     def bad_body(exc: _BadBody):
-        return access.refusal(400, "body", request.path, str(exc))
+        return access.refusal(HTTPStatus.BAD_REQUEST, "body", request.path, str(exc))
 
     @app.errorhandler(Exception)
     def defect(exc: Exception):
@@ -202,7 +211,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         if isinstance(exc, HTTPException) and exc.code in access.HTTP_ERRORS:
             code, message = access.http_error(declared, exc.code)
             return access.refusal(exc.code, code, request.path, message)
-        return _defect(exc, app)
+        return _defect(exc)
 
     # ------------------------------------------------------------ the routes
 
@@ -211,7 +220,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         nonce = request.args.get("nonce", "")
         least, most = NONCE
         if not least <= len(nonce) <= most:
-            return access.refusal(400, "nonce", "nonce", said(door["nonce"], least=least, most=most))
+            return access.refusal(HTTPStatus.BAD_REQUEST, "nonce", "nonce", said(door["nonce"], least=least, most=most))
         return _json(view.Proof(proof=health.proof(token, nonce)))
 
     @app.get(_rule(addresses, "operations"))
@@ -220,6 +229,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         return jsonify([view.OperationInfo(name=op.name, description=op.doc, effect=op.verb.effect,
                                            group=groups.group_name(op.name),
                                            words=commandline.words(op.name, op.request, {}),
+                                           routes=addresses.served(op.name, op.changes),
                                            fills=[view.Fill.of(op.request, n)
                                                   for n, field in op.request.model_fields.items()
                                                   if not commandline.hidden(field)],
@@ -240,7 +250,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     def plan_route(words: str):
         op = lookup(words)
         if not op.changes:
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         ctx = Context.from_process()
         req = op.request_from(_body(door), ctx)  # a refusal of the body is the client's, never a defect
         plan = op.plan(req, ctx)
@@ -255,22 +265,18 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
     def apply_route(words: str):
         op = lookup(words)
         if not op.changes:
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         upload = upload_field(op.request) is not None
-        if upload:   # the body is the file itself, its request and digest in the query (web.md § 1)
-            try:
-                body = {"request": persist.json_value(request.args.get("request", "")),
-                        "digest": request.args.get("digest")}
-            except ValueError:
-                raise _BadBody(door["body-upload"]) from None
-        else:
-            body = _body(door)
-        if not isinstance(body.get("request"), dict):
-            raise _BadBody(door["body-apply"])
+        # the body is the file itself, its request and digest in the query, by their names (web.md § 1)
+        body = request.args.to_dict() if upload else _body(door)
+        try:
+            applying = Applying.model_validate(body)
+        except ValidationError:
+            raise _BadBody(door["body-upload" if upload else "body-apply"]) from None
         ctx = Context.from_process()
-        req = op.request_from(body["request"], ctx)
+        req = op.request_from(applying.request, ctx)
         plan = op.plan(req, ctx)
-        if plan.digest() != body.get("digest"):   # the same request planned again, its next step (api.md § 3)
+        if plan.digest() != applying.digest:   # the same request planned again, its next step (api.md § 3)
             raise PlanStale(door["plan-differs"],
                             (view.command(op.verb, **req.model_dump(mode="json", exclude_defaults=True)),),
                             code="plan-differs", subject=op.name)
@@ -288,11 +294,11 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
             kind, value = done.get()
             if kind == "error" and isinstance(value, Refusal) and observer.started.empty():
                 return access.answer(value, REFUSAL_STATUS)
-            return Response("".join([*_started(observer), _ended(kind, value, app)]), mimetype="application/x-ndjson")
+            return Response("".join([*_started(observer), _ended(kind, value)]), mimetype=STREAM)
         threading.Thread(target=work, name=f"apply {op.name}", daemon=True).start()
         while True:  # until the run starts, or ends before starting (a refusal, a held lock)
             try:
-                first = observer.started.get(timeout=0.05)
+                first = observer.started.get(timeout=TICK)
                 break
             except queue.Empty:
                 if not done.empty():
@@ -301,28 +307,28 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                         return _json(view.Ended(ok=value.ok(), outcome=value.model_dump(mode="json")))
                     if isinstance(value, Refusal):
                         return access.answer(value, REFUSAL_STATUS)
-                    return _defect(value, app)
+                    return _defect(value)
 
         def answer() -> Iterator[str]:
             yield _line(first)
             while True:  # each later run's directory as it starts, until the apply ends
                 try:
-                    kind, value = done.get(timeout=0.2)
+                    kind, value = done.get(timeout=TICK)
                     break
                 except queue.Empty:
                     yield from _started(observer)
             yield from _started(observer)
-            yield _ended(kind, value, app)
+            yield _ended(kind, value)
 
-        return Response(answer(), mimetype="application/x-ndjson")
+        return Response(answer(), mimetype=STREAM)
 
     @app.post(_rule(addresses, "run"))
     def run_route(words: str):
         op = lookup(words)
         if op.changes:
-            return access.refusal(405, "method", request.path, said(
-                door["changes"], operation=op.name, plan=addresses.route("plan", words=words),
-                apply=addresses.route("apply", words=words)))
+            served = addresses.served(op.name, op.changes)
+            return access.refusal(HTTPStatus.METHOD_NOT_ALLOWED, "method", request.path, said(
+                door["changes"], operation=op.name, plan=served["plan"], apply=served["apply"]))
         ctx = Context.from_process()
         req = op.request_from(_body(door), ctx)
         result = op.run(req, ctx)
@@ -336,7 +342,7 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
         longer is sent cut at its measured size, named in the operation's log (web.md § 1)."""
         held = downloads.take(token)
         if held is None:
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         op, outcome = held
         response = Response(op.stream(outcome),
                             mimetype=mimetypes.guess_type(outcome.name)[0] or "application/octet-stream")
@@ -367,24 +373,24 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
                     if quiet >= KEEPALIVE:
                         yield "\n"
                         quiet = 0.0
-                    stopping.wait(POLL)
-                    quiet += POLL
+                    stopping.wait(TICK)
+                    quiet += TICK
             finally:
                 streams.release()
 
-        return Response(stream(), mimetype="application/x-ndjson")
+        return Response(stream(), mimetype=STREAM)
 
     @app.get(_rule(addresses, "tail"))
     def tail_route(subject: str, at: str, step: str):
         where = _operation_dir(subject, at)
         found = next((s for s in eventlog.fold(eventlog.EventLog.of(where).events()).steps if s.id == step), None)
         if found is None:
-            abort(404)                                    # a step the operation's log does not name
+            abort(HTTPStatus.NOT_FOUND)                   # a step the operation's log does not name
         if found.log is None:
             return _json(view.Lines())
         path = Path(found.log).resolve()
         if where not in path.parents or not path.is_file():
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         return _json(view.Lines(lines=tail(path, TAIL_LINES)))
 
     # ------------------------------------------------------------ the documents
@@ -395,14 +401,14 @@ def create_app(token: str, listen: Listen, *, operations: dict[str, Operation], 
 
     @app.get(_rule(addresses, "doc"))
     def docs_file(path: str):
-        found = docs.read(documents, path)
+        found = docs.read(documents, path, document_limit)
         if found is None:
-            abort(404)
+            abort(HTTPStatus.NOT_FOUND)
         kind, data = found
         if kind == "markdown":
             text = data.decode("utf-8", errors="replace")
             return _json(view.Document(path=path, text=text, headings=[
-                view.Heading(level=h.level, text=h.text, anchor=h.anchor) for h in headings(text)]))
+                view.DocumentHeading(level=h.level, text=h.text, anchor=h.anchor) for h in headings(text)]))
         return _json(view.Image(path=path, type=kind, data=base64.b64encode(data).decode("ascii")))
 
     # ------------------------------------------------------------ the page

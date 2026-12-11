@@ -52,6 +52,7 @@ class Fault:
     line: int | None
     code: str
     message: str
+    right: str | None = None    # the one value that would be right, as the file would write it
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,8 @@ def read(text: str, *, name: str, modules: Iterable[str], gives: tuple[str, str]
                 if module is not None and a.name == module and a.asname != alias:
                     faults.append(Fault(node.lineno, "bad-import", f"{name} imports {module} as "
                                                                    f"`import {module} as {alias}`, and reads each "
-                                                                   f"of its values as `{alias}.<name>`"))
+                                                                   f"of its values as `{alias}.<name>`",
+                                        right=f"import {module} as {alias}"))
                 elif a.name != module and a.name.split(".")[0] not in allowed:
                     faults.append(Fault(node.lineno, "bad-import", f"{name} imports `{a.name}`, and may import "
                                                                    f"only {said}" + _right(a.name, beyond)))

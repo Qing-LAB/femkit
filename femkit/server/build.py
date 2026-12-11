@@ -30,6 +30,8 @@ NPM = "npm"     # the program that builds the page, by its name in programs.toml
 
 
 def source_dir() -> Path:
+    """The page's source, `frontend/` in the checkout (PROJECT_CONTRACT.md § 2): the one place it is
+    named, which `web build` builds from and `schema docs` writes the page's generated files into."""
     return dirs.checkout() / "frontend"
 
 
@@ -38,7 +40,7 @@ def static_dir() -> Path:
 
 
 def work_root() -> Path:
-    return dirs.cache_dir() / "frontend"
+    return dirs.folder("frontend")
 
 
 def declared_sources(root: Path) -> list[Path]:

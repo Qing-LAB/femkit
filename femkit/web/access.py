@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hmac
 import re
+from http import HTTPStatus
 
 from flask import Flask, Response, jsonify, request
 
@@ -17,10 +18,11 @@ from femkit.core import view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.operations import Context
 from femkit.core.text import said
+from femkit.definitions import catalogue
 from femkit.page import Page
-from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen
+from femkit.server.protocol import AUTHORIZATION, HEALTH_ROUTE, LOOPBACK, SCHEME, Listen
 
-JSON_LIMIT = 1024 * 1024  # bytes: a request body larger is refused, 413
+JSON_MB = 1   # megabytes, the core's one megabyte: a JSON request body larger is refused, 413 (web.md § 5)
 
 HEADERS = {
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -37,14 +39,18 @@ OPEN = (HEALTH_ROUTE,)  # the one /api route that needs no token
 # Each HTTP error flask raises before or in a route — routing, reading the body, sending a file —
 # as the door's refusal: its code, and what the door says of it, by the declaration's `door` (web.md
 # § 5). Any other is a defect.
-HTTP_ERRORS = {400: ("body", "unread"), 404: ("route", "route"), 405: ("method", "method"), 413: ("size", "size"),
-               416: ("range", "range")}
+HTTP_ERRORS = {HTTPStatus.BAD_REQUEST: ("body", "unread"), HTTPStatus.NOT_FOUND: ("route", "route"),
+               HTTPStatus.METHOD_NOT_ALLOWED: ("method", "method"),
+               HTTPStatus.REQUEST_ENTITY_TOO_LARGE: ("size", "size"),
+               HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE: ("range", "range")}
+#: Who may not ask (web.md § 5): a refusal of these is `Refused`, of any other a `UsageError`.
+WHO = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
 
 
 def http_error(declared: Page, status: int) -> tuple[str, str]:
     """The code and the sentence of the door's refusal of the HTTP error ``status``, one of `HTTP_ERRORS`."""
-    code, saying = HTTP_ERRORS[status]
-    return code, said(declared.door[saying], limit=JSON_LIMIT // 1024)
+    code, saying = HTTP_ERRORS[HTTPStatus(status)]
+    return code, said(declared.door[saying], limit=JSON_MB)
 
 
 def answer(exc: Refusal, status: int) -> Response:
@@ -58,7 +64,7 @@ def answer(exc: Refusal, status: int) -> Response:
 def refusal(status: int, code: str, subject: str | None, message: str) -> Response:
     """A refusal at the door (web.md § 5): who may not ask (401, 403) is `Refused`, a request
     the door cannot take a `UsageError`; ``code`` says which, ``subject`` what it is about."""
-    kind = Refused if status in (401, 403) else UsageError
+    kind = Refused if status in WHO else UsageError
     return answer(kind(message, code=code, subject=subject), status)
 
 
@@ -76,7 +82,8 @@ def install(app: Flask, token: str, listen: Listen, declared: Page,
     """Every request checked before any handler runs (web.md § 5), each refusal said in the
     declaration's words; ``uploads``, the routes whose body is a file, an upload's apply: its declared
     type, any, and its own limit, `web.upload_max_mb`."""
-    app.config["MAX_CONTENT_LENGTH"] = JSON_LIMIT
+    json_limit = catalogue.units(Context.from_process()).megabytes(JSON_MB)
+    app.config["MAX_CONTENT_LENGTH"] = json_limit
     door, api = declared.door, declared.addresses.api
     download = declared.addresses.under("download")    # its one-time token is its credential (web.md §§ 1, 5)
 
@@ -84,24 +91,24 @@ def install(app: Flask, token: str, listen: Listen, declared: Page,
     def check():
         host = request.headers.get("Host", "")
         if not host_allowed(host, listen):
-            return refusal(403, "host", "Host", door["host"])
+            return refusal(HTTPStatus.FORBIDDEN, "host", "Host", door["host"])
         if request.method not in ("GET", "HEAD"):
             if request.path in uploads:
                 limit = settings.upload_limit(Context.from_process())   # read as the request comes
-                if limit is not None and (request.content_length or 0) > limit:
-                    return refusal(413, "size", request.path,
-                                   said(door["upload-size"], limit=limit // settings.MB, setting=settings.UPLOAD_LIMIT))
-                request.max_content_length = limit if limit is not None else JSON_LIMIT
+                if limit is not None and (request.content_length or 0) > limit.bytes:
+                    return refusal(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "size", request.path,
+                                   said(door["upload-size"], limit=limit.megabytes, setting=settings.UPLOAD_LIMIT))
+                request.max_content_length = limit.bytes if limit is not None else json_limit
             elif request.mimetype != "application/json":
-                return refusal(415, "content-type", "Content-Type", door["content-type"])
+                return refusal(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "content-type", "Content-Type", door["content-type"])
             origin = request.headers.get("Origin")
             if origin is not None and origin != f"http://{host}":
-                return refusal(403, "origin", "Origin", door["origin"])
+                return refusal(HTTPStatus.FORBIDDEN, "origin", "Origin", door["origin"])
         if request.path.startswith(api) and request.path not in OPEN and not request.path.startswith(download):
-            given = request.headers.get("Authorization", "")
+            given = request.headers.get(AUTHORIZATION, "")
             scheme, _, value = given.partition(" ")
-            if scheme != "Bearer" or not hmac.compare_digest(value.encode(), token.encode()):
-                return refusal(401, "token", "Authorization", door["token"])
+            if scheme != SCHEME or not hmac.compare_digest(value.encode(), token.encode()):
+                return refusal(HTTPStatus.UNAUTHORIZED, "token", AUTHORIZATION, door["token"])
         return None
 
     @app.after_request

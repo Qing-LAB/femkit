@@ -27,7 +27,12 @@ step and decision 10 are amended again by
 [ADR 0032](0032-one-job-per-case.md) (2026-12-02). There is one job per
 case, and the study's geometries are a job of their own. The `[meshing]`
 table states what the geometry and meshing stages ask, in whichever job
-holds them
+holds them. Decision 1's `--target`, and the consequence that `job prepare`
+gains a prepare planned in memory, are amended by
+[ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md) (2026-12-04,
+the person's; decision 10 there; not built yet: plan § 4, checklist item
+14b): the flag is `--machine`, and `job prepare` goes, `study prep` the one
+command that prepares.
 
 **Authority:** the reasons and the alternatives only;
 [`workflow.md`](../contracts/workflow.md) § 7 owns prep's steps and its

@@ -18,7 +18,7 @@ import {
   highlightSpecialChars, hoverTooltip, keymap, lineNumbers, WidgetType,
 } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
-import type { Field, File, Issue as IssuePart } from "../generated/schemas";
+import type { Field, NodeFile, Issue as IssuePart } from "../generated/schemas";
 import { actOf } from "../kernel/action";
 import { useDeclared } from "../kernel/declared";
 import { changed } from "../kernel/document";
@@ -138,7 +138,7 @@ function said(text: string): Node {
 }
 
 export function TextEditor({ file, keys = [], issues, line }: {
-  file: File; keys?: Field[]; issues: IssuePart[]; line?: number | null;
+  file: NodeFile; keys?: Field[]; issues: IssuePart[]; line?: number | null;
 }) {
   const { page, operations } = useDeclared();
   const controls = page.controls;
@@ -281,7 +281,7 @@ export function TextEditor({ file, keys = [], issues, line }: {
   const typed = edit?.text;
   const begin = () => { setEditing(true); requestAnimationFrame(() => view.current?.focus()); };
   const reload = () => { forget(file.address); setEditing(true); changed(); };
-  // The save's one value to fill is the text (web.md § 2.2, `File.save`): what was typed, given it.
+  // The save's one value to fill is the text (web.md § 2.2, `NodeFile.save`): what was typed, given it.
   const how = { values: Object.fromEntries((save?.fills ?? []).map((f) => [f.field, typed ?? ""])), docked: true,
                 done: (ok: boolean) => { if (ok) forget(file.address); } };
   return (

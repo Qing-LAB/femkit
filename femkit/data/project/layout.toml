@@ -120,7 +120,7 @@ holds = { definitions = "{study}/definitions.nc" }
 [folders.runs]
 writer = "run"
 moves = "yes"
-holds = { stage = "{study}/{kind}/{id}", launch = "{study}/launch/{name}" }
+holds = { stage = "{study}/{machine}/{kind}/{id}", launch = "{study}/{machine}/launch/{name}" }
 
 [folders.results]
 writer = "femkit"

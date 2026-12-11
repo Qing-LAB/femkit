@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from werkzeug.serving import BaseWSGIServer, WSGIRequestHandler
 
-from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen, event_line
+from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen, told
 from femkit.web.app import STREAMS
 
 THREADS = 16          # the server's threads: above the app's cap on event streams, checked when it starts
@@ -39,11 +39,10 @@ class _Handler(WSGIRequestHandler):
             return
         path = path.encode("unicode_escape").decode("ascii")
         elapsed = (time.monotonic() - getattr(self, "_began", time.monotonic())) * 1000
-        print(event_line("request", f"{getattr(self, 'command', None) or '-'} {path or '-'} "
-                                    f"{status} {elapsed:.0f} ms"), end="", flush=True)
+        told("request", f"{getattr(self, 'command', None) or '-'} {path or '-'} {status} {elapsed:.0f} ms")
 
     def log_error(self, format: str, *args) -> None:
-        print(event_line("error", format % args), end="", flush=True)
+        told("error", format % args)
 
     def log_message(self, format: str, *args) -> None:
         pass  # werkzeug's own lines would carry the full request line
@@ -94,7 +93,7 @@ class BoundedServer(BaseWSGIServer):
             creds = request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
             _, uid, _ = struct.unpack("3i", creds)
             if uid != os.getuid():
-                print(event_line("error", f"a connection from uid {uid} refused"), end="", flush=True)
+                told("error", f"a connection from uid {uid} refused")
                 return False
         return True
 
@@ -111,7 +110,7 @@ class BoundedServer(BaseWSGIServer):
             self.shutdown_request(request)
 
     def handle_error(self, request, client_address) -> None:
-        print(event_line("error", repr(sys.exc_info()[1])), end="", flush=True)
+        told("error", repr(sys.exc_info()[1]))
 
     def close(self) -> None:
         """After `serve_forever` returns: no new request starts; those running are left to end."""

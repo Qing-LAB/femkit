@@ -1,37 +1,33 @@
 """The commands that read or make stages (workflow.md § 7), each declared here, the lowest layer
-that reads stages: `case list`, whose rules stay the models' (models.md § 11.1); `study flow`, a
-study's workflow graph for one machine, each stage with its state, folder and actions; `study
-prep`, the one step between a written study and its launch; and `project save`, of the page alone,
-a file written exactly as the person typed it, its plan the change's impact (`impact`, § 10;
-projects.md § 7). `project check` reads no stage, so the models declare it beside `project graph`
-(models.md § 11.1). Each opens the project once, by its path from the projects root or by the
-folder the command runs in (projects.md § 1). An operation's docstring is its command's help, in
-the person's words.
+that reads stages: `case list`, a study's cases alone, whose rules stay the models' (models.md
+§ 11.1); `study flow`, a study's workflow graph for one engine, drawn without a machine, the run
+facts of the machine's run folder laid over it; `study prep`, the one step between a written study
+and its launch; `case show`; and `project save`, of the page alone, a file written exactly as the
+person typed it, its plan the change's impact (`impact`, § 10; projects.md § 7). `project check`
+reads no stage, so the models declare it beside `project graph` (models.md § 11.1). Each opens the
+project once, by its path from the projects root or by the folder the command runs in (projects.md
+§ 1). An operation's docstring is its command's help, in the person's words.
 
-`study prep`'s steps — definitions, cases, machine, stages, jobs — are one table, `PREP`, stated
-once: its plan runs each in order, each deciding within what the ones before it fixed, every job
-folder's prepare planned in memory (jobs.md § 3), so every refusal comes before anything is
-written; its plan holds a step for each thing it writes, and its apply writes each by the step of
-the table that planned it. What it does to a stage is the stage table's own tasks (workflow.md
-§ 6) — which it does, whether a stage is placed behind what it waits on, the state's (`state.tasks`)
-— and whether a stage's request, or a job's, is stated again, folder writing's and the jobs
-domain's (`folder_writing.restated`, `folders.restated_job`); how its stages become its meshing
-jobs' batches and sequences is folder writing's (`folder_writing.placed`, `folder_writing.job`): this
-module conducts them. Where a step that needs the machine cannot go on — a refusal of `WAITS`, by
-its kind and code — the steps after it wait, what needs no machine is written, and what the stages
-wait for is one finding of its plan and its outcome, with the steps that settle it. The engine that
-solves is the request's, `--engine`, which no file names and which is required — with none, prep
-and `study flow` are refused, `engine-unchosen`, with each engine that can solve the study by the
-models' one rule (`study.solvers`) as a next step. It is checked first — one femkit declares,
-`no-such-engine`, and one whose plan realises the study's mesh, its refusal the error `no-input` at
-the study's `mesh` (§ 2.2) — and its outcome names it and what each kind of its stages stands at
-(`chosen`, `_engine`). Its outcome names the machine first, and its next steps are the launch the state of
-each job not launched yet that holds the study's stages allows, as the jobs domain reads it, its
-heading the outcome's.
-
-`case list` names each case's stages, found by their `stage.json` (workflow.md § 4) in the
-door's listing of a study's stage folders, whichever machine made them; a stage whose `stage.json`
-does not read is a finding naming that file wherever a stage is listed, never dropped unsaid.
+`study prep`'s steps — definitions, cases, stages, each solve's input, machine, jobs — are one
+table, `PREP`, stated once, in the chain's order (framework.md § 7.3): its plan runs each in
+order, each deciding within what the ones before it fixed, every job folder's prepare planned in
+memory (jobs.md § 3), so every refusal comes before anything is written; its plan holds a step for
+each thing it writes, and its apply writes each by the step of the table that planned it. The
+stages need no machine: only folder writing, the jobs step, waits for it, and a refusal of the
+machine step refuses prep, writing nothing. What it does to a stage is the stage table's own tasks
+(workflow.md § 6) — which it does, whether a stage is placed behind what it waits on, the state's
+(`state.tasks`) — and whether a stage's request, or a job's, is stated again, folder writing's and
+the jobs domain's (`folder_writing.restated`, `folders.restated_job`); how its stages become its
+meshing jobs' batches and sequences is folder writing's (`folder_writing.job`): this module
+conducts them. The engine that solves is the request's, `--engine`, which no file names and which
+is required — with none, prep and `study flow` are refused, `engine-unchosen`, with each engine that
+can solve the study by the models' one rule (`study.solvers`) as a next step. It is checked first —
+one femkit declares, `no-such-engine`, and one whose plan realises the study's mesh, its refusal the
+error `no-input` at the study's `mesh` (§ 2.2) — and its outcome names it and what each kind of its
+stages stands at (`chosen.engine`, `_engine`). Its outcome names the machine first, lists the folders of
+the machine's run folder the study's files no longer make, and its next steps are the launch the
+state of each job not launched yet that holds the study's stages allows, as the jobs domain reads
+it, its heading the outcome's.
 
 The project's computed definitions are computed by `project check` and `project graph` — in
 memory, writing nothing of the project's — and by prep's first step, which keeps their values for its study,
@@ -51,29 +47,28 @@ from typing import Any, Callable, Mapping
 from pydantic import Field
 
 from femkit.core import persist, text, view
-from femkit.core.errors import Refusal, Refused, Unstated, UsageError
+from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
+from femkit.definitions.meshers import route
 from femkit.jobs import folders, makers, prepare, record, runs
 from femkit.jobs.folders import Copied
 from femkit.jobs.request import JobRequest, Resources
 from femkit.jobs.requests import JOB_PREPARE
 from femkit.models import axes, cases, definitions
-from femkit.models.operations import PREPS, StudyRow, checked, kept, opened_of, seen, studies, study_of
+from femkit.models.check import PREPS, StudyRow, checked, kept, opened_of, seen, studies, study_of
 from femkit.models import study
-from femkit.projects import door
+from femkit.projects import door, names
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address, Stage as StageAddress
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, Part
+from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.project import Library, Project
 from femkit.projects.requests import ProjectRequest
 from femkit.models import inputs as solving
-from femkit.projects.requests import PROJECT_CHECK
-from femkit.workflow import folder_writing, graph, identity, impact, state
-from femkit.models import requests as engine_field
+from femkit.workflow import chosen, folder_writing, graph, identity, impact, state
 from femkit.workflow.requests import CASE_LIST, CASE_SHOW, STUDY_FLOW, STUDY_PREP, CaseShowRequest, PrepRequest, StagesRequest
 from femkit.projects.requests import PROJECT_SAVE, SaveRequest
 
@@ -97,20 +92,6 @@ class CaseMaterial(Model):
                                             json_schema_extra={"doc": "materials.md § 6"})
 
 
-class CaseStage(Model):
-    """One stage of a case (workflow.md §§ 4, 6), found by its `stage.json`, whichever machine made
-    it."""
-
-    stage: str = Field(description="the stage", json_schema_extra={"doc": "workflow.md § 4"})
-    target: str = Field(description="the machine it was made for",
-                        json_schema_extra={"doc": "workflow.md § 4"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
-    shows: view.Shows = Field(description="the word its card shows", json_schema_extra={"doc": "web.md § 7.6"})
-    read: str = Field(default="", description="which run of each earlier stage its newest run read",
-                      json_schema_extra={"doc": "jobs.md § 5.1"})
-    converged: str = Field(default="", description="for a solve, whether its newest run converged", json_schema_extra={"doc": "models.md § 9.1"})
-
-
 class CaseRow(Model):
     id: str = Field(description="the case's ID: the SHA-256 of its content", title="case",
                     json_schema_extra={"doc": "models.md § 5.3"})
@@ -122,8 +103,6 @@ class CaseRow(Model):
     materials: list[CaseMaterial] = Field(default_factory=list, description="each assigned group's material, with "
                                           "each property's dataset and source, and where the material is now",
                                           json_schema_extra={"doc": "materials.md § 6"})
-    stages: list[CaseStage] = Field(default_factory=list, description="each stage made of it, for any machine, "
-                                    "with its state", json_schema_extra={"doc": "workflow.md § 4"})
 
 
 class StudyCases(StudyRow):
@@ -157,13 +136,6 @@ class CaseList(Result):
                 blocks.append(view.Text(text=f"{text.count(len(changed), 'case')} of {s.name} no longer made {verb} "
                                              "material data that changed since; `study prep` writes new "
                                              "cases and keeps these"))
-            made = [(cases.short(w.id), g) for w in s.written for g in w.stages]
-            if made:     # each stage beside its case, by the case's ID
-                blocks.append(view.Table.over(
-                    [view.column(CaseRow, "id"), *(view.column(CaseStage, k) for k in ("stage", "target", "state",
-                                                                                        "converged", "read"))],
-                    [{"id": case, "stage": g.stage, "target": g.target, "state": g.state, "converged": g.converged,
-                      "read": g.read} for case, g in made]))
             filled = [(cases.short(w.id), m) for w in s.written for m in w.materials]
             if filled:   # each assigned group's material beside its case, by the case's ID
                 blocks.append(view.Table.over(
@@ -180,9 +152,8 @@ class CaseList(Result):
 
 @operation(CASE_LIST, result=CaseList)
 def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
-    """List each study's cases and their stages. Each case shows its axis values, whether the study
-    still makes it, its materials and datasets, and its stages on any machine. Changes nothing but
-    the record of an ended job."""
+    """List each study's cases. Each case shows its axis values, whether the study still makes it,
+    and its materials and datasets. Its stages are `study flow`'s. Changes nothing."""
     opened, c, found = checked(req, ctx)
     on_disk = cases.written(opened)
     out: list[StudyCases] = []
@@ -196,7 +167,6 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
         making = {m.id: m for m in made}
         part = opened.parts.get(str(Address(kind, name)))
         held_now = cases.now(c, part, on_disk.get(name, {}), set(making))
-        staged = _stages(ctx, opened, name, unread)
         rows = []
         for case_id, held in _in_order(part, made, on_disk.get(name, {})):
             if isinstance(held, str):
@@ -208,18 +178,18 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
             rows.append(CaseRow(id=case_id, made=case_id in making, point=point, materials=[
                 CaseMaterial(group=f.group, material=f.material, found=f.found, property=f.property, dataset=f.dataset,
                              source=f.source, changed=list(f.differs))
-                for f in held_now[case_id][0]], stages=_of_case(ctx, name, held, staged)))
+                for f in held_now[case_id][0]]))
         out.append(StudyCases(**row.model_dump(), written=rows))
     return CaseList(project=opened.project.name, studies=out, issues=unread, heading=part_state.heading(ctx),
                     next=part_state.steps(seen(ctx, opened, c, found, said),
                                           [str(Address(kind, row.name)) for row, _, _ in said]))
 
 
-def _made_from(ctx: Context, folder: Path, kind: str) -> tuple[identity.MadeFrom | None, Issue | None]:
-    """What the stage of ``kind`` in ``folder`` is made from, as its `stage.json` says (workflow.md
-    § 4); where it says nothing that reads — no such file, one that does not read in the shape
-    femkit writes, or one naming another kind than its folder's — a finding naming that file
-    instead, so no stage is passed over unsaid."""
+def _recorded(ctx: Context, folder: Path, kind: str) -> tuple[identity.StageFile | None, Issue | None]:
+    """The record of the stage of ``kind`` in ``folder``, as its `stage.json` says (workflow.md § 4);
+    where it says nothing that reads — no such file, one that does not read in the shape femkit
+    writes, or one naming another kind than its folder's — a finding naming that file instead, so
+    no stage is passed over unsaid."""
     file = identity.file(ctx, folder)
     held = identity.read(ctx, folder)
     if held.reads and held.value.kind == kind:
@@ -231,88 +201,86 @@ def _made_from(ctx: Context, folder: Path, kind: str) -> tuple[identity.MadeFrom
 
 
 def _unread(ctx: Context, derived: graph.Derived) -> list[Issue]:
-    """A finding for each stage of ``derived`` whose folder is there and whose `stage.json` does not
-    read (workflow.md § 4)."""
-    return [issue for s in derived.stages.values() if s.folder.is_dir()
-            for issue in [_made_from(ctx, s.folder, s.kind)[1]] if issue is not None]
+    """A finding for each stage of ``derived`` whose folder is there, in the run folder of the
+    machine laid over it, and whose `stage.json` does not read (workflow.md § 4)."""
+    return [issue for s in derived.stages.values() if s.folder is not None and s.folder.is_dir()
+            for issue in [_recorded(ctx, s.folder, s.kind)[1]] if issue is not None]
 
 
-def _stages(ctx: Context, opened: Opened, study_name: str, unread: list[Issue]
-            ) -> list[tuple[str, identity.MadeFrom, state.Seen]]:
-    """A study's stages as its folders hold them (workflow.md § 4): each found by its `stage.json`,
-    read by its model, whichever machine made it — never by forming an ID from this machine's facts
-    — with what it is made from and its state; each observed, and listed, after every stage it
-    takes from, as its `stage.json` names them — one of another job's kind waited on until it
-    finished, one of its own job's kind unless placed before it in the job that holds it (§ 6). A
-    folder whose `stage.json` does not read adds its finding to ``unread``."""
+@dataclass(frozen=True)
+class FoundStage:
+    """A stage of a study as a run folder holds it (workflow.md § 4): the machine whose run folder
+    holds it, its kind, its ID, its folder, its record and its state."""
+
+    machine: str
+    kind: str
+    id: str
+    folder: Path
+    held: identity.StageFile
+    seen: state.Seen
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return self.machine, self.kind, self.id
+
+
+def _stages(ctx: Context, opened: Opened, study_name: str, unread: list[Issue]) -> list[FoundStage]:
+    """A study's stages as the run folder of each machine holds them (workflow.md § 4): each found
+    by its `stage.json`, read by its model — never by forming an ID — with its record and its
+    state; each observed, and listed, after every stage it takes from in its run folder, as its
+    `stage.json` names them — one of another job's kind waited on until it finished, one of its own
+    job's kind unless placed before it in the job that holds it (§ 6). A folder whose `stage.json`
+    does not read adds its finding to ``unread``."""
     job = {k: d.job for k, d in catalogue.stages(ctx).kinds.items()}
-    found: dict[str, tuple[Path, identity.MadeFrom]] = {}
-    for (kind, id_), folder in sorted(door.stages(opened, study_name).items()):
-        made, issue = _made_from(ctx, folder, kind)
-        if made is not None:
-            found[str(StageAddress(study_name, kind, id_))] = (folder, made)
+    found: dict[tuple[str, str, str], tuple[Path, identity.StageFile]] = {}
+    for key, folder in sorted(door.stages(opened, study_name).items()):
+        held, issue = _recorded(ctx, folder, key[1])
+        if held is not None:
+            found[key] = (folder, held)
         else:
             unread.append(issue)
-    seen: dict[str, state.Seen] = {}
+    seen: dict[tuple[str, str, str], state.Seen] = {}
 
-    def observed(address: str) -> state.Seen:
-        if address not in seen:
-            folder, made = found[address]
-            took = {str(StageAddress(study_name, t.kind, t.id)): t.kind for t in made.takes_from.values()}
-            sources = [(observed(a), k) for a, k in took.items() if a in found]
-            seen[address] = state.observe(ctx, address, folder, project=opened.project.name, study=study_name,
-                                          target=None, takes_from=[s for s, k in sources if job.get(k) != job.get(made.kind)],
-                                          along=[s for s, k in sources if job.get(k) == job.get(made.kind)])
-        return seen[address]
+    def observed(key: tuple[str, str, str]) -> state.Seen:
+        if key not in seen:
+            folder, held = found[key]
+            took = [(key[0], t.kind, t.id) for t in held.takes_from.values()]
+            sources = [(observed(k), k[1]) for k in dict.fromkeys(took) if k in found]
+            seen[key] = state.observe(ctx, str(StageAddress(study_name, key[1], key[2])), folder,
+                                      project=opened.project.name, study=study_name, target=key[0],
+                                      takes_from=[s for s, k in sources if job.get(k) != job.get(held.kind)],
+                                      along=[s for s, k in sources if job.get(k) == job.get(held.kind)])
+        return seen[key]
 
-    for address in found:
-        observed(address)
-    return [(address, found[address][1], seen[address]) for address in seen]
-
-
-def _of_case(ctx: Context, study_name: str, case: cases.Case,
-             staged: list[tuple[str, identity.MadeFrom, state.Seen]]) -> list[CaseStage]:
-    """The stages made of ``case`` (workflow.md § 4): its solves in every engine, by the case they
-    are made from, every stage they take from and every stage that takes from them."""
-    mine = _case_stages({a: (m, s) for a, m, s in staged}, cases.case_id(case))
-    word = state.machine(ctx).word
-    return [CaseStage(stage=a, target=record.shown(m.made_from.target), state=s.state.value, shows=word(s.state),
-                      **_newest_said(ctx, s)) for a, (m, s) in mine.items()]
+    for key in found:
+        observed(key)
+    return [FoundStage(*key, folder=found[key][0], held=found[key][1], seen=seen[key]) for key in seen]
 
 
-def _newest_said(ctx: Context, seen: state.Seen) -> dict[str, str]:
-    """What a stage's newest run read, and, for a solve's — one holding a run-status record —
-    whether its solver converged, in words (workflow.md § 7; models.md § 9.1); nothing for a stage
-    with no run."""
-    newest = seen.facts.calculation.newest if seen.facts.calculation is not None else None
-    if newest is None:
-        return {}
-    held = run_status(ctx, newest.run)
-    return {"read": read_in_words(ctx, newest.run), "converged": converged(held) if held.there else ""}
+def _case_stages(staged: list[FoundStage], case_id: str) -> list[FoundStage]:
+    """Of a study's stages, each a case's: its solves, by the case each is made from, then every
+    stage they take from, each in turn, and every stage that takes from them, each in turn — in the
+    same run folder, never another case's stage that takes from a stage the cases share — in the
+    study's order."""
+    by = {f.key: f for f in staged}
+    solves = {f.key for f in staged if f.held.record.extras.case == case_id}
 
+    def took(key: tuple[str, str, str]) -> set[tuple[str, str, str]]:
+        return {(key[0], t.kind, t.id) for t in by[key].held.takes_from.values()}
 
-def _case_stages(staged: dict[str, tuple], case_id: str) -> dict[str, tuple]:
-    """Of a study's stages, by their addresses, each a case's: its solves, by the case each is made
-    from, then every stage they take from, each in turn, and every stage that takes from them, each
-    in turn — never another case's stage that takes from a stage the cases share — in the study's
-    order."""
-    key = lambda a: "/".join(a.split("/")[-2:])
-    solves = {a for a, v in staged.items() if v[0].made_from.extras.case == case_id}
-
-    def closure(start: set[str], step) -> set[str]:
+    def closure(start: set, step) -> set:
         found, grew = set(start), True
         while grew:
-            more = {a for a in staged if a not in found and step(a, found)}
+            more = {k for k in by if k not in found and step(k, found)}
             found, grew = found | more, bool(more)
         return found
 
-    took = lambda a: {f"{t.kind}/{t.id}" for t in staged[a][0].takes_from.values()}
-    up = closure(solves, lambda a, found: any(key(a) in took(b) for b in found))
-    down = closure(solves, lambda a, found: bool(took(a) & {key(b) for b in found}))
-    return {a: staged[a] for a in staged if a in up | down}
+    up = closure(solves, lambda k, found: any(k in took(b) for b in found))
+    down = closure(solves, lambda k, found: bool(took(k) & found))
+    return [f for f in staged if f.key in up | down]
 
 
-def _in_order(part: Part | None, made: list[cases.MadeCase], written: dict[str, cases.Case | str]
+def _in_order(part: ProjectPart | None, made: list[cases.MadeCase], written: dict[str, cases.Case | str]
               ) -> list[tuple[str, cases.Case | str]]:
     """A study's written cases in the order `case list` shows them (models.md § 5.3): those the
     study makes now, then those it no longer makes, each group by its point's place in the cases'
@@ -344,44 +312,28 @@ def _in_order(part: Part | None, made: list[cases.MadeCase], written: dict[str, 
 
 # ------------------------------------------------------------------ a study's stages
 
-def _again(req: StagesRequest, opened: Opened, verb: view.Verb, **more: Any) -> view.Action:
-    """A command of the study, typed again — each value of the request the command takes, the
-    project by its name, and what a refusal names in ``more``."""
-    held = {name: getattr(req, name) for name in verb.request.model_fields if name in type(req).model_fields}
-    return view.command(verb, **{**held, "project": opened.project.name, **more})
-
-
 def _maker(req: StagesRequest, opened: Opened) -> view.Action:
     """The action that writes a launch folder again, as its `maker.json` holds it: this command typed
     again, without its project, which the launch folder's own place gives it (jobs.md § 1.1) — so
     a project renamed, removed and restored, or a demo replaced, keeps its jobs' next steps."""
-    held = _again(req, opened, STUDY_PREP).call.request
+    held = chosen.again(req, opened, STUDY_PREP).call.request
     return view.command(STUDY_PREP, **{k: v for k, v in held.items() if k != "project"})
-
-
-def flowed(req: Any, ctx: Context, verb: view.Verb) -> tuple[Opened, Checking, Part, list[cases.MadeCase],
-                                                            prepare.Target, Issue | None]:
-    """For the command ``verb`` and its request ``req`` — a study, the engine and the machine named
-    as `study flow` names them, `result show`'s and a job's maker's among them: the project, its
-    check frame, the study, the cases it makes now — each computed definition as prep keeps it —
-    the machine a stage's identity is formed with, chosen as `job prepare` chooses it (workflow.md
-    § 3), and what the cases resting on a computed value not kept in sync say: their stages wait for
-    prep's definitions step (models.md § 3) — the engine checked first (`chosen`), every refusal's
-    next steps the caller's command typed again; refused as the study's cases refuse it, unchanged:
-    what stops a case stops its stages (models.md § 5.3; workflow.md § 7)."""
-    opened, c, part, found = study_of(req, ctx)
-    chosen(req, opened, c, part, verb)
-    made, waits = cases.makes(c, part, found, kept(ctx, opened, req.study))
-    t = prepare.choose(ctx, req.target, lambda name: _again(req, opened, verb, target=name))
-    return opened, c, part, made, t, cases.waiting(c, part, waits)
 
 
 class FlowResult(Result):
     project: str = Field(description="the project, by its path under the projects root")
     study: str = Field(description="the study, by its name")
-    target: str = Field(description="the machine the stages are for")
+    target: str | None = Field(default=None, description="the machine whose run folder's facts are laid over the "
+                                                          "stages; none where no machine can be read, a finding says "
+                                                          "why")
     graph: view.Graph = Field(default_factory=view.Graph, description="each case's stages in a box, what flows "
                               "between them, and the files their finished runs wrote", json_schema_extra={"doc": "workflow.md § 3"})
+    unused_stages: list[str] = Field(default_factory=list, description="each stage folder of the machine's run "
+                                     "folder no current case uses, of this engine or none; femkit removes none",
+                                     json_schema_extra={"doc": "workflow.md § 4"})
+    unused_jobs: list[str] = Field(default_factory=list, description="each job folder of the machine's run folder "
+                                   "holding no stage the study still makes; femkit removes none",
+                                   json_schema_extra={"doc": "jobs.md § 1.2"})
     next: list[view.Action] = Field(default_factory=list, description="the next steps its stages allow",
                                     json_schema_extra={"doc": "workflow.md § 6"})
     heading: str = Field(default="", description="the heading its next steps stand under")
@@ -390,50 +342,53 @@ class FlowResult(Result):
     def report(self) -> view.Report:
         nodes = self.graph.nodes
         cases_ = [b for b in self.graph.boxes if b.kind == view.CASE]
+        head = f"{self.study}: {text.count(len(nodes), 'stage')}, {text.count(len(cases_), 'case')}"
         return view.Report(blocks=[
-            view.Text(text=f"{self.study} for {self.target}: {text.count(len(nodes), 'stage')}, "
-                           f"{text.count(len(cases_), 'case')}"),
+            view.Text(text=f"{head}, on {self.target}" if self.target is not None else head),
             self.graph,
+            *(view.Text(text=line) for line in graph.unused_said(graph.Unused(
+                stages=[Path(f) for f in self.unused_stages], jobs=[Path(f) for f in self.unused_jobs]))),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
 @operation(STUDY_FLOW, result=FlowResult)
 def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
-    """Show a study's stages in one engine, for one machine. Each case's geometry, mesh, solve and
-    observables, with its state, folder and next step, and a finished stage's outputs. Changes
-    nothing but the record of an ended job."""
-    opened, c, part, made, t, waits = flowed(req, ctx, STUDY_FLOW)
-    derived = graph.derive(ctx, opened, c, part, made, t, req.engine)
-    seen = graph.observed(ctx, derived, req.target)
-    made_now, unopened = graph.outputs(ctx, derived, seen)
+    """Show a study's stages in one engine. For the machine, each stage's state, folder and next
+    step, a finished stage's outputs, and the folders the study no longer makes. Changes nothing
+    but the record of an ended job."""
+    opened, c, part, derived, waits = chosen.flowed(req, ctx, STUDY_FLOW)
+    issues = [*derived.issues, *([waits] if waits else [])]
+    try:
+        t = chosen.machine(req, ctx, opened, part.address.name, STUDY_FLOW)
+    except Refusal as exc:
+        if not chosen.machine_step(exc):
+            raise
+        t = None
+        issues.append(door.finding_of(opened, exc, "warning", f"no machine's runs are shown: {exc}"))
+    seen, made_now, found = None, {}, graph.Unused()
+    if t is not None:
+        graph.on(ctx, derived, t)
+        seen = graph.observed(ctx, derived, req.target)
+        made_now, unopened = graph.outputs(ctx, derived, seen)
+        found = graph.unused(ctx, derived)
+        issues += [*_unread(ctx, derived), *unopened]
     drawn = graph.graph(ctx, derived, seen, made_now)
-    said, shown = {s.address: _newest_said(ctx, seen[s.address]) for s in derived.stages.values()}, \
-        catalogue.stages(ctx).shown
-    drawn = drawn.model_copy(update={"nodes": [n.model_copy(update={"facts": [*n.facts, *(
-        view.Fact(label=getattr(shown, key), value=value) for key in ("converged", "read")
-        if (value := said[n.address].get(key)))]}) for n in drawn.nodes]})
     steps = {a.command: a for n in drawn.nodes for a in n.actions}       # each step once, with its table's words
-    return FlowResult(project=opened.project.name, study=req.study, target=t.name, graph=drawn,
-                      next=list(steps.values()), heading=state.machine(ctx).heading or "",
-                      issues=[*derived.issues, *_unread(ctx, derived), *unopened, *([waits] if waits else [])])
+    return FlowResult(project=opened.project.name, study=req.study, target=t.name if t is not None else None,
+                      graph=drawn, unused_stages=[str(f) for f in found.stages],
+                      unused_jobs=[str(f) for f in found.jobs], next=list(steps.values()),
+                      heading=state.machine(ctx).heading or "", issues=issues)
 
 
 # ------------------------------------------------------------------ study prep
 
-#: The refusals where prep's machine step cannot go on, each by its kind and its code — each code
-#: exported by the code that raises it (workflow.md § 7; core.md § 9): the target's — another
-#: machine's record there and none named, no record of this machine, this machine's record stale
-#: (jobs.md § 3). Met by a step
-#: that needs the machine, prep writes what needs none, and what
-#: the stages wait for is that refusal as a finding. Every other refusal writes nothing — a
-#: `--target` naming no record, the person's slip, `UsageError` · `no-record`, among them.
-WAITS: frozenset[tuple[type[Refusal], str]] = frozenset({
-    (Unstated, prepare.TARGET_UNCHOSEN), (Unstated, prepare.NO_RECORD), (Refused, prepare.STALE)})
-
-
-def _waits_on(exc: Refusal) -> bool:
-    """Whether ``exc`` is a refusal prep's machine step waits on (`WAITS`), by its kind and code."""
-    return any(isinstance(exc, kind) and exc.code == code for kind, code in WAITS)
+#: The code of prep's refusal of a study whose name has a step that is the machine's: its run folder
+#: would lie inside another study's (projects.md § 5).
+MACHINE_IN_NAME = "machine-in-name"
+#: The codes of the notes prep says of what an engine does not take of what a study asks, on each
+#: solve they concern, never a refusal (models.md § 7): a key of the mesh recipe the route's mesh
+#: does not take; several ranks for an engine whose input is a program, each rank solving it whole.
+RECIPE_NOT_TAKEN, WHOLE_ON_EACH_RANK = "recipe-not-taken", "whole-on-each-rank"
 
 
 class PrepCase(Model):
@@ -455,6 +410,8 @@ class PrepValue(Model):
 
 class PrepRow(Model):
     stage: str = Field(description="the stage", json_schema_extra={"doc": "workflow.md § 4"})
+    shows: str = Field(default="", description="its state's word, as its card shows it",
+                       json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
     does: list[str] = Field(default_factory=list, description="what `study prep` does to it",
                             json_schema_extra={"doc": "workflow.md § 6"})
@@ -495,8 +452,7 @@ class PrepOutcome(Outcome):
     study: str = Field(default="", description="the study, by its name")
     engine: str | None = Field(default=None, description="the engine the study is prepped for",
                                json_schema_extra={"doc": "workflow.md § 7"})
-    target: str | None = Field(default=None, description="the machine the stages were prepared for; none where the "
-                                                         "stages wait for it, a finding says why",
+    target: str | None = Field(default=None, description="the machine the stages were prepared for",
                                json_schema_extra={"doc": "workflow.md § 7"})
     added: list[str] = Field(default_factory=list, description="each case written, or to write, by its ID")
     kept: list[str] = Field(default_factory=list, description="each case it makes that was written already")
@@ -517,14 +473,21 @@ class PrepOutcome(Outcome):
     standing: list[str] = Field(default_factory=list, description="for each kind of stage: how many, in which state, "
                                 "in which job",
                                 json_schema_extra={"doc": "workflow.md § 7"})
+    unused_stages: list[str] = Field(default_factory=list, description="each stage folder of the machine's run "
+                                     "folder no current case uses, of this engine or none; femkit removes none",
+                                     json_schema_extra={"doc": "workflow.md § 4"})
+    unused_jobs: list[str] = Field(default_factory=list, description="each job folder of the machine's run folder "
+                                   "holding no stage the study still makes; femkit removes none",
+                                   json_schema_extra={"doc": "jobs.md § 1.2"})
 
     @property
     def report(self) -> view.Report:
-        """Its first line names the machine it prepped for first, where its machine step went on
-        (workflow.md § 7); then the engine and what each kind of its stages stands at, from their
-        states alone; then every value, every stage with what prep does to it and its folder,
-        and every job with its folders — what its plan shows before anything is written, where the
-        outcome is the one its plan foresees, `planned`, saying what is to write, never written."""
+        """Its first line names the machine it prepped for first (workflow.md § 7); then the engine
+        and what each kind of its stages stands at, from their states alone; then every value,
+        every stage with what prep does to it and its folder, every job with its folders, and the
+        folders the study no longer makes — what its plan shows before anything is written, where
+        the outcome is the one its plan foresees, `planned`, saying what is to write, never
+        written."""
         written = [j for j in self.jobs if j.restated is None]
         said, now = ("to write", "to write") if self.status == "planned" else ("written", "now")
         head = f"{self.study}: {text.count(len(self.added), 'case')} {said}, {len(self.kept)} kept"
@@ -541,9 +504,10 @@ class PrepOutcome(Outcome):
         if self.values:
             blocks.append(view.Table.of(PrepValue, [v.model_dump() for v in self.values], "at", "values"))
         if self.stages:
-            blocks.append(view.Table.of(PrepRow, [{"stage": r.stage, "state": r.state, "does": ", ".join(r.describe),
-                                                   "folder": text.path(r.folder)} for r in self.stages],
-                                        "stage", "state", "does", "folder"))
+            blocks.append(view.Table.of(PrepRow, [{"stage": r.stage, "shows": r.shows, "state": r.state,
+                                                   "does": ", ".join(r.describe), "folder": text.path(r.folder)}
+                                                  for r in self.stages],
+                                        "stage", "shows", "state", "does", "folder"))
         if self.jobs:
             blocks.append(view.Table.of(PrepJob, [{"sequence": text.path(j.sequence),
                                                    "batches": ", ".join(j.batches), "restated": j.restated or ""}
@@ -558,6 +522,8 @@ class PrepOutcome(Outcome):
                            view.Code(text="\n".join(i.differs))]
             else:
                 blocks.append(view.Text(text=f"the input of {i.stage}, {i.file}: no difference from {i.against}'s"))
+        blocks += [view.Text(text=line) for line in graph.unused_said(graph.Unused(
+            stages=[Path(f) for f in self.unused_stages], jobs=[Path(f) for f in self.unused_jobs]))]
         if self.next:
             blocks.append(view.Next(label=self.heading, actions=self.next))
         return view.Report(blocks=blocks)
@@ -567,13 +533,13 @@ def _theirs(exc: Refusal, req: StagesRequest, opened: Opened) -> Refusal:
     """A refusal of `job prepare`'s, as `study prep`'s (workflow.md § 7): the refusal itself — its
     kind, code, subject and reason as they are — each next step that prepares a folder this
     command, with what it names."""
-    exc.next = tuple(_again(req, opened, STUDY_PREP, target=a.call.request.get("target", req.target))
+    exc.next = tuple(chosen.again(req, opened, STUDY_PREP, target=a.call.request.get("target", req.target))
                      if a.call is not None and a.call.operation == JOB_PREPARE.name else a for a in exc.next)
     return exc
 
 
 @dataclass
-class Job:
+class PlannedJob:
     """One of the study's jobs, as prep plans it (workflow.md §§ 5, 7, the jobs step): its sequence's
     launch folder; each launch folder's request it writes — the batches', then the
     sequence's — or, for a job a prep before wrote and not launched yet, each it states again, with
@@ -595,25 +561,24 @@ class Prep:
     """What `study prep` decides (workflow.md § 7), each step reading what the ones before it fixed
     and adding its own answer: the request; the project, its check frame, the study and every
     finding; the values at each point of the sweep; the cases it makes, those written, and those
-    it writes in place of a case whose materials' data changed; the target, or the finding of what
-    the stages wait for; each job's resources, as the study states them for it (workflow.md § 5);
-    each stage observed with the tasks prep does to it, the
-    request of each stage folder it writes or states again and the files of each it writes, how
-    each restated one's resources change; each job it writes or states again; and every finding it
-    carries."""
+    it writes in place of a case whose materials' data changed; its stages for the engine alone;
+    each solve's input; the machine; each job's resources, as the study states them for it
+    (workflow.md § 5); each stage observed in the machine's run folder with the tasks prep does to
+    it, the request of each stage folder it writes or states again and the files of each it
+    writes, how each restated one's resources change; each job it writes or states again; the
+    folders of the run folder the study no longer makes; and every finding it carries."""
 
     req: PrepRequest
     opened: Opened
     c: Checking
-    part: Part
+    part: ProjectPart
     found: list[Issue]
     computing: definitions.Computing | None = None
     valued: list[cases.Valued] = field(default_factory=list)
     made: list[cases.MadeCase] = field(default_factory=list)
     written: dict[str, cases.Case | str] = field(default_factory=dict)
     renewed: dict[str, tuple[str, list[cases.Filled]]] = field(default_factory=dict)
-    target: prepare.Target | None = None
-    waits: Issue | None = None
+    target: prepare.ChosenMachine | None = None
     rows: list[Row] = field(default_factory=list)
     derived: Any = None
     resources: dict[str, Resources] = field(default_factory=dict)
@@ -622,7 +587,8 @@ class Prep:
     requests: dict[Path, JobRequest] = field(default_factory=dict)
     files: dict[Path, dict[str, bytes]] = field(default_factory=dict)
     restated: dict[str, str] = field(default_factory=dict)
-    jobs: dict[str, Job] = field(default_factory=dict)
+    jobs: dict[str, PlannedJob] = field(default_factory=dict)
+    unused: graph.Unused = field(default_factory=graph.Unused)
     issues: list[Issue] = field(default_factory=list)
 
     def preparations(self) -> list[prepare.Preparation]:
@@ -721,18 +687,56 @@ def _step_cases(p: Prep, ctx: Context) -> None:
     p.renewed = cases.renewed(p.c, p.part, p.written, {m.id for m in p.made})
 
 
-def _step_machine(p: Prep, ctx: Context) -> None:
-    """Its third: the target's record, chosen as `job prepare` chooses it, and checked — it loads,
-    is not stale, states its activation, names a manager kind femkit has (jobs.md § 3)."""
-    p.target = prepare.choose(ctx, p.req.target, lambda name: _again(p.req, p.opened, STUDY_PREP, target=name))
-    prepare.record_checked(ctx, p.target)
+def _step_stages(p: Prep, ctx: Context) -> None:
+    """Its third: the study's stages for the engine alone, with no machine, every case as the cases
+    step fixed it (`graph.derive`; workflow.md §§ 3, 4); and the notes on its solves of what the
+    engine does not take of what the study asks (`_notes`)."""
+    p.derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.req.engine, p.found)
+    p.issues += [*p.derived.issues, *_notes(p, ctx)]
 
 
-def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.Input | None:
+def _notes(p: Prep, ctx: Context) -> list[Issue]:
+    """What the engine does not take of what the study asks, each a note on the solves it concerns,
+    never a refusal (models.md § 7): each key of the mesh recipe the study's recipe states whose row
+    on the route of the engine's plan says the route does not take it — from that declared row; and,
+    for an engine whose input is a program — its parser names femkit's main loop — a study whose
+    solve asks more than one rank, the main loop running whole on each, so each rank solves the
+    whole problem and writes the same files."""
+    solves = [s for s in p.derived.stages.values() if s.handed is not None]
+    if not solves:
+        return []
+    engine, study_name, said = p.req.engine, p.req.study, ", ".join(cases.short(s.id) for s in solves)
+    concerns = f"{text.count(len(solves), 'solve')} of {study_name} ({said})"
+    out: list[Issue] = []
+    recipe = study.cites(p.c, "mesh", p.part.data.mesh)
+    component = study.cites(p.c, "component", p.part.data.component)
+    taken = route(p.c.plans[engine], study.given(component.data))
+    for key, row in (taken.recipe.items() if taken is not None and recipe is not None else ()):
+        stated = getattr(recipe.data, key, None)
+        if row.status == "unsupported" and stated not in (None, {}, []):
+            out.append(door.finding(p.opened, Address(recipe.address.kind, recipe.address.name, (key,)),
+                                    code=RECIPE_NOT_TAKEN, severity="info",
+                                    message=f"{engine} meshes without this recipe's {key}: {row.setting}. It concerns "
+                                            f"{concerns}"))
+    definition = catalogue.environments(ctx)[p.c.engines[engine]]
+    declared = catalogue.stages(ctx)
+    job = declared.kinds[p.c.plans[engine].solve.kind].job
+    ranks = graph.job_resources(p.opened, p.part, declared, job).ranks
+    if definition.parser.solve is not None and ranks > 1:
+        table = declared.jobs[job].resources
+        out.append(door.finding(p.opened, Address(p.part.address.kind, study_name, (*table.split("."), "ranks")),
+                                code=WHOLE_ON_EACH_RANK, severity="info",
+                                message=f"{engine} runs femkit's main loop whole on each of the {ranks} ranks asked: "
+                                        f"each rank solves the whole problem and writes the same files. It concerns "
+                                        f"{concerns}"))
+    return out
+
+
+def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.SolveInput | None:
     """A solve's input, in prep's plan (models.md § 9.1): its engine's parser's write handed what the
-    framework built — run here once for each solve prep writes, and nowhere else (workflow.md § 4) —
-    its form rendered by femkit and checked against femkit's own list; none, its refused elements
-    kept for the one refusal the stages step ends with, where its writer refuses any (§ 7)."""
+    framework built — run here once for each solve, and nowhere else (workflow.md § 4) — its form
+    rendered by femkit and checked against femkit's own list; none, its refused elements kept for
+    the one refusal the inputs step ends with, where its writer refuses any (§ 7)."""
     definition = catalogue.environments(ctx)[p.c.engines[p.req.engine]]
     f = solving.parser(definition).write(s.handed)
     if f.refused:
@@ -740,21 +744,54 @@ def _input(p: Prep, ctx: Context, s: graph.Made) -> folder_writing.Input | None:
         return None
     rendered = solving.render(f, s.handed)
     solving.check(s.handed, f, rendered, definition)
-    return folder_writing.Input(form=f, rendered=rendered)
+    return folder_writing.SolveInput(form=f, rendered=rendered)
 
 
-def _step_stages(p: Prep, ctx: Context) -> None:
-    """Its fourth: the study's stages for the target and the engine, every case as the cases step
-    fixed it — each observed with the tasks the stage table gives its state, each where its guard
-    holds (`state.tasks`, § 6); the request and the files of each it writes, inside the job its kind
-    rides, as the study states it — a solve's input rendered from its engine's parser's form and
-    checked; and the request of each it states again."""
-    derived = graph.derive(ctx, p.opened, p.c, p.part, p.made, p.target, p.req.engine)
+def _step_inputs(p: Prep, ctx: Context) -> None:
+    """Its fourth: each solve's input, made in the plan (`_input`), with no machine (workflow.md
+    § 7); refused, in one refusal, where a solve's writer cannot write an element of it."""
+    for s in p.derived.stages.values():
+        given = _input(p, ctx, s) if s.handed is not None else None
+        if given is not None:
+            p.inputs[s.address] = given
+    solving.writable(p.unwritable, p.req.engine)
+
+
+def _step_machine(p: Prep, ctx: Context) -> None:
+    """Its fifth: the machine and its run folder, chosen as `job prepare` chooses it (jobs.md § 3,
+    step 2), and checked — the study's name has no step that is the machine's (projects.md § 5), its
+    run folder keeps no copy of another machine's record (`machine-differs`, jobs.md § 1), and its
+    record loads, is not stale, states its activation, names a manager kind femkit has. A refusal
+    refuses prep, which writes nothing (workflow.md § 7)."""
+    t = prepare.choose(ctx, p.req.target, lambda name: chosen.again(p.req, p.opened, STUDY_PREP, target=name))
+    if t.name in names.steps(p.req.study):
+        raise Refused(f"the study {p.req.study} has a step named {t.name}, the machine it is prepared for: its run "
+                      f"folder would lie inside another study's; rename the study", code=MACHINE_IN_NAME,
+                      subject=str(Address(p.part.address.kind, p.req.study)))
+    chosen.held_to(ctx, p.opened, p.req.study, t)
+    prepare.record_checked(ctx, t)
+    p.target = t
+
+
+def _step_jobs(p: Prep, ctx: Context) -> None:
+    """Its sixth, folder writing, the one step that needs the machine (workflow.md § 7): the stages
+    laid on the machine's run folder (`graph.on`), each observed with the tasks the stage table gives
+    its state, each where its guard holds (`state.tasks`, § 6); the request and the files of each it
+    writes, inside the job its kind rides, as the study states it — a solve's input as the plan
+    holds it; the request of each it states again; the folders of the run folder the study's files
+    no longer make (`graph.unused`). Then each job a prep before wrote, not launched yet, holding a
+    stage of the study, whose launch folders state other resources than the study's statement of
+    that job now does, or a stage of which this step states again — each launch folder's request
+    stated again, and each other member's, and the job's prepare planned again (§ 5); then each of
+    the study's jobs `stages.toml` declares that holds a stage this prep places, as folder writing
+    forms it — its batches, their sequence where it holds several kinds' — and each job's prepare
+    planned in memory, every folder it prepares, on the requests prep holds — so every refusal of
+    `job prepare` comes before anything is written, as prep's (jobs.md § 3)."""
+    derived = graph.on(ctx, p.derived, p.target)
     seen = graph.observed(ctx, derived, p.req.target)
-    p.derived = derived
+    declared = catalogue.stages(ctx)
     for job in {s.declared.job for s in derived.stages.values()}:
-        p.resources[job] = graph.job_resources(p.opened, p.part, catalogue.stages(ctx), job)
-    placed: set[str] = set()
+        p.resources[job] = graph.job_resources(p.opened, p.part, declared, job)
     for s in derived.stages.values():                # a stage after every stage it takes from
         now = seen[s.address]
         job = p.resources[s.declared.job]
@@ -762,33 +799,13 @@ def _step_stages(p: Prep, ctx: Context) -> None:
             if now.facts.there and not state.machine(ctx).idle(now.state) else None   # idle: refused below
         does = state.tasks(ctx, now, restated=request is not None)
         if state.WRITE in does:
-            given = _input(p, ctx, s) if s.handed is not None else None
-            if s.handed is not None and given is None:
-                continue                             # refused below, with every other solve's
-            if given is not None:
-                p.inputs[s.address] = given
-            p.requests[s.folder], p.files[s.folder] = folder_writing.folder_of(ctx, s, job, given)
+            p.requests[s.folder], p.files[s.folder] = folder_writing.folder_of(ctx, s, job, p.inputs.get(s.address))
         if state.RESTATE in does:
             p.restated[s.address] = _differs(runs.request_of(ctx, s.folder).resources, request.resources)
             p.requests[s.folder] = request
-        if state.PLACE in does:
-            placed.add(s.address)
         p.rows.append((s, now, does))
-    solving.writable(p.unwritable, p.req.engine)
-    p.issues += [*derived.issues, *_unread(ctx, derived)]
-
-
-def _step_jobs(p: Prep, ctx: Context) -> None:
-    """Its fifth: each job a prep before wrote, not launched yet, holding a stage of the study, whose
-    launch folders state other resources than the study's statement of that job now does, or a stage
-    of which the stages step states again — each launch folder's request stated again, and each
-    other member's, and the job's prepare planned again (§ 5); then each of the study's jobs
-    `stages.toml` declares that holds a stage this prep places, as folder writing forms it — its
-    batches, their sequence where it holds several kinds' — and each job's prepare planned in
-    memory, every folder it prepares, on the requests prep holds — so every refusal of `job
-    prepare` comes before anything is written, as prep's (jobs.md § 3)."""
-    declared = catalogue.stages(ctx)
-    rows = {s.address: (s, now) for s, now, _ in p.rows}
+    p.issues += _unread(ctx, derived)
+    p.unused = graph.unused(ctx, derived)
     for sequence in _holding(p):
         job_name = next(s.declared.job for s, now, _ in p.rows if now.facts.calculation is not None
                         and now.facts.calculation.launch == sequence)
@@ -799,7 +816,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         if not stated and not theirs:
             continue
         preparation = _planned(p, ctx, sequence, {**stated, **theirs})
-        p.jobs[sequence.name] = Job(sequence=sequence,
+        p.jobs[sequence.name] = PlannedJob(sequence=sequence,
                                     launches={f: r for f, r in stated.items() if r.walk},
                                     members={f: r for f, r in stated.items()
                                              if not r.walk and f.resolve() not in {t.resolve() for t in theirs}},
@@ -811,9 +828,9 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
         if not members:
             continue
         sequence, launches = folder_writing.job(
-            p.opened, p.req.study, members, kinds, {k: declared.kinds[k].batch for k in kinds},
+            p.opened, p.req.study, p.target.name, members, kinds, {k: declared.kinds[k].batch for k in kinds},
             {k: "engine" in declared.kinds[k].per for k in kinds}, j.sequence, p.req.engine, p.resources[job_name])
-        p.jobs[sequence.name] = Job(sequence=sequence, launches=launches,
+        p.jobs[sequence.name] = PlannedJob(sequence=sequence, launches=launches,
                                     preparation=_planned(p, ctx, sequence, {**p.requests, **launches}))
 
 
@@ -889,85 +906,57 @@ def _write_job(p: Prep, ctx: Context, key: str) -> None:
                       maker=_maker(p.req, p.opened))
 
 
+def _folder_steps(p: Prep, ctx: Context) -> list[tuple[str, str]]:
+    """The jobs step's steps: one for each stage folder it writes into on its own account, then one
+    for each job folder (workflow.md § 7, step 6)."""
+    return [*_stage_steps(p, ctx), *_job_steps(p, ctx)]
+
+
+def _write_folder(p: Prep, ctx: Context, key: str) -> None:
+    """What the jobs step writes for one of its steps: a job folder by its name, else a stage's
+    folder by its address."""
+    (_write_job if key in p.jobs else _write_stage)(p, ctx, key)
+
+
 @dataclass(frozen=True)
 class PrepStep:
-    """One step of prep (workflow.md § 7): its name; whether it needs the target's record — where
-    one that does cannot go on, the steps after it wait (`WAITS`); what it decides, in the plan,
-    within what the steps before it fixed; the plan's steps it adds, each by its key and its words
-    — one for each thing it writes; and what apply writes for each of them."""
+    """One step of prep (workflow.md § 7): its name; what it decides, in the plan, within what the
+    steps before it fixed; the plan's steps it adds, each by its key and its words — one for each
+    thing it writes; and what apply writes for each of them."""
 
     name: str
-    machine: bool
     decides: Callable[[Prep, Context], None]
     steps: Callable[[Prep, Context], list[tuple[str, str]]] = lambda p, ctx: []
     writes: Callable[[Prep, Context, str], None] | None = None
 
 
-#: Prep's steps, in order, stated once (workflow.md § 7): its plan runs each, and its apply writes
-#: each plan step by the one that planned it.
+#: Prep's steps, in the chain's order, stated once (workflow.md § 7; framework.md § 7.3): its plan
+#: runs each, and its apply writes each plan step by the one that planned it. The stages and each
+#: solve's input need no machine; only folder writing, the jobs step, waits for it.
 PREP = (
-    PrepStep("definitions", machine=False, decides=_step_definitions, steps=_definitions_steps,
-             writes=_write_definitions),
-    PrepStep("cases", machine=False, decides=_step_cases, steps=_case_steps, writes=_write_case),
-    PrepStep("machine", machine=True, decides=_step_machine),
-    PrepStep("stages", machine=True, decides=_step_stages, steps=_stage_steps, writes=_write_stage),
-    PrepStep("jobs", machine=True, decides=_step_jobs, steps=_job_steps, writes=_write_job),
+    PrepStep("definitions", decides=_step_definitions, steps=_definitions_steps, writes=_write_definitions),
+    PrepStep("cases", decides=_step_cases, steps=_case_steps, writes=_write_case),
+    PrepStep("stages", decides=_step_stages),
+    PrepStep("inputs", decides=_step_inputs),
+    PrepStep("machine", decides=_step_machine),
+    PrepStep("jobs", decides=_step_jobs, steps=_folder_steps, writes=_write_folder),
 )
 
 
-def _waiting(p: Prep, exc: Refusal) -> Issue:
-    """What the stages wait for, where prep's machine step could not go on (workflow.md § 7): the
-    refusal as one finding, by the door's one way — its code, subject and the steps that settle it,
-    a message saying the stages wait and why, its file, key and line where its subject is a part's
-    (`door.finding_of`)."""
-    return door.finding_of(p.opened, exc, "warning", f"its stages wait: {exc}")
-
-
-def chosen(req: Any, opened: Opened, c: Checking, part: Part, verb: view.Verb) -> None:
-    """The engine the request names, before anything else (workflow.md §§ 2.2, 7), for the command
-    ``verb``: refused where it names none — prep and `study flow` are the structure's consolidation
-    for an engine (`requests.unchosen`) — and where no engine environment declares it, with the one
-    closest it may mean (`requests.unknown`), each refusal written once, with the field; `Refused` ·
-    `has-findings`, carrying the error `no-input` at the study's `mesh`, where its plan makes no mesh
-    at a geometry order of the study's cases (`study.solvers`) — each refusal's next steps ``verb``
-    with each engine that can solve the study."""
-    engine, address = req.engine, part.address
-    can = study.solvers(c, part)
-    known = sorted(c.engines)
-    steps = tuple(_again(req, opened, verb, engine=e) for e in (known if can is None else can))
-    if engine is None:
-        raise engine_field.unchosen(address.name, steps)
-    if engine not in c.engines:
-        raise engine_field.unknown(engine, known, steps)
-    if can is not None and engine not in can:
-        why = graph.taking(c, part, engine)
-        mesh = Address(address.kind, address.name, ("mesh",))
-        raise Refused(f"the engine {engine} cannot make the mesh the study {address.name} asks for", steps,
-                      code="has-findings", subject=str(mesh),
-                      issues=[door.finding(opened, mesh, code=graph.NO_INPUT, message=why)])
-
-
 def _engine(p: Prep) -> None:
-    chosen(p.req, p.opened, p.c, p.part, STUDY_PREP)
+    chosen.engine(p.req, p.opened, p.c, p.part, STUDY_PREP)
 
 
 def prepped(req: PrepRequest, ctx: Context) -> Prep:
     """Everything `study prep` decides (workflow.md § 7), the engine it names checked first
     (`_engine`), its steps run in order — once per invocation, so its apply writes what its plan
-    decided — or its refusal: where a step that needs the machine cannot go on (`WAITS`), the steps
-    after it are not run, and what the stages wait for is said, one finding."""
+    decided — or its refusal, which writes nothing, the machine step's among them."""
     def decided() -> Prep:
         opened, c, part, found = study_of(req, ctx, compute=True)
         p = Prep(req=req, opened=opened, c=c, part=part, found=found)
         _engine(p)
         for step in PREP:
-            try:
-                step.decides(p, ctx)
-            except Refusal as exc:
-                if not (step.machine and _waits_on(exc)):
-                    raise
-                p.waits = _waiting(p, exc)
-                break
+            step.decides(p, ctx)
         return p
 
     return ctx.cached(f"study.prep {persist.canonical_sha256(req.model_dump(mode='json'))}", decided)
@@ -996,11 +985,16 @@ def _next(p: Prep, ctx: Context) -> tuple[str, list[view.Action]]:
 
 def after_job(ctx: Context, action: view.Action) -> list[view.Action]:
     """A job's next steps at its end (workflow.md § 5): the next steps `study prep` would end with
-    now, for the study, engine and target its `maker.json` names — read from its stages' states."""
-    r = action.call.request
-    req = StagesRequest(project=r.get("project"), study=r["study"], target=r.get("target"), engine=r.get("engine"))
-    opened, c, part, made, t, _ = flowed(req, ctx, STUDY_PREP)
-    return following(ctx, opened, graph.derive(ctx, opened, c, part, made, t, req.engine), t, req)[1]
+    now, for the study, engine and target its `maker.json` names — read from its stages' states in
+    that machine's run folder; where its stages cannot form, the one reason's own next steps."""
+    req = StagesRequest.model_validate({k: v for k, v in action.call.request.items()
+                                        if k in StagesRequest.model_fields})
+    try:
+        opened, c, part, derived, _ = chosen.flowed(req, ctx, STUDY_PREP)
+    except Refusal as exc:
+        return list(exc.next)
+    t = chosen.machine(req, ctx, opened, part.address.name, STUDY_PREP)
+    return following(ctx, opened, graph.on(ctx, derived, t), t, req)[1]
 
 
 #: What this module hands the jobs domain at femkit's start, in the one shape (framework.md § 5; api.md
@@ -1008,7 +1002,7 @@ def after_job(ctx: Context, action: view.Action) -> list[view.Action]:
 HANDS = makers.HandDown(makers=(makers.MakerSteps(STUDY_PREP.name, after_job),))
 
 
-def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.Target, req: StagesRequest
+def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.ChosenMachine, req: StagesRequest
               ) -> tuple[str, list[view.Action]]:
     """The next steps of a study's stages in one engine, read from their states alone (workflow.md
     §§ 5, 7): for each job not launched yet that holds the study's stages and one of whose stages
@@ -1051,7 +1045,7 @@ def following(ctx: Context, opened: Opened, derived: graph.Derived, t: prepare.T
         closing = declared.closing                # its operation registered: `schema check` holds it so
         return closing.heading, [view.command(view.verb(closing.operation), label=closing.describe,
                                               **{k: text.said(v, **values) for k, v in closing.request.items()})]
-    return words.stages, [_again(req, opened, STUDY_FLOW)]
+    return words.stages, [chosen.again(req, opened, STUDY_FLOW)]
 
 
 def _texts(p: Prep, ctx: Context) -> str:
@@ -1072,17 +1066,16 @@ def _texts(p: Prep, ctx: Context) -> str:
 
 @operation(STUDY_PREP, result=PrepOutcome, subject="plan")
 class StudyPrep:
-    """Turn a study into its cases, stages and jobs. Its three jobs, meshing, solving and observing,
-    each start with `job launch`. Stages already made are reused. Without the machine's record or
-    an environment, the stages wait."""
+    """Turn a study into its cases, stages and jobs, on one machine. Its three jobs, meshing,
+    solving and observing, each start with `job launch`. Stages already made are reused, and folders
+    the study no longer makes are listed and kept."""
 
     def observe(self, req: PrepRequest, ctx: Context) -> dict:
-        """The cases the study makes and those written, what the stages wait for, each stage and its
-        state, each job, the record the stages are named by, and a digest of every text it would
-        write — so a file changed between the plan and its apply refuses the apply (api.md § 3)."""
+        """The cases the study makes and those written, each stage and its state, each job, the
+        record of the machine, and a digest of every text it would write — so a file changed between
+        the plan and its apply refuses the apply (api.md § 3)."""
         p = prepped(req, ctx)
         return {"cases": sorted(m.id for m in p.made), "written": sorted(p.written),
-                "waits": p.waits.code if p.waits is not None else None,
                 "stages": {s.address: now.state.value for s, now, _ in p.rows},
                 "jobs": sorted(p.jobs),
                 "record": persist.sha256(record.path(p.target.name)) if p.target is not None else None,
@@ -1093,12 +1086,11 @@ class StudyPrep:
         writes, each stage it writes into on its own account with its state and what it does to it,
         each job it writes or states again — and nothing else: a prep with nothing to write has no
         step. Its subjects: the project's, and every folder's it writes or prepares, so the runner
-        holds each; its findings, each prepare's among them, and what the stages wait for, where
-        they wait, with the steps that settle it."""
+        holds each; its findings, each prepare's among them."""
         p = prepped(req, ctx)
         steps = [Step(id=f"{s.name}:{key}", describe=said) for s in PREP for key, said in s.steps(p, ctx)]
         return Plan(subjects=tuple(dict.fromkeys([p.opened.project.subject, *(runs.subject(f) for f in p.folders())])),
-                    steps=tuple(steps), issues=[*p.issues, *([p.waits] if p.waits is not None else [])])
+                    steps=tuple(steps), issues=list(p.issues))
 
     def outcome(self, plan: Plan, ctx: Context) -> PrepOutcome:
         """The outcome its plan foresees, `planned` (api.md § 3): what its preview shows — every
@@ -1119,7 +1111,7 @@ class StudyPrep:
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
-        heading, steps = _next(p, ctx) if status == "done" and p.waits is None else ("", [])
+        heading, steps = _next(p, ctx) if status == "done" else ("", [])
         return _outcome(p, ctx, plan, status, str(log), heading, steps)
 
 
@@ -1132,16 +1124,18 @@ def _outcome(p: Prep, ctx: Context, plan: Plan, status: str, log: str | None, he
     done = status != "failed"
     return PrepOutcome(
         plan=plan, status=status, log=log, project=p.opened.project.name, study=p.req.study, engine=p.req.engine,
-        target=p.target.name if p.target and p.waits is None else None,
+        target=p.target.name if p.target else None,
         added=[m.id for m in p.made if m.id not in p.written] if done else [],
         kept=[m.id for m in p.made if m.id in p.written],
         points={m.id: cases.at_point(m.point) for m in p.made}, values=_computed(p, ctx),
-        stages=[PrepRow(stage=s.address, state=now.state.value, does=does, folder=str(s.folder),
-                        describe=[state.said(ctx, v) for v in does]) for s, now, does in p.rows],
+        stages=[PrepRow(stage=s.address, shows=state.machine(ctx).word(now.state) or "", state=now.state.value,
+                        does=does, folder=str(s.folder), describe=[state.said(ctx, v) for v in does])
+                for s, now, does in p.rows],
         jobs=[PrepJob(sequence=str(j.sequence), restated=j.differs,
                       batches=[f.name for f in j.launches if f != j.sequence])
               for j in p.jobs.values()] if done else [],
-        inputs=_inputs(p), next=steps or [], heading=heading, standing=_standing(p, ctx))
+        inputs=_inputs(p), next=steps or [], heading=heading, standing=_standing(p, ctx),
+        unused_stages=[str(f) for f in p.unused.stages], unused_jobs=[str(f) for f in p.unused.jobs])
 
 
 def _inputs(p: Prep) -> list[PrepInput]:
@@ -1150,7 +1144,8 @@ def _inputs(p: Prep) -> list[PrepInput]:
     line by line."""
     out: list[PrepInput] = []
     first: dict[str, tuple[str, str]] = {}
-    for address, given in p.inputs.items():
+    written = {s.address for s, _, does in p.rows if state.WRITE in does}
+    for address, given in [(a, g) for a, g in p.inputs.items() if a in written]:
         for name, r in given.rendered.items():
             if name not in first:
                 first[name] = (address, r.text)
@@ -1271,16 +1266,11 @@ class ProjectSave:
 
 # ------------------------------------------------------------------ case show
 
-#: A solve's fidelity while no match exists for it (models.md § 10.1): the one home of its words,
-#: `case show`'s and `result show`'s.
-NOT_MATCHED = "not matched"
-#: The stage programs' document a solve's run-status record is (`documents.py`, `status`).
-STATUS = "status"
-
-
 class ShownRun(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
     run: str = Field(description="the run, by its folder's name")
+    shows: str = Field(default="", description="its state's word, as its card shows it",
+                       json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "jobs.md § 5.2"})
     words: str = Field(default="", description="what its records say, a warning such as `not-converged` "
                                                "among them", json_schema_extra={"doc": "jobs.md § 5.2"})
@@ -1295,6 +1285,8 @@ class ShownRun(Model):
 class ShownStage(Model):
     stage: str = Field(description="the stage, by its kind and its ID's first digits")
     engine: str = Field(default="", description="its engine, where it has one")
+    shows: str = Field(default="", description="its state's word, as its card shows it",
+                       json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(description="its state", json_schema_extra={"doc": "workflow.md § 6"})
     prepared: str = Field(description="what it was prepared with: its environment and programs, and for a solve, "
                                       "its input's files and fidelity", json_schema_extra={"doc": "workflow.md § 7"})
@@ -1320,10 +1312,10 @@ class CaseShow(Result):
         return view.Report(blocks=[
             view.Text(text=f"{self.case} of {self.study}: {self.point}; {text.count(len(self.stages), 'stage')}"),
             view.Table.of(ShownStage, [{**s.model_dump(), "folder": text.path(s.folder)} for s in self.stages],
-                          "stage", "engine", "state", "prepared", "folder"),
+                          "stage", "engine", "shows", "state", "prepared", "folder"),
             *(view.Text(text=line) for line in self.lines),
-            *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "state", "words", "read",
-                             "outcome")] if self.runs else []),
+            *([view.Table.of(ShownRun, [r.model_dump() for r in self.runs], "stage", "run", "shows", "state", "words",
+                             "read", "outcome")] if self.runs else []),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
@@ -1331,52 +1323,22 @@ def _short(kind: str, id_: str) -> str:
     return f"{kind} {cases.short(id_)}"
 
 
-def read_in_words(ctx: Context, run: Path) -> str:
-    """What a run read, from its record of what it shared, read by its one model through the run
-    door, in words (jobs.md § 5.1): each share's file, the run it was read in, and whether `--from`
-    named it or which run's record led to it; nothing for a run that shares nothing."""
-    held = runs.shared(ctx, run)
-    said = []
-    for s in held.value.shares if held.reads else []:
-        source = (run / s.run).resolve()
-        how = "as `--from` named it" if s.named else (f"through {Path(s.through).parent.name[:12]}…'s "
-                                                      f"{Path(s.through).name}" if s.through else "its newest")
-        said.append(f"{s.file} from {source.parent.parent.name} {source.parent.name[:12]}… {source.name}, {how}")
-    return "; ".join(said)
-
-
-def run_status(ctx: Context, run: Path) -> persist.Read:
-    """A solve's run-status record in its run, read by its one model through the run door
-    (models.md § 9.1): the artifact type `stages.toml` declares it by, `status`."""
-    file = catalogue.artifacts(ctx)[catalogue.stages(ctx).status].file
-    return persist.read_record(runs.output(run, file), runs.model(STATUS))
-
-
-def converged(held: persist.Read) -> str:
-    """Whether a solve's solver converged, from its run-status record, in the one word every
-    command shows it by (models.md § 9.1, a column of its own): `no` where one of its solves did
-    not, `yes` where each did, `not reported` where the engine said nothing of one, or the record
-    does not read."""
-    found = list(held.value.converged.values()) if held.reads else []
-    return "no" if False in found else "yes" if found and all(found) else "not reported"
-
-
 def _run_outcome(ctx: Context, run: Path) -> str:
     """A solve run's run-status record in words (models.md § 9.1): its outcome, whether it
     converged, each result norm; nothing for a run that holds none."""
-    held = run_status(ctx, run)
+    held = graph.run_status(ctx, run)
     if not held.there:
         return ""
     if not held.reads:
         return f"its run-status record {held.problem}"
-    said = [held.value.outcome, f"converged: {converged(held)}"]
+    said = [held.value.outcome, f"converged: {graph.converged(held)}"]
     said += [f"result norm of {s} {n:.6g}" for s, n in held.value.norm.items()]
     return ", ".join(filter(None, said))
 
 
 @operation(CASE_SHOW, result=CaseShow)
 def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
-    """Show one case in full, stage by stage and run by run. Each stage, in each engine, with its
+    """Show one case in full, stage by stage and run by run. Each stage, on each machine, with its
     state and what it was prepared with; each run with what it read and how it ended. Changes
     nothing but the record of an ended job."""
     opened = opened_of(req, ctx)
@@ -1394,32 +1356,34 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                          code="case-ambiguous", subject=req.case)
     (study_name, case_id), = found
     unread: list[Issue] = []
-    staged = {a: (m, s) for a, m, s in _stages(ctx, opened, study_name, unread)}
-    mine = _case_stages(staged, case_id)
     order = list(catalogue.stages(ctx).kinds)
     stages, runs_, steps = [], [], {}
-    chain = sorted(mine.items(), key=lambda kv: order.index(kv[1][0].kind))
+    chain = sorted(_case_stages(_stages(ctx, opened, study_name, unread), case_id),
+                   key=lambda f: (f.machine, order.index(f.kind)))
     registry = catalogue.programs(ctx)
-    ran: list[tuple[identity.MadeFrom, dict[str, Copied]]] = []
-    for address, (made, seen) in chain:
-        m = made.made_from
-        id_ = address.rsplit("/", 1)[1]
-        prepared = [f"in {m.environment}"]
-        copies = _runs_with(ctx, seen)
-        ran.append((made, copies))
+    ran: list[tuple[FoundStage, dict[str, Copied]]] = []
+    for f in chain:
+        made = f.held
+        held = folders.made_with(ctx, f.seen.facts.calculation) if f.seen.facts.calculation is not None else None
+        prepared = [f"on {held.target}, in {held.environment}" if held is not None else f"on {f.machine}"]
+        copies = _runs_with(ctx, f.seen)
+        ran.append((f, copies))
         if copies:
             prepared.append("femkit's files " + ", ".join(f"{name} {c.serial} of {c.date}"
                                                           for name, c in copies.items()))
         if made.prepared:
             prepared.append("its input " + ", ".join(f"{n} {h[:12]}…" for n, h in made.prepared.input.items()))
-            prepared.append(f"its fidelity {NOT_MATCHED}")
-        stages.append(ShownStage(stage=_short(made.kind, id_), engine=m.engine or "", state=seen.state.value,
-                                 prepared="; ".join(prepared), folder=str(seen.facts.folder)))
-        steps |= {a.command: a for a in state.next_steps(ctx, seen) if a.command not in steps}
-        for r in runs.runs(ctx, seen.facts.folder) if seen.facts.there else []:
+            prepared.append(f"its fidelity {graph.NOT_MATCHED}")
+        stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
+                                 shows=state.machine(ctx).word(f.seen.state) or "", state=f.seen.state.value,
+                                 prepared="; ".join(prepared), folder=str(f.folder)))
+        steps |= {a.command: a for a in state.next_steps(ctx, f.seen) if a.command not in steps}
+        for r in runs.runs(ctx, f.folder) if f.seen.facts.there else []:
             observed_ = runs.observe(ctx, r)
-            runs_.append(ShownRun(stage=_short(made.kind, id_), run=r.name, state=observed_.state.value,
-                                  words=observed_.words, read=read_in_words(ctx, r), outcome=_run_outcome(ctx, r)))
+            runs_.append(ShownRun(stage=_short(made.kind, f.id), run=r.name, shows=observed_.shows,
+                                  state=observed_.state.value,
+                                  words=observed_.words, read=graph.read_in_words(ctx, r),
+                                  outcome=_run_outcome(ctx, r)))
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
     display = part.data.display if part is not None and part.data is not None else ()
@@ -1441,13 +1405,14 @@ def _runs_with(ctx: Context, seen: state.Seen) -> dict[str, Copied]:
             if c.path not in prepare.watched(ctx)}
 
 
-def _lines(chain: list[tuple[identity.MadeFrom, dict[str, Copied]]], registry: Mapping[str, Any]) -> list[str]:
-    """The case's line in each engine (workflow.md § 7): each stage of ``chain``, in its order, by
-    its kind, with each of femkit's programs it runs by its role (`folders.PROGRAM_ROLES`) — its command's by
-    its serial alone — marked where the registry's serial is higher now, `mesh: 1 (now 2)`, or the
-    registry holds it no more, `(gone now)`; a module it runs with only where it is marked, by its
-    file's name; a stage no engine keys, the geometry, in every engine's line."""
-    def said(made: identity.MadeFrom, copies: dict[str, Copied]) -> str:
+def _lines(chain: list[tuple[FoundStage, dict[str, Copied]]], registry: Mapping[str, Any]) -> list[str]:
+    """The case's line in each engine, on each machine's run folder (workflow.md § 7): each stage of
+    ``chain``, in its order, by its kind, with each of femkit's programs it runs by its role
+    (`folders.PROGRAM_ROLES`) — its command's by its serial alone — marked where the registry's
+    serial is higher now, `mesh: 1 (now 2)`, or the registry holds it no more, `(gone now)`; a
+    module it runs with only where it is marked, by its file's name; a stage no engine keys, the
+    geometry, in every engine's line of its machine."""
+    def said(made: FoundStage, copies: dict[str, Copied]) -> str:
         words = []
         for name, c in sorted(copies.items(), key=lambda x: (x[1].role is None, folders.PROGRAM_ROLES.index(
                 x[1].role) if x[1].role is not None else 0, x[0])):
@@ -1459,6 +1424,12 @@ def _lines(chain: list[tuple[identity.MadeFrom, dict[str, Copied]]], registry: M
                 words.append(f"{label}{c.serial}{mark}")
         return f"{made.kind}: {', '.join(words)}" if words else made.kind
 
-    engines = list(dict.fromkeys(m.made_from.engine for m, _ in chain if m.made_from.engine is not None)) or [None]
-    return [(f"in {engine}: " if engine is not None and len(engines) > 1 else "")
-            + " → ".join(said(m, c) for m, c in chain if m.made_from.engine in (None, engine)) for engine in engines]
+    lines = list(dict.fromkeys((f.machine, f.held.record.engine) for f, _ in chain
+                               if f.held.record.engine is not None)) \
+        or list(dict.fromkeys((f.machine, None) for f, _ in chain))
+    machines = {m for m, _ in lines}
+    return [(f"on {machine}, " if len(machines) > 1 else "")
+            + (f"in {engine}: " if engine is not None and len(lines) > 1 else "")
+            + " → ".join(said(f, c) for f, c in chain
+                         if f.machine == machine and f.held.record.engine in (None, engine))
+            for machine, engine in lines]

@@ -37,7 +37,7 @@ from femkit.geometry.recipe import CURVED_SECTION
 from femkit.materials import assign as assignments
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import PartFile
 
 KEY = assignments.COMPONENT   # the key the layout names this schema by (projects.md § 4)
@@ -116,7 +116,7 @@ class Component(PartFile):
     assign: dict[str, assignments.Assignment] = assignments.table()
 
 
-def check(checking: Checking, part: Part) -> Iterator[Issue]:
+def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The findings on a component alone (module docstring), from the check frame (projects.md
     § 6): the project as opened, the unit table and the project's definitions resolved."""
     component: Component = part.data
@@ -144,7 +144,7 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
                                  message=f"{held[path].file} changed: its SHA-256 is not the one written here")
 
 
-def _definitions(checking: Checking, part: Part, inputs: Inputs) -> Iterator[Issue]:
+def _definitions(checking: Checking, part: ProjectPart, inputs: Inputs) -> Iterator[Issue]:
     """Each definition the script reads: one the project defines, and what it is declared to be
     (geometry.md § 3) — a real number, which a script reads as a JSON number. While the project
     file does not load, what it defines is not known."""

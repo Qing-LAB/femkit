@@ -2,11 +2,11 @@
 
 It finds where each module the environment provides imports from, and where each compiler
 variable the activation set resolves, and reports both; femkit judges the report. Like every
-program under `femkit/engines/`, it imports only the standard library. What it is handed
-(`arguments`) and its report, a document `{"schema": SCHEMA, …}` holding `KEYS`, are defined here
-alone (framework.md § 5, "a document crossing into an environment"): `report` prints it whole as
-its last line, and the control side reads it by `persist.json_value` (`envs/inside.py`,
-`reported`).
+program under `femkit/engines/`, it imports only the standard library and its own package. What it
+is handed (`arguments`) and its report, a document `{"schema": SCHEMA, …}` holding `KEYS`, are
+defined here alone (framework.md § 5, "a document crossing into an environment"): the one writer of
+such a report, `femkit.engines.report`, prints it whole as its last line, and the control side reads
+it by `persist.json_value` (`envs/inside.py`, `reported`).
 
     python -m femkit.engines.audit MODULES VARIABLES
         MODULES, VARIABLES: JSON lists — the modules to import, the compiler variables to resolve.
@@ -22,6 +22,8 @@ import json
 import os
 import shutil
 import sys
+
+from femkit.engines import report
 
 #: The schema of its report.
 SCHEMA = 1
@@ -46,17 +48,11 @@ def arguments(modules: list[str], variables: list[str]) -> list[str]:
     return [json.dumps(modules), json.dumps(variables)]
 
 
-def report(document: dict) -> None:
-    """The one writer of its report: ``document`` under its `SCHEMA`, printed whole as the last
-    line of its output."""
-    print(json.dumps({"schema": SCHEMA, **document}), flush=True)
-
-
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    report(audit(json.loads(argv[0]), json.loads(argv[1])))
+    report(SCHEMA, audit(json.loads(argv[0]), json.loads(argv[1])))
     return 0
 
 

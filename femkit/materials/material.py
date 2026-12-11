@@ -71,7 +71,7 @@ from femkit.core.words import listed, quoted, spoken, written
 from femkit.definitions.dispersion import CONDITIONS, REAL, Convention, Dispersion, DispersionModel, Parameter
 from femkit.definitions.properties import Property
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Held, Part
+from femkit.projects.door import Held, ProjectPart
 from femkit.projects.layout import held as holding
 from femkit.projects.schemas import PartFile
 
@@ -109,20 +109,20 @@ Stated = create_model(
 )
 
 
-class Value(Stated):
+class ValueDataset(Stated):
     """A dataset that is a real constant (materials.md § 3)."""
 
     value: Measured = as_quantity("a real constant: `{value, unit}`, a plain number where it has no unit", "constant")
 
 
-class Column(Model):
+class TableVariable(Model):
     """A table's first column: the variable it is written in, and its unit (materials.md § 3)."""
 
     name: str = Field(description="the variable, by name, such as `wavelength`")
     unit: str = as_quantity("the unit of its column", "unit")
 
 
-class Table(Stated):
+class TableDataset(Stated):
     """A dataset that is a table: a file beside the material's own (materials.md § 3)."""
 
     table: str = as_reference("its CSV file, by path in the material's folder: a header row, then a row per point, "
@@ -130,7 +130,7 @@ class Table(Stated):
     sha256: str | None = matching(SHA256, default=None, description="its file's SHA-256, so a changed table is "
                                                                      "noticed",
                                   json_schema_extra={"manual": TABLE_SECTION})
-    variable: Column = Field(description="the first column's variable and unit")
+    variable: TableVariable = Field(description="the first column's variable and unit")
     interpolation: Literal["linear"] = Field(description="how it is read between two rows",
                                              json_schema_extra={"doc": "material-data.md § 5", "manual": TABLE_SECTION})
 
@@ -151,7 +151,7 @@ class Modelled(Stated):
 
 
 #: The three forms of a dataset, each by the key that states it: a dataset states exactly one.
-FORMS: dict[str, type[Stated]] = {"value": Value, "table": Table, "model": Modelled}
+FORMS: dict[str, type[Stated]] = {"value": ValueDataset, "table": TableDataset, "model": Modelled}
 
 
 def _form(value: Any) -> str | None:
@@ -292,7 +292,7 @@ def answering(properties: Mapping[str, Property], held: Mapping[str, Mapping[str
 def varies_with(dataset: Any, dispersion: Dispersion) -> str | None:
     """The variable a dataset varies with (materials.md § 6): a table's, a model's; None for a
     value, and for a model the list lacks — its own finding says why."""
-    if isinstance(dataset, Table):
+    if isinstance(dataset, TableDataset):
         return dataset.variable.name
     if isinstance(dataset, Modelled) and dataset.model in dispersion.models:
         return dispersion.models[dataset.model].variable
@@ -301,7 +301,7 @@ def varies_with(dataset: Any, dispersion: Dispersion) -> str | None:
 
 # ------------------------------------------------------------------ the rules a dataset keeps
 
-class Fault(NamedTuple):
+class DatasetFault(NamedTuple):
     """What is wrong at one key of a dataset (module docstring): its keys from the dataset's own,
     the code a finding of `project check` — or a case's refusal — carries, one sentence saying
     what is written and what would be right, and the one value, or the values, that would be —
@@ -349,30 +349,30 @@ def kind(dimension: Dimension, units: Units, dispersion: Dispersion) -> str:
     return "a quantity of " + " ".join(n if p == 1 else f"{n}^{p}" for n, p in dimension)
 
 
-def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion) -> Quantity | Fault:
+def measured(value: Any, what: str, allowed: Sequence[str], units: Units, dispersion: Dispersion) -> Quantity | DatasetFault:
     """``value``, what the file writes as ``what``, read exactly and held to the dimensions of
     ``allowed`` — a unit of each its declaration gives it (materials.md §§ 2, 3): the quantity, or
     the fault — `bad-quantity` or `wrong-dimension` — at no key of its own, its caller's."""
     try:
         found = quantity(value, units)
     except UnitError as exc:
-        return Fault((), "bad-quantity", f"{what}: {exc}", right=exc.right)
+        return DatasetFault((), "bad-quantity", f"{what}: {exc}", right=exc.right)
     dimensions = [units.unit(u).dimension for u in allowed]
     if found.dimension not in dimensions:
         needs = listed([kind(d, units, dispersion) for d in dimensions], "or")
         if not found.dimension and not isinstance(value, BaseModel):
             right = {"value": value, "unit": allowed[0]}
             said = f"a number with no unit; it needs {needs}, as {written(right)}"
-            return Fault((), "wrong-dimension", f"{what} is {written(value)}, {said}", right=right)
+            return DatasetFault((), "wrong-dimension", f"{what} is {written(value)}, {said}", right=right)
         elif dimensions == [()]:
             said = f"{kind(found.dimension, units, dispersion)}; it needs a number with no unit"
         else:
             said = f"{kind(found.dimension, units, dispersion)}; it needs {needs}, in {listed(allowed, 'or')}"
-        return Fault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
+        return DatasetFault((), "wrong-dimension", f"{what} is {written(value)}, {said}")
     return found
 
 
-def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionModel | Fault:
+def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionModel | DatasetFault:
     """A model's dataset's model (materials.md § 2): one of the list, giving the property ``prop``
     its dataset is held under; else the fault at `model`, `no-such-model`, the models giving
     ``prop`` its choices."""
@@ -380,37 +380,37 @@ def model_of(held: Modelled, prop: str, dispersion: Dispersion) -> DispersionMod
     if model is None or model.gives != prop:
         giving = tuple(sorted(n for n, m in dispersion.models.items() if m.gives == prop))
         said = f"gives the {spoken(model.gives)}, not the {spoken(prop)}" if model else "is not a dispersion model femkit has"
-        return Fault(("model",), "no-such-model", f"{quoted(held.model)} {said}", choices=giving)
+        return DatasetFault(("model",), "no-such-model", f"{quoted(held.model)} {said}", choices=giving)
     return model
 
 
 def _walk(name: str, declared: Mapping[str, Parameter], given: Mapping[str, Any], units: Units,
-          dispersion: Dispersion, where: str = "") -> tuple[dict[str, Quantity], list[Fault]]:
+          dispersion: Dispersion, where: str = "") -> tuple[dict[str, Quantity], list[DatasetFault]]:
     """Each parameter ``declared`` given, in a dimension it declares, and none it does not
     declare: each that reads, and each fault, at the parameter's key; ``where`` says which term,
     for a list's."""
     read: dict[str, Quantity] = {}
-    faults: list[Fault] = []
+    faults: list[DatasetFault] = []
     within = f" in {where}" if where else ""
     for key, value in given.items():
         if key not in declared:
-            faults.append(Fault((key,), "no-such-parameter", f"{quoted(name)} has no parameter {quoted(key)}{within}",
+            faults.append(DatasetFault((key,), "no-such-parameter", f"{quoted(name)} has no parameter {quoted(key)}{within}",
                                 choices=tuple(declared)))
             continue
         spec = declared[key]
         found = measured(value, f"{quoted(key)}{within}", spec.units, units, dispersion)
-        if isinstance(found, Fault):
+        if isinstance(found, DatasetFault):
             faults.append(found._replace(keys=(key,)))
         else:
             read[key] = found
-    faults += [Fault((key,), "parameter-missing", f"{quoted(name)} needs the parameter {quoted(key)} "
+    faults += [DatasetFault((key,), "parameter-missing", f"{quoted(name)} needs the parameter {quoted(key)} "
                                                   f"({declared[key].description}){within}; it is not given")
                for key in declared if key not in given]
     return read, faults
 
 
 def parameters(held: Modelled, model: DispersionModel, units: Units,
-               dispersion: Dispersion) -> tuple[dict[str, Any], list[Fault]]:
+               dispersion: Dispersion) -> tuple[dict[str, Any], list[DatasetFault]]:
     """A model's dataset's parameters (materials.md §§ 2, 3), read and held to its model's
     declaration: each parameter it declares given, in a dimension it declares; none it does not
     declare; each list of terms it sums a list of tables of the terms' own. What
@@ -427,7 +427,7 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
         if key not in model.sums:
             continue
         if not isinstance(terms, list):
-            faults.append(Fault((key,), "bad-quantity", f"{quoted(key)} is {written(terms)}; it is a list of tables, one "
+            faults.append(DatasetFault((key,), "bad-quantity", f"{quoted(key)} is {written(terms)}; it is a list of tables, one "
                                                         "per term"))
             continue
         for i, term in enumerate(terms, start=1):
@@ -439,19 +439,19 @@ def parameters(held: Modelled, model: DispersionModel, units: Units,
     return {**read, **sums}, faults
 
 
-def column(held: Table, prop: str, listed: Property, units: Units, dispersion: Dispersion) -> list[Fault]:
+def column(held: TableDataset, prop: str, listed: Property, units: Units, dispersion: Dispersion) -> list[DatasetFault]:
     """A table's variable (materials.md § 3): one its property ``prop``'s data varies with, and
     its column's unit one of that variable's dimension; else each fault, at `variable.name` or
     `variable.unit` — a unit of another variable the property varies with naming that one."""
     variable = held.variable
     if variable.name not in listed.depends_on or variable.name not in dispersion.variables:
-        return [Fault(("variable", "name"), "no-such-variable", f"the {spoken(prop)} of a material varies with no "
+        return [DatasetFault(("variable", "name"), "no-such-variable", f"the {spoken(prop)} of a material varies with no "
                                                                 f"variable called {quoted(variable.name)}",
                       choices=tuple(listed.depends_on))]
     try:
         unit = units.unit(variable.unit)
     except UnitError as exc:
-        return [Fault(("variable", "unit"), "bad-quantity", f"the unit {written(variable.unit)} does not read: {exc}")]
+        return [DatasetFault(("variable", "unit"), "bad-quantity", f"the unit {written(variable.unit)} does not read: {exc}")]
     wanted = units.unit(dispersion.variables[variable.name].unit).dimension
     if unit.dimension == wanted:
         return []
@@ -461,12 +461,12 @@ def column(held: Table, prop: str, listed: Property, units: Units, dispersion: D
     said += f"not of the {spoken(variable.name)}"
     said += (f'; a column written in it is of the {spoken(other)}: name = "{other}"' if other is not None
              else f"; the {spoken(variable.name)} is {kind(wanted, units, dispersion)}")
-    return [Fault(("variable", "unit"), "wrong-dimension", said,
+    return [DatasetFault(("variable", "unit"), "wrong-dimension", said,
                   choices=tuple(sorted(units.of(wanted), key=lambda u: (units.unit(u).value, u))))]
 
 
 def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Units,
-           dispersion: Dispersion) -> Span | Fault | None:
+           dispersion: Dispersion) -> Span | DatasetFault | None:
     """A range read (materials.md § 3): its two bounds under its one unit, `{value = [from, to],
     unit}`, in the forms of one of ``variables`` — the dataset's own, or, for a value, those its
     property depends on — ``unit`` the one a fault's example writes them in. The span — its
@@ -475,12 +475,12 @@ def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Unit
     if not isinstance(held.range, Measure):
         return None
     if len(held.range.value) != 2:
-        return Fault(("range",), "bad-quantity", f"the range is {written(held.range)}: it is two bounds, "
+        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}: it is two bounds, "
                                                  "`{value = [from, to], unit = \"…\"}`")
     try:
         low, high = quantity(held.range, units)
     except UnitError as exc:
-        return Fault(("range",), "bad-quantity", f"the range is {written(held.range)}, which does not read: {exc}")
+        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}, which does not read: {exc}")
     span = (low, high)
     if not variables:
         return Span(None, span)
@@ -490,17 +490,17 @@ def bounds(held: Stated, variables: Sequence[str], unit: str | None, units: Unit
     names = listed([spoken(v) for v in variables], "or")
     if not low.dimension:
         example = {"value": held.range.value, "unit": unit} if unit else None
-        return Fault(("range",), "wrong-dimension",
+        return DatasetFault(("range",), "wrong-dimension",
                      f"the range is {written(held.range)}, with no unit; it needs a unit of the {names}"
                      + (f", as {written(example)}" if example else ""), right=example)
     forms = [f for v in variables for f in dispersion.forms(v)]
     needs = listed([kind(units.unit(dispersion.variables[f].unit).dimension, units, dispersion) for f in forms], "or")
     given = kind(low.dimension, units, dispersion)
-    return Fault(("range",), "wrong-dimension", f"the range is {written(held.range)}, {given}; its bounds are of the "
+    return DatasetFault(("range",), "wrong-dimension", f"the range is {written(held.range)}, {given}; its bounds are of the "
                                                 f"{names}: each {needs}")
 
 
-def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion: Dispersion) -> Fault | None:
+def extent(held: TableDataset, table: Rows, span: Span | None, units: Units, dispersion: Dispersion) -> DatasetFault | None:
     """A table's range (materials.md § 3): `[from, to]`, from below to, within its first and last
     rows — a table is never extrapolated (material-data.md § 5). A range of `all`, one reversed
     and one beyond the rows are each a fault at `range` naming the rows' extent in the table's
@@ -509,7 +509,7 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
     first, last = table.points[0][0], table.points[-1][0]
     rows_said = f"its rows run from {decimal(first)} {unit} to {decimal(last)} {unit}"
     if held.range == "all":
-        return Fault(("range",), "outside-table", f"a table is never extrapolated, so its range cannot be `all`: "
+        return DatasetFault(("range",), "outside-table", f"a table is never extrapolated, so its range cannot be `all`: "
                                                   f"{rows_said}")
     if span is None or span.variable is None:
         return None
@@ -517,22 +517,22 @@ def extent(held: Table, table: Rows, span: Span | None, units: Units, dispersion
     try:
         form = dispersion.form(low, span.variable, units)
         if not low.value < dispersion.stated_as(high, form, units).value:
-            return Fault(("range",), "range-reversed", f"the range is {written(held.range)}, its first bound not below "
+            return DatasetFault(("range",), "range-reversed", f"the range is {written(held.range)}, its first bound not below "
                                                        f"its second; {rows_said}")
         stated = sorted(dispersion.stated_as(b, span.variable, units).value for b in span.bounds)
     except ZeroDivisionError:
         forms = listed([spoken(f) for f in dispersion.forms(span.variable)], "or")
-        return Fault(("range",), "bad-quantity", f"the range is {written(held.range)}, and a spectral position of "
+        return DatasetFault(("range",), "bad-quantity", f"the range is {written(held.range)}, and a spectral position of "
                                                  f"zero is no {forms}")
     scale = units.unit(unit).value
     if stated[0] < first * scale or stated[1] > last * scale:
-        return Fault(("range",), "outside-table", f"the range {written(held.range)} reaches beyond the table, which is "
+        return DatasetFault(("range",), "outside-table", f"the range {written(held.range)} reaches beyond the table, which is "
                                                   f"never extrapolated: {rows_said}")
     return None
 
 
-def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: bytes | None, units: Units,
-           dispersion: Dispersion) -> Iterator[Fault]:
+def faults(held: ValueDataset | TableDataset | Modelled, prop: str, listed: Property, file: bytes | None, units: Units,
+           dispersion: Dispersion) -> Iterator[DatasetFault]:
     """Every rule a dataset held under ``prop`` keeps (module docstring), each fault at its key from
     the dataset's own, in the order a person fixes them (materials.md § 3): its form's — a value's;
     a table's variable, its file's shape, its digest and its range; a model's,
@@ -540,68 +540,68 @@ def faults(held: Value | Table | Modelled, prop: str, listed: Property, file: by
     then what it does not state.
     ``file`` is a table's file, as the door read it; None where it is not there — the door's
     finding — and its rules wait. The one rule `project check` finds and a case refuses."""
-    if isinstance(held, Value):
+    if isinstance(held, ValueDataset):
         found = measured(held.value, "`value`", [listed.unit], units, dispersion)
-        if isinstance(found, Fault):
+        if isinstance(found, DatasetFault):
             yield found._replace(keys=("value",))
         variables = [v for v in listed.depends_on if v in dispersion.variables]
         span = bounds(held, variables, dispersion.variables[variables[0]].unit if variables else None, units,
                       dispersion)
-        if isinstance(span, Fault):
+        if isinstance(span, DatasetFault):
             yield span
-    elif isinstance(held, Table):
+    elif isinstance(held, TableDataset):
         wrong = column(held, prop, listed, units, dispersion)
         yield from wrong
         span = bounds(held, [] if wrong else [held.variable.name], None if wrong else held.variable.unit, units,
                       dispersion)
-        if isinstance(span, Fault):
+        if isinstance(span, DatasetFault):
             yield span
         if file is not None:
             try:
                 table = rows(file, held.convention)
             except TableError as exc:
-                yield Fault(("table",), "bad-table", f"{held.table}, {exc}")
+                yield DatasetFault(("table",), "bad-table", f"{held.table}, {exc}")
                 table = None
             if table is not None:
                 digest = persist.digest(file)
                 if held.sha256 is None:
-                    yield Fault(("sha256",), "not-stated", f"the table {held.table} has no `sha256`, so no case can use "
+                    yield DatasetFault(("sha256",), "not-stated", f"the table {held.table} has no `sha256`, so no case can use "
                                                            "it yet", right=digest)
                 elif held.sha256 != digest:
-                    yield Fault(("sha256",), "digest-differs", f"{held.table} changed: its SHA-256 is {digest}, not "
+                    yield DatasetFault(("sha256",), "digest-differs", f"{held.table} changed: its SHA-256 is {digest}, not "
                                                                "the one written here", right=digest)
-            if table is not None and not wrong and not isinstance(span, Fault):
+            if table is not None and not wrong and not isinstance(span, DatasetFault):
                 out = extent(held, table, span, units, dispersion)
                 if out is not None:
                     yield out
     else:
         model = model_of(held, prop, dispersion)
-        if isinstance(model, Fault):
+        if isinstance(model, DatasetFault):
             yield model
             span = bounds(held, [], None, units, dispersion)
         else:
             yield from (f._replace(keys=(PARAMETERS, *f.keys)) for f in parameters(held, model, units, dispersion)[1])
             if held.convention is not None and held.convention != model.convention:
-                yield Fault(("convention",), "wrong-convention",
+                yield DatasetFault(("convention",), "wrong-convention",
                             f"the convention is {written(held.convention)}, but {quoted(held.model)} is written in "
                             f"{model.convention}", right=model.convention)
             span = bounds(held, [model.variable], dispersion.variables[model.variable].unit, units, dispersion)
-        if isinstance(span, Fault):
+        if isinstance(span, DatasetFault):
             yield span
     for name in CONDITIONS:                     # each a variable: the dispersion list refuses to load otherwise
         given = getattr(held, name)
         if given is not None:
             found = measured(given, f"the {name}", [dispersion.variables[name].unit], units, dispersion)
-            if isinstance(found, Fault):
+            if isinstance(found, DatasetFault):
                 yield found._replace(keys=(name,))
     for key in STATED:
         if getattr(held, key) is None:
-            yield Fault((key,), "not-stated", f"the dataset has no {quoted(key)}, so no case can use it yet")
+            yield DatasetFault((key,), "not-stated", f"the dataset has no {quoted(key)}, so no case can use it yet")
 
 
 # ------------------------------------------------------------------ the check
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The findings on a material alone (module docstring), from the check frame's property list,
     dispersion list and unit table, and the files the door read beside it (projects.md § 6): each
     dataset's `faults`, at its key, and the names held twice."""
@@ -614,7 +614,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
                           message=f"{quoted(name)} is not a material property femkit has")
             continue
         for dataset, held in datasets.items():
-            file = files.get(held.table) if isinstance(held, Table) else None
+            file = files.get(held.table) if isinstance(held, TableDataset) else None
             for fault in faults(held, name, listed, file.data if file is not None else None, c.units, c.dispersion):
                 yield c.issue(part, PROPERTIES, name, dataset, *fault.keys, code=fault.code, message=fault.message,
                               right=fault.right, choices=fault.choices,
@@ -622,7 +622,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     yield from _twice(c, part, material)
 
 
-def _twice(c: Checking, part: Part, material: Material) -> Iterator[Issue]:
+def _twice(c: Checking, part: ProjectPart, material: Material) -> Iterator[Issue]:
     """One dataset's name held under a property and under an equivalent form of it (materials.md
     § 1): it answers the property twice."""
     for name, sets in material.properties.items():

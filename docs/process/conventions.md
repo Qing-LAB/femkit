@@ -36,7 +36,7 @@ flowchart LR
 1. **Architecture.** Which layer and which package own this
    ([`framework.md`](../contracts/framework.md) § 1, § 2)? If no package owns
    the concern, it is added to `framework.md` § 2 first.
-2. **Framework and API.** What already does this: a core building block
+2. **Framework and API.** What already does this: a module of the core
    ([`core.md`](../contracts/core.md)), a declared operation
    ([`api.md`](../contracts/api.md)), a declared kind, the standard library, a
    declared dependency, the package manager's own command, the upstream
@@ -67,35 +67,46 @@ A change that crosses a public or persisted boundary then continues:
    diff.
 6. Run the unit's tests and every test that touches what moved; the full suite
    when a surface moves.
-7. Review with fresh eyes, widening each pass: the unit against its contract,
-   then its callers and readers, then the whole domain for duplicated facts and
-   leftovers. Every finding is fixed in the contract and the code. Each pass
-   reads the manual's chapters the change reaches against the behaviour.
-   A milestone ends with an independent review: reviewers each given one
-   aspect — the documents' rules and consistency, the fit with the framework,
-   scientific soundness, security for anything that serves requests or runs a
-   person's code, and the person's workflow — and the documents and code, not
-   the author's conclusions. At the milestones the plan marks (§ 3 of the
-   plan; not every milestone — the person, 2026-11-29: "with reasonable
-   pace"), the review is **systematic**: one reviewer for each part of the
-   system — the page; the configuration framework; the workflow and the
-   flowchart's design; the translation layer; the engine environments; the
-   jobs and their scheduling; the documentation; the manual — each reading
-   its part and everything it touches whole, never a diff or a patch, for
-   the quality of the design and of the code: a contract and its
-   implementation that disagree; an obsolete design still standing;
-   redundant or duplicated code; code written by hand that belongs in the
-   framework behind one API; a layer imported against its order or a
-   framework dependency out of place; two API shapes where one belongs. At every milestone's end, and before work that
-   builds on existing code, a review of the whole system joins it: every domain
-   against its contract and the framework, for what a review of one milestone
-   cannot see — a rule kept in one domain and broken in another, a fact held
-   twice, residue. Each finding is verified against the repository
-   before it is fixed, or scheduled at the start of the step that first works
-   on its code; the person agrees before work that depends on the
-   milestone starts. Before a branch merges into `main`: the whole basic tier,
-   the field tier where the change reaches it, and a consistency review of every
-   merged document; the person agrees.
+7. Review with fresh eyes, widening each pass: the unit against its
+   contract, then its callers and readers, then the whole domain for
+   duplicated facts and leftovers. Every finding is fixed in the contract
+   and the code. Each pass reads the manual's chapters the change reaches
+   against the behaviour.
+   - **A milestone** ends with an independent review. Each reviewer is
+     given one aspect, and the documents and the code, never the author's
+     conclusions: the documents' rules and consistency; the fit with the
+     framework; scientific soundness; security, for anything that serves
+     requests or runs a person's code; and the person's workflow.
+   - **The systematic review** is held at the milestones the plan marks
+     (the plan's § 3; not every milestone — the person, 2026-11-29: "with
+     reasonable pace"). It has one reviewer for each part of the system:
+     - the page;
+     - the configuration framework;
+     - the workflow and the flowchart's design;
+     - the translation layer;
+     - the engine environments;
+     - the jobs and their scheduling;
+     - the documentation;
+     - the manual.
+
+     Each reads its part and everything it touches whole, never a diff or
+     a patch, for the quality of the design and of the code. It looks for a
+     contract and its implementation that disagree, an obsolete design
+     still standing, redundant or duplicated code, code written by hand
+     that belongs in the framework behind one API, a layer imported against
+     its order or a framework dependency out of place, and two API shapes
+     where one belongs.
+   - **A review of the whole system** joins the milestone's review at its
+     end, and runs before work that builds on existing code: every domain
+     against its contract and the framework, for what a review of one milestone
+     cannot see — a rule kept in one domain and broken in another, a fact
+     held twice, residue.
+   - Each finding is verified against the repository before it is fixed,
+     or scheduled at the start of the step that first works on its code.
+     The person agrees before work that depends on the milestone starts.
+   - Before a branch merges into `main`: the whole basic tier, the field
+     tier where the change reaches it, and a consistency review of every
+     merged document; the person agrees.
 8. Remove what landed from the plan.
 
 A change is incomplete if it adds any of these without registering its owner
@@ -124,7 +135,10 @@ finished work.
   the only place a field, its default or its validation rule is defined: a new
   input is a request-model field, a new setting a `UserConfig` field, a new
   definition key a definition-model field. Command-line help, web forms,
-  reference pages and tests pick it up without edits.
+  reference pages and tests pick it up without edits. A fact held in a
+  second place is one of the three kinds of copy
+  [`framework.md`](../contracts/framework.md) § 5 allows, with its reason
+  and its check, or it is a defect.
 - **One operation, one service function.** A command is a thin adapter over
   its operation: parse, call, render. Human output by default, `--json` for
   machines, `--dry-run` for the plan without side effects
@@ -205,10 +219,10 @@ These hold for every change; a review checks each.
   terminal.
 - **Through the core.** Files are written with `core.persist`, processes start
   through `core.process` — `run`, or its one `Child` block — locks come from `core.locks`, declared files load
-  with `core.schema`. No second way exists. A program run in a stage's
-  job, which cannot import `core.persist`, holds to the same rule with the
-  modules that lie beside it ([`framework.md`](../contracts/framework.md) § 1): it starts a
-  process through the copied `process.run`, and writes its documents through
+  with `core.schema`. No second way exists. A program a run carries, which
+  cannot import `core.persist`, holds to the same rule with the modules that
+  travel beside it ([`framework.md`](../contracts/framework.md) § 1): it starts a
+  process through its copy of `process.run`, and writes its documents through
   `documents.write`, a run's messages through `reporting.py`, a mesh through
   the library whose format it is.
 - **Refuse, do not guess.** A missing choice or a disallowed state is a
@@ -222,7 +236,7 @@ These hold for every change; a review checks each.
   environment — an install step, a check — goes through the manager's own
   mechanism, confined to the declared variables
   ([`envs.md`](../contracts/envs.md) § 5); a job enters it as its run script
-  does, through the target's preamble and the environment's activation
+  does, through the machine's preamble and the environment's activation
   ([`jobs.md`](../contracts/jobs.md) § 4). Code
   never sets `PATH` or `LD_LIBRARY_PATH` by hand, and never derives a prefix
   from where a program lives. femkit itself runs on the control environment's

@@ -31,7 +31,7 @@ from femkit.core.schema import LENGTH, Measured, as_quantity, as_reference
 from femkit.core.units import Quantity
 from femkit.definitions.meshers import Order
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import VERSION, PartFile
 
 KEY = "geometry.recipe"   # the key the layout names this schema by (projects.md § 4)
@@ -66,7 +66,7 @@ class Recipe(PartFile):
 (ORDER,) = [name for name, f in Recipe.model_fields.items() if f.annotation is Order]
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The findings on a recipe alone (module docstring), from the check frame's unit table and
     the project's definitions resolved (projects.md § 6)."""
     recipe: Recipe = part.data

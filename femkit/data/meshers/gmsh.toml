@@ -8,7 +8,7 @@ provided_by = "gmsh"
 dimensions = [2, 3]
 orders = [1, 2]
 order = "recipe"
-program = "stages/mesh.py"
+program = "stages/gmsh_mesh.py"
 arguments = ["{recipe}", "{geometry}", "{mesh}", "{regions}"]
 check = ["{python}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}"]
 reads = { geometry = "geometry/xao" }

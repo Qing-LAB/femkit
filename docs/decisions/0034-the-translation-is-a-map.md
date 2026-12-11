@@ -10,11 +10,10 @@ for hints while editing a script. The rest was settled as technical details
 after three reviews of a first draft. Not built yet:
 plan § 4, T, "The map". Decisions 1 and 2 are amended by
 [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
-the person's): for an engine whose input is a program, the grammar is
-femkit's main loop and library for the engine and its module for each
-physics, and a line the
-engine builds as an object is built by the library from the section its
-row names, never by a hook that writes code. It amends:
+the person's): for an engine whose input is a program, the grammar spells
+the case's tables, which femkit's main loop reads, and a line the engine
+builds as an object is built by femkit's library from the section its row
+names, never by a hook that writes code. It amends:
 
 - [ADR 0027](0027-the-translation.md) decision 4: the input writer becomes
   the engine's grammar, which decides nothing, and the map decides;

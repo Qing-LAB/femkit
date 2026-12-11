@@ -40,9 +40,9 @@ and the states it reports
 
 - **Basic** drives operations the way a person does. It loads definitions,
   plans, observes states from records written by the real writers, and
-  prepares a job. It checks what comes back and what is written. With the
-  map (plan § 4, T, "The map"), the basic tier also loads every map and
-  holds it complete ([`translation.md`](translation.md) § 8).
+  prepares a job. It checks what comes back and what is written. Not built
+  yet (plan § 4, T, "The map"): the basic tier loading every engine's map
+  and holding it complete ([`translation.md`](translation.md) § 8).
 - **Field** first proves the toolchain on this machine. Each default engine
   environment's packages are solved by the install's own `create` step, and
   put through its own `toolchain` step
@@ -52,23 +52,38 @@ and the states it reports
   - a tiny environment from a test definition in `tests/field/data/`,
     walked through its states: `absent → ready`; a changed definition →
     `outdated`; an interrupted install → `incomplete` → resumed;
-  - a small job run through `run.sh` (J);
+  - a small job run by hand, `bash job.sh` in its job folder (plan § 4, J);
   - on a cluster, asking the scheduler without submitting
-    (`job launch --check`, M4).
-- **Engine** runs three kinds of test:
-  - `env validate` on installed engines, and one real calculation per
-    engine through `job launch`, checked against analytic or published
-    values;
-  - femkit's own programs that run inside an environment: the geometry
-    stage's check, Gmsh's meshing, and each engine's mesh converter
-    ([`geometry.md`](geometry.md) §§ 5, 7, 8). They run on the templates'
-    geometries, and on shapes whose measures are known exactly;
-  - each parser's read on the read fixtures it declares, in the environment
-    its read runs in ([`models.md`](models.md) § 9.1).
+    (`job launch --check`, plan § 4, M4).
+- **Engine** runs femkit's work inside the person's installed
+  environments, which it only reads (§ 2.1). It spends the machine's cores,
+  and runs on the person's word. It holds four kinds of test:
+  - **One real calculation per engine**, made as chapter 7 of the manual
+    makes it: `study prep`, each job through `job launch`, then
+    `result show`. Every node's value the read wrote is held to the exact
+    answer. Elmer's solves the Laplace square
+    (`tests/engine/test_calculations.py`). NGSolve's is not built yet
+    (plan § 4, T).
+  - **femkit's programs that run inside an environment**, on the templates'
+    geometries and on shapes whose measures are known exactly:
+    - the geometry stage's check; Gmsh's meshing, Netgen's meshing and the
+      pass-through, each with the mesh's check; and Elmer's conversion
+      of a mesh ([`geometry.md`](geometry.md) §§ 5, 7, 8);
+    - femkit's main loop for NGSolve, with its library and its
+      electrostatics module: the Laplace square solved to its exact field
+      at every node, and a run that an error ends recording it
+      ([`models.md`](models.md) § 9.1);
+    - the programs for the person's Python: the one store's writer in
+      `model_prep`, the check of an array a function returns in
+      `postprocess`, and a project's computed definitions as `project check`
+      and `study prep` run them ([`models.md`](models.md) § 3).
+  - **Each engine's parser**, in the environment its stage runs it in: its
+    read on the read fixtures it declares; and NGSolve's write, status and
+    read around its main loop ([`models.md`](models.md) § 9.1).
+  - **An environment's own check**, run as `env validate` runs it, its
+    records kept in the test's own folder ([`envs.md`](envs.md) § 6.2).
 
-  It spends the machine's cores, and runs on the person's word.
-  `tests/engine/` is being built with the translation (plan § 4, T). With
-  the map (plan § 4, T, "The map"), the engine tier also holds each map
+  Not built yet (plan § 4, T, "The map"): the engine tier holding each map
   row's `checked` run to its line and to the exact answer
   ([`translation.md`](translation.md) § 8).
 - **The web tier's browser tests** (`tests/web/test_canvas.py`) drive the
@@ -146,9 +161,8 @@ home folder of its own, `HOME`.
   `Context.definitions` ([`api.md`](api.md) § 2.4), through the one loader
   ([`definitions.md`](definitions.md) § 2.2). femkit fills the context by
   one function, `Context.from_process`, from its shipped folder,
-  `femkit/data/`. It does so for every surface: the command line, the page's
-  server, and a job's own femkit. No variable, setting or option fills it
-  otherwise.
+  `femkit/data/`. It does so for every surface: the command line and the
+  page's server. No variable, setting or option fills it otherwise.
   - A test that needs an edited definition copies the shipped definitions
     into its folder, and edits the copy as its files hold it. It builds its
     context by the same function, with that folder. It then drives the
@@ -159,28 +173,28 @@ home folder of its own, `HOME`.
     decision 3).
   - So a test proves that an operation follows a declaration by changing
     the declaration and seeing the operation follow it. A declaration may be
-    a state table's rows, a stage kind's slots, or a layout's kinds.
+    a state table's rows, a stage kind's declaration, or a layout's kinds.
   - A rule the loader alone decides, such as a definition it refuses or a
     check across files, is tested on the loader's answer, handed the same
     folder.
-  - A femkit process that femkit itself starts, such as the page's server or
-    a job's walk, fills its own context from the shipped folder. So what a
-    test proves with definitions of its own, it proves in the process it
-    drives.
+  - A femkit process that femkit itself starts, such as the page's server,
+    fills its own context from the shipped folder. So what a test proves
+    with definitions of its own, it proves in the process it drives.
 
 No test reads or writes the person's home, link, records or projects. Only
 the engine tier reaches the person's environments. It does so on the
 person's word, through their own manager, which names each environment by
-its name, `femkit-<name>` ([`envs.md`](envs.md) § 3.1). The manager runs with
-its `HOME` a folder of the test's own. `env validate` writes each prefix's
-check results there, exactly as it does for the person. That is the one
-thing a test writes into the person's environments. No test installs into,
-delivers into, cleans or rebuilds one. This is what "never changes them"
-means for a run under another home ([`core.md`](core.md) § 5). In that tier
-the environments canary (§ 2.2) watches `conda-meta/` and the manifest, not
-the check results. The kit's helpers act only inside a test. Called from a
-script of one's own, outside this isolation, they refuse before anything
-runs, since femkit's home would then be the person's own.
+its name, `femkit-<name>` ([`envs.md`](envs.md) § 3.1). It only reads them:
+every program it starts there begins from the clean start
+([`envs.md`](envs.md) § 5), with `HOME` a folder of the test's own, and
+writes into the test's folder. No test installs into, delivers into,
+cleans or rebuilds one, and none writes into its prefix: an environment's
+check runs as `env validate` runs it, its records kept in the test's folder
+(§ 1). This is what "never changes them" means for a run under another home
+([`core.md`](core.md) § 5), and the environments canary (§ 2.2) holds it.
+The kit's helpers act only inside a test. Called from a script of one's
+own, outside this isolation, they refuse before anything runs, since
+femkit's home would then be the person's own.
 
 In the **basic** and **web** tiers, `PATH` starts with a directory of
 tripwires, one for every outside program femkit can start.
@@ -386,8 +400,9 @@ by `femkit web test`.
     run `custom`. `--again` runs the whole tier again (§ 4.5).
   - It uses the environment as any program does: only while `ready`, and
     held in use while the tests run ([`envs.md`](envs.md) § 2.2).
-  - It ends by printing the runner's own last words: its reading of its log
-    (rule 5), or why it did not run.
+  - It ends by printing the runner's own last words, the last lines of its
+    step's log, as every step's are shown: its reading of its log (rule 5),
+    or why it did not run. femkit writes no line of the runner's.
   - This section is the one home of that command, and every other place
     names this section for it.
 - Where femkit itself cannot start, the manager's own `run` of the runner,
@@ -451,7 +466,7 @@ the failure list short.
 
 Every record carries `run`, the ID of the run that wrote it, and `time`. A
 failure's `reason` is the first of pytest's `E` lines in its text: the
-exception and its message, such as `AssertionError: run-0/`. Where it has no
+exception and its message, such as `AssertionError: run-001/`. Where it has no
 `E` line, its reason is its last line: a worker's crash, or a failure given
 without a traceback. A skip's or an expected failure's reason is the reason
 it gives. A `start` or `done` that the runner wrote in pytest's place

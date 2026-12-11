@@ -71,6 +71,12 @@ PREFIX = re.compile(r"[^\W\d_]+")           # letters only
 #: scheduler's reader takes it from here, the one module of femkit's it may read a quantity by
 #: (framework.md § 1).
 MEMORY_LETTERS = {"K": "KiB", "M": "MiB", "G": "GiB", "T": "TiB", "P": "PiB"}
+#: The one meaning of a megabyte in femkit (core.md § 11): the unit table's binary `MiB`, as a
+#: scheduler's `M` is — what `web.upload_max_mb`, `serve`'s `--log-max-mb` and every limit on what the
+#: page sends or is sent count in. Each such size is turned into bytes by `Units.megabytes`.
+MEGABYTE = "MiB"
+#: The canonical unit of `information`, the dimension memory and sizes are counted in.
+BYTE = "byte"
 
 
 class UnitEntry(Model):
@@ -388,6 +394,11 @@ class Units:
                             f"of dimension {_show(one.dimension)}")
         return quantity.value / one.value
 
+    def megabytes(self, count: int) -> int:
+        """``count`` megabytes in bytes, the one meaning of a megabyte (`MEGABYTE`; core.md § 11): no
+        module multiplies by 1024 or by 1,000,000 itself."""
+        return int(self.convert(self.unit(MEGABYTE) * Quantity(Fraction(count)), BYTE))
+
     def in_base(self, quantity: Quantity, base: Mapping[str, str]) -> Fraction:
         """The quantity's value in the base units ``base`` names for each base dimension — an
         engine's declared units — exactly: what a value an engine's parser's write is handed is
@@ -410,15 +421,14 @@ class Units:
         number times one of its unit — each of its numbers, for a range, as a
         list of quantities; a plain number as itself, of no dimension; and, where ``names`` is
         given — the definitions a field of a kind that may cite one may name, each with its value —
-        a definition's name, as its value, alone or in place of any number of a `{value, unit}`,
-        where the unit states the other numbers and each definition its own. The one reader of
-        every field written as a quantity.
+        a definition's name, as its value, as the field's whole value, never among a `{value,
+        unit}`'s numbers. The one reader of every field written as a quantity.
 
         A `UnitError` otherwise, saying what is written and what would be right: a unit that does
         not read; a text naming no definition given, or where none may stand — never read as a
         quantity, but where it reads as a number and a unit, the table to write as its `right`
-        value, and, among a `{value, unit}`'s numbers, the whole table with a name put right; a
-        binary float — TOML's `inf` or `nan` — a truth value, a list, a table of other keys."""
+        value; a text among a `{value, unit}`'s numbers; a binary float — TOML's `inf` or `nan` — a
+        truth value, a list, a table of other keys."""
         if isinstance(written, Measure):
             one = self.unit(written.unit)
 
@@ -426,29 +436,19 @@ class Units:
                 if isinstance(value, list):
                     return [each(v) for v in value]
                 if isinstance(value, str):
-                    return self._named(value, names, within=written)
+                    raise self._text(value, None, among=True)
                 return Quantity(Fraction(self._number(value))) * one
             return each(written.value)
         if isinstance(written, str):
             return self._named(written, names)
         return Quantity(Fraction(self._number(written)))
 
-    def _named(self, text: str, names: Mapping[str, Quantity] | None, within: Measure | None = None) -> Quantity:
+    def _named(self, text: str, names: Mapping[str, Quantity] | None) -> Quantity:
         """The value of the definition ``text`` names, among ``names``; a `UnitError` saying why it
-        is no value here — and, ``within`` a `{value, unit}`, what would be right, the whole table
-        with the name put right."""
+        is no value here."""
         if names is not None and text in names:
             return names[text]
-        if within is None:
-            raise self._text(text, names)
-        wrong = self._text(text, names, among=True)
-        right = None
-        if isinstance(wrong.right, str):
-
-            def put(value: Any) -> Any:
-                return [put(v) for v in value] if isinstance(value, list) else wrong.right if value == text else value
-            right = {"value": put(within.value), "unit": within.unit}
-        raise UnitError(str(wrong), right=right)
+        raise self._text(text, names)
 
     def _number(self, value: Any) -> Fraction | int | Decimal:
         """A number as a file writes it, or as femkit computed it: a whole number, a decimal read
@@ -461,9 +461,10 @@ class Units:
         return value
 
     def _text(self, text: str, names: Mapping[str, Quantity] | None, among: bool = False) -> UnitError:
-        """Why a text is no value here — ``among`` the numbers of a `{value, unit}` or alone: no
-        definition of that name, or none may stand here; never a quantity read from it — and,
-        alone, the table it would be where it reads as a number and a unit."""
+        """Why a text is no value here — ``among`` the numbers of a `{value, unit}`, where no
+        definition's name stands, or alone: no definition of that name, or none may stand here;
+        never a quantity read from it — and, alone, the table it would be where it reads as a number
+        and a unit."""
         head, _, unit = text.strip().partition(" ")
         try:
             value = number(head)
@@ -475,7 +476,7 @@ class Units:
             return UnitError(f"{written(text)} in `value` is a text: write each number bare, in its `unit`")
         if right is not None:
             return UnitError(f"{written(text)} is a text: write {written(right)}", right=right)
-        if names is None and among:
+        if among:
             return UnitError(f"{written(text)} in `value` is a text: write each number bare, in its `unit`; no "
                              "definition's name goes here")
         if names is None:

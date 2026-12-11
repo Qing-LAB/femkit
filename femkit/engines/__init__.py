@@ -11,6 +11,7 @@ programs run from it inside engine environments, which hold no femkit dependency
 from __future__ import annotations
 
 import importlib
+import json
 import pkgutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,3 +84,11 @@ def version_reader(engine: str | None) -> Callable[[str, str], str | None]:
     the engine registers one, for output too irregular for the last line — Elmer's — else by
     its last line."""
     return getattr(module(engine), "read_version", last_line) if engine is not None else last_line
+
+
+def report(schema: int, document: dict) -> None:
+    """The one writer of the report a femkit program run inside an environment for an operation
+    prints — the toolchain proof's, the audit's: ``document`` under its program's ``schema``,
+    printed whole as the last line of its output, which the control side reads by `envs/inside.py`'s
+    `reported` (framework.md § 5, "a document crossing into an environment")."""
+    print(json.dumps({"schema": schema, **document}), flush=True)

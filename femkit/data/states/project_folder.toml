@@ -23,10 +23,12 @@ when = "not demo"
 
 # What each state allows: a project no job runs in is copied, renamed, archived, uploaded into and
 # moved to the trash; one a job runs in is archived — the running run left out — and its job may be
-# cancelled, every move and upload refused until it ends.
+# cancelled, every move and upload refused until it ends; every project is checked, last, what
+# writing its files ends with (projects.md § 8).
 [actions.held]
 archive = { describe = "write it as one zip, without the running run", operation = "project.archive", request = { project = "{project}" } }
 cancel = { describe = "stop the job that runs in it", operation = "job.cancel", request = { id = "{job}" } }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 [actions.free]
 copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
@@ -34,6 +36,7 @@ rename = { describe = "rename it", operation = "project.rename", request = { pro
 archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
 remove = { describe = "move it to the trash", operation = "project.remove", request = { project = "{project}" } }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 # What a state says to what it does not allow (core.md § 7): a folder a job runs in, each job named —
 # one launched on another host with where to ask — its next steps the state's: its archive, and the

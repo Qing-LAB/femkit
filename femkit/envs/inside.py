@@ -76,13 +76,13 @@ class Inside:
             cwd: Path | None = None, log: Path | None = None) -> process.ProcessResult:
         """The one way a command starts inside an environment (envs.md § 5): ``argv``, as `argv`
         or `program` wrote it, with its `variables`; each file a variable of ``declared`` names that
-        it reads made empty where there is none; within ``declared``'s time limit, or ``timeout``
-        for a command no program declares — a check's own."""
+        it reads made empty where there is none; within ``timeout``, a check's own, which a check's
+        programs leave to it (envs.md § 6.2), else ``declared``'s time limit."""
         variables = self.variables(declared, checkout=checkout, work=work, more=more)
         for name in declared.files if declared is not None else ():
             if not Path(variables[name]).exists():
                 persist.touch(Path(variables[name]))
-        limit = declared.timeout if declared is not None else timeout
+        limit = timeout if timeout is not None else declared.timeout if declared is not None else None
         return process.run(list(argv), env=variables, timeout=limit, cwd=cwd, log=log)
 
 

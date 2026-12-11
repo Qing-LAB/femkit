@@ -13,14 +13,15 @@ from femkit.projects.requests import ProjectRequest
 
 
 class StagesRequest(StudyRequest):
-    """One study's stages, for one machine and one engine: the record a stage's identity is formed
-    with, and the engine whose plan composes them (workflow.md §§ 4, 7) — femkit's own options,
-    never a value of the calculation (api.md § 4). The engine is required: every stage instance is
-    an engine's translation's, so a command naming none is refused, `engine-unchosen`."""
+    """One study's stages, for one engine and one machine: the engine whose plan composes them, and
+    the machine whose run folder holds their folders, which no stage is made from (workflow.md
+    §§ 4, 7; jobs.md § 1) — femkit's own options, never a value of the calculation (api.md § 4). The
+    engine is required: every stage instance is an engine's translation's, so a command naming none
+    is refused, `engine-unchosen`."""
 
     target: str | None = target("the machine the stages are prepared for", doc="workflow.md § 7",
                                 context="target")
-    engine: str | None = engine(unchosen=True, context="engine")
+    engine: str | None = engine(context="engine")
 
 
 class PrepRequest(StagesRequest):

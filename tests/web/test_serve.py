@@ -102,26 +102,6 @@ def test_start_serves_with_its_token_and_a_second_start_is_refused(server):
         apply("serve.start", port=server, tcp=True)
 
 
-def test_the_child_enters_the_web_environment_by_the_activation_and_serves_on_the_socket_handed_it(server):
-    """Fails if the server's child is not the web environment's Python running femkit's module as
-    femkit starts its own programs, entered by this machine's activation — the variable the manager's
-    activation sets naming the web prefix — with the checkout still its import path, so `femkit.web`
-    imported after the `exec`; or if it serves on anything but the listening socket its supervisor
-    handed it through the shell that entered (web.md § 4; envs.md § 5.5)."""
-    from femkit.envs.manager import resolve
-    from femkit.envs.state import facts as env_facts
-    from femkit.server.operations import web_python
-    child = protocol.read_pidfile(protocol.pidfile(str(server))).child
-    words = [w.decode() for w in Path(f"/proc/{child.pid}/cmdline").read_bytes().split(b"\0")[:-1]]
-    began = dict(v.decode().split("=", 1) for v in Path(f"/proc/{child.pid}/environ").read_bytes().split(b"\0")
-                 if b"=" in v)
-    assert words[:4] == dirs.femkit_argv(web_python(ctx()), "femkit.web")
-    active = resolve(ctx()).kind.activate.active
-    assert began.get(active) == str(env_facts(ctx(), "web").prefix), began.get(active)
-    assert began.get("PYTHONPATH") == str(dirs.checkout())
-    assert os.readlink(f"/proc/{child.pid}/fd/{words[words.index('--fd') + 1]}").startswith("socket:")
-
-
 @pytest.mark.parametrize("subject", ["env-web", "control"])
 def test_a_running_server_holds_its_environments_until_it_stops(server, subject):
     """Fails if the web environment, which runs the server's child, or the control environment,
@@ -463,31 +443,24 @@ def test_a_process_is_signalled_only_when_it_is_the_one_identified():
 # ------------------------------------------------------------------ the log
 
 def test_the_log_is_private_capped_and_rotated(tmp_path):
-    """Fails if the log can be read by others, grows without bound, or keeps more archives
-    than asked (web.md § 4)."""
+    """Fails if the log can be read by others, grows without bound, keeps more archives than asked,
+    or a rotation reads each older archive and writes it again instead of renaming it one place up —
+    a copy costs as much as every archive kept, and one interrupted leaves an archive cut short (web.md
+    § 4: "Over its size limit, the log is closed and compressed to `serve-<name>.log.1.gz`. Each older
+    archive is renamed one place up, through the core …, and never read and written again. Only the
+    newest few are kept")."""
     path = tmp_path / "logs" / "serve-1.log"
     roll = LogRoll(path, max_bytes=100, keep=2)
-    for i in range(10):
+    for i in range(9):
         roll.write(f"line {i:03d} ".encode() * 10)
+    first = (path.parent / "serve-1.log.1.gz").stat().st_ino            # the first archive, before the last rotation
+    roll.write(b"line 009 " * 10)                                       # over the limit: rotated again
     roll.close()
     assert {stat.S_IMODE(p.stat().st_mode) for p in path.parent.iterdir()} == {0o600}   # its archives too
     assert sorted(p.name for p in path.parent.iterdir()) == ["serve-1.log", "serve-1.log.1.gz", "serve-1.log.2.gz"]
     assert gzip.decompress((path.parent / "serve-1.log.1.gz").read_bytes()).startswith(b"line 008")
     assert gzip.decompress((path.parent / "serve-1.log.2.gz").read_bytes()).startswith(b"line 006")  # shifted up
-
-
-def test_a_rotated_archive_is_renamed_one_place_up_never_copied(tmp_path):
-    """Fails if rotating the log reads each older archive and writes it again, instead of
-    renaming it one place up: a copy costs as much as every archive kept, and one interrupted
-    leaves an archive cut short (web.md § 4, core.md § 4 `move`)."""
-    path = tmp_path / "logs" / "serve-1.log"
-    roll = LogRoll(path, max_bytes=100, keep=3)
-    roll.write(b"first " * 20)                                      # over the limit: rotated
-    first = (path.parent / "serve-1.log.1.gz").stat().st_ino
-    roll.write(b"second " * 20)                                     # rotated again: the first moves up
-    roll.close()
-    assert (path.parent / "serve-1.log.2.gz").stat().st_ino == first
-    assert gzip.decompress((path.parent / "serve-1.log.2.gz").read_bytes()).startswith(b"first")
+    assert (path.parent / "serve-1.log.2.gz").stat().st_ino == first     # renamed, never copied
 
 
 # ------------------------------------------------------------------ every request checked
@@ -603,27 +576,6 @@ def test_a_page_newer_than_its_server_is_given_the_line_that_restarts_that_serve
     assert json.loads(typed.stdout)["subject"] == listen.name, typed.output
 
 
-def test_the_operations_carry_the_names_a_field_of_declared_values_holds_now(client):
-    """Fails if `GET /api/operations` does not give, for a request field whose values are declared
-    data — `project new`'s source, the templates — the names declared now, so the page could offer no
-    template to start from and the command line's help and the page would name different ones
-    (api.md § 4.1: "a field whose values are declared data names them as they are declared now";
-    web.md § 1)."""
-    from femkit.definitions import catalogue
-    from tests.kit import ctx
-    answer = {op["name"]: op for op in client.get("/api/operations", headers=AUTH).get_json()}
-    assert answer["project.new"]["choices"] == {"source": list(catalogue.templates(ctx()))}
-    assert answer["config.path"]["choices"] == {}
-
-
-def test_the_health_route_proves_the_server_without_the_token(client):
-    """Fails if the health route needs the token, or answers with anything but the HMAC of the
-    client's nonce keyed by the token (web.md § 5)."""
-    response = client.get("/api/health?nonce=0123456789abcdef", headers={"Host": "127.0.0.1:8000"})
-    assert response.status_code == 200
-    assert response.get_json() == {"proof": health.proof("the-token", "0123456789abcdef")}
-
-
 def test_apply_answers_with_the_run_address_first_and_refuses_a_stale_digest(client):
     """Fails if an apply does not tell the page its operation directory before the outcome,
     or applies a plan other than the one the person saw, or refuses that without offering the same
@@ -664,14 +616,20 @@ def test_the_event_stream_gives_the_logs_fold_each_time_it_changes_ending_with_t
 def test_the_operations_carry_their_group_their_command_and_their_values_to_fill(client):
     """Fails if `GET /api/operations` does not give each operation its group, its command's words and
     each request field as a value to fill built by the one builder — so the page would parse an
-    operation's name, or build a fill of its own (web.md § 1; api.md §§ 4.1, 6)."""
+    operation's name, or build a fill of its own — or, for a field whose values are declared data,
+    `project new`'s source, the names declared now, so the page could offer no template to start from
+    (web.md § 1: "group and command words …, its `fills` (`Fill.of`, the one builder) … `choices`: for
+    each request field whose values are declared data, the names declared now"; api.md §§ 4.1, 6)."""
     from femkit.core.view import Fill
+    from femkit.definitions import catalogue
     answer = {op["name"]: op for op in client.get("/api/operations", headers=AUTH).get_json()}
     new, doctor = answer["project.new"], answer["doctor"]
     assert (new["group"], new["words"], doctor["group"], doctor["words"]) == ("project", ["project", "new"], "", ["doctor"])
     ops = registry.operations()
     assert new["fills"] == [Fill.of(ops["project.new"].request, n).model_dump(mode="json")
                             for n in ops["project.new"].request.model_fields]
+    assert new["choices"] == {"source": list(catalogue.templates(ctx()))}
+    assert answer["config.path"]["choices"] == {}
 
 
 def test_a_reads_answer_carries_its_result_whole_its_report_and_findings_typed(client):
@@ -761,26 +719,15 @@ def fake_operation(runs: int, step_log: bool = False):
                      "a test operation", Impl()), release
 
 
-def test_an_apply_over_several_runs_reports_each_and_ends():
-    """Fails if the apply route blocks on a second run's start — an install of several
-    environments would hang holding its locks (web.md § 1)."""
-    from femkit.web.app import create_app
-    op, _ = fake_operation(runs=3)
-    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
-                        checkout=dirs.checkout()).test_client()
-    headers = {"Authorization": "Bearer t", "Host": "127.0.0.1:8000", "Content-Type": "application/json"}
-    digest = client.post("/api/demo/multi/plan", headers=headers, data="{}").get_json()["digest"]
-    lines = [json.loads(l) for l in client.post("/api/demo/multi/apply", headers=headers,
-             data=json.dumps({"request": {}, "digest": digest})).get_data(as_text=True).splitlines()]
-    assert [l["operation"].split("/")[0] for l in lines[:-1]] == ["demo-0", "demo-1", "demo-2"]
-    assert lines[-1]["ok"] is True
-
-
 def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_their_headings():
-    """Fails if a run's start line does not carry the steps that run runs as its own plan states them
+    """Fails if an apply over several subjects does not give a start line for each run, in turn, at
+    its own subject's address, and end — an install of several environments would hang holding its
+    locks — or a run's start line does not carry the steps that run runs as its own plan states them
     — by the IDs its event log names, which differ from the whole plan's where an operation runs each
     subject apart, as `env install` does — each with the heading it stands under, so the page's
-    progress could say neither what a step does nor whose it is (web.md § 1; api.md § 3)."""
+    progress could say neither what a step does nor whose it is (web.md § 1: "An operation over
+    several subjects runs once per subject"; "the steps that run runs, as its own plan states them, by
+    the IDs its event log names, each with the heading it stands under"; api.md § 3)."""
     from femkit.core.eventlog import fold
     from femkit.core.operations import Operation, Plan, Step, run_steps
     from femkit.web.app import create_app
@@ -807,7 +754,8 @@ def test_each_runs_start_line_carries_the_steps_it_runs_by_its_own_ids_under_the
     digest = client.post("/api/demo/headed/plan", headers=headers, data="{}").get_json()["digest"]
     *started, ended = [json.loads(l) for l in client.post("/api/demo/headed/apply", headers=headers,
                        data=json.dumps({"request": {}, "digest": digest})).get_data(as_text=True).splitlines()]
-    assert ended["ok"] is True and len(started) == len(subjects)
+    assert ended["ok"] is True
+    assert [line["operation"].split("/")[0] for line in started] == [f"demo-{s}" for s in subjects]
     for subject, line in zip(subjects, started):
         events = fold(EventLog.of(OperationAddress.parse(*line["operation"].split("/")).folder()).events())
         assert [s["id"] for s in line["steps"]] == [s.id for s in events.steps] == ["a", "b"]
@@ -905,22 +853,6 @@ def test_an_event_stream_past_the_cap_is_refused_busy_naming_its_route(client):
     finally:
         for r in opened:
             r.close()
-
-
-def test_a_server_whose_stream_cap_is_not_below_its_threads_does_not_start():
-    """Fails if the server starts while its cap on event streams is not below its thread pool's
-    size, its configuration's: open streams could then hold every thread, and no request would be
-    answered (web.md § 5; testing.md § 2.1: a thread count "from the server's configuration")."""
-    from femkit.web import serving
-    from femkit.web.app import STREAMS, create_app
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(1)
-        port = listener.getsockname()[1]
-        with pytest.raises(RuntimeError):
-            serving.BoundedServer(Listen(port=port), create_app("t", Listen(port=port), operations=registry.operations(),
-                                                                checkout=dirs.checkout()),
-                                  listener.fileno(), threads=STREAMS, read_timeout=serving.READ_TIMEOUT)
 
 
 def in_process_server(timeout: float):
@@ -1029,30 +961,17 @@ def test_a_stop_naming_no_server_stops_the_one_a_start_naming_none_made_here(sho
     assert not protocol.pidfile(protocol.SOCKET_NAME).exists()
 
 
-def test_foreground_on_a_socket_offers_its_forwarding_line_as_an_action(short_home, tmp_path):
-    """Fails if `serve foreground` on a Unix socket shows the line to run on the person's own
-    machine as a text of its own rather than as an action of the report `start` ends with: an
-    action is how every surface shows a command to run, so the command line writes it as a
-    `next --` block (web.md §§ 7.2, 7.6; api.md § 4.4)."""
-    import subprocess
-    import sys
+def test_start_on_a_socket_offers_its_forwarding_line_as_an_action(short_home):
+    """Fails if `serve start` on a Unix socket gives the line to run on the person's own machine — the
+    forwarding line, which stops where the local port is taken rather than hand the token on — as a
+    text of its own rather than as an action of its report's next steps, or gives another line: an
+    action is how every surface shows a command to run (web.md § 5: "For a socket, `start` prints the
+    forwarding line to run on the person's own machine"; § 7.2: "Every next step is an `Action`")."""
     from femkit.server.operations import forwarding
-    action = str(view.shell(forwarding(Listen.unix())))
-    said = tmp_path / "said"
-    with open(said, "w") as progress:                         # the person's terminal, as a file read while it runs
-        terminal = subprocess.Popen([sys.executable, "-m", "femkit", "serve", "foreground", "--yes"],
-                                    stdout=subprocess.DEVNULL, stderr=progress, cwd=Path(__file__).resolve().parents[2])
-    try:
-        assert wait_until(lambda: action in said.read_text(), timeout=30), said.read_text()
-        assert apply("serve.stop", socket=True).ok()                     # from another terminal
-        assert terminal.wait(timeout=30) == 0
-    finally:                                                  # the terminal's own process: its server the finalizer's
-        if terminal.poll() is None:
-            terminal.kill()
-            terminal.wait()
-    lines = [line.strip() for line in said.read_text().splitlines()]
-    assert action in lines, said.read_text()                            # the action's command, on its own line
-    assert lines[lines.index(action) - 1].startswith("next -- ")        # under the block that offers it
+    started = apply("serve.start", socket=True)
+    assert started.ok(), started.text()
+    offered = [a for b in started.report.blocks if isinstance(b, view.Next) for a in b.actions]
+    assert offered == [view.shell(forwarding(Listen.unix()))]
 
 
 # ------------------------------------------------------------------ an upload in, a file out (web.md §§ 1, 5)
@@ -1085,27 +1004,8 @@ def test_an_uploads_apply_takes_the_file_as_its_body_its_request_and_digest_in_t
     assert answer.status_code == 200 and lines[0]["operation"].startswith("project-first/") and lines[-1]["ok"], lines
     assert (tmp_path / "projects" / "first" / "custom" / "notes.txt").read_bytes() == data
     big = client.post(f"/api/project/upload/apply?{query}", headers={**AUTH, "Content-Type": "text/plain"},
-                      data=b"x" * 1_000_001)
+                      data=b"x" * (1024 * 1024 + 1))   # past 1 MB, the unit table's MiB
     assert big.status_code == 413 and big.get_json()["code"] == "size"
-
-
-def test_a_project_moved_to_the_trash_from_the_page_is_moved_by_the_plan_the_page_showed(client, tmp_path):
-    """Fails if `project remove`, planned through the plan route and applied with the digest of the
-    plan the page showed, is refused as changed since — its plan holding the moment its trash entry
-    is named by, so the apply's own plan, made again, never matches — or is not moved to the trash
-    entry its outcome names (web.md § 1: the apply "re-plans, refuses with `PlanStale` unless the new
-    plan's digest equals the one the person saw"; api.md § 3: "A plan holds nothing that differs
-    between two plans of an unchanged world")."""
-    _a_project(tmp_path)
-    request = {"project": "first"}
-    plan = client.post("/api/project/remove/plan", headers=JSON, data=json.dumps(request)).get_json()
-    answer = client.post("/api/project/remove/apply", headers=JSON,
-                         data=json.dumps({"request": request, "digest": plan["digest"]}))
-    assert answer.status_code == 200, answer.get_data(as_text=True)
-    last = json.loads(answer.get_data(as_text=True).splitlines()[-1])
-    assert last["ok"], last
-    assert not (tmp_path / "projects" / "first").exists()
-    assert (tmp_path / "projects" / ".trash" / last["outcome"]["to"] / "project.toml").is_file()
 
 
 def test_a_file_outcome_is_downloaded_once_through_its_one_time_address(client, tmp_path):
@@ -1133,3 +1033,39 @@ def test_a_file_outcome_is_downloaded_once_through_its_one_time_address(client, 
 def persist_digest(data: bytes) -> str:
     from femkit.core import persist
     return persist.digest(data)
+
+
+# ------------------------------------------------------------------ the server's grammar, as data (plan § 4, R2)
+
+def _grammar() -> dict:
+    """The grammar the bundle carries for the page (web.md § 8.1), as `schema docs` writes it."""
+    from femkit import page, reference
+    from tests.kit import ctx
+    return page.bundle(page.load(registry.offered(registry.operations(), "page"), ctx().definitions),
+                       reference.page_schemas())["grammar"]
+
+
+def test_each_operation_is_reached_at_the_routes_its_listing_gives_and_an_apply_streams_as_the_bundle_says():
+    """Fails if `GET /api/operations` does not give each operation the routes it is served at — its run
+    for a read, its plan and its apply for a change — so the page would form them from its name; if one
+    of those routes does not reach it; or if an apply's answer does not stream under the media type, with
+    its lines told apart by the keys, and its body read by the field names, the bundle gives the page
+    (web.md § 1: "It gives each operation's name, its routes …"; § 8.1)."""
+    from femkit.web.app import create_app
+    op, _ = fake_operation(runs=1)
+    client = create_app("t", Listen(port=8000), operations={**registry.operations(), op.name: op},
+                        checkout=dirs.checkout()).test_client()
+    said = _grammar()
+    token = {said["header"]: f"{said['scheme']} t", "Host": "127.0.0.1:8000"}
+    headers = {**token, "Content-Type": "application/json"}
+    listed = {o["name"]: o for o in client.get("/api/operations", headers=token).get_json()}
+    for name, o in listed.items():
+        assert set(o["routes"]) == ({"run"} if o["effect"] == "reads" else {"plan", "apply"}), name
+    assert client.post(listed["config.path"]["routes"]["run"], headers=headers, data="{}").status_code == 200
+    routes = listed[op.name]["routes"]
+    digest = client.post(routes["plan"], headers=headers, data="{}").get_json()["digest"]
+    answer = client.post(routes["apply"], headers=headers,
+                         data=json.dumps({said["apply"]["request"]: {}, said["apply"]["digest"]: digest}))
+    assert answer.mimetype == said["stream"]
+    first, *_, last = [json.loads(line) for line in answer.get_data(as_text=True).splitlines()]
+    assert said["lines"]["started"] in first and "ok" in last

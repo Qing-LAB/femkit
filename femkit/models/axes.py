@@ -51,7 +51,7 @@ from femkit.models.parts import ASSIGNMENT, DATASETS, contract, datasets, materi
 from femkit.projects import checking
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.layout import held
 
 NUMERICS = "numerics"   # the study's own table an axis may vary (models.md § 5.1)
@@ -61,14 +61,14 @@ AXIS, TOGETHER = "axis", "together"
 
 
 @dataclass(frozen=True)
-class Target:
+class Varied:
     """What an axis varies: its address, the part holding it, how a point is put in place —
     `definition`, `value` or `dataset` — what it holds now — None for a definition whose value is
     not at hand now — and the `quantity` kind its schema writes it as (core.md § 2); None for a
     value no quantity."""
 
     address: Address
-    part: Part
+    part: ProjectPart
     how: str
     current: Any
     quantity: str | None = None
@@ -82,7 +82,7 @@ def written(value: Any) -> str:
     return value if isinstance(value, str) else decimal(Fraction(value))
 
 
-def target(c: Checking, study: Part, key: str) -> Target | str | None:
+def target(c: Checking, study: ProjectPart, key: str) -> Varied | str | None:
     """What the axis ``key`` of ``study`` varies; or why it varies nothing an axis may; None for
     a part of the study's that does not load — the project file, its recipe, its component —
     whose own finding says why."""
@@ -106,14 +106,14 @@ def target(c: Checking, study: Part, key: str) -> Target | str | None:
         if held_now.function is not None:
             return (f"{quoted(key)} is computed by {quoted(held_now.function)}: an axis varies a definition given as a value; vary "
                     "one it is computed from")
-        return Target(address, part, "definition", c.definitions.get(path[-1]), "any")
+        return Varied(address, part, "definition", c.definitions.get(path[-1]), "any")
     if (address.part == Address(refs["mesh"], data.mesh) or (address.part == study.address and path[:1] == (NUMERICS,))) \
             and (now := _at(part.data, path)) is not None:
-        return Target(address, part, "value", now, quantity_kind(type(part.data), path))
+        return Varied(address, part, "value", now, quantity_kind(type(part.data), path))
     assign = layout.objects[ASSIGNMENT]
     if address.part == Address(refs["component"], data.component) and len(path) == len(assign.keys) + 3 \
             and path[:len(assign.keys)] == assign.keys and path[-2] == DATASETS:
-        return Target(address, part, "dataset", None)
+        return Varied(address, part, "dataset", None)
     return _none(key)
 
 
@@ -122,7 +122,7 @@ def _none(key: str) -> str:
             f"recipe or of {quoted(NUMERICS)}, or a material's dataset")
 
 
-def varied(c: Checking, study: Part) -> list[str]:
+def varied(c: Checking, study: ProjectPart) -> list[str]:
     """The address of everything an axis of ``study`` may vary now (models.md § 5.1): each
     definition written as its value; each value of its recipe and of its numerics; the dataset of
     each property of each assigned group's material, the project's own or the global library's,
@@ -165,7 +165,7 @@ def _leaves(data: Any, at: tuple[str, ...]) -> list[tuple[str, ...]]:
     return [at] if at and data is not None and not isinstance(data, list) else []
 
 
-def address_meant(c: Checking, study: Part, key: str) -> str | None:
+def address_meant(c: Checking, study: ProjectPart, key: str) -> str | None:
     """The address an axis keyed ``key`` most likely means, of those it may vary: for an address
     of a part, the value of that part whose key path is closest to its own; for a key that is no
     address, the one whose last key it is, or whose last key is closest to it — where only one
@@ -193,7 +193,7 @@ def _at(data: Any, path: tuple[str, ...]) -> Any:
         else data
 
 
-def replaced(part: Part, path: tuple[str, ...], value: Any, context: dict) -> BaseModel:
+def replaced(part: ProjectPart, path: tuple[str, ...], value: Any, context: dict) -> BaseModel:
     """``part``'s data with ``value`` at ``path``, loaded again by its own schema: a
     `DefinitionError` naming what it refuses."""
     tree = part.data.model_dump(mode="python", by_alias=True)
@@ -204,7 +204,7 @@ def replaced(part: Part, path: tuple[str, ...], value: Any, context: dict) -> Ba
     return validate(type(part.data), tree, part.file, context)
 
 
-def check(c: Checking, study: Part) -> Iterator[Issue]:
+def check(c: Checking, study: ProjectPart) -> Iterator[Issue]:
     """Each axis's address, its unit and its values, and each group of axes that step together."""
     data = study.data
     for key, axis in data.axes.items():
@@ -233,7 +233,7 @@ def check(c: Checking, study: Part) -> Iterator[Issue]:
     yield from _together(c, study)
 
 
-def dimension(c: Checking, found: Target) -> tuple[Dimension, str | None] | None:
+def dimension(c: Checking, found: Varied) -> tuple[Dimension, str | None] | None:
     """The dimension of what ``found`` varies, and the unit it is written in where it has one: a
     definition's, its unit's; a value written as a quantity, the value's it holds now, or its
     kind's; none — and no unit — for a dataset, or a value that is no quantity, which an axis gives
@@ -256,7 +256,7 @@ def dimension(c: Checking, found: Target) -> tuple[Dimension, str | None] | None
     return held, current.unit if isinstance(current, Measure) and now == held else None
 
 
-def unit_refused(c: Checking, found: Target, unit: str | None) -> tuple[str, Any] | None:
+def unit_refused(c: Checking, found: Varied, unit: str | None) -> tuple[str, Any] | None:
     """Why an axis over ``found`` cannot state ``unit`` — none stated where what it varies has a
     dimension, one that does not read or is of another dimension, or one stated where what it
     varies has none — with the one unit that would be right; None where it can, or where what it
@@ -287,7 +287,7 @@ def unit_refused(c: Checking, found: Target, unit: str | None) -> tuple[str, Any
     return None
 
 
-def refused(c: Checking, study: Part, found: Target, value: Any, unit: str | None) -> str | None:
+def refused(c: Checking, study: ProjectPart, found: Varied, value: Any, unit: str | None) -> str | None:
     """Why ``found`` cannot take ``value``, given in ``unit``, in its key's place; None when it can,
     or when only what its part finds wrong of its own stands in the way — that part's own finding
     says why."""
@@ -302,7 +302,7 @@ def refused(c: Checking, study: Part, found: Target, value: Any, unit: str | Non
     except DefinitionError as exc:
         return exc.summary()
     if found.part.address != study.address:                 # the study's own checks are the ones running
-        changed = Part(found.part.address, found.part.file, data, found.part.folder)
+        changed = ProjectPart(found.part.address, found.part.file, data, found.part.folder)
         return _own(c, changed, found.address.path)
     return None
 
@@ -319,7 +319,7 @@ def put(value: Any, unit: str | None) -> Any:
     return held.model_dump() if isinstance(held, Measure) else held
 
 
-def _own(c: Checking, part: Part, path: tuple[str, ...]) -> str | None:
+def _own(c: Checking, part: ProjectPart, path: tuple[str, ...]) -> str | None:
     """The first error ``part``'s own checks find at ``path``; None where they find none."""
     at = key_path(path)
     for rule in checking.registered().get(c.opened.layout.kinds[part.address.kind].schema_, ()):
@@ -329,7 +329,7 @@ def _own(c: Checking, part: Part, path: tuple[str, ...]) -> str | None:
     return None
 
 
-def _held_datasets(c: Checking, found: Target) -> list[str]:
+def _held_datasets(c: Checking, found: Varied) -> list[str]:
     """The datasets the material of a dataset axis's body holds for its property — the project's
     own, or the global library's; none where it is found nowhere or does not load."""
     k = contract(c.opened, c.opened.part(found.address))
@@ -338,7 +338,7 @@ def _held_datasets(c: Checking, found: Target) -> list[str]:
     return sorted(datasets(c, m).get(found.address.path[-1], {})) if m is not None else []
 
 
-def _dataset(c: Checking, found: Target, value: Any) -> str | None:
+def _dataset(c: Checking, found: Varied, value: Any) -> str | None:
     """Why the dataset of a property of a group's material cannot be ``value``: the group is
     assigned no material, or its material holds no such dataset; None where its material is found
     nowhere or does not load, the component's or the material's own finding saying why."""
@@ -371,7 +371,7 @@ def _definition(c: Checking, d: Any, value: Measure | Number) -> str | None:
     return None
 
 
-def _together(c: Checking, study: Part) -> Iterator[Issue]:
+def _together(c: Checking, study: ProjectPart) -> Iterator[Issue]:
     """Each group of axes that step together (models.md § 5.1), at its key: an address no axis of
     the study has, an axis an earlier group names, axes holding different numbers of values."""
     data, seen = study.data, {}
@@ -396,7 +396,7 @@ def _together(c: Checking, study: Part) -> Iterator[Issue]:
                                   + "): give each as many values")
 
 
-def crossed(study: Part) -> list[tuple[str, ...]]:
+def crossed(study: ProjectPart) -> list[tuple[str, ...]]:
     """What a study's axes cross, in its cases' order (models.md § 5.1): each group that steps
     together as one — its axes as the group names them — at its first axis's place as the study
     writes its axes; each other axis alone, at its own. A group's address no axis has, or an axis
@@ -412,7 +412,7 @@ def crossed(study: Part) -> list[tuple[str, ...]]:
     return sorted(units, key=lambda unit: min(axes.index(a) for a in unit))
 
 
-def points(study: Part) -> list[dict[str, Any]]:
+def points(study: ProjectPart) -> list[dict[str, Any]]:
     """Every axis point (models.md § 5.1): each step of what is crossed with every step of the
     others, in the cases' order (`crossed`) — a group's n-th step each of its axes' n-th value, an
     axis's each of its values; one point of no axis when it has none. Each point holds every axis,
@@ -470,7 +470,7 @@ class Applied:
     waits: frozenset[str] = frozenset()  # each computed definition not at hand here
 
 
-def apply(c: Checking, study: Part, point: dict[str, Any]) -> Applied:
+def apply(c: Checking, study: ProjectPart, point: dict[str, Any]) -> Applied:
     """``point`` put in place: a definition's value replaced, in SI exactly — what is computed from
     it is computed by the definitions' program (models.md § 3); a part's value set and the part
     loaded again; a dataset named (models.md § 5.3)."""
@@ -483,7 +483,7 @@ def apply(c: Checking, study: Part, point: dict[str, Any]) -> Applied:
             chosen[(found.address.path[-3], found.address.path[-1])] = value
         else:
             at = str(found.address.part)
-            holder = Part(found.part.address, found.part.file, parts.get(at, found.part.data), found.part.folder)
+            holder = ProjectPart(found.part.address, found.part.file, parts.get(at, found.part.data), found.part.folder)
             parts[at] = replaced(holder, found.address.path,
                                  value.model_dump() if isinstance(value, Measure) else value, {"units": c.units})
     return Applied(constants=constants, parts=parts, datasets=chosen)

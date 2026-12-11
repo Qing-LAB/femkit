@@ -42,7 +42,7 @@ export function useDocument(op: OperationInfo | undefined, state: PageState, nee
   const [read, setRead] = useState<{ key: string; outcome: Read }>({ key: "", outcome: { kind: "waiting" } });
   const load = useCallback(async (live: () => boolean) => {
     if (!op) return;
-    const outcome = await server.run(op.words, request);
+    const outcome = await server.run(op, request);
     if (live()) setRead({ key, outcome });
   }, [key]);   // the request is the key's
   useEffect(() => {

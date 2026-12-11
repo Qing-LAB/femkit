@@ -3,7 +3,7 @@ import { hasToken, onToken, Outcome, server, setToken, viewerAddress } from "../
 import { Recover } from "./Recover";
 import { Declaration, type Declared, useDeclared } from "../kernel/declared";
 import { keep } from "../kernel/notify";
-import { wear } from "../kernel/theme";
+import { bind, wear } from "../kernel/theme";
 import bundle from "../generated/bundle.json";
 import { go, usePage, WORKSPACE } from "../kernel/state";
 import { Banner } from "../elements/Banner";
@@ -121,6 +121,7 @@ export function Shell() {
       }
       const declared = { page: page.value.page, operations: new Map(operations.value.map((o) => [o.name, o])) };
       keep(declared.page.notices);
+      bind(declared.page);
       setDeclared(declared);
       setLost(null);
       void wear(declared.page, declared.operations);

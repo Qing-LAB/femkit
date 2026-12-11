@@ -2,73 +2,45 @@
 check`, `project graph` and `study list`. Each opens the project once, by its path from the projects
 root or by the folder the command runs in (projects.md § 1), and runs every check once; none
 writes. `case list`, `study flow` and `study prep` read or make stages, so the workflow declares
-them (workflow.md § 7), with what they share of these: the project opened and checked (`checked`)
-— its computed definitions computed by `project check`, `project graph` and `study prep` alone,
-every other reader taking them as `study prep` keeps them (models.md § 3) — each study and whether
-`study prep` can make its cases now (`studies`), one study by its name (`study_of`, `named_study`).
-`project check` and `project graph` run one check, `check`: the project checked with its
-definitions computed, each study's cases and each part's state, once per invocation — a built
-geometry's groups a part check like any other, registered through the registry's part modules.
-While an error stands, no part's next step is offered by any of the four that offer them — `project
-check`, `project graph`, `study list`, `case list` — the first error being the project's next step:
-one filter, the parts' states' own (`part_state.observe`; projects.md § 8). The rules each applies:
-`project graph`, models.md § 11.2; the studies and their cases, models.md § 5.3. An operation's
-docstring is its command's help, in the person's words."""
+them (workflow.md § 7); what they share of these lies in the library module `check`, never here: an
+operations module serves the surfaces alone (api.md § 2). `project check` and `project graph` run
+one check, `check.check`: the project checked with its definitions computed, each study's cases and
+each part's state, once per invocation — a built geometry's groups a part check like any other,
+registered through the registry's part modules. While an error stands, no part's next step is
+offered by any of the four that offer them — `project check`, `project graph`, `study list`, `case
+list` — the first error being the project's next step: one filter, the parts' states' own
+(`part_state.observe`; projects.md § 8). The rules each applies: `project graph`, models.md § 11.2;
+the studies and their cases, models.md § 5.3. An operation's docstring is its command's help, in the
+person's words."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
-
 from pydantic import Field
 
-from femkit.core import text, view
-from femkit.core.errors import Refusal, UsageError
-from femkit.core.issues import Issue
+from femkit.core import commandline, text, view
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
-from femkit.core.words import quoted
 from femkit.definitions import catalogue
-from femkit.models import cases, definitions, graph, project, study
-from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest, StudyRequest
+from femkit.models import definitions, graph, project, study
+from femkit.models.check import PREPS, SOLVERS, Checked, StudyRow, check, checked, named_study, seen, studies
+from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest
 from femkit.projects.requests import PROJECT_CHECK
 from femkit.projects.requests import ProjectRequest
-from femkit.projects import checking, door, location
+from femkit.projects import checking
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
-from femkit.projects.door import Opened, Part
-
-
-def opened_of(req: ProjectRequest, ctx: Context) -> Opened:
-    """The project the request names, or the one the command runs in, opened once."""
-    return door.open_project(location.locate(ctx, req.project, Path.cwd()), ctx)
-
-
-def checked(req: ProjectRequest, ctx: Context, *, compute: bool = False
-            ) -> tuple[Opened, checking.Checking, list[Issue]]:
-    """The project opened, its check frame, and every finding, in the chain's order. With
-    ``compute``, its computed definitions computed for the constants as written, in `model_prep` —
-    `project check`'s and `study prep`'s alone (models.md § 3)."""
-    opened = opened_of(req, ctx)
-    c = checking.Checking.of(opened, ctx, definitions.defined(opened, ctx, compute=compute))
-    return opened, c, checking.findings(c)
+from femkit.projects.door import Opened
 
 
 # ------------------------------------------------------------------ project check
-
-#: The help of a study's engines, said once for each list that shows them.
-SOLVERS = "the engines that can solve it: those able to make its mesh at each order its cases need"
-#: The help of the next steps the parts' states allow, said once for each result that offers them.
-PREPS = "the next steps: prep each study that can be prepped; none while an error stands"
-
 
 class PartRow(Model):
     part: str = Field(description="the part, as `kind:name`")
     file: str = Field(description="its file: its path in the project, or its full path in your global library")
     section: str = Field(description="its section: Definitions, Component, Physics, Mesh, Study or Results",
                          json_schema_extra={"doc": "projects.md § 4"})
-    state: str = Field(description="its state", json_schema_extra={"doc": "projects.md § 8"})
     shows: view.Shows = Field(description="the word its card shows", json_schema_extra={"doc": "web.md § 7.6"})
+    state: str = Field(description="its state", json_schema_extra={"doc": "projects.md § 8"})
     engines: list[str] | None = Field(default=None, description=f"for a study, {SOLVERS}",
                                       title="engines that can solve it",
                                       json_schema_extra={"doc": "models.md § 5.1"})
@@ -88,7 +60,8 @@ class CheckResult(Result):
         the first the next step only while an error stands, a warning or a note never (models.md
         § 11.2; projects.md § 8) — and claims no more."""
         counts = {s: sum(i.severity == s for i in self.issues) for s in checking.SEVERITIES}
-        said = ", ".join(text.count(n, word) for (s, n), word in zip(counts.items(), ("error", "warning", "note")) if n)
+        words = commandline.declared().severities          # each severity's one word, the page's too
+        said = ", ".join(text.count(n, getattr(words, s)) for s, n in counts.items() if n)
         if part_state.erred(self.issues):
             head = f"{self.project}: {said}; the first is the next step"
         elif counts["warning"]:
@@ -98,7 +71,7 @@ class CheckResult(Result):
         return view.Report(blocks=[view.Text(text=head), view.Table.of(
             PartRow, [{"section": p.section, "part": p.part, "file": text.path(p.file), "state": p.state,
                        "shows": p.shows, "engines": ", ".join(p.engines) if p.engines is not None else ""}
-                      for p in self.parts], "section", "part", "file", "state", "shows", "engines"),
+                      for p in self.parts], "section", "part", "file", "shows", "state", "engines"),
             *([view.Next(label=self.heading, actions=self.next)] if self.next else [])])
 
 
@@ -195,59 +168,6 @@ def project_graph(req: GraphRequest, ctx: Context) -> GraphResult:
 
 # ------------------------------------------------------------------ studies
 
-class StudyRow(Model):
-    name: str = Field(description="the study, by its name", title="study")
-    makes: bool = Field(description="whether `study prep` can make its cases now", title="prep can make its cases")
-    cases: int = Field(default=0, description="how many cases it makes")
-    why: str | None = Field(default=None, description="why `study prep` cannot make them now", title="why not")
-    engines: list[str] | None = Field(default=None, description=SOLVERS, title="engines that can solve it",
-                                      json_schema_extra={"doc": "models.md § 5.1"})
-
-
-def kept(ctx: Context, opened: Opened, name: str) -> definitions.Keeping:
-    """A study's computed definitions as `study prep` keeps them: what every reader but `project
-    check` and `study prep` takes them from (models.md § 3)."""
-    return definitions.Keeping(ctx, opened, definitions.declared(opened, ctx), name)
-
-
-def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue]
-            ) -> list[tuple[StudyRow, list[cases.MadeCase], Issue | None]]:
-    """Each study of the project, whether `study prep` can make its cases now — its cases, or why
-    not — the engines that can solve it (`study.solvers`), and what the cases that rest on a
-    computed value not kept for them say (`cases.waiting`): `study prep` computes them."""
-    out = []
-    kind = opened.layout.kind_of(study.KEY)
-    for part in sorted((p for p in opened.parts.values() if p.address.kind == kind), key=lambda p: p.file):
-        engines = study.solvers(c, part) if part.data is not None else None
-        try:
-            made, waits = cases.makes(c, cases.readable(c, part), found, kept(ctx, opened, part.address.name))
-        except Refusal as exc:
-            out.append((StudyRow(name=part.address.name, makes=False, why=str(exc), engines=engines), [], None))
-            continue
-        out.append((StudyRow(name=part.address.name, makes=True, cases=len(made), engines=engines), made,
-                    cases.waiting(c, part, waits)))
-    return out
-
-
-def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
-         listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]] | None = None
-         ) -> dict[str, part_state.Seen]:
-    """Each part's state, its word and its next steps, as its state's table gives them (projects.md
-    § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
-    one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
-    that reads a study's cases (``listed``, `studies`, where it is at hand), as is each loaded study
-    a part it uses has an error on (`cases.broken`, what refuses its prep too; models.md § 5.3) — and
-    none while an error stands anywhere in the project (`part_state.observe`)."""
-    listed = studies(ctx, opened, c, found) if listed is None else listed
-    kind = opened.layout.kind_of(study.KEY)
-    broken = [str(p.address) for p in opened.parts.values()
-              if p.address.kind == kind and p.data is not None and cases.broken(c, p, found)]
-    return part_state.observe(ctx, opened, found,
-                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes}, broken)
-
-
-
-
 class StudyList(Result):
     project: str = Field(description="the project, by its path under the projects root")
     studies: list[StudyRow] = Field(default_factory=list, description="each study, whether `study prep` can make its "
@@ -278,50 +198,3 @@ def study_list(req: ProjectRequest, ctx: Context) -> StudyList:
                      next=part_state.steps(seen(ctx, opened, c, found, listed),
                                            [str(Address(kind, row.name)) for row, _, _ in listed]),
                      heading=part_state.heading(ctx), issues=[w for _, _, w in listed if w is not None])
-
-
-def named_study(opened: Opened, name: str) -> Part:
-    """The study ``name`` names in the project, loaded or not; refused, `no-such-part`, for one the
-    project lacks, offering the list of its studies."""
-    asked = Address(opened.layout.kind_of(study.KEY), name)
-    part = opened.parts.get(str(asked))
-    if part is None:
-        raise UsageError(f"the project {opened.project.name} has no study {quoted(name)}",
-                         (view.command(STUDY_LIST, project=opened.project.name),), code="no-such-part",
-                         subject=str(asked))
-    return part
-
-
-def study_of(req: StudyRequest, ctx: Context, *, compute: bool = False
-             ) -> tuple[Opened, checking.Checking, Part, list[Issue]]:
-    """The project, its check frame, the study the request names and every finding — what each
-    command on one study reads, ``compute`` as `checked` takes it; refused for a study the project
-    lacks, or one not read whole (`cases.readable`)."""
-    opened, c, found = checked(req, ctx, compute=compute)
-    return opened, c, cases.readable(c, named_study(opened, req.study)), found
-
-
-# ------------------------------------------------------------------ the check `project check` and `project graph` run
-
-@dataclass
-class Checked:
-    """The project as `project check` checks it (models.md § 11.1): opened once, its check frame,
-    every finding — its computed definitions computed — each study with whether `study prep` can
-    make its cases now, and each part's state, its word and its next steps — none while an error
-    stands (`seen`)."""
-
-    opened: Opened
-    c: checking.Checking
-    found: list[Issue]
-    listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]]
-    observed: dict[str, part_state.Seen]
-
-
-def check(req: ProjectRequest, ctx: Context) -> Checked:
-    """The very check `project check` runs, which `project graph` runs too (models.md § 11.1): the
-    project opened, its computed definitions computed in `model_prep` for the constants as written,
-    every finding, each study's cases and each part's state — one function, run once per
-    invocation."""
-    opened, c, found = checked(req, ctx, compute=True)
-    listed = studies(ctx, opened, c, found)
-    return Checked(opened, c, found, listed, seen(ctx, opened, c, found, listed))

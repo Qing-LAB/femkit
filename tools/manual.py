@@ -52,6 +52,7 @@ Lines are compared without trailing spaces, which a Markdown file does not keep.
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 import secrets
@@ -68,14 +69,14 @@ from typing import Iterator
 REPO = Path(__file__).resolve().parent.parent
 MANUAL = REPO / "docs" / "manual"
 
-COMMAND = "femkit"                 # what the person types, the command `env bootstrap` writes
 #: The shell commands a console block may run besides femkit, each a file operation a person does
 #: by hand in the story: show a file, copy, move or remove one, make a folder, list one.
 SHELL = frozenset({"cat", "cp", "ls", "mkdir", "mv", "rm"})
 SHOWN_HOME = "/home/you"
 #: The install script's data (envs.md § 8), which `femkit schema docs` writes from femkit's
 #: declarations: read here by bash, as the script reads it — this tool imports nothing from femkit —
-#: for the variables a session's commands never inherit (`unset`).
+#: for the command the person types (`command`) and the variables a session's commands never
+#: inherit (`unset`).
 SCRIPT_DATA = REPO / "scripts" / "install-env-data.sh"
 #: What fills the `femkit` command, run on this Python in a process of its own: femkit's one filler,
 #: `envs/control.py`'s `launcher_text`, for the checkout and the Python given, handing femkit no
@@ -235,7 +236,7 @@ def commands(line: str) -> list[list[str]]:
         raise ManualError(f"`{line}` does not read as a shell line: {exc}") from None
     out, i, starts = [], 0, True   # starts: tokens[i] is where a command starts
     while i < len(tokens):
-        if starts and tokens[i] == COMMAND:
+        if starts and tokens[i] == command():
             start, prefix = i + 1, []
         elif tokens[i].endswith("install-env.sh"):
             start, prefix = i + 1, ["env"]
@@ -310,7 +311,7 @@ def home() -> Iterator[Path]:
     else:
         raise ManualError("no free name for a home folder under /tmp")
     try:
-        launcher(path / ON_PATH / COMMAND, sys.executable, REPO)
+        launcher(path / ON_PATH / command(), sys.executable, REPO)
         yield path
     finally:
         shutil.rmtree(path)
@@ -321,16 +322,29 @@ def home() -> Iterator[Path]:
 UNSET = frozenset({"PYTHONPATH", "PYTHONHOME"})
 
 
+def data(*names: str) -> list[str]:
+    """Each of the install script's data's variables ``names`` (`SCRIPT_DATA`), an array's every item,
+    as bash reads them when it sources the file, as the script does."""
+    shown = " ".join(f'"${{{name}[@]}}"' for name in names)
+    read = subprocess.run(["bash", "-c", f'source "$1" && printf "%s\\n" {shown}', "data", str(SCRIPT_DATA)],
+                          capture_output=True, text=True, check=True)
+    return read.stdout.split()
+
+
+@functools.cache
+def command() -> str:
+    """What the person types: the `femkit` command `env bootstrap` writes, by its file's name in the
+    control environment (`CONTROL_COMMAND`), as femkit's one name for it gives it."""
+    return Path(data("CONTROL_COMMAND")[0]).name
+
+
 def unset() -> frozenset[str]:
     """What a session's commands never inherit: femkit's home, so femkit's is the session's home
     folder's default place (config.md § 2); every variable that names a package manager — the one
     the launcher hands femkit, and each manager's shell hook's — so a session finds none, as on a
     machine where nothing else is set (envs.md § 8.1); and `UNSET`'s. Each read from the install
     script's data (`SCRIPT_DATA`)."""
-    named = subprocess.run(["bash", "-c", 'source "$1" && printf "%s\\n" "$HOME_VARIABLE" "$MANAGER_VARIABLE" '
-                                          '"${KIND_VARIABLE[@]}"', "unset", str(SCRIPT_DATA)],
-                           capture_output=True, text=True, check=True)
-    return frozenset({*named.stdout.split(), *UNSET})
+    return frozenset({*data("HOME_VARIABLE", "MANAGER_VARIABLE", "KIND_VARIABLE"), *UNSET})
 
 
 def environment(base: dict[str, str], home_folder: Path) -> dict[str, str]:
@@ -453,8 +467,8 @@ def run_line(typed: str, cwd: Path, env: dict[str, str], home_folder: Path) -> t
         if not target.is_dir():
             return cwd, f"bash: cd: {words[1]}: No such file or directory\n"
         return target, ""
-    if words and words[0] == COMMAND:
-        argv = [str(home_folder / ON_PATH / COMMAND), *shlex.split(expand(typed, home_folder))[1:]]
+    if words and words[0] == command():
+        argv = [str(home_folder / ON_PATH / command()), *shlex.split(expand(typed, home_folder))[1:]]
     elif words and words[0] in SHELL:
         argv = ["bash", "-c", typed]
     else:

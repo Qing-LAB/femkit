@@ -31,8 +31,8 @@ from femkit.engines import form
 from femkit.engines.stages import documents
 from femkit.engines.stages.monitor import JOB_STARTED, WALL
 from femkit.envs import layout as env_layout, toolchain
-from femkit.envs.manager import Entry
-from femkit.jobs.layout import Catalogue
+from femkit.envs.manager import EntryLines
+from femkit.jobs.layout import RunCatalogue
 from femkit.jobs.request import PYTHON, Resources, Share, wall_seconds
 
 #: The launch-door gate (jobs.md § 4, block 3): `job launch` sets this variable to its claim in the
@@ -65,10 +65,10 @@ def _literal(text: str) -> str:
     return "".join("\\" + c if c in '\\"$`' else c for c in text)
 
 
-def said(files: Catalogue, reason: str, **values: str | Path) -> str:
+def said(files: RunCatalogue, reason: str, **values: str | Path) -> str:
     """What the script says when it stops for ``reason``, as the catalogue words it (jobs.md § 4), one
     double-quoted shell word: each value femkit gives written unchanged, each `Expanded` one the
-    script's own expansion. Refused, as the catalogue refuses it (`Catalogue.stop`), where the
+    script's own expansion. Refused, as the catalogue refuses it (`RunCatalogue.stop`), where the
     catalogue says nothing for ``reason`` or its sentence names a value not given here."""
     text, out, at = files.stop(reason, values), [], 0
     for p in parsed(text):
@@ -79,7 +79,7 @@ def said(files: Catalogue, reason: str, **values: str | Path) -> str:
 
 
 @dataclass(frozen=True)
-class Target:
+class ScriptMachine:
     """What a script needs of its target's record (jobs.md § 9.1), resolved by preparation; how it
     enters an environment there is each environment's entry (`Environment.entry`)."""
 
@@ -94,18 +94,18 @@ class Environment:
 
     name: str
     managed: str                 # its name with the manager (`catalogue.managed`)
-    entry: Entry                 # the lines that enter it: the target's preamble, its activation (`manager.entering`)
+    entry: EntryLines                 # the lines that enter it: the target's preamble, its activation (`manager.entering`)
     active: str                  # the variable the manager's activation sets to the prefix it entered
     start: tuple[str, ...]       # the clean start, as shell (`envs/start.py`, envs.md § 5)
 
 
 @dataclass(frozen=True)
-class Job:
+class StageScript:
     """A calculation folder's script: one command in one environment (jobs.md § 2)."""
 
     name: str
-    target: Target
-    files: Catalogue                     # what each file of the folder and its runs is named (jobs.md § 1.1)
+    target: ScriptMachine
+    files: RunCatalogue                     # what each file of the folder and its runs is named (jobs.md § 1.1)
     resources: Resources
     environment: Environment
     definition: EnvironmentDefinition    # its thread and fixed variables, and its launch line (envs.md §§ 3.3, 3.4)
@@ -113,6 +113,7 @@ class Job:
     check: tuple[str, ...] | None
     outputs: tuple[str, ...]
     shares: tuple[Share, ...]
+    monitor: str                         # the monitor's name in the folder: the registry's `every_run` (jobs.md § 4.3)
     before: tuple[str, ...] | None = None
     inputs: tuple[str, ...] = ()          # its inputs, those femkit rendered read by their markers in a dry run
 
@@ -123,8 +124,8 @@ class Batch:
     (jobs.md § 4.1)."""
 
     name: str
-    target: Target
-    files: Catalogue
+    target: ScriptMachine
+    files: RunCatalogue
     resources: Resources
     members: tuple[tuple[str, Path], ...]     # each member as its launch folder names it, and its run
 
@@ -135,15 +136,15 @@ class Sequence:
     femkit's control environment (jobs.md § 4.2)."""
 
     name: str
-    target: Target
-    files: Catalogue
+    target: ScriptMachine
+    files: RunCatalogue
     resources: Resources
     control: Environment
     folder: Path                              # the launch folder
     parts: tuple[tuple[str, Path], ...]       # each part as the launch folder names it, and its path
 
 
-Script = Job | Batch | Sequence
+Script = StageScript | Batch | Sequence
 
 
 # ------------------------------------------------------------------ words
@@ -166,12 +167,12 @@ def words(argv: tuple[str, ...] | list[str], shares: tuple[Share, ...]) -> str:
     return " ".join(out)
 
 
-def launched(argv: tuple[str, ...], s: Job) -> tuple[str, ...]:
+def launched(argv: tuple[str, ...], s: StageScript) -> tuple[str, ...]:
     """The command through its environment's launch line when it runs more than one rank."""
     return argv if s.resources.ranks == 1 else (*launch_line(s), *argv)
 
 
-def launch_line(s: Job) -> list[str]:
+def launch_line(s: StageScript) -> list[str]:
     """What starts the job's command on its ranks: its environment's launch line (envs.md
     § 3.3). Preparation refuses more than one rank in an environment on no MPI."""
     line = toolchain.launch(s.definition, s.resources.ranks)
@@ -182,7 +183,7 @@ def launch_line(s: Job) -> list[str]:
 # ------------------------------------------------------------------ blocks every script has
 
 def log_of(s: Script) -> str:
-    return s.files.name("log") if isinstance(s, Job) else s.files.name("launch_log")
+    return s.files.name("log") if isinstance(s, StageScript) else s.files.name("launch_log")
 
 
 def arguments(s: Script) -> list[str]:
@@ -191,10 +192,10 @@ def arguments(s: Script) -> list[str]:
     run, writing nothing — typed inside the folder that holds the script, which it is checked to
     be, and, for a calculation folder's, said at the end of block 9, once the environment is
     entered and verified (`dry`); any other argument refused, exit 1."""
-    where = "RUN, the run's folder" if isinstance(s, Job) else "its launch folder"
+    where = "RUN, the run's folder" if isinstance(s, StageScript) else "its launch folder"
     dry = ('[ "$(cd -- "$(dirname -- "$0")" && pwd -P)" = "$(pwd -P)" ] || '
            f'{{ echo "femkit:" {said(s.files, "dry-run-elsewhere", script=s.files.name("script"))} >&2; exit 1; }}; '
-           'dry=1; set -- "$PWD"') if isinstance(s, Job) else "dry_run; exit 0"
+           'dry=1; set -- "$PWD"') if isinstance(s, StageScript) else "dry_run; exit 0"
     return ["set -euo pipefail",
             *helpers(),
             "usage() {",
@@ -231,7 +232,7 @@ def dry_run(s: Script) -> list[str]:
     counts = [f"ranks: {res.ranks}, {source}", f"threads per rank: {res.threads}, {source}",
               f"GPUs: {res.gpus}, {source}",
               f"wall: {res.wall}, {source}" if res.wall else "wall: none stated"]
-    if not isinstance(s, Job):
+    if not isinstance(s, StageScript):
         listed = s.members if isinstance(s, Batch) else s.parts
         what = "member" if isinstance(s, Batch) else "part"
         return [f"printf '%s\\n' {q(line)}"
@@ -265,7 +266,7 @@ PROVENANCE = ("NR == FNR { i = index($0, a); if (i) { m = substr($0, 1, i - 1); 
               "index(t, m \" \" o \" \") == 1 { print; if ((getline line) > 0) print line }")
 
 
-def provenance(s: Job) -> list[str]:
+def provenance(s: StageScript) -> list[str]:
     """Each input of ``s`` femkit rendered — one holding the parameters block's first fence — each
     entry under its origin, and its parameters block (`PROVENANCE`)."""
     if not s.inputs:
@@ -311,7 +312,7 @@ def helpers() -> list[str]:
             "record() { printf '%s\\n' \"$2\" > \"$1.part\"; mv -f -- \"$1.part\" \"$1\"; }"]
 
 
-def started(s: Job) -> list[str]:
+def started(s: StageScript) -> list[str]:
     """4 — started.json, its first write: the time, the host, and what the scheduler granted, from
     the kind's job variables. The job's start, `FEMKIT_JOB_STARTED`, now unless its header or
     walk has set it. A dry run records nothing."""
@@ -350,7 +351,7 @@ def traps(s: Script) -> list[str]:
              "  local status=$?",
              "  set +e",
              "  trap - EXIT"]
-    if isinstance(s, Job):
+    if isinstance(s, StageScript):
         lines += ['  if [ -z "$stopped_by" ] && [ -z "$ended_written" ]; then',
                   f'    local why={said(s.files, "before-end")}',
                   '    if [ -n "$reason" ]; then why+=": $reason"; elif [ -n "$doing" ]; then '
@@ -388,7 +389,7 @@ def traps(s: Script) -> list[str]:
 
 # ------------------------------------------------------------------ a calculation folder's blocks
 
-def gpus(s: Job) -> list[str]:
+def gpus(s: StageScript) -> list[str]:
     """7 — with GPUs asked: the model the driver reports, added to started.json, no count; and,
     with no device visible — the scheduler's grant, else CUDA_VISIBLE_DEVICES, else the driver's
     own list — a stop with that reason."""
@@ -410,7 +411,7 @@ def gpus(s: Job) -> list[str]:
             f'[ -n "$visible" ] || stop {said(s.files, "no-gpu", gpus=text.count(n, "GPU"))}']
 
 
-def entry_block(env: Environment, what: str, files: Catalogue) -> list[str]:
+def entry_block(env: Environment, what: str, files: RunCatalogue) -> list[str]:
     """Enter ``env`` as block 8 enters any: a clean start, then its entry's lines — the target's
     preamble verbatim, then the activation of the environment by its name, a failed one stopping the
     run — each absolute file the preamble sources checked readable first, and the manager whose own
@@ -431,7 +432,7 @@ def entry_block(env: Environment, what: str, files: Catalogue) -> list[str]:
             f"{last} || stop {said(files, 'no-environment', managed=env.managed)}", "set -u"]
 
 
-def verifying(env: Environment, what: str, files: Catalogue) -> list[str]:
+def verifying(env: Environment, what: str, files: RunCatalogue) -> list[str]:
     """Verify the environment entered, as block 9 does: the variable the manager's activation sets
     names an environment of its name, and its own python is there; that prefix is `$prefix` from
     here on."""
@@ -444,13 +445,13 @@ def verifying(env: Environment, what: str, files: Catalogue) -> list[str]:
             f'[ -x "$python" ] || stop {said(files, "no-python", python=Expanded("$python"))}']
 
 
-def enter(s: Job) -> list[str]:
+def enter(s: StageScript) -> list[str]:
     """8 — a clean start, then enter the environment: the target's preamble, then its activation of
     the environment by its name."""
     return entry_block(s.environment, f"the environment {s.environment.name}", s.files)
 
 
-def verify(s: Job) -> list[str]:
+def verify(s: StageScript) -> list[str]:
     """9 — verify the environment entered, its own python — `{python}` from here on — and that the
     command's program, and with ranks > 1 its launch line's, resolves inside its prefix; a dry run
     then says what it would run and exits 0 (`dry_run`)."""
@@ -468,7 +469,7 @@ def verify(s: Job) -> list[str]:
             '[ -z "$dry" ] || { dry_run; exit 0; }']
 
 
-def variables(s: Job) -> list[str]:
+def variables(s: StageScript) -> list[str]:
     """10 — the environment's thread variables set to the threads per rank, its fixed variables to
     their values; the wall the job states in seconds, `FEMKIT_WALL_S` — a member's or a part's,
     its job's, which its walk set."""
@@ -481,7 +482,7 @@ def variables(s: Job) -> list[str]:
     return lines or ["# the environment sets no variable, and the request states no wall"]
 
 
-def monitor(s: Job) -> list[str]:
+def monitor(s: StageScript) -> list[str]:
     """11 — the monitor, on `{python}` at nice 19 in the background, watching this script's own
     process, given the cores the run uses; its start and any error loading it into the log."""
     job_id = s.target.kind.job_variables.get("id")
@@ -492,13 +493,13 @@ def monitor(s: Job) -> list[str]:
              f"--checked {q(s.files.record(documents.CHECKED))}"]
     in_job = f" ${{{job_id}:+--in-job}}" if job_id else ""
     return ['doing="starting the monitor"',
-            f'echo "femkit: monitor: starting {s.files.name("monitor")} on $python"',
-            f'nice -n 19 "$python" {q(s.files.name("monitor"))} {" ".join(flags)}{in_job} '
+            f'echo "femkit: monitor: starting {s.monitor} on $python"',
+            f'nice -n 19 "$python" {q(s.monitor)} {" ".join(flags)}{in_job} '
             f'>/dev/null 2>>{q(s.files.name("log"))} &',
             "monitor=$!"]
 
 
-def command(s: Job) -> list[str]:
+def command(s: StageScript) -> list[str]:
     """12 — where the request states `before`, it first, on `{python}`, its output to the run's log:
     where it does not exit 0, its status and reason kept, and the command not run, *stopped before
     the command* (jobs.md § 2); then the command, as a child — through its environment's launch
@@ -524,7 +525,7 @@ def command(s: Job) -> list[str]:
             "fi"]
 
 
-def check(s: Job) -> list[str]:
+def check(s: StageScript) -> list[str]:
     """13 — when the request states a check, however the command exited: the check, on `{python}`,
     told the command's exit status in `FEMKIT_COMMAND_STATUS`, its output to check.log — so a failed
     solve's check reads its log and says why. The check writes its verdict, checked.json, and when
@@ -545,7 +546,7 @@ def check(s: Job) -> list[str]:
             'doing=""']
 
 
-def ended(s: Job) -> list[str]:
+def ended(s: StageScript) -> list[str]:
     """14 — ended.json, the command's exit status, as its last act; the script exits with that
     status, or with 1 when it was 0 and the check did not pass."""
     lines = [f'record {q(s.files.name("ended"))} "{{\\"status\\": $status, \\"time\\": \\"$(now)\\", \\"reason\\": $(json_text "$reason")}}"',
@@ -637,12 +638,12 @@ SEQUENCE: tuple[Block, ...] = (JOB[0], JOB[2], JOB[4], JOB[5], (None, "the job's
 def render(s: Script) -> str:
     """The script of ``s``: its blocks in order, each under the line naming it. A calculation
     folder's opens with a line for each file it shares, its path written in by `job launch`."""
-    blocks, what = {Job: (JOB, "run script"), Batch: (BATCH, "batch's walk"),
+    blocks, what = {StageScript: (JOB, "run script"), Batch: (BATCH, "batch's walk"),
                     Sequence: (SEQUENCE, "sequence's walk")}[type(s)]
     lines = ["#!/bin/bash",
              f"# The {what} of {s.name}, made by femkit for {s.target.name} (jobs.md § 4). Started by",
              "# `femkit job launch` alone, in its folder; `--dry-run` says what it would run."]
-    if isinstance(s, Job) and s.shares:
+    if isinstance(s, StageScript) and s.shares:
         lines += ["# The files this run shares, each by its path from the run: written in by `job launch`."]
         lines += [f"share_{n}=''  # {sh.file}, made by {sh.folder}" for n, sh in enumerate(s.shares, 1)]
     for n, title, block in blocks:

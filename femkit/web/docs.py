@@ -12,7 +12,7 @@ from femkit.core.persist import read_bytes
 MARKDOWN = (".md",)
 IMAGES = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
           ".gif": "image/gif"}
-LIMIT = 2 * 1024 * 1024  # bytes: a document or an image larger is not served
+LIMIT_MB = 2   # megabytes, the core's one megabyte: a document or an image larger is not served
 # The repository's own documents at its root (PROJECT_CONTRACT.md § 2): named, never globbed,
 # so a local file beside them is never shown.
 ROOT_DOCUMENTS = ("README.md", "PROJECT_CONTRACT.md", "CONTRIBUTING.md", "SECURITY.md")
@@ -38,13 +38,14 @@ def listing(top: Path) -> list[str]:
     return found
 
 
-def read(top: Path, path: str) -> tuple[str, bytes] | None:
+def read(top: Path, path: str, limit: int) -> tuple[str, bytes] | None:
     """The kind (`markdown` or an image's type) and bytes of a file listed of the repository at
-    ``top``; None otherwise."""
+    ``top``, of ``limit`` bytes at most — `LIMIT_MB`, as its caller turns it into bytes through the
+    core's units (core.md § 11); None otherwise."""
     if path not in listing(top):
         return None
     file = top / path
-    if file.stat().st_size > LIMIT:
+    if file.stat().st_size > limit:
         return None
     data = read_bytes(file)
     if data is None:

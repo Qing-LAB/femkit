@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { Fill } from "../generated/schemas";
 import { useControl, useSaying } from "../kernel/declared";
-import { kindOf, optional, resolve, Schema, words } from "../kernel/schema";
+import { kindOf, optional, resolve, Schema } from "../kernel/schema";
 import { Num, Value, write } from "../kernel/toml";
 import { describe } from "../kernel/uploads";
 import { Button } from "./Button";
@@ -10,7 +10,8 @@ import { Choice, Input, LongText } from "./Input";
 import "./Field.css";
 
 // One value to fill (web.md §§ 7.2–7.3, 9.2): a `Fill` — its label, its help, its schema fragment, whole
-// — the one input every form is drawn with, an operation's request and an action's values alike. A
+// — the one input every form is drawn with, an operation's request and an action's values alike; a
+// record's key labelled by its title, as the server's fragment carries it (§ 9.2). A
 // number stays the text it was typed as; every value is checked by the server's plan or run, never
 // here (§ 5). An upload is a file the person picks, given as its description (`kernel/uploads.ts`).
 
@@ -108,7 +109,7 @@ function Control({ id, name, schema, root, value, onChange, disabled, suggest }:
         <span className="field__record">
           {Object.entries((s.properties ?? {}) as Record<string, Schema>).map(([key, sub]) => (
             <span key={key} className="field__key">
-              <label className="field__label" htmlFor={`${id}-${key}`}><span className="field__name">{words(key)}</span></label>
+              <label className="field__label" htmlFor={`${id}-${key}`}><span className="field__name">{sub.title ?? key}</span></label>
               <Control id={`${id}-${key}`} name={key} schema={sub} root={root} value={record[key]} disabled={disabled}
                        onChange={(v) => {
                          const next = { ...record };

@@ -6,8 +6,10 @@ domains (framework.md § 1).
 
 from __future__ import annotations
 
+import importlib
 import json
 from dataclasses import fields
+from typing import Callable, NamedTuple
 
 import enum
 import html
@@ -21,7 +23,7 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from femkit.config.settings import UserConfig
-from femkit.core import dirs, states, text, view
+from femkit.core import dirs, homerule, markdown, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
@@ -33,36 +35,54 @@ from femkit.definitions import catalogue
 from femkit.definitions import theme as themes
 from femkit.envs import control
 from femkit.jobs import addresses, folders, layout, runs
-from femkit.jobs.record import Record
+from femkit.jobs.record import MachineRecord
 from femkit.jobs.request import JobRequest
 from femkit.models import project as project_file
 from femkit.models.cases import Case
 from femkit.projects import layout as layouts
 from femkit.projects import location
+from femkit.server import build
 from femkit.projects.project import PROJECT_FILE
 from femkit import page
 from femkit.definitions.requests import DOCS_SUBJECT, SCHEMA_CHECK, SCHEMA_DOCS
 
 
-def pages() -> dict[str, tuple[str, str, list[type[Model]]]]:
-    """page name -> (title, the files it describes, models). A project's parts are the part
-    schemas the registry registers (api.md § 6), a page once there is one."""
+class ReferencePage(NamedTuple):
+    """One reference page: its title, the files it describes, what it renders from their
+    declarations under a folder of definitions (`declared`), and the models whose fields it lists."""
+
+    title: str
+    describes: str
+    models: list[type[Model]]
+    declared: Callable[[Path], list[str]] = lambda root: []
+
+
+def pages() -> dict[str, ReferencePage]:
+    """page name -> its page. A project's parts are the part schemas the registry registers (api.md
+    § 6), a page once there is one. Each declared structure is rendered from its declaration, by
+    this module alone (framework.md § 5): the catalogue's types, the home, the files of a stage's,
+    a job's and a run's folders, the project's layout, and each state table."""
     from femkit import registry               # here: the registry imports this module
     parts = list(registry.part_schemas().values())
     return {
-        "definitions": ("Shipped definitions", "`femkit/data/`",
-                        [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
-                        + [layouts.Layout, page.PageFile, themes.Theme]),
-        "config": ("User configuration", "`<config>/config.toml`", [UserConfig]),
-        "machines": ("Machine records", "`<config>/machine.toml`, this machine's, and `<config>/machines/<name>.toml`, "
-                     "another machine's", [Record]),
-        "jobs": ("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
-                 "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
-                 "records, and a job's address",
-                 [layout.Catalogue, JobRequest, folders.Prepared, folders.MakerAction, folders.LaunchRecord,
-                  *runs.RECORDS.values(), *runs.CHECKS.values(), addresses.Address]),
-        "cases": ("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
-        "parts": ("A project's parts", "each part of a project", parts),
+        "definitions": ReferencePage("Shipped definitions", "`femkit/data/`",
+                            [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
+                            + [layouts.Layout, page.PageFile, themes.Theme], render_types),
+        "config": ReferencePage("User configuration", "`<config>/config.toml`", [UserConfig]),
+        "home": ReferencePage("femkit's home", "`femkit/data/home.toml`, every folder femkit uses in its home", [],
+                     render_home),
+        "machines": ReferencePage("Machine records", "`<config>/machine.toml`, this machine's, and "
+                         "`<config>/machines/<name>.toml`, another machine's", [MachineRecord]),
+        "jobs": ReferencePage("Job requests and runs", "`femkit/data/jobs/files.toml`, every file of a calculation folder, a "
+                     "launch folder and a run; `job.toml`, `prepared.json`, a launch folder's records, each run's "
+                     "records, and a job's address",
+                     [layout.RunCatalogue, JobRequest, folders.Prepared, folders.MakerAction, folders.LaunchRecord,
+                      *runs.RECORDS.values(), *runs.CHECKS.values(), addresses.JobAddress], render_files),
+        "cases": ReferencePage("Cases", "`<project>/cases/<study>/<id>/case.json`", [Case]),
+        "parts": ReferencePage("A project's parts", "each part of a project, as the layout, "
+                      "`femkit/data/project/layout.toml`, places it", parts, render_layout),
+        "states": ReferencePage("State machines", "`femkit/data/states/`, each subject's states and what each allows",
+                       [states.StateTable], render_machines),
     }
 
 
@@ -72,14 +92,14 @@ def reference_dir() -> Path:
 
 # ----------------------------------------------------------------- schema check
 
-class Loaded(Model):
+class LoadedType(Model):
     type: str = Field(description="a type of shipped definition")
     files: str = Field(description="where its files are, under femkit/data/")
     names: list[str] = Field(default_factory=list, description="each of its definitions, by name; none for one file")
 
 
 class SchemaCheckResult(Result):
-    loaded: list[Loaded] = Field(default_factory=list, description="each type of shipped definition that loaded")
+    loaded: list[LoadedType] = Field(default_factory=list, description="each type of shipped definition that loaded")
 
     @property
     def report(self) -> view.Report:
@@ -87,7 +107,7 @@ class SchemaCheckResult(Result):
             return view.Report(blocks=[view.Text(text="shipped definitions that do not load")])
         return view.Report(blocks=[
             view.Text(text="every shipped definition loads"),
-            view.Table.of(Loaded, [{"type": row.type, "names": text.show(row.names) if row.names else row.files}
+            view.Table.of(LoadedType, [{"type": row.type, "names": text.show(row.names) if row.names else row.files}
                                    for row in self.loaded], "type", "names")])
 
 
@@ -118,10 +138,10 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
     issues += _machine_issues(root)
     if issues:   # a file met twice — a table by its rules and bound, the layout by itself and by the page — said once
         return SchemaCheckResult(issues=list({(i.subject, i.message): i for i in issues}.values()))
-    loaded = [Loaded(type=kind.name, files=kind.metadata["files"],
+    loaded = [LoadedType(type=kind.name, files=kind.metadata["files"],
                      names=list(part) if isinstance(part := getattr(cat, kind.name), dict) else [])
               for kind in fields(catalogue.Catalogue)]
-    return SchemaCheckResult(loaded=loaded + [Loaded(type=name, files=str(file(root).relative_to(root)))
+    return SchemaCheckResult(loaded=loaded + [LoadedType(type=name, files=str(file(root).relative_to(root)))
                                               for name, file in (("layout", layouts.file), ("page", page.path),
                                                                  ("theme", themes.path),
                                                                  ("colour-blind preset", themes.preset_path),
@@ -331,19 +351,152 @@ def render_model(model: type[Model], seen: set) -> list[str]:
     return lines
 
 
-def render_page(name: str) -> str:
-    title, describes, models = pages()[name]
+def render_page(name: str, root: Path) -> str:
+    """The reference page ``name``: what it renders from the declarations under ``root``, the
+    context's folder of definitions, then each model's fields."""
+    title, describes, models, declared = pages()[name]
+    rendered = declared(root)
+    authority = "the declarations and the schema models are" if rendered else "the schema models are"
     lines = [
         f"# {title}", "",
         "**Role:** reference",
         "**Status:** generated by `femkit schema docs` — do not edit",
-        f"**Authority:** none of its own; the schema models are the authority for {describes}",
+        f"**Authority:** none of its own; {authority} the authority for {describes}",
         "",
+        *rendered,
     ]
     seen: set = set()
     for model in models:
         lines += render_model(model, seen)
     return "\n".join(lines).rstrip() + "\n"
+
+
+# ------------------------------------------------------------------ declared structures
+
+def _table(header: list[str], rows: list[list[str]]) -> list[str]:
+    """A Markdown table of ``rows`` under ``header``, each cell escaped as a cell is."""
+    return ["| " + " | ".join(header) + " |", "|" + "---|" * len(header),
+            *("| " + " | ".join(_cell(c) for c in row) + " |" for row in rows), ""]
+
+
+def _shown(value: Any) -> str:
+    """A declared value in a cell: a text as written, without the citations a developer reads it by;
+    a yes or no; a list's items, each so; anything else as its file writes it."""
+    if value is None:
+        return "—"
+    if isinstance(value, str):
+        return uncited(value) or "—"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_shown(v) for v in value) or "—"
+    if isinstance(value, dict):
+        return "; ".join(f"{k}: {_shown(v)}" for k, v in value.items()) or "—"
+    return quoted(inline_text(value))
+
+
+def _entries(entries: dict[str, Model], key: str) -> list[str]:
+    """A table of declared entries of one model, each by its name in the column ``key``, a column
+    for each of the model's keys, as its file writes them; none where there is no entry."""
+    if not entries:
+        return []
+    model = type(next(iter(entries.values())))
+    names = list(model.model_fields)
+    return _table([key, *(model.model_fields[n].alias or n for n in names)],
+                  [[f"`{name}`", *(_shown(getattr(entry, n)) for n in names)] for name, entry in entries.items()])
+
+
+def render_types(root: Path) -> list[str]:
+    """The catalogue's one list of the types of shipped definition, in the order they load, each
+    with where its files are and its model (definitions.md § 2.1)."""
+    rows = [[f"`{kind.name}`", kind.metadata['files'],
+             f"[{model.__name__}](#{model.__name__.lower()})" if (model := kind.metadata["model"]) else
+             "a project's parts"] for kind in fields(catalogue.Catalogue)]
+    return ["## The types, in the order they load", "",
+            "Each type of shipped definition, in the order the catalogue loads them, each after every type it "
+            "reads: where its files lie under `femkit/data/`, and the model each file is read by — a template "
+            "is a project, read by the models of a project's parts.", "",
+            *_table(["type", "its files", "its model"], rows)]
+
+
+def render_home(root: Path) -> list[str]:
+    """femkit's home as `home.toml` declares it (config.md § 2): the variable that names it, its
+    default, each of its folders, and each folder femkit uses inside them, with what each holds."""
+    rule = homerule.load(root)
+    tops = homerule.HomeFolders.model_fields
+    inside = homerule.InsideFolders.model_fields
+    places = rule.inside.model_dump()
+    rows = [[f"`{name}`", f"<home>/{place}/", tops[name].description]
+             for name, place in rule.folders.model_dump().items()]
+    rows += [[f"`{name}`", f"<home>/{getattr(rule.folders, held['folder'])}/{held['place']}/",
+              inside[name].description] for name, held in places.items()]
+    listed = ", ".join(f"`{f}`" for f in rule.every_file)
+    return ["## Its folders", "",
+            f"The home is the folder `{rule.variable}` names, else `~/{rule.default}`. Every folder femkit uses "
+            f"in it lies at its place below; code takes each by its name. `config path` lists every file of "
+            f"{listed}, and the top level of each other folder.", "",
+            *_table(["folder", "its place", "what it holds"], rows)]
+
+
+def render_files(root: Path) -> list[str]:
+    """Every file of a stage's folder, a job's folder and a run, as the jobs domain's catalogue,
+    `jobs/files.toml`, declares it (jobs.md § 1.1): where it lies, who writes and reads it, whether
+    a run takes a copy of it; and what the run script says when it stops."""
+    declared = layout.read(root)
+    return ["## Every file", "",
+            "Each file of a calculation folder, a launch folder and a run, by its role: its name, where it lies, "
+            "who writes and reads it, whether a run writes it while it runs, whether a run takes a copy of it "
+            "from its folder as it opens, and what it holds.", "",
+            *_entries(declared.files, "role"),
+            "## What the run script says when it stops", "",
+            *_table(["reason", "it says"], [[f"`{r}`", said] for r, said in declared.stops.items()])]
+
+
+def render_layout(root: Path) -> list[str]:
+    """The project's layout as `project/layout.toml` declares it (projects.md § 4): its sections, each
+    part kind, each folder that holds no part with what is formed in it, and each object type."""
+    declared = layouts.read(root)
+    return ["## The project's layout", "",
+            "Where each part of a project lies, as femkit's layout declares it. The sections, in their order: "
+            + ", ".join(declared.sections) + f". A removed project goes to the projects root's "
+            f"`{declared.trash}/`, and femkit's demos lie in its `{declared.demos}/`.", "",
+            "### Part kinds", "", *_entries(declared.kinds, "kind"),
+            "### Folders that hold no part", "", *_entries(declared.folders, "folder"),
+            "### Objects inside a part", "", *_entries(declared.objects, "object")]
+
+
+def render_machines(root: Path) -> list[str]:
+    """Each state machine femkit observes from facts, one table of `femkit/data/states/` (core.md
+    § 7): the one list of them, each with the module that gathers its facts; then each machine
+    whole — its states with the rule that gives each, in order, what each allows and does, its
+    tasks, and its refusals."""
+    from femkit import registry               # here: the registry imports this module
+    bound = {b.machine: module for module in registry.MACHINES
+             for b in vars(importlib.import_module(module)).values() if isinstance(b, states.Binding)}
+    tables = catalogue.load_states(root)
+    out = ["## Every machine", "",
+           "Each table of `femkit/data/states/`: the machine, what a report calls its subject beside subjects of "
+           "other kinds, and the module whose code gathers the facts its rules read. Each machine follows whole "
+           "below.", "",
+           *_table(["machine", "its label", "its facts gathered by"],
+                   [[f"[{name}](#{markdown.anchor(name)})", t.label or "—", f"`{bound.get(name, '—')}`"]
+                    for name, t in tables.items()])]
+    for name, t in tables.items():
+        rules: dict[str, list[str]] = {}
+        for rule in t.rules:                  # in order: the first that holds gives the state
+            rules.setdefault(rule.state, []).append(f"`{rule.when}`")
+        out += [f"## {name}", "", f"`femkit/data/states/{name}.toml`"
+                + (f"; past its own states, a subject is in `{t.past}`'s" if t.past else "") + ".", ""]
+        out += _table(["state", "observed when", "it means", "it allows", "femkit does", "its word"],
+                      [[f"`{state}`", " or ".join(rules.get(state, [])) or "—", uncited(said),
+                        ", ".join(f"`{a}`" for a in t.actions.get(state, {})) or "—",
+                        ", ".join(f"`{d}`" for d in (t.does or {}).get(state, [])) or "—",
+                        (t.shows or {}).get(state) or "—"] for state, said in t.states.items()])
+        if t.tasks:
+            out += ["Its tasks:", "", *_entries(t.tasks, "task")]
+        if t.refuses:
+            out += ["Its refusals:", "", *_entries(t.refuses, "state")]
+    return out
 
 
 # ------------------------------------------------------------------ schema docs
@@ -362,7 +515,7 @@ class DocsOutcome(Outcome):
 
 def schemas_file() -> Path:
     """The page's schemas, from which `web build` writes its types (web.md § 8.7)."""
-    return dirs.checkout() / "frontend" / "src" / "generated" / "schemas.json"
+    return build.source_dir() / "src" / "generated" / "schemas.json"
 
 
 def page_schemas() -> str:
@@ -398,7 +551,7 @@ def page_schemas() -> str:
 
 def icons_file() -> Path:
     """The icons the page declaration names, as one module the page imports (web.md § 8.7)."""
-    return dirs.checkout() / "frontend" / "src" / "generated" / "icons.ts"
+    return build.source_dir() / "src" / "generated" / "icons.ts"
 
 
 def page_icons(root: Path) -> str:
@@ -415,7 +568,7 @@ def page_icons(root: Path) -> str:
 
 def tokens_file() -> Path:
     """The page's design tokens, as one stylesheet the page imports first (web.md § 10.1)."""
-    return dirs.checkout() / "frontend" / "src" / "generated" / "tokens.css"
+    return build.source_dir() / "src" / "generated" / "tokens.css"
 
 
 def page_tokens(root: Path) -> str:
@@ -429,7 +582,7 @@ def bundle_file() -> Path:
     """What the bundle carries before any token — the gate, the mark, the addresses, the attribute
     naming the scheme chosen, the digest it is built from and what it says where its server answers
     another — as one file the page and its build read (web.md §§ 5, 8.1, 9.1)."""
-    return dirs.checkout() / "frontend" / "src" / "generated" / "bundle.json"
+    return build.source_dir() / "src" / "generated" / "bundle.json"
 
 
 def page_bundle(root: Path) -> str:
@@ -442,7 +595,7 @@ def page_bundle(root: Path) -> str:
 
 def mark_file() -> Path:
     """The page's mark, the file the page ships and its icon (web.md § 10.2)."""
-    return dirs.checkout() / "frontend" / "public" / "mark.svg"
+    return build.source_dir() / "public" / "mark.svg"
 
 
 def logo_file() -> Path:
@@ -456,7 +609,7 @@ def _stale(ctx: Context) -> dict[str, str]:
     script's data (envs.md § 8) that differ from what the models render, the page's from its
     declaration and theme under the context's definitions, the script's data from them."""
     out, root = {}, ctx.definitions
-    wanted = {reference_dir() / f"{name}.md": render_page(name) for name in pages()}
+    wanted = {reference_dir() / f"{name}.md": render_page(name, root) for name in pages()}
     wanted[schemas_file()] = page_schemas()
     wanted[icons_file()] = page_icons(root)
     wanted[tokens_file()] = page_tokens(root)

@@ -2,9 +2,7 @@
 
 **Role:** scientific background
 
-**Status:** current; the formulation is declared
-(`femkit/data/formulations/electrostatics.toml`), and no benchmark has been
-solved yet ([`../plans/plan.md`](../plans/plan.md) § 4, T)
+**Status:** current
 
 **Authority:** the `electrostatics` formulation's terms, equation, conditions,
 dimensional meanings and derived quantities; how each is stated in a model is

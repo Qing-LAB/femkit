@@ -35,7 +35,7 @@ from typing import Mapping
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.schema import QUANTITIES, names_in, references
-from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, File, Graph, GraphNode, GraphPort, Wire
+from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, NodeFile, Graph, GraphNode, GraphPort, Wire
 from femkit.materials.assign import GROUP
 from femkit.models import axes, study as studies
 from femkit.models.parts import contract, quantities
@@ -43,12 +43,12 @@ from femkit.projects import checking, door, names
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
-from femkit.projects.door import Opened, Part
+from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.layout import held
 from femkit.projects.schemas import note_of
 
 
-def _objects(opened: Opened, part: Part) -> list[tuple[Address, str, str | None, str | None]]:
+def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str | None, str | None]]:
     """Each object inside a loaded part: its address, its object type, its type within that, and the
     person's note on it where its schema takes one — a definition's (web.md § 2.2)."""
     out = []
@@ -63,7 +63,7 @@ def _objects(opened: Opened, part: Part) -> list[tuple[Address, str, str | None,
     return out
 
 
-def _files(opened: Opened, address: Address) -> list[File]:
+def _files(opened: Opened, address: Address) -> list[NodeFile]:
     """The files a part opens as (web.md § 7.6), as the project read them: its own file, and each
     its kind fixes — a component's contract and its script."""
     return [door.file(opened, address), *(door.file(opened, Address(address.kind, address.name, file=f))
@@ -76,7 +76,7 @@ def _a_group(ref: str) -> bool:
     return all(t == GROUP for t in ref.split("|"))
 
 
-def _groups(c: Checking, part: Part) -> list[GraphPort]:
+def _groups(c: Checking, part: ProjectPart) -> list[GraphPort]:
     """A component's `out` ports: each group its contract promises, typed `group`; none for a part
     that promises none."""
     k = contract(c.opened, part)
@@ -102,7 +102,7 @@ def _key(part: str, written: str) -> str:
     return written[len(part):].lstrip(":")
 
 
-def _varied(opened: Opened, part: Part, addresses: list[str]) -> list[tuple[str, str, str]]:
+def _varied(opened: Opened, part: ProjectPart, addresses: list[str]) -> list[tuple[str, str, str]]:
     """A study's wires of what its axes vary (models.md § 11.2): from the node an axis's address
     lies in to the axis; and from each axis a group of axes that step together names to the group
     — (source, target, the value that names it). An axis keyed by no address reaches nothing: its
@@ -135,7 +135,7 @@ def _owner(addresses: list[str], written: str) -> str | None:
     return max(inside, key=len) if inside else None
 
 
-def _boxes(opened: Opened, parts: list[Part]) -> list[Box]:
+def _boxes(opened: Opened, parts: list[ProjectPart]) -> list[Box]:
     """A box for each of the person's grouping folders, around the parts in it and the folders in
     it (models.md § 11.2), each by its folder's path from its kind's: `studies/sweeps`."""
     boxes: dict[str, Box] = {}
@@ -156,7 +156,7 @@ def _boxes(opened: Opened, parts: list[Part]) -> list[Box]:
 Naming = tuple[str, str, str, str, str]
 
 
-def _wired(c: Checking, study: Part, naming: dict[tuple[str, tuple[str, ...]], Naming],
+def _wired(c: Checking, study: ProjectPart, naming: dict[tuple[str, tuple[str, ...]], Naming],
            ports: dict[str, dict[tuple[str, str], GraphPort]], parts: set[str]) -> dict[tuple[str, str, str], Wire]:
     """Each group one of ``parts`` names, wired from the port of that group on the component
     ``study`` solves to the port naming it (web.md § 7.6; models.md § 11.2); nothing for a study
@@ -175,7 +175,7 @@ def _wired(c: Checking, study: Part, naming: dict[tuple[str, tuple[str, ...]], N
     return wires
 
 
-def _paired(c: Checking, study: Part | None, naming: dict[tuple[str, tuple[str, ...]], Naming],
+def _paired(c: Checking, study: ProjectPart | None, naming: dict[tuple[str, tuple[str, ...]], Naming],
             ports: dict[str, dict[tuple[str, str], GraphPort]]) -> list[Wire]:
     """Each group a part names wired from the component that promises it (web.md § 7.6; models.md
     § 11.2): a part naming the studies it reads — an observables part — through each study it reads,
@@ -197,8 +197,8 @@ def _paired(c: Checking, study: Part | None, naming: dict[tuple[str, tuple[str, 
     return list(wires.values())
 
 
-def build(c: Checking, issues: list[Issue], states: dict[str, part_state.Seen], facts: Mapping[str, list[Fact]],
-          study: Part | None = None) -> tuple[Graph, list[Issue]]:
+def build(c: Checking, issues: list[Issue], states: dict[str, part_state.PartSeen], facts: Mapping[str, list[Fact]],
+          study: ProjectPart | None = None) -> tuple[Graph, list[Issue]]:
     """The graph, each node with its issues and the facts ``facts`` holds for it, each group wired
     through ``study``'s pairing where one is in view; and the findings no node holds."""
     opened = c.opened
@@ -255,7 +255,7 @@ def build(c: Checking, issues: list[Issue], states: dict[str, part_state.Seen], 
                 continue                                     # a unit, or a value that names no definition
             written = str(Address(part.address.kind, part.address.name, path))
             target = _owner(addresses, written) or str(part.address)
-            for name in names_in(value):                     # alone, or among a `{value, unit}`'s numbers
+            for name in names_in(value):                     # the field's whole value
                 source = str(Address(project.part, None, (*project.keys, name)))
                 if source in by_address and source != target:
                     wires.setdefault((source, target, written), Wire(source=source, target=target, type=DEFINITION,

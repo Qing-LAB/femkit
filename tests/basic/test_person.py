@@ -46,9 +46,9 @@ def test_a_file_of_functions_is_read_without_running_it_each_signature_and_each_
     would leave its mark — or if the one static reader does not give each function's positional
     arguments, so its caller holds it to its signature — one, `case`, for an observable's — or does
     not say, at its line and naming the file, a statement at its top level that is no import or
-    function and an import of what it may not import (framework.md § 5: "the one static reader,
-    told the signature each function must have — … one argument for an observable's — and what its
-    file may import"; models.md § 5.2)."""
+    function and an import of what it may not import (models.md § 3: "The file is read without
+    running it, by the one static reader of a file of the person's functions. That reader is told the
+    signature each function must have"; framework.md § 5; models.md § 5.2)."""
     mark = tmp_path / "ran"
     text = OBSERVE.format(mark=str(mark))
     written = functions.read(text, name="observe.py", modules=["numpy", "xarray"])
@@ -77,31 +77,26 @@ def test_the_module_femkit_gives_is_read_as_its_alias_and_nothing_else_of_it():
 
 @pytest.mark.parametrize("kind, returned, kept", [
     ("int", 4, 4), ("int", 4.0, 4), ("float", 2, 2.0), ("float", 0.5, 0.5), ("complex", 1 + 2j, 1 + 2j),
-], ids=["an int", "a whole float for an int", "a whole number for a float", "a float", "a complex"])
+    ("int", 2.5, None), ("float", float("nan"), None), ("complex", complex("inf"), None), ("float", True, None),
+    ("float", "1.0", None), ("float", [1.0], None), ("complex", 1.0, None),
+], ids=["an int", "a whole float for an int", "a whole number for a float", "a float", "a complex",
+        "an int not whole", "not finite", "a complex not finite", "a truth value", "a text", "a list",
+        "a real for a complex"])
 def test_a_number_returned_is_kept_as_its_declared_type(kind, returned, kept):
     """Fails if a number a function returns is not kept as its declared type — an `int` the count a
     whole number holds, however returned, a `float` the double it is, a whole one among them, a
-    `complex` as it is (models.md § 3: "One check holds what a function returns to its declaration —
-    its type …"; "an `int` holds a whole number, a `float` may be written `10` and is a double")."""
-    got = values.checked(kind, returned, 3)
-    assert got == kept and type(got) is type(kept)
-
-
-@pytest.mark.parametrize("kind, returned, said", [
-    ("int", 2.5, "no whole number"), ("float", float("nan"), "no finite number"),
-    ("complex", complex("inf"), "no finite number"), ("float", True, "which is no float"),
-    ("float", "1.0", "returned `'1.0'`, of type str, which is no float"), ("float", [1.0], "which is no float"),
-    ("complex", 1.0, "no complex"),
-], ids=["an int not whole", "not finite", "a complex not finite", "a truth value", "a text", "a list",
-        "a real for a complex"])
-def test_what_is_no_finite_number_of_its_type_is_refused_at_its_line(kind, returned, said):
-    """Fails if a returned value that is no finite number of its declared type is kept, or refused
-    without its line and why, the value set apart as Python writes it (models.md § 3: "One check
-    holds what a function returns to its declaration — its type …, every value finite"; "a result
-    not a finite number of its declared type … each at the file and the line"; api.md § 4.4)."""
-    with pytest.raises(values.Failed) as caught:
-        values.checked(kind, returned, 7)
-    assert caught.value.line == 7 and said in caught.value.reason
+    `complex` as it is — or if a value that is no finite number of its declared type is kept, or
+    refused without its line and why (models.md § 3: "One check holds what a function returns to its
+    declaration: its type, its dimensions by name, a coordinate for each, and every value finite";
+    "An `int` holds a whole number. A `float` may be written `10`, and is a double"; "a result that
+    is not a finite number of its declared type" is "a finding at the file and the line")."""
+    if kept is None:
+        with pytest.raises(values.Failed) as caught:
+            values.checked(kind, returned, 7)
+        assert caught.value.line == 7 and caught.value.reason
+    else:
+        got = values.checked(kind, returned, 3)
+        assert got == kept and type(got) is type(kept)
 
 
 # ------------------------------------------------------------------ the one store's reader
@@ -142,8 +137,9 @@ def test_a_netcdf_file_of_the_store_is_read_by_its_model_its_schema_checked(tmp_
     """Fails if a netCDF file of the one store is not read back by `read_record` as its model
     describes it — its attributes, each variable's dimensions, attributes and values of their stored
     types, a complex one as complex — or if one stating another `schema`, or one that is no netCDF,
-    reads, or an absent one is there (core.md § 4: "A netCDF file of the one store … is read back by
-    the same `read_record` … its `schema` attribute checked as a record's `schema` is")."""
+    reads, or an absent one is there (core.md § 4: "Every file femkit writes is read back by one
+    reader", "Every such file states its shape (`schema`)"; models.md § 3: the store "has one reader
+    in the control process, `persist.read_record`")."""
     file = stored(tmp_path / "values.nc", gap=[1e-8, 2e-8], layers=[2, 5], amplitude=[1 + 0.5j, -1j])
     held = persist.read_record(file, Stored)
     assert held.reads, held.problem

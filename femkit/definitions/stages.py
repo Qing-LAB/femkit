@@ -12,13 +12,16 @@ A stage kind states each of its **slots** once — `environment`, `inputs`, `out
 `check` — or names its **source** (`Sourced`, of the closed list `SOURCES`): its filler's
 declaration, the last block of its engine's plan, its engine's form, the form of the solve it takes
 from, or the part it brings. An input role states its artifact type, or its source; `placed` where
-its program reads the share by a fixed name, and `through` the role of another input whose run it is
-read through — its shape and the folders it is read through are derived, never stated
+its program reads the share by a fixed name, and `takes_from` the role of another input whose run it
+takes from — its shape and the folders that lead to that run are derived, never stated
 (workflow.md § 2.1). A kind states its documents, the part it brings, `per` — how many stages it
 makes, of the closed list `PER` — and `job` and `batch`, the job it rides and its batch there. A
 program or a check runs `{python}`, then a femkit program by its path in `programs.toml` — or the
 file the part it brings holds, or a placeholder naming a program its filler type gives (`{parser}`)
-— and its arguments; `before`, where a kind has one, runs the same way before its program.
+— and its arguments; `before`, where a kind has one, runs the same way before its program. What
+its argument lists may name by a placeholder is one closed list, `placeholders`, beside its own
+documents, its roles and the programs its filler gives — read by this load check and by folder
+writing alike (workflow.md § 2.1).
 
 The conceptual steps (`steps`) each state the kinds that realise them for every engine, or that the
 engine's plan realises them. A filler type states how one is chosen (`plan`, `request`, `chain`),
@@ -37,16 +40,21 @@ from __future__ import annotations
 
 import re
 from pathlib import PurePosixPath
-from typing import Annotated, Literal
+from typing import Annotated, Any, Iterable, Literal, Mapping
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
 from femkit.core.schema import Model, check_arguments, parsed, refuse, templated, whole
-from femkit.engines.stages.documents import RECORDS   # the records a stage's run writes, by their documents' kinds
 
-#: An artifact type's name: what it is, then its form (workflow.md § 2.2).
-TYPE = re.compile(r"[a-z]+/[a-z0-9][a-z0-9.-]*")
+#: An artifact type's name: what it is, its category, then its form (workflow.md § 2.2).
+TYPE = re.compile(r"([a-z]+)/[a-z0-9][a-z0-9.-]*")
 ArtifactType = Annotated[str, Field(pattern=whole(TYPE.pattern))]
+
+
+def category(name: str) -> str:
+    """The category of the artifact type ``name``: what it is, the name before its `/` — what gives its
+    wires their colour on the page (web.md § 8.1)."""
+    return TYPE.fullmatch(name).group(1)
 #: A role: the name a program and its check call one of their files by.
 ROLE = r"[a-z][a-z0-9_]*"
 Role = Annotated[str, Field(pattern=whole(ROLE))]
@@ -69,7 +77,7 @@ PER = Literal["case", "engine", "reader", "translator"]
 SLOTS = ("environment", "inputs", "outputs", "program", "check")
 
 
-class Opened(Model):
+class ArtifactView(Model):
     """How an artifact is opened: the environment its command runs in, and the command."""
 
     environment: str = Field(description="the environment the command runs in, by name")
@@ -77,7 +85,7 @@ class Opened(Model):
                                json_schema_extra={"placeholders": ["file"]})
 
 
-class Form(Model):
+class StandardForm(Model):
     """What the one check of a standard form holds a dataset to (workflow.md § 2.4)."""
 
     over: str = Field(description="the dimension each field lies over")
@@ -94,23 +102,25 @@ class Artifact(Model):
 
     file: str = Field(description="its file's path in the run of the stage that writes it")
     format: str = Field(description="its format, in words")
+    says: str = Field(description="what a person calls it, in a few words: what the page's legend says a wire "
+                                   "carrying it carries", json_schema_extra={"doc": "web.md § 8.1"})
     folder: bool = Field(default=False, description="whether its file is a folder, recorded file by file and shared "
                                                     "so; an input of it is of shape `many`",
                          json_schema_extra={"doc": "workflow.md § 2.2"})
-    opened: Opened | None = Field(default=None, description="how femkit opens it; none for a document femkit reads, "
+    opened: ArtifactView | None = Field(default=None, description="how femkit opens it; none for a document femkit reads, "
                                                             "or one whose opening is not measured yet")
-    form: Form | None = Field(default=None, description="for a standard form, what its check holds it to", json_schema_extra={"doc": "workflow.md § 2.4"})
+    form: StandardForm | None = Field(default=None, description="for a standard form, what its check holds it to", json_schema_extra={"doc": "workflow.md § 2.4"})
 
 
 class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
-    """`artifacts.toml`: each artifact type by its name, `<what>/<form>`. Its validation context may
-    hold `environments`, the environments' names: given, each `opened` runs in one of them."""
+    """`artifacts.toml`: each artifact type by its name, `<what>/<form>`. Where each is opened is a
+    check between files, `opened`, which its validation context may give: its `environments`, the
+    environments' names."""
 
     model_config = ConfigDict(frozen=True)
 
     @model_validator(mode="after")
     def _references(self, info: ValidationInfo) -> "ArtifactList":
-        environments = (info.context or {}).get("environments")
         problems: list[tuple[tuple, str]] = []
         for name, artifact in self.root.items():
             if not PATH.fullmatch(artifact.file):
@@ -118,15 +128,22 @@ class ArtifactList(RootModel[dict[ArtifactType, Artifact]]):
                                                   "`.`, `_` and `-`, none hidden"))
             if artifact.opened is None:
                 continue
-            if environments is not None and artifact.opened.environment not in environments:
-                problems.append(((name, "opened", "environment"), f"{artifact.opened.environment!r} is no "
-                                 f"environment (they are: {', '.join(sorted(environments))})"))
             try:
                 check_arguments(artifact.opened.command, frozenset({"file"}))
             except ValueError as exc:
                 problems.append(((name, "opened", "command"), str(exc)))
-        refuse("ArtifactList", problems)
+        environments = (info.context or {}).get("environments")
+        refuse("ArtifactList", problems + (opened(self.root, environments) if environments is not None else []))
         return self
+
+
+def opened(artifacts: dict[str, Artifact], environments) -> list[tuple[tuple, str]]:
+    """Each artifact type opened in an environment none of ``environments`` is, at its key: a check
+    between `artifacts.toml` and the environments (definitions.md § 2.2)."""
+    names = set(environments)
+    return [((name, "opened", "environment"), f"{a.opened.environment!r} is no environment "
+                                              f"(they are: {', '.join(sorted(names))})")
+            for name, a in artifacts.items() if a.opened is not None and a.opened.environment not in names]
 
 
 class Sourced(Model):
@@ -138,15 +155,15 @@ class Sourced(Model):
 
 class InputRole(Model):
     """One input role of a kind (workflow.md § 2.1): its artifact type, or its source; whether its
-    program reads it by a fixed name; the role whose run it is read through."""
+    program reads it by a fixed name; the role whose run it takes from."""
 
     type: ArtifactType | None = Field(default=None, description="its artifact type, stated by the kind")
     source: Source | None = Field(default=None, description="where it comes from, where the kind states no type")
     placed: bool = Field(default=False, description="its program reads the share by a fixed name: a link of its "
                                                     "artifact's file name in the run", json_schema_extra={
                                                         "doc": "jobs.md § 2"})
-    through: Role | None = Field(default=None, description="the input role whose run it is read through, never its "
-                                                           "own stage's newest run")
+    takes_from: Role | None = Field(default=None, description="the input role whose run it takes from, never its "
+                                                              "own stage's newest run")
 
     @model_validator(mode="after")
     def _one(self) -> "InputRole":
@@ -171,7 +188,7 @@ class ConceptualStep(Model):
         return self
 
 
-class Filler(Model):
+class ToolType(Model):
     """A filler type (workflow.md § 2.1): how one is chosen, the field of its declaration each slot
     is filled from, the kinds whose stages run in the environment its declaration is, the programs
     it gives and whether an engine fills it."""
@@ -202,13 +219,13 @@ class Filler(Model):
         return self.kinds.get(kind, {}).get(slot, self.slots.get(slot))
 
     @model_validator(mode="after")
-    def _own(self) -> "Filler":
+    def _own(self) -> "ToolType":
         if self.own and self.declarations != "environments":
-            refuse("Filler", [(("own",), "a kind runs in the environment its filler's declaration is only where its "
+            refuse("ToolType", [(("own",), "a kind runs in the environment its filler's declaration is only where its "
                                          "declarations are `environments`")])
         problems = [(("own",), f"{kind!r} runs in its filler's own environment and in the one a field names: one of "
                                "the two") for kind in self.own if self.slot(kind, "environment") is not None]
-        refuse("Filler", problems)
+        refuse("ToolType", problems)
         return self
 
 
@@ -226,6 +243,9 @@ class StageKind(Model):
     brings: str | None = Field(default=None, description="the part kind whose fixed files a stage of it gets in "
                                                          "its folder; none for one that brings none", json_schema_extra={
                                                              "doc": "workflow.md § 2.1"})
+    section: str = Field(description="the section of the project layout it is made from: its stages' cards wear that "
+                                     "section's colour and shape, which a stage's node gives",
+                         json_schema_extra={"doc": "web.md § 7.6"})
     per: list[PER] = Field(min_length=1, description="what each of its stages is one of: `case`, `engine`, `reader`, "
                                                      "`translator`", json_schema_extra={"doc": "workflow.md § 2.1"})
     job: str = Field(pattern=whole(ROLE), description="the study's job its stages ride",
@@ -266,7 +286,7 @@ class StageKind(Model):
         return self.outputs if isinstance(self.outputs, dict) else {}
 
 
-class Job(Model):
+class JobKind(Model):
     """One of a study's jobs (workflow.md § 5): the study's table its resources are read from, and
     its sequence's name."""
 
@@ -297,7 +317,7 @@ class Offered(Model):
     stages: str = Field(description="the heading of the study's stages, offered where no launch is")
 
 
-class Shown(Model):
+class CardWords(Model):
     """What a node's card says of it in the flowchart, in the person's words (workflow.md § 3; web.md
     § 7.6): the label of each fact a stage's card shows, and the tag of the stages several cases
     share; the label of each fact a part's shows — a study's, a definition's, the project's."""
@@ -325,25 +345,29 @@ class Stages(Model):
     model, and the closing step's operation one whose request has each field it fills."""
 
     stage_record: str = Field(pattern=whole(FILE.pattern), description="the file where a stage's folder keeps "
-                              "what it is made from, whose `made_from`'s SHA-256 is the stage's ID",
+                              "its record, whose SHA-256 with the record's shape is the stage's ID",
                               json_schema_extra={"doc": "workflow.md § 4"})
     status: ArtifactType = Field(description="the file type of the run-status record a solve's check writes, one "
                                              "shape for every engine",
                                  json_schema_extra={"doc": "models.md § 9.1"})
+    placeholders: list[Annotated[str, Field(pattern=whole(ROLE))]] = Field(
+        description="what a stage's commands may name by a placeholder beside its kind's documents, its roles and "
+                    "the programs its tool gives: `python`, the environment's own python, and each record of its "
+                    "run, by its name in the run's catalogue of files", json_schema_extra={"doc": "workflow.md § 2.1"})
     steps: dict[Annotated[str, Field(pattern=whole(ROLE))], ConceptualStep] = Field(
         description="the conceptual steps, in their order", json_schema_extra={"doc": "workflow.md § 2.1"})
-    fillers: dict[Annotated[str, Field(pattern=whole(ROLE))], Filler] = Field(
+    fillers: dict[Annotated[str, Field(pattern=whole(ROLE))], ToolType] = Field(
         description="each filler type by its name", json_schema_extra={"doc": "workflow.md § 2.1"})
     kinds: dict[Annotated[str, Field(pattern=whole(ROLE))], StageKind] = Field(
         description="each stage kind by its name, the name its folders are formed by",
         json_schema_extra={"doc": "workflow.md § 2.1"})
-    jobs: dict[Annotated[str, Field(pattern=whole(ROLE))], Job] = Field(
+    jobs: dict[Annotated[str, Field(pattern=whole(ROLE))], JobKind] = Field(
         description="each job a study's stages ride", json_schema_extra={"doc": "workflow.md § 5"})
     closing: Closing = Field(description="the step a study's last job ends with", json_schema_extra={
         "doc": "workflow.md § 5"})
     next: Offered = Field(description="what `study prep` offers next, in its words", json_schema_extra={
         "doc": "workflow.md § 7"})
-    shown: Shown = Field(description="what a stage's card says of it, in its words", json_schema_extra={
+    shown: CardWords = Field(description="what a stage's card says of it, in its words", json_schema_extra={
         "doc": "workflow.md § 3"})
 
     @model_validator(mode="after")
@@ -351,8 +375,11 @@ class Stages(Model):
         context = info.context or {}
         problems: list[tuple[tuple, str]] = []
         planned = self.planned()
-        if context.get("artifacts") is not None and self.status not in context["artifacts"]:
-            problems.append((("status",), f"{self.status!r} is no artifact type `artifacts.toml` declares"))
+        if PYTHON not in self.placeholders:
+            problems.append((("placeholders",), f"{PYTHON!r}, the environment's own python every program runs on, is "
+                                                "not among them"))
+        problems += [(("placeholders",), f"{p!r} is named twice") for p in sorted(set(self.placeholders))
+                     if self.placeholders.count(p) > 1]
         types = context.get("types")
         problems += [(("fillers", name, "declarations"), f"{f.declarations!r} is no type of shipped definition (they "
                                                          f"are: {', '.join(sorted(types))})")
@@ -362,6 +389,12 @@ class Stages(Model):
             problems += [(("fillers", name, "stage_parts"), f"{p!r} is no field of an entry of "
                                                             f"`{f.declarations}`")
                          for p in f.stage_parts if model is not None and p not in model.model_fields]
+        plans = context.get("plans")                  # the parts of an engine's plan, each a step it is left
+        problems += [(("steps", name), f"{name!r} is left to the engine's plan, which has no part of that name (its "
+                                       f"parts are: {', '.join(sorted(plans))})")
+                     for name, step in self.steps.items() if plans is not None and step.plan and name not in plans]
+        problems += [(("steps",), f"an engine's plan holds {name!r}, which no step leaves to it")
+                     for name in sorted(plans or ()) if not (name in self.steps and self.steps[name].plan)]
         for name, step in self.steps.items():
             problems += [(("steps", name, "kinds"), f"{k!r} is no kind `stages.toml` declares")
                          for k in step.kinds or () if k not in self.kinds]
@@ -375,20 +408,33 @@ class Stages(Model):
             problems += [(("kinds", name, "inputs", r), f"{i.type!r} is given by no kind declared before it: a job "
                                                         "runs its batches in the kinds' order")
                          for r, i in kind.stated_inputs().items()
-                         if i.type is not None and i.through is None and i.type not in given]
+                         if i.type is not None and i.takes_from is None and i.type not in given]
             given |= {*kind.stated_outputs().values(), *kind.asked.values()}
         batches = [(k.job, k.batch) for k in self.kinds.values()]
         problems += [(("kinds", name, "batch"), f"{kind.batch!r} is another kind's batch in {kind.job} too")
                      for name, kind in self.kinds.items() if batches.count((kind.job, kind.batch)) > 1]
-        operations = context.get("operations")
+        refuse("Stages", problems + self.references(context))
+        return self
+
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """What it names of other files, against what ``context`` gives — each check left out where
+        it gives none (definitions.md §§ 2.2, 2.3): the `environments`, the `artifacts`' types and
+        femkit's `programs` a stage runs, as the catalogue loaded them; the project layout's `parts`,
+        each with the files every part of it holds by a fixed name, and the registered `operations`,
+        each with its request model, as `schema check` gives them."""
+        problems: list[tuple[tuple, str]] = []
+        artifacts, operations = context.get("artifacts"), context.get("operations")
+        if artifacts is not None and self.status not in artifacts:
+            problems.append((("status",), f"{self.status!r} is no artifact type `artifacts.toml` declares"))
+        for name, kind in self.kinds.items():
+            problems += [(("kinds", name, *at), why) for at, why in _kind_references(kind, self, context)]
         if operations is not None:               # the closing step, as a state table's action is (core.md § 7)
             request = operations.get(self.closing.operation)
             problems += [(("closing", "operation"), f"{self.closing.operation!r} is no registered operation")] \
                 if request is None else \
                 [(("closing", "request", key), f"{self.closing.operation}'s request has no field {key!r}")
                  for key in self.closing.request if key not in request.model_fields]
-        refuse("Stages", problems)
-        return self
+        return problems
 
     def planned(self) -> set[str]:
         """The kinds no step realises for every engine: those the engine's plan composes."""
@@ -430,10 +476,33 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
         if source == "brings" and kind.brings is None:
             problems.append((key, "a `brings` source on a kind that brings no part"))
     roles = kind.stated_inputs()
-    problems += [(("inputs", r, "through"), f"{i.through!r} is no input role of the kind")
-                 for r, i in roles.items() if i.through is not None and i.through not in roles]
+    problems += [(("inputs", r, "takes_from"), f"{i.takes_from!r} is no input role of the kind")
+                 for r, i in roles.items() if i.takes_from is not None and i.takes_from not in roles]
+    documents = context.get("documents")
+    problems += [(("documents", d), f"{f!r} is no file's name in a run: letters, digits, `.`, `_` and `-`, in no "
+                                    "folder and not hidden") for d, f in kind.documents.items() if not FILE.fullmatch(f)]
+    if documents is not None and set(kind.documents) - documents:
+        problems.append((("documents",), f"{', '.join(sorted(set(kind.documents) - documents))}: no document a stage "
+                                         f"is handed (they are: {', '.join(sorted(documents))})"))
+    for field in ("program", "check", "before"):
+        template = getattr(kind, field)
+        if isinstance(template, list) and (why := arguments_problem(template)) is not None:
+            problems.append(((field,), why))
+    problems += _placeholder_problems(kind, set(filler.programs) if filler is not None else set(), whole_.placeholders)
+    return problems
+
+
+def _kind_references(kind: StageKind, whole_: "Stages", context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+    """What one stage kind names of other files, against what ``context`` gives, each at its key
+    (definitions.md §§ 2.2, 2.3): its environment; the part it brings, among the layout's; each artifact
+    type it names; and each program it runs, femkit's, a file the part it brings holds, or one its
+    filler type gives — judged only where it is known which: a kind that brings a part, once the
+    layout is given."""
+    problems: list[tuple[tuple, str]] = []
+    filler = whole_.fillers.get(kind.filled_by) if kind.filled_by is not None else None
+    roles = kind.stated_inputs()
     environments, artifacts = context.get("environments"), context.get("artifacts")
-    programs, documents, parts = context.get("programs"), context.get("documents"), context.get("parts")
+    programs, parts = context.get("programs"), context.get("parts")
     if environments is not None and isinstance(kind.environment, str) and kind.environment not in environments:
         problems.append((("environment",), f"{kind.environment!r} is no environment"))
     if parts is not None and kind.brings is not None and kind.brings not in parts:
@@ -444,43 +513,40 @@ def _kind_problems(name: str, kind: StageKind, whole_: Stages, planned: bool,
     typed += [(("asked", r), t) for r, t in kind.asked.items()]
     problems += [(at, f"{t!r} is no artifact type `artifacts.toml` declares")
                  for at, t in typed if artifacts is not None and t not in artifacts]
-    problems += [(("documents", d), f"{f!r} is no file's name in a run: letters, digits, `.`, `_` and `-`, in no "
-                                    "folder and not hidden") for d, f in kind.documents.items() if not FILE.fullmatch(f)]
-    if documents is not None and set(kind.documents) - documents:
-        problems.append((("documents",), f"{', '.join(sorted(set(kind.documents) - documents))}: no document a stage "
-                                         f"is handed (they are: {', '.join(sorted(documents))})"))
     gives = set(filler.programs) if filler is not None else set()
     for field in ("program", "check", "before"):
         template = getattr(kind, field)
-        if not isinstance(template, list):
+        if not isinstance(template, list) or programs is None or arguments_problem(template) is not None:
             continue
-        why = arguments_problem(template)
         runs = ran(template)
         own = set(parts.get(kind.brings, ())) if parts is not None and kind.brings is not None and field == "program" \
             else set()
         unknown = field == "program" and kind.brings is not None and parts is None   # the layout's, given by schema check
-        if why is None and not (is_placeholder(runs) and runs[1:-1] in gives) and programs is not None \
-                and runs not in programs and runs not in own and not unknown:
-            why = f"{runs!r} is none of femkit's programs in `programs.toml`" + \
-                  (f", nor a file every {kind.brings} holds" if own else "")
-        if why is not None:
-            problems.append(((field,), why))
-    problems += _placeholder_problems(kind, gives)
+        if not (is_placeholder(runs) and runs[1:-1] in gives) and runs not in programs and runs not in own \
+                and not unknown:
+            problems.append(((field,), f"{runs!r} is none of femkit's programs in `programs.toml`"
+                                       + (f", nor a file every {kind.brings} holds" if own else "")))
     return problems
 
 
-def _placeholder_problems(kind: StageKind, gives: set[str]) -> list[tuple[tuple, str]]:
-    """Each role named like a document or a record, so one placeholder would name two; and, in each
-    argument list the kind states, each placeholder naming none of its files, documents or records —
-    checked where the kind states its roles — one it writes only when asked named as always handed,
-    or one always written named as one it may lack (definitions.md § 2.2)."""
+def _placeholder_problems(kind: StageKind, gives: set[str], fixed: list[str]) -> list[tuple[tuple, str]]:
+    """Each name two sources of placeholders give — a role named like a document or a name of the
+    closed list ``fixed`` (`stages.toml`'s `placeholders`), a document named like one of those, a
+    program its filler gives named like any of them — so one placeholder would name two; and, in
+    each argument list the kind states, each placeholder naming none of them — checked where the
+    kind states its roles — one it writes only when asked named as always handed, or one always
+    written named as one it may lack (workflow.md § 2.1; definitions.md § 2.2)."""
     problems: list[tuple[tuple, str]] = []
-    taken = reserved(kind.documents)
+    taken = reserved(fixed, kind.documents)
+    problems += [(("documents", d), f"{{{d}}} would name a placeholder of `placeholders` as well as this document")
+                 for d in kind.documents if d in fixed]
     roles = {**{("inputs", r): r for r in kind.stated_inputs()}, **{("outputs", r): r for r in kind.stated_outputs()},
              **{("asked", r): r for r in kind.asked}}
     several = {("inputs", r) for r, i in kind.stated_inputs().items() if i.source in SEVERAL}
     problems += [(at, f"{{{r}}} would name a document or a record of the run as well as this file")
                  for at, r in roles.items() if r in taken and at not in several]
+    problems += [(("filled_by",), f"{{{g}}}, a program its filler gives, would name a document, a role or a "
+                                  "placeholder of `placeholders` as well") for g in sorted(gives & {*taken, *roles.values()})]
     known = isinstance(kind.inputs, dict) and isinstance(kind.outputs, dict)
     names = {*taken, *roles.values(), *gives}
     always = set(kind.stated_outputs())
@@ -518,10 +584,11 @@ def file_of(path: str) -> str:
     return PurePosixPath(path).name
 
 
-def reserved(documents) -> set[str]:
-    """The names no role may take, since its placeholder names another file: `{python}`, the
-    documents a stage is handed, and the records its run writes."""
-    return {PYTHON, *RECORDS, *documents}
+def reserved(fixed: Iterable[str], documents: Iterable[str]) -> set[str]:
+    """The names no role may take, since its placeholder names another file: those of the closed
+    list ``fixed`` — `stages.toml`'s `placeholders`, `{python}` and the records a run writes — and
+    the documents a stage is handed (workflow.md § 2.1)."""
+    return {*fixed, *documents}
 
 
 def arguments_problem(template: list[str], run: bool = True) -> str | None:

@@ -2,39 +2,62 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-25); its stages' declaration, the workflow
-graph and the translation — folder writing since ADR 0025 decision 10 —
+**Status:** accepted (2026-11-25). Its stages' declaration, the workflow
+graph and the translation (folder writing since ADR 0025 decision 10) are
 consolidated by
 [ADR 0018](0018-one-graph-from-description-to-execution.md) into
-[`workflow.md`](../contracts/workflow.md); it widens
-[`envs.md`](../contracts/envs.md) § 3.6's tool environment, which
-may now be installed by default and carry checks; what is left of it in plan § 4, T and J.
-Decision 11 and the consequences that have a study state its resources and
-its mesher per environment, one meshing job each, amended by
-[ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1): a
-study names no engine — its `[solve]` and `[meshing]` stated once, the
-engine chosen when it is solved — and the mesh recipe names its mesher,
-which [ADR 0027](0027-the-translation.md) (decision 1) withdraws: the
-recipe names no mesher, each engine's plan realising the mesh; a study's
-solves in one engine are one job, as decision 4 has its meshing.
-Decision 5's "the run keeps the shell it is started in" amended by
-the person's decision of 2026-11-27 ([`envs.md`](../contracts/envs.md) § 5.1): a run
-starts clean, as every call into an environment does, its shell's undeclared
-functions no longer exported, never removed. Decision 4's stage written by
-a later prep amended by [ADR 0027](0027-the-translation.md) (decision 5):
-one prep writes every stage. Its jobs by kind are amended by
-[ADR 0032](0032-one-job-per-case.md) (2026-12-02). There is one job per
-case, and one for the study's geometries. The consequence that `project
-check` observes each group's place is withdrawn by
-[ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02). Decision 3's install
-fingerprint is withdrawn by
-[ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md) (2026-12-03):
-what a step is made from never holds how its environment is installed, so a
-rebuilt environment makes no step anew. Decision 1's
-"femkit's own launcher exports no variable a run could inherit" is narrowed
-by the person's decision of 2026-12-03 ([`envs.md`](../contracts/envs.md)
-§ 8.1). The launcher exports one variable, `FEMKIT_ENV_MANAGER`, the package
-manager's path, and a run may inherit it. It names nothing of the checkout.
+[`workflow.md`](../contracts/workflow.md). It widens
+[`envs.md`](../contracts/envs.md) § 3.6's tool environment, which may be
+installed by default and carry checks. What is left of it is in plan § 4,
+T and J. It is amended:
+
+- by [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision
+  1), in decision 11 and in the consequences that have a study state its
+  resources and its mesher per environment: a study names no engine, and
+  its `[solve]` and `[meshing]` are stated once;
+- by [ADR 0027](0027-the-translation.md): the recipe names no mesher, each
+  engine's plan realising the mesh (decision 1), and one prep writes every
+  stage, where decision 4 had a later prep write one (decision 5);
+- by the person's decision of 2026-11-27, in decision 5's "the run keeps
+  the shell it is started in": a run starts clean, as every call into an
+  environment does. Its shell's undeclared functions are no longer
+  exported, and nothing is removed ([`envs.md`](../contracts/envs.md)
+  § 5.1);
+- by [ADR 0032](0032-one-job-per-case.md) (2026-12-02), in its jobs by
+  kind: there is one job per case, and one for the study's geometries;
+- by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02): the consequence
+  that `project check` observes each group's place is withdrawn;
+- by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
+  (2026-12-03), in decision 3: what a step is made from holds no install
+  fingerprint, so a rebuilt environment makes no step anew;
+- by the person's decision of 2026-12-03, in decision 1's "femkit's own
+  launcher exports no variable a run could inherit": the launcher exports
+  one variable, `FEMKIT_ENV_MANAGER`, the package manager's path, and names
+  nothing of the checkout ([`envs.md`](../contracts/envs.md) § 8.1);
+- by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  (2026-12-04, the person's; not built yet but for decision 3's: plan § 4,
+  checklist item 14b):
+  - in decision 1, `job launch` is no longer the only way a run starts, the
+    launch-door gate goes, and no walk runs femkit. `bash job.sh` in a
+    job's folder runs its stages' `run.sh` in order, with no femkit
+    installed, and femkit's standard-library opener opens each run on the
+    machine that runs it (decision 4);
+  - in decision 3, the machine leaves what a step is made from. A machine,
+    once set, never changes, and a second machine is a second run folder,
+    `runs/<study>/<machine>/` (decisions 1 and 7);
+  - in decision 4, a case's stages after its geometry are one job, a job
+    folder and its `job.sh`, and there is no batch or sequence (decisions 4
+    and 9);
+  - in decision 11, where a meshing task runs is a row of the run layer's
+    one table of where each tool runs (decision 2);
+  - in decision 12, a script's extra modules come as conda or pip packages,
+    or as a zip module under the scripts folder, and an engine's
+    environment may also hold `gmsh`'s tools (decision 3);
+  - its refused alternative of dependent steps in one shell walk is taken
+    where its reasons are answered: `job.sh` runs a job's stages in one
+    walk, and each run's opener, in Python, links only what an earlier
+    stage finished, at the run's start (decision 4; ADR 0037's departures
+    2 and 3).
 
 **Authority:** the reasons and the alternatives only;
 [`jobs.md`](../contracts/jobs.md) §§ 1–6, [`workflow.md`](../contracts/workflow.md)

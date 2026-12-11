@@ -1,8 +1,9 @@
 """The generic check runner and `env validate` (envs.md §§ 4.1, 6.2, 6.5).
 
-The checks here are real programs run through the stand-in manager, which runs
-what it is given (`running_manager`); a GPU check program stands in for a CUDA one. The engines' own
-check programs and readers run against real solvers in the engine tier.
+The checks here are real programs run through the stand-in manager, which runs what it is given, in
+a stand-in environment whose python runs each check's own program in the place of the program of
+femkit's it names by its key (`stand_in_checks`); a GPU check program stands in for a CUDA one. The
+engines' own check programs and readers run against real solvers in the engine tier.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pydantic import ValidationError
 
 from pathlib import Path
 
+from tests.basic.conftest import CHECK_PROGRAM
 from tests.kit import apply, ctx, installed, planned, refused
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import SilentObserver
@@ -38,6 +40,17 @@ PROGRAM = ("import os, sys; from femkit.engines import summary; summary.write(sy
            "threads=int(os.environ['NGS_NUM_THREADS']), omp=int(os.environ['OMP_NUM_THREADS']), "
            "ranks=int(os.environ.get('RANKS', '1')), nousersite=int(os.environ.get('PYTHONNOUSERSITE', '0')), "
            "value=float(sys.argv[2])), VERSIONS)")
+#: Each check's own program, by its ID, as the helpers below write it: what the stand-in environment
+#: runs in the place of the program the check names (`stand_in_checks`).
+TEXTS: dict[str, str] = {}
+
+
+def ran_by(id_: str, text: str, *arguments: str, **fields) -> Check:
+    """A command check naming a program of femkit's by its key, whose own program, ``text``, runs in
+    its place, handed its `{work}` and ``arguments``."""
+    TEXTS[id_] = text
+    return Check(id=id_, kind="command", timeout=60, read="summary", run=["python", CHECK_PROGRAM, "{work}", *arguments],
+                 **fields)
 
 
 def versions(**stated: str) -> str:
@@ -49,12 +62,24 @@ def versions(**stated: str) -> str:
 
 
 def program(id_: str, value: float = 1.0, **fields) -> Check:
-    return Check(id=id_, kind="command", timeout=60, read="summary", run=[
-        "python", "-c", PROGRAM.replace("VERSIONS", versions()), "{work}", str(value)], **fields)
+    return ran_by(id_, PROGRAM.replace("VERSIONS", versions()), str(value), **fields)
 
 
 @pytest.fixture
-def declared(definitions, give_checks, running_manager):
+def given(give_checks, stand_in_checks):
+    """Give a definition these checks, in the test's own copy, each check's own program written
+    where the stand-in environment runs it (`stand_in_checks`)."""
+    _, write = stand_in_checks
+
+    def give(name: str, declared_checks: list[Check], agreements: dict | None = None) -> None:
+        for c in declared_checks:
+            write(c.id, TEXTS[c.id])
+        give_checks(name, declared_checks, agreements)
+    return give
+
+
+@pytest.fixture
+def declared(definitions, given):
     """Give the definition these checks, in the test's own copy, and its environment installed
     and unchecked; its toolchain's launch line, in that copy, one that starts nothing else."""
     recipe = definitions / "environments" / f"{DEFINITION}.toml"
@@ -63,7 +88,7 @@ def declared(definitions, give_checks, running_manager):
     write_toml(recipe, {**data, "toolchain": {**chain, "mpi": {**chain["mpi"], "launch": ["env", "RANKS={ranks}"]}}})
 
     def declare(*declared_checks: Check, agreements: dict | None = None, name: str = NAME):
-        give_checks(DEFINITION, list(declared_checks), agreements)
+        given(DEFINITION, list(declared_checks), agreements)
         return installed(name)
     return declare
 
@@ -77,7 +102,7 @@ def recorded() -> dict[str, CheckOutcome]:
     return {o.id: o for o in record.outcomes}
 
 
-def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variables(declared, running_manager):
+def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variables(declared, stand_in_checks):
     """Fails if a check does not run through the manager in its environment, by its name, or misses its thread
     variables, the fixed ones, the launcher for several ranks, or runs with the user's own
     site-packages on (envs.md § 6.2)."""
@@ -90,16 +115,15 @@ def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variab
     assert all(o.quantities["omp"] == 1 and o.quantities["nousersite"] == 1 for o in got.values())
     conda = load_managers(ctx().definitions)["conda"]
     run_form = " ".join(render(a, {"exe": "", "name": "femkit-" + NAME}) for a in conda.run[1:])
-    ran = [line for line in running_manager.read_text().splitlines() if line.startswith(run_form.split()[0] + " ")]
+    ran = [line for line in stand_in_checks[0].read_text().splitlines() if line.startswith(run_form.split()[0] + " ")]
     assert len(ran) == len(got) and all(line.startswith(run_form + " ") for line in ran)   # each check, in the prefix
 
 
 def stating(id_: str, stated: str, quantities: str = "dict(value=1.0)", **fields) -> Check:
     """A check whose program reports ``quantities`` and states the versions ``stated``, each a
     Python dict's text."""
-    return Check(id=id_, kind="command", timeout=60, read="summary", run=[
-        "python", "-c", f"import sys; from femkit.engines import summary; "
-        f"summary.write(sys.argv[1], {quantities}, {stated})", "{work}"], **fields)
+    return ran_by(id_, f"import sys; from femkit.engines import summary; "
+                       f"summary.write(sys.argv[1], {quantities}, {stated})", **fields)
 
 
 def test_the_runner_holds_the_ranks_and_threads_a_check_reports_to_its_own(declared):
@@ -133,13 +157,13 @@ def test_every_check_runs_and_a_failed_one_makes_the_environment_failing(declare
         "too-big": "failed", "missing": "failed", "other-version": "failed", "no-version": "failed", "fine": "passed"}
 
 
-def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(give_checks, running_manager):
+def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(given):
     """Fails if a tool environment's check — which runs no engine — passes stating no version of
     its tool, or another than the one the environment pins: the version is keyed by the
     environment's own name (envs.md §§ 3.6, 6.4)."""
     pinned = load_environments(ctx().definitions)["web"].version
-    give_checks("web", [stating("right", versions(web=pinned)), stating("wrong", versions(web="v0")),
-                        stating("none", versions(node=pinned))])
+    given("web", [stating("right", versions(web=pinned)), stating("wrong", versions(web="v0")),
+                  stating("none", versions(node=pinned))])
     installed("web")
     validate("web")
     record = read_record(layout.checks_file(facts(ctx(), "web").prefix), ChecksRecord).value
@@ -153,8 +177,7 @@ GPU_PROGRAM = ("import os, sys; from femkit.engines import summary\n"
 
 
 def gpu_program(id_: str, **fields) -> Check:
-    return Check(id=id_, kind="command", timeout=60, read="summary", device=True, run=[
-        "python", "-c", GPU_PROGRAM.replace("VERSIONS", versions()), "{work}"], **fields)
+    return ran_by(id_, GPU_PROGRAM.replace("VERSIONS", versions()), device=True, **fields)
 
 
 def test_validate_runs_the_gpu_checks_only_when_asked_and_reports_what_the_machine_did(declared, monkeypatch):
@@ -195,10 +218,9 @@ def test_a_reference_that_fails_later_fails_the_gpu_result_kept_with_it(declared
     reference fails, or if `validate --gpu` that leaves the environment failing — through a
     reference it ran again — says only that the GPU path failed (envs.md §§ 6.3, 6.5)."""
     broken = tmp_path / "reference-broken"  # a flag file: a check sees no variable of the invocation (envs.md § 5)
-    reference = Check(id="reference", kind="command", timeout=60, read="summary", agree="pair", run=[
-        "python", "-c", "import os, sys; from femkit.engines import summary\n"
-        f"if os.path.exists({str(broken)!r}): sys.exit('broken')\n"
-        f"summary.write(sys.argv[1], dict(value=1.0), {versions()})", "{work}"])
+    reference = ran_by("reference", "import os, sys; from femkit.engines import summary\n"
+                       f"if os.path.exists({str(broken)!r}): sys.exit('broken')\n"
+                       f"summary.write(sys.argv[1], dict(value=1.0), {versions()})", agree="pair")
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
     declared(reference, gpu_program("gpu", agree="pair"), agreements={"pair": Agreement(quantity="value", rtol=1e-9)})
     validate()
@@ -223,7 +245,8 @@ def test_a_disagreement_fails_the_members_the_contract_charges(members, results,
     """Fails if an agreement group misjudges values, or charges a disagreement to the wrong
     members (envs.md § 6.3). A result of None is a check that failed on its own."""
     env = state_module.definition(ctx(), NAME).model_copy(update={
-        "checks": [Check(id=i, kind="command", timeout=60, run=["x"], read="summary", agree="g1", device=d) for i, d in members.items()],
+        "checks": [Check(id=i, kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary", agree="g1",
+                         device=d) for i, d in members.items()],
         "agreements": {"g1": Agreement(quantity="q", rtol=1e-9)}})
     outcomes = {i: CheckOutcome(id=i, outcome="failed") if v is None else CheckOutcome(id=i, outcome="passed", quantities={"q": v})
                 for i, v in results.items()}
@@ -322,7 +345,10 @@ def _junit(tmp_path, body: str, nodes: list[str]) -> dict:
 
 
 def test_the_junit_reader_passes_only_exactly_the_named_tests_all_passing(tmp_path):
-    """Fails if a skipped, missing or extra upstream test counts as passed (envs.md § 6.4)."""
+    """Fails if a skipped, missing or extra upstream test counts as passed, or if one written inside a
+    class is judged failed though it passed — pytest's report names it `module.Class::test`, as the
+    reader must (envs.md § 6.4 `junit`: "exactly the named tests, once each, none failed, errored or
+    skipped")."""
     body = "import pytest\ndef test_a(): pass\ndef test_b(): pass\n@pytest.mark.skip\ndef test_s(): pass\n"
     named = ["tests/test_x.py::test_a", "tests/test_x.py::test_b"]
     assert _junit(tmp_path / "1", body, named) == {"tests": 2, "passed": 2}
@@ -330,17 +356,12 @@ def test_the_junit_reader_passes_only_exactly_the_named_tests_all_passing(tmp_pa
         _junit(tmp_path / "2", body, named + ["tests/test_x.py::test_s"])
     with pytest.raises(ValueError):
         junit.read(report(tmp_path / "1", named[:1]))
-
-
-def test_a_passing_test_inside_a_class_counts_as_passed(tmp_path):
-    """Fails if an upstream test written inside a class is judged failed though it passed: pytest's
-    report names it `module.Class::test`, as the reader must (envs.md § 6.4)."""
-    body = "class TestC:\n    def test_m(self): pass\n"
-    assert _junit(tmp_path, body, ["tests/test_x.py::TestC::test_m"]) == {"tests": 1, "passed": 1}
+    in_a_class = "class TestC:\n    def test_m(self): pass\n"
+    assert _junit(tmp_path / "3", in_a_class, ["tests/test_x.py::TestC::test_m"]) == {"tests": 1, "passed": 1}
 
 
 
-def test_validate_runs_the_commands_its_plan_shows(declared, running_manager):
+def test_validate_runs_the_commands_its_plan_shows(declared, stand_in_checks):
     """Fails if `env validate` runs a check's command other than its plan's — built again when
     it runs — beyond the check's own folder, known only then; or if the plan shows the command
     without the launcher a check on several ranks runs under (api.md § 3, envs.md § 6.2)."""
@@ -350,7 +371,7 @@ def test_validate_runs_the_commands_its_plan_shows(declared, running_manager):
     commands = {s.id.split(":", 1)[1]: list(s.argv) for s in shown.steps if s.argv}
     assert set(commands) == {"serial", "spread"} and "RANKS=2" in commands["spread"]   # the launcher, in the plan
     op.apply(shown, c)
-    calls = running_manager.read_text().splitlines()           # each call to the manager: its arguments
+    calls = stand_in_checks[0].read_text().splitlines()        # each call to the manager: its arguments
     for check, argv in commands.items():
         pattern = re.escape(" ".join(argv[1:])).replace(re.escape(checks.WORK), r"(\S+)")
         hits = [m for line in calls if (m := re.fullmatch(pattern, line))]

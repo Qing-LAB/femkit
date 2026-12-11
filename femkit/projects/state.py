@@ -30,7 +30,7 @@ from femkit.core.view import Shows
 from femkit.definitions import catalogue
 from femkit.jobs import addresses
 from femkit.projects import demos, door, names
-from femkit.projects.door import Opened, Part
+from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.layout import Layout
 from femkit.projects.project import Project
 
@@ -56,20 +56,20 @@ BINDING = states.Binding("part", {
    choices={"engine": lambda f: f.engines}, drawn=True)
 
 
-def on(opened: Opened, part: Part, issues: Iterable[Issue]) -> list[Issue]:
+def on(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue]:
     """The findings among ``issues`` on ``part``, by their subject — a file of it, `<kind>:<name>@<file>`,
     among them (`Opened.owner`; projects.md § 8)."""
     return [i for i in issues if opened.owner(i.subject) is part]
 
 
-def errors(opened: Opened, part: Part, issues: Iterable[Issue]) -> list[Issue]:
+def errors(opened: Opened, part: ProjectPart, issues: Iterable[Issue]) -> list[Issue]:
     """The errors among ``issues`` on ``part`` (`on`): what stops what it would stop — its state
     `errors`, and the prep of a study that uses it (projects.md § 8; models.md § 5.3). A warning or
     a note stops nothing."""
     return [i for i in on(opened, part, issues) if i.severity == "error"]
 
 
-def facts(opened: Opened, part: Part, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
+def facts(opened: Opened, part: ProjectPart, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
           broken: Iterable[str]) -> PartFacts:
     """The part's facts, from the project as opened, the findings on its parts, the studies whose
     cases `study prep` can make, by their addresses, each with the engines that can solve it — none
@@ -83,7 +83,7 @@ def facts(opened: Opened, part: Part, issues: Iterable[Issue], prepares: Mapping
                      engines=tuple(held) if held is not None else None)
 
 
-class Seen(NamedTuple):
+class PartSeen(NamedTuple):
     """A part's state, by its name, its block's word, and its next steps (projects.md § 8; web.md
     § 7.6)."""
 
@@ -100,7 +100,7 @@ def erred(issues: Iterable[Issue]) -> bool:
 
 
 def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
-            broken: Iterable[str]) -> dict[str, Seen]:
+            broken: Iterable[str]) -> dict[str, PartSeen]:
     """Each part's state, its word and its next steps, by its address, from the project's findings
     ``issues``, the studies whose cases `study prep` can make, ``prepares``, by their addresses,
     each with the engines that can solve it, which its prep asks of, and the studies a part they use
@@ -114,7 +114,7 @@ def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Map
     for address, part in opened.parts.items():
         f = facts(opened, part, issues, prepares, broken)
         state = machine.observe(f)
-        out[address] = Seen(state.value, machine.word(state), machine.next(state, f) if offered else ())
+        out[address] = PartSeen(state.value, machine.word(state), machine.next(state, f) if offered else ())
     return out
 
 
@@ -123,7 +123,7 @@ def heading(ctx: Context) -> str:
     return catalogue.machine(ctx, BINDING).heading or ""
 
 
-def steps(seen: dict[str, Seen], order: Iterable[str]) -> list[view.Action]:
+def steps(seen: dict[str, PartSeen], order: Iterable[str]) -> list[view.Action]:
     """Every part's next steps, the parts in ``order``, each step once (projects.md § 8)."""
     return list({a.command: a for address in order if address in seen for a in seen[address].next}.values())
 
@@ -131,13 +131,13 @@ def steps(seen: dict[str, Seen], order: Iterable[str]) -> list[view.Action]:
 # ------------------------------------------------------------------ a project folder (projects.md § 7)
 
 @dataclass(frozen=True)
-class FolderFacts:
+class ProjectFolderFacts:
     """What is observed of a project folder under the projects root: the jobs still running in it,
     and another host's, which may — the jobs domain's one containment test — and, for a demo's place,
     its demo's facts; the folders an upload may go into."""
 
     project: str                                    # its name: its path from the projects root
-    held: tuple[addresses.Address, ...]             # each job running in it, or another host's that may
+    held: tuple[addresses.JobAddress, ...]             # each job running in it, or another host's that may
     demo: demos.DemoFacts | None                    # for `demos/<template>`, its demo's facts
     folders: tuple[str, ...] = ()                   # the folders of it an upload may go into
     named: bool = False                             # `project demos` names its demo: whether a changed one
@@ -167,13 +167,22 @@ FOLDER = states.Binding("project_folder", {
     "edited": lambda f: f.demo is not None and bool(f.demo.edited),
 }, values={"project": lambda f: f.project, "job": lambda f: f.job, "jobs": lambda f: f.jobs},
    choices={"folder": lambda f: f.folders}, reads=frozenset({"held", "free"}),
-   acts=frozenset({"rename", "remove", "archive", "upload"}), tasks=frozenset({PLACE, REPLACE, LEAVE}),
+   acts=frozenset({"rename", "remove", "archive", "upload", demos.CHECK}), tasks=frozenset({PLACE, REPLACE, LEAVE}),
    past=demos.BINDING, hands=lambda f: f.demo)
 
 
 def folder_machine(ctx: Context) -> states.Machine:
     """The project folder's machine, read from `project_folder.toml`, past it a demo's (`demo.toml`)."""
     return catalogue.machine(ctx, FOLDER)
+
+
+def checking(ctx: Context, top: Path, layout: Layout, project: Project) -> list[view.Action]:
+    """The check of the project ``project`` under the projects root ``top``, as its folder's state
+    allows it — its table's `check` row: what an operation that writes the project's files ends with
+    (projects.md § 8; api.md § 2.3)."""
+    m = folder_machine(ctx)
+    f = folder_facts(ctx, top, layout, project)
+    return list(m.next(m.observe(f), f, demos.CHECK))
 
 
 def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
@@ -191,11 +200,11 @@ def upload_folders(project: Project, layout: Layout) -> tuple[str, ...]:
     return tuple(sorted(found))
 
 
-def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False) -> FolderFacts:
+def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False) -> ProjectFolderFacts:
     """The facts of the project folder ``project`` under the projects root ``top``: the jobs still
     running in it, and for a demo's place, `demos/<template>`, its demo's facts — ``named``, whether
     `project demos` names that demo."""
     steps = names.steps(project.name)
     folders = upload_folders(project, layout) if project.folder.is_dir() else ()
     demo = demos.facts(ctx, top, layout, steps[1], folders) if len(steps) == 2 and steps[0] == layout.demos else None
-    return FolderFacts(project.name, tuple(addresses.inside(project.folder)), demo, folders, named)
+    return ProjectFolderFacts(project.name, tuple(addresses.inside(project.folder)), demo, folders, named)

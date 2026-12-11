@@ -11,20 +11,21 @@ import platform
 
 from tests.kit import apply
 from femkit.jobs import record
-from femkit.jobs.record import Record
+from femkit.jobs.record import MachineRecord
 
 
 def test_the_probe_reads_this_machine_and_its_record_survives_the_disk():
     """Fails if the probe cannot read this machine into a record that loads, cannot write it
     as `job probe --write` does, or — on a machine with a scheduler — reads no partition, no
-    node group, or a queue on a partition it did not read."""
+    node group, or a queue on a partition it did not read (jobs.md § 9.2; § 9.1; § 7: the
+    scheduler readers, tested on the cluster's own output)."""
     for request in ({"key": "activation.preamble", "no_preamble": True},       # a record needs them
                     {"key": "activation.command", "value": ["source activate"]}):
         apply("config.set", **request)            # each command its own context, as on the command line
     outcome = apply("job.probe", name="probe-test", write=True)
     assert outcome.ok() and outcome.file == str(record.path("probe-test")), outcome.text()
     r = record.read(record.path("probe-test"))
-    assert Record.model_validate(outcome.record) == r
+    assert MachineRecord.model_validate(outcome.record) == r
     assert r.host.architecture == platform.machine()
     said = "; ".join(r.notes + [f"{w}: {why}" for w, why in record.unknowns(r)])
     if r.scheduler.commands:

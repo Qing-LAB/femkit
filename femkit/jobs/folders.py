@@ -2,15 +2,15 @@
 `job prepare` leaves in it, a launch folder's records, and a folder's state by the rules
 `femkit/data/states/calculation.toml` declares.
 
-femkit writes a folder through `write` alone — the request, its inputs and the maker's files —
+femkit writes a folder through `write` alone — the request, its inputs and a stage's record —
 a launch folder's `maker.json` from the action its maker names — before its first prepare, and,
 where a maker planned the folder's prepare in memory, the files that prepare writes, with them,
 whole (jobs.md § 3); its maker writes its request again, its resources alone, through `restate`;
 nothing else writes into it but `job prepare`, `job launch`, a run's script and a run's records
 (jobs.md § 1.1). A request's text is `request_text`'s, whoever writes it, so a prepare planned in
-memory records the SHA-256 of the very text written. A maker reads its own file of a folder
-through `maker_file` and `read_made` — the jobs domain alone forms a path inside a calculation
-folder (framework.md § 1, rule 2).
+memory records the SHA-256 of the very text written. A stage's record in its folder is found and
+read through `record_file` and `read_record` — the jobs domain alone forms a path inside a
+calculation folder (framework.md § 1, rule 2).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from femkit.core.schema import DefinitionError, Model, validate
 from femkit.definitions import catalogue
 from femkit.jobs import addresses, layout, makers, record, runs
 from femkit.jobs.request import JobRequest, Resources, context
-from femkit.jobs.runs import Job
+from femkit.jobs.runs import RunJob
 
 
 # ------------------------------------------------------------------ what a folder holds
@@ -97,7 +97,7 @@ class LaunchRecord(Model):
 
     time: str = Field(description="when it went")
     identity: str = Field(description="the machine it was launched from")
-    job: Job = Field(description="the job's process")
+    job: RunJob = Field(description="the job's process")
     listed: list[Listed] = Field(description="its stages, in order")
 
 
@@ -107,28 +107,28 @@ def request_text(ctx: Context, request: JobRequest) -> str:
     planned in memory records its SHA-256 before it is written (jobs.md § 3)."""
     named = layout.read_once(ctx)
     req = validate(JobRequest, request.model_dump(mode="json", exclude_defaults=True), named.name("request"),
-                   context(named.reserved()))
+                   context(layout.reserved(ctx)))
     return persist.toml_text(req.model_dump(mode="json", exclude_defaults=True))
 
 
 def write(ctx: Context, folder: Path, request: JobRequest, files: Mapping[str, bytes],
           prepared: Mapping[str, bytes] | None = None, maker: view.Action | None = None) -> Path:
     """The one writer of a calculation or launch folder (jobs.md § 1.1): a new folder at ``folder``,
-    written whole — its request, its inputs and its maker's files, each by its path from the folder
+    written whole — its request, its inputs and a stage's record, each by its path from the folder
     with its bytes; given ``maker``, the action that writes it again, as its `maker.json`, which the
     catalogue names — and, given ``prepared``, the files its prepare planned in memory writes, by
     their names, with them (jobs.md § 3: "the folder and its prepared files are then written
     together"). An input the request lists that ``files`` does not hold, or a file of ``files``
     taking a name a folder or a run holds of femkit's own, is a defect of the maker; so is a folder
-    there already. A maker's file named by its maker — a stage's `stage.json`, as the workflow
-    declares it — is written as any other."""
+    there already. A stage's record, named as the workflow declares it — `stage.json` — is written
+    as any other."""
     named = layout.read_once(ctx)
     text = request_text(ctx, request)
     held = {Path(p).parts[0] for p in files}
     missing = [i for i in request.inputs if i not in files and Path(i).parts[0] not in held]
     if missing:
         raise ValueError(f"{folder}: the request lists {', '.join(missing)}, which no file given is")
-    taken = sorted(p for p in files if Path(p).parts[0] in named.reserved())
+    taken = sorted(p for p in files if Path(p).parts[0] in layout.reserved(ctx))
     if taken:
         raise ValueError(f"{folder}: {', '.join(taken)} take a name of femkit's own")
     again = {named.name("maker_action"): persist.json_text(
@@ -143,7 +143,7 @@ def restated(ctx: Context, folder: Path, resources: Resources) -> JobRequest:
     named = layout.read_once(ctx)
     held = runs.request_of(ctx, folder).model_dump(mode="json", exclude_defaults=True)
     return validate(JobRequest, {**held, "resources": resources.model_dump(mode="json", exclude_defaults=True)},
-                    named.name("request"), context(named.reserved()))
+                    named.name("request"), context(layout.reserved(ctx)))
 
 
 def restated_job(ctx: Context, launch: Path, job: Resources, member: Resources) -> dict[Path, JobRequest]:
@@ -189,33 +189,41 @@ def made_with(ctx: Context, f: "FolderFacts") -> Prepared | None:
     return held.value if held.reads else None
 
 
+def copies(ctx: Context, inputs: list[str], held: Prepared | None) -> list[str]:
+    """What `job launch` copies from a calculation folder into each run, by their names there: each
+    file the catalogue marks `copied` (jobs.md § 1.1) — its stand-in for the request's inputs being
+    ``inputs``, and its stand-in for femkit's programs each file of femkit's code `prepared.json`,
+    ``held``, records."""
+    names = layout.read_once(ctx)
+    named = {"inputs": inputs, "programs": list(held.copied) if held is not None else []}
+    return [name for role in names.copied() for name in named.get(role, [names.name(role)])]
+
+
 def own_files(ctx: Context, run: Path) -> list[str]:
-    """The files a run left (jobs.md § 5.1): everything in it but what its launch copied in — the
-    catalogue's own files, the request's inputs, and each file of femkit's its copy of
-    `prepared.json` records."""
-    copied = set(layout.read_once(ctx).copied())
+    """The files a run left (jobs.md § 5.1): everything in it but what its launch copied in
+    (`copies`), as its own copies of the request and of `prepared.json` say."""
     try:
-        copied |= set(runs.request_of(ctx, run).inputs)
+        inputs = runs.request_of(ctx, run).inputs
     except DefinitionError:
-        pass
+        inputs = []
     held = prepared(ctx, run)
-    copied |= set(held.value.copied) if held.reads else set()
+    copied = set(copies(ctx, inputs, held.value if held.reads else None))
     if not run.is_dir():
         return []
     return sorted(p.relative_to(run).as_posix() for p in run.rglob("*")
                   if p.is_file() and p.relative_to(run).parts[0] not in copied)
 
 
-def maker_file(folder: Path, name: str) -> Path:
-    """Where the file ``name`` its maker keeps beside the request lies in ``folder`` — a stage's
-    `stage.json`, as the workflow declares it (jobs.md § 1.1)."""
+def record_file(folder: Path, name: str) -> Path:
+    """Where a stage's record, the file ``name`` beside the request, lies in ``folder`` — `stage.json`,
+    as the workflow declares it (jobs.md § 1.1)."""
     return folder / name
 
 
-def read_made(folder: Path, name: str, model: type[Model]) -> persist.Read:
-    """The maker's file ``name`` of ``folder``, read by ``model``: there or not, and why it does not
-    read (jobs.md § 1.1)."""
-    return persist.read_record(maker_file(folder, name), model)
+def read_record(folder: Path, name: str, model: type[Model]) -> persist.Read:
+    """A stage's record, the file ``name`` of ``folder``, read by ``model``: there or not, and why it
+    does not read (jobs.md § 1.1)."""
+    return persist.read_record(record_file(folder, name), model)
 
 
 def launch_record(ctx: Context, folder: Path) -> persist.Read:
@@ -315,7 +323,7 @@ class FolderFacts:
     launched: bool                          # a launch folder's launch.json is there
     apart: Path | None                      # a member or part it names — or one of theirs — prepared apart
     launch: Path | None                     # the launch folder that holds it, not launched yet
-    newest: runs.Seen | None                # its newest run, observed
+    newest: runs.RunSeen | None                # its newest run, observed
     all_finished: bool = False              # a launch folder: each member or part it names finished
     waits_on: Path | None = None            # a launch folder not launched yet none of whose members has its
                                             # inputs finished: the folder the first such input is made in
@@ -483,7 +491,7 @@ def all_finished(ctx: Context, folder: Path) -> bool:
 def unfinished_input(ctx: Context, folder: Path, job: set[Path]) -> Path | None:
     """The folder the first input of the calculation folder ``folder`` is made in that it shares
     from outside its job — ``job``, every folder of it — whose newest run has not finished (jobs.md
-    § 5.5, readiness), a share read `through` others by the first folder it is read through; none
+    § 5.5, readiness), a share taking from others' runs by the first folder whose run leads to it; none
     where every such input finished."""
     try:
         req = runs.request_of(ctx, folder)
@@ -491,7 +499,7 @@ def unfinished_input(ctx: Context, folder: Path, job: set[Path]) -> Path | None:
         return None
     finished = runs.machine(ctx).states.finished
     for share in req.shares:
-        made = at(folder, (share.through or [share.folder])[0])
+        made = at(folder, (share.takes_from or [share.folder])[0])
         if made in job:
             continue
         newest = runs.newest(ctx, made)

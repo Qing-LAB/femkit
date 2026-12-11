@@ -16,11 +16,10 @@ from femkit.core import dirs, persist
 from femkit.core.persist import read_json, write_json
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
-from femkit.engines import parsing
+from femkit.engines import parsing, reporting
 from femkit.engines.stages import documents
 from femkit.models import inputs as solving
-from tests.engine.test_geometry_steps import DISK_CONTRACT, disk, staged
-from tests.kit import ctx, inside, mesh
+from tests.kit import ctx, disk, inside, mesh, staged
 
 SHIPPED = dirs.definitions()
 
@@ -28,18 +27,19 @@ SHIPPED = dirs.definitions()
 def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_its_elements(tmp_path):
     """Fails if ElmerGrid's conversion of the unit disk meshed at order 2 fails, or its report
     leaves out a handed group or holds another number of its elements than the region map of the
-    mesh it converts (geometry.md § 5: "Every handed group must be in the report, with at least one
-    region and one element there")."""
+    mesh it converts (geometry.md § 5: "Every group must be there, at its dimension where the document
+    states one, with at least one element, and with a region where the document names them"; § 8:
+    "a converter can drop a group's name silently")."""
     contract = disk(tmp_path)
     assert mesh(tmp_path, contract, size=0.2, order=2).ok
-    write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=DISK_CONTRACT["groups"]))
+    write_json(tmp_path / "handed.json", documents.make("handed", dimension=2, groups=contract["groups"]))
     write_json(tmp_path / "ranks.json", documents.make("ranks", ranks=1))
     converted = inside("elmer", ["python", staged("elmer/convert.py", tmp_path), "mesh.msh", "handed.json",
                                  "ranks.json", "mesh", "report.json"], tmp_path)
     assert converted.ok, converted.stdout
     report = documents.check("report", read_json(tmp_path / "report.json"))["groups"]
     regions = read_json(tmp_path / "regions.json")["groups"]
-    assert sorted(report) == sorted(DISK_CONTRACT["groups"])
+    assert sorted(report) == sorted(contract["groups"])
     for group in report:
         assert report[group]["elements"] == regions[group]["elements"] > 0, group
 
@@ -65,16 +65,17 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     definition names for its read, handed each result file its fixture declares by its role, the
     run-status record of the run that wrote them and each group's regions — refuses, or gives a
     standard form whose nodes, groups or a coordinate's least or greatest over a group's nodes are
-    not what its fixture says (models.md § 9.1: "for `read`, result files the engine wrote,
-    measured, and the standard form they must give")."""
+    not what its fixture says (models.md § 9.1: "for `read`: result files the engine wrote,
+    measured"; "It also holds the standard form they must give")."""
     d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
     p, given = solving.parser(d), fixture.given
     held = Path(p.__file__).parent / "fixtures"
     stages, artifacts = catalogue.stages(ctx()), catalogue.artifacts(ctx())
     formulation = catalogue.formulations(ctx())[given["formulation"]]
     status = parsing.shared(stages.status)
-    log = (held / given["log"]).read_text(encoding="utf-8")
-    write_json(tmp_path / "status.json", p.status(parsing.Run(log=log, exit=given["exit"])))
+    log = (held / given["log"]).read_text(encoding="utf-8") if "log" in given else ""
+    messages = reporting.records(str(held / given["messages"])) if "messages" in given else []
+    write_json(tmp_path / "status.json", p.status(parsing.Run(log=log, exit=given["exit"], messages=messages)))
     write_json(tmp_path / "report.json", documents.make("report", groups={
         name: {"regions": regions, "elements": 1} for name, regions in given["groups"].items()}))
     form_type = next(t for t, a in artifacts.items() if a.form is not None)

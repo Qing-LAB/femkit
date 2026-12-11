@@ -4,7 +4,8 @@
 // fill, are all read from here.
 
 import { createContext, useContext } from "react";
-import type { GraphNode, OperationInfo, Page } from "../generated/schemas";
+import bundle from "../generated/bundle.json";
+import type { Carried, GraphNode, OperationInfo, Page } from "../generated/schemas";
 
 export interface Declared {
   page: Page;
@@ -51,27 +52,30 @@ export function sentence(templates: string[],
   return chosen === undefined ? undefined : said(chosen, values as Record<string, string>);
 }
 
-/** What a wire of ``type`` carries, as the declaration colours it (`wires`; web.md § 8.1): the declared
- *  key the type is — never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the plain
+/** What a wire of ``type`` carries, as the declaration colours it (web.md § 8.1): the declared key the
+ *  type is — a part kind or an object type (`wires`), or a file type the declaration is served with
+ *  (`file_types`) — never a key it only begins with (`mesher` is no `mesh`); or none, drawn in the plain
  *  wire's. */
 export function carried(page: Page, type: string): string | undefined {
-  return type in page.wires ? type : undefined;
+  return type in page.wires || type in page.file_types ? type : undefined;
 }
 
-const FORM_END = ":";       // what ends an address's form, its first word: the address grammar's
-                            // (projects.md § 5; core.md § 2)
+/** The colour and the words of what a wire carries, by the key `carried` gives. */
+export function carrying(page: Page, key: string): Carried {
+  return page.wires[key] ?? page.file_types[key];
+}
 
 /** A node's icon: its kind's, under its family — the one home of a node's icon (web.md § 8.1). */
 export function iconOf(page: Page, node: GraphNode): string | undefined {
   return page.kinds[node.family]?.[node.kind];
 }
 
-/** How a node's card is told apart (web.md §§ 2.2, 8.1): the section whose colour and shape it wears — a
- *  part's own, a stage's the one its kind is made from — and its kind's icon. */
+/** How a node's card is told apart (web.md §§ 2.2, 8.1): the section whose colour and shape it wears, as
+ *  its node gives it — a part's own, a stage's the one its kind is made from — and its kind's icon. */
 export interface Look { section?: string; shape?: string; icon?: string }
 
 export function lookOf(page: Page, node: GraphNode): Look {
-  const section = node.family === "stage" ? page.stages[node.kind]?.section : node.section ?? undefined;
+  const section = node.section ?? undefined;
   return { section, shape: section ? page.sections[section]?.shape : undefined, icon: iconOf(page, node) };
 }
 
@@ -88,6 +92,6 @@ export function kindOf(page: Page, node: GraphNode): string {
 /** The family of the node ``address`` names (web.md § 8.1, `families`): the one the declaration is served
  *  with for its form's first word, the address grammar's (`addressed`); none for a form no family draws. */
 export function familyOf(page: Page, address: string): string | undefined {
-  const [word] = address.split(FORM_END, 1);
+  const [word] = address.split(bundle.grammar.form, 1);
   return page.addressed[word];
 }

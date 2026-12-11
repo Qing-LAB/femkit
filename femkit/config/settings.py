@@ -24,6 +24,7 @@ from femkit.core.operations import Context
 from femkit.core.persist import TOMLDocument, document_set, plain_value, read_document, write_document
 from femkit.core.schema import DefinitionError, Model, classes, closed, described, field_extras, load_toml, validate
 from femkit.core.words import quoted
+from femkit.definitions import catalogue
 from femkit.definitions.catalogue import shipped, templates_dir
 
 FILE_NAME = "config.toml"
@@ -71,13 +72,13 @@ def _absolute(path: Path) -> Path:
 AbsolutePath = Annotated[Path, AfterValidator(_absolute)]
 
 
-class Section(Model):
+class ConfigSection(Model):
     """A config.toml section: TOML gives native types, so none is converted."""
 
     model_config = ConfigDict(strict=True)
 
 
-class Paths(Section):
+class Paths(ConfigSection):
     projects: AbsolutePath | None = Field(
         default=None,
         strict=False,  # TOML has no path type: the text becomes a path
@@ -89,7 +90,7 @@ class Paths(Section):
     )
 
 
-class BuildChoices(Section):
+class BuildChoices(ConfigSection):
     cuda_architectures: list[str] | None = Field(
         default=None,
         description="the GPU architectures the -cuda environments are built for",
@@ -106,7 +107,7 @@ class BuildChoices(Section):
     )
 
 
-class Activation(Section):
+class Activation(ConfigSection):
     preamble: list[str] | None = Field(
         default=None,
         description="the shell lines a job runs here first, if any, such as a `module load`",
@@ -119,7 +120,7 @@ class Activation(Section):
     )
     command: str | None = Field(
         default=None,
-        description="how a shell here enters an environment: a form your manager declares, such as `conda activate`",
+        description="how a shell here enters an environment: a form your manager declares",
         examples=["source activate"],
         json_schema_extra=_unset("`job probe --write` and `serve start` are refused",
                                  ask="How does a shell here enter an environment, after those lines?",
@@ -127,7 +128,7 @@ class Activation(Section):
     )
 
 
-class Web(Section):
+class Web(ConfigSection):
     upload_max_mb: PositiveInt | None = Field(
         default=None,
         description="the largest file, in MB, you may upload from the page",
@@ -262,10 +263,6 @@ ACTIVATION = (PREAMBLE, COMMAND)
 PROJECTS = "paths.projects"
 UPLOAD_LIMIT = "web.upload_max_mb"
 
-#: Bytes in a megabyte, as `web.upload_max_mb` counts them (config.md § 3.1).
-MB = 1_000_000
-
-
 def person_states(among: Iterable[str] | None = None) -> list[str]:
     """The keys only the person states, of ``among`` or of every key: their field declares the
     question `config init` asks (`ask`), and nothing is in effect while they are unset (`IN_EFFECT`)
@@ -280,7 +277,7 @@ def unstated(values: Any, among: Iterable[str] | None = None) -> list[str]:
     return [d for d in person_states(among) if value_of(values, key(d)) is None]
 
 
-def steps(dotted: list[str], note: str | None = None, machine: view.Machine | None = None) -> tuple[view.Action, ...]:
+def steps(dotted: list[str], note: str | None = None, machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
     """The step that states each of these keys — for the machine ``machine``, where it is another's —
     chosen from its field's declaration (config.md § 3.2): a key `config init` asks for (`ask`) is
     `config init`, which asks for it in words (`asking`), once for all of them; any other — one
@@ -290,7 +287,7 @@ def steps(dotted: list[str], note: str | None = None, machine: view.Machine | No
     return (*asking(asked, machine), *setting([d for d in dotted if d not in asked], note, machine))
 
 
-def asking(unset: list[str], machine: view.Machine | None = None) -> tuple[view.Action, ...]:
+def asking(unset: list[str], machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
     """The step for the keys `config init` asks for, ``unset`` — bare `config init`, which asks for
     each in words — for the machine ``machine``, where it is another's; none where none is unset —
     never an example written as if it were the person's (config.md § 3.2; workflow.md § 7)."""
@@ -298,7 +295,7 @@ def asking(unset: list[str], machine: view.Machine | None = None) -> tuple[view.
     return (view.command(CONFIG_INIT, note=f"asks for {' and '.join(unset)}", machine=machine),) if unset else ()
 
 
-def setting(dotted: list[str], note: str | None = None, machine: view.Machine | None = None
+def setting(dotted: list[str], note: str | None = None, machine: view.OtherMachine | None = None
             ) -> tuple[view.Action, ...]:
     """Each form of `config set` for each of these keys, one step for each — for the machine
     ``machine``, where it is another's (config.md § 3.2): its value to fill, the words the key takes,
@@ -321,7 +318,7 @@ def setting(dotted: list[str], note: str | None = None, machine: view.Machine | 
 UNSET = "setting-unset"
 
 
-def unset_refusal(dotted: list[str], said: str, machine: view.Machine | None = None,
+def unset_refusal(dotted: list[str], said: str, machine: view.OtherMachine | None = None,
                   more: Iterable[view.Action] = ()) -> Unstated:
     """The refusal of a step that needs these keys while they are unset — `Unstated` · `setting-unset`,
     about the first of them, one key, never several joined — its next steps each key's (`steps`), for
@@ -330,7 +327,7 @@ def unset_refusal(dotted: list[str], said: str, machine: view.Machine | None = N
     return Unstated(said, (*steps(dotted, machine=machine), *more), code=UNSET, subject=dotted[0])
 
 
-def setting_to(dotted: str, values: list[Any], machine: view.Machine | None = None) -> tuple[view.Action, ...]:
+def setting_to(dotted: str, values: list[Any], machine: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
     """`config set` of the key ``dotted`` to each of ``values`` — for the machine ``machine``, where it
     is another's (`_stating`): values that would do here, where the one set does not, or one given
     that is not the one set (config.md § 3.2), never an example written as if it were the person's."""
@@ -422,12 +419,21 @@ def load(ctx: Context, *, fresh: bool = False) -> Loaded:
     return _read() if fresh else ctx.cached("config", _read)
 
 
-def upload_limit(ctx: Context) -> int | None:
-    """The largest file one upload may send, in bytes: `web.upload_max_mb`, counted in `MB` — the
-    one reader of it, for the operation's refusal and the web adapter's cap on an upload's body
-    alike (config.md § 3.1); none while it is unset, which the operation refuses."""
+@dataclass(frozen=True)
+class UploadLimit:
+    """The largest file one upload may send: as `web.upload_max_mb` states it, and in bytes."""
+
+    megabytes: int
+    bytes: int
+
+
+def upload_limit(ctx: Context) -> UploadLimit | None:
+    """The largest file one upload may send: `web.upload_max_mb`, its MB the core's one megabyte,
+    turned into bytes through the core's units (core.md § 11) — the one reader of it, for the
+    operation's refusal and the web adapter's cap on an upload's body alike (config.md § 3.1); none
+    while it is unset, which the operation refuses."""
     limit = load(ctx).config.web.upload_max_mb
-    return limit * MB if limit is not None else None
+    return None if limit is None else UploadLimit(limit, catalogue.units(ctx).megabytes(limit))
 
 
 def value_of(config: UserConfig, k: Key) -> Any:

@@ -16,6 +16,10 @@ import socket
 from femkit.core import persist
 from femkit.server.protocol import HEALTH_ROUTE, LOOPBACK, Listen
 
+NONCE_BYTES = 16   # random bytes in a nonce, written as twice as many hexadecimal digits: within the route's
+                   # least and most (web.md § 5)
+ASK_WAIT = 5.0     # seconds an ask waits for its answer, where its caller gives no other
+
 
 def proof(token: str, nonce: str) -> str:
     """What the server answers to ``nonce``: the one formula both sides use."""
@@ -40,9 +44,9 @@ def connection(listen: Listen, timeout: float) -> http.client.HTTPConnection:
     return http.client.HTTPConnection(LOOPBACK, listen.port, timeout=timeout)
 
 
-def ask(listen: Listen, token: str, *, timeout: float = 5.0) -> tuple[bool, str]:
+def ask(listen: Listen, token: str, *, timeout: float = ASK_WAIT) -> tuple[bool, str]:
     """``(answers as itself, one line saying so)``."""
-    nonce = secrets.token_hex(16)
+    nonce = secrets.token_hex(NONCE_BYTES)
     conn = connection(listen, timeout)
     try:
         conn.request("GET", f"{HEALTH_ROUTE}?nonce={nonce}")

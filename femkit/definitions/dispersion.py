@@ -16,7 +16,7 @@ the `materials` package that owns the rule (framework.md § 1)."""
 from __future__ import annotations
 
 from fractions import Fraction
-from typing import Literal
+from typing import Any, Literal, Mapping
 
 from pydantic import Field, ValidationInfo, model_validator
 
@@ -37,7 +37,7 @@ Convention = Literal[CONVENTIONS]
 #: The variables a dataset states the value its data holds at, each as its field of that name
 #: (materials.md § 3): the one declaration — a dataset's fields are made from it
 #: (`Stated`, femkit/materials/material.py), and a source's condition may become only one of
-#: them (`Condition`, femkit/definitions/importers.py).
+#: them (`ImportedCondition`, femkit/definitions/importers.py).
 CONDITIONS: tuple[str, ...] = ("temperature",)
 
 
@@ -110,7 +110,6 @@ class Dispersion(Model):
     @model_validator(mode="after")
     def _declared(self, info: ValidationInfo) -> "Dispersion":
         units = (info.context or {}).get("units")
-        properties = (info.context or {}).get("properties")
         problems: list[tuple[tuple, str]] = []
         science = persist.read_text(dirs.checkout() / self.science)
         if science is None:
@@ -135,15 +134,20 @@ class Dispersion(Model):
             if m.variable not in self.variables:
                 problems.append((("models", name, "variable"), f"{m.variable!r} is none of the variables: "
                                                                f"{', '.join(self.variables)}"))
-            if properties is not None and m.gives not in properties:
-                problems.append((("models", name, "gives"), f"{m.gives!r} is no property of femkit's list: "
-                                                            f"{', '.join(sorted(properties))}"))
             problems += [(("models", name, "sums", s), f"{s!r} is also one of its parameters")
                          for s in m.sums if s in m.parameters]
         if units is not None and not problems:
             problems += self._dimensions(units, bases[0] if bases else None)
-        refuse("Dispersion", problems)
+        refuse("Dispersion", problems + self.references(info.context or {}))
         return self
+
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """Each model's property one of the property list's `properties`, where ``context`` gives
+        them: a check between files (definitions.md § 2.2; materials.md § 2)."""
+        properties = context.get("properties")
+        return [(("models", name, "gives"), f"{m.gives!r} is no property of femkit's list: "
+                                            f"{', '.join(sorted(properties))}")
+                for name, m in self.models.items() if properties is not None and m.gives not in properties]
 
     def _dimensions(self, units: Units, base: str | None) -> list[tuple[tuple, str]]:
         """Every value and unit read by the unit table, and each spectral variable's unit of the

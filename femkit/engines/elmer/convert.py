@@ -17,9 +17,10 @@ Why only bodies and faces (measured 2026-11-25, ElmerGrid of Elmer 26.2): ElmerG
 group's name, and in 3-D an edge or a point group makes it read the mesh as 2-D and drop every body's
 and face's name. OUT is named without a dot, since ElmerGrid cuts an output name at its first dot.
 
-A program run in the meshing job with `documents.py` and `process.py` beside it (framework.md
-§ 1): it imports the standard library, what the `elmer` environment holds — meshio and NumPy —
-`documents`, and `process`, through which it starts ElmerGrid. It exits 0 when it wrote the report;
+A program run in the meshing job with `documents.py`, `process.py` and `report.py` beside it
+(framework.md § 1): it imports the standard library, what the `elmer` environment holds — meshio
+and NumPy — `documents`, `process`, through which it starts ElmerGrid, and `report`, the one writer
+of a report. It exits 0 when it wrote the report;
 1, its last line the reason, when ElmerGrid failed or wrote no `mesh.names`; 2 for a malformed call.
 A handed group whose name ElmerGrid did not keep is left out of the report, and the conversion's
 check names it (`check_report.py`, geometry.md § 8).
@@ -34,9 +35,13 @@ import numpy
 
 import documents
 import process
+import report as reports
 
 #: The two parts of ElmerGrid's `mesh.names`, by the comment line that opens each.
 PARTS = {"names for bodies": "bodies", "names for boundaries": "boundaries"}
+#: Where a group's number and its elements lie in Elmer's mesh, by where its input puts the group
+#: (`documents.placed`): its part of `mesh.names`, and the file that lists its elements.
+HELD = {"body": ("bodies", "mesh.elements"), "boundary": ("boundaries", "mesh.boundary")}
 NAME = re.compile(r"^\$\s*(.+?)\s*=\s*(\d+)\s*$")
 #: The mesh ElmerGrid is given, beside OUT: MESH with the handed groups alone.
 HANDED = "elmer.msh"
@@ -74,21 +79,22 @@ def names(names_file: str) -> dict[str, dict[str, int]]:
 
 
 def report(out: str, groups: dict, dimension: int) -> dict:
-    """Each handed group's regions and elements in Elmer's mesh (geometry.md § 8)."""
+    """Each handed group's regions and elements in Elmer's mesh (geometry.md § 8), as a report
+    holds them."""
     found = names(os.path.join(out, "mesh.names"))
     tally: dict[tuple, int] = {}
-    for name in ("mesh.elements", "mesh.boundary"):
+    for _, name in HELD.values():
         with open(os.path.join(out, name), encoding="utf-8") as f:
             for line in f:
                 key = (name, int(line.split()[1]))
                 tally[key] = tally.get(key, 0) + 1
     out_groups = {}
     for group, d in groups.items():
-        part, file = ("bodies", "mesh.elements") if d == dimension else ("boundaries", "mesh.boundary")
+        part, file = HELD[documents.placed(d, dimension)]
         number = found[part].get(group)
         if number is not None:
             out_groups[group] = {"regions": [number], "elements": tally.get((file, number), 0)}
-    return documents.make("report", groups=out_groups)
+    return out_groups
 
 
 def main(argv: list[str]) -> int:
@@ -122,7 +128,7 @@ def reported(out: str, groups: dict, dimension: int, report_file: str) -> int:
     conversion's check, the one check of a report (`report.held`), names it."""
     if not os.path.isfile(os.path.join(out, "mesh.names")):
         return documents.stop(f"ElmerGrid wrote no {os.path.join(out, 'mesh.names')}")
-    documents.write(report_file, "report", report(out, groups, dimension))
+    reports.write(report_file, report(out, groups, dimension))
     return 0
 
 

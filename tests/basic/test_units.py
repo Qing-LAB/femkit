@@ -8,7 +8,7 @@ from fractions import Fraction
 import pytest
 
 from femkit.core import dirs, persist
-from femkit.core.schema import DefinitionError, Measure, Measured, Model, Number, NumberOrName, load_text, validate
+from femkit.core.schema import DefinitionError, Measure, Measured, Model, Number, load_text, validate
 from femkit.core.units import Quantity, UnitError, UnitTable, Units
 from femkit.definitions.catalogue import load_units
 
@@ -33,8 +33,8 @@ def test_a_toml_number_is_read_exactly_from_the_text_written():
     """Fails if a TOML number reaches a declared file's model through a binary float — `0.1` must
     be 1/10, `1e-9` one billionth, `633e-9` 633 billionths — whichever file it is, a definition
     of femkit's as a person's part, or if a text, a truth value or TOML's `inf` is taken for a
-    number (core.md § 11, "Exact": "a TOML number by the text the person wrote, which `persist`
-    keeps"; § 2, "One TOML reader")."""
+    number (core.md § 11, "Exact": "A TOML number is read by the text the person wrote
+    (`persist.exact_number`)"; § 2: "Every load is exact")."""
     held = load_text('size = { value = 633e-9, unit = "m" }\nplain = 0.1\npoint = { value = [1e-9, 1_000.5], '
                      'unit = "m" }\n', Written, "written.toml")
     assert (held.size.value, held.size.unit) == (Fraction(633, 10 ** 9), "m")
@@ -70,8 +70,9 @@ def test_one_quantity_is_one_exact_value_however_its_unit_is_written(units):
 def test_a_text_is_never_read_as_a_quantity_and_says_the_table_to_write(units, written, right):
     """Fails if a text where a quantity belongs is read as one — the expression grammar retired — or
     if its error does not name the table to write where the text reads as a number and a unit
-    (core.md § 11: "No quantity is written as a text, no expression anywhere but a function in
-    `definitions.py`; a text where a quantity belongs is a finding saying the table to write")."""
+    (core.md § 11: "No quantity is written as a text. No expression is written either, except a
+    function in `definitions.py` …"; "A text where a quantity belongs is a finding, which says the
+    table to write")."""
     with pytest.raises(UnitError) as caught:
         units.measure(written)
     assert (caught.value.right if right is None else persist.inline_text(caught.value.right)) == right
@@ -79,34 +80,15 @@ def test_a_text_is_never_read_as_a_quantity_and_says_the_table_to_write(units, w
 
 def test_a_definitions_name_is_read_only_where_a_definition_may_stand(units):
     """Fails if a definition's name is read where the field's kind cites none — a material's — or
-    is not read as the definition's value where one may stand (core.md § 11: "or, where the
-    field may cite one, a definition's name")."""
+    is not read as the definition's value where one may stand (core.md § 11: "Where the field may
+    cite one, it may instead hold a definition's name, as the field's whole value"; the kind
+    `constant` "allows no definition")."""
     gap = Quantity(Fraction(1, 10 ** 8), LENGTH)
     assert units.measure("gap", {"gap": gap}) == gap
     with pytest.raises(UnitError):
         units.measure("gap")
     with pytest.raises(UnitError):
         units.measure("gap", {"gip": gap})
-
-
-def test_a_number_of_a_points_value_may_be_a_definitions_name_read_as_its_own_value(units):
-    """Fails if a definition's name among a point's or a line's numbers is not read as that
-    definition's value — the unit stating the other numbers, each definition its own — if it is
-    read where the field cites none, or if one the project does not define is not refused with the
-    whole value, the name put right, as what would be right (core.md § 11: "where it may, any
-    number in `value` may be a definition's name instead ..., the unit stating the numbers, each
-    definition its own, so a point follows a swept definition")."""
-    interface = Quantity(Fraction(1, 4), LENGTH)
-    point = Measure[list[NumberOrName]](value=["interface", Decimal("500")], unit="mm")
-    assert units.measure(point, {"interface": interface}) == [interface, Quantity(Fraction(1, 2), LENGTH)]
-    line = Measure[list[list[NumberOrName]]](value=[[0, "interface"], ["interface", 1]], unit="m")
-    assert units.measure(line, {"interface": interface}) == [[Quantity(Fraction(0), LENGTH), interface],
-                                                             [interface, Quantity(Fraction(1), LENGTH)]]
-    with pytest.raises(UnitError):
-        units.measure(point)                                      # a field that cites none: a material's range
-    with pytest.raises(UnitError) as caught:
-        units.measure(point, {"interfaces": interface})
-    assert persist.inline_text(caught.value.right) == '{value = ["interfaces", 500], unit = "mm"}'
 
 
 @pytest.mark.parametrize("unit, factor, base", [
@@ -207,7 +189,8 @@ def test_a_table_that_reads_a_text_two_ways_or_states_a_wrong_unit_does_not_load
 def test_a_value_is_shown_as_its_exact_decimal_where_it_has_one(value, shown):
     """Fails if a value a case holds is shown other than exactly — its decimal where its
     denominator has no prime but 2 and 5, else `p/q` — or its decimal does not read back as the
-    same value (core.md § 11: every operation keeps a value exact)."""
+    same value (core.md § 11: `decimal`, "a value for a person, exactly: its decimal where it has
+    one, else p/q"; "Every operation keeps it exact")."""
     from femkit.core.units import decimal, number
     assert decimal(value) == shown
     if "/" not in shown:
@@ -218,8 +201,8 @@ def test_a_value_is_shown_as_its_exact_decimal_where_it_has_one(value, shown):
 def test_a_value_is_shown_in_the_first_display_unit_of_its_dimension_else_its_canonical_one():
     """Fails if a value shown to a person is not in the first of a study's display units that
     measures its dimension — or, with none, in its canonical unit, exactly — or a plain number is
-    given a unit (core.md § 11: "A value is shown to a person only by a surface: in a study's display
-    units, else in its canonical unit"; models.md § 5, `display`)."""
+    given a unit (core.md § 11: "Only a surface shows a value to a person: in a study's display
+    units, or else in its canonical unit"; `shown`; models.md § 5, `display`)."""
     units = Units(load_units(dirs.definitions()))
     gap = Quantity(Fraction(5, 10**9), (("length", 1),))
     assert units.shown(gap, ["V", "nm", "um"]) == "5 nm"

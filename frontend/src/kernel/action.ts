@@ -108,7 +108,7 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
     const a = act.current!;
     // An upload's file streamed as the body; a file the outcome names taken as the browser's download.
     const body = uploaded(a.operation, request.current);
-    for await (const line of server.apply(a.operation.words, request.current, answer.digest, body)) {
+    for await (const line of server.apply(a.operation, request.current, answer.digest, body)) {
       if (line.kind === "started") {   // its steps as its own run names them (web.md § 1)
         const run: Run = { address: line.started.operation, label: a.label, steps: line.started.steps };
         send("started", { runs: [...at.current.runs, run] });
@@ -131,10 +131,10 @@ export function useAction(onDone?: (result: Shown, ok: boolean) => void) {
     request.current = { ...request.current, ...requestOf({ ...a, fills: [...a.fills, ...at.current.fills] }, given) };
     if (a.operation.effect === "reads") {
       send("reads");
-      return settle(await server.run(a.operation.words, request.current), (r) => ended(r.result, r.ok));
+      return settle(await server.run(a.operation, request.current), (r) => ended(r.result, r.ok));
     }
     send("changes");
-    settle(await server.plan(a.operation.words, request.current), (answer) => {
+    settle(await server.plan(a.operation, request.current), (answer) => {
       const asked = answer.plan.asks.map((q) => q.key).filter((k) => !(k in request.current));
       if (asked.length) return send("asks", { answer, fills: a.operation.fills.filter((f) => asked.includes(f.field)) });
       if (answer.plan.steps.length === 0) {

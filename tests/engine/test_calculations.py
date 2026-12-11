@@ -48,8 +48,8 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
     the record, the prep, any of the three jobs; if prep and each launch do not name the next
     step, the observe job's being `result show`; if a case's midpoint potential is not 0.5 V or its
     solve did not converge; or if any node of any mesh holds a potential farther than round-off
-    from φ = x (testing.md § 1: "one real calculation per engine through `job launch`, checked
-    against analytic or published values")."""
+    from φ = x (testing.md § 1: "One real calculation per engine, made as chapter 7 of the manual
+    makes it"; "Every node's value the read wrote is held to the exact answer")."""
     root = tmp_path / "projects"
     kit.copy_template(root, "laplace_square", "square")
     kit.apply("config.init", no_preamble=True, command="conda activate")
@@ -69,7 +69,7 @@ def test_the_laplace_square_solved_in_elmer_is_phi_equal_to_x_at_every_node(tmp_
         assert (row.observable, unit, row.converged) == ("potential_centre", "V", "yes"), row
         assert abs(float(number) - 0.5) < ROUND_OFF, row
 
-    forms = sorted((root / "square" / "runs" / STUDY / "read").glob("*/run-001/nodes.nc"))
+    forms = sorted((root / "square" / "runs" / STUDY / "local" / "read").glob("*/run-001/nodes.nc"))
     assert len(forms) == CASES
     work = tmp_path / "field"
     work.mkdir()

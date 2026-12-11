@@ -7,12 +7,13 @@ MANAGER_VARIABLE=FEMKIT_ENV_MANAGER
 GROUP=env
 CHANGING_VERBS=(clean install validate bootstrap)
 # The control environment: its name with the manager, the two lists it is made from, from the
-# checkout, and the paths in its prefix the script tests or writes.
+# checkout, and the paths in its prefix the script tests, writes or carries across a rebuild.
 CONTROL_NAME=femkit
 CONTROL_FILES=(femkit/data/channels.txt femkit/data/control.txt)
 CONTROL_PYTHON=bin/python
 CONTROL_STAMP=.femkit/control.sha256
 CONTROL_LINK_RECORD=.femkit/control.link
+CONTROL_COMMAND=bin/femkit
 # How femkit is started on the control Python, as the `femkit` command starts it: these flags,
 # then its entry, by its path in the checkout.
 START_FLAGS=(-I)
@@ -22,6 +23,8 @@ HOME_VARIABLE=FEMKIT_HOME
 HOME_DEFAULT=.local/share/femkit
 HOME_LOCKS=locks
 CONTROL_LOCK=control.lock
+# The line that lists the web servers running, each of which uses the control environment.
+SERVERS='femkit serve status'
 # The command line's own words for a refusal and the heading of its next steps: {reason} and
 # {sentence} are filled by the script; INSTEAD is the sentence of a refusal's next steps.
 REFUSED='refused: {reason}'
@@ -65,6 +68,7 @@ CLEAN_START=(
     'done < <(declare -Fx)'
     'export PATH=/usr/bin:/bin'
     'export PYTHONNOUSERSITE=1'
+    'export PYTHONDONTWRITEBYTECODE=1'
 )
 # What femkit's own process sheds of the shell it is typed in (envs.md § 5.5), a line each.
 FEMKIT_SHEDS=(

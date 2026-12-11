@@ -16,7 +16,7 @@ export function fragment(place: Place, more: Record<string, string> = {}): strin
 /** The viewer's address for a document and its section, opened from the page: its token handed over
  *  in the fragment, as the page's own was (web.md § 5). */
 export function viewer(token: string, place: Place = {}): string {
-  return bundle.addresses.documents + fragment(place, { token });
+  return bundle.addresses.documents + fragment(place, { [bundle.grammar.token]: token });
 }
 
 /** The document and section the address names now. */

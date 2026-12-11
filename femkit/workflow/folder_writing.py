@@ -7,20 +7,24 @@ the batches of a job holding several kinds a sequence, each launch folder named 
 job's sequence, the engine where its kind is keyed by one, the study and the first number none of
 the job's folders takes (`job`).
 
-Its request: the command and `before` and the check rendered from the kind's filled slots with the
-core's one grammar (`render_arguments`, core.md § 2.1), `{python}` left the run's own (jobs.md § 2),
-each femkit program — each argument the one registry of programs holds, wherever it stands — by its
-file's name in the folder; the programs they name that are femkit's, by their paths; `one_process`
-as the kind says; the documents it is handed, the files of the part it brings and, for a solve,
-every file of its input as femkit rendered it, as its inputs; the outputs it gives, a check handed
+Its request: the command — a solve's its form's — and `before` and the check rendered from the
+kind's filled slots with the core's one grammar (`render_arguments`, core.md § 2.1), each
+placeholder one of `stages.toml`'s closed list (`placeholders`, workflow.md § 2.1) — `{python}`
+left the run's own (jobs.md § 2), each record of the run by its name in the catalogue of a run's
+files — or one of the kind's documents or roles, or a program its filler gives (`{solve}`); and
+each femkit program — each argument the one registry of programs holds, wherever it stands — by
+its file's name in the folder; the programs they name that are femkit's, a program its filler
+gives among them where one names it, by their paths; `one_process` as the kind says; the documents
+it is handed, the files of the part it brings and, for a solve, every file of its input as femkit rendered it, as its inputs; the outputs it gives, a check handed
 each it does not name after its arguments; a share for each input, read where the stage before it
-made it, `placed` and `through` as its kind declares — a program of a kind declared `by_role`
-handed each as `ROLE={share:FILE}`; and the resources of the job it lies in, as the study states
-them (§ 5, `identity.within`). Beside the request, the documents and `stage.json`, what it is made
-from (§ 4) and, for a solve, what it was prepared for (models.md § 9.4).
+made it, `placed` and what it `takes_from` as its kind declares — a program of a kind declared
+`by_role` handed each as `ROLE={share:FILE}`; and the resources of the job it lies in, as the study
+states them (§ 5, `identity.within`). Beside the request, the documents and `stage.json`, its record
+(§ 4) and, for a solve, what it was prepared for (models.md § 9.4).
 
-Each document a stage is handed is the one its identity holds, built by identity's builders
-(`identity.built`) from the listed context alone.
+Each document a stage is handed is the one its record holds, built by identity's builders
+(`identity.built`) from the listed context alone; a solve's `parameters`, derived from its writer
+input through its engine's write, is written beside them and is no part of its record.
 """
 
 from __future__ import annotations
@@ -55,24 +59,24 @@ def restated(ctx: Context, s: Made, job: Resources) -> JobRequest | None:
 
 
 @dataclass(frozen=True)
-class Input:
+class SolveInput:
     """A solve's input, as prep rendered it from its engine's parser's form (models.md § 9.1)."""
 
     form: forms.Form
     rendered: dict[str, solving.Rendered]
 
 
-def folder_of(ctx: Context, s: Made, job: Resources, given: Input | None = None) -> tuple[JobRequest, dict[str, bytes]]:
+def folder_of(ctx: Context, s: Made, job: Resources, given: SolveInput | None = None) -> tuple[JobRequest, dict[str, bytes]]:
     """The calculation folder of the stage ``s`` inside a job holding ``job`` (workflow.md § 5): its
     request, and every file beside it, by its name there."""
     kind, artifacts = s.declared, catalogue.artifacts(ctx)
     registry, files_ = catalogue.programs(ctx), layout.read_once(ctx)
-    recorded = files_.documents()           # each record a stage's run holds, by the document it holds
     docs = dict(kind.documents)
     built = {d: persist.json_text(s.documents[d]).encode("utf-8") for d in docs if d in s.documents}
     if given is not None and "parameters" in docs:
         built["parameters"] = persist.json_text(documents.make("parameters", rows=forms.rows(given.form))).encode()
-    values: dict[str, str | None] = {PYTHON: "{" + PYTHON + "}", **docs, **recorded, "log": files_.name("log")}
+    fixed = {p: "{" + p + "}" if p == PYTHON else files_.name(p) for p in catalogue.stages(ctx).placeholders}
+    values: dict[str, str | None] = {**fixed, **docs, **s.programs}
     values |= {role: artifacts[ty].file for role, ty in s.gives.items()}
     values |= {role: None for role, asked in s.asked.items() if not asked}
     share_of = {role: "{" + f"{SHARE}:{artifacts[i.type].file}" + "}" for role, i in s.takes.items()}
@@ -84,8 +88,10 @@ def folder_of(ctx: Context, s: Made, job: Resources, given: Input | None = None)
             return None
         return [file_of(a) if a in registry else a for a in render_arguments(template, values)]
 
+    ran: list[str] = []                   # each program its filler gives that the form's command names
     if given is not None:
-        command = list(given.form.command)
+        command = rendered(list(given.form.command))
+        ran = [s.programs[n] for a in given.form.command for n in _names_in(a) if n in s.programs]
     else:
         command = rendered(s.program)
         if kind.by_role:
@@ -100,11 +106,11 @@ def folder_of(ctx: Context, s: Made, job: Resources, given: Input | None = None)
     request = JobRequest(
         name=f"{s.kind}-{cases.short(s.id)}", environment=s.environment, command=command,
         inputs=sorted(files), resources=identity.within(s.declared, job),
-        programs=identity.programs_in([s.program, s.check, s.before], registry),
+        programs=identity.programs_in([s.program, s.check, s.before, ran], registry),
         one_process=kind.one_process, outputs=[artifacts[ty].file for ty in s.gives.values()],
         before=rendered(s.before), check=check,
         shares=[{"folder": folders.from_here(s.folder, i.source.folder), "file": artifacts[i.type].file,
-                 "placed": i.placed, "through": [folders.from_here(s.folder, x.folder) for x in i.through]}
+                 "placed": i.placed, "takes_from": [folders.from_here(s.folder, x.folder) for x in i.takes_from]}
                 for i in s.takes.values()])
     prepared = None
     if given is not None:
@@ -112,7 +118,7 @@ def folder_of(ctx: Context, s: Made, job: Resources, given: Input | None = None)
                     "input": {name: persist.digest(r.text) for name, r in given.rendered.items()},
                     "command": list(given.form.command), "writes": list(given.form.writes),
                     "scaling": s.handed.scaling.value}
-    return request, {**files, **identity.kept(ctx, s.made, prepared)}
+    return request, {**files, **identity.kept(ctx, s.record, prepared)}
 
 
 def _names_in(argument: str) -> set[str]:
@@ -121,41 +127,43 @@ def _names_in(argument: str) -> set[str]:
 
 # ------------------------------------------------------------------ a study's stages into its jobs
 
-def launch_folder(opened: Opened, study: str, name: str, engine: str | None, number: int) -> Path:
-    """A launch folder of the study, as the door forms it, named `<name>-[<engine>-]<study>-NNN` by
-    the last step of the study's name (workflow.md § 7)."""
+def launch_folder(opened: Opened, study: str, machine: str, name: str, engine: str | None, number: int) -> Path:
+    """A launch folder of the study in ``machine``'s run folder, as the door forms it, named
+    `<name>-[<engine>-]<study>-NNN` by the last step of the study's name (workflow.md § 7)."""
     mid = f"{engine}-" if engine else ""
-    return door.launch_folder(opened, study, f"{name}-{mid}{names.last(study)}-{number:03d}")
+    return door.launch_folder(opened, study, machine, f"{name}-{mid}{names.last(study)}-{number:03d}")
 
 
-def job(opened: Opened, study: str, stages: list[Made], kinds: list[str], batch_of: Mapping[str, str],
+def job(opened: Opened, study: str, machine: str, stages: list[Made], kinds: list[str], batch_of: Mapping[str, str],
         keyed: Mapping[str, bool], sequence: str, engine: str, resources: Resources
         ) -> tuple[Path, dict[Path, JobRequest]]:
-    """One of the study's jobs (workflow.md §§ 5, 7): a batch of each of its kinds' stages it places,
-    in `stages.toml`'s order, and, where it holds several kinds' batches, their sequence — each
-    launch folder numbered by the first number none of them takes yet, its request stating the job's
-    ``resources``; the folder that is the job, and each launch folder's request."""
+    """One of the study's jobs in ``machine``'s run folder (workflow.md §§ 5, 7): a batch of each of
+    its kinds' stages it places, in `stages.toml`'s order, and, where it holds several kinds'
+    batches, their sequence — each launch folder numbered by the first number none of them takes
+    yet, its request stating the job's ``resources``; the folder that is the job, and each launch
+    folder's request."""
     batches = {k: [s for s in stages if s.kind == k] for k in kinds}
     batches = {k: members for k, members in batches.items() if members}
     several = len(batches) > 1
     any_keyed = any(keyed[k] for k in batches)
 
     def folders_at(n: int) -> list[Path]:
-        out = [launch_folder(opened, study, batch_of[k], engine if keyed[k] else None, n) for k in batches]
-        return out + ([launch_folder(opened, study, sequence, engine if any_keyed else None, n)] if several else [])
+        out = [launch_folder(opened, study, machine, batch_of[k], engine if keyed[k] else None, n) for k in batches]
+        return out + ([launch_folder(opened, study, machine, sequence, engine if any_keyed else None, n)]
+                      if several else [])
 
     number = 1
     while any(f.exists() for f in folders_at(number)):
         number += 1
     launches: dict[Path, JobRequest] = {}
     for k, members in batches.items():
-        folder = launch_folder(opened, study, batch_of[k], engine if keyed[k] else None, number)
+        folder = launch_folder(opened, study, machine, batch_of[k], engine if keyed[k] else None, number)
         launches[folder] = JobRequest(name=folder.name, resources=resources,
                                       members=[folders.from_here(folder, s.folder) for s in members])
     if not several:
         (whole,) = launches
         return whole, launches
-    whole = launch_folder(opened, study, sequence, engine if any_keyed else None, number)
+    whole = launch_folder(opened, study, machine, sequence, engine if any_keyed else None, number)
     launches[whole] = JobRequest(name=whole.name, resources=resources,
                                  sequence=[folders.from_here(whole, f) for f in launches])
     return whole, launches

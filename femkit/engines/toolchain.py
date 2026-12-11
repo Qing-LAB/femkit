@@ -4,9 +4,9 @@ It measures and reports; femkit judges the report. Like every program under `fem
 it imports only what framework.md § 1 admits — its own package's `documents.write_bytes` the one
 writer of every file it makes. Its two documents, each `{"schema": SCHEMA, …}`, are defined here
 alone (framework.md § 5, "a document crossing into an environment"): what it is asked, built by
-`spec`, which the control side writes; and what it reports, `KEYS` and the rest, which `report`
-prints whole as its last line, and the control side reads by `persist.json_value`
-(`envs/inside.py`, `reported`).
+`spec`, which the control side writes; and what it reports, `KEYS` and the rest, which the one
+writer of such a report, `femkit.engines.report`, prints whole as its last line, and the control
+side reads by `persist.json_value` (`envs/inside.py`, `reported`).
 
     python -m femkit.engines.toolchain check SPEC WORK
         before any source is fetched: where each tool and compiler resolves, and whether a
@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from femkit.core import process
+from femkit.engines import report
 from femkit.engines.stages import documents
 
 
@@ -136,19 +137,13 @@ def spec(compilers: dict[str, str], mpi: dict[str, str], launcher: list[str] | N
     return {"schema": SCHEMA, "compilers": compilers, "mpi": mpi, "launcher": launcher, "tools": tools}
 
 
-def report(document: dict) -> None:
-    """The one writer of its report: ``document`` under its `SCHEMA`, printed whole as the last
-    line of its output."""
-    print(json.dumps({"schema": SCHEMA, **document}), flush=True)
-
-
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "check":
         asked = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
         if not isinstance(asked, dict) or asked.get("schema") != SCHEMA:
             print(f"{Path(argv[1]).name} is not a document of schema {SCHEMA}", file=sys.stderr)
             return 2
-        report(check(asked, Path(argv[2])))
+        report(SCHEMA, check(asked, Path(argv[2])))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

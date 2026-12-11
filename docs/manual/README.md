@@ -6,19 +6,20 @@
 tests run each example and hold it to what femkit prints
 
 This manual is for you, as you use femkit: what to type, what to write,
-and what femkit says back, step by step. Every example in it is real: the
-tests run each one, in order, on a fresh machine of their own, and check
-that femkit prints exactly what the manual shows.
+and what femkit says back, step by step. Every example you see run is real:
+the tests run it and hold femkit to what it shows; what prints differently
+on every machine is shown, not run (How to read the examples, below).
 
 ## The way from an idea to a result
 
 You describe a calculation once, in a project of small files you write in
-your own editor; femkit checks them, says what is wrong and what would be
-right, turns each study into calculations, and makes and solves each
-calculation in the engine you choose, then computes your observables from
-it. No file names a solver: you choose the one that solves a study when you
-prep it, and may choose another later. Elmer solves today; NGSolve, and
-comparing the two, are not built yet ([plan](../plans/plan.md) § 4, T).
+your own editor; your settings for this machine say how femkit runs things
+here (chapter 1). femkit checks your files, says what is wrong and what
+would be right, turns each study into calculations, and makes and solves
+each calculation in the engine you choose, then computes your observables
+from it. No file names a solver: you choose the one that solves a study
+when you prep it, and may choose another later. Elmer and NGSolve solve
+today; comparing the two is not built yet.
 
 ```mermaid
 flowchart LR
@@ -52,15 +53,14 @@ page. Each names the chapter that explains it in full.
    It asks a few questions, shows its plan, then builds and proves femkit's
    environments and the `femkit` command.
 
-2. **Check the machine** — [chapter 1](1-install.md).
+2. **Check the machine** — [chapter 1](1-install.md). If bootstrap said
+   `~/.local/bin` is not on your shell's path, first type the line it
+   printed, and add it to your `~/.bashrc`. From then on, type `femkit …` in
+   any folder, with nothing activated:
 
    ```bash
    femkit doctor
    ```
-
-   From now on, type `femkit …` in any folder, with nothing activated. If
-   bootstrap said `~/.local/bin` is not on your shell's path, type the line
-   it printed, and add it to your `~/.bashrc`.
 
 3. **Place the demos** — [chapter 2](2-start-a-project.md).
 
@@ -85,22 +85,26 @@ page. Each names the chapter that explains it in full.
 5. **Run the three jobs** — [chapter 7](7-run-a-study.md).
 
    ```bash
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/mesh-elmer-potential_distribution-001
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/solves-elmer-potential_distribution-001
-   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/launch/observe-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/mesh-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/solves-elmer-potential_distribution-001
+   femkit job launch ~/femkit-projects/demos/laplace_square/runs/potential_distribution/local/launch/observe-elmer-potential_distribution-001
    ```
 
-   `~/femkit-projects` stands for your projects root. Launch each job once
-   the one before it has ended: `femkit job status` on its folder says so.
+   `~/femkit-projects` stands for your projects root. Prep's last line
+   names the first job to launch; launch each next one once the one before
+   it has ended, which `femkit job status` on its folder says, naming the
+   next.
 
 6. **See the results** — [chapter 7](7-run-a-study.md).
 
    ```bash
-   femkit result show --project demos/laplace_square --study potential_distribution --engine elmer
+   femkit result show --project demos/laplace_square potential_distribution --engine elmer
    ```
 
    The potential at the square's centre is 0.5 V on every mesh: the exact
-   answer.
+   answer. To solve the same study in NGSolve, take steps 4 to 6 again with
+   `--engine ngsolve`, launching the jobs its prep's own next step names:
+   each job is named for what it holds, so type the path prep prints.
 
 7. **Open the page** — [chapter 1](1-install.md).
 
@@ -110,7 +114,8 @@ page. Each names the chapter that explains it in full.
    femkit serve stop
    ```
 
-   The page shows each project as a flowchart and runs femkit's commands.
+   The page shows each project as a flowchart and runs femkit's commands,
+   each the same command as typed here (Each action, both ways, below).
 
 8. **Start your own project** — [chapters 2](2-start-a-project.md) to
    [4](4-check-it.md).
@@ -158,9 +163,7 @@ page. Each names the chapter that explains it in full.
 - `femkit` is the command the install writes; it works in any folder of any
   shell that has `~/.local/bin` on its path, with nothing activated first
   (chapter 1). Inside a project's folder, a command works on that project;
-  elsewhere, `--project PROJECT` names it. `material import` is the one
-  exception: it never takes the folder you are in, and you always say where
-  the new material goes (chapter 6).
+  elsewhere, `--project PROJECT` names it (chapter 1).
 - Every `--help` ends by naming the chapter here that explains it,
   `(manual: 4 · Check it)`, and every file femkit starts you with names its
   chapter once, in its first comment.
@@ -174,9 +177,39 @@ page. Each names the chapter that explains it in full.
   write the lines marked `+` in their place.
 - A block of `bash` lines is shown but not run by the tests: installing,
   `doctor`, the web page, and what prints differently on every machine —
-  probing it, making and launching its stages (chapter 7); the text says what
-  each prints. Every block of Get started is one of these; its chapters show
-  what each command prints.
+  probing it, making and launching its stages (chapter 7); the text, or a
+  `text` block under it, says what each prints, as it printed once on a
+  machine of ours. Every block of Get started is one of these; its chapters
+  show what each command prints.
+
+## Each action, both ways
+
+Every command you type is also an action on the page, and the two are one:
+the same command, with the same plan shown first, the same findings and the
+same next steps. The Project workspace's flowchart is `project graph`, and
+its Findings tab `project check`. Runs is `study flow`, and its Prepare is
+`study prep`. A project's card on the projects list carries
+`project new --from` as its copy, `project rename`, `project archive` as
+its download, `project upload` and `project remove`. Every other command is
+a form under Operations. Where the page has a place of its own for an
+action, the chapter that shows the command says where it is, and where a
+chapter shows an action of the page, the command it is.
+
+A few actions go one way only, each for a reason:
+
+- The page alone saves a file you typed in its text editor (chapter 4), and
+  sends a file of yours into a project (chapter 2): what they take is what
+  you typed or sent there. In your shell, you edit or copy the file
+  yourself.
+- The command line alone starts, stops and restarts the page's own server
+  (chapter 1): run from the page, it would stop the server that very page
+  runs on. Where the page names one of these, it shows the command as a
+  line to copy.
+- The command line alone runs the commands that read your shell —
+  `env bootstrap`, `env install`, `env validate`, `config init` and
+  `job probe`: the page's server starts clean, and sees nothing of your
+  shell, its modules, its path or your package manager. Where the page
+  names one of these, it shows the command as a line to copy.
 
 ## Words femkit uses
 
@@ -189,12 +222,12 @@ of the files it gives you — uses these words, each for one thing alone.
 |---|---|---|
 | femkit's home | the folder femkit keeps your settings, machine records and logs in: `~/.local/share/femkit`, or the folder `FEMKIT_HOME` names | 1 |
 | settings | your choices for this machine, in femkit's `config.toml`; `config show` prints them | 1 |
-| environment | the installed programs one step runs in — `gmsh`, `elmer`, `postprocess` — which conda lists as `femkit-<name>` | 1 |
+| environment | the installed programs a stage runs in — `gmsh`, `elmer`, `postprocess` — which conda lists as `femkit-<name>` | 1 |
 | control environment | `femkit`, the environment femkit itself runs in | 1 |
 | saved package list | the exact packages an environment was built from, kept so `env install` builds it again the same; `--clean` discards it | 1 |
 | developer tools | the test tools an environment takes only on request, `--with-dev-tools` | 1 |
 | engine | a solver, Elmer or NGSolve, chosen when you prep a study — `--engine elmer` — and never written in a file | 1, 5 |
-| machine record | what `job probe` measured about a machine: its scheduler, queues and GPUs; `--target` names one | 1, 7 |
+| machine | where a study's stages run, known by its record: what `job probe` measured of it — its scheduler, queues and GPUs; `--machine` names one, today still spelt `--target`. Once a study is prepared for a machine, that never changes: a second machine is a second run folder, `runs/<study>/<machine>/`, with the same stages (chapter 7) | 1, 7 |
 | plan | the numbered steps a command will take, shown before it changes anything; `--dry-run` shows the plan alone | 1 |
 | next step | a command femkit prints under `next --`, ready to paste | 1 |
 | the page | femkit's web page, served by `serve start` | 1 |
@@ -220,12 +253,17 @@ of the files it gives you — uses these words, each for one thing alone.
 | observable | a number or an array your function computes from each solved case | 3, 7 |
 | result | a case's observables, as `result show` shows them | 7 |
 | finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
-| stage | one step of one case — its geometry, mesh, solve, the engine's read of it, or your observables — with a folder of its own | 7 |
-| an engine's stages | how an engine makes and solves a case: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, solves, then reads its solution | 3, 7 |
-| job | what runs a study's stages: its meshing, its solves, its observables — three jobs, each started with `job launch` | 7 |
-| batch | the stages of one kind that a job runs one after another, each batch a folder under the study's `runs/<study>/launch/` | 7 |
+| stage | one piece of a case's sequence — its geometry, mesh, solve, the engine's read of it, or your observables — that runs one tool in a folder of its own, its stage folder | 7 |
+| route | an engine's stages, from the geometry to the solve: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, then solves; NGSolve meshes with Netgen, then solves | 3, 7 |
+| job | what one script runs: some of a study's stages, in order, from the job's own folder — today its meshing, its solves and its observables, three jobs, each started with `job launch`; by hand, `bash job.sh` in the job's folder, which does not work yet | 7 |
+| batch | the stages of one kind that a job runs one after another, each batch a folder under the study's `runs/<study>/<machine>/launch/` | 7 |
 | run | one go of a stage or a job, kept in a folder of its own with its logs | 7 |
-| run script | `run.sh`, which `job prepare` writes in a folder for its machine, and a run executes | 7 |
+| run script | `run.sh`, one stage's script, which `study prep` writes in the stage folder and each run of the stage executes; a job's script is `job.sh` | 7 |
+| standard form | what every engine's read of a solve gives, the same whatever engine solved it: `form/nodes`, the solution at the mesh's nodes, which your `observe.py` reads | 3, 7 |
+| tables | `tables.toml`, your case as femkit writes it for an engine that solves by femkit's own program, today NGSolve: each value under the section that says how it applies, with where it comes from above it | 7 |
+| main loop | `main.py`, femkit's own program that solves a case in NGSolve from its tables, the same for every case | 7 |
+| map | an engine's table: for each key of your files, the line of the engine's input it becomes | 7 |
+| outcome | what becomes of one value of your case in an engine's map: exact, approximated, left out, or unsupported; not shown yet (chapter 7) | 7 |
 | SHA-256 | a 64-character fingerprint of a file's bytes; it changes when any byte does | 3, 6 |
 | serial | the number of one file of femkit's code, raised whenever the file changes; a stage's folder and each of its runs record the serial of each copy they hold | 7 |
 | line | a case's stages in order, each with the serial of each of femkit's programs in it — what a finished stage ran, or what any other stage's folder holds now; `case show` prints it | 7 |
@@ -235,8 +273,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | word | means | chapter |
 |---|---|---|
 | check | read every file of a project and say what is wrong; changes nothing — `project check` | 4 |
-| prep | turn a study into its cases, its stages' folders and its three jobs, for one engine — `study prep` | 5, 7 |
-| prepare | write a folder's run script for its machine, and copy femkit's programs into it — `job prepare` | 7 |
+| prep | turn a study into its cases, its stage folders and its jobs, for one engine on one machine, and prepare each to run: its run script written, femkit's programs copied in — `study prep`, the page's Prepare | 5, 7 |
 | launch | start a job, or one stage, from its folder — `job launch` | 7 |
 | probe | measure a machine and write its record — `job probe` | 1 |
 | install, validate, clean | build an environment, prove it with its checks, remove it — `env install`, `env validate`, `env clean` | 1 |

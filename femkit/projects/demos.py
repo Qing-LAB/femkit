@@ -86,8 +86,9 @@ class DemoFacts:
 
 
 #: The actions code reads by name: a demo's own `project demos` step, which `project list` names
-#: (projects.md § 7).
-PLACE, REPLACE = "place", "replace"
+#: (projects.md § 7); and the project's check, what an operation that writes a project's files — a
+#: demo's placing among them — ends with (projects.md § 8).
+PLACE, REPLACE, CHECK = "place", "replace", "check"
 
 BINDING = states.Binding("demo", {
     "there": lambda f: f.there,
@@ -95,7 +96,7 @@ BINDING = states.Binding("demo", {
     "stale": lambda f: f.stale,
     "edited": lambda f: bool(f.edited),
 }, values={"project": lambda f: f.project, "template": lambda f: f.template},
-   choices={"folder": lambda f: f.folders}, acts=frozenset({PLACE, REPLACE}))
+   choices={"folder": lambda f: f.folders}, acts=frozenset({PLACE, REPLACE, CHECK}))
 
 
 def machine(ctx: Context) -> states.Machine:

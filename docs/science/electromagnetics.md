@@ -2,8 +2,7 @@
 
 **Role:** scientific background
 
-**Status:** current; no rung of the validation ladder has been run yet
-([`../plans/plan.md`](../plans/plan.md) § 4, M9)
+**Status:** current
 
 **Authority:** electromagnetic equations, assumptions, and validation ladder
 

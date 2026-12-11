@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
 from pydantic import Field
 
@@ -14,15 +14,16 @@ from femkit.core.errors import UsageError
 from femkit.core import eventlog
 from femkit.core.eventlog import EventLog, StepState, fold
 from femkit.core.issues import Issue
-from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
+from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
 from femkit.envs import checks, install, layout, manager
 from femkit.envs.records import CheckOutcome
-from femkit.envs.state import (INSTALL, QUALIFIED, REMOVE, VALIDATE_GPU, EnvFacts, Gpu, added, alone, definition,
-                               delivering, facts, gpu, install_fingerprint, lacking, machine, observe, opt_in_present,
-                               opt_in_said, orphaned, projects, require, step, to_deliver)
-from femkit.envs.requests import ListRequest, CleanRequest, LogRequest, InstallRequest, ValidateRequest
+from femkit.envs.state import (INSTALL, QUALIFIED, REMOVE, VALIDATE_GPU, EnvFacts, Gpu, added, alone,
+                               default_environments, definition, delivering, facts, gpu, install_fingerprint, lacking,
+                               machine, observe, opt_in_present, opt_in_said, orphaned, projects, require, sentences,
+                               step, to_deliver, with_dev_tools)
+from femkit.envs.requests import EnvListRequest, CleanRequest, LogRequest, InstallRequest, ValidateRequest
 from femkit.envs.requests import ENV_CLEAN, ENV_INSTALL, ENV_LIST, ENV_LOG, ENV_VALIDATE
 
 
@@ -56,7 +57,7 @@ class ListResult(Result):
 
 
 @operation(ENV_LIST, result=ListResult)
-def env_list(req: ListRequest, ctx: Context) -> ListResult:
+def env_list(req: EnvListRequest, ctx: Context) -> ListResult:
     """List every environment, its state and what it holds. Shows whether each GPU build's checks passed, and what
     your projects add that an environment lacks."""
     defs = catalogue.environments(ctx)
@@ -71,11 +72,6 @@ def env_list(req: ListRequest, ctx: Context) -> ListResult:
         issues += [i for i in (to_deliver(ctx, f, state, deliver), orphaned(ctx, f, state), opt_in_absent(f))
                    if i is not None]
     return ListResult(rows=rows, issues=issues)
-
-
-def with_dev_tools(name: str) -> view.Action:
-    """The command that adds the environment ``name``'s opt-in test tooling (envs.md § 3.7)."""
-    return view.command(ENV_INSTALL, names=[name], with_dev_tools=True)
 
 
 def opt_in_absent(f: EnvFacts) -> Issue | None:
@@ -186,11 +182,6 @@ def last_install(name: str) -> tuple[str | None, frozenset[str]]:
         fingerprint = this
         finished |= set(state.finished_steps)
     return fingerprint, frozenset(finished)
-
-
-def default_environments(ctx: Context) -> list[str]:
-    """What `env install` with `all`, and `env bootstrap`, install (envs.md § 3.1)."""
-    return sorted(n for n, e in catalogue.environments(ctx).items() if e.default)
 
 
 def _requested(req: InstallRequest, ctx: Context) -> list[str]:
@@ -340,14 +331,6 @@ def no_opt_in(ctx: Context, names: list[str]) -> UsageError | None:
                       tuple(with_dev_tools(n) for n in some), code="no-opt-in", subject=plain[0])
 
 
-def sentences(ctx: Context, name: str, does: Sequence[str]) -> list[str]:
-    """What install does to the environment ``name``: each of its tasks ``does`` in its table's sentence
-    (`Machine.said`; envs.md § 2.2) — what heads its part of the plan, its row of the outcome and
-    `env bootstrap`'s step for it."""
-    m, f = machine(ctx), observe(ctx, name)[0]
-    return [m.said(t, f) for t in does]
-
-
 def row(ctx: Context, name: str, plan: Plan, status: str, state: str | None) -> EnvResult:
     """An environment's row of the outcome, headed by what its plan does to it, in its tasks' sentences
     (`sentences`)."""
@@ -355,7 +338,8 @@ def row(ctx: Context, name: str, plan: Plan, status: str, state: str | None) -> 
     return EnvResult(name=name, status=status, state=state, does=does, describe=sentences(ctx, name, does))
 
 
-@operation(ENV_INSTALL, result=InstallOutcome, subject="plan")
+@operation(ENV_INSTALL, result=InstallOutcome, subject="plan",
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
 class EnvInstall:
     """Install environments, by name or with --all. An interrupted install resumes where it stopped; one already
     ready is left alone unless --clean."""
@@ -464,7 +448,8 @@ class ValidateOutcome(Outcome):
                            for o in self.outcomes], "outcome", "id", "reason", "log")])
 
 
-@operation(ENV_VALIDATE, result=ValidateOutcome, subject=lambda req: [layout.subject(req.name)])
+@operation(ENV_VALIDATE, result=ValidateOutcome, subject=lambda req: [layout.subject(req.name)],
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
 class EnvValidate:
     """Run an environment's checks. Records whether it is ready on this machine."""
 

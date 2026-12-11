@@ -2,55 +2,92 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-27), decisions 5–8 as the person settled them
-that day after its design review, and decision 1's environments and the
-names of decision 10 as they settled them after the second, with the
-environment's name, `postprocess`; decisions 1 and 3 rewritten, and
-decision 9 withdrawn, as the person settled them later that day: a study
-names no engine, the engine is chosen when the study is solved, and no
-study is built on another. Built: a study naming no engine, `study prep
---engine`, the observables part and the order, and, with T's first slice,
-the solve and observe stages in Elmer; the mesh recipe's mesher, built,
-then withdrawn by ADR 0027; the translate stages with T; studies feeding
-studies after M9.
-It amends [ADR 0002](0002-paraview-visualization-boundary.md) (decisions
-4–5 and 8: a case's reductions are the person's functions, and femkit reads
-no field an engine writes); [ADR 0008](0008-one-model-declared-abilities.md)
-decisions 4 and 6 (decision 1) and 10 (decisions 4–8);
-[ADR 0011](0011-project-structure.md) decisions 2–3 (decision 4);
-[ADR 0012](0012-one-mesh-path.md) and
-[ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 11 — the
-study naming its mesher per environment — and ADR 0016's consequences on a
-study's resources and jobs per environment (decision 1);
-[ADR 0019](0019-section-order-block-states-axes-together.md) decision 1's
-rank of an observable set and its last consequence (decision 4);
-[ADR 0020](0020-each-engine-its-own-stages.md) decision 1 (decision 1);
-[ADR 0021](0021-definitions.md) decisions 1 and 6 (decision 6), 2 (decision
-5) and 7's list of what `definitions.py` may import (decision 5); and
-[ADR 0022](0022-one-prep-step.md) decisions 2, 4 and 10 (decision 1).
-Amended by [ADR 0027](0027-the-translation.md): decision 1's mesh recipe
-naming its mesher withdrawn — the recipe names no mesher, each engine's plan
-realises the mesh its own way, its meshes its own and the geometry alone
-shared, the mesh's hand-over no stage of its own but a conversion block a
-plan may compose — and no stage made before an engine is chosen (the two
-layers and decision 1 there); decision 3's open question of a Netgen mesh
-for Elmer moot, each engine meshing its own way (decision 1 there);
-decision 4's stage, which "rides that solve's
-job after the solve", no longer does — stages do not chain, and the person
-launches a study's observe job once its solves have run (decision 2 there);
-decision 4's typed artifact of the whole run is the solve's declared files,
-each by its hash, read in the newest run, which must be finished, at launch
-(decisions 5 and 9 there); decision 7's output translators engine-neutral,
-an engine's files reaching a standard form through its parser's read
-(decision 22 there), and the environment of a translator the person writes
-`postprocess`, with the project's packages, as `observe.py`'s is (decision
-15 there). Amended by [ADR 0032](0032-one-job-per-case.md) (2026-12-02).
-Decision 6's spectrum was an analysis over a sweep's cases. It is now an
-observable over its case's loop, because a sweep that keeps the mesh runs
-inside one solve. A case's observe stages ride in the case's job, after its
-solve and its read. Decision 8's place handed with each group is withdrawn
-by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02): a group is handed
-with its dimension and its regions. Decisions 4 and 5 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): an observable lists neither the definitions nor the groups it reads under `takes`; femkit reads them from its code, and its function reads them as `defs`. Decision 1's environments amended by the person (2026-12-03): a project file also gains `[gmsh] packages`, for its component scripts, installed into `gmsh` as `[postprocess] packages` is into `postprocess`; the project file's tables alone say which environments take a project's packages, and an environment's definition no longer says it ([`models.md`](../contracts/models.md) § 2). Its stored outputs' note that an observe stage's identity holds the install fingerprint and its project's packages is withdrawn by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md) (2026-12-03): no stage is made from how its environment is installed.
+**Status:** accepted (2026-11-27). Decisions 5–8 are as the person
+settled them that day after its design review. Decision 1's environments
+and the names of decision 10, with the environment's name, `postprocess`,
+are as they settled them after the second. Decisions 1 and 3 were
+rewritten, and decision 9 withdrawn, as they settled later that day: a
+study names no engine, the engine is chosen when the study is solved, and
+no study is built on another. Built: a study naming no engine, `study prep
+--engine`, the observables part and the order, and the solve and observe
+stages in Elmer (plan § 4, T, slice 1) and in NGSolve (checklist item
+14g). Not built yet: the translate stages (plan § 4, T); studies feeding
+studies (after M9).
+
+It amends:
+
+- [ADR 0002](0002-paraview-visualization-boundary.md) (decisions 4–5 and
+  8): a case's reductions are the person's functions, and femkit reads no
+  field an engine writes;
+- [ADR 0008](0008-one-model-declared-abilities.md) decisions 4 and 6
+  (decision 1) and 10 (decisions 4–8);
+- [ADR 0011](0011-project-structure.md) decisions 2–3 (decision 4);
+- [ADR 0012](0012-one-mesh-path.md) and
+  [ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 11, the
+  study naming its mesher per environment, and ADR 0016's consequences on a
+  study's resources and jobs per environment (decision 1);
+- [ADR 0019](0019-section-order-block-states-axes-together.md) decision
+  1's rank of an observable set and its last consequence (decision 4);
+- [ADR 0020](0020-each-engine-its-own-stages.md) decision 1 (decision 1);
+- [ADR 0021](0021-definitions.md) decisions 1 and 6 (decision 6), 2
+  (decision 5) and 7's list of what `definitions.py` may import (decision
+  5);
+- [ADR 0022](0022-one-prep-step.md) decisions 2, 4 and 10 (decision 1).
+
+It is amended:
+
+- by [ADR 0027](0027-the-translation.md):
+  - decision 1's mesh recipe naming its mesher is withdrawn. The recipe
+    names no mesher, and each engine's plan realises the mesh its own way:
+    its meshes are its own, and the geometry alone is shared. The mesh's
+    hand-over is no stage of its own, but a conversion block a plan may
+    compose. No stage is made before an engine is chosen (the two layers,
+    and decision 1 there);
+  - decision 3's open question of a Netgen mesh for Elmer is moot, each
+    engine meshing its own way (decision 1 there);
+  - decision 4's stage, which "rides that solve's job after the solve", no
+    longer does. Stages do not chain (decision 2 there);
+  - decision 4's typed artifact of the whole run is the solve's declared
+    files, each by its hash, read in the newest run, which must be
+    finished, at launch (decisions 5 and 9 there);
+  - decision 7's output translators are engine-neutral, an engine's files
+    reaching a standard form through its parser's read (decision 22
+    there), and a translator the person writes runs in `postprocess`, with
+    the project's packages, as `observe.py` does (decision 15 there);
+- by [ADR 0032](0032-one-job-per-case.md) (2026-12-02): decision 6's
+  spectrum is an observable over its case's loop, no longer an analysis
+  over a sweep's cases, because a sweep that keeps the mesh runs inside one
+  solve. A case's observe stages ride in the case's job, after its solve
+  and its read;
+- by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02): decision 8's
+  place handed with each group is withdrawn. A group is handed with its
+  dimension and its regions;
+- by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the
+  person's), in decisions 4 and 5: an observable lists neither the
+  definitions nor the groups it reads under `takes`. femkit reads them from
+  its code, and its function reads them as `defs`;
+- by the person (2026-12-03), in decision 1's environments: a project file
+  also gains `[gmsh] packages`, for its component scripts, installed into
+  `gmsh` as `[postprocess] packages` is into `postprocess`. The project
+  file's tables alone say which environments take a project's packages
+  ([`models.md`](../contracts/models.md) § 2);
+- by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
+  (2026-12-03): its stored outputs' note that an observe stage's identity
+  holds the install fingerprint and its project's packages is withdrawn.
+  No stage is made from how its environment is installed;
+- by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  (2026-12-04, the person's; not built yet: plan § 4, checklist item 14b):
+  - in decisions 1 and 7, where each step runs, the solve's `-cuda` twin
+    and each translator's environment among them, is a row of the run
+    layer's one table of where each tool runs, and a solve enters its
+    engine's GPU environment only where it asks for GPUs (decisions 2 and
+    6);
+  - in decision 5, the solvers' environments no longer stay solver-only:
+    an engine's environment may also hold the other steps' tools, each step
+    keeping its own environment. A script's extra modules come as conda or
+    pip packages, or as a zip module under the scripts folder (decision 3);
+  - in decision 6, a stored output's provenance takes its environment from
+    the run's own records, and no stage's documents carry it (decision 1).
 
 **Authority:** the reasons and the alternatives only; once accepted,
 [`models.md`](../contracts/models.md) §§ 1, 3, 5, 9, 10 and 11, [`projects.md`](../contracts/projects.md)

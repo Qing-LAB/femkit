@@ -4,7 +4,7 @@
 # sentences, the keys it answers. The page draws all of it from here and keeps no list of its own,
 # the groups of operations served beside it from their one table, groups.toml; `schema check` loads
 # it. Each colour it names is a token of the theme, theme.toml.
-schema = 9
+schema = 10
 # How many notices the stack shows at once: the newest.
 notices = 4
 # The colours a box's tag takes on the blocks it holds — a case, the stages several cases share, a
@@ -181,6 +181,20 @@ solve = "calculator"
 read = "scan-line"
 observe = "eye"
 
+# How a node of each family is drawn (web.md § 8.1): what the legend groups its cards by — its
+# section's look, or its kind, in its section's look — and the family whose kind `canvas.listed`
+# names, listed beside the canvas and never drawn. A node inside a part is a row of the part's card,
+# or, of a kind `canvas.cards` names, a small card of its own; the page names no family.
+[families.part]
+legend = "section"
+lists = true
+
+[families.object]
+legend = "section"
+
+[families.stage]
+legend = "kind"
+
 # Each block word of the vocabulary's closed list (web.md § 7.6), with the design token a block
 # showing it is colored by (§ 10.2): a block is colored by its word alone, the same in every
 # diagram; a kind is told by its icon, never a color.
@@ -192,20 +206,18 @@ waiting = "block-waiting"
 running = "block-running"
 failed = "block-failed"
 
-# How a finding of each severity is marked: its word, its icon and its colour token — a severity is
-# told by its icon and word, never by a colour alone.
+# How a finding of each severity is marked: its icon and its colour token — a severity is told by its
+# icon and word, never by a colour alone; its word is the one the command line says it by too,
+# commandline.toml's `[severities]`, which the declaration is served with.
 [severities.error]
-label = "error"
 icon = "circle-x"
 color = "error"
 
 [severities.warning]
-label = "warning"
 icon = "triangle-alert"
 color = "warning"
 
 [severities.info]
-label = "note"
 icon = "info"
 color = "info"
 
@@ -263,7 +275,8 @@ running = "accent"
 # The groups a diagram's cards are told apart by at a glance (web.md § 7.6): no card is drawn inside
 # another, and no frame is drawn round any. A card of a part takes its section's colour and shape,
 # each section as the project layout names it; a card of a stage those of the section it is made
-# from (`[stages]`, below); every card its kind's icon (`[kinds]`). A section's own icon stands beside
+# from, which its kind declares in stages.toml and its node gives; every card its kind's icon
+# (`[kinds]`). A section's own icon stands beside
 # it in the legend and the banner's counts. The shapes are a closed list: rounded, square, round,
 # double, tab, notch.
 [sections.Definitions]
@@ -304,36 +317,9 @@ icon = "gauge"
 listed = "project"
 cards = ["definition"]
 
-# Each stage kind, the section it is made from — its cards wearing that section's colour and shape —
-# and what the legend calls it: the geometry the component's, the meshing and the conversion the mesh
-# recipe's, the solve the study's, the read and the observe the results'. Its icon is its kind's.
-[stages.geometry]
-section = "Component"
-says = "geometry"
-
-[stages.mesh]
-section = "Mesh"
-says = "meshing"
-
-[stages.convert]
-section = "Mesh"
-says = "conversion"
-
-[stages.solve]
-section = "Study"
-says = "solve"
-
-[stages.read]
-section = "Results"
-says = "the engine's read"
-
-[stages.observe]
-section = "Results"
-says = "observables"
-
 # What a wire carries, with the colour it and the slots it plugs into are drawn in, and what the
-# legend calls it: each part kind and artifact type, and the object types a wire carries. A wire takes
-# the colour of the key its type is — never of a key its type only begins with.
+# legend calls it: each part kind, and the object types a wire carries. A wire takes the colour of the
+# key its type is — never of a key its type only begins with.
 [wires]
 project = { colour = "wire-project", says = "the project" }
 material = { colour = "wire-material", says = "a material" }
@@ -344,17 +330,17 @@ observables = { colour = "wire-observables", says = "an observables part" }
 study = { colour = "wire-study", says = "a study" }
 definition = { colour = "wire-definition", says = "a definition" }
 group = { colour = "wire-group", says = "a group" }
-"geometry/xao" = { colour = "wire-geometry", says = "a built geometry" }
-"geometry/brep" = { colour = "wire-geometry", says = "a built geometry" }
-"geometry/groups" = { colour = "wire-geometry", says = "a geometry's groups" }
-"mesh/msh-2.2" = { colour = "wire-mesh-file", says = "a mesh" }
-"mesh/regions" = { colour = "wire-mesh-file", says = "a mesh's regions" }
-"mesh/elmer" = { colour = "wire-mesh-file", says = "Elmer's mesh" }
-"mesh/report" = { colour = "wire-mesh-file", says = "a mesh's report" }
-"solve/elmer-vtu" = { colour = "wire-solve", says = "Elmer's solution" }
-"solve/status" = { colour = "wire-solve", says = "a solve's status" }
-"form/nodes" = { colour = "wire-form", says = "values at the nodes" }
-"observe/values" = { colour = "wire-observables", says = "a case's observables" }
+
+# What a wire carrying a file a stage takes or gives is drawn in, by the file's category — the name
+# before its artifact type's `/` (web.md § 8.1). Each file type's words are its own, in
+# artifacts.toml; both are served as the server runs, so a file type an engine adds in a category
+# here changes no page file and needs no rebuild.
+[files]
+geometry = "wire-geometry"
+mesh = "wire-mesh-file"
+solve = "wire-solve"
+form = "wire-form"
+observe = "wire-observables"
 
 # What the page shows before any token (web.md § 5), carried by the bundle itself: no route answers
 # before the token.
@@ -397,7 +383,7 @@ token = "this server needs its access token: open the address `serve start` prin
 host = "this server does not answer to that host name"
 origin = "a write from another origin is refused"
 content-type = "a write carries Content-Type: application/json"
-size = "a request body is at most {limit} KiB"
+size = "a request body is at most {limit} MB"
 upload-size = "an upload is at most {limit} MB ({setting})"
 unread = "the request's body did not arrive whole, or cannot be read"
 body = "the body is one JSON object: the request"
@@ -644,10 +630,33 @@ port = ["{name} → {names}", "{name}"]
 # `{title}` the chapter's, `{section}` the section's heading where the help names one
 manual = ["manual: {title}, {section}", "manual: {title}"]
 
+# The keys the page answers, each bound to the page's command it runs (web.md § 8.1): an element says
+# what it does on a command, never which key it answers.
 [[shortcuts]]
 key = "Escape"
 command = "cancel"
 help = "Close what is open."
+
+[[shortcuts]]
+key = "ArrowRight"
+command = "next"
+help = "Choose the next tab."
+
+[[shortcuts]]
+key = "ArrowLeft"
+command = "previous"
+help = "Choose the previous tab."
+
+[[shortcuts]]
+key = "Enter"
+command = "select"
+help = "Select the card the keyboard is on."
+
+# the space bar
+[[shortcuts]]
+key = " "
+command = "select"
+help = "Select the card the keyboard is on."
 
 # The action machine (web.md § 9.1): one closed table every action runs by, in every view — each state
 # with what it shows and the page's controls it offers, and each move: from a state, told an event,

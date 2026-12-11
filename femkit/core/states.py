@@ -48,11 +48,14 @@ S = TypeVar("S", bound=Enum)
 
 @dataclass(frozen=True)
 class Rule(Generic[F, S]):
-    """``when`` is None for the closing ``otherwise`` rule."""
+    """``when`` is None for the closing ``otherwise`` rule; ``tree``, its condition as read, and
+    ``reads``, the facts it names, in order — none for the ``otherwise``."""
 
     describe: str
     state: S
     when: Callable[[F], bool] | None = None
+    tree: ast.AST | None = None
+    reads: tuple[str, ...] = ()
 
 
 def _nothing(facts: Any) -> dict[str, Any]:
@@ -139,6 +142,7 @@ class Machine(Generic[F, S]):
     says: Callable[[str, Any], str] = lambda text, facts: text   # a sentence of its table, each placeholder the
                                                                   # value the subject gives
     anew: frozenset[str] = frozenset()   # its own tasks that make the subject anew (`[tasks]`'s `anew`)
+    predicates: Mapping[str, Callable[[F], bool]] = field(default_factory=dict)   # each fact a condition names
 
     def __post_init__(self) -> None:
         if self.past is None and (not self.rules or self.rules[-1].when is not None):
@@ -169,6 +173,20 @@ class Machine(Generic[F, S]):
             raise AssertionError("unreachable: the last rule is otherwise")
         return self.past.observe(self.hands(facts))
 
+    def named(self, facts: F) -> dict[str, bool]:
+        """The facts its own rules read, each by its name, as ``facts`` give them: what a record of
+        another subject keeps of this one, never its state's name (core.md § 7)."""
+        return {n: bool(self.predicates[n](facts)) for rule in self.rules for n in rule.reads}
+
+    def observe_named(self, named: Mapping[str, bool]) -> Enum | None:
+        """Its state observed from facts already named (`named`), as a record keeps them: the first
+        of its own rules that holds over them; none where they lack a fact a rule reads, or for a
+        machine past another, whose own facts a record does not keep (core.md § 7)."""
+        if self.past is not None or any(n not in named for rule in self.rules for n in rule.reads):
+            return None
+        by_name = {n: (lambda held, n=n: held[n]) for n in named}
+        return next(rule.state for rule in self.rules if rule.tree is None or _holds(rule.tree, named, by_name))
+
     def allowed(self, state: Enum) -> Mapping[str, Allowed]:
         return self.actions[state] if self.own(state) else self.past.allowed(state)
 
@@ -198,16 +216,18 @@ class Machine(Generic[F, S]):
         """The state's block word (web.md § 7.6); None for a machine whose subject is not drawn."""
         return self.shows.get(state) if self.own(state) else self.past.word(state)
 
-    def next(self, state: Enum, facts: F) -> tuple[view.Action, ...]:
+    def next(self, state: Enum, facts: F, *only: str) -> tuple[view.Action, ...]:
         """What the state allows the subject of ``facts``, each step once, in table order — for a
         state whose next steps are another subject's (`[next_from.<state>]`), that subject's, as
-        this machine observes the facts the binding hands by its name."""
+        this machine observes the facts the binding hands by its name; given ``only``, the steps of
+        the actions it names alone, by their names in the table, where the state allows them: the
+        one way an operation's outcome gives a step of its subject's (api.md § 2.3)."""
         if not self.own(state):
-            return self.past.next(state, self.hands(facts))
+            return self.past.next(state, self.hands(facts), *only)
         if state in self.next_from:
             other = self.subjects[self.next_from[state]](facts)
-            return self.next(self.observe(other), other) if other is not None else ()
-        steps = (a.next(facts) for a in self.actions[state].values())
+            return self.next(self.observe(other), other, *only) if other is not None else ()
+        steps = (a.next(facts) for name, a in self.actions[state].items() if not only or name in only)
         return tuple({s.command: s for s in steps if s is not None}.values())
 
     def refusal(self, state: Enum, facts: F, name: str, action: str | None = None,
@@ -678,11 +698,16 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
         tree = ast.parse(text, mode="eval").body
         return lambda facts: _holds(tree, facts, binding.predicates)
 
+    def rule(row: RuleRow) -> Rule:
+        if row.when == OTHERWISE:
+            return Rule(table.states[row.state], states(row.state))
+        return Rule(table.states[row.state], states(row.state), when(row.when), ast.parse(row.when, mode="eval").body,
+                    tuple(dict.fromkeys(condition_names(row.when))))
+
     def values(row: ActionRow) -> Callable[[Any], dict[str, Any]]:
         return lambda facts: _filled(row.request, {k: give(facts) for k, give in binding.values.items()})
 
-    rules = tuple(Rule(table.states[r.state], states(r.state), None if r.when == OTHERWISE else when(r.when))
-                  for r in table.rules)
+    rules = tuple(rule(r) for r in table.rules)
     def given(facts: Any) -> dict[str, Any]:
         return {k: give(facts) for k, give in binding.values.items()}
 
@@ -703,7 +728,7 @@ def load(path: Path, binding: Binding[F], _within: tuple[str, ...] = (),
                    {states(s): Refusing(row.code, row.describe, row.kind, row.subject)
                     for s, row in (table.refuses or {}).items()},
                    table.label, table.heading, says,
-                   frozenset(task for task, row in (table.tasks or {}).items() if row.anew))
+                   frozenset(task for task, row in (table.tasks or {}).items() if row.anew), dict(binding.predicates))
 
 
 def _chain_states(m: Machine | None) -> list[list[str]]:

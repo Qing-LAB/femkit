@@ -54,7 +54,7 @@ $ femkit project new layers --from layered_capacitor --yes
   project.toml
   studies/potential_distribution.toml
 next -- check the new project:
-    femkit project check --project layers
+    femkit project check --project layers   # check it
 ```
 
 Work inside the project's folder: there, `femkit project check` checks this
@@ -69,16 +69,16 @@ $ cd ~/femkit-projects/layers
 ```console
 $ femkit project check
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     shows       engines that can solve it
-  Definitions  project                       project.toml                                   complete  up to date
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
-  Component    component:slab                components/slab/component.toml                 complete  up to date
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
+  section      part                          file                                           shows       state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date  complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date  complete
+  Component    component:slab                components/slab/component.toml                 up to date  complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date  complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date  complete
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
 ```
@@ -86,20 +86,20 @@ next -- prep a study:
 The first line sums up the project. Then each part, one line each, in the
 order they build on each other: what it is — `material:dielectric_1` is the
 material named `dielectric_1`, `study:potential_distribution` the study
-named `potential_distribution` — its file, its **state**, and, under
-`shows`, the word its block on the page shows beside that state:
+named `potential_distribution` — its file, under `shows` the word its card
+on the page shows, and beside it its **state**, which the word stands for:
 
-| state | shows | means |
+| shows | state | means |
 |---|---|---|
-| `complete` | *up to date* | the file reads, and nothing is wrong with it; a warning or a note leaves a part up to date |
-| `errors` | *needs attention* | the file reads, and `project check` found an error in it |
-| `unloadable` | *needs attention* | the file cannot be read; its findings say why |
-| `uses_errors` | *needs attention* | a study whose own file is fine, but a part it uses cannot be read or has an error; the error stays on that part, and the study is `complete` again once that part is fixed |
+| *up to date* | `complete` | the file reads, and nothing is wrong with it; a warning or a note leaves a part up to date |
+| *needs attention* | `errors` | the file reads, and `project check` found an error in it |
+| *needs attention* | `unloadable` | the file cannot be read; its findings say why |
+| *needs attention* | `uses_errors` | a study whose own file is fine, but a part it uses cannot be read or has an error; the error stays on that part, and the study is `complete` again once that part is fixed |
 
-For each study, the last column names the engines that can solve it: those
-whose plan makes the mesh its recipe asks for (chapter 3). The study names
-none itself; you choose one when you prep it — the next step, at the end,
-where `--engine ENGINE` stands for one of them (chapter 5).
+For each study, the last column names the engines that can solve it
+(chapter 3). The study names none itself; you choose one when you prep it —
+the next step, at the end, where `--engine ENGINE` stands for one of them
+(chapter 5).
 
 Under the table come the findings; here there are none. femkit checks what
 your files say — a part, a file or a value missing, a name that points at
@@ -107,6 +107,11 @@ nothing, a value of the wrong form — and never judges your geometry or your
 physics: a condition stands on any group the component promises. What an
 engine has no place for, `study prep` says when you prep with that engine
 (chapter 3).
+
+On the page, the same check stands beside the Project workspace's
+flowchart: each card shows its part's state and counts its findings, and
+the Findings tab lists them, each leading to its card. It is the same
+`project check`.
 
 ## Reading a finding
 
@@ -171,17 +176,17 @@ the finer study: does degree 2 change the energies?
 ```console
 $ femkit project check
 [project check] layers: 3 errors, 2 warnings; the first is the next step
-  section      part                          file                                           state        shows            engines that can solve it
-  Definitions  project                       project.toml                                   complete     up to date
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
-  Component    component:slab                components/slab/component.toml                 errors       needs attention
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete     up to date
-  Study        study:fine                    studies/fine.toml                              uses_errors  needs attention  elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors       needs attention
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
+  section      part                          file                                           shows            state        engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 needs attention  errors
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:fine                    studies/fine.toml                              needs attention  uses_errors  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x no material `dielectric2` in the project's materials/ or in the global library ~/femkit-projects/materials; did you mean `dielectric_2`?
       components/slab/component.toml, line 69: assign.high.material
       right: "dielectric_2"
@@ -210,17 +215,17 @@ and gives the closest name it found as `right:`. Fix it:
 ```console
 $ femkit project check
 [project check] layers: 2 errors, 2 warnings; the first is the next step
-  section      part                          file                                           state     shows            engines that can solve it
-  Definitions  project                       project.toml                                   complete  up to date
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
-  Component    component:slab                components/slab/component.toml                 complete  up to date
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
-  Study        study:fine                    studies/fine.toml                              complete  up to date       elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date       elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    errors    needs attention
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
+  section      part                          file                                           shows            state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date       complete
+  Study        study:fine                    studies/fine.toml                              up to date       complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date       complete  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    needs attention  errors
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x `energy_low` reads `case.groups.low` (observe.py, line 11), but its `takes.groups` lists no `low`: list in `takes` what the function reads
       observables/layer_energies/observables.toml, line 34: observables.energy_low.takes.groups
   x `energy_low` takes the group `lower`, and the component `slab` the study `potential_distribution` solves promises no `lower`; did you mean `low`?
@@ -260,17 +265,17 @@ $ mkdir custom
 $ mv notes.txt custom/
 $ femkit project check
 [project check] layers: every part loads and checks
-  section      part                          file                                           state     shows       engines that can solve it
-  Definitions  project                       project.toml                                   complete  up to date
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete  up to date
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete  up to date
-  Component    component:slab                components/slab/component.toml                 complete  up to date
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete  up to date
-  Mesh         mesh:uniform                  mesh/uniform.toml                              complete  up to date
-  Study        study:fine                    studies/fine.toml                              complete  up to date  elmer
-  Study        study:potential_distribution  studies/potential_distribution.toml            complete  up to date  elmer
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete  up to date
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete  up to date
+  section      part                          file                                           shows       state     engines that can solve it
+  Definitions  project                       project.toml                                   up to date  complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date  complete
+  Component    component:slab                components/slab/component.toml                 up to date  complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date  complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              up to date  complete
+  Study        study:fine                    studies/fine.toml                              up to date  complete  elmer, ngsolve
+  Study        study:potential_distribution  studies/potential_distribution.toml            up to date  complete  elmer, ngsolve
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
     femkit study prep --project layers fine --engine ENGINE   # make its cases, stages and jobs
     femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
@@ -296,17 +301,17 @@ with it is checked once it reads:
 ```console
 $ femkit project check
 [project check] layers: 1 error; the first is the next step
-  section      part                          file                                           state        shows            engines that can solve it
-  Definitions  project                       project.toml                                   complete     up to date
-  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           complete     up to date
-  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           complete     up to date
-  Component    component:slab                components/slab/component.toml                 complete     up to date
-  Physics      physics:electrostatics        physics/electrostatics.toml                    complete     up to date
-  Mesh         mesh:uniform                  mesh/uniform.toml                              unloadable   needs attention
-  Study        study:fine                    studies/fine.toml                              uses_errors  needs attention
-  Study        study:potential_distribution  studies/potential_distribution.toml            uses_errors  needs attention
-  Results      observables:layer_energies    observables/layer_energies/observables.toml    complete     up to date
-  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  complete     up to date
+  section      part                          file                                           shows            state        engines that can solve it
+  Definitions  project                       project.toml                                   up to date       complete
+  Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
+  Definitions  material:dielectric_2         materials/dielectric_2/material.toml           up to date       complete
+  Component    component:slab                components/slab/component.toml                 up to date       complete
+  Physics      physics:electrostatics        physics/electrostatics.toml                    up to date       complete
+  Mesh         mesh:uniform                  mesh/uniform.toml                              needs attention  unloadable
+  Study        study:fine                    studies/fine.toml                              needs attention  uses_errors
+  Study        study:potential_distribution  studies/potential_distribution.toml            needs attention  uses_errors
+  Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date       complete
+  Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date       complete
   x a table opened with `{` is not closed with `}`
       mesh/uniform.toml, line 13
 ```
@@ -347,17 +352,17 @@ $ femkit project new square --from laplace_square --yes
   project.toml
   studies/potential_distribution.toml
 next -- check the new project:
-    femkit project check --project square
+    femkit project check --project square   # check it
 $ femkit project graph --project square
 [project graph] square: 24 nodes, 11 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
-  node                                                         kind                   state     shows       value  cases `study prep` makes now
-  project                                                      project                complete  up to date
+  node                                                         kind                   shows       state     value  cases `study prep` makes now
+  project                                                      project                up to date  complete
   project:definitions.side                                     definition                                   1 m
   project:definitions.bias                                     definition                                   1 V
-  material:vacuum                                              material               complete  up to date
+  material:vacuum                                              material               up to date  complete
   material:vacuum:properties.relative_permittivity             property
-  component:square                                             component              complete  up to date
+  component:square                                             component              up to date  complete
   component:square:frame                                       frame
   component:square:inputs.definitions.side                     input
   component:square:groups.domain                               group
@@ -365,16 +370,16 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   component:square:groups.right                                group
   component:square:groups.sides                                group
   component:square:assign.domain                               assignment
-  physics:electrostatics                                       physics                complete  up to date
+  physics:electrostatics                                       physics                up to date  complete
   physics:electrostatics:conditions.left                       condition: potential
   physics:electrostatics:conditions.right                      condition: potential
   physics:electrostatics:conditions.sides                      condition: insulating
-  mesh:uniform                                                 mesh                   complete  up to date
-  study:potential_distribution                                 study                  complete  up to date         3
+  mesh:uniform                                                 mesh                   up to date  complete
+  study:potential_distribution                                 study                  up to date  complete         3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
   study:potential_distribution:axes."mesh:uniform:size"        axis
-  observables:midpoint_potential                               observables            complete  up to date
+  observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
   from                          to                                                           to port             written at
@@ -392,15 +397,15 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
 ```
 
 Each line of the first table is one **node** — a part, or a thing inside
-it, named by its part and its key — with its kind, its state, and, where
+it, named by its part and its key — with its kind, its word and its state, and, where
 some node has findings, how many name it: `study:potential_distribution:steps.potential` is the step
 `potential` of the study `potential_distribution`. The project's description heads the
 tables on a line of its own, as the page's banner heads the canvas; the last columns
-are what the page shows on each block: a definition's value, and the cases
+are what the page shows on each card: a definition's value, and the cases
 `study prep` makes of a study. Where a part names something that is no node of the graph,
 one more column, `names`, says what — none does here, and a study names no engine, on the
-page as here. `shows` is the one plain word the page colors a block by
-— *up to date* or *needs attention* — beside the part's own state. Each line of the second is one wire: from the thing named,
+page as here. `shows` is the one plain word the page colours a card by
+— *up to date* or *needs attention* — and the part's own state stands beside it. Each line of the second is one wire: from the thing named,
 to the thing that names it, and the key where the name is written — the
 direction the page draws it, what is given flowing to what takes it. The
 observables part takes a wire from each study it reads, at its `studies`:
@@ -416,13 +421,13 @@ the study you name:
 $ femkit project graph --project square --study potential_distribution
 [project graph] square: 24 nodes, 14 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
-  node                                                         kind                   state     shows       value  cases `study prep` makes now
-  project                                                      project                complete  up to date
+  node                                                         kind                   shows       state     value  cases `study prep` makes now
+  project                                                      project                up to date  complete
   project:definitions.side                                     definition                                   1 m
   project:definitions.bias                                     definition                                   1 V
-  material:vacuum                                              material               complete  up to date
+  material:vacuum                                              material               up to date  complete
   material:vacuum:properties.relative_permittivity             property
-  component:square                                             component              complete  up to date
+  component:square                                             component              up to date  complete
   component:square:frame                                       frame
   component:square:inputs.definitions.side                     input
   component:square:groups.domain                               group
@@ -430,16 +435,16 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   component:square:groups.right                                group
   component:square:groups.sides                                group
   component:square:assign.domain                               assignment
-  physics:electrostatics                                       physics                complete  up to date
+  physics:electrostatics                                       physics                up to date  complete
   physics:electrostatics:conditions.left                       condition: potential
   physics:electrostatics:conditions.right                      condition: potential
   physics:electrostatics:conditions.sides                      condition: insulating
-  mesh:uniform                                                 mesh                   complete  up to date
-  study:potential_distribution                                 study                  complete  up to date         3
+  mesh:uniform                                                 mesh                   up to date  complete
+  study:potential_distribution                                 study                  up to date  complete         3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
   study:potential_distribution:axes."mesh:uniform:size"        axis
-  observables:midpoint_potential                               observables            complete  up to date
+  observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
   from                          from port  to                                                           to port             written at
@@ -458,6 +463,9 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   component:square              right      physics:electrostatics                                       conditions          physics:electrostatics:conditions.right
   component:square              sides      physics:electrostatics                                       conditions          physics:electrostatics:conditions.sides
 ```
+
+On the page, the Project workspace draws this graph as its flowchart, and
+its study chooser is `--study`.
 
 `--mermaid` prints the same graph as a Mermaid diagram, to paste into a
 Markdown file between ` ```mermaid ` fences — GitHub, and many editors,

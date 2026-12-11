@@ -36,12 +36,17 @@ import sys
 
 if __package__:                              # femkit's own process
     from femkit.engines import form, parsing
+    from femkit.engines.stages import documents
 else:                                        # in a stage's job, beside it
+    import documents
     import form
     import parsing
 
 #: The input file Elmer's solve runs from, and its comment marker, indent and section close.
 INPUT, COMMENT, INDENT, CLOSE = "case.sif", "!", "  ", "End"
+#: The two sections a parameters row names by their headings, as the input writes them: each row
+#: spells its section and keyword as the input does, and `parsing.used` joins them.
+SIMULATION, SOLVER = "Simulation", "Solver 1"
 #: The artifact type of the VTU a solve on one rank writes.
 VTU = "solve/elmer-vtu"
 #: How Elmer names the VTU of a stationary solve on one rank: its output's name with its one step's
@@ -162,7 +167,7 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         form.Entry(line=f'Mesh DB "." {_spell(handed.mesh.value)}', handles=(handed.mesh.handle,)),
         *((form.Entry(line=f"Results Directory {_spell(named['folder'])}", handles=(vtu.handle,)),)
           if named is not None else ())))
-    simulation = form.Section("Simulation", (
+    simulation = form.Section(SIMULATION, (
         _entry("Max Output Level", d["output_level"]),
         *_meaning(handed, refused),
         *_step(handed, refused),
@@ -179,8 +184,10 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                                         f"dimension {g.dimension}, so nothing can be written on it; state it on a "
                                         "group the mesh keeps"))
         refused += [(h, f"it stands on `{g.name}`") for h in _stated(handed, g)]
-    bodies = [g for g in handed.groups if g.kept and g.dimension == handed.dimension]
-    boundaries = [g for g in handed.groups if g.kept and g.dimension != handed.dimension]
+    put: dict[str, list] = {"body": [], "boundary": []}
+    for g in (g for g in handed.groups if g.kept):
+        put[documents.placed(g.dimension, handed.dimension)].append(g)
+    bodies, boundaries = put["body"], put["boundary"]
     for g in boundaries:
         refused += [(v.handle, f"femkit writes a material for Elmer on a body alone, and `{g.name}` is of dimension "
                                f"{g.dimension}, below the frame's {handed.dimension}: give the material to a body")
@@ -191,12 +198,12 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                         f"frame's dimension {handed.dimension}: state the condition on a face")
                     for h in (([v.handle for v in c.values.values()] or [g.value.handle]) if c is not None else [])]
     members: list = [header, simulation, constants]
-    rows: list[form.Row] = [_default_row("simulation", "Steady State Max Iterations", d["steady_iterations"])]
+    rows: list[form.Row] = [_default_row(SIMULATION, "Steady State Max Iterations", d["steady_iterations"])]
     for n, g in enumerate(bodies, 1):
         members.append(form.Section(f"Body {n}", (
             form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,)), form.Entry("Equation = 1"),
             form.Entry(f"Material = {n}"))))
-        props = []
+        props, material = [], f"Material {n}"
         for prop, v in handed.materials.get(g.name, {}).items():
             t = handed.properties.get(prop)
             if t is None:
@@ -204,9 +211,8 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                 continue
             asked = _translated(t, v)
             props.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
-            rows.append(form.Row(handle=v.handle, section=f"material {n}", keyword=t.keyword.lower(), default=None,
-                                 asked=asked))
-        members.append(form.Section(f"Material {n}", tuple(props)))
+            rows.append(form.Row(handle=v.handle, section=material, keyword=t.keyword, default=None, asked=asked))
+        members.append(form.Section(material, tuple(props)))
     members.append(form.Section("Equation 1", (form.Entry("Active Solvers(1) = 1"),)))
     solver = [form.Entry('Equation = "Electrostatics"'), form.Entry('Procedure = "StatElecSolve" "StatElecSolver"'),
               form.Entry(f'Variable = "{handed.unknown.capitalize()}"'),
@@ -222,15 +228,15 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                    _entry("Linear System Preconditioning", d["preconditioning"], raw=True),
                    _entry("Linear System Max Iterations", d["max_iterations"]),
                    _entry("Linear System Convergence Tolerance", tolerance)]
-        rows.append(form.Row(handle=tolerance.handle, section="solver 1", keyword="linear system convergence tolerance",
+        rows.append(form.Row(handle=tolerance.handle, section=SOLVER, keyword="Linear System Convergence Tolerance",
                              default=None, asked=_spell(tolerance.value)))
-        rows.append(_default_row("solver 1", "Linear System Max Iterations", d["max_iterations"]))
+        rows.append(_default_row(SOLVER, "Linear System Max Iterations", d["max_iterations"]))
     solver += _element(handed, refused)
     solver += [_entry("Nonlinear System Max Iterations", d["nonlinear_iterations"]),
                _entry("Steady State Convergence Tolerance", d["steady_tolerance"])]
-    rows += [_default_row("solver 1", "Nonlinear System Max Iterations", d["nonlinear_iterations"]),
-             _default_row("solver 1", "Steady State Convergence Tolerance", d["steady_tolerance"])]
-    members.append(form.Section("Solver 1", tuple(solver)))
+    rows += [_default_row(SOLVER, "Nonlinear System Max Iterations", d["nonlinear_iterations"]),
+             _default_row(SOLVER, "Steady State Convergence Tolerance", d["steady_tolerance"])]
+    members.append(form.Section(SOLVER, tuple(solver)))
     members.append(form.Section("Solver 2", (
         form.Entry("Exec Solver = After Simulation"), form.Entry('Equation = "VtuOut"'),
         form.Entry('Procedure = "ResultOutputSolve" "ResultOutputSolver"'),
@@ -239,7 +245,8 @@ def _electrostatics(handed: form.Handed) -> form.Form:
         form.Entry("Output Format = vtu"), form.Entry("Save Geometry Ids = Logical True"))))
     conditions = {c.group: c for c in handed.conditions}
     for n, g in enumerate(boundaries, 1):
-        entries = [form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,))]
+        entries, boundary = [form.Entry(line=f"Name = {_spell(g.name)}", handles=(g.value.handle,))], \
+            f"Boundary Condition {n}"
         c = conditions.get(g.name)
         table = handed.translation.get(c.kind) if c is not None else {}
         if table is None:
@@ -252,12 +259,11 @@ def _electrostatics(handed: form.Handed) -> form.Form:
                 continue
             asked = _translated(t, v)
             entries.append(form.Entry(line=f"{t.keyword} = {asked}", handles=(v.handle,)))
-            rows.append(form.Row(handle=v.handle, section=f"boundary condition {n}", keyword=t.keyword.lower(),
-                                 default=None, asked=asked))
-        members.append(form.Section(f"Boundary Condition {n}", tuple(entries)))
+            rows.append(form.Row(handle=v.handle, section=boundary, keyword=t.keyword, default=None, asked=asked))
+        members.append(form.Section(boundary, tuple(entries)))
     for s in (s for s in handed.sources if s.group not in {g.name for g in handed.groups if not g.kept}):
         refused += [(v.handle, f"femkit has no translation of the source {s.kind} for Elmer") for v in s.values.values()]
-    rows.append(form.Row(handle=handed.scaling.handle, section="simulation", keyword="coordinate scaling",
+    rows.append(form.Row(handle=handed.scaling.handle, section=SIMULATION, keyword="Coordinate Scaling",
                          default=None, asked=_spell(handed.scaling.value)))
     return form.Form(files={INPUT: form.File(members=tuple(members), comment=COMMENT, indent=INDENT, close=CLOSE)},
                      command=("ElmerSolver", INPUT), writes=(VTU,), parameters=tuple(rows),
@@ -272,8 +278,7 @@ def _translated(t: form.Translation, v: form.Value) -> str:
 
 def _default_row(section: str, keyword: str, v: form.Value) -> form.Row:
     """A parameter the engine's declared default gives, as asked: its default."""
-    return form.Row(handle=v.handle, section=section, keyword=keyword.lower(), default=_spell(v.value),
-                    asked=_spell(v.value))
+    return form.Row(handle=v.handle, section=section, keyword=keyword, default=_spell(v.value), asked=_spell(v.value))
 
 
 #: Each formulation Elmer's parser writes, by its name: its writer.
@@ -304,7 +309,7 @@ def status(run: "parsing.Run") -> dict:
             echoing = True
             continue
         if echoing and (found := ECHO.match(line)):
-            used[f"{found['section']} :: {found['keyword']}".lower()] = found["value"]
+            used[parsing.used(found["section"], found["keyword"])] = found["value"]
             continue
         if line.startswith("MAIN:") or line.startswith("SOLVER TOTAL"):
             echoing = False
@@ -346,7 +351,7 @@ def _sections(used: dict) -> tuple[dict[int, set[int]], dict[int, set[int]]]:
     bodies: dict[int, set[int]] = {}
     boundaries: dict[int, set[int]] = {}
     for key, value in used.items():
-        section, _, keyword = key.partition(" :: ")
+        section, keyword = parsing.section_and_keyword(key)
         if keyword == "target bodies" and section.startswith("body "):
             bodies[int(section.split()[1])] = {int(v) for v in value.split()}
         elif keyword == "target boundaries" and section.startswith("boundary condition "):

@@ -2,7 +2,7 @@ import type { Graph as GraphPart, GraphNode } from "../generated/schemas";
 import { lookOf, useDeclared } from "../kernel/declared";
 import { Badge } from "./Badge";
 import { Entry } from "./Entry";
-import { Count, scene, Swatch, worstOf } from "./Graph";
+import { Count, reading, scene, Swatch, worstOf } from "./Graph";
 import "./Parts.css";
 
 // The master list (web.md § 2.2): the project's parts beside the canvas, read from the canvas's own
@@ -16,7 +16,7 @@ export function Parts({ graph, selected, find }: {
   graph: GraphPart; selected?: string; find: (address: string) => void;
 }) {
   const { page } = useDeclared();
-  const s = scene(graph, page.canvas);
+  const s = scene(graph, reading(page));
   const entry = (n: GraphNode) => {
     const issues = [n, ...(s.objects.get(n.address) ?? [])].flatMap((x) => x.issues);
     return (

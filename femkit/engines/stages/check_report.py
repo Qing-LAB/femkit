@@ -5,7 +5,7 @@ environment that provides it:
 
 HANDED is the `handed` document, the groups the conversion hands; REPORT the report its program
 wrote, a `report` document; MESH the engine's mesh it wrote, a file or a folder. It holds the
-report to the handed groups by the one check of a report (`report.held`), and
+report to the handed groups by the one rule of a mesh's groups (`report.held`), and
 writes its two records (`documents.judged`): passed, each of MESH's files — a folder's file by file,
 by its path from the run — and REPORT recorded; failed, naming each group that does not hold, or a
 MESH or REPORT not there, or a command that did not exit 0 (`FEMKIT_COMMAND_STATUS`, jobs.md § 4,
@@ -40,7 +40,7 @@ def main(argv: list[str]) -> int:
     except documents.Malformed as exc:
         documents.judged(checked, outputs, str(exc), [])
         return documents.stop(str(exc), 2)
-    problems = reports.held(report, handed["groups"])
+    problems = list(reports.held(report, handed["groups"], "the engine's mesh").values())
     files = documents.files_of(mesh)
     if not files:
         problems.append(f"the conversion wrote no {os.path.basename(mesh)}")

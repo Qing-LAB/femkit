@@ -27,7 +27,7 @@ from femkit.materials.material import Answer, answering
 from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking
-from femkit.projects.door import Opened, Part
+from femkit.projects.door import Opened, ProjectPart
 from femkit.projects.layout import held
 
 #: The object types this package reads of other parts, by their names in the layout, beside those
@@ -67,7 +67,7 @@ def integer(value: Any) -> int | None:
     return int(value) if Fraction(value).denominator == 1 else None
 
 
-def objects(opened: Opened, part: Part, kind: str) -> dict[str, Any]:
+def objects(opened: Opened, part: ProjectPart, kind: str) -> dict[str, Any]:
     """The entries of object type ``kind`` in a loaded part; none when the layout has no such type."""
     found = opened.layout.objects.get(kind)
     return found.entries(part.data) if found and part.data is not None and found.part == part.address.kind else {}
@@ -86,7 +86,7 @@ class Assigned:
 class Contract:
     """A component's contract as its file states it (geometry.md § 3), with its assignment."""
 
-    part: Part
+    part: ProjectPart
     frame: Any                    # the frame, as loaded
     dimension: int | None         # the frame's dimension: 2 or 3
     axis: str | None              # the axis it is revolved about, for an axisymmetric physics
@@ -95,7 +95,7 @@ class Contract:
     assign: dict[str, Assigned]   # each assigned group's material
 
 
-def contract(opened: Opened, part: Part) -> Contract | None:
+def contract(opened: Opened, part: ProjectPart) -> Contract | None:
     """The contract a loaded component states; None for one that does not load."""
     if part.data is None:
         return None
@@ -110,7 +110,7 @@ def contract(opened: Opened, part: Part) -> Contract | None:
                     assign=assign)
 
 
-def material(opened: Opened, name: str) -> Part | None:
+def material(opened: Opened, name: str) -> ProjectPart | None:
     """The material ``name`` names, loaded (materials.md § 4): `GLOBAL/<name>` the global
     library's; any other the project's own first, then the library's. None for one in neither, or
     one that does not load."""
@@ -118,7 +118,7 @@ def material(opened: Opened, name: str) -> Part | None:
     return found if found is not None and found.data is not None else None
 
 
-def datasets(c: Checking, part: Part) -> dict[str, dict[str, Answer]]:
+def datasets(c: Checking, part: ProjectPart) -> dict[str, dict[str, Answer]]:
     """A loaded material's datasets, by the property each answers and then by name, each with the
     property it is held under — the one it answers, or an equivalent form of it (materials.md
     §§ 1, 3; `material.answering`)."""
@@ -152,7 +152,7 @@ class Missing:
         return tuple(str(p) for p in self.location if not isinstance(p, int))
 
 
-def missing(c: Checking, part: Part) -> Iterator[Missing]:
+def missing(c: Checking, part: ProjectPart) -> Iterator[Missing]:
     """Each name a field of ``part`` cites, by its `ref`, that names no part — of the project, or
     of the global library of a kind with one (projects.md § 3; materials.md § 4)."""
     layout = c.opened.layout
@@ -164,7 +164,7 @@ def missing(c: Checking, part: Part) -> Iterator[Missing]:
         yield Missing(location, how, name, kinds, there, nearest(name, there))
 
 
-def cited(c: Checking, part: Part) -> Iterator[Issue]:
+def cited(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """Each name a field of ``part`` cites that names no part (projects.md § 3): a finding at the
     key — its right value, where one name it may give is close, the value with that name put in
     place; else the names it may give its choices: the project's parts of that kind, and, of a

@@ -1,0 +1,36 @@
+# Netgen's mesher (workflow.md § 2.3; geometry.md §§ 5, 6, 8): it fills the mesh stage's slots — run
+# in the ngsolve environment that provides it, its program reads the geometry stage's shapes as BREP,
+# carries each promised group onto them by its pieces' centre and measure before Netgen's geometry is
+# built, meshes them at the recipe's size as Netgen's largest element size, maxh, and writes
+# Netgen's own mesh with every name, the region map and the report of the engine's mesh, since it
+# makes NGSolve's mesh at once. An engine's plan names it — NGSolve's, from the geometry.
+description = "Netgen with its OpenCASCADE kernel"
+provided_by = "ngsolve"
+dimensions = [2, 3]
+# Order 1 alone: Netgen's mesh as it is made. Order 2 is the solve's curving of that mesh from the
+# true shapes, designed and measured with slice 2 (geometry.md § 6).
+orders = [1]
+order = "recipe"
+program = "stages/netgen_mesh.py"
+# The last argument is the carry's tolerance (stages/carry.py): a piece and one of Netgen's shapes
+# are the same where each coordinate of their centres differs by at most it times the geometry's
+# extent, the diagonal of its bounding box, and their measures by at most it times the extent raised
+# to the piece's dimension. Measured 2026-12-09, Gmsh 4.15.2 reading the pieces from geometry.xao and
+# Netgen 6.2.2606 with OpenCASCADE 7.9.3 reading geometry.brep: on the Laplace square and the layered
+# capacitor every piece was the same to the last digit; on two unit boxes fragmented with a sphere of
+# radius 0.3 the largest difference was 2.0e-11 of a solid's centre, 8e-12 of the extent, the same
+# at a thousand times the size; the closest other shape of a piece's dimension lay 6e-2 of the
+# extent away. 1e-9 lies a hundred times above the one and far below the other.
+arguments = ["{recipe}", "{geometry}", "{groups}", "{mesh}", "{regions}", "{report}", "1e-9"]
+check = ["{python}", "stages/check_mesh.py", "{recipe}", "{regions}", "{checked}", "{outputs}", "{mesh}", "{report}"]
+reads = { geometry = "geometry/brep", groups = "geometry/groups" }
+writes = { mesh = "mesh/netgen-vol", regions = "mesh/regions", report = "mesh/report" }
+basis = """measured 2026-12-03 on NGSolve and Netgen 6.2.2606 with OpenCASCADE 7.9.3, on the Laplace geometry \
+femkit's geometry stage wrote: every group carried by its pieces' centre and measure before Netgen's geometry \
+was built reached the mesh by name, and names set on a geometry already built were lost; meshes at maxh 0.1, \
+0.05 and 0.025 m had 136, 507 and 1942 nodes; a mesh saved as mesh.vol loaded in another process with every \
+name. Measured 2026-12-09, the same versions: the Laplace square and the layered capacitor meshed in 2-D, and \
+two boxes fragmented with a sphere in 3-D, a group of faces, of edges and of points each kept by name. Netgen \
+lists a piece several shapes share once for each, and a sphere's degenerate edges at its poles share their \
+centre and their measure, 0, so a group holding them is not carried. Not measured: Netgen's grading against a \
+recipe's growth, and a local maxh on a group against its sizes, so neither is taken"""

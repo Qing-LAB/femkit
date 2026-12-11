@@ -62,7 +62,7 @@ COMPILER_KEYS = ("CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER", "CMAKE_Fortran_COMPIL
 
 
 @dataclass(frozen=True)
-class Target:
+class Installing:
     """Everything a step of one environment's install reads."""
 
     name: str
@@ -115,7 +115,7 @@ class Target:
         return layout.lock_file(self.name, self.install_fingerprint)
 
 
-def target(ctx: Context, name: str) -> Target:
+def target(ctx: Context, name: str) -> Installing:
     """An install of ``name`` by the manager the invocation names, fingerprinted as that manager
     builds it — what its manifest records — at the prefix the manager lists for it now (envs.md § 3.1)."""
     control = catalogue.control(ctx)
@@ -124,7 +124,7 @@ def target(ctx: Context, name: str) -> Target:
     managed = catalogue.managed(ctx, name)
     where = m.prefix(managed)
     found = m.settings()
-    return Target(
+    return Installing(
         name=name, managed=managed, env=states_of.definition(ctx, name), prefix=where, manager=m,
         channels=control.channels, python_minor=control.python_minor,
         cuda_architectures=config.build.cuda_architectures, jobs=settings.build_jobs(config),
@@ -134,7 +134,7 @@ def target(ctx: Context, name: str) -> Target:
     )
 
 
-def refuse_settings(t: Target) -> None:
+def refuse_settings(t: Installing) -> None:
     """Refused before any create or delivery, while a setting of the person's that nothing the
     manager's commands carry sets aside is set so (envs.md § 5): each named, with the file the
     manager read it from and what to change there."""
@@ -151,7 +151,7 @@ def refuse_settings(t: Target) -> None:
 
 # ------------------------------------------------------------------ CMake
 
-def cmake_options(t: Target, build: Build) -> list[tuple[str, str, str]]:
+def cmake_options(t: Installing, build: Build) -> list[tuple[str, str, str]]:
     """(key, type, value): the framework's options, then the declared ones (envs.md § 3.4)."""
     p = str(t.at)
     framework = {"prefix": p, "rpath": ";".join(str(t.at / r) for r in build.rpath),
@@ -169,7 +169,7 @@ def cmake_options(t: Target, build: Build) -> list[tuple[str, str, str]]:
     return options
 
 
-def configure_argv(t: Target, build: Build) -> list[str]:
+def configure_argv(t: Installing, build: Build) -> list[str]:
     defs = [f"-D{k}:{kind}={v}" for k, kind, v in cmake_options(t, build)]
     # No generator is named: each project builds with CMake's own default, as it builds itself (ADR 0007).
     return ["cmake", "-S", str(t.source_dir(build.source)), "-B", str(t.build_dir(build.id)), *defs]
@@ -211,14 +211,14 @@ def _order_builds(builds: list[Build]) -> list[Build]:
     return done
 
 
-def remove_step(t: Target, describe: str) -> Step:
+def remove_step(t: Installing, describe: str) -> Step:
     """The step that removes the environment ``t`` with the manager's own `remove`, saying ``describe``,
     the `remove` task's sentence (envs.md § 2.2): a build's first where there is a prefix, and `env
     clean`'s one step (envs.md §§ 4.1, 7)."""
     return Step(id=REMOVE, describe=describe, argv=tuple(t.manager.remove(t.managed, t.channels)))
 
 
-def plan_steps(t: Target, *, remove_first: str | None = None, discard_lock: bool = False) -> list[Step]:
+def plan_steps(t: Installing, *, remove_first: str | None = None, discard_lock: bool = False) -> list[Step]:
     """Every step of a build of ``t`` from its create to its manifest: its prefix removed first where
     ``remove_first`` gives the removal's words, created from its saved lock unless that is discarded
     (envs.md § 4.1)."""
@@ -273,19 +273,19 @@ def _manifest() -> Step:
     return Step(id=MANIFEST, describe="probe the version and write the manifest")
 
 
-def _deliver(t: Target, packages: list[str]) -> Step:
+def _deliver(t: Installing, packages: list[str]) -> Step:
     """The step that installs ``packages``, the projects', into the prefix as it stands (envs.md § 4.1)."""
     return Step(id=DELIVER, describe=f"install the packages your projects add into {t.managed}: "
                                      f"{' '.join(packages)}",
                 argv=tuple(t.manager.install(t.managed, t.channels, packages)))
 
 
-def _lock(t: Target) -> Step:
+def _lock(t: Installing) -> Step:
     return Step(id=LOCK, describe=f"save the exact package list to {text.path(t.lock)}",
                 argv=tuple(t.manager.export_lock(t.managed)))
 
 
-def deliver_steps(t: Target) -> list[Step]:
+def deliver_steps(t: Installing) -> list[Step]:
     """What delivers into an installed environment, as it stands, the packages the projects declare,
     where its prefix lacks one (`states_of.lacking`; envs.md §§ 2.2, 4.1): every one of them handed to
     the manager's own `install`, which keeps each package there as it is and solves the rest with
@@ -307,7 +307,7 @@ DEV_TOOLS_CONDA, DEV_TOOLS_PIP, DEV_TOOLS_STEP = "dev-tools-conda", "dev-tools-p
 HOOK_SUFFIX = ".sh"
 
 
-def dev_tools_steps(t: Target, conda: list[str], pip: list[str]) -> list[Step]:
+def dev_tools_steps(t: Installing, conda: list[str], pip: list[str]) -> list[Step]:
     """The dev-tools task's steps (envs.md § 3.7): ``conda``, the opt-in conda packages to put into the
     prefix as it stands, by the manager's own `install` from the declared channels — after the create,
     never in its solve, the saved lock left the plain install's; ``pip``, the opt-in pip packages, by
@@ -369,7 +369,7 @@ class Planning:
         self.machine = states_of.machine(ctx)
 
     @cached_property
-    def target(self) -> Target:
+    def target(self) -> Installing:
         return target(self.ctx, self.name)
 
     def said(self, task: str) -> str:
@@ -477,7 +477,7 @@ def _compiler_killed(log: Path, said: Sequence[str]) -> str | None:
     return next((line.strip() for line in lines if any(k in line for k in said)), None)
 
 
-def _ended(t: Target, result: process.ProcessResult, log: Path) -> str:
+def _ended(t: Installing, result: process.ProcessResult, log: Path) -> str:
     """What a step's command ending means: done, failed, or `killed` — it, or a compiler of ``t``'s
     under it, ended by SIGKILL, on a cluster most often a login node's limits (envs.md §§ 2.3, 7.3)."""
     if result.ok:
@@ -491,7 +491,7 @@ def _ended(t: Target, result: process.ProcessResult, log: Path) -> str:
     return "failed"
 
 
-def _run(t: Target, step: Step, log: Path, *, inside: bool = False) -> str:
+def _run(t: Installing, step: Step, log: Path, *, inside: bool = False) -> str:
     """A step's command. ``inside``: it runs inside the environment, through the one door, with what
     every step inside the prefix runs with (envs.md § 5); the manager's own commands from the same
     clean start."""
@@ -504,30 +504,30 @@ def _note(log: Path, text: str) -> None:
     persist.append_text(log, text + "\n")
 
 
-def step_remove(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_remove(t: Installing, step: Step, log: Path, say: Say) -> str:
     try:
         return _run(t, step, log)
     finally:
         t.manager.forget()   # where its environments are, asked again
 
 
-def step_discard_lock(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_discard_lock(t: Installing, step: Step, log: Path, say: Say) -> str:
     persist.remove(t.lock)
     return "done"
 
 
-def step_create(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_create(t: Installing, step: Step, log: Path, say: Say) -> str:
     try:
         return _run(t, step, log)
     finally:
         t.manager.forget()   # where its environments are, asked again
 
 
-def step_deliver(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_deliver(t: Installing, step: Step, log: Path, say: Say) -> str:
     return _run(t, step, log)
 
 
-def step_lock(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_lock(t: Installing, step: Step, log: Path, say: Say) -> str:
     result = process.run(step.argv, env=t.manager.environment)
     _note(log, result.stdout + result.stderr)
     if not result.ok:
@@ -561,7 +561,7 @@ def locked(lock_text: str) -> set[str]:
     return names
 
 
-def step_forbid(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_forbid(t: Installing, step: Step, log: Path, say: Say) -> str:
     held = persist.read_text(t.lock)
     if held is None:
         _note(log, f"no saved lock at {t.lock}")
@@ -574,7 +574,7 @@ def step_forbid(t: Target, step: Step, log: Path, say: Say) -> str:
     return "failed" if hits else "done"
 
 
-def step_toolchain(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_toolchain(t: Installing, step: Step, log: Path, say: Say) -> str:
     """Prove the toolchain inside the prefix before any source is fetched (envs.md § 4.1): the
     program measures, `envs/toolchain.py` judges, and each finding is said and logged."""
     work = persist.empty_folder(layout.toolchain_dir(t.prefix))
@@ -594,7 +594,7 @@ def step_toolchain(t: Target, step: Step, log: Path, say: Say) -> str:
     return "failed" if verdict.problems else "done"
 
 
-def step_fetch(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_fetch(t: Installing, step: Step, log: Path, say: Say) -> str:
     source = next(s for s in t.env.sources if s.id == step.id.split(":", 1)[1])
     target_file = layout.archive_cache(source.sha256)
     if persist.sha256(target_file) == source.sha256:
@@ -614,7 +614,7 @@ def step_fetch(t: Target, step: Step, log: Path, say: Say) -> str:
     return "done"
 
 
-def step_unpack(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_unpack(t: Installing, step: Step, log: Path, say: Say) -> str:
     source = next(s for s in t.env.sources if s.id == step.id.split(":", 1)[1])
     destination = t.source_dir(source.id)
     if destination.exists():
@@ -648,7 +648,7 @@ def unused_options(configure_log: str) -> set[str]:
     return names
 
 
-def step_configure(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_configure(t: Installing, step: Step, log: Path, say: Say) -> str:
     if (outcome := _run(t, step, log, inside=True)) != "done":
         return outcome
     build = next(b for b in t.env.builds if b.id == step.id.split(":", 1)[1])
@@ -670,15 +670,15 @@ def step_configure(t: Target, step: Step, log: Path, say: Say) -> str:
     return "failed" if unread or missing or outside else "done"
 
 
-def step_compile(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_compile(t: Installing, step: Step, log: Path, say: Say) -> str:
     return _run(t, step, log, inside=True)
 
 
-def step_install(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_install(t: Installing, step: Step, log: Path, say: Say) -> str:
     return _run(t, step, log, inside=True)
 
 
-def step_audit(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_audit(t: Installing, step: Step, log: Path, say: Say) -> str:
     """Every provided executable and module, and the compilers, found inside the prefix (envs.md
     § 4.1): the executables here, the rest by the audit's program, run in it."""
     inside = lambda path: paths.inside(path, t.prefix)  # noqa: E731
@@ -707,7 +707,7 @@ def step_audit(t: Target, step: Step, log: Path, say: Say) -> str:
     return "failed" if problems else "done"
 
 
-def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_manifest(t: Installing, step: Step, log: Path, say: Say) -> str:
     """The version its declared command states — read by its last line, or by its engine's reader
     where that output is irregular (envs.md § 3.2) — the pinned one; then the manifest."""
     result = t.inside.run(t.inside.argv(t.env.version_command), declared=t.programs[VERSION], more=t.in_prefix())
@@ -734,19 +734,19 @@ def step_manifest(t: Target, step: Step, log: Path, say: Say) -> str:
     return "done"
 
 
-def step_dev_tools_conda(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_conda(t: Installing, step: Step, log: Path, say: Say) -> str:
     """The opt-in conda packages, by the manager's own `install` into the prefix as it stands, the lock
     not saved again (envs.md § 3.7)."""
     return _run(t, step, log)
 
 
-def step_dev_tools_pip(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_pip(t: Installing, step: Step, log: Path, say: Say) -> str:
     """The opt-in pip packages, by the environment's own pip inside the prefix, with what every step
     there runs with (envs.md § 3.7)."""
     return _ended(t, t.inside.run(step.argv, declared=t.programs[PIP], more=t.in_prefix(), log=log), log)
 
 
-def step_dev_tools_step(t: Target, step: Step, log: Path, say: Say) -> str:
+def step_dev_tools_step(t: Installing, step: Step, log: Path, say: Say) -> str:
     """The opt-in step at the place in the definition its id names, its hook written first where the
     manager kind says, run with its hook's variables inside the prefix with what every step there runs
     with (envs.md § 3.7)."""
@@ -760,7 +760,7 @@ def step_dev_tools_step(t: Target, step: Step, log: Path, say: Say) -> str:
     return _ended(t, t.inside.run(step.argv, more={**t.in_prefix(), **sets}, log=log), log)
 
 
-STEP_KINDS: dict[str, Callable[[Target, Step, Path, Say], str]] = {
+STEP_KINDS: dict[str, Callable[[Installing, Step, Path, Say], str]] = {
     REMOVE: step_remove, DISCARD_LOCK: step_discard_lock, CREATE: step_create, DELIVER: step_deliver,
     LOCK: step_lock, FORBID: step_forbid, TOOLCHAIN: step_toolchain, FETCH: step_fetch, UNPACK: step_unpack,
     CONFIGURE: step_configure, COMPILE: step_compile, INSTALL: step_install, AUDIT: step_audit,
@@ -784,7 +784,7 @@ IN_PREFIX = frozenset({CONFIGURE, COMPILE, INSTALL})
 AGAIN = frozenset({TOOLCHAIN})
 
 
-def rendered(t: Target, step: Step) -> Step:
+def rendered(t: Installing, step: Step) -> Step:
     """``step`` as it runs: a build step's command written again with the prefix the manager lists
     now — the plan, made before the environment existed, held `<prefix of femkit-NAME>` in its
     place (envs.md § 4.1); any other step as planned."""
@@ -794,7 +794,7 @@ def rendered(t: Target, step: Step) -> Step:
     return step.model_copy(update={"argv": now[step.id].argv})
 
 
-def run_step(t: Target, step: Step, where: Path, say: Say = lambda line: None,
+def run_step(t: Installing, step: Step, where: Path, say: Say = lambda line: None,
              watch: Callable[[Path], None] = lambda log: None) -> tuple[str, Path]:
     """The one door every install step goes through; ``say`` hears what a step reports as it
     runs, and ``watch`` where its log grows. A file, network or archive error is the step's

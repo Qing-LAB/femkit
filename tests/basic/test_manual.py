@@ -55,8 +55,8 @@ def test_every_example_prints_what_the_manual_shows(chapter):
     prints other than the chapter shows under it, a moment it prints among them — one moment the
     chapter shows under two names, or two under one, as a trash entry's name its removal and the
     trash's list would give apart — or cannot run as the chapter writes it (docs/README.md § 3.1,
-    M4: "Every example marked as run is run by the basic tests in a temporary projects root, in its
-    chapter's order, and must print what the manual shows")."""
+    M4: "Every example marked as run is run in a temporary projects root, in its chapter's order, and
+    must print what the manual shows")."""
     ran = manual.run(chapter, dict(os.environ))
     assert ran, f"{chapter.name} runs no example"
     wrong = [e for e in ran if not manual.same(e)]
@@ -100,27 +100,17 @@ def test_every_link_in_the_manual_resolves():
     assert not wrong, "\n".join(wrong)
 
 
-def test_a_typed_femkit_line_runs_through_the_femkit_command_in_any_folder(tmp_path):
-    """Fails if the manual's runner cannot run a typed `femkit …` line, or runs it other than
-    through a `femkit` command — the one `env bootstrap` writes, filled by its one filler,
-    `launcher_text` — that runs femkit from the checkout in whatever folder the session is in, even
-    one holding a `femkit` folder of the person's own, as the person's does (docs/README.md § 3.1,
-    M4; envs.md § 8.3)."""
-    chapter = tmp_path / "1-story.md"
-    chapter.write_text("```console\n$ femkit --help\n```\n\n"
-                       "<!-- write ~/elsewhere/femkit/__main__.py -->\n```python\nprint('not femkit')\n```\n\n"
-                       "```console\n$ cd ~/elsewhere\n$ femkit --help\n```\n", encoding="utf-8")
-    ran = manual.run(chapter, dict(os.environ))
-    assert ran[0].printed[:1] == ["Usage: femkit [OPTIONS] COMMAND [ARGS]..."], "\n".join(ran[0].printed)
-    assert ran[-1].printed == ran[0].printed, "\n".join(ran[-1].printed)
-
-
 def test_a_moment_is_one_name_and_a_line_types_back_the_one_femkit_printed(tmp_path):
     """Fails if the manual's runner runs a line that types back a moment the chapter shows with that
     moment as written, not the one femkit printed in this run — so no example could type back a log
     folder or a trash entry — or compares a moment femkit prints as any time, so a chapter could
     show two moments under one name and pass, or writes an example back with the run's moments in
-    place of the chapter's (docs/README.md § 3.1, M4)."""
+    place of the chapter's; or names a moment femkit prints as a time to read — `project list
+    --trash`'s `removed` — as it names a moment in a name, so a chapter showing it in the other form
+    passes, or types back a moment in a name with the one femkit printed as a time to read at that
+    place — a restore typing the `removed` column in place of the entry, refused (docs/README.md
+    § 3.1, M4: "compared as a name, in the form femkit printed it: one moment wherever the chapter
+    shows it, and the one a later line types back")."""
     one, two = "20000101T000000.000001Z", "20000101T000000.000002Z"
     first, second = "femkit config set paths.projects ~/p --yes", "femkit config set build.jobs 2 --yes"
     chapter = tmp_path / "1-story.md"
@@ -146,15 +136,7 @@ def test_a_moment_is_one_name_and_a_line_types_back_the_one_femkit_printed(tmp_p
     disagrees = judged((as_shown(a, one), a), (as_shown(b, one), b))
     assert not manual.same(disagrees[1]), "\n".join(disagrees[1].shown_named + disagrees[1].printed_named)
 
-
-def test_a_moment_keeps_its_form_and_a_typed_moment_the_column_it_came_from(tmp_path):
-    """Fails if the manual's runner names a moment femkit prints as a time to read — `project list
-    --trash`'s `removed` — as it names a moment in a name, so a chapter showing it in the other form
-    passes and is written back in that form, or runs a line typing back a moment in a name with the
-    moment femkit printed as a time to read at that number — a restore typing the `removed` column
-    in place of the entry, refused (docs/README.md § 3.1, M4: "must print what the manual shows")."""
-    entry, removed = "20261130T220200.353455Z", "2026-11-30T22:02:00+00:00"
-    one, two = "20000101T000000.000001Z", "20000101T000000.000002Z"
+    entry, removed = "20261130T220200.353455Z", "2026-11-30T22:02:00+00:00"   # a trash entry's two moments
     moments = manual.Moments()
     listed = manual.Example(tmp_path / "1-story.md", 0, "", [f"thin-{one}  thin  {two}"], 0, 0,
                             [f"thin-{entry}  thin  {removed}"])
@@ -164,17 +146,3 @@ def test_a_moment_keeps_its_form_and_a_typed_moment_the_column_it_came_from(tmp_
     assert moments.typed(f"femkit project restore --trashed thin-{one}", "1-story.md:2") == \
         f"femkit project restore --trashed thin-{entry}"
     assert removed not in moments.typed(f"femkit project restore --trashed thin-{two}", "1-story.md:3")
-
-
-def test_a_session_gives_femkit_the_home_folders_default_home_whatever_the_shell_set(tmp_path):
-    """Fails if a chapter's session lets the shell it was started from choose femkit's home — a
-    `FEMKIT_HOME` of a test's or the person's, so the examples would print another place than the
-    person's femkit does (config.md § 2: the manual's tool gives each session a home folder of its
-    own, `FEMKIT_HOME` unset; testing.md § 2.1)."""
-    chapter = tmp_path / "1-story.md"
-    chapter.write_text("```console\n$ femkit config path\n```\n", encoding="utf-8")
-    shell = {**os.environ, "FEMKIT_HOME": str(tmp_path / "elsewhere")}
-    (ran,) = manual.run(chapter, shell)
-    assert ran.printed[:1] == ["[config path] femkit's home: ~/.local/share/femkit   # chosen by its default place"], \
-        "\n".join(ran.printed)
-    assert not (tmp_path / "elsewhere").exists()

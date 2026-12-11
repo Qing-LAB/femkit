@@ -2,19 +2,25 @@
 
 **Role:** ADR
 
-**Status:** accepted; what femkit owns amended by
-[ADR 0025](0025-one-engine-per-study-observables-after.md) (decisions 4–5):
-a case's probes, reductions, profiles and integrals are the person's
-observables functions, which femkit runs after the solve and whose results
-it keeps; and (decision 8): femkit checks that the files an engine declares
-are there, and reads no field's values. To be amended by the person's
-decision of 2026-11-28 (plan § 6), whose record comes with its step, after
-T (plan § 4, V): the person's own figures, drawn by their `observe.py` with
-matplotlib as declared outputs, shown on the page with the case; and a
-quick look in the page — vtk.js, a new dependency approved when it is
-added, drawing a surface the engine's parser's read makes from its result
-file, coloured by a quantity, turned, cut by a plane. Until then
-this decision stands as written
+**Status:** accepted. What femkit owns is amended:
+
+- by [ADR 0025](0025-one-engine-per-study-observables-after.md) (decisions
+  4–5): a case's probes, reductions, profiles and integrals are the
+  person's observables functions, which femkit runs after the solve and
+  whose results it keeps; and (decision 8): femkit checks that the files an
+  engine declares are there, and reads no field's values;
+- by [ADR 0027](0027-the-translation.md) (decision 17): femkit computes no
+  convergence table. A person who wants one writes it in their own script,
+  and femkit guarantees accuracy on easy exact problems and the engines'
+  consistency.
+
+It is to be amended by the person's decision of 2026-11-28 (plan § 6),
+whose record comes with its step (plan § 4, V): the person's own figures,
+drawn by their `observe.py` with matplotlib as declared outputs, shown on
+the page with the case; and a quick look in the page, where vtk.js, a new
+dependency approved when it is added, draws a surface the engine's
+parser's read makes from its result file, coloured by a quantity, turned
+and cut by a plane. Until then this decision stands as written.
 
 **Authority:** boundary between femkit's result preparation and interactive
 field visualization

@@ -57,9 +57,10 @@ femkit names each `femkit-…`:
   compilers must build and run a small program on your machine, and
   afterwards the solver must solve small problems with known answers to
   within their tolerances;
-- the `gmsh` environment, where your geometry scripts run and femkit meshes
-  them, proven the same way on a small geometry of known size, with the
-  packages your projects add for those scripts (below);
+- the `gmsh` environment, Gmsh's, where your geometry scripts run and where
+  Gmsh meshes for an engine whose plan meshes with it (chapter 7), proven
+  the same way on a small geometry of known size, with the packages your
+  projects add for those scripts (below);
 - the `model_prep` environment, where the functions of your
   `definitions.py` run (chapter 3), and the `postprocess` environment, where
   your observables scripts run — numpy, scipy, matplotlib, netCDF4, xarray
@@ -109,7 +110,7 @@ and what to change there.
 Each environment records which of your settings it set aside.
 
 What it can find out on the machine it proposes instead of asking: the GPU
-architectures your graphics driver reports, which the GPU builds are compiled
+architectures your graphics driver reports, which the GPU environments are compiled
 for (`build.cuda_architectures`). The proposal is a line of the plan, written
 only when you agree to the plan.
 
@@ -161,10 +162,12 @@ femkit-postprocess       /home/you/miniforge3/envs/femkit-postprocess
 Open a shell and type `femkit …`: nothing needs activating first.
 `bootstrap` linked the command at `~/.local/bin/femkit`, a folder most shells
 put on their path once it exists. To put the link in another folder — one
-already on your path, say `~/bin` — give `bootstrap` `--bin` and that folder:
+already on your path, say `~/bin` — give `bootstrap` `--bin` and that folder,
+through the install script by its full path, which works whether or not
+`femkit` is on your path yet:
 
 ```bash
-femkit env bootstrap --bin ~/bin
+bash ~/femkit/scripts/install-env.sh bootstrap --bin ~/bin
 ```
 
 `bootstrap` notes where it put the link, beside the command it links, and
@@ -189,10 +192,12 @@ before conda. It proposes the first it finds, and asks which manager before
 a command that changes environments. On a cluster, whether `femkit` works
 without the manager's module loaded is not measured yet. To use another
 manager, give its full path in `FEMKIT_ENV_MANAGER` in your shell, or run
-the install script again and choose it.
+the install script's `bootstrap` again and choose it there:
+`bootstrap` writes the `femkit` command with the manager it uses.
 
 ```bash
-femkit doctor
+bash ~/femkit/scripts/install-env.sh bootstrap   # choose another manager
+femkit doctor                                    # then see that every part is ready
 ```
 
 Your manager's activation enters femkit's own environment as it enters any
@@ -209,9 +214,8 @@ femkit project check                     # the project this folder is in
 femkit project check --project square    # the same, from any folder
 ```
 
-`material import` is the one exception: it never takes the project you are
-in. You always tell it where the new material goes, with `--library` or
-`--project` (chapter 6).
+One command never takes the project you are in, `material import`
+(chapter 6).
 
 ## Is the machine ready? — `doctor`
 
@@ -386,7 +390,8 @@ $ femkit config show
 ```
 
 `web.upload_max_mb` is the largest file, in MB, you may send into a project
-from the web page (chapter 2). `build.jobs` is how many compile jobs an
+from the web page (chapter 2); a megabyte, here as everywhere in femkit, is
+1024 × 1024 bytes. `build.jobs` is how many compile jobs an
 environment's build runs at once; while it is unset, as many as the CPUs
 femkit may use here — on a cluster, your allocation's. Set it lower to
 leave some for other work. `build.cuda_architectures` and `activation.command`
@@ -426,8 +431,7 @@ Options:
                                   runs here first, if any, such as a `module
                                   load`
   --activation COMMAND            activation.command: how a shell here enters
-                                  an environment: a form your manager
-                                  declares, such as `conda activate`
+                                  an environment: a form your manager declares
   --upload-max-mb UPLOAD_MAX_MB   web.upload_max_mb: the largest file, in MB,
                                   you may upload from the page
   --no-preamble                   activation.preamble = []: this machine needs
@@ -465,7 +469,7 @@ theme-colorblind.toml.default   a colour-blind preset: the colours that tell thi
 To start from femkit's theme, copy `theme.toml.default` to `theme.toml` and
 remove the `#` before each value you change. The colour-blind preset sets the
 colours of the sections — each stage wearing the colour of the section it is
-made from — the wires and the blocks' states so they stay apart for a person
+made from — the wires and the cards' states so they stay apart for a person
 with protanopia or deuteranopia, in light and dark alike: copy `theme-colorblind.toml.default` to `theme.toml` to use it.
 Delete `theme.toml` to go back to femkit's theme.
 
@@ -490,9 +494,11 @@ $ femkit config theme
   color.named.section-mesh.light  "#0072b2"
   x left out: `section-msh` is no colour here; did you mean `section-mesh`?
       ~/.local/share/femkit/config/theme.toml, line 4: color.named.section-msh
+      one of: section-mesh, section-study, section-physics, section-results, section-component, section-definitions, wire-mesh, scrim, hero-from, wire-mesh-file, block-attention, wire-definition, text-muted, text-faint, on-primary, hero-muted, code-active, code-string, line-strong, accent-strong, hero-to, block-waiting, shadow-strong, primary-strong, wire-component, on-accent, hero-glow, wire-form, code-number, accent-text, text, ring, info, code-comment, group-config, group-schema, wire-project, wire-physics, surface-hover, error, block-running, group-project, wire-material, tag-1, tag-2, tag-3, tag-4, tag-5, tag-6, surface-sunken, group-material, accent, shadow, surface, primary, warning, wire-observables, code-key, hero-via, hero-text, group-job, group-env, group-case, wire-group, wire-study, wire-solve, accent-soft, group-study, group-serve, code-keyword, group-result, group-femkit, wire-geometry, surface-raised, ok, code, line, dots, wire, canvas, group-web, block-update, block-failed, block-up-to-date
 ```
 
-A value with a mistake — a name femkit's theme does not hold, or a value that
+`one of:` lists the names that would do there, the closest first. A value
+with a mistake — a name femkit's theme does not hold, or a value that
 is no colour, or a space off the 4-pixel grid — is left out, femkit's own
 value kept in its place, and the rest of your file still taken; the page says
 the same in a notice when it loads. A colour that leaves a text or a mark
@@ -502,9 +508,11 @@ both colours and their contrast.
 ## Where femkit puts things
 
 femkit keeps everything it writes on its own account in one folder, **femkit's
-home**, `~/.local/share/femkit`. Outside it lie only your projects root and the
-`femkit` link; its environments are conda's, kept where conda keeps all of
-yours (`envs_dirs` in your conda settings):
+home**, `~/.local/share/femkit`. Outside it lie only your projects root, the
+`femkit` link, and femkit's environments. The environments are conda's, kept
+where conda keeps all of yours (`envs_dirs` in your conda settings); what
+femkit records of each lies inside that environment's own folder, and the
+`femkit` command itself inside femkit's own environment:
 
 ```text
 ~/.local/share/femkit/       femkit's home
@@ -521,7 +529,9 @@ yours (`envs_dirs` in your conda settings):
 ```
 
 `femkit config path` prints the home on your machine, what chose it, each
-folder of it with what is in it, and your projects root.
+folder of it with what is in it, and your projects root. Every folder femkit
+uses in its home, each with what it holds, is listed in the [home
+reference](../reference/home.md).
 
 ### Another home: `FEMKIT_HOME`
 
@@ -550,11 +560,8 @@ projects root of its own.
 ## The environments — `env`
 
 Each step of a calculation runs in an environment of its own: a project's
-definitions in `model_prep`, a geometry in `gmsh`, and each step after it
-where the plan of the engine you choose when you prep the study (chapter 5)
-says — for Elmer, Gmsh's mesh in `gmsh`, ElmerGrid's conversion and the solve
-in `elmer`, its read of the solution in `postprocess` — and the observables
-in `postprocess`.
+definitions in `model_prep`, and each of a case's stages where chapter 7
+says, by the route of the engine you choose when you prep the study.
 `bootstrap` installs and checks the five default environments, `elmer`,
 `ngsolve`, `gmsh`, `model_prep` and `postprocess`. These commands look after
 them afterwards:
@@ -570,9 +577,10 @@ femkit env clean ngsolve        # remove it; install it again any time
 femkit env bootstrap            # what the install script runs once femkit's own environment is ready
 ```
 
-An environment is `ready` only when its checks pass on this machine. GPU
-builds are separate environments, `ngsolve-cuda` and `elmer-cuda`
-(`femkit-ngsolve-cuda` and `femkit-elmer-cuda` to conda), installed only when
+An environment is `ready` only when its checks pass on this machine. The
+GPU environments are environments of their own, `ngsolve-cuda` and
+`elmer-cuda` (`femkit-ngsolve-cuda` and `femkit-elmer-cuda` to conda),
+installed only when
 you ask for them by name; so is `web`, which the web page needs (below),
 unless you ask `bootstrap` for the developer tools it holds (below). `env
 install NAME --clean` rebuilds one from scratch, its saved package list
@@ -586,7 +594,7 @@ already run — so it is refused until its CPU checks have run: an install runs
 them, and so does `env validate NAME`. Run it
 where a GPU is: without one, its checks fail, each saying the device was not
 there. An environment with no GPU check refuses it; for `ngsolve` or `elmer`,
-the refusal names its GPU build, `ngsolve-cuda` or `elmer-cuda`. `env list`
+the refusal names its GPU environment, `ngsolve-cuda` or `elmer-cuda`. `env list`
 says whether each environment's GPU path is proven.
 
 An install's plan says, for each environment, what it does there, in a
@@ -636,7 +644,7 @@ command, `--set scheduler.commands.submit=PATH`, is enough for femkit to know
 the scheduler — and `--scheduler` names the scheduler when femkit still
 cannot tell.
 
-To prepare calculations on your workstation for a cluster, carry the
+To prep studies on your workstation for a cluster, carry the
 cluster's record over: on the cluster, `femkit job probe --write --name
 cluster-a` writes it as `machines/cluster-a.toml` in femkit's settings
 folder; copy that file into the same folder on your workstation, and
@@ -724,16 +732,16 @@ badge, its findings counted; and a small card for each definition, with its
 value — and Runs to see a study's stages in the engine chosen beside the
 study — picked for you when only one engine can solve it, and where none
 can, the chooser says why — each card tagged with its case on the same line
-as its state, with Prepare after the choosers, which shows prep's plan
-before it writes anything. The project
+as its state, with Prepare after the choosers, which is `study prep` and
+shows prep's plan before it writes anything. The project
 file itself is no card: the Parts tab beside the flowchart lists it, then every
 part by section — your definitions and materials first — each with its state
 or value and its findings; press one to find its card. Each card lists its
-slots — `domain material → vacuum` among them — each with a dot a wire plugs
+ports — `domain material → vacuum` among them — each with a dot a wire plugs
 into, on the side facing the cards its wires come from, and a finding counted
-on the slot it belongs to. A study's card names no engine — the engine is
+on the port it belongs to. A study's card names no engine — the engine is
 chosen in Runs, beside the study; an observables part stands after the studies it
-reads, a wire running from each study into its `studies` slot. The wires
+reads, a wire running from each study into its `studies` port. The wires
 are coloured by what they carry. Drag any card anywhere: where it stands is the page's alone, kept
 while the page is open and never saved, and Reset layout puts every card
 back. A card's copy button, or its menu, puts a copy of it elsewhere — the
@@ -755,10 +763,12 @@ name, after a pencil, the whole note when the mouse rests on it and in
 Details; femkit never writes it, and changing it changes no case. Click a wire to light
 it and its two cards and read what names what, and at which key — moving the
 mouse over the canvas lights nothing; a card's chevron folds it to its title.
-Settings, environments and
-every other command are forms under Operations, where a field's `?` opens
-this manual at the section that explains it further, where one does; light
-and dark are switched from the top bar. The top bar opens with the way
+Every other command is a form
+under Operations, where a field's `?` opens this manual at the section that
+explains it further, where one does. The commands that read your shell,
+such as `env install` and `config init`, are typed in your shell: where the
+page names one, it shows it as a line to copy. Light and dark are switched
+from the top bar. The top bar opens with the way
 back, `Projects › square › Parts`: Projects returns to the list of your
 projects from anywhere, and the project's name to its flowchart. Each
 project's card in that list carries what
@@ -776,11 +786,10 @@ and the values a key allows as you type. Save first shows what the change
 affects — the stages it would make anew — and writes the file only when you
 agree.
 
-Not built yet on the page ([plan](../plans/plan.md) § 4, G): saving your
-`definitions.py`, moving about by keyboard beyond Tab and Enter, and a
-palette of each template's parts to copy into your project. Runs drawing one
-job at a time, chosen in its header, comes later too
-([plan](../plans/plan.md) § 3, checklist item 14b).
+Not built yet on the page: saving your `definitions.py`, moving about by
+keyboard beyond Tab and Enter, a palette of each template's parts to copy
+into your project, and Runs drawing one job at a time, chosen in its
+header.
 
 ## Commands for changing femkit itself
 
@@ -844,9 +853,7 @@ for a workstation.
 
 ## What is not built yet
 
-Solving through a cluster's scheduler is not built yet ([plan](../plans/plan.md)
-§ 4, M4), nor solving in NGSolve ([plan](../plans/plan.md) § 4, checklist
-item 14g). Today
+Solving through a cluster's scheduler is not built yet. Today
 femkit installs and proves the solvers; starts and checks your projects;
-preps a study for Elmer — its cases, and the three jobs that mesh, solve and
+preps a study for Elmer or NGSolve — its cases, and the three jobs that mesh, solve and
 observe each case — and runs them on a workstation: chapters 2 to 7.

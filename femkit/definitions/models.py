@@ -10,7 +10,7 @@ import functools
 import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Annotated, Any, Iterable, Literal
+from typing import Annotated, Any, Iterable, Literal, Mapping
 
 from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveInt, RootModel, ValidationInfo,
                       field_validator, model_validator)
@@ -18,7 +18,8 @@ from pydantic import (AfterValidator, ConfigDict, Field, FiniteFloat, PositiveIn
 from femkit.core.schema import (SHA256, Model, check_placeholders, closed, matching, placeholders, refuse,
                                  templated)
 from femkit.core.words import quoted
-from femkit.definitions.meshers import Plan
+from femkit.definitions.meshers import EngineRoute
+from femkit.definitions.programs import PATH as PROGRAM_PATH, is_path, paths, reached
 from femkit.engines import GENERIC
 from femkit.engines.toolchain import LANGUAGES
 
@@ -303,7 +304,7 @@ class Toolchain(Model):
         return [*self.packages, *self.limits, *(self.mpi.packages + self.mpi.taken(libraries) if self.mpi else [])]
 
 
-class Source(Model):
+class SourceArchive(Model):
     id: Id = Field(description="the source's ID, referenced by builds as `{source:<id>}`")
     archive: str = Field(description="URL of the archive of exactly `commit`")
     sha256: str = matching(SHA256, description="SHA-256 of the archive")
@@ -401,6 +402,10 @@ class Build(Model):
 
 
 CHECK_PLACEHOLDERS = frozenset({"prefix", "work", "ranks", "threads"})
+#: A command check's `run`: the environment's own `python`, then, at `RUNS`, its program by its key in
+#: `programs.toml`, then its arguments (envs.md § 6.2).
+PYTHON = "python"
+RUNS = 1
 #: What a check runs on, each a field of the check and the quantity its reader reports of the run:
 #: the runner compares the two (envs.md § 6.3), so `expect` never names them.
 RUN_QUANTITIES = ("ranks", "threads")
@@ -426,8 +431,10 @@ class Check(Model):
 
     id: Id = Field(description="the check's ID")
     kind: Literal["command", "ctest", "pytest"] = Field(description="how it runs", json_schema_extra={"doc": "envs.md § 6.2"})
-    run: list[str] | None = Field(default=None, description="command: the program and its arguments",
-                                  json_schema_extra={"placeholders": sorted(CHECK_PLACEHOLDERS)})
+    run: list[str] | None = Field(default=None, description="command: `python`, its program by its key in "
+                                                            "`programs.toml`, and its arguments",
+                                  json_schema_extra={"placeholders": sorted(CHECK_PLACEHOLDERS),
+                                                     "doc": "envs.md § 6.2"})
     build: Id | None = Field(default=None, description="ctest: the build whose test tree holds the test")
     test: str | None = Field(default=None, description="ctest: the test's name")
     source: Id | None = Field(default=None, description="pytest: the source tree holding the tests")
@@ -458,6 +465,10 @@ class Check(Model):
     def _kind_fields(self) -> "Check":
         needs = {"command": ("run",), "ctest": ("build", "test"), "pytest": ("source", "tests")}[self.kind]
         problems = [((name,), f"a {self.kind} check needs {name}") for name in needs if not getattr(self, name)]
+        if self.kind == "command" and self.run and not (len(self.run) > RUNS and self.run[0] == PYTHON
+                                                         and re.fullmatch(PROGRAM_PATH, self.run[RUNS])):
+            problems.append((("run",), f"a command check runs `{PYTHON}`, then its program by its key in "
+                                       "`programs.toml`, its path from femkit/engines/, then its arguments"))
         if not self.upstream_verdict and self.kind != "ctest":
             problems.append((("upstream_verdict",), "only a ctest has an upstream verdict to set aside"))
         problems += [(("expect", name), f"the runner compares the {name} the reader reports with the check's own "
@@ -479,7 +490,7 @@ class CudaPart(Model):
                                                                 "measured: read, in the CUDA environment, beside "
                                                                 "the toolchain's", json_schema_extra={
                                                                     "doc": "envs.md § 2.3"})
-    sources: list[Source] = Field(default_factory=list, description="pinned sources only the CUDA environment builds")
+    sources: list[SourceArchive] = Field(default_factory=list, description="pinned sources only the CUDA environment builds")
     builds: list[Build] = Field(default_factory=list, description="builds only the CUDA environment has; a build of "
                                                                  "the definition may name one in `after`")
 
@@ -491,23 +502,53 @@ class Agreement(Model):
     rtol: FiniteFloat = Field(gt=0, description="relative tolerance, element-wise for a list; finite")
 
 
+#: The folder beside an engine's main loop that holds one module for each formulation (models.md § 9.1).
+FORMULATIONS = "formulations"
+#: The levels a section of an engine's input lies at, which the grammar places it by (translation.md § 6.4).
+SectionLevel = Literal["case", "step", "physics", "group"]
+
+
 class Parser(Model):
-    """An engine's parser (models.md § 9.1): its path in `programs.toml`, and the environment its read
-    runs in."""
+    """An engine's parser (models.md § 9.1): its path in `programs.toml`, the environment its read
+    runs in, and, for an engine whose input is a program, femkit's main loop for it, `solve`."""
 
     path: str = Field(description="its path from femkit/engines/, an entry of `programs.toml`")
     read: str = Field(description="the environment its read runs in, by name: where what it reads the engine's "
                                   "results with is provided")
+    solve: str | None = Field(default=None, description="for an engine whose input is a program, femkit's main loop "
+                                                        "for it, by its path, an entry of `programs.toml`; the form's "
+                                                        "command names it `{solve}`",
+                              json_schema_extra={"doc": "workflow.md § 2.1"})
+
+    def formulation(self, name: str) -> str | None:
+        """The path of the module of the formulation ``name`` beside the main loop, in its
+        `formulations/` folder, the module it finds by the formulation the tables name (models.md
+        § 9.1); None for an engine whose input is no program."""
+        return None if self.solve is None else str(PurePosixPath(self.solve).parent / FORMULATIONS / f"{name}.py")
+
+
+def _section() -> Any:
+    """A row's section: the section of the engine's input its line goes in, one `[inputs] sections`
+    declares (translation.md § 6.2)."""
+    return Field(default=None, description="the section of the engine's input its line goes in, one `[inputs] "
+                                           "sections` declares; required where it declares them",
+                 json_schema_extra={"doc": "translation.md § 6.2"})
 
 
 class Default(Model):
-    """A parameter no field states, with the default the engine's definition declares and why."""
+    """A parameter no field states, with the default the engine's definition declares and why, and,
+    where the definition declares its input's sections, the section and the keyword its line goes
+    under (translation.md § 6.3)."""
 
     value: int | float | bool | str = Field(description="its value, in the engine's units")
     why: str = Field(description="why it holds, in words")
+    section: str | None = _section()
+    keyword: str | None = Field(default=None, min_length=1,
+                                description="the engine's keyword its line spells it under; required where `[inputs] "
+                                            "sections` is declared", json_schema_extra={"doc": "translation.md § 6.3"})
 
 
-class Translation(Model):
+class ValueTranslation(Model):
     """How one parameter of a condition or source kind, one material property or one constant, in
     femkit's convention, reaches the engine's input (models.md § 9.1): the keyword that holds it, the
     sign its value takes there, and the unit the keyword takes — each written out, none assumed."""
@@ -516,18 +557,20 @@ class Translation(Model):
     sign: Literal[1, -1] = Field(description="the sign femkit's value takes in the keyword: `1`, as femkit states "
                                              "it, or `-1`, negated — written out")
     unit: str = Field(min_length=1, description="the unit the keyword takes, which femkit converts the value into")
+    section: str | None = _section()
 
 
-class Word(Model):
+class WordTranslation(Model):
     """How one of femkit's words — a dimension's meaning, a step's kind, an element — reaches the
     engine's input (models.md § 6.1): the keyword that holds it, and the engine's own word for it, as
     its input writes it."""
 
     keyword: str = Field(min_length=1, description="the engine's keyword that holds it")
     word: str = Field(min_length=1, description="the engine's own word for it, as its input writes it")
+    section: str | None = _section()
 
 
-class Inputs(Model):
+class EngineInputs(Model):
     """How an engine's input is written (models.md §§ 6.1, 9.1): its units, the defaults of the
     parameters no field states, the lines every input states and the keywords none states, the
     artifact types a solve of each formulation may write, and how each condition and source kind,
@@ -535,26 +578,26 @@ class Inputs(Model):
     reaches its input from femkit's vocabulary."""
 
     units: dict[str, str] = Field(description="each base dimension's unit its input is written in")
-    conditions: dict[str, dict[str, Translation]] = Field(
+    conditions: dict[str, dict[str, ValueTranslation]] = Field(
         default_factory=dict, description="each condition kind it takes: each parameter's keyword, sign and unit; "
                                           "one with no row is refused at prep",
         json_schema_extra={"doc": "models.md § 9.1"})
-    sources: dict[str, dict[str, Translation]] = Field(
+    sources: dict[str, dict[str, ValueTranslation]] = Field(
         default_factory=dict, description="each source kind it takes: each parameter's keyword, sign and unit; "
                                           "one with no row is refused at prep", json_schema_extra={"doc": "models.md § 9.1"})
-    properties: dict[str, Translation] = Field(
+    properties: dict[str, ValueTranslation] = Field(
         default_factory=dict, description="each material property it takes, by its name in the property list: its "
                                           "keyword, sign and unit", json_schema_extra={"doc": "materials.md § 8"})
-    constants: dict[str, Translation] = Field(
+    constants: dict[str, ValueTranslation] = Field(
         default_factory=dict, description="each constant of a formulation it takes, by its name there: its keyword, "
                                           "sign and unit", json_schema_extra={"doc": "models.md § 6.1"})
-    meanings: dict[str, Word] = Field(
+    meanings: dict[str, WordTranslation] = Field(
         default_factory=dict, description="each dimension's meaning it takes: its keyword and its own word; one with "
                                           "no row is refused at prep", json_schema_extra={"doc": "models.md § 6.1"})
-    steps: dict[str, Word] = Field(
+    steps: dict[str, WordTranslation] = Field(
         default_factory=dict, description="each step kind it takes: its keyword and its own word; one with no row is "
                                           "refused at prep", json_schema_extra={"doc": "models.md § 6.1"})
-    elements: dict[str, dict[int, Word]] = Field(
+    elements: dict[str, dict[int, WordTranslation]] = Field(
         default_factory=dict, description="each element family it writes, by each degree: its keyword and its own "
                                           "word; one with no row is refused at prep",
         json_schema_extra={"doc": "models.md § 6.1"})
@@ -566,6 +609,41 @@ class Inputs(Model):
     forbids: list[str] = Field(default_factory=list, description="the keywords no input of it states")
     writes: dict[str, list[str]] = Field(default_factory=dict, description="for each formulation, the artifact "
                                                                            "types a solve of it may write")
+    sections: dict[str, SectionLevel] = Field(
+        default_factory=dict, description="each section of its input, in the order the input holds them, with the "
+                                          "level it lies at",
+        json_schema_extra={"doc": "translation.md § 6.4"})
+
+    def rows(self) -> list[tuple[tuple, "Translation | Word | Default"]]:
+        """Each row of its tables, with its key path: each condition's and source's parameter, each
+        property, constant, meaning, step kind, element and default."""
+        return [*((("conditions", k, p), t) for k, ps in self.conditions.items() for p, t in ps.items()),
+                *((("sources", k, p), t) for k, ps in self.sources.items() for p, t in ps.items()),
+                *((("properties", k), t) for k, t in self.properties.items()),
+                *((("constants", k), t) for k, t in self.constants.items()),
+                *((("meanings", k), w) for k, w in self.meanings.items()),
+                *((("steps", k), w) for k, w in self.steps.items()),
+                *((("elements", k, d), w) for k, ds in self.elements.items() for d, w in ds.items()),
+                *((("defaults", k), d) for k, d in self.defaults.items())]
+
+    @model_validator(mode="after")
+    def _sections(self) -> "EngineInputs":
+        """Each row's `section` one its closed list declares; where it declares one, each row names
+        its section, and each default its keyword too (translation.md §§ 6.2–6.4)."""
+        problems: list[tuple[tuple, str]] = []
+        for at, row in self.rows():
+            if row.section is not None and row.section not in self.sections:
+                problems.append(((*at, "section"), f"{row.section!r} is no section `sections` declares"
+                                                   + (f" (they are: {', '.join(self.sections)})" if self.sections
+                                                      else ": it declares none")))
+            elif row.section is None and self.sections:
+                problems.append(((*at,), "names no `section`: where `sections` is declared, each row names the "
+                                         "one its line goes in"))
+            if isinstance(row, Default) and row.keyword is None and self.sections:
+                problems.append(((*at,), "names no `keyword`: where `sections` is declared, each default names the "
+                                         "keyword its line spells it under"))
+        refuse("EngineInputs", problems)
+        return self
 
 
 class EnvironmentDefinition(Model):
@@ -599,7 +677,7 @@ class EnvironmentDefinition(Model):
     provides: Provides = Field(default_factory=Provides, description="what the install's audit step finds inside the prefix")
     cuda: CudaPart | None = Field(default=None, description="what the CUDA environment, `<name>-cuda`, adds; "
                                                              "absent: there is none")
-    sources: list[Source] = Field(default_factory=list, description="pinned source archives")
+    sources: list[SourceArchive] = Field(default_factory=list, description="pinned source archives")
     builds: list[Build] = Field(default_factory=list, description="CMake builds; each installs after the builds "
                                                                   "its `after` names")
     checks: list[Check] = Field(default_factory=list, description="the checks that prove an install")
@@ -608,12 +686,12 @@ class EnvironmentDefinition(Model):
                                                                 "opt-in test tooling, run inside the prefix only with "
                                                                 "`--with-dev-tools`", json_schema_extra={
                                                                     "doc": "envs.md § 3.7"})
-    plan: Plan | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
+    plan: EngineRoute | None = Field(default=None, description="an engine's plan: how its routes realise the mesh and the "
                                                         "kind that realises its solve", json_schema_extra={
                                                             "doc": "definitions.md § 4"})
     parser: Parser | None = Field(default=None, description="an engine's parser: its path and where its read runs",
                                   json_schema_extra={"doc": "models.md § 9.1"})
-    inputs: Inputs | None = Field(default=None, description="how an engine's input is written: its units, "
+    inputs: EngineInputs | None = Field(default=None, description="how an engine's input is written: its units, "
                                                             "defaults, what each input states, and what a solve "
                                                             "may write", json_schema_extra={
                                                                 "doc": "models.md § 6.1"})
@@ -752,8 +830,37 @@ class EnvironmentDefinition(Model):
                 if c.read not in readers | GENERIC.keys():
                     problems.append((("checks", n, "read"), f"no reader {c.read!r}: the generic readers and "
                                      f"{self.engine}'s are {', '.join(sorted(readers | GENERIC.keys()))}"))
-        refuse(type(self).__name__, problems)
+        refuse(type(self).__name__, problems + self.references(info.context or {}))
         return self
+
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """What it names of other files, against what ``context`` gives — each check left out where it
+        gives none (definitions.md § 2.2): against femkit's `programs`, its parser's path, its main loop,
+        each formulation's module among those its main loop runs with (workflow.md § 2.1; models.md
+        § 9.1), and each command check's program (envs.md § 5.2); against the `environments`' names,
+        the one its parser's read runs in."""
+        programs, environments = context.get("programs"), context.get("environments")
+        problems: list[tuple[tuple, str]] = []
+        if environments is not None and self.parser is not None and self.parser.read not in environments:
+            problems.append((("parser", "read"), f"{self.parser.read!r} is no environment (they are: "
+                                                 f"{', '.join(sorted(environments))})"))
+        if programs is None:
+            return problems
+        problems += [(("checks", n, "run"), f"{c.run[RUNS]!r} is none of femkit's programs in `programs.toml`")
+                     for n, c in enumerate(self.checks)
+                     if c.kind == "command" and c.run and len(c.run) > RUNS and c.run[RUNS] not in paths(programs)]
+        if self.parser is None:
+            return problems
+        problems += [(("parser", key), f"{path!r} is none of femkit's programs in `programs.toml`")
+                     for key, path in (("path", self.parser.path), ("solve", self.parser.solve))
+                     if path is not None and not (is_path(path) and path in programs)]
+        if self.parser.solve is None or self.parser.solve not in programs:
+            return problems
+        chain = reached(programs, [self.parser.solve])
+        return problems + [(("inputs", "writes", f), f"its module, {self.parser.formulation(f)}, is none of the "
+                                                     f"modules its main loop, {self.parser.solve}, runs with")
+                           for f in (self.inputs.writes if self.inputs is not None else ())
+                           if self.parser.formulation(f) not in chain]
 
     @property
     def on_mpi(self) -> bool:
@@ -929,7 +1036,7 @@ class NamesQuery(JsonQuery):
                                   "empty outside its folders")
 
 
-class Refusal(Model):
+class SettingRefusal(Model):
     """A setting of the person's that nothing femkit's commands carry sets aside (envs.md § 5)."""
 
     when: bool | str | None = Field(default=None, description="the value refused; none: any value")
@@ -944,7 +1051,7 @@ class Settings(Model):
                                           "with the settings it read there")
     neutralised: list[str] = Field(default_factory=list, description="the settings femkit's commands set aside, "
                                                                       "by their keys")
-    refused: dict[str, Refusal] = Field(default_factory=dict, description="each setting nothing sets aside, by its "
+    refused: dict[str, SettingRefusal] = Field(default_factory=dict, description="each setting nothing sets aside, by its "
                                         "key: an install is refused before any create while it is set so")
 
     @model_validator(mode="after")
@@ -958,7 +1065,7 @@ class Settings(Model):
 ActivationLine = _passing("name")                # a shell's line that enters the environment {name}
 
 
-class Activation(Model):
+class ManagerActivation(Model):
     """The two ways a shell enters a prefix with this manager; this machine's activation.command
     chooses one (config.md § 3.1; envs.md § 5.4)."""
 
@@ -1005,7 +1112,7 @@ class ManagerKind(Model):
         default=None, description="the platform an environment built by this manager is for, e.g. linux-64", json_schema_extra={"doc": "jobs.md § 9.1"}
     )
     run: NamedArgv = Field(description="runs the command that follows inside the environment {name}")
-    activate: Activation = Field(description="how a shell enters a prefix: the day-to-day entry line, the run script")
+    activate: ManagerActivation = Field(description="how a shell enters a prefix: the day-to-day entry line, the run script")
     order: PositiveInt = Field(description="its place in the install script's search for a manager, and in "
                                            "femkit's reading of the kinds' variables, lowest first; no two kinds "
                                            "share one", json_schema_extra={"doc": "envs.md § 8.1"})

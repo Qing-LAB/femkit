@@ -3,16 +3,17 @@
 
     python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]
 
-A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
-standard library, Gmsh's Python module and `documents` only.
+A program run in the stage's job with `documents.py` and `report.py` beside it (framework.md § 1):
+it imports the standard library, Gmsh's Python module and those alone.
 
 CONTRACT is a `contract` document — the frame's dimension, the groups the component's contract
 promises and the order of the mesh it declares the script writes too; MESH, given exactly when the
 contract declares a mesh, is the mesh the script wrote; BREP is where the check writes the
 geometry's shapes as BREP, with Gmsh, always, for a block that reads them — named beside it and
 renamed in whole. GROUPS, written once GEOMETRY opens, is a `groups` document: what the geometry
-holds, observed — each promised group's dimension and pieces (geometry.md § 7; `documents.py`
-defines each). Each group the script made that the contract does not promise — a name at another
+holds, observed — each promised group's dimension and pieces, each piece with its centre and its
+measure as Gmsh's OpenCASCADE kernel reads them, for the carry of the groups onto Netgen's shapes
+(geometry.md §§ 7, 8; `documents.py` defines each). Each group the script made that the contract does not promise — a name at another
 dimension than its promised one among them — is listed as `unpromised`: reported, never used
 downstream; an unnamed one is named `unnamed <dimension>-D group <tag>`.
 
@@ -32,6 +33,7 @@ import sys
 import gmsh
 
 import documents
+import report as reports
 
 USAGE = "usage: python check_geometry.py CONTRACT GEOMETRY GROUPS BREP CHECKED OUTPUTS [MESH]"
 
@@ -103,7 +105,9 @@ def write_brep(brep: str) -> None:
 
 def in_mesh(mesh: str, promised: dict) -> list[str]:
     """What does not hold of the mesh the script wrote (geometry.md § 3): every promised group a
-    named group of it at its promised dimension, holding elements — each that does not, named."""
+    named group of it at its promised dimension, holding elements — each that does not, named, by
+    the one rule of a mesh's groups (`report.held`) over the mesh's region map, each name's group at
+    its promised dimension where it has one."""
     if not os.path.isfile(mesh):
         return [f"the script wrote no {os.path.basename(mesh)}, which its contract declares"]
     gmsh.clear()   # the geometry, observed, leaves; the mesh is read alone
@@ -116,13 +120,11 @@ def in_mesh(mesh: str, promised: dict) -> list[str]:
         key = (gmsh.model.getPhysicalName(d, tag), d)
         elements[key] = elements.get(key, 0) + sum(
             len(ts) for e in gmsh.model.getEntitiesForPhysicalGroup(d, tag) for ts in gmsh.model.mesh.getElements(d, e)[1])
-    problems = []
-    for name, dimension in promised.items():
-        if (name, dimension) not in elements:
-            problems.append(f"`{name}` is promised and not a group of dimension {dimension} in the script's mesh")
-        elif elements[(name, dimension)] == 0:
-            problems.append(f"`{name}` is in the script's mesh and holds no element")
-    return problems
+    rows: dict[str, dict] = {}
+    for (name, d), count in sorted(elements.items()):
+        if name not in rows or d == promised.get(name):
+            rows[name] = {"dimension": d, "elements": count}
+    return list(reports.held({"groups": rows}, promised, "the script's mesh").values())
 
 
 def verdict(checked: str, outputs: str, reason: str | None, files: list[str], status: int = 1) -> int:
@@ -134,15 +136,28 @@ def verdict(checked: str, outputs: str, reason: str | None, files: list[str], st
 
 
 def observe(dimension: int) -> tuple[dict[tuple[str, int], list[dict]], list[int]]:
-    """What the open geometry holds: each group by name and dimension with its pieces, and each
-    dimension it holds pieces of above the frame's, ``dimension``."""
+    """What the open geometry holds: each group by name and dimension with its pieces, each with
+    its centre and measure (`piece`), and each dimension it holds pieces of above the frame's,
+    ``dimension``."""
     made: dict[tuple[str, int], list[dict]] = {}
     for d, tag in gmsh.model.getPhysicalGroups():
         name = gmsh.model.getPhysicalName(d, tag) or f"unnamed {d}-D group {tag}"
         pieces = made.setdefault((name, d), [])
         for entity in gmsh.model.getEntitiesForPhysicalGroup(d, tag):
-            pieces.append({"dimension": d, "tag": int(entity)})
+            pieces.append(piece(d, int(entity)))
     return made, sorted({d for d, _ in gmsh.model.getEntities() if d > dimension})
+
+
+def piece(d: int, tag: int) -> dict:
+    """One piece of the open geometry: its dimension and tag, its centre and its measure — its
+    length, area or volume — as the OpenCASCADE kernel computes them (geometry.md § 7). A point's
+    centre is where it lies and its measure 0: the kernel gives a point neither (measured
+    2026-12-09, Gmsh 4.15.2: the origin, and 0)."""
+    if d == 0:
+        centre, measure = [float(x) for x in gmsh.model.getValue(0, tag, [])], 0.0
+    else:
+        centre, measure = [float(x) for x in gmsh.model.occ.getCenterOfMass(d, tag)], gmsh.model.occ.getMass(d, tag)
+    return {"dimension": d, "tag": tag, "centre": centre, "measure": float(measure)}
 
 
 if __name__ == "__main__":

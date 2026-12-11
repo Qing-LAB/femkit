@@ -23,6 +23,22 @@ LOOPBACK = "127.0.0.1"        # printed and bound as this, never `localhost` (we
 SOCKET_PATH_MAX = 107         # bytes a Unix socket's path may hold, its terminating NUL aside
 FLAP_WINDOW = 30.0            # two deaths by a signal within this many seconds: the supervisor gives up
 HEALTH_ROUTE = "/api/health"  # what `start` and `status` ask; it needs no token, and an answer is never logged
+TICK = 0.2                    # seconds between two looks at what a process waits on — a signal's ask, a child's
+                              # answer, a run's start, a growing event log: a person sees no delay
+TOKEN_BYTES = 32              # random bytes in a token, from the operating system's secure source (web.md § 5)
+
+# The grammar the page speaks to the server, each part's one home (web.md § 8.1): the bundle carries
+# it to the page, `serve start` and the web adapter write and read it.
+TOKEN = "token"               # the token's key in the address's fragment: `#token=<token>` (web.md § 5)
+AUTHORIZATION = "Authorization"   # the header every request carries the token in,
+SCHEME = "Bearer"             # as `Authorization: Bearer <token>`
+STREAM = "application/x-ndjson"   # the media type of a streamed answer, one JSON document a line (web.md § 1)
+
+#: What a server's files' names begin with, each `serve-<name>` and its kind's suffix, and its log's
+#: sources, `[serve-<source>]` (web.md § 4): the one pattern of them, which each path below and `serve
+#: status`'s listing of the servers read.
+PREFIX = "serve-"
+PIDFILE = ".pid"
 
 
 def target(name: str) -> dict:
@@ -36,29 +52,37 @@ def subject(name: str) -> str:
 
 
 def pidfile(name: str) -> Path:
-    return dirs.runtime_dir() / f"serve-{name}.pid"
+    return dirs.runtime_dir() / f"{PREFIX}{name}{PIDFILE}"
+
+
+def named() -> list[str]:
+    """The name of each server whose pidfile lies in this home's runtime folder, sorted: what `serve
+    status` lists."""
+    runtime = dirs.runtime_dir()
+    found = runtime.glob(f"{PREFIX}*{PIDFILE}") if runtime.is_dir() else ()
+    return sorted(p.name[len(PREFIX):-len(PIDFILE)] for p in found)
 
 
 def token_file(name: str) -> Path:
-    return dirs.runtime_dir() / f"serve-{name}.token"
+    return dirs.runtime_dir() / f"{PREFIX}{name}.token"
 
 
 def socket_path() -> Path:
-    return dirs.runtime_dir() / f"serve-{SOCKET_NAME}.sock"
+    return dirs.runtime_dir() / f"{PREFIX}{SOCKET_NAME}.sock"
 
 
 def log_file(name: str) -> Path:
-    return dirs.state_dir() / "logs" / f"serve-{name}.log"
+    return dirs.folder("logs") / f"{PREFIX}{name}.log"
 
 
 def supervisor_log(name: str) -> Path:
     """The detached supervisor's own output: what it says before or outside the server's log
     (a traceback, an import that failed)."""
-    return dirs.state_dir() / "logs" / f"serve-{name}.supervisor.log"
+    return dirs.folder("logs") / f"{PREFIX}{name}.supervisor.log"
 
 
 def stacks_log(name: str) -> Path:
-    return dirs.state_dir() / "logs" / f"serve-{name}.stacks.log"
+    return dirs.folder("logs") / f"{PREFIX}{name}.stacks.log"
 
 
 # ------------------------------------------------------------------ the pidfile
@@ -159,7 +183,14 @@ def flapping(deaths: list[float], now: float) -> bool:
 def event_line(source: str, message: str) -> str:
     """One line of the server's log: `[serve-<source>] <time> <message>`, its moment as femkit
     writes one (core/clock.py); every writer of the log — the supervisor, the child — builds it here."""
-    return f"[serve-{source}] {clock.stamp()} {message}\n"
+    return f"[{PREFIX}{source}] {clock.stamp()} {message}\n"
+
+
+def told(source: str, message: str) -> None:
+    """``message`` said by the server's child, into the server's log: each of its lines — a
+    traceback's among them — an event line of its own (web.md § 4), on the child's output, which its
+    supervisor writes there. The one way the child writes its log."""
+    print("".join(event_line(source, line) for line in message.splitlines() or [""]), end="", flush=True)
 
 
 class LogRoll:

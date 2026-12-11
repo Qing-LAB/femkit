@@ -36,7 +36,7 @@ from femkit.jobs.prepare import record_steps, script_target, sends, target_envir
 from femkit.jobs.record import LOCAL
 from femkit.jobs.request import JobRequest
 from femkit.jobs.requests import JOB_LAUNCH, JOB_LIST, JOB_PREPARE, JOB_STATUS, LaunchRequest
-from femkit.jobs.runs import Job, Launched
+from femkit.jobs.runs import RunJob, Launched
 
 #: How long a launch waited on and stopped at its terminal waits for its runs to close: twice the
 #: run script's own wait for its monitor (jobs.md § 5).
@@ -102,7 +102,7 @@ class Launching:
 
 
 @dataclass
-class Inside:
+class EnclosingJob:
     """The sequence whose job a launch runs inside, and that job (jobs.md § 4.2)."""
 
     folder: Path
@@ -124,7 +124,7 @@ def _flags(req: LaunchRequest) -> None:
                          code="in-sequence-alone", subject=missing[0])
 
 
-def _inside(ctx: Context, req: LaunchRequest) -> Inside | None:
+def _inside(ctx: Context, req: LaunchRequest) -> EnclosingJob | None:
     if req.in_sequence is None:
         return None
     seq = Path(req.in_sequence).resolve()
@@ -133,10 +133,10 @@ def _inside(ctx: Context, req: LaunchRequest) -> Inside | None:
         raise Refused(f"the job's folder {req.in_sequence} has no launch record that reads: "
                       f"{held.problem or 'there is none'}", code="unreadable",
                       subject=str(seq / layout.read_once(ctx).name("launch_record")))
-    return Inside(folder=seq, record=held.value)
+    return EnclosingJob(folder=seq, record=held.value)
 
 
-def launchable(ctx: Context, folder: Path, named: str, inside: Inside | None, whole: Path | None = None,
+def launchable(ctx: Context, folder: Path, named: str, inside: EnclosingJob | None, whole: Path | None = None,
                seen: tuple[folders.FolderFacts, Enum] | None = None) -> tuple[folders.FolderFacts, Enum]:
     """The folder's state, where it allows a launch, or the refusal its state names (jobs.md §§ 5,
     5.3, 5.5): not prepared, prepared and changed since, held by a job still going — but the
@@ -177,7 +177,7 @@ def _apart(folder: Path, named: str, p: Prepared, launch: Path, target: str) -> 
 
 # ------------------------------------------------------------------ what a launch opens
 
-def opening(ctx: Context, folder: Path, named: str, f: folders.FolderFacts, inside: Inside | None,
+def opening(ctx: Context, folder: Path, named: str, f: folders.FolderFacts, inside: EnclosingJob | None,
             frm: Path | None = None) -> Opening | Left:
     """The run a launch fills for the calculation folder ``folder``: its next, or its newest when
     that was opened and never launched; its inputs and what it shares, each checked — inside a
@@ -185,16 +185,13 @@ def opening(ctx: Context, folder: Path, named: str, f: folders.FolderFacts, insi
     req, names = runs.request_of(ctx, folder), layout.read_once(ctx)
     pending = f.newest is not None and f.newest.state is runs.machine(ctx).states.pending
     run = f.newest.run if pending else runs.next_run(ctx, folder)
-    files: dict[str, Path] = {names.name("request"): folder / names.name("request")}
     for i in req.inputs:
         if not (folder / i).exists():
             raise UsageError(f"{named} lists the input {i}, which is not in it", code="no-such-input",
                              subject=str(folder / i))
-        files[i] = folder / i
-    for name in [*f.prepared.value.copied, names.name("prepared")]:   # femkit's files as prepared, and their record
-        files[name] = folder / name
-    if (folder / names.name("submit")).is_file():
-        files[names.name("submit")] = folder / names.name("submit")
+    submit, script_ = names.name("submit"), names.name("script")   # the script: written with its shares, below
+    files = {name: folder / name for name in folders.copies(ctx, req.inputs, f.prepared.value)
+             if name != script_ and (name != submit or (folder / name).is_file())}
     paths, shared, links = [], [], {}
     for share in req.shares:
         found = _share(ctx, folder, named, share, inside, frm)
@@ -256,25 +253,26 @@ def from_unfinished(ctx: Context, frm: Path | None) -> Issue | None:
 
 def _share(ctx: Context, folder: Path, named: str, share, inside: "Inside | None", frm: Path | None
            ) -> tuple[Path, str | None] | Left:
-    """The run a share is read in (jobs.md § 2): for a share read `through` other folders, the run
-    each one's run's record names in turn, from the first's newest run, which must be finished; else
+    """The run a share is read in (jobs.md § 2): for a share that takes from the runs of other
+    folders (`takes_from`), the run each one's run's record names in turn, from the first's newest
+    run, which must be finished; else
     the run `--from` names, where it is a run of the share's folder; else that folder's newest run,
     which must be finished — and, beside it, the run whose record led to it, or none."""
     made = folders.at(folder, share.folder)
-    first = folders.at(folder, share.through[0]) if share.through else made
+    first = folders.at(folder, share.takes_from[0]) if share.takes_from else made
     if frm is not None and frm.parent.resolve() == first:
         start = frm
     else:
         newest = runs.newest(ctx, first)
         if newest is None or newest.state is not runs.machine(ctx).states.finished:
             said = "has no run" if newest is None else f"has its newest run {newest.state.value}"
-            why = f"it reads {share.file} from {share.through[0] if share.through else share.folder}, which {said}"
+            why = f"it reads {share.file} from {share.takes_from[0] if share.takes_from else share.folder}, which {said}"
             return Left(named, why, first)
         start = newest.run
-    if not share.through:
+    if not share.takes_from:
         return start, None
     run, led = start, None
-    for step in [*share.through[1:], share.folder]:
+    for step in [*share.takes_from[1:], share.folder]:
         target = folders.at(folder, step)
         record = runs.shared(ctx, run)
         entry = next((s for s in (record.value.shares if record.reads else [])
@@ -294,7 +292,7 @@ def _alone_from(ctx: Context, folder: Path, frm: Path) -> tuple[view.Action, ...
     made = frm.parent.resolve()
     steps = [view.command(JOB_LAUNCH, dir=str(v.folder), run=str(frm)) for v in folders.walk(ctx, folder)
              if v.request is not None and v.request.walk is None
-             and any(folders.at(v.folder, (s.through or [s.folder])[0]) == made for s in v.request.shares)]
+             and any(folders.at(v.folder, (s.takes_from or [s.folder])[0]) == made for s in v.request.shares)]
     return tuple(steps) or (view.command(JOB_STATUS, dir=str(folder)),)
 
 
@@ -312,11 +310,11 @@ def launching(ctx: Context, req: LaunchRequest) -> Launching:
     if frm is not None and request.walk is not None:
         raise UsageError("--from is for a stage launched alone: a job's stages read the newest runs",
                          _alone_from(ctx, folder, frm), code="from-in-job", subject="--from")
-    if frm is not None and not any(folders.at(folder, (s.through or [s.folder])[0]) == frm.parent.resolve()
+    if frm is not None and not any(folders.at(folder, (s.takes_from or [s.folder])[0]) == frm.parent.resolve()
                                    for s in request.shares):
         raise UsageError(f"{req.run} is not a run of a stage {named} reads from",
                          tuple({str(f): view.command(JOB_STATUS, dir=str(f)) for f in (
-                             folders.at(folder, (s.through or [s.folder])[0]) for s in request.shares)}.values()),
+                             folders.at(folder, (s.takes_from or [s.folder])[0]) for s in request.shares)}.values()),
                          code="from-not-shared", subject="--from")
     f, state = launchable(ctx, folder, named, inside)
     m = folders.machine(ctx)
@@ -427,16 +425,16 @@ def environment(ctx: Context) -> dict[str, str]:
 
 
 @dataclass
-class Started:
+class LaunchStarted:
     """What a launch started, and the records it wrote."""
 
-    job: Job
+    job: RunJob
     child: process.Child | None           # the job waited on; None in the background
     runs: list[Path]
     address: str | None                   # the address written; None inside a sequence
 
 
-def start(ctx: Context, l: Launching, foreground: bool) -> Started:
+def start(ctx: Context, l: Launching, foreground: bool) -> LaunchStarted:
     """The job started — the run script in its run, or the walk in its launch folder — in the
     background in a session of its own, or waited on in this launch's own process group; then
     `launched.json` into each run, a launch folder's launch record, and the job's address (§ 5.4)."""
@@ -450,7 +448,7 @@ def start(ctx: Context, l: Launching, foreground: bool) -> Started:
         identity = child.identity
     else:
         identity = process.start_detached(argv, env=environment(ctx), cwd=where)
-    own = Job.of(record.host_identity(), identity)
+    own = RunJob.of(record.host_identity(), identity)
     job = l.inside.record.job if l.inside else own        # a part's runs ride the sequence's job
     when = clock.stamp(ctx.now())
     started = [o.run for o in l.openings]
@@ -462,13 +460,13 @@ def start(ctx: Context, l: Launching, foreground: bool) -> Started:
     if l.inside is not None:
         _ridden(ctx, l)
         addresses.add_runs(l.inside.record.job.id, started)
-        return Started(job=job, child=child, runs=started, address=None)
-    a = addresses.Address(id=own.id, how=How.waited_on if foreground else How.background, host=own.host, job=own,
+        return LaunchStarted(job=job, child=child, runs=started, address=None)
+    a = addresses.JobAddress(id=own.id, how=How.waited_on if foreground else How.background, host=own.host, job=own,
                           folder=str(l.folder), runs=[str(r) for r in started],
                           sequence=[str(p) for _, p in l.listed] if l.request.sequence is not None else None,
                           time=when)
     addresses.write(a)
-    return Started(job=own, child=child, runs=started, address=a.id)
+    return LaunchStarted(job=own, child=child, runs=started, address=a.id)
 
 
 def _listed(ctx: Context, l: Launching) -> list[Listed]:
@@ -497,7 +495,7 @@ def _ridden(ctx: Context, l: Launching) -> None:
     runs.write(seq / layout.read_once(ctx).name("launch_record"), rec.model_copy(update={"listed": listed}))
 
 
-def waited(ctx: Context, s: Started) -> tuple[list[runs.Seen], bool, bool]:
+def waited(ctx: Context, s: LaunchStarted) -> tuple[list[runs.RunSeen], bool, bool]:
     """A job waited on, to its end: each run read once, whether it closed, and whether every run
     finished — told by the machine each was observed by. Stopped at its terminal, it waits up to
     twice the run script's 10 seconds for the run to close; a run not closed by then keeps its
@@ -528,7 +526,7 @@ def waited(ctx: Context, s: Started) -> tuple[list[runs.Seen], bool, bool]:
 class Cancelling:
     """The job a cancel stops: its address, and the runs it holds that have not ended."""
 
-    address: addresses.Address
+    address: addresses.JobAddress
     going: bool
     runs: list[Path]
 
@@ -543,7 +541,7 @@ def cancelling(ctx: Context, job_id: str) -> Cancelling:
     if not held.reads:
         raise Refused(f"the record of job {job_id} does not read: {held.problem}", code="unreadable",
                       subject=str(addresses.path(job_id)))
-    a: addresses.Address = held.value
+    a: addresses.JobAddress = held.value
     if a.host != record.host_identity():
         raise Refused(f"{job_id} was launched on {a.host}: cancel it there", code="other-host", subject=a.host)
     if a.how is How.waited_on:

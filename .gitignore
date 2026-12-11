@@ -24,15 +24,17 @@ pip-wheel-metadata/
 .env
 .env.*
 
-# If FEMKIT_*_DIR points into the checkout, none of the environments, records,
-# caches or logs it holds may become source files.
-/environments/
+# The folders of femkit's home, as femkit/data/home.toml names them, for a home pointed into the
+# checkout (FEMKIT_HOME): no setting, record, lock, cache, log or server file of it, the page's
+# access token in run/ among them, may become a source file.
 /config/
+/locks/
 /cache/
-/logs/
 /state/
+/run/
+
+# The test runner's logs and their history (tools/testrun.py).
 /.test-progress/
-/test-artifacts/
 
 # Generated studies and solver output are never source files: the top-level folders only
 # (femkit/projects/ is the package that opens a project).

@@ -50,7 +50,7 @@ class Keys(Model):
                                    "variable, separated by space")
 
 
-class Written(Model):
+class ImportedValue(Model):
     """A value as the source writes it: the variable it is a value of, and its unit."""
 
     name: str = Field(description="the variable, by its name among the variables",
@@ -58,7 +58,7 @@ class Written(Model):
     unit: str = as_quantity("the unit the source writes it in, of the variable's dimension", "unit")
 
 
-class Condition(Written):
+class ImportedCondition(ImportedValue):
     """A condition as the source writes it: the dataset's field it becomes — a variable its data
     holds at — and its unit."""
 
@@ -128,14 +128,14 @@ class Importer(Model):
 
     description: str = Field(description="the source and its files, in one plain sentence")
     format: Literal["yaml"] = Field(description="the format its files are written in")
-    variable: Written = Field(description="the variable its data is written in, and the unit it writes it in")
+    variable: ImportedValue = Field(description="the variable its data is written in, and the unit it writes it in")
     keys: Keys = Field(description="where a file states each fact a dataset holds")
     unmapped: dict[str, str] = Field(default_factory=dict, description="each other key a file may hold at its "
                                                                        "top, which femkit does not map: a file "
                                                                        "holding one is refused, naming it")
     doi: list[str] = Field(default_factory=list, description="the addresses a link to a DOI opens with: such a link "
                                                              "is kept as its DOI, every other as its text alone")
-    conditions: dict[str, Condition] = Field(default_factory=dict, description="each condition a file may state, "
+    conditions: dict[str, ImportedCondition] = Field(default_factory=dict, description="each condition a file may state, "
                                                                                "by its key: the variable it is a "
                                                                                "value of, and its unit; any other "
                                                                                "is refused")
@@ -150,39 +150,66 @@ class Importer(Model):
 
     @model_validator(mode="after")
     def _declared(self, info: ValidationInfo) -> "Importer":
-        """Each variable, model, parameter and unit is one the variables, the models and the unit
-        table hold, and a table's columns fit its convention (module docstring)."""
+        """Each unit one the unit table reads, and a table's columns fit its convention (module
+        docstring); what it names of the dispersion file, a check between files (`references`)."""
         units: Units | None = (info.context or {}).get("units")
-        dispersion: Dispersion | None = (info.context or {}).get("dispersion")
         problems: list[tuple[tuple, str]] = []
-        written = [(("variable",), self.variable)] + [(("conditions", k), w) for k, w in self.conditions.items()]
-        for at, w in written:
-            problems += _written(at, w, units, dispersion)
+        for at, w in self._written():
+            problems += _written(at, w, units)
         for kind, record in self.records.items():
-            # its location as pydantic's own would be: the member of the union it is, by its tag
-            at = ("records", kind, next(tag for tag, form in MAPS.items() if isinstance(record, form)))
-            if isinstance(record, TableRecord):
-                if (len(record.columns) == 1) != (record.convention == REAL):
-                    problems.append(((*at, "columns"), f"{quoted(record.convention)} data has "
-                                                       f"{'one column' if record.convention == REAL else 'two columns'} "
-                                                       "after the variable"))
-            elif dispersion is not None:
-                problems += _model(at, record, units, dispersion)
-        refuse("Importer", problems)
+            if isinstance(record, TableRecord) and (len(record.columns) == 1) != (record.convention == REAL):
+                problems.append(((*_record_at(kind, record), "columns"), f"{quoted(record.convention)} data has "
+                                 f"{'one column' if record.convention == REAL else 'two columns'} after the variable"))
+        refuse("Importer", problems + self.references(info.context or {}))
         return self
 
+    def _written(self) -> list[tuple[tuple, "ImportedValue"]]:
+        """Each variable it writes data in, with its key: its own, and each condition's."""
+        return [(("variable",), self.variable)] + [(("conditions", k), w) for k, w in self.conditions.items()]
 
-def _written(at: tuple, w: Written, units: Units | None, dispersion: Dispersion | None) -> list[tuple[tuple, str]]:
-    """A variable the variables hold, and a unit of its dimension."""
-    if dispersion is not None and w.name not in dispersion.variables:
-        return [((*at, "name"), f"{w.name!r} is none of the variables: {', '.join(dispersion.variables)}")]
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """What it names of the dispersion file, where ``context`` gives it, `dispersion`, with the
+        `units` its units are read by — a check between files (definitions.md § 2.2): each variable one
+        of its variables, in a unit of its dimension; each model one of its models, every parameter and
+        term given and no other, in a unit of a dimension the model allows (materials.md § 7)."""
+        units: Units | None = context.get("units")
+        dispersion: Dispersion | None = context.get("dispersion")
+        if dispersion is None:
+            return []
+        problems: list[tuple[tuple, str]] = []
+        for at, w in self._written():
+            problems += _named(at, w, units, dispersion)
+        for kind, record in self.records.items():
+            if not isinstance(record, TableRecord):
+                problems += _model(_record_at(kind, record), record, units, dispersion)
+        return problems
+
+
+def _record_at(kind: str, record: "Record") -> tuple:
+    """A record's location as pydantic's own would be: the member of the union it is, by its tag."""
+    return "records", kind, next(tag for tag, form in MAPS.items() if isinstance(record, form))
+
+
+def _written(at: tuple, w: ImportedValue, units: Units | None) -> list[tuple[tuple, str]]:
+    """A unit the unit table reads."""
     if units is None:
         return []
     try:
-        given = units.unit(w.unit)
+        units.unit(w.unit)
     except UnitError as exc:
         return [((*at, "unit"), str(exc))]
-    if dispersion is not None and given.dimension != units.unit(dispersion.variables[w.name].unit).dimension:
+    return []
+
+
+def _named(at: tuple, w: ImportedValue, units: Units | None, dispersion: Dispersion) -> list[tuple[tuple, str]]:
+    """A variable the variables hold, and, its unit read, a unit of its dimension."""
+    if w.name not in dispersion.variables:
+        return [((*at, "name"), f"{w.name!r} is none of the variables: {', '.join(dispersion.variables)}")]
+    try:
+        given = units.unit(w.unit) if units is not None else None
+    except UnitError:
+        return []                                     # said by its own loading
+    if given is not None and given.dimension != units.unit(dispersion.variables[w.name].unit).dimension:
         return [((*at, "unit"), f"{w.unit!r} is no unit of the {w.name}")]
     return []
 

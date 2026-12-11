@@ -40,31 +40,41 @@ def _theme(text: str) -> Path:
 
 def test_config_theme_lays_the_persons_file_over_femkits_entry_by_entry_each_finding_at_its_line():
     """Fails if `config theme` takes the person's whole file or none of it where one entry is wrong,
-    or says a wrong entry at no key or line: a name femkit's theme does not hold, with what it most
-    likely meant, and a value the model refuses — no colour, off the grid — each a finding at its
-    key and line, that entry left out and femkit's value kept, every other entry taken; a contrast the
-    person's values break a warning, the value drawn as written; and what it answers the page — the
-    custom properties' text — holding what the file changes, one scheme of one colour changing that
-    scheme alone, and nothing it does not change (web.md § 10.3: "`[color.named] section-mesh = {
-    light = "#0072b2" }` changes one colour in one scheme, and every key it does not set keeps
-    femkit's"; "An entry with a finding is left out, femkit's value kept there, every other entry still
-    taken")."""
-    _theme('[color.named]\n'
-           'section-mesh = { light = "#0072b2" }\n'          # line 2: one scheme of one colour
-           'section-msh = { light = "#0072b2" }\n'           # line 3: no colour of femkit's theme
-           'canvas = { dark = "smoke" }\n'                    # line 4: no colour
-           'text-faint = { light = "#d0d0d0" }\n'            # line 5: too faint on its surfaces
+    or says a wrong entry at no key or line, or without what would be right there: a name femkit's
+    theme does not hold, with the names its table may still take, the closest first — a colour the
+    file gives for one scheme among them, which may still take another; a value the
+    model refuses — one value right (`schema`), one of a closed list (a scheme's name), no colour, off
+    the grid — each a finding at its key and line, with the one value or the choices, that entry
+    left out and femkit's value kept, every other entry taken; a contrast the person's values break a
+    warning, the value drawn as written; and what it answers the page — the custom properties' text —
+    holding what the file changes, one scheme of one colour changing that scheme alone, and nothing
+    it does not change (web.md § 10.3: "`[color.named] section-mesh = { light = "#0072b2" }` changes
+    one colour in one scheme, and every key it does not set keeps femkit's value"; "Each finding
+    carries its line"; "An entry with a finding is left out, and femkit's value is kept there";
+    core.md § 10: "A finding says where it is, and what would be right"; § 2: an unknown key's
+    "choices are the keys its table may still take, the closest first")."""
+    _theme('schema = 2\n'                                     # line 1: one value is right
+           '[color.named]\n'
+           'section-mesh = { light = "#0072b2" }\n'          # line 3: one scheme of one colour
+           'section-msh = { dark = "#56b4e9" }\n'            # line 4: no colour of femkit's theme
+           'canvas = { dark = "smoke" }\n'                    # line 5: no colour
+           'text-faint = { light = "#d0d0d0" }\n'            # line 6: too faint on its surfaces
+           '\n[schemes.dark]\n'
+           'scheme = "drak"\n'                                # line 9: outside its closed list
            '\n[space]\n'
-           '3 = 14\n'                                         # line 8: off the 4 px grid
-           '4 = 20\n')                                        # line 9: on it
+           '3 = 14\n'                                         # line 12: off the 4 px grid
+           '4 = 20\n')                                        # line 13: on it
     result = run("config.theme")
     found = {(i.code, i.key): i for i in result.issues}
     unknown = found[("not-in-theme", "color.named.section-msh")]
-    assert (unknown.severity, unknown.line) == ("error", 3) and "`section-mesh`" in unknown.message
-    assert (found[("bad-value", "color.named.canvas.dark")].line, found[("bad-value", "space.3")].line) == (4, 8)
-    assert "`smoke`" in found[("bad-value", "color.named.canvas.dark")].message       # set apart, never 'smoke'
+    assert (unknown.severity, unknown.line, unknown.right, unknown.choices[0]) == ("error", 4, None, "section-mesh")
+    one = found[("bad-value", "schema")]
+    assert (one.line, one.right, one.choices) == (1, "3", ())
+    listed = found[("bad-value", "schemes.dark.scheme")]
+    assert (listed.line, listed.right, listed.choices) == (9, None, ('"dark"', '"light"'))
+    assert (found[("bad-value", "color.named.canvas.dark")].line, found[("bad-value", "space.3")].line) == (5, 12)
     low = found[("low-contrast", "color.named.text-faint")]
-    assert (low.severity, low.line) == ("warning", 5)
+    assert (low.severity, low.line) == ("warning", 6)
     assert {v.key: v.value for v in result.values} == {"color.named.section-mesh.light": '"#0072b2"',
                                                        "color.named.text-faint.light": '"#d0d0d0"', "space.4": "20"}
     css = result.css
@@ -138,8 +148,9 @@ def test_config_init_writes_the_three_files_to_copy_where_absent_or_differing_an
 def test_every_key_of_each_theme_default_file_is_a_key_of_the_theme_under_its_help():
     """Fails if `theme.toml.default` or `theme-colorblind.toml.default` holds a key femkit's theme does
     not — a person copying it would be told it is no key — or a key under another help than femkit's
-    theme gives it, or a colour the page names under none (web.md § 12: "every key of each theme
-    `.default` file `config init` writes a key of the theme under its help"; ADR 0029 decision 4)."""
+    theme gives it, or a colour the page names under none (web.md § 12, what tests hold: "every key
+    of each theme `.default` file `config init` writes, as a key of the theme under its help"; ADR
+    0029 decision 4)."""
     shipped = persist.read_text(themes.path(_root()))
     keys = {found.path for found in persist.key_comments(shipped) if not found.shown}
     helps = themes.helps(shipped)
@@ -159,17 +170,18 @@ def test_every_key_of_each_theme_default_file_is_a_key_of_the_theme_under_its_he
     assert named == {(*themes.NAMED, n) for n in themes.load(_root()).color.named}     # the whole theme, every colour
 
 
-def test_each_theme_default_file_names_a_chapter_of_the_manual_by_the_chapters_own_heading():
-    """Fails if `theme.toml.default` or `theme-colorblind.toml.default` sends the person to a chapter
-    of the manual by a title the manual has no chapter under — a title copied by hand, which a
-    chapter's renamed heading leaves behind (core.md § 2: the chapter "read from
-    docs/manual/<file>'s first heading"; docs/README.md § 3.1, M5)."""
-    import re
-    from femkit.core.schema import MANUAL_DIR, chapter
-    titles = {chapter(f.name) for f in sorted((dirs.checkout() / MANUAL_DIR).glob("*.md"))}
+def test_each_theme_default_file_opens_naming_a_chapter_the_manual_has():
+    """Fails if the chapter of the manual the theme's templates name is no chapter the manual has,
+    or if `theme.toml.default` or `theme-colorblind.toml.default` does not open naming it, as a
+    file femkit writes for the person to keep opens (core.md § 2: "the head of a file that femkit
+    ships or writes with each key under its help"; "A test holds every such chapter to one the
+    manual has"; projects.md § 7: "the theme's templates that `config init` writes" open "the same
+    way"; docs/README.md § 3.1, M5)."""
+    from femkit.core.schema import MANUAL_DIR, help_findings
+    assert (dirs.checkout() / MANUAL_DIR / themes.MANUAL).is_file(), themes.MANUAL
     for text in (themes.template(_root()), themes.preset_template(_root())):
-        named = re.findall(r"\(manual: ([^)]*)\)", text)
-        assert named and set(named) <= titles, (named, titles)
+        head = [f for f in help_findings(text, themes.Theme, manual=themes.MANUAL) if (f.line, f.key) == (None, "")]
+        assert head == [], head
 
 
 def test_each_theme_default_file_copied_to_theme_toml_draws_what_it_promises():
@@ -271,9 +283,9 @@ def test_the_colour_difference_is_ciede2000_as_its_published_pairs_give_it():
 def _held_sets(declared) -> dict[str, list[str]]:
     """Each set of colours that carries meaning by its colour alone, read from the page declaration's
     own declarations (web.md § 10.3): each section's — which the stages made from it wear — each
-    wire's and each block word's — never listed again here."""
+    wire's, a part kind's or a category of files', and each block word's — never listed again here."""
     return {"sections": [c.colour for c in declared.sections.values()],
-            "wires": sorted({c.colour for c in declared.wires.values()}),
+            "wires": sorted({c.colour for c in declared.wires.values()} | set(declared.files.values())),
             "block words": list(declared.shows.values())}
 
 
@@ -302,18 +314,14 @@ def test_the_colour_blind_preset_keeps_every_colour_of_each_held_set_apart_under
 @pytest.mark.parametrize("old, new, where", [
     ('section-mesh = { light = "#1b6894"', 'section-mesh = { light = "#9ecbe0"', "color.contrast.graphic.section-mesh[0]"),
     ('section-mesh = { light', 'section-msh = { light', "color.named.section-msh"),         # no colour of the theme
-    ("[color.named]\n", '[color.named]\n', None),                                           # as shipped: it loads
 ])
 def test_the_preset_is_refused_where_it_names_no_colour_of_the_theme_or_breaks_a_contrast(definitions, old, new, where):
     """Fails if the shipped preset loads while it names a colour femkit's theme does not, or puts a pair
     of the declaration under its contrast: a person copying it would be told of a key that is none, or
     draw a colour they cannot see on its surface (web.md § 10.3: "The preset holds every contrast pair of
-    the declaration; it is a file of the theme's own format, read by the one theme model and loaded by
+    the declaration. It is a file of the theme's own format, read by the one theme model and loaded by
     `schema check`"; definitions.md § 2.3)."""
     rewrite(definitions / "web" / "colorblind.toml", old, new)
-    if where is None:
-        assert themes.load_preset(_root()).color.named["section-mesh"]["light"] == "#1b6894"
-        return
     with pytest.raises(DefinitionError) as refused:
         themes.load_preset(_root())
     assert where in [p.path for p in refused.value.problems]
@@ -321,23 +329,15 @@ def test_the_preset_is_refused_where_it_names_no_colour_of_the_theme_or_breaks_a
 
 # ------------------------------------------------------------------ a page newer than its server
 
-def test_the_bundle_carries_the_digest_of_the_declaration_and_schemas_and_the_restart_to_say_where_they_differ(
-        definitions):
-    """Fails if the digest the bundle carries stays the same when the declaration changes — a page built
-    from another declaration would draw against a server it cannot trust, saying nothing — or the bundle
-    carries not, in the declaration's words, what the page says then and the header in which the server
-    answers the line that restarts it, and the words of the control that copies that line — the notice
-    would show the line with nothing to copy it by — or carries a line of its own, which could name no
-    server (web.md § 9.1: "the bundle carries the digest of the declaration and schemas it was built
-    from … says, in the declaration's words (`says.server-older`), that the server is older than the
-    page, with its next step as a line to copy"; "the line is the answer's `Femkit-Restart`, the
-    server's own"; § 8.1)."""
+def test_the_bundle_carries_the_digest_of_the_declaration_and_schemas_it_was_built_from(definitions):
+    """Fails if the digest the bundle carries stays the same when the declaration or the schemas
+    change — a page built from another declaration would draw against a server it cannot trust,
+    saying nothing (web.md § 9.1: "The bundle carries the digest of the declaration and schemas it
+    was built from")."""
     from femkit import reference
     schemas = reference.page_schemas()
     before = page.load(registry.operations(), _root())
     held = page.bundle(before, schemas)
-    assert held["older"] == {"says": before.says["server-older"], "header": "Femkit-Restart",
-                             "copy": before.controls["copy"].model_dump(mode="json")}
     other = json.dumps({**json.loads(schemas), "$comment": "another build"})
     assert held["digest"] == page.digest(before, schemas) != page.digest(before, other)
     rewrite(definitions / "web" / "page.toml", 'first = "Projects"', 'first = "All projects"')

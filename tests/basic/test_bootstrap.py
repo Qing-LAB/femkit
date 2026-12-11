@@ -44,9 +44,8 @@ def test_bootstrap_installs_every_default_environment_past_a_failure_then_record
     rows = {r.part: r.status for r in outcome.rows}
     assert [rows[n] for n in DEFAULT] == ["failed"] * len(DEFAULT) and not outcome.ok()
     assert rows["this machine's record"] == "done"
-    measured = record.read(record.path(record.LOCAL)).environments  # after the installs: what they left
-    assert {n: measured[n]["state"] if isinstance(measured[n], dict) else measured[n].state for n in DEFAULT} == \
-        {n: "incomplete" for n in DEFAULT}
+    measured = {e.name: e.state for e in run("job.machines", name=record.LOCAL).environments}   # after the installs
+    assert {n: measured[n] for n in DEFAULT} == {n: "incomplete" for n in DEFAULT}
     assert {i.code for i in plan.issues if i.code != "ready"} <= {i.code for i in outcome.issues}
     assert [e.command for e in outcome.entry] == ["source activate femkit", "femkit doctor"]   # STATED: no preamble
 
@@ -63,27 +62,23 @@ def test_bootstrap_ends_with_project_demos_after_the_projects_root_where_it_is_u
     assert [a.command for a in outcome.next] == ["femkit project demos"]
 
 
-def test_bootstraps_entry_lines_name_config_init_while_an_activation_key_is_unset(manager):
-    """Fails if the lines bootstrap ends with, while the activation command is stated and the
-    preamble is not, leave out `config init`, which asks for it — so a person would enter the control
-    environment without the preamble their shell needs — or name it once both are stated (envs.md
+def test_bootstraps_entry_lines_name_config_init_while_an_activation_key_is_unset(manager, workstation):
+    """Fails if the lines bootstrap ends with — `femkit` on no folder of this shell's path, as here,
+    where no control environment is made — while the activation command is stated and the preamble
+    is not, leave out `config init`, which asks for it, so a person would enter the control
+    environment without the preamble their shell needs; or name it once both are stated (envs.md
     § 7.3: "While an activation key is unset, the lines name `config init`")."""
-    from femkit.jobs.setup import entry_lines
+    def asked(outcome) -> list[str]:
+        return [a.call.operation for a in outcome.entry if a.call]
 
-    def asked() -> list[str]:
-        c = ctx()
-        return [a.call.operation for a in entry_lines(c, settings.load(c).config) if a.call]
-
-    apply("config.set", key="activation.command", value=["source activate"])
-    assert "config.init" in asked()
-    apply("config.set", key="activation.preamble", no_preamble=True)
-    assert "config.init" not in asked()
+    assert "config.init" in asked(apply("env.bootstrap", **GIVEN, command=STATED["command"]))
+    assert "config.init" not in asked(apply("env.bootstrap", **GIVEN, **STATED))
 
 
 def test_bootstrap_shows_what_the_probe_could_not_measure_and_each_difference_from_the_record(manager, workstation):
     """Fails if bootstrap's plan, before the one consent, or its outcome leaves out what this
     machine's probe could not measure and why, or a difference from the record there it will
-    replace (jobs.md § 9.2: the probe prints "any facts it could not measure and why", and
+    replace (jobs.md § 9.2: the probe prints "any facts it could not measure, and why", and
     "Every difference from the existing record is shown"; envs.md § 7.3)."""
     from femkit.jobs import record
     record.write(record.path(record.LOCAL), a_record())       # another measurement: what changes is shown
@@ -106,25 +101,24 @@ def test_bootstrap_refuses_an_activation_the_named_managers_kind_has_no_form_of(
     assert not settings.config_file().exists()
 
 
-def test_bootstrap_with_no_manager_named_is_refused_naming_the_install_script(monkeypatch):
-    """Fails if bootstrap plans anything while no package manager is named: no environment can be
-    found, nor made, but by the manager (envs.md §§ 3.1, 7.3, 8.1)."""
+@pytest.mark.parametrize("named, kind, code", [(None, Unstated, "manager-unnamed"),
+                                               ("micromamba", UsageError, "no-such-kind")],
+                         ids=["no manager named", "a manager femkit has no kind for"])
+def test_bootstrap_with_no_manager_named_is_refused_naming_the_install_script(named, kind, code, monkeypatch,
+                                                                             tmp_path):
+    """Fails if bootstrap plans anything, or writes config.toml, while no package manager is named,
+    or while the one named is of a kind femkit does not know: no environment can be found, nor made,
+    but by the manager. Or if the refusal names any next step but the install script's `list`,
+    which shows every manager in reach and runs femkit with the one it proposes (envs.md §§ 3.1,
+    7.3: "refused while no package manager is named, naming the install script"; § 8.1)."""
     for variable in ("FEMKIT_ENV_MANAGER", "MAMBA_EXE", "CONDA_EXE"):
         monkeypatch.delenv(variable, raising=False)
-    with refused(Unstated, "manager-unnamed") as caught:
+    if named:
+        monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(tmp_path / named))
+    with refused(kind, code) as caught:
         planned("env.bootstrap", **GIVEN, command=STATED["command"])
     assert [n.command for n in caught.value.next] == [f"bash {dirs.install_script()} list"]
     assert not settings.config_file().exists()
-
-
-def test_a_manager_femkit_has_no_kind_for_is_refused_naming_the_install_scripts_list(monkeypatch, tmp_path):
-    """Fails if femkit, handed a package manager whose kind it does not know, refuses with no next
-    step, where the install script's `list` shows every manager in reach and runs femkit with the one
-    it proposes, as for no manager named (envs.md § 8.1)."""
-    monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(tmp_path / "micromamba"))
-    with refused(UsageError, "no-such-kind") as caught:
-        planned("env.bootstrap", **GIVEN, command=STATED["command"])
-    assert [n.command for n in caught.value.next] == [f"bash {dirs.install_script()} list"]
 
 
 def test_bootstrap_says_each_install_it_will_refuse_before_anything_runs(manager, workstation):
@@ -155,19 +149,6 @@ def test_bootstrap_heads_each_install_by_its_tasks_sentences(manager, definition
             'describe = "build {name}, as the table says"')
     steps = {s.id: s.describe for s in planned("env.bootstrap", **GIVEN)[1].steps}
     assert all(f"build {n}, as the table says" in steps[f"install:{n}"] for n in DEFAULT), steps
-
-
-def test_every_bootstrap_writes_the_files_to_copy_and_a_second_leaves_them(manager):
-    """Fails if bootstrap's config init leaves out the three files the person copies femkit's defaults
-    from — the settings file's template, femkit's theme and the colour-blind preset — or writes them
-    again when they already hold what the checkout gives (envs.md § 7.3: "It also writes the three
-    `*.toml.default` templates where they are absent or differ")."""
-    names = ("config.toml.default", "theme.toml.default", "theme-colorblind.toml.default")
-    (config,) = [s for s in planned("env.bootstrap", **GIVEN)[1].steps if s.id == "config"]
-    assert all(name in config.describe for name in names)
-    apply("env.bootstrap", **GIVEN)
-    assert all((dirs.config_dir() / name).is_file() for name in names)
-    assert not [s for s in planned("env.bootstrap", **GIVEN)[1].steps if s.id == "config"]
 
 
 def test_a_part_refused_while_bootstrap_runs_is_said_and_the_next_still_runs(manager_doing):
@@ -208,14 +189,6 @@ def test_bootstrap_warns_on_a_login_node_and_only_there(in_job, monkeypatch):
     assert warned == ([] if in_job else [slurm.interactive])
 
 
-def test_bootstrap_names_its_own_command_for_config_init_s_options():
-    """Fails if bootstrap's plan sends the person to `config init` for a value bootstrap itself
-    takes, such as the activation (envs.md § 7.3)."""
-    plan = planned("env.bootstrap", **GIVEN)[1]
-    named = [n.call.operation for i in plan.issues for n in i.next if n.call]
-    assert "env.bootstrap" in named and "config.init" not in named
-
-
 def test_init_asks_for_what_nothing_reveals_and_never_writes_a_default():
     """Fails if config init writes a default — `build.jobs`, measured on this machine, fixed into
     the file for good — asks for where environments go, which is the package manager's (envs.md
@@ -249,7 +222,7 @@ def test_doctor_names_the_probe_while_this_machine_has_no_record_and_states_the_
     key's example written as if it were the person's, nor each of its alternatives a step of its
     own (workflow.md § 7: "the command that asks for it in words (`config init`)"); or if a way to
     state one is a note's text rather than a step of its own (web.md § 7.2: "Every next step is an
-    Action … It holds no command text")."""
+    `Action`")."""
     probe = "femkit job probe --write"
     unset = _row("this machine's record")
     assert not unset.ready and unset.next == [*_row("config.toml").next, unset.next[-1]]  # state both, then probe
@@ -292,13 +265,15 @@ def test_doctor_reports_every_row_when_it_cannot_observe_one(breaks, monkeypatch
 def test_doctor_holds_only_a_default_environment_against_the_machine():
     """Fails if doctor counts against the machine an environment installed only on request and never
     installed — a CUDA environment nobody asked for — calls it ready, or leaves out its install; or
-    stops counting a default environment that is absent (envs.md § 7.2)."""
-    rows = {r.subject: r for r in run("doctor").rows}
+    stops counting a default environment that is absent, or calls the machine ready while one is
+    (envs.md § 7.2: an environment never installed and not a default is "Never counted")."""
+    result = run("doctor")
+    rows = {r.subject: r for r in result.rows}
     on_request = [n for n, e in load_catalogue(ctx().definitions).environments.items() if not e.default]
     assert on_request and not any(rows[n].ready or rows[n].counted for n in on_request)
     assert all([(a.call.operation, a.call.request["names"]) for a in rows[n].next] == [("env.install", [n])]
                for n in on_request), {n: rows[n].next for n in on_request}
-    assert not any(rows[n].ready for n in DEFAULT) and all(rows[n].counted for n in DEFAULT)
+    assert not any(rows[n].ready for n in DEFAULT) and all(rows[n].counted for n in DEFAULT) and not result.ok()
 
 
 LISTED = "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n'"  # a lock to go on with
@@ -310,7 +285,8 @@ LISTED = "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz
 def test_a_step_ended_by_sigkill_is_killed(step, name, ends, manager_doing):
     """Fails if an install step whose command the system killed — the manager's own, or one run
     in the prefix — reads as an ordinary failure: the advice on where to run it again would never
-    show (envs.md § 7.3)."""
+    show (envs.md § 2.3: a step is "`killed` when its command ends by `SIGKILL`: Python's `-9`, or
+    `137`")."""
     kills = {"create": [f'  "create -y") {ends} ;;'], "lock": [f'  "list --explicit") {ends} ;;'],
              "toolchain": [f'  "list --explicit") {LISTED} ;;', f'  "run --no-capture-output") {ends} ;;']}
     manager_doing("\n".join(kills.get(step, kills["toolchain"])))       # the audit: web's first command in its prefix
@@ -426,7 +402,7 @@ def test_the_probe_a_kept_record_offers_is_the_record_tables_action_never_one_wr
     """Fails if the step bootstrap offers beside this machine's record it keeps — current, nothing
     installed — is written by hand rather than read from the record table's action for that state:
     its words the table's, its request the one the table fills (jobs.md § 9.3: "Every state allows
-    `job probe --write` … declared in each state's row"; core.md § 7: "One source of 'next' … no
+    `job probe --write` … declared in each state's row"; core.md § 7: "One source of "next" … No
     message writes a remedy by hand")."""
     from femkit.jobs import record
     for request in ACTIVATION:

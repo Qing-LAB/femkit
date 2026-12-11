@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# scripts/install-env.sh: femkit's one shell program (docs/contracts/envs.md § 8). It exists because
-# the control environment, femkit's own Python, must exist before Python can run. So it
+# scripts/install-env.sh: femkit's one shell program that runs on its own (docs/contracts/envs.md § 8);
+# the `femkit` command's template, femkit/data/launcher.sh, is the other shell written by hand. The
+# script exists because the control environment, femkit's own Python, must exist before Python can
+# run. So it
 #   1. finds the package manager -- every one in reach of a kind femkit has -- and proposes the
 #      first; you choose, or --yes takes the proposal (§ 8.1);
 #   2. finds the control environment where the manager lists it and judges the first three rules of
@@ -299,7 +301,7 @@ hold_alone() {
     mkdir -p "$(dirname "$LOCK_FILE")"
     exec 9>>"$LOCK_FILE"
     flock -x -n 9 || refuse "a running femkit uses the control environment, such as the page's server; it holds $LOCK_FILE, and nothing was changed" \
-        "femkit serve status" "$SELF $TYPED   # once it has ended"
+        "$SERVERS" "$SELF $TYPED   # once it has ended"
 }
 
 release() {  # the lock let go, its file closed
@@ -307,11 +309,36 @@ release() {  # the lock let go, its file closed
     exec 9>&-
 }
 
-LINKED=""   # the link's record, its one line, read before a removal and written back after the create
+ASIDE=""   # where the `femkit` command and its link's record wait, copied whole, while the prefix is rebuilt
+CARRIED=("$CONTROL_COMMAND" "$CONTROL_LINK_RECORD")   # each by its path in the prefix
+
+carry_aside() {  # the `femkit` command and its link's record copied whole out of the prefix, before a removal
+    local path
+    ASIDE="$(mktemp -d)"
+    for path in "${CARRIED[@]}"; do
+        if [[ -f "$CONTROL/$path" ]]; then mkdir -p "$ASIDE/$(dirname "$path")"; cp -p "$CONTROL/$path" "$ASIDE/$path"; fi
+    done
+}
+
+carry_back() {  # each file carried aside put back whole into the new prefix, under its name there by one rename
+    local path
+    [[ -n "$ASIDE" ]] || return 0
+    for path in "${CARRIED[@]}"; do
+        if [[ -f "$ASIDE/$path" ]]; then
+            mkdir -p "$CONTROL/$(dirname "$path")"
+            cp -p "$ASIDE/$path" "$CONTROL/$path.tmp"
+            mv "$CONTROL/$path.tmp" "$CONTROL/$path"
+        fi
+    done
+    rm -rf "${ASIDE:?}"
+    ASIDE=""
+}
+
 create_control() {
     # The kind's `create` by the name, a channel for each line of channels.txt, its `from_file` for
-    # control.txt; then, in the prefix the manager then lists, the link's record carried across a
-    # removal, and the stamp, written last.
+    # control.txt; then, in the prefix the manager then lists, the `femkit` command and its link's
+    # record carried across a removal, and the stamp, written last. Neither file is written here:
+    # envs/control.py is their one writer (envs.md § 8.3); the script copies them aside and back.
     say "creating the control environment $CONTROL_NAME, where ${ENV_MGR##*/} keeps environments, from ${CONTROL_FILES[1]}"
     command_of CREATE
     add_channels
@@ -319,11 +346,8 @@ create_control() {
     clean "${ARGV[@]}" || { say "creating the control environment failed"; exit 1; }
     locate_control
     [[ -n "$CONTROL" ]] || { say "the manager made $CONTROL_NAME and does not list it"; exit 1; }
-    local stamp="$CONTROL/$CONTROL_STAMP" record="$CONTROL/$CONTROL_LINK_RECORD" digest
-    if [[ -n "$LINKED" ]]; then
-        mkdir -p "$(dirname "$record")"
-        printf '%s\n' "$LINKED" > "$record"
-    fi
+    local stamp="$CONTROL/$CONTROL_STAMP" digest
+    carry_back
     digest="$(control_digest)" || { say "could not hash channels.txt and control.txt; no stamp written"; exit 1; }
     mkdir -p "$(dirname "$stamp")"
     printf '%s\n' "$digest" > "$stamp.tmp"
@@ -332,7 +356,8 @@ create_control() {
 
 CONTROL_REMOVED=0
 AGAIN=""  # what recreates the control environment: the person's own command, as typed
-rebuild_failed() {  # on exit after the removal and before the create finished
+rebuild_failed() {  # on exit after the files were carried aside and before the create finished
+    [[ -z "$ASIDE" ]] || rm -rf "${ASIDE:?}"   # the files carried aside: bootstrap writes them again
     ((CONTROL_REMOVED)) || return 0
     say "THE CONTROL ENVIRONMENT WAS REMOVED AND THE REBUILD FAILED; there is no $CONTROL_NAME now."
     heading "recreate it"
@@ -340,7 +365,7 @@ rebuild_failed() {  # on exit after the removal and before the create finished
 }
 
 recreate_control() {
-    local answer="" record="$CONTROL/$CONTROL_LINK_RECORD"
+    local answer=""
     AGAIN="$SELF $TYPED"
     say "rebuilding the control environment at $CONTROL; if the create after the removal fails, run:"
     echo "    $AGAIN" >&2
@@ -349,9 +374,9 @@ recreate_control() {
         read -r -p "[femkit] remove and rebuild the control environment at $CONTROL? [y/N] " answer || refuse "$NO_ANSWER"
         case "$answer" in y|Y|yes) ;; *) refuse "$DECLINED" ;; esac
     fi
-    if [[ -f "$record" ]]; then IFS= read -r LINKED < "$record" || true; fi
     hold_alone
     trap rebuild_failed EXIT
+    carry_aside
     command_of REMOVE
     if names_channels remove; then add_channels; fi
     clean "${ARGV[@]}" || { say "removing the control environment failed"; exit 1; }

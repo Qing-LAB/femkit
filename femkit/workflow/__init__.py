@@ -3,14 +3,15 @@ its jobs (framework.md § 1).
 
 Its modules, each the one home of what it names:
 
-- `graph`      — a study's workflow graph for one machine's record and the engine chosen, from
-                 the cases the study makes now: each case's stages as that engine's plan composes
-                 them — its geometry, the study's own and every engine's, then the engine's own,
-                 keyed by it — shared by identity within the study, their typed ports and wires,
+- `graph`      — a study's workflow graph for the engine chosen, with no machine, from the cases
+                 the study makes now: each case's stages as that engine's plan composes them —
+                 its geometry, the study's own and every engine's, then the engine's own, keyed
+                 by it — shared by their record within the study, their typed ports and wires,
                  each case a box; the finding at the study's `mesh` where the engine's plan makes
-                 no mesh at a case's geometry order (§§ 2.2, 3, 7)
-- `identity`   — what a stage is made from — `stage.json`, its model, written and read there
-                 alone — and its ID (§ 4)
+                 no mesh at a case's geometry order; the run facts of one machine's run folder
+                 laid over it, and the folders there the study no longer makes (§§ 2.2, 3, 4, 7)
+- `identity`   — a stage's record — `stage.json`, its model, written and read there alone — and
+                 its ID (§ 4)
 - `folder_writing` — a stage to a calculation folder's request and files, which `study prep`
                  writes through the jobs domain's one writer; a study's stages to its three jobs'
                  batches and sequences, each launch folder named by its batch or sequence, the
@@ -21,10 +22,11 @@ Its modules, each the one home of what it names:
 - `impact`     — a change's impact: one file's new text against the project as it is, by the
                  table of comparisons, each its owner's — the file, the findings, a built
                  geometry's promise, each study's cases and workflow, the jobs going (§ 10)
-- `operations` — `case list` with each case's stages, `case show`, `study flow` with each
-                 stage's outputs and the lines that open them, `study prep`, its five steps one
-                 table, which conducts folder writing, each of its jobs' next steps, and `project
-                 save`, of the page alone, its plan the change's impact (§§ 5, 7, 8, 10)
+- `operations` — `case list`, each study's cases alone, `case show`, `study flow` with each
+                 stage's outputs and the lines that open them, `study prep`, its six steps one
+                 table in the chain's order, which conducts folder writing, each of its jobs' next
+                 steps, and `project save`, of the page alone, its plan the change's impact (§§ 5,
+                 7, 8, 10)
 - `requests`   — the requests of its operations and their verbs
 
 The stage kinds, artifacts, meshers, converters and each engine's plan it reads are the shipped

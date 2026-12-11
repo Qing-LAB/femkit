@@ -6,8 +6,28 @@
 § 4, checklist item 14b. Decision 3 is amended by
 [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
 the person's): an engine's own loop over a case's sets is run by
-femkit's main loop for the engine, which femkit ships, never by a script femkit writes. It
-amends three earlier decisions:
+femkit's main loop for the engine, which femkit ships, never by a script femkit writes.
+It is amended by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+(2026-12-04, the person's; not built yet: plan § 4, checklist items 14b
+and 21):
+
+- in decision 5, a job is a job folder and its script, `job.sh`, which runs
+  its stages' `run.sh` in order, each stage in its own folder. There are no
+  makers. Prep reads the job's start record and never rewrites a job that
+  is running, started by hand or not; a launch sends what prep wrote
+  (decisions 4, 6 and 9 there);
+- in decision 7, there is no submission folder: a submit sends one job, a
+  thin `submit.sh` around its `job.sh` (decisions 6 and 9 there);
+- in decision 8, the workflow is drawn with no machine, and Runs lays the
+  run's facts over the same drawing, one case's job at a time (decision 1
+  there);
+- in its first departure, a stage runs again when its job is launched
+  again, its finished stages kept, never alone (decision 6 there);
+- in its second departure, a job's folder holds its start record and no
+  stage's run, and prep writes it again whole only while it is not running
+  (decision 6 there).
+
+It amends three earlier decisions:
 
 - [ADR 0027](0027-the-translation.md) decisions 2, 5 and 6. A study's
   stages no longer ride in three jobs by kind, one for its meshing, one for

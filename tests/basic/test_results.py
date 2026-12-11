@@ -17,10 +17,10 @@ def test_a_complex_value_is_its_real_and_imaginary_parts_in_one_display_unit_and
     """Fails if `result show` writes a complex value otherwise than its real and imaginary parts in
     the study's one display unit — in SI, or each part with a unit of its own — or an array for one
     case otherwise than a table of its own: a column for each dimension's coordinate, in its unit,
-    and one for its value in the study's display units, every point (models.md § 11.1: "a complex
-    number as its real and imaginary parts, in the one unit; an array over the case's own dimensions
-    as a table of its own under the row, a column for each dimension's coordinate, in its unit, and
-    one for the value — the whole array, never a sample of it")."""
+    and one for its value in the study's display units, every point (models.md § 11.1: "A complex
+    number shows as its real and imaginary parts, in the one unit. An array over the case's own
+    dimensions shows as a table of its own under the row: a column for each dimension's coordinate,
+    in its unit, and one for the value. It is the whole array, never a sample of it")."""
     units = catalogue.units(ctx())
     c = SimpleNamespace(units=units)
     volt = units.unit("V").dimension
@@ -45,9 +45,9 @@ def test_every_cases_results_are_a_row_for_each_case_its_observables_columns_and
     """Fails if `result show` without a case shows a row for each observable of each case, rather than
     a row for each case — its point, each observable a column of its own in the reading order, its
     fidelity and whether its solve converged — or, for one case, anything but a row for each of its
-    observables (models.md § 11.1: "for one case, a row for each observable … Without a case, a row
-    for each case of the study the engine has solved, its axis values and each number-valued
-    observable a column")."""
+    observables (models.md § 11.1: "For one case, it shows a row for each observable"; "Without a
+    case, it shows a row for each case of the study the engine has solved: its axis values, and each
+    number-valued observable as a column")."""
     a, b = "a" * 64, "b" * 64
     rows = [results.ResultRow(case=c, point=point, observable=name, value=value, fidelity="not matched",
                               converged="yes")

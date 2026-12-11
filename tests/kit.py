@@ -5,19 +5,22 @@ another process, an environment left as an install leaves it, a machine record, 
 checks and makers of a test's own registered as a package's are, a project opened as femkit's start
 leaves the door, a projects root
 stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
-every command of the command line with its options, a folder's files, a file of a test's own
-changed, a condition waited for, the tripwires the basic and web tiers stand behind, a web server a
-test started found by its own process and stopped, and for the
+every command of the command line with its options, a contract or the plan cited as a text would
+cite it, a folder's files, a file of a test's own changed, what a writer is handed as an engine's
+parser's fixture states it, a condition waited for, the tripwires the basic and web tiers stand behind,
+a web server a test started found by its own process and stopped, and for the
 engine tier a program run inside an environment as a check runs there, copied in as a run holds
-it, its reason read, a template's geometry built by its own script, and Gmsh's meshing and the
-mesh's check run on it. Each test file takes these from here, never from another test file; a
-tier's conftest.py takes the tripwire fixtures it applies."""
+it, its reason read, a template's geometry built by its own script, a unit disk built by a script of
+the test's own, and Gmsh's meshing and the mesh's check run on them. Each test file takes these from
+here, never from another test file; a tier's conftest.py takes the tripwire fixtures it applies."""
 
 from __future__ import annotations
 
 import dataclasses
 import functools
+import itertools
 import os
+import re
 import shlex
 import stat
 import subprocess
@@ -42,8 +45,8 @@ from femkit.core.schema import Model
 from femkit.definitions.catalogue import load_environments, load_managers, load_programs, load_schedulers
 from femkit.envs import control, layout
 from femkit.envs.records import CheckOutcome, ChecksRecord, Manifest
-from femkit.envs.state import EnvFacts, facts
-from femkit.jobs.record import SCHEMA as RECORD_SCHEMA, Record
+from femkit.envs.state import EnvFacts, facts, machine as environment_machine
+from femkit.jobs.record import SCHEMA as RECORD_SCHEMA, MachineRecord
 from femkit.projects import checking, door
 from femkit.projects.project import Project
 
@@ -80,21 +83,19 @@ def ctx() -> Context:
     return Context.from_process(_DEFINITIONS[-1] if _DEFINITIONS else None)
 
 
-def unwritten(where: str, said: str, limit: int) -> list[str]:
-    """What breaks docs/README.md § 3.2 in ``said``, a text a person reads at ``where``: longer than
-    ``limit`` (T2), or holding a word of femkit's design, `text.INTERNAL` (T4) — each said with
-    where it stands; none when it holds to both."""
-    import re
-    from femkit.core import text
-    broken = [f"{where}: {len(said)} characters, more than {limit}: {said}"] if len(said) > limit else []
-    return broken + [f"{where}: {word!r}: {said}" for word in text.INTERNAL
-                     if re.search(rf"\b{re.escape(word)}\b", said, re.IGNORECASE)]
-
-
 def files():
     """The jobs catalogue of a folder's files, as one command reads it (jobs.md § 1.1)."""
     from femkit.jobs import layout
     return layout.read_once(ctx())
+
+
+def monitor() -> str:
+    """The monitor's name in a calculation folder: the registry's program marked `every_run`, by its
+    file's last name (workflow.md § 2.1; jobs.md § 4.3)."""
+    from femkit.definitions.stages import file_of
+    from femkit.jobs import prepare
+    (path,) = prepare.watched(ctx())
+    return file_of(path)
 
 
 def run(name: str, /, **request):
@@ -322,7 +323,21 @@ def installed(name: str, *, fingerprint: str | None = None, outcomes: list[Check
     return f
 
 
-def a_record(**changes) -> Record:
+def listed_as(state: str, **more) -> dict:
+    """An environment as a machine's record lists it (jobs.md § 9.1): the facts its state ``state``
+    — one of envs.md § 2.1's — is observed from by the environment table, the first set of them that
+    gives it, never the state's name; with ``more``, its GPU qualification and install fingerprint:
+    the one way a test writes a record's environment."""
+    m = environment_machine(ctx())
+    names = list(dict.fromkeys(n for rule in m.rules for n in rule.reads))
+    for held in itertools.product((False, True), repeat=len(names)):
+        named = dict(zip(names, held))
+        if m.observe_named(named).value == state:
+            return {"facts": named, **more}
+    raise ValueError(f"no facts give an environment the state {state!r}")
+
+
+def a_record(**changes) -> MachineRecord:
     """A cluster's record with every kind of value: numbers, `unlimited`, unknowns, walls."""
     data = {
         "schema": RECORD_SCHEMA,
@@ -341,13 +356,13 @@ def a_record(**changes) -> Record:
         "queues": [{"partition": "p1", "qos": "q1", "max_time": "1-00:00:00", "max_cpus": 128,
                     "max_memory_mib": "unlimited", "max_gpus": {"unknown": "capped per GPU type: gres/gpu:t1=2"},
                     "max_submit_jobs_per_user": "unlimited"}],
-        "environments": {"ngsolve": {"state": "ready", "gpu": "not-run", "install_fingerprint": "abc"}},
+        "environments": {"ngsolve": listed_as("ready", gpu="not-run", install_fingerprint="abc")},
         "settings": {"activation": {"preamble": ["module load x"]}},
         "sources": {"partitions": "scontrol show partition, scontrol show node"},
         "notes": [],
     }
     data.update(changes)
-    return Record.model_validate(data)
+    return MachineRecord.model_validate(data)
 
 
 class StandIn(Model):
@@ -435,6 +450,22 @@ def slab(tmp_path) -> Path:
     return copy_template(tmp_path / "projects", "layered_capacitor", "slab")
 
 
+@pytest.fixture
+def this_machine() -> Path:
+    """This machine's record, `local`, as `job probe --write` writes one — its activation stated by
+    `config init`, a manager, no scheduler and no environment listed — which `study prep`'s machine
+    step needs before it writes anything (workflow.md § 7)."""
+    from femkit.config import settings
+    from femkit.jobs import record
+    apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
+    config = settings.load(ctx(), fresh=True).config
+    return record.write(record.path("local"), a_record(
+        identity=record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
+        manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": "/x", "platform": "linux-64",
+                 "run_enters": True},
+        environments={}, settings=record.settings_now(config).model_dump(exclude_none=True)))
+
+
 # ------------------------------------------------------------------ a machine of stand-ins (testing.md § 2.1)
 #
 # A run script runs for real behind the tripwires: the environment it enters is a stand-in one where
@@ -445,6 +476,12 @@ def slab(tmp_path) -> Path:
 # whose `femkit` command runs this checkout on the test's own python.
 
 CHECKOUT = Path(__file__).resolve().parents[1]
+
+#: A contract or the plan, as a text a person reads would cite it — `models.md § 2`, `plan § 4` —
+#: which no help, template comment or message a person reads holds (core.md § 2: "No text a person
+#: reads cites it"; docs/README.md § 3.1, M5).
+CITED = re.compile(r"\b(?:" + "|".join(re.escape(p.stem) for p in (CHECKOUT / "docs" / "contracts").glob("*.md"))
+                   + r"|plan)(?:\.md)? §")
 
 # The stand-in activation hook: `conda activate NAME` enters the environment of that name where the
 # stand-in manager keeps its environments — none there, it fails, as conda's does — and puts its bin
@@ -536,6 +573,34 @@ def rewrite(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     assert text.count(old) == 1, f"{old!r} is in {path} {text.count(old)} times"
     path.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def handed(held: dict, **tables):
+    """What a writer is handed, from the JSON an engine's parser's `write` fixture states — the case's
+    fields of a `form.Handed` as `dataclasses.asdict` writes them — with ``tables``, the fields the
+    engine's definition fills, as `models.inputs.tables` builds them (models.md § 9.1). A fixture of
+    another schema, or holding a field `Handed` has not, or lacking one, fails here, never read as if
+    current."""
+    from femkit.engines import form
+    assert held.get("schema") == form.SCHEMA, f"a writer's fixture of schema {held.get('schema')}, not {form.SCHEMA}"
+
+    def value(v: dict):
+        return form.Value(**v)
+
+    def table(named: dict) -> dict:
+        return {k: value(v) for k, v in named.items()}
+
+    def conditions(listed: list) -> tuple:
+        return tuple(form.Condition(c["group"], c["kind"], table(c["values"])) for c in listed)
+
+    # Each field a fixture states that is no plain value, by its reader; a field `Handed` has not, or
+    # one it lacks, is the dataclass's own refusal.
+    read = {"step": value, "meaning": value, "scaling": value, "mesh": value,
+            "groups": lambda listed: tuple(form.Group(**{**g, "value": value(g["value"])}) for g in listed),
+            "materials": lambda assigned: {g: table(p) for g, p in assigned.items()},
+            "conditions": conditions, "sources": conditions, "numerics": table, "constants": table,
+            "statements": table}
+    return form.Handed(**{k: read[k](v) if k in read else v for k, v in held.items()}, **tables)
 
 
 # ------------------------------------------------------------------ the tripwires (testing.md § 2.1)
@@ -820,8 +885,7 @@ def inside(environment: str, argv: list, work: Path, *, checkout: bool = False):
     from femkit.envs import checks
     from femkit.envs.state import definition
     r = checks.runner(ctx(), environment, definition(ctx(), environment))
-    declared = {**{v: "1" for v in r.env.thread_variables}, **r.env.fixed_variables,
-                "PYTHONDONTWRITEBYTECODE": "1"}   # the prefix is only read: Python caches nothing in it
+    declared = {**{v: "1" for v in r.env.thread_variables}, **r.env.fixed_variables}
     return r.inside.run(r.inside.argv([str(a) for a in argv]), checkout=checkout, more=declared, cwd=work,
                         timeout=600, log=work / f"{_program_name(argv)}.log")
 
@@ -844,6 +908,17 @@ def program(source: Path, work: Path) -> str:
     for file in (source, *prepare.sources(ctx(), ()).values()):
         shutil.copyfile(file, work / file.name)
     return source.name
+
+
+def staged(path: str, work: Path) -> str:
+    """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), copied
+    into ``work`` with every module its chain reaches and those every such program has, as `job
+    prepare` copies them (jobs.md § 1.1): its name there."""
+    from femkit.definitions import catalogue
+    from femkit.definitions.programs import reached
+    for module in reached(catalogue.programs(ctx()), [path])[1:]:
+        program(catalogue.program_source(module), work)
+    return program(catalogue.program_source(path), work)
 
 
 def said(result, *fragments: str) -> bool:
@@ -877,6 +952,34 @@ def template_geometry(template: str, work: Path) -> dict:
                           mesh=part.data.outputs.mesh.order if part.data.outputs.mesh else None)
 
 
+# A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): the body
+# `body`, its circle `rim`.
+DISK = """
+import json, sys
+import gmsh
+radius = json.load(open(sys.argv[1]))["definitions"]["radius"]
+gmsh.initialize()
+disk = gmsh.model.occ.addDisk(0, 0, 0, radius, radius)
+gmsh.model.occ.synchronize()
+rim = [tag for _, tag in gmsh.model.getBoundary([(2, disk)], oriented=False)]
+gmsh.model.setPhysicalName(2, gmsh.model.addPhysicalGroup(2, [disk]), "body")
+gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, rim), "rim")
+gmsh.write(sys.argv[2])
+gmsh.finalize()
+"""
+
+
+def disk(work: Path) -> dict:
+    """The unit disk, `DISK`, built in ``work`` by its script inside the `gmsh` environment, as the
+    geometry stage runs a script (geometry.md § 2), into `geometry.xao`. Returns its contract, a
+    `contract` document: the body `body`, its circle `rim`."""
+    from femkit.engines.stages import documents
+    (work / "geometry.py").write_text(DISK)
+    write_json(work / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
+    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], work).ok
+    return documents.make("contract", dimension=2, groups={"body": 2, "rim": 1}, mesh=None)
+
+
 def mesh(work: Path, contract: dict, **recipe):
     """Gmsh's meshing of `<work>/geometry.xao`, then the mesh's check (geometry.md § 5): ``recipe``
     — its values as `recipe.json` holds them, `growth` unset and no `sizes` unless it
@@ -889,12 +992,10 @@ def mesh(work: Path, contract: dict, **recipe):
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
         **{"growth": None, "sizes": {}, **recipe}))
-    meshed = inside("gmsh", ["python", program(catalogue.program_source("stages/mesh.py"), work), "recipe.json",
-                             "geometry.xao",
-                             "mesh.msh", "regions.json"], work)
+    meshed = inside("gmsh", ["python", staged("stages/gmsh_mesh.py", work), "recipe.json", "geometry.xao", "mesh.msh",
+                             "regions.json"], work)
     if not meshed.ok:
         return meshed
-    return inside("gmsh", ["python", program(catalogue.program_source("stages/check_mesh.py"), work), "recipe.json",
-                           "regions.json",
+    return inside("gmsh", ["python", staged("stages/check_mesh.py", work), "recipe.json", "regions.json",
                            "checked.json", "outputs.json", "mesh.msh"], work)
 

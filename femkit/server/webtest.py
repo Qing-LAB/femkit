@@ -5,7 +5,8 @@ The runner, as `programs.toml` declares it, starts through the one door into tha
 (envs.md § 5), where its state allows its use (§ 2.2), in the checkout's root, which it runs from.
 It never enters an environment itself; this puts it inside `web`, so the environment's activation
 and the hook the browser step left apply to the tests. Its result is what the runner itself says
-of its log at its end (testing.md § 4, rule 5): nothing here reads a test's outcome.
+of its log at its end (testing.md § 4, rule 5), said as every step's log's last lines are: nothing here
+reads a test's outcome, nor writes a line of the runner's.
 """
 
 from __future__ import annotations
@@ -21,7 +22,6 @@ from femkit.server.requests import WEB_TEST, PageTestsRequest
 
 RUNNER = "testrun"      # the test runner, by its name in programs.toml (testing.md § 4.1)
 TIER = "web"            # the runner's tier for the page's tests
-CLOSING = "[testrun] what the log says"   # the runner's last words begin here: its reading of its log
 
 
 def runner_words(req: PageTestsRequest) -> list[str]:
@@ -29,17 +29,9 @@ def runner_words(req: PageTestsRequest) -> list[str]:
     return ["run", *(req.tests or [TIER]), *(["--again"] if req.again else [])]
 
 
-def closing(said: str) -> list[str]:
-    """The runner's last words as a run printed them: from its reading of its log on, or, where it
-    printed none — it refused before running — all it printed."""
-    lines = said.splitlines()
-    starts = [i for i, line in enumerate(lines) if line.startswith(CLOSING)]
-    return lines[starts[-1]:] if starts else lines
-
-
 class PageTestsOutcome(Outcome):
-    said: list[str] = Field(default_factory=list, description="what the runner said at its end: its reading of "
-                                                              "its log, or why it did not run")
+    said: list[str] = Field(default_factory=list, description="the runner's last lines: its reading of its log, "
+                                                              "or why it did not run")
 
     @property
     def report(self) -> view.Report:
@@ -77,7 +69,7 @@ class WebTest:
             observer.step_log(log)
             result = tests.run(tests.program(runner, *runner_words(req)), declared=runner,
                                cwd=dirs.checkout(), log=log)
-            said.extend(closing(result.stdout))
+            said.extend(result.stdout.splitlines())   # its log's last lines, as every step's are shown
             return ("done" if result.ok else "failed"), log
 
         status, where = run_steps(plan, ctx, observer, do)

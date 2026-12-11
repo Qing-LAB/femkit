@@ -2,88 +2,127 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-28): the two layers and the plans, before
-decision 1, and decision 1 as rewritten, the person's, settled last that
-day — the project's files and the flowchart the calculation's structure,
-engine-neutral, its stage instances, folders and jobs made only when that
-structure is consolidated for a chosen engine, by the plan that engine
-declares; the mesh an engine-neutral description each engine's plan
-realises its own way, the hand-over as a stage kind of every engine
-withdrawn into it; decisions 1–3, 5 and 17 the person's —
-decision 5 as the person settled it later that day, one prep writing every
-stage, and decision 17, accuracy and not convergence, after a third pass of
-three fresh checks — and the rest settled as technical details by copying
-the person's earlier tool's proven design, after three reviews of a first
-draft and three checks of a second; brought, the same day, to what was
-measured on Gmsh 4.15.2, Elmer 26.2 and NGSolve and Netgen 6.2.2606 and to
-the last checks' findings — decisions 20 and 21 among them; built with plan
-§ 4, T. It amends
-[ADR 0025](0025-one-engine-per-study-observables-after.md) decision 1 (the
-two layers and decision 1: the recipe names no mesher; a study's meshes
-are made per engine, by its plan, the geometry alone serving every engine;
-and `study prep` and `study flow` name their engine, required, the one
-engine-free step being `project check`), decision 3's open
-question of a Netgen mesh for Elmer (moot: each engine meshes its own way),
-decision 4's "which rides that
-solve's job after the solve" and "can be run again alone" (decision 2:
-stages do not chain; decision 19: an observe stage is run by hand by
-launching it alone again) and decision 7's environment of a translator the
-person writes (decision 15: it runs in `postprocess`);
-[ADR 0021](0021-definitions.md)'s alternative of arithmetic as text
-(decision 3: a value varying in space is a field's formula in the part, a
-definition staying a function);
-[ADR 0022](0022-one-prep-step.md) decision 2's single jobs step (decision
-6: a study's stages ride three jobs, each declared by stage kind) and
-decision 8's prep run again across a stage's inputs (decision 5: one prep
-writes every stage);
-[ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 4's stage
-written by a later prep (decision 5);
-[ADR 0017](0017-netgen-curves-ngsolve-geometry.md) decisions 1 and 4
-(decision 1: Netgen meshes for NGSolve at every geometry order, as
-NGSolve's plan says, and Gmsh's mesh reaches NGSolve only as a component's
-own) and its consequence that a study comparing the engines on a curved
-geometry carries a mesh-convergence axis for each (decision 17: femkit
-compares two engines' solves of one study for consistency, and a
-convergence study is the person's own);
-[ADR 0020](0020-each-engine-its-own-stages.md) decision 1 as ADR 0025
-amended it (decision 1: each engine's meshes its own again, the geometry
-shared); and it sharpens
-[ADR 0018](0018-one-graph-from-description-to-execution.md) decision 2
-(the two layers: the description is the structure, the workflow and the
-execution its translation). Its decision 18 is amended by
-[ADR 0028](0028-one-root-demos-no-test-switches.md) decision 5
-(2026-11-29): the benchmark projects are the demos, `demos/<template>`, and
-`benchmarks/<formulation>/<benchmark>` is withdrawn; verify places no
-demo and refuses one missing, out of date or changed, naming `project demos
-<template>`, the one placer, whose plan replaces it on the person's yes,
-moving aside what it takes out; the rule that a second verify never
-overwrites the person's edits is withdrawn with it. Its decision 4's
-"provenance block" is brought to the earlier tool's way, as
-[`models.md`](../contracts/models.md) § 9.1 states it: each value's origin
-a comment directly above the line that spells it, never a block of its
-own, the parameters block alone at the input's end; and its input writer
-registered in its engine's package is the engine's parser's `write`, the
-parser named by the engine's definition (decision 22). Its decision 14's
-"its absence means no engine is chosen" falls with the two layers: every
-command that names who solves requires its engine — `result compare` two
-— and none reads its absence as no engine chosen. Its decision 25, the
-person's (2026-11-29), amends
-[ADR 0014](0014-materials.md) decision 1 and its first consequence: the
-property list names a property in femkit and in each source, and an
-engine's name for it is a row of that engine's translation table.
-Decisions 2, 5 and 6 are amended by
-[ADR 0032](0032-one-job-per-case.md) (2026-12-02, the person's). A study's
-stages no longer ride in three jobs by kind. A job holds one case's stages
-after its geometry, with its loop inside its solve. The study's geometries
-are made once, by a job of their own. This also amends, for a case, this
-ADR's alternative "one job for every stage of a study". Decision 12 is
-amended by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02, the
-person's). Only a line that the engine cannot take holds a solve back, with
-T; until then it refuses `study prep` ([`models.md`](../contracts/models.md)
-§ 7). An `approximated` or `unproven` line is said, and the solve is written. ADR
-0033 also withdraws, from decision 1, the worst element and how closely
-each group's measure is kept, since femkit measures nothing of a mesh, and,
-from decision 7, the geometry writing each group's place into `groups.json`. Decisions 4, 22, 24 and 25 are amended by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the person's): each engine's map decides what its input holds, at each level of group; the parser's `write` is the grammar, which decides nothing; a key with no row is femkit's defect, and a row no run has checked is written with a note; the rows leave the engine's environment file for the engine's own folder. Decisions 1 and 22 are amended by [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03, the person's): a plan never merges a step into another block, and its `merges` is withdrawn, since a block is its own node, run in its tool's environment; NGSolve meshes the shared geometry with Netgen, in a block of its plan; for an engine whose input is a program, the parser's `write` returns the case's tables and names femkit's main loop for the engine, and writes no code. Decision 10 is amended by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md) (2026-12-03, the person's): `stage.json` holds no install fingerprint; the request holds no `prepared_for`, and a run records the build of the environment it entered, never stopping on it. By [ADR 0032](0032-one-job-per-case.md) decision 1 (2026-12-02, the person's), from checklist item 14b, a stage's identity holds no case's ID.
+**Status:** accepted (2026-11-28).
+
+- The two layers and the plans, before decision 1, and decision 1 as
+  rewritten, are the person's, settled last that day. The project's files
+  and the flowchart are the calculation's structure, engine-neutral. Its
+  stage instances, folders and jobs are made only when that structure is
+  consolidated for a chosen engine, by the plan that engine declares. The
+  mesh is an engine-neutral description that each engine's plan realises
+  its own way, and the hand-over, a stage kind of every engine, is
+  withdrawn into it.
+- Decisions 1–3, 5 and 17 are the person's: decision 5, one prep writing
+  every stage, as they settled it later that day, and decision 17,
+  accuracy and not convergence, after a third pass of three fresh checks.
+- The rest were settled as technical details by copying the person's
+  earlier tool's proven design, after three reviews of a first draft and
+  three checks of a second. They were brought, the same day, to what was
+  measured on Gmsh 4.15.2, Elmer 26.2 and NGSolve and Netgen 6.2.2606, and
+  to the last checks' findings, decisions 20 and 21 among them.
+- Built with plan § 4, T, slice 1, and checklist item 14g. What is left is
+  in T's slices 2–5.
+
+It amends:
+
+- [ADR 0025](0025-one-engine-per-study-observables-after.md):
+  - decision 1 (the two layers, and decision 1 here): the recipe names no
+    mesher; a study's meshes are made per engine, by its plan, the
+    geometry alone serving every engine; and `study prep` and `study flow`
+    name their engine, required, the one engine-free step being `project
+    check`;
+  - decision 3's open question of a Netgen mesh for Elmer, moot: each
+    engine meshes its own way;
+  - decision 4's "which rides that solve's job after the solve" and "can
+    be run again alone" (decision 2: stages do not chain; decision 19: an
+    observe stage is run by hand by launching it alone again);
+  - decision 7's environment of a translator the person writes (decision
+    15: it runs in `postprocess`);
+- [ADR 0021](0021-definitions.md)'s alternative of arithmetic as text
+  (decision 3: a value varying in space is a field's formula in the part,
+  a definition staying a function);
+- [ADR 0022](0022-one-prep-step.md) decision 2's single jobs step (decision
+  6: a study's stages ride three jobs, each declared by stage kind) and
+  decision 8's prep run again across a stage's inputs (decision 5: one
+  prep writes every stage);
+- [ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 4's stage
+  written by a later prep (decision 5);
+- [ADR 0017](0017-netgen-curves-ngsolve-geometry.md) decisions 1 and 4
+  (decision 1: Netgen meshes for NGSolve at every geometry order, as
+  NGSolve's plan says, and Gmsh's mesh reaches NGSolve only as a
+  component's own), and its consequence that a study comparing the engines
+  on a curved geometry carries a mesh-convergence axis for each (decision
+  17: femkit compares two engines' solves of one study for consistency,
+  and a convergence study is the person's own);
+- [ADR 0020](0020-each-engine-its-own-stages.md) decision 1 as ADR 0025
+  amended it (decision 1: each engine's meshes are its own again, the
+  geometry shared);
+- [ADR 0014](0014-materials.md) decision 1 and its first consequence, by
+  its decision 25, the person's (2026-11-29): the property list names a
+  property in femkit and in each source, and an engine's name for it is a
+  row of that engine's translation table.
+
+It sharpens [ADR 0018](0018-one-graph-from-description-to-execution.md)
+decision 2: the description is the structure, and the workflow and the
+execution are its translation.
+
+It is amended:
+
+- by [ADR 0028](0028-one-root-demos-no-test-switches.md) decision 5
+  (2026-11-29), in decision 18. The benchmark projects are the demos,
+  `demos/<template>`, and `benchmarks/<formulation>/<benchmark>` is
+  withdrawn. Verify places no demo, and refuses one missing, out of date
+  or changed, naming `project demos <template>`, the one placer, whose plan
+  replaces it on the person's yes, moving aside what it takes out. The
+  rule that a second verify never overwrites the person's edits is
+  withdrawn with it;
+- in decision 4's "provenance block", brought to the earlier tool's way
+  ([`models.md`](../contracts/models.md) § 9.1): each value's origin is a
+  comment directly above the line that spells it, never a block of its
+  own, and the parameters block alone stands at the input's end. Its input
+  writer, registered in its engine's package, is the engine's parser's
+  `write`, the parser named by the engine's definition (decision 22);
+- in decision 14's "its absence means no engine is chosen", which falls
+  with the two layers: every command that names who solves requires its
+  engine, `result compare` two, and none reads its absence as no engine
+  chosen;
+- by [ADR 0032](0032-one-job-per-case.md) (2026-12-02, the person's), in
+  decisions 2, 5 and 6. A study's stages no longer ride in three jobs by
+  kind. A job holds one case's stages after its geometry, with its loop
+  inside its solve. The study's geometries are made once, by a job of
+  their own. This also amends, for a case, this ADR's alternative "one job
+  for every stage of a study". By its decision 1, from checklist item 14b,
+  a stage's identity holds no case's ID;
+- by [ADR 0033](0033-a-finding-is-a-fact.md) (2026-12-02, the person's),
+  in decision 12. Only a line that the engine cannot take holds a solve
+  back, with T; until then it refuses `study prep`
+  ([`models.md`](../contracts/models.md) § 7). An `approximated` or
+  `unproven` line is said, and the solve is written. ADR 0033 also
+  withdraws, from decision 1, the worst element and how closely each
+  group's measure is kept, since femkit measures nothing of a mesh, and,
+  from decision 7, the geometry writing each group's place into
+  `groups.json`;
+- by [ADR 0034](0034-the-translation-is-a-map.md) (2026-12-03, the
+  person's), in decisions 4, 22, 24 and 25. Each engine's map decides what
+  its input holds, at each level of group. The parser's `write` is the
+  grammar, which decides nothing. A key with no row is femkit's defect,
+  and a row no run has checked is written with a note. The rows leave the
+  engine's environment file for the engine's own folder;
+- by [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md)
+  (2026-12-03, the person's), in decisions 1 and 22. A plan never merges a
+  step into another block, and its `merges` is withdrawn, since a block is
+  its own node, run in its tool's environment. NGSolve meshes the shared
+  geometry with Netgen, in a block of its plan. For an engine whose input
+  is a program, the parser's `write` returns the case's tables and names
+  femkit's main loop, and writes no code;
+- by [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
+  (2026-12-03, the person's), in decision 10. `stage.json` holds no
+  install fingerprint. The request holds no `prepared_for`, and a run
+  records the build of the environment it entered, never stopping on it;
+- by [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+  (2026-12-04, the person's), in decision 13's `--target`, which is
+  `--machine` (decision 10 there; not built yet: plan § 4, checklist item
+  14b).
 
 **Authority:** the reasons and the alternatives only;
 [`design.md`](../design.md) (the two layers),

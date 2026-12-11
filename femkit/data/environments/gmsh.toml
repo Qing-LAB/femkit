@@ -16,15 +16,15 @@ conda = ["python", "gmsh=4.15.2", "python-gmsh=4.15.2", "numpy"]
 executables = ["python", "gmsh"]
 modules = ["gmsh", "numpy"]
 
-# ---- its check (envs.md § 6.2): the Laplace square built from its template's script, checked by the
-# geometry's check, meshed by Gmsh's meshing and judged by the mesh's check
-# (femkit/engines/stages/environment_check.py). Four regions: the four groups the template's
-# contract promises — `domain`, `left`, `right`, `sides`.
+# ---- its check (envs.md §§ 6.2, 6.3): Gmsh's own tools proven — a unit square built with Gmsh's
+# Python module, four groups named on it, meshed in two dimensions, and the groups that hold elements
+# counted (its program, `stages/environment_check.py` in programs.toml). Four regions: `domain`,
+# `left`, `right` and `sides`, each meshed.
 
 [[checks]]
-id = "laplace-square"
+id = "square"
 kind = "command"
-run = ["python", "-m", "femkit.engines.stages.environment_check", "{work}"]
+run = ["python", "stages/environment_check.py", "{work}"]
 read = "summary"
 expect = { regions = { equals = 4 } }
 timeout = 300                          # the limit femkit kept for this check; not measured

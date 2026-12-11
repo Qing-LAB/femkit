@@ -57,11 +57,11 @@ from femkit.core.schema import (DeclaredKey, Model, Number, as_quantity, as_refe
 from femkit.core.units import UnitError
 from femkit.core.words import listed, quoted, spoken
 from femkit.definitions.formulations import FormulationDefinition
-from femkit.definitions.meshers import Plan, route
+from femkit.definitions.meshers import EngineRoute, route
 from femkit.geometry.component import AXISYMMETRIC, Component, Symmetry
 from femkit.geometry.recipe import ORDER
 from femkit.jobs.request import Resources
-from femkit.materials.material import Value, varies_with
+from femkit.materials.material import ValueDataset, varies_with
 from femkit.models import axes
 from femkit.models.parts import (ASSIGNMENT, DATASETS, PROPERTY, SIZE, Contract, cited, contract, datasets,
                                  material, objects)
@@ -69,7 +69,7 @@ from femkit.models.physics import TABLES, Physics
 from femkit.projects import door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.names import STEP
 from femkit.projects.schemas import VERSION, PartFile
 
@@ -82,7 +82,7 @@ TOGETHER_SECTION = "5-studies-and-cases.md#axes-that-step-together--together"
 SOLVER_SECTION = "7-run-a-study.md#when-a-solve-fails-or-does-not-converge"
 
 
-class Step(Model):
+class PhysicsStep(Model):
     """One step: the physics it solves and the kind of calculation, after any step it takes from
     (models.md §§ 4.2, 4.5)."""
 
@@ -182,7 +182,7 @@ class Study(PartFile):
     mesh: str = as_reference("the mesh recipe it uses, by name; each engine meshes it its own way", "mesh")
     display: list[str] = as_quantity("the units to show values in, the first of each dimension; others in SI "
                                      "units, angles in degrees", "unit", default_factory=list)
-    steps: dict[StepName, Step] = Field(min_length=1, description="its steps, by name: each solves a physics as a kind "
+    steps: dict[StepName, PhysicsStep] = Field(min_length=1, description="its steps, by name: each solves a physics as a kind "
                                         "of calculation; one step per study for now",
                                         json_schema_extra={"doc": "models.md § 4.5", "manual": STUDY_SECTION})
     numerics: Numerics = Field(description="how the equations are discretized and solved, whatever the engine",
@@ -214,27 +214,27 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     (`view.explained`) — for each step the text writes, set or shown commented out, in the table the
     layout declares its steps in."""
     supported = tuple(dict.fromkeys(k for f in c.formulations.values() for k in f.kinds))
-    field = Step.model_fields["kind"]
+    field = PhysicsStep.model_fields["kind"]
     steps = c.opened.layout.objects[STEP_TYPE].keys
     named = sorted({p[len(steps)] for p in written_keys(text) if len(p) > len(steps) and p[:len(steps)] == steps})
     return [DeclaredKey((*steps, step, "kind"), field.description, values=supported, required=field.is_required(),
                         manual=view.explained(field)) for step in named]
 
 
-def named(c: Checking, field: str, name: str, model: type[Model] = Study) -> Part | None:
+def named(c: Checking, field: str, name: str, model: type[Model] = Study) -> ProjectPart | None:
     """The part ``name`` names, through ``model``'s ``field`` and its `ref`, loaded or not; None for
     one the project lacks — its own finding says why."""
     return c.opened.parts.get(str(Address(field_extras(model.model_fields[field])["ref"], name)))
 
 
-def cites(c: Checking, field: str, name: str, model: type[Model] = Study) -> Part | None:
+def cites(c: Checking, field: str, name: str, model: type[Model] = Study) -> ProjectPart | None:
     """The loaded part ``name`` names, through ``model``'s ``field`` and its `ref`; None for one the
     project lacks or that does not load — its own finding says why."""
     found = named(c, field, name, model)
     return found if found is not None and found.data is not None else None
 
 
-def used(c: Checking, study: Part) -> list[tuple[tuple[str, ...], Part]]:
+def used(c: Checking, study: ProjectPart) -> list[tuple[tuple[str, ...], ProjectPart]]:
     """Every part ``study`` uses, loaded or not, with the key of the study naming it: the project
     file, at none; its component, its steps' physics and its recipe; and the materials its component
     assigns — the project's own, or the global library's — at `component` (models.md § 5.3;
@@ -244,7 +244,7 @@ def used(c: Checking, study: Part) -> list[tuple[tuple[str, ...], Part]]:
     steps = c.opened.layout.objects[STEP_TYPE].keys
     found = [((), c.opened.parts.get(c.opened.layout.project_kind)),
              (("component",), holder), (("mesh",), named(c, "mesh", data.mesh)),
-             *(((*steps, n, "physics"), named(c, "physics", s.physics, Step)) for n, s in data.steps.items())]
+             *(((*steps, n, "physics"), named(c, "physics", s.physics, PhysicsStep)) for n, s in data.steps.items())]
     k = contract(c.opened, holder) if holder is not None else None
     for assigned in k.assign.values() if k else ():
         held = door.named(c.opened, c.opened.layout.objects[PROPERTY].part, assigned.material) \
@@ -253,7 +253,7 @@ def used(c: Checking, study: Part) -> list[tuple[tuple[str, ...], Part]]:
     return [(keys, p) for keys, p in found if p is not None]
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The study's own rules, then its pairing (models.md § 5.1, projects.md § 3)."""
     data: Study = part.data
     yield from cited(c, part)
@@ -269,13 +269,13 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
     yield from _pairing(c, part, data)
 
 
-def formulation(c: Checking, step: Step) -> tuple[Physics | None, FormulationDefinition | None]:
+def formulation(c: Checking, step: PhysicsStep) -> tuple[Physics | None, FormulationDefinition | None]:
     """A step's physics, loaded, and its formulation; None where either is missing."""
-    p = cites(c, "physics", step.physics, Step)
+    p = cites(c, "physics", step.physics, PhysicsStep)
     return (p.data, c.formulations.get(p.data.formulation)) if p is not None else (None, None)
 
 
-def _kinds(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
+def _kinds(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     """Each step's kind, one its physics' formulation supports (models.md § 4.2) — whatever the
     component it is paired with; and each step after the first, `not-built`: a study solves one step
     until several in one study are built (models.md § 5.1)."""
@@ -292,7 +292,7 @@ def _kinds(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
                           choices=f.kinds, message=f"{physics.formulation} does not support the {quoted(step.kind)} kind of calculation")
 
 
-def _takes(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
+def _takes(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     """Each hand-off between steps: the step taken from is another of the study's, and derives the
     quantity; no steps take from each other in a circle (models.md § 4.5)."""
     after: dict[str, list[str]] = {}
@@ -336,7 +336,7 @@ def _takes(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
         yield from visit(name)
 
 
-def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
+def _pairing(c: Checking, part: ProjectPart, data: Study) -> Iterator[Issue]:
     """The component, physics and recipe the study pairs, read from the contract
     (projects.md § 3): every group they name is one the component promises — said at the key
     naming it, in its own file."""
@@ -347,7 +347,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     pairs = f"the study {quoted(part.address.name)} pairs"
     read: list[FormulationDefinition] = []
     for step in data.steps.values():
-        p = cites(c, "physics", step.physics, Step)
+        p = cites(c, "physics", step.physics, PhysicsStep)
         f = c.formulations.get(p.data.formulation) if p is not None else None
         if f is None:
             continue
@@ -376,7 +376,7 @@ def _pairing(c: Checking, part: Part, data: Study) -> Iterator[Issue]:
     yield from _varies(c, part, data, k)
 
 
-def _promised(c: Checking, holder: Part, at: tuple[str, ...], k: Contract, group: str,
+def _promised(c: Checking, holder: ProjectPart, at: tuple[str, ...], k: Contract, group: str,
               here: str) -> Iterator[Issue]:
     """``group``, named at ``at`` of ``holder``, is a group the component promises (geometry.md
     § 7): one it does not, `not-promised`, the groups it promises its choices."""
@@ -386,7 +386,7 @@ def _promised(c: Checking, holder: Part, at: tuple[str, ...], k: Contract, group
                       message=f"{here}, which promises no group {quoted(group)}" + meant(group, would))
 
 
-def _filled(c: Checking, part: Part, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:
+def _filled(c: Checking, part: ProjectPart, k: Contract, read: list[FormulationDefinition]) -> Iterator[Issue]:
     """Each material the component assigns — the project's own, or the global library's, as its
     name finds it (materials.md § 4) — provides every property the steps' formulations read, held
     under it or under an equivalent form of it (§ 1): said at the material's own key, in its own
@@ -405,7 +405,7 @@ def _filled(c: Checking, part: Part, k: Contract, read: list[FormulationDefiniti
                                       "of it")
 
 
-def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue]:
+def _varies(c: Checking, part: ProjectPart, data: Study, k: Contract) -> Iterator[Issue]:
     """Each dataset a step would take that no case can take yet (materials.md § 6) — the dataset the
     assignment names, or the one the property has, and each one an axis of the study names in its
     place — an error at the component's `assign.<group>.datasets.<property>`:
@@ -424,7 +424,7 @@ def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue
     by_axes: dict[tuple[str, str], list[str]] = {}
     for key, axis in data.axes.items():
         found = axes.target(c, part, key)
-        if isinstance(found, axes.Target) and found.how == "dataset" and found.address.part == k.part.address:
+        if isinstance(found, axes.Varied) and found.how == "dataset" and found.address.part == k.part.address:
             by_axes.setdefault((found.address.path[-3], found.address.path[-1]), []).extend(map(str, axis.values))
     anywhere = {v for kind in c.step_kinds.values() for v in _supplied(c, kind.supplies)}
     said: set[tuple[str, str, str]] = set()
@@ -457,7 +457,7 @@ def _varies(c: Checking, part: Part, data: Study, k: Contract) -> Iterator[Issue
                         why = f"{of} varies with the {spoken(variable)}"
                         yet = "" if variable in anywhere else \
                             f"; no step femkit has yet supplies the {spoken(variable)}"
-                    elif variable is None and not supplied and isinstance(answer.data, Value) \
+                    elif variable is None and not supplied and isinstance(answer.data, ValueDataset) \
                             and answer.data.range not in (None, "all"):
                         why = f"{of} is a value that holds only over its range, never at zero frequency"
                         yet = "" if anywhere else "; no step femkit has yet supplies a variable"
@@ -488,7 +488,7 @@ def _holds(c: Checking, dataset: Any, supplied: set[str]) -> bool:
     variable = varies_with(dataset, c.dispersion)
     if variable is not None:
         return variable in supplied
-    return bool(supplied) or not isinstance(dataset, Value) or dataset.range == "all"
+    return bool(supplied) or not isinstance(dataset, ValueDataset) or dataset.range == "all"
 
 
 def _variables(variables: list[str]) -> str:
@@ -498,13 +498,13 @@ def _variables(variables: list[str]) -> str:
 
 # ------------------------------------------------------------------ the engines that can solve it
 
-def orders(c: Checking, study: Part, recipe: Part) -> list[int]:
+def orders(c: Checking, study: ProjectPart, recipe: ProjectPart) -> list[int]:
     """Each geometry order the study's cases have (workflow.md § 2.2): the recipe's, and each value
     an axis of the study gives the recipe's `order`, read from the axis's declared address."""
     found = [recipe.data.order]
     for key, axis in study.data.axes.items():
         target = axes.target(c, study, key)
-        if isinstance(target, axes.Target) and target.address == Address(recipe.address.kind, recipe.address.name,
+        if isinstance(target, axes.Varied) and target.address == Address(recipe.address.kind, recipe.address.name,
                                                                          (ORDER,)):
             for value in axis.values:
                 try:
@@ -526,22 +526,22 @@ def meshed_order(order: int, contract: Component) -> int:
     return contract.outputs.mesh.order if given(contract) else order
 
 
-def takes(c: Checking, p: Plan, contract: Component, order: int) -> bool:
-    """Whether the plan ``p`` makes a mesh at geometry ``order`` for ``contract``'s component: its
-    route for the case's mesh has blocks, and each makes that order, its filler found among the
-    declarations of its kind's filler type — never by its name alone; an empty route makes none
-    until its plan declares the orders its solve meshes at (definitions.md § 4) — the one rule
-    `solvers` and the workflow's prep read."""
+def takes(c: Checking, p: EngineRoute, contract: Component, order: int) -> bool:
+    """Whether the plan ``p`` makes a mesh at geometry ``order`` for ``contract``'s component: it
+    has a route for the case's mesh, and each of its blocks makes that order, its filler found among
+    the declarations of its kind's filler type — never by its name alone; a plan with no route for
+    the script's own mesh makes none of it (definitions.md § 4) — the one rule `solvers` and the
+    workflow's prep read."""
     r = route(p, given(contract))
 
     def filler(kind: str, name: str) -> Any:
         return c.fillers.get(c.stages[kind].filled_by, {}).get(name) if kind in c.stages else None
 
-    return bool(r.blocks) and all((f := filler(b.kind, b.filler)) is not None
-                                  and meshed_order(order, contract) in f.orders for b in r.blocks)
+    return r is not None and all((f := filler(b.kind, b.filler)) is not None
+                                 and meshed_order(order, contract) in f.orders for b in r.blocks)
 
 
-def solvers(c: Checking, study: Part) -> list[str] | None:
+def solvers(c: Checking, study: ProjectPart) -> list[str] | None:
     """The engines that can solve ``study`` (models.md § 5.1): each engine whose plan makes a mesh
     at every geometry order of its cases (`takes`), by name; None where that cannot be told — its
     component or its recipe does not load, each its own finding."""

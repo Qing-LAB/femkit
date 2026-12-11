@@ -34,7 +34,7 @@ from femkit.core.schema import described, pointer
 from femkit.core.text import said
 from femkit.core.words import quoted
 from femkit.definitions import catalogue
-from femkit.definitions.groups import Group
+from femkit.definitions.groups import CommandGroup, group_name
 from femkit.registry import offered, operations
 
 
@@ -123,7 +123,7 @@ class _Group(_Ending, click.Group):
     """A command group: its one sentence and its chapter, as the table of command groups gives them
     (api.md § 6); none for a group of a test's own."""
 
-    def __init__(self, name: str, row: Group | None) -> None:
+    def __init__(self, name: str, row: CommandGroup | None) -> None:
         super().__init__(name, help=row.sentence if row is not None else None)
         self.manual = row.manual if row is not None else None
 
@@ -504,13 +504,13 @@ def build(ops: dict[str, Operation] | None = None, *, ctx: Context | None = None
     rows = catalogue.groups(_context(ctx))
     root = _Group(dirs.COMMAND, rows.get(""))
     for name, op in offering.items():
-        group_name, _, verb = name.rpartition(".")
-        if not group_name:
+        group, verb = group_name(name), commandline.verb_words(name)[-1]     # its group by the one function
+        if not group:
             root.add_command(_command(verb, op, ctx))
             continue
-        holding = root.commands.get(group_name)
+        holding = root.commands.get(group)
         if holding is None:
-            holding = _Group(group_name, rows.get(group_name))
+            holding = _Group(group, rows.get(group))
             root.add_command(holding)
         holding.add_command(_command(verb, op, ctx))
     return root

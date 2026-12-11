@@ -1,22 +1,38 @@
-"""The one check of an engine's mesh report against the groups it was handed (geometry.md §§ 5, 8):
-`held`, which a converter's check runs with — and the mesh's check is to, where its mesher makes
-the engine's mesh and writes its report, which none does before slice 2 (plan § 4, T).
+"""An engine's mesh report, and the one rule of a mesh's groups (geometry.md §§ 5, 8): `write`, the
+one writer of a report, with which the block that makes the engine's mesh writes it, a mesher or a
+converter; and `held`, the
+one rule a region map and a report are each held to, which the mesh's check and a converter's check
+run.
 
-Every handed group must be in the report, with at least one region and one element there: a
-converter may drop a group's name silently (ElmerGrid, measured 2026-11-25, geometry.md § 8).
-Standard library only: it lies beside the programs that run with it in a job (framework.md § 1).
+Every group must be in the document, at its dimension where the document states one, with at least
+one element there, and a region where it names them: a converter may drop a group's name silently
+(ElmerGrid, measured 2026-11-25, geometry.md § 8), and a mesher may keep no group of edges or
+points. Standard library and `documents` only: it lies beside the programs that run with it in a job
+(framework.md § 1).
 """
 
+import documents
 
-def held(report: dict, handed: dict) -> list[str]:
-    """What does not hold of ``report`` for the groups ``handed``, each naming its group; none when
-    it holds."""
-    problems = []
-    held_ = report["groups"]
-    for name in sorted(handed):
-        row = held_.get(name)
+
+def held(document: dict, groups: dict, where: str) -> dict[str, str]:
+    """Each group of ``groups`` — by name, with its dimension — that ``document``, a region map or a
+    report, does not hold, with why, naming the group and ``where`` it was looked for; none when
+    every one holds."""
+    out = {}
+    for name in sorted(groups):
+        row = document["groups"].get(name)
         if row is None:
-            problems.append(f"`{name}` is not in the engine's mesh: its conversion did not keep the name")
-        elif not row["regions"] or row["elements"] < 1:
-            problems.append(f"`{name}` holds no element in the engine's mesh")
-    return problems
+            out[name] = f"`{name}` is not in {where}"
+        elif row.get("dimension", groups[name]) != groups[name]:
+            out[name] = f"`{name}` is a group of dimension {row['dimension']} in {where}; its contract promises " \
+                        f"{groups[name]}"
+        elif row["elements"] < 1 or row.get("regions") == []:
+            out[name] = f"`{name}` holds no element in {where}"
+    return out
+
+
+def write(path: str, groups: dict) -> None:
+    """The report of an engine's mesh written to ``path`` (geometry.md § 8): ``groups``, each group
+    the engine's mesh holds, by name, with its `regions` as the engine names them and its number of
+    `elements` there."""
+    documents.write(path, "report", documents.make("report", groups=groups))

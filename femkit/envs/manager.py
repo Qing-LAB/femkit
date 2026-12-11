@@ -34,7 +34,7 @@ VARIABLE = "FEMKIT_ENV_MANAGER"
 
 
 @dataclass(frozen=True)
-class Refusing:
+class RefusedSetting:
     """A setting of the person's nothing sets aside, refused before any create (envs.md § 5)."""
 
     key: str          # the setting, as the manager names it
@@ -44,14 +44,14 @@ class Refusing:
 
 
 @dataclass(frozen=True)
-class Found:
+class SettingsFound:
     """The person's own settings a manager read that would change what goes into an environment
     (envs.md § 5): whether they could be read at all, those set aside — each with where it was read
     — and those refused."""
 
     read: bool
     neutralised: dict[str, list[str]] = field(default_factory=dict)
-    refused: tuple[Refusing, ...] = ()
+    refused: tuple[RefusedSetting, ...] = ()
 
 
 def _same(path: Path) -> str:
@@ -61,7 +61,10 @@ def _same(path: Path) -> str:
 
 @dataclass(frozen=True)
 class Manager:
-    path: Path
+    """A package manager of a kind femkit has a file for: this machine's, which runs commands, or the
+    one a machine record names (`recorded`), for the lines that enter its environments alone."""
+
+    path: Path | None          # where it lies; none for another machine's that its record does not know
     kind_name: str
     kind: ManagerKind
     # The clean start every command it starts begins from (envs.md § 5): the invocation's variables
@@ -206,36 +209,54 @@ class Manager:
             if q is not None:
                 self.printed.pop(tuple(self.argv(q.argv)), None)
 
-    def settings(self) -> Found:
+    def entry(self, ctx: Context, environment: str, preamble: Sequence[str], command: str | None, *,
+              where: str = "", machine: view.OtherMachine | None = None, then: tuple[view.Action, ...] = (),
+              retry: Callable[[str], view.Action] | None = None) -> EntryLines:
+        """The lines that enter ``environment``, by femkit's name for it, with this manager: the
+        ``preamble``, then the activation ``command`` of the environment by its name with the manager
+        (`catalogue.managed`), written by `entering` — or, where ``command`` cannot enter as written,
+        its one refusal (`unusable`), the problem said after ``where``, such as "in the record NAME, ",
+        with ``machine``, ``then`` and ``retry``. The one way every place takes an environment's entry
+        lines: bootstrap's check and its lines, a run script's machine, the web server's child (envs.md
+        §§ 3.8, 5.4); no caller spells the manager's kind, its path or the environment's name with it."""
+        found = entering(self.kind_name, self.kind, str(self.path) if self.path is not None else None,
+                         catalogue.managed(ctx, environment), preamble, command)
+        if found.problem is not None:
+            raise unusable(self.kind_name, self.kind, command, where + found.problem, machine, then, retry)
+        return found
+
+    def settings(self) -> SettingsFound:
         """The person's own settings of this manager that would change what a create, a delivery or a
         create from a lock puts into an environment, by where the manager says it read each (envs.md
         § 5): those its kind's commands set aside, and those it refuses; nothing read where the kind
         declares no way to read them. Refused where the manager does not answer."""
         declared = self.kind.settings
         if declared is None:
-            return Found(read=False)
+            return SettingsFound(read=False)
         sources, why = self.printing(declared.argv)
         if why is not None or not isinstance(sources, dict):
             raise Refused(f"the manager does not say which of your settings it read: {why or 'no object'}",
                           code="no-settings", subject=str(self.path))
         neutralised: dict[str, list[str]] = {}
-        refused: list[Refusing] = []
+        refused: list[RefusedSetting] = []
         for source, held in sources.items():
             for key, value in (held.items() if isinstance(held, dict) else ()):
                 if key in declared.neutralised:
                     neutralised.setdefault(key, []).append(str(source))
                 elif key in declared.refused and declared.refused[key].when in (None, value):
-                    refused.append(Refusing(key, str(source), value, declared.refused[key].change))
-        return Found(read=True, neutralised=neutralised, refused=tuple(refused))
+                    refused.append(RefusedSetting(key, str(source), value, declared.refused[key].change))
+        return SettingsFound(read=True, neutralised=neutralised, refused=tuple(refused))
 
 
 @dataclass(frozen=True)
-class Entry:
+class EntryLines:
     """The shell lines that enter one environment on a machine, by its name — its preamble, then the
     activation — and what they rest on (jobs.md § 4, block 8)."""
 
     preamble: tuple[str, ...]    # the machine's preamble, verbatim
     activation: tuple[str, ...]  # in order, the last entering the environment; none while the activation is unstated
+    managed: str                 # the environment's name with the manager, which the activation enters
+    active: str                  # the variable the manager's activation sets to the prefix it entered
     manager: str | None          # the manager whose own hook the activation evaluates, which must be there where
                                  # the lines run; none for the activate script's form
     script: str | None           # the script the activation sources from PATH, which must be found there once the
@@ -274,7 +295,7 @@ def form(kind: ManagerKind, command: str) -> str | None:
 
 
 def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, preamble: Sequence[str],
-             command: str | None) -> Entry:
+             command: str | None) -> EntryLines:
     """The one writer of the lines that enter the environment the manager knows as ``name`` on a
     machine (envs.md § 3.1): its ``preamble``, its `activation.preamble` verbatim, then ``command``,
     its `activation.command`, with a manager of ``kind`` at ``exe`` — this machine's, or another's
@@ -284,47 +305,34 @@ def entering(kind_name: str, kind: ManagerKind, exe: str | None, name: str, prea
     needs the manager's own hook evaluated first — `<exe> shell.bash hook` for conda, the kind's
     `activate.hook` — never a file guessed from where the manager lies, and the manager there, which
     a run script checks before it evaluates it. No ``command``: the preamble alone, the activation
-    unstated. Every place takes its lines through `entry`, which refuses a ``problem``."""
+    unstated. Every place takes its lines through `Manager.entry`, which refuses a ``problem``."""
     preamble = tuple(preamble)
+    entered = {"managed": name, "active": kind.activate.active}
     if command is None:
-        return Entry(preamble, (), None, None, None)
+        return EntryLines(preamble, (), **entered, manager=None, script=None, problem=None)
     line = shlex.join([*command.split(), name])
     which = form(kind, command)
     if which == "script":
-        return Entry(preamble, (line,), None, kind.activate.script, None)
+        return EntryLines(preamble, (line,), **entered, manager=None, script=kind.activate.script, problem=None)
     if which is None:
-        return Entry(preamble, (line,), None, None, f"{kind_name} has no {quoted(command)}")
+        return EntryLines(preamble, (line,), **entered, manager=None, script=None,
+                     problem=f"{kind_name} has no {quoted(command)}")
     if not exe:
-        return Entry(preamble, (line,), None, None,
-                     f"the manager is not known: {quoted(command)} needs its hook evaluated first")
+        return EntryLines(preamble, (line,), **entered, manager=None, script=None,
+                     problem=f"the manager is not known: {quoted(command)} needs its hook evaluated first")
     hook = shlex.join(render(a, {"exe": exe}) for a in kind.activate.hook)
-    return Entry(preamble, (f'eval "$({hook})"', line), exe, None, None)
-
-
-def entry(kind_name: str, kind: ManagerKind, exe: str | None, name: str, preamble: Sequence[str],
-          command: str | None, *, where: str = "", machine: view.Machine | None = None,
-          then: tuple[view.Action, ...] = (), retry: Callable[[str], view.Action] | None = None) -> Entry:
-    """The lines that enter the environment the manager knows as ``name`` (`entering`), with a manager
-    of ``kind`` at ``exe`` — the caller's: this resolves nothing itself — or, where ``command`` cannot
-    enter as written, its one refusal (`unusable`), the problem said after ``where``, such as "in the
-    record NAME, ", with the caller's ``machine``, ``then`` and ``retry``. The one way every place
-    takes an environment's entry lines: bootstrap's check and its lines, a run script's target, the
-    web server's child (envs.md §§ 3.8, 5.4)."""
-    found = entering(kind_name, kind, exe, name, preamble, command)
-    if found.problem is not None:
-        raise unusable(kind_name, kind, command, where + found.problem, machine, then, retry)
-    return found
+    return EntryLines(preamble, (f'eval "$({hook})"', line), **entered, manager=exe, script=None, problem=None)
 
 
 def unusable(kind_name: str, kind: ManagerKind, command: str | None, problem: str,
-             machine: view.Machine | None = None, then: tuple[view.Action, ...] = (),
+             machine: view.OtherMachine | None = None, then: tuple[view.Action, ...] = (),
              retry: Callable[[str], view.Action] | None = None) -> UsageError:
     """The one refusal of an `activation.command` that cannot enter an environment with a manager of
     ``kind``, ``problem`` saying why (envs.md § 3.8): `activation-unusable`, about the key; its next
     steps each of the kind's forms — as ``retry`` makes the line that gave the command again with
     the form in its place, where that line gave it; else as the `config set` that writes it, for the
-    machine ``machine``, where it is another's — then ``then``. Raised by `entry`, for every place
-    that would use the command."""
+    machine ``machine``, where it is another's — then ``then``. Raised by `Manager.entry`, for every
+    place that would use the command."""
     forms = list(kind.activate.forms.values())
     said = f"{settings.COMMAND} {quoted(command)}" if command else settings.COMMAND
     offered = tuple(retry(f) for f in forms) if retry is not None else \
@@ -373,6 +381,13 @@ def _listing() -> view.Action:
     """The install script's `list`, by its absolute path: it lists every manager in reach, of a kind
     femkit has or not, and runs femkit with the one it proposes (envs.md § 8.1)."""
     return view.shell(f"{dirs.install_command()} list")
+
+
+def recorded(ctx: Context, kind_name: str, path: str | None) -> Manager:
+    """The manager a machine record names, of the kind ``kind_name`` femkit has a file for, at
+    ``path`` — none where its record does not know it: for the lines that enter its environments on
+    that machine (`Manager.entry`), never to run a command here."""
+    return Manager(Path(path) if path else None, kind_name, catalogue.managers(ctx)[kind_name], {})
 
 
 def resolve(ctx: Context) -> Manager:

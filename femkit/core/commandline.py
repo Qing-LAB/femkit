@@ -122,6 +122,16 @@ class Marks(Model):
     info: str = Field(min_length=1, description="an information's mark")
 
 
+class Severities(Model):
+    """The word a finding's severity is said by, on both surfaces (docs/README.md § 3.2, T4): `project
+    check`'s first line counts the findings by it, and the page's declaration is served with it (web.md
+    § 8.1)."""
+
+    error: str = Field(min_length=1, description="an error's word")
+    warning: str = Field(min_length=1, description="a warning's word")
+    info: str = Field(min_length=1, description="an information's word")
+
+
 class ThemeProse(Model):
     """The prose at the head of each theme template `config init` writes (config.md § 3.3): each a
     template of the core's grammar, `{kept}`, `{back}` and `{shows}` the sentences both say, written
@@ -145,6 +155,8 @@ class CommandLine(Model):
                                          "by")
     words: CommandWords = Field(description="what it writes of its own")
     marks: Marks = Field(description="the mark each finding's line opens with, by its severity")
+    severities: Severities = Field(description="the word each severity is said by, on the command line and the page "
+                                               "alike")
     templates: ThemeProse = Field(description="the prose at the head of each theme template `config init` writes")
 
 

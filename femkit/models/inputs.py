@@ -17,10 +17,11 @@ translation table, which its writer applies generically. The writer converts not
 origin.
 
 **The renderer** (`render`) turns a form into text: each file's members in order — a section's
-heading, each entry's line as the engine spelled it with its origin written as a comment directly
-above it, the section's close; a block as it is — then the parameters block, fenced by the markers
-`engines/form.py` declares. It keeps its own list of every line it rendered — each heading, each
-entry's line and its origin's line — which the check finds, verbatim, in the text (`check`), never
+heading, with the origin of each value it spells above it, each entry's line as the engine spelled
+it with its origin written as a comment directly above it, the section's close; a block as it is —
+then the parameters block, fenced by the markers `engines/form.py` declares. It keeps its own list
+of every line it rendered — each heading, each entry's line and each origin's line — which the check
+finds, verbatim, in the text (`check`), never
 through a parse of that text: a renderer's bug leaves no trace in what it failed to write. The
 check also holds every handed value spelled by an entry or refused by name, the entries the
 engine's definition says every input states and those none states, and what the form says the solve
@@ -41,7 +42,7 @@ from typing import Any
 from femkit.core.errors import Refused
 from femkit.core.units import Quantity, UnitError, Units
 from femkit.core.words import quoted
-from femkit.engines import form
+from femkit.engines import form, parsing
 from femkit.models import cases
 from femkit.projects.addresses import Address
 
@@ -152,7 +153,8 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
               for name, c in formulation.constants.items()}
     meaning = physics.meaning
     return form.Handed(
-        formulation=physics.formulation, unknown=formulation.unknown.name,
+        formulation=physics.formulation, unknown=formulation.unknown.name, step_name=step_name,
+        physics_name=physics_address.name,
         step=form.Value(handle="step", value=step.kind, unit="1",
                         origin=str(Address(study_address.kind, study_address.name, ("steps", step_name, "kind")))),
         dimension=frame,
@@ -168,11 +170,11 @@ def handed(case: cases.Case, origins: Origins, formulation: Any, definition: Any
 
 
 def _row(t: Any) -> form.Translation:
-    return form.Translation(keyword=t.keyword, sign=t.sign, unit=t.unit)
+    return form.Translation(keyword=t.keyword, sign=t.sign, unit=t.unit, section=t.section)
 
 
 def _word(w: Any) -> form.Word:
-    return form.Word(keyword=w.keyword, word=w.word)
+    return form.Word(keyword=w.keyword, word=w.word, section=w.section)
 
 
 def translation(definition: Any) -> dict[str, dict[str, form.Translation]]:
@@ -256,12 +258,17 @@ def _translated(handle: str, q: Quantity, units: Units, engine_units: dict[str, 
 
 def tables(definition: Any, formulation: str, artifacts: Any) -> dict[str, Any]:
     """The fields of what a writer is handed that the engine's definition fills, by their names in
-    `form.Handed`: its defaults, the files a solve of ``formulation`` may write, and its translation's
-    tables (models.md § 9.1) — the one builder of them, for prep and for a parser's fixtures."""
+    `form.Handed`: its defaults and where each one's line goes, the files a solve of ``formulation``
+    may write, its translation's tables, each row with its section, and its input's sections with
+    their levels (models.md § 9.1; translation.md § 6.4) — the one builder of them, for prep and for a
+    parser's fixtures."""
     return {"defaults": defaults(definition), "writes": writes(definition, formulation, artifacts),
             "translation": translation(definition), "properties": properties(definition),
             "constant_rows": constants(definition), "meanings": meanings(definition), "steps": steps(definition),
-            "elements": elements(definition)}
+            "elements": elements(definition),
+            "default_rows": {name: form.Place(section=d.section, keyword=d.keyword)
+                             for name, d in definition.inputs.defaults.items()},
+            "sections": dict(definition.inputs.sections)}
 
 
 def defaults(definition: Any) -> dict[str, form.Value]:
@@ -310,6 +317,11 @@ def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
             if isinstance(member, form.Block):
                 lines += member.text.splitlines()
                 continue
+            if member.handles:         # the values its heading spells: their origins above it, as above a line
+                said = f"{file.comment} {form.ORIGIN} " + f"; {form.ORIGIN} ".join(
+                    origins.get(h, "nowhere") for h in member.handles)
+                lines.append(said)
+                listed.append(said)
             lines.append(member.heading)
             listed.append(member.heading)
             for entry in member.entries:
@@ -324,8 +336,8 @@ def render(f: form.Form, given: form.Handed) -> dict[str, Rendered]:
                 lines.append(file.close)
             lines.append("")
         lines.append(f"{file.comment} {form.PARAMETERS[0]}")
-        for r in f.parameters:
-            lines.append(f"{file.comment}   {r.section}: {r.keyword} — default {r.default or 'none'}, asked {r.asked}")
+        for r in form.rows(f):
+            lines.append(f"{file.comment}   {parsing.asked(r)}")
         lines.append(f"{file.comment} {form.PARAMETERS[1]}")
         out[name] = Rendered(text="\n".join(lines) + "\n", lines=tuple(listed))
     return out
@@ -337,7 +349,7 @@ def check(given: form.Handed, f: form.Form, rendered: dict[str, Rendered], defin
     handles = {v.handle for v in given.values()}
     defaults = {v.handle for v in given.defaults.values()}      # handed for the writer to use where its input reads them
     spelled = {h for file in f.files.values() for m in file.members if isinstance(m, form.Section)
-               for e in m.entries for h in e.handles}
+               for h in (*m.handles, *(h for e in m.entries for h in e.handles))}
     refused = {h for h, _ in f.refused}
     problems += [f"the writer left {h} unspelled and unrefused" for h in sorted(handles - defaults - spelled - refused)]
     problems += [f"an entry spells {h}, which femkit did not hand" for h in sorted(spelled - handles)]

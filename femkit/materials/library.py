@@ -23,7 +23,7 @@ from femkit.definitions import catalogue
 from femkit.materials.material import KEY
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 
 _ABSENT = object()   # a key one side holds and the other does not
 
@@ -37,7 +37,7 @@ def differing(mine: Any, theirs: Any, at: tuple[str, ...] = ()) -> list[tuple[st
     return [] if mine == theirs else [at]
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """A library material the project uses whose femkit's shipped original changed since it was
     copied, while the person's copy is not femkit's file as it is now (module docstring); nothing
     for the project's own, for one the library's record does not name, for one femkit ships no

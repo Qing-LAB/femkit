@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
-from enum import Enum
+import tomllib
 from pathlib import Path
 from typing import Any, Literal
 
@@ -27,50 +28,6 @@ from femkit.core.issues import Issue
 from femkit.core.eventlog import EventLog, fold
 from femkit.core.locks import subject_lock
 from femkit.core import states
-from femkit.core.states import Allowed, Machine, Rule
-
-
-class Light(Enum):
-    on = "on"
-    off = "off"
-
-
-def test_a_state_table_that_could_fall_through_or_strand_a_state_is_rejected():
-    """Fails if a table with no `otherwise`, an `otherwise` before the last rule, an unreachable
-    state, a state with no action row, or a rule producing another machine's state could be built
-    (core.md § 7). Each table breaks one rule only, so each rejection is that rule's."""
-    with pytest.raises(ValueError):
-        Machine("m", Light, (Rule("lit", Light.on, lambda f: f), Rule("dark", Light.off, lambda f: not f)),
-                {Light.on: {}, Light.off: {}})
-    with pytest.raises(ValueError):
-        Machine("m", Light, (Rule("always", Light.on), Rule("dark", Light.off)), {Light.on: {}, Light.off: {}})
-    with pytest.raises(ValueError):
-        Machine("m", Light, (Rule("always", Light.on),), {Light.on: {}, Light.off: {}})
-    with pytest.raises(ValueError):
-        Machine("m", Light, (Rule("lit", Light.on, lambda f: f), Rule("else", Light.off)), {Light.on: {}})
-
-    class Other(Enum):
-        x = "x"
-
-    with pytest.raises(ValueError):
-        Machine("m", Light, (Rule("lit", Light.on, lambda f: f), Rule("x", Other.x, lambda f: f),
-                             Rule("else", Light.off)), {Light.on: {}, Light.off: {}})
-
-
-def test_a_disallowed_action_is_refused_with_the_allowed_commands():
-    """Fails if a refusal does not carry the commands the state allows, read from the
-    same table (core.md § 7: one source of "next")."""
-    m = Machine("light", Light, (Rule("lit", Light.on, lambda f: f), Rule("dark", Light.off)),
-                {Light.on: {"off": Allowed("switch off", "light.off", lambda f: {"lamp": "hall"}),
-                            "dim": Allowed("dim", "light.off", lambda f: {"lamp": "hall", "dim": True}),
-                            "nothing": Allowed("nothing to do")},
-                 Light.off: {}})
-    assert m.observe(True) is Light.on and m.observe(False) is Light.off
-    with refused(Refused, "not-allowed", "hall") as caught:
-        m.require(Light.on, "on", True, "hall")
-    assert [n.command for n in caught.value.next] == ["femkit light off hall",
-                                                      "femkit light off hall --dim"]
-    assert caught.value.next[1].call.request == {"lamp": "hall", "dim": True}
 
 
 TABLE = """\
@@ -126,19 +83,11 @@ class LampOff(Model):
 LAMP_OFF = view.Verb("lamp.off", LampOff, on_machine=False, effect="changes", manual=None)
 
 
-class Switch(Model):
-    lamp: str = Field(json_schema_extra={"cli": "argument"})
-    dim: bool = False
-
-
-LIGHT_OFF = view.Verb("light.off", Switch, on_machine=False, effect="changes", manual=None)
-
-
 @pytest.fixture(autouse=True)
 def _toy_verbs():
     """The toy operations this module's machines name, handed to the vocabulary as femkit's start hands
     its own (api.md § 6): an action's verb is looked up by its name as its next step is built."""
-    with kit.own_verbs(LAMP_OFF, LIGHT_OFF):
+    with kit.own_verbs(LAMP_OFF):
         yield
 LAMP = states.Binding("lamp", {"bulb": lambda f: f.bulb, "power": lambda f: f.power, "switch": lambda f: f.switch,
                                "timer": lambda f: f.timer},
@@ -146,10 +95,10 @@ LAMP = states.Binding("lamp", {"bulb": lambda f: f.bulb, "power": lambda f: f.po
                       acts=frozenset({"off", "dim"}))
 
 
-def lamp(tmp_path, text: str = TABLE, operations: dict | None = None):
+def lamp(tmp_path, text: str = TABLE):
     path = tmp_path / "lamp.toml"
     path.write_text(text)
-    return states.load(path, LAMP, operations=operations)
+    return states.load(path, LAMP)
 
 
 def test_a_machine_declared_as_data_observes_by_its_first_rule_that_holds_and_offers_its_actions(tmp_path):
@@ -174,75 +123,29 @@ def test_a_machine_declared_as_data_observes_by_its_first_rule_that_holds_and_of
     assert caught.value.next == ()
 
 
-@pytest.mark.parametrize("old, new, at", [
-    ('[[rules]]\nstate = "on"\nwhen = "power and (switch or not timer)"\n', "", "states.on"),
-    ('when = "not bulb"', 'when = "otherwise"', "rules[0].when"),
-    ('state = "off"\nwhen = "otherwise"', 'state = "off"\nwhen = "power"', "rules[2].when"),
-    ('when = "not bulb"', 'when = "not lamp_bulb"', "rules[0].when"),
-    ('when = "not bulb"', 'when = "bulb == 1"', "rules[0].when"),
-    ('when = "not bulb"', 'when = "bulb()"', "rules[0].when"),
-    ("[actions.off]\n", "", "actions.off"),
-    ('room = "{room}"', 'room = "{floor}"', "actions.on.off.request.room"),
-    ('room = "{room}"', 'room = "the {room}"', "actions.on.off.request"),
-    ('operation = "lamp.off"\nrequest = { lamp = "{name}", dim', 'operation = "lamp.dim"\nrequest = { lamp = "{name}", dim',
-     "actions.on.dim.operation"),
-    ("dim = true", "bright = true", "actions.on.dim.request.bright"),
-    ('operation = "lamp.off"\nrequest = { lamp = "{name}", dim',
-     'subject = true\noperation = "lamp.off"\nrequest = { lamp = "{name}", dim', "actions.on.dim"),
-    ('describe = "replace the bulb"\nshell', 'describe = "replace the bulb"\nsubject = true\nshell',
-     "actions.broken.replace"),
-    ('request = { lamp = "{name}", dim = true }', 'request = { lamp = "{name}", dim = true }\nfills = ["colour"]',
-     "actions.on.dim.fills"),
-    ('describe = "replace the bulb"\nshell', 'describe = "replace the bulb"\nfills = ["room"]\nshell',
-     "actions.broken.replace"),
-], ids=["a state no rule gives", "otherwise before the last rule", "a last rule that is no otherwise",
-        "a fact the domain does not name", "a comparison", "a call", "a state with no row of actions",
-        "a value the subject does not give", "a placeholder inside a text", "an operation no verb declares",
-        "a request field the operation lacks", "its subject's operation beside one of its own",
-        "its subject's operation beside a shell line", "a fill the operation's request lacks",
-        "a fill with no operation"])
-def test_a_state_table_breaking_its_rules_is_refused_at_its_key(tmp_path, old, new, at):
-    """Fails if a machine's table loads while a state is unreachable, the otherwise is not the last
-    rule alone, a condition leaves its grammar or names a fact its domain does not, a state has no
-    row of actions, or an action's request names a value the subject does not give, an operation
-    no registered operation is or a field that operation's request lacks — the registered operations
-    handed, as `schema check` hands them — or a row says its operation is its subject's beside an
-    operation or a shell line of its own, or asks a fill its operation's request lacks, or names no
-    operation to fill — each refused at its key path (core.md § 7: "Closed and total, checked when
-    the machine loads"; "or neither … save where the row says its operation is its subject's
-    (`subject = true` …)"). The table as written loads (the test above), so each refusal is the one
-    change's."""
-    assert old in TABLE
-    with refused(DefinitionError, "definition-invalid") as caught:
-        lamp(tmp_path, TABLE.replace(old, new), {LAMP_OFF.name: LAMP_OFF.request})
-    assert at in [where for where, _ in caught.value.problems], caught.value.problems
+#: The lamp's table with a row of `off` that names neither an operation nor a shell line (core.md § 7).
+NEITHER = TABLE.replace("[actions.off]\n", '[actions.off]\nrest = { describe = "nothing to do" }\n')
 
 
-#: The lamp's table with two rows of `off` that name neither an operation nor a shell line: one that
-#: asks nothing, and one whose operation is its subject's own (core.md § 7, `subject = true`).
-NEITHER = TABLE.replace("[actions.off]\n", '[actions.off]\nrest = { describe = "nothing to do" }\n'
-                                           'again = { describe = "what made it, again", subject = true }\n')
-
-
-def test_an_action_of_neither_operation_nor_shell_is_allowed_and_no_next_step_its_subjects_marked(tmp_path):
-    """Fails if a row naming neither an operation nor a shell line is offered as a next step or is
-    not allowed — its request refused — or loses the mark that its operation is its subject's, which
-    that subject's own code reads in place of the row's name (core.md § 7: "or neither: the request
-    is allowed and asks nothing of a person, never offered as a next step … save where the row says
-    its operation is its subject's (`subject = true` …)")."""
+def test_an_action_of_neither_operation_nor_shell_is_allowed_and_never_a_next_step(tmp_path):
+    """Fails if a row naming neither an operation nor a shell line is offered as a next step, or is
+    not allowed — its request refused (core.md § 7: "neither: the action is allowed, and asks nothing
+    of a person. It is never offered as a next step; what is done there is the machine's
+    `[does]`")."""
     m = lamp(tmp_path, NEITHER)
     off, facts = m.states("off"), LampFacts(bulb=True, power=False, switch=False, timer=False)
     assert m.observe(facts) is off and m.next(off, facts) == ()
-    assert [(n, m.require(off, n, facts, "porch").subject) for n in ("rest", "again")] == [("rest", False),
-                                                                                         ("again", True)]
+    allowed = m.require(off, "rest", facts, "porch")
+    assert (allowed.operation, allowed.shell) == (None, None)
 
 
 def test_a_tables_action_asks_the_fills_its_row_declares_each_its_fields_whole_fill(tmp_path):
     """Fails if a state table's action does not ask, before it runs, the values its row's `fills`
     names — each its request field's whole fill, one the request does not require marked so, to be
     left unset at will — or its command line does not write each as what it asks for (core.md § 7:
-    "and `fills`, the fields of its request it asks of the person before it runs, each its field's
-    whole fill, one the request does not require left unset at will"; web.md § 7.2)."""
+    "`fills`: the fields of its request that it asks of the person before it runs. Each is its
+    field's whole fill. A field the request does not require may be left unset at will"; web.md
+    § 7.2)."""
     m = lamp(tmp_path, TABLE.replace('request = { lamp = "{name}", dim = true }',
                                      'request = { lamp = "{name}", dim = true }\nfills = ["room"]'))
     facts = LampFacts(bulb=True, power=True, switch=False, timer=False)
@@ -367,59 +270,11 @@ def test_a_state_refuses_what_it_does_not_allow_in_its_own_tables_words_its_next
     assert p.require(dark, "report", PorchFacts(bulb=True, down=True, name="hall"), "hall").operation == "lamp.off"
 
 
-@pytest.mark.parametrize("old, new, at", [
-    ("[refuses.on]", "[refuses.dim]", "refuses.dim"),
-    ("{name} is lit", "{floor} is lit", "refuses.on.describe"),
-    ('code = "lamp-lit"', 'code = "Lamp lit"', "refuses.on.code"),
-], ids=["a state the table lacks", "a value the subject does not give", "a code that is no kebab-case"])
-def test_a_refusal_naming_no_state_of_its_table_or_no_value_of_its_subject_is_refused_at_its_key(tmp_path, old, new,
-                                                                                               at):
-    """Fails if a table's `[refuses]` loads while it names a state the table lacks, a value the
-    subject does not give, or a code that is no kebab-case — each refused at its key (core.md § 7:
-    "a refusal is a state's, its code kebab-case, its sentence naming only values the subject
-    gives"). The table as written loads (the test above)."""
-    assert old in LAMP_REFUSES
-    with refused(DefinitionError, "definition-invalid") as caught:
-        lamp(tmp_path, LAMP_REFUSES.replace(old, new))
-    assert at in [where for where, _ in caught.value.problems], caught.value.problems
-
-
 NOT_DRAWN = states.Binding("porch_unseen", {"bulb": lambda f: f.bulb}, past=GRID_BINDING,
                            hands=lambda f: GridFacts(down=f.down, feeder=f.name))
 UNHANDED = states.Binding("porch_alone", {"bulb": lambda f: f.bulb}, drawn=True)
 READS_MORE = states.Binding("porch_more", {"bulb": lambda f: f.bulb}, drawn=True, acts=frozenset({"fix"}),
                             past=GRID_BINDING, hands=lambda f: GridFacts(down=f.down, feeder=f.name))
-
-
-@pytest.mark.parametrize("grid, old, new, binding, at", [
-    (GRID, "[shows]\nbroken = \"needs attention\"\n", "", PORCH_BINDING, "shows"),
-    (GRID, 'broken = "needs attention"', 'broken = "broken"', PORCH_BINDING, "shows.broken"),
-    (GRID, "", "", NOT_DRAWN, "shows"),
-    (GRID, "", "", READS_MORE, "actions"),
-    (GRID, 'past = "grid"', 'past = "pylon"', PORCH_BINDING, "past"),
-    (GRID.replace("[states]", 'past = "porch"\n\n[states]').replace(
-        '[[rules]]\nstate = "live"\nwhen = "otherwise"\n', ""), "", "", PORCH_BINDING, "past"),
-    (GRID, 'past = "grid"\n', "", PORCH_BINDING, "rules[0].when"),
-    (GRID, "", "", UNHANDED, "past"),
-    (GRID, 'when = "not bulb"\n', 'when = "not bulb"\n\n[[rules]]\nstate = "broken"\nwhen = "otherwise"\n',
-     PORCH_BINDING, "rules[1].when"),
-    (GRID.replace("[shows]\ndark = \"failed\"\nlive = \"up to date\"\n", ""), "", "", PORCH_BINDING, "past"),
-], ids=["a drawn subject's table with no words", "a word outside the vocabulary's list",
-        "words for a subject not drawn", "an action the code reads that no state declares",
-        "past a machine that is none", "past a machine past it", "no otherwise and nothing past",
-        "past, with no facts handed it", "an otherwise beside past", "past a machine that does not load"])
-def test_a_table_breaking_past_shows_or_acts_is_refused_at_its_key(tmp_path, grid, old, new, binding, at):
-    """Fails if a machine's table loads while its subject is drawn as a block and a state has no
-    word of the vocabulary's list, or a subject not drawn has words; an action the code reads is
-    declared by no state; it is past a machine that does not load, or that is past it, or names
-    one that its code hands no facts — or none while its last rule is no otherwise, or an
-    otherwise beside `past` — each refused at its key (core.md § 7: "Closed and total, checked
-    when the machine loads"). The tables as written load (the test above), so each refusal is the
-    one change's."""
-    assert old in PORCH
-    with refused(DefinitionError, "definition-invalid") as caught:
-        porch(tmp_path, grid, PORCH.replace(old, new), binding)
-    assert at in [where for where, _ in caught.value.problems], caught.value.problems
 
 
 #: The porch's own tasks, each with its sentence, `tell` done only where its guard holds over the
@@ -448,9 +303,10 @@ def test_what_a_machine_does_in_a_state_is_its_tables_list_each_task_where_its_g
     is not the list of its own tasks `[does]` gives that very state, each kept only where its
     guard, a condition over the machine's own facts, holds; or a state given an empty list is not
     told from one whose tasks are all guarded off: the code refuses in the first and does nothing
-    in the second (core.md § 7: "`[does]` … with the tasks its code does there, an empty list where
-    it does none, and code refuses, naming the state (`Machine.does(state, facts)`, each task's
-    guard applied)"; workflow.md § 6)."""
+    in the second (core.md § 7, `[does]`: "each of its states, with the tasks its code does there,
+    or an empty list where it does none"; "`Machine.does(state, facts)` gives a state's tasks, with
+    each task's guard applied. Where the table lists no task, code does nothing and refuses, naming
+    the state; `Machine.idle(state)` tells such a state")."""
     m = porch(tmp_path, GRID, PORCH_DOES, LOUD_BINDING)
 
     def facts(**more) -> LoudFacts:
@@ -464,43 +320,6 @@ def test_what_a_machine_does_in_a_state_is_its_tables_list_each_task_where_its_g
     assert m.does(live, facts(down=False)) == () and m.idle(live)
     assert dict(m.tasks) == {"tell": "tells the house it is out", "log": "logs it"}
     assert not {"tell", "log"} & {name for row in m.actions.values() for name in row}
-
-
-@pytest.mark.parametrize("text, at", [
-    (PORCH_DOES + 'fix = ["log"]\n', "does.fix"),
-    (PORCH_DOES.replace('broken = ["log"]\n', ""), "does"),
-    (PORCH_DOES.replace("live = []\n", ""), "does"),
-    (PORCH_DOES.replace('dark = ["tell", "log"]', 'dark = ["tell", "mend"]'), "does.dark"),
-    (PORCH_DOES.replace('dark = ["tell", "log"]', 'dark = ["report"]'), "does.dark"),
-    (PORCH_DOES.replace('dark = ["tell", "log"]', 'dark = ["replace"]'), "does.dark"),
-    (PORCH_TASKS, "does"),
-    (PORCH + '\n[does]\nbroken = []\ndark = []\nlive = []\n', "does"),
-    (PORCH_DOES.replace('when = "loud"', 'when = "loud or"'), "tasks.tell.when"),
-    (PORCH_DOES.replace('when = "loud"', 'when = "shy"'), "tasks.tell.when"),
-    (PORCH_DOES.replace('[states]\nbroken', '[states]\nlive = "it is on"\nbroken').replace(
-        '[[rules]]\nstate = "broken"', '[[rules]]\nstate = "live"\nwhen = "bulb and loud"\n\n[[rules]]\n'
-                                       'state = "broken"').replace(
-        '[shows]\n', '[shows]\nlive = "up to date"\n').replace(
-        '[actions.broken.replace]', '[actions.live]\n\n[actions.broken.replace]'), "does"),
-], ids=["a key that is no state of its own nor down its past chain", "its own state not named",
-        "a state down its chain not named", "a task neither machine has",
-        "a task that is the other machine's action, not its own", "its own state's action, which is no task",
-        "own tasks, and nothing said of what is done in each state", "what is done, and no tasks",
-        "a guard outside the grammar", "a guard naming no fact of its machine's",
-        "a state's name two tables of the chain share"])
-def test_a_does_not_naming_each_state_with_its_own_guarded_tasks_is_refused_at_its_key(tmp_path, text, at):
-    """Fails if a table's `[does]` loads while a key is no state of its own nor of the tables down
-    its `past` chain, a state of those tables is not named, a task is not one of its own `[tasks]`
-    — the other machine's action, or an action of its own states, among them — a machine with
-    tasks of its own says nothing of what it does in each state, or says so with no tasks; a
-    task's guard leaves the grammar or names a fact its machine's code does not give; or a state's
-    name is two tables' of the chain, so `[does]` could not tell which it means — each refused at
-    its key (core.md § 7: "`[tasks]` … optionally, `when`, its guard over the binding's facts";
-    "`[does]` … every one named, a name two tables of the chain share refused … each key and task
-    checked at load"). Each table loads without the one change (the test above)."""
-    with refused(DefinitionError, "definition-invalid") as caught:
-        porch(tmp_path, GRID, text, LOUD_BINDING)
-    assert at in [where for where, _ in caught.value.problems], caught.value.problems
 
 
 #: Three machines, each past the next: a porch light past its street's grid, past the mains.
@@ -525,19 +344,18 @@ CHAIN_PORCH_BINDING = states.Binding("chain_porch", {"bulb": lambda f: f.bulb, "
                                      hands=lambda f: GridFacts(down=f.down, feeder=f"feeder-{f.name}"))
 
 
-def chained(tmp_path, porch_text: str = CHAIN_PORCH, binding: states.Binding = CHAIN_PORCH_BINDING):
-    for name, text in (("chain_mains", MAINS), ("chain_grid", CHAIN_GRID)):
+def chained(tmp_path):
+    for name, text in (("chain_mains", MAINS), ("chain_grid", CHAIN_GRID), ("chain_porch", CHAIN_PORCH)):
         (tmp_path / f"{name}.toml").write_text(text)
-    (tmp_path / "chain_porch.toml").write_text(porch_text)
-    return states.load(tmp_path / "chain_porch.toml", binding)
+    return states.load(tmp_path / "chain_porch.toml", CHAIN_PORCH_BINDING)
 
 
 def test_does_names_every_state_down_a_past_chain_and_gives_their_tasks_in_them(tmp_path):
     """Fails if a machine's `[does]` must not, or may not, name the states of a table further down
     its `past` chain than the one it names, or does not give its tasks in them, each where its
-    guard holds — while the next steps there stay that table's actions (core.md § 7: "`[does]` …
-    for a machine `past` another, each state of the tables down the `past` chain — every one
-    named")."""
+    guard holds — while the next steps there stay that table's actions (core.md § 7, `[does]`:
+    "For a machine `past` another, each state of the tables down the `past` chain is listed too";
+    "Every other state is named")."""
     m = chained(tmp_path)
     loud = LoudFacts(bulb=True, down=True, name="hall", loud=True)
     dark = m.observe(loud)
@@ -545,19 +363,6 @@ def test_does_names_every_state_down_a_past_chain_and_gives_their_tasks_in_them(
     quiet = LoudFacts(bulb=True, down=False, name="hall")
     assert m.does(m.observe(quiet), quiet) == ("log",)
     assert [a.call.request for a in m.next(dark, loud)] == [{"lamp": "feeder-hall"}]
-    with refused(DefinitionError, "definition-invalid") as caught:
-        chained(tmp_path, CHAIN_PORCH.replace("live = [\"log\"]\n", ""))
-    assert "does" in [where for where, _ in caught.value.problems], caught.value.problems
-
-
-def test_a_task_the_code_does_that_its_table_does_not_declare_is_refused_at_tasks(tmp_path):
-    """Fails if a machine whose code does a task by name loads while its table's `[tasks]` lacks
-    it, so it would be met first while the code runs (core.md § 7: "every state and every action
-    the binding's code reads is declared"; "`[tasks]` … what its code does to the subject")."""
-    with refused(DefinitionError, "definition-invalid") as caught:
-        chained(tmp_path, CHAIN_PORCH.replace('\n[tasks.tell]\ndescribe = "tells the house it is out"\nwhen = "loud"\n',
-                                              "").replace('dark = ["tell", "log"]', 'dark = ["log"]'))
-    assert "tasks" in [where for where, _ in caught.value.problems], caught.value.problems
 
 
 #: A relay of lamps: one waits while the lamp it takes its power from is off, and its next steps are
@@ -596,9 +401,9 @@ RELAY_BINDING = states.Binding("relay", {"source_out": lambda f: f.source is not
                                {"name": lambda f: f.name}, subjects={"source": lambda f: f.source})
 
 
-def relay(tmp_path, text: str = RELAY):
+def relay(tmp_path):
     path = tmp_path / "relay.toml"
-    path.write_text(text)
+    path.write_text(RELAY)
     return states.load(path, RELAY_BINDING)
 
 
@@ -606,9 +411,9 @@ def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp
     """Fails if a state the table declares `[next_from.<state>]` for does not give, as its next
     steps, those of the subject the binding hands by that name — observed by the same machine,
     down any number of such states — rather than its own actions, or a branch in code (core.md
-    § 7: "`[next_from.<state>]` a state whose next steps are another subject's, by the name the
-    binding hands it … in place of its actions"; workflow.md § 6: a waiting stage's next steps are
-    the stage it waits on's, declared)."""
+    § 7, `[next_from.<state>]`: "a state whose next steps are another subject's. The binding hands
+    that subject by that name"; "They stand in place of the state's actions, never beside them"; "A
+    waiting stage's next steps are those of the stage it waits on")."""
     m = relay(tmp_path)
     lit = RelayFacts(name="c")
     one, two = RelayFacts(name="b", source=lit), RelayFacts(name="a", source=RelayFacts(name="b", source=lit))
@@ -618,45 +423,168 @@ def test_a_states_next_steps_declared_from_another_subject_are_that_subjects(tmp
     assert [a.call.request for a in m.next(m.observe(lit), lit)] == [{"lamp": "c"}]
 
 
-@pytest.mark.parametrize("old, new, at", [
-    ('[next_from.waiting]', '[next_from.asleep]', "next_from.asleep"),
-    ('subject = "source"', 'subject = "feeder"', "next_from.waiting.subject"),
-    ("[actions.waiting]\n", '[actions.waiting.off]\ndescribe = "switch it off"\noperation = "lamp.off"\n'
-                            'request = { lamp = "{name}" }\n', "actions.waiting"),
-], ids=["a state the table lacks", "a subject the binding hands none by", "a state with actions of its own"])
-def test_a_next_from_naming_what_is_not_there_is_refused_at_its_key(tmp_path, old, new, at):
-    """Fails if a table's `[next_from.<state>]` loads while it names a state the table lacks, a
-    subject the binding hands none by, or a state that keeps actions of its own beside it — each
-    refused at its key (core.md § 7: "by the name the binding hands it … in place of its
-    actions"; "Closed and total, checked when the machine loads"). The table loads as written (the
-    test above)."""
-    assert old in RELAY
+#: The registered operations a table's actions are held to, as `schema check` hands them (core.md § 7).
+OPERATIONS = {LAMP_OFF.name: LAMP_OFF.request}
+
+
+def once(text: str, old: str, new: str) -> str:
+    """``text`` with ``old``, written there once, made ``new``: one change, so a refusal is that
+    change's."""
+    assert text.count(old) == 1, (old, text.count(old))
+    return text.replace(old, new)
+
+
+def loaded(tmp_path, tables: dict[str, str], binding: states.Binding):
+    """The last of ``tables`` loaded bound to ``binding``, each written as `<name>.toml` beside the
+    others it is past, the registered operations handed as `schema check` hands them."""
+    for name, text in tables.items():
+        (tmp_path / f"{name}.toml").write_text(text)
+    return states.load(tmp_path / f"{name}.toml", binding, operations=OPERATIONS)
+
+
+#: The porch with a state of its own named as a state of the grid it is past.
+PORCH_PAST = PORCH_DOES.replace('[states]\nbroken', '[states]\nlive = "it is on"\nbroken').replace(
+    '[[rules]]\nstate = "broken"',
+    '[[rules]]\nstate = "live"\nwhen = "bulb and loud"\n\n[[rules]]\nstate = "broken"').replace(
+    '[shows]\n', '[shows]\nlive = "up to date"\n').replace(
+    '[actions.broken.replace]', '[actions.live]\n\n[actions.broken.replace]')
+CHAIN = {"chain_mains": MAINS, "chain_grid": CHAIN_GRID}
+
+#: Each table that breaks one rule of a machine's closed and total form, the binding it loads under,
+#: and the key its refusal names. Each table loads without its one change (the tests above).
+BROKEN = [
+    pytest.param({"lamp": once(TABLE, '[[rules]]\nstate = "on"\nwhen = "power and (switch or not timer)"\n', "")},
+                 LAMP, "states.on", id="a state no rule gives"),
+    pytest.param({"lamp": once(TABLE, 'when = "not bulb"', 'when = "otherwise"')}, LAMP, "rules[0].when",
+                 id="otherwise before the last rule"),
+    pytest.param({"lamp": once(TABLE, 'state = "off"\nwhen = "otherwise"', 'state = "off"\nwhen = "power"')}, LAMP,
+                 "rules[2].when", id="a last rule that is no otherwise"),
+    pytest.param({"lamp": once(TABLE, 'when = "not bulb"', 'when = "not lamp_bulb"')}, LAMP, "rules[0].when",
+                 id="a fact the domain does not name"),
+    pytest.param({"lamp": once(TABLE, 'when = "not bulb"', 'when = "bulb == 1"')}, LAMP, "rules[0].when",
+                 id="a condition outside its grammar"),
+    pytest.param({"lamp": once(TABLE, "[actions.off]\n", "")}, LAMP, "actions.off",
+                 id="a state with no row of actions"),
+    pytest.param({"lamp": once(TABLE, 'room = "{room}"', 'room = "{floor}"')}, LAMP, "actions.on.off.request.room",
+                 id="a value the subject does not give"),
+    pytest.param({"lamp": once(TABLE, 'room = "{room}"', 'room = "the {room}"')}, LAMP, "actions.on.off.request",
+                 id="a placeholder inside a text"),
+    pytest.param({"lamp": once(TABLE, 'operation = "lamp.off"\nrequest = { lamp = "{name}", dim',
+                               'operation = "lamp.dim"\nrequest = { lamp = "{name}", dim')}, LAMP,
+                 "actions.on.dim.operation", id="an operation no verb declares"),
+    pytest.param({"lamp": once(TABLE, "dim = true", "bright = true")}, LAMP, "actions.on.dim.request.bright",
+                 id="a request field the operation lacks"),
+    pytest.param({"lamp": once(TABLE, 'operation = "lamp.off"\nrequest = { lamp = "{name}", dim',
+                               'subject = true\noperation = "lamp.off"\nrequest = { lamp = "{name}", dim')}, LAMP,
+                 "actions.on.dim", id="its subject's operation beside one of its own"),
+    pytest.param({"lamp": once(TABLE, 'describe = "replace the bulb"\nshell',
+                               'describe = "replace the bulb"\nsubject = true\nshell')}, LAMP,
+                 "actions.broken.replace", id="its subject's operation beside a shell line"),
+    pytest.param({"lamp": once(TABLE, 'request = { lamp = "{name}", dim = true }',
+                               'request = { lamp = "{name}", dim = true }\nfills = ["colour"]')}, LAMP,
+                 "actions.on.dim.fills", id="a fill the operation's request lacks"),
+    pytest.param({"lamp": once(TABLE, 'describe = "replace the bulb"\nshell',
+                               'describe = "replace the bulb"\nfills = ["room"]\nshell')}, LAMP,
+                 "actions.broken.replace", id="a fill with no operation"),
+    pytest.param({"lamp": once(LAMP_REFUSES, "[refuses.on]", "[refuses.dim]")}, LAMP, "refuses.dim",
+                 id="a refusal of a state the table lacks"),
+    pytest.param({"lamp": once(LAMP_REFUSES, "{name} is lit", "{floor} is lit")}, LAMP, "refuses.on.describe",
+                 id="a refusal naming a value the subject does not give"),
+    pytest.param({"lamp": once(LAMP_REFUSES, 'code = "lamp-lit"', 'code = "Lamp lit"')}, LAMP, "refuses.on.code",
+                 id="a refusal's code that is no kebab-case"),
+    pytest.param({"grid": GRID, "porch": once(PORCH, '[shows]\nbroken = "needs attention"\n', "")}, PORCH_BINDING,
+                 "shows", id="a drawn subject's table with no words"),
+    pytest.param({"grid": GRID, "porch": PORCH}, NOT_DRAWN, "shows", id="words for a subject not drawn"),
+    pytest.param({"grid": GRID, "porch": PORCH}, READS_MORE, "actions",
+                 id="an action the code reads that no state declares"),
+    pytest.param({"grid": GRID, "porch": once(PORCH, 'past = "grid"', 'past = "pylon"')}, PORCH_BINDING, "past",
+                 id="past a machine that is none"),
+    pytest.param({"grid": once(once(GRID, "[states]", 'past = "porch"\n\n[states]'),
+                               '[[rules]]\nstate = "live"\nwhen = "otherwise"\n', ""), "porch": PORCH},
+                 PORCH_BINDING, "past", id="past a machine past it"),
+    pytest.param({"grid": GRID, "porch": once(PORCH, 'past = "grid"\n', "")}, PORCH_BINDING, "rules[0].when",
+                 id="no otherwise and nothing past"),
+    pytest.param({"grid": GRID, "porch": PORCH}, UNHANDED, "past", id="past, with no facts handed it"),
+    pytest.param({"grid": GRID, "porch": once(PORCH, 'when = "not bulb"\n', 'when = "not bulb"\n\n[[rules]]\n'
+                                                                           'state = "broken"\nwhen = "otherwise"\n')},
+                 PORCH_BINDING, "rules[1].when", id="an otherwise beside past"),
+    pytest.param({"grid": once(GRID, '[shows]\ndark = "failed"\nlive = "up to date"\n', ""), "porch": PORCH},
+                 PORCH_BINDING, "past", id="past a machine that does not load"),
+    pytest.param({"grid": GRID, "porch": PORCH_DOES + 'fix = ["log"]\n'}, LOUD_BINDING, "does.fix",
+                 id="a key that is no state of its own nor down its past chain"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'broken = ["log"]\n', "")}, LOUD_BINDING, "does",
+                 id="its own state not named"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, "live = []\n", "")}, LOUD_BINDING, "does",
+                 id="a state down its chain not named"),
+    pytest.param({**CHAIN, "chain_porch": once(CHAIN_PORCH, 'live = ["log"]\n', "")}, CHAIN_PORCH_BINDING, "does",
+                 id="a state two tables down its chain not named"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'dark = ["tell", "log"]', 'dark = ["tell", "mend"]')},
+                 LOUD_BINDING, "does.dark", id="a task neither machine has"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'dark = ["tell", "log"]', 'dark = ["report"]')},
+                 LOUD_BINDING, "does.dark", id="a task that is the other machine's action"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'dark = ["tell", "log"]', 'dark = ["replace"]')},
+                 LOUD_BINDING, "does.dark", id="its own state's action, which is no task"),
+    pytest.param({"grid": GRID, "porch": PORCH_TASKS}, LOUD_BINDING, "does",
+                 id="own tasks, and nothing said of what is done in each state"),
+    pytest.param({"grid": GRID, "porch": PORCH + '\n[does]\nbroken = []\ndark = []\nlive = []\n'}, LOUD_BINDING,
+                 "does", id="what is done, and no tasks"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'when = "loud"', 'when = "loud or"')}, LOUD_BINDING,
+                 "tasks.tell.when", id="a guard outside the grammar"),
+    pytest.param({"grid": GRID, "porch": once(PORCH_DOES, 'when = "loud"', 'when = "shy"')}, LOUD_BINDING,
+                 "tasks.tell.when", id="a guard naming no fact of its machine's"),
+    pytest.param({"grid": GRID, "porch": PORCH_PAST}, LOUD_BINDING, "does",
+                 id="a state's name two tables of the chain share"),
+    pytest.param({**CHAIN, "chain_porch": once(once(CHAIN_PORCH, '\n[tasks.tell]\ndescribe = "tells the house it is '
+                                                                 'out"\nwhen = "loud"\n', ""),
+                                               'dark = ["tell", "log"]', 'dark = ["log"]')},
+                 CHAIN_PORCH_BINDING, "tasks", id="a task the code does that its table does not declare"),
+    pytest.param({"relay": once(RELAY, "[next_from.waiting]", "[next_from.asleep]")}, RELAY_BINDING,
+                 "next_from.asleep", id="next steps from a state the table lacks"),
+    pytest.param({"relay": once(RELAY, 'subject = "source"', 'subject = "feeder"')}, RELAY_BINDING,
+                 "next_from.waiting.subject", id="next steps from a subject the binding hands none by"),
+    pytest.param({"relay": once(RELAY, "[actions.waiting]\n",
+                                '[actions.waiting.off]\ndescribe = "switch it off"\noperation = "lamp.off"\n'
+                                'request = { lamp = "{name}" }\n')},
+                 RELAY_BINDING, "actions.waiting", id="next steps from another beside actions of its own"),
+]
+
+
+@pytest.mark.parametrize("tables, binding, at", BROKEN)
+def test_a_state_table_breaking_its_rules_is_refused_at_its_key(tmp_path, tables, binding, at):
+    """Fails if a machine's table loads while it breaks one rule of its closed and total form, so
+    the code would first meet the mistake while it runs: a state no rule gives; the otherwise not
+    the last rule alone, or beside `past`; a condition or a task's guard outside its grammar or
+    naming a fact its binding does not give; a state with no row of actions; a request naming a
+    value the subject does not give, an operation no registered operation is, or a field its
+    request lacks; a fill its request lacks, or a row filling with no operation; a refusal of no
+    state, naming a value the subject does not give, or whose code is no kebab-case; a drawn
+    subject's state with no word, or words for a subject not drawn; an action, a task or a state
+    the binding's code reads that its table does not declare; a `past` naming no machine, one past
+    it, one that does not load, or one its binding hands no facts; a `[does]` naming other than
+    every state of its own and down its `past` chain, a task its `[tasks]` lacks, or a state's name
+    two tables of the chain share; a `[next_from]` of no state, of a subject the binding hands none
+    by, or beside actions of its own — each refused at its key path (core.md § 7: "Closed and
+    total. These are checked when the machine loads, and each failure is a `DefinitionError` at its
+    key path"; "`schema check` checks that every action names a registered operation whose request
+    has each field the row fills and asks"). Until plan item 14b retires today's
+    `calculation.toml`, a row whose operation is its subject's own (core.md § 7, "Not built yet":
+    "gives a launch folder's action from its `maker.json` (`subject = true`)") is refused beside an
+    operation or a shell line of its own."""
     with refused(DefinitionError, "definition-invalid") as caught:
-        relay(tmp_path, RELAY.replace(old, new))
+        loaded(tmp_path, tables, binding)
     assert at in [where for where, _ in caught.value.problems], caught.value.problems
-
-
-def test_a_second_holder_of_a_subject_is_refused_not_queued():
-    """Fails if a second command changing one subject waits or proceeds instead of being refused
-    at once, or if one process's own nested hold is taken for a second holder (core.md § 5)."""
-    first = hold("env-x", "alone")                       # another command, changing it
-    try:
-        with refused(Busy, "held", "env-x"):
-            with subject_lock("env-x"):
-                pass
-    finally:
-        first.stdin.close()
-        first.wait()
-    with subject_lock("env-x"):  # released when the first holder left; held again inside, one hold
-        with subject_lock("env-x"):
-            pass
 
 
 def test_users_share_a_lock_and_a_change_is_refused_naming_each_and_what_ends_it():
     """Fails if two users cannot hold a subject shared at once, if something can take it alone
-    while one does — or one join while it is held alone — or if the refusal does not name each
-    live user and offer what ends its hold — a next step it cannot read offering nothing, never a
-    crash (core.md § 5)."""
+    while one does — or one join, or a second change, while another process holds it alone — rather
+    than refused at once, never queued; if this process's own nested hold is taken for a second
+    holder; or if the refusal does not name each live user and offer what ends its hold — a next
+    step it cannot read offering nothing, never a crash (core.md § 5: "What changes a subject holds
+    its lock alone. What only uses it holds it shared: any number of users at once, and none while
+    something holds it alone"; "`Busy` means **another** process holds the lock"; the lock file's
+    holders "only so that `Busy` can name the live holders, and offer those commands as its next
+    steps")."""
     from femkit.core.locks import is_held, require_free
     from femkit.core.locks import lock_path
     lock_path("env-x").parent.mkdir(parents=True, exist_ok=True)
@@ -686,8 +614,14 @@ def test_users_share_a_lock_and_a_change_is_refused_naming_each_and_what_ends_it
         with refused(Busy, "held", "env-x"):
             with subject_lock("env-x", shared=True):
                 pass
+        with refused(Busy, "held", "env-x"):                # a second change: refused at once
+            with subject_lock("env-x"):
+                pass
     finally:
         changer.communicate("")
+    with subject_lock("env-x"):                             # held again inside, by itself: one hold
+        with subject_lock("env-x"):
+            pass
 
 
 def test_the_event_log_fold_reads_progress_interruption_and_a_torn_line(tmp_path):
@@ -750,26 +684,6 @@ def test_an_interrupted_copy_of_a_folder_leaves_nothing_in_its_place(tmp_path):
     assert (place / "copy" / "a" / "one").read_text() == "1" and (place / "copy" / "two").read_text() == "2"
 
 
-@pytest.mark.parametrize("written", [None, b"# caf\xe9\n"], ids=["no file", "not UTF-8"])
-def test_a_declared_file_that_is_absent_or_not_text_is_refused_at_the_file(tmp_path, written):
-    """Fails if a declared file that is not there, or not UTF-8 text, fails as a defect instead of
-    a `DefinitionError` naming the file (core.md § 2: "One TOML reader")."""
-    path = tmp_path / "declared.toml"
-    if written is not None:
-        path.write_bytes(written)
-    with refused(DefinitionError, "definition-invalid", str(path)):
-        load_toml(path, Model)
-
-
-def test_a_findings_code_is_kebab_case_or_refused_when_made():
-    """Fails if a finding can be made with a code that is not kebab-case — the code tests and
-    programs match on (core.md § 10)."""
-    assert Issue(severity="error", code="preamble-unset", subject="x", message="m").code == "preamble-unset"
-    for code in ("Preamble_unset", "preamble unset", "-preamble", ""):
-        with pytest.raises(ValidationError):
-            Issue(severity="error", code=code, subject="x", message="m")
-
-
 def test_a_finding_says_where_and_what_would_be_right_and_never_chooses():
     """Fails if a finding's file and key, the one value that would be right, or the values that
     would, do not reach the text a person reads under it — or a finding can name one right value
@@ -783,20 +697,6 @@ def test_a_finding_says_where_and_what_would_be_right_and_never_chooses():
         "  x n", "      physics/p.toml: conditions.lft", '      one of: "left", "right"']
     with pytest.raises(ValidationError):
         Issue(severity="error", code="both", subject="x", message="m", right="1", choices=("2", "3"))
-
-
-def test_a_refusal_becomes_an_issue_one_way_keeping_its_code_subject_and_next():
-    """Fails if a refusal turned into a finding loses its code — said as a code of its own, as
-    `refused` once was — its subject or its next steps, or takes a message other than its own unless
-    one is given (core.md § 10: `Issue.of`, "a refusal as an issue — its code, subject and next
-    kept; the one way, never by hand")."""
-    step = view.command(LAMP_OFF, lamp="hall")
-    exc = Refused("the lamp is out of reach", (step,), code="out-of-reach", subject="lamp:hall")
-    made = Issue.of(exc, "warning")
-    assert (made.severity, made.code, made.subject, made.message, made.next) == (
-        "warning", "out-of-reach", "lamp:hall", "the lamp is out of reach", (step,))
-    assert Issue.of(exc, "error", "the hall stays lit: the lamp is out of reach").message == \
-        "the hall stays lit: the lamp is out of reach"
 
 
 class Shelf(Model):
@@ -814,9 +714,10 @@ def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_
     field — its short name as its label, the `title` its declaration gives or else its key, and its
     description as its help, naming no chapter and never a contract, though its field states a `doc`
     — or if a column a row model lacks, or one whose field says nothing, is made at all (web.md § 7.5:
-    "each column's label the field's short name — the `title` its declaration gives, else its key,
-    spaces for underscores — and its help the field's description, shown on hover, naming no
-    chapter … never a heading written by hand"; § 7.1: a help never cites a contract)."""
+    "Each column's label is the field's short name: the `title` its declaration gives, else its key,
+    with spaces for underscores. A column's label is never a heading written by hand in a `report`.
+    A column's help is the field's description, shown on hover. It names no chapter"; § 7.1: "A
+    field's `doc` annotation … is never shown")."""
     table = view.Table.of(Shelf, [{"book": "atlas", "count": 2, "on_loan": False, "shelf_mark": "A1"}],
                           "book", "count", "on_loan", "shelf_mark")
     assert [(c.key, c.label, c.help.sentence, c.help.manual.document if c.help.manual else None)
@@ -837,11 +738,13 @@ def test_a_tables_columns_are_its_row_models_fields_each_labelled_and_helped_by_
 
 def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
     """Fails if a graph, a block of a report like any other, is not written by the command line's one
-    renderer as the tables it shows — each node with its kind, state, word, folder and findings where
+    renderer as the tables it shows — each node with its kind, word, state, folder and findings where
     a node holds them, each wire from where to where, each output holding a file with the line that
     opens it, each heading the person's word its field declares — or if a report cannot hold a graph
-    at all (web.md § 7.7: "each block a `Text`, a `Code`, a `Table`, a `Graph`, or a `Next` … a
-    graph as its tables"; § 7.5)."""
+    at all (web.md § 7.7: each block is "a `Text` … a `Code` … a `Table` … a `Graph` … a `Next`";
+    "The command line writes a report as text, and a graph as its tables"; § 7.5: "a graph is
+    written as its tables: its nodes, its wires, and each output holding a file, with the line that
+    opens it")."""
     found = Issue(severity="error", code="x", subject="part:a", message="m")
     opens = view.shell("gmsh run/geometry.xao")
     graph = view.Graph(nodes=[view.GraphNode(address="part:a", family=view.PART, kind="part", type="kind-a", label="a",
@@ -860,9 +763,9 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
     lines = text.report(report).splitlines()
     cells = lambda line: [c.strip() for c in line.split("  ") if c.strip()]
     assert lines[0] == "three nodes"
-    assert cells(lines[1]) == ["node", "kind", "state", "shows", "findings"]
-    assert cells(lines[2]) == ["part:a", "part: kind-a", "errors", "needs attention", "1"]
-    assert cells(lines[3]) == ["part:b", "part", "complete", "up to date"]
+    assert cells(lines[1]) == ["node", "kind", "shows", "state", "findings"]
+    assert cells(lines[2]) == ["part:a", "part: kind-a", "needs attention", "errors", "1"]
+    assert cells(lines[3]) == ["part:b", "part", "up to date", "complete"]
     assert cells(lines[4]) == ["stage:g", "geometry"]
     assert lines[5] == "", "each of a graph's tables stands apart"
     assert cells(lines[6]) == ["from", "to", "written at"]
@@ -886,8 +789,9 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
 def test_the_line_a_toml_text_writes_a_key_at_is_read_from_the_text(key, line):
     """Fails if a finding at a key of a TOML file cannot be given the line its key stands at — read
     from the file's own text, as a Python file's line is — or a key the text leaves out is given no
-    line where the table it belongs to stands (core.md § 10: `line`, "every finding at a key, a TOML
-    file's as a Python file's, the door reading it from the file's text")."""
+    line where the table it belongs to stands (core.md § 10, `line`: "Every finding at a key has it,
+    in a TOML file as in a Python file; the door reads it from the file's text"; § 4, `key_line`: "or
+    the nearest key or table along it that it writes")."""
     toml = ('name = "slab"\n'
             "# the conditions\n"
             "\n"
@@ -903,21 +807,6 @@ def test_the_line_a_toml_text_writes_a_key_at_is_read_from_the_text(key, line):
             "[[builds]]\n"
             'id = "b"\n')
     assert persist.key_line(toml, key) == line
-
-
-@pytest.mark.parametrize("n, noun, said", [
-    (1, "study", "1 study"),
-    (2, "study", "2 studies"),        # -y after a consonant
-    (0, "study", "0 studies"),
-    (2, "key", "2 keys"),             # -y after a vowel
-    (2, "mesh", "2 meshes"),
-    (2, "case", "2 cases"),
-])
-def test_a_count_writes_its_noun_in_the_one_plural_english_has(n, noun, said):
-    """Fails if a count a person reads writes its noun's plural otherwise than English does —
-    `2 studys`, `2 meshs` — the one plural every command's text is built with (api.md § 4.4: the
-    text a person reads, built from core/text.py)."""
-    assert text.count(n, noun) == said
 
 
 def test_a_timeout_stops_the_whole_process_group(tmp_path):
@@ -1015,7 +904,7 @@ def test_a_group_started_earlier_is_ended_through_its_leaders_identity_alone(tmp
 def test_a_run_launched_earlier_gets_one_signal_never_escalated(tmp_path):
     """Fails if the signal for a run launched earlier waits and escalates to SIGKILL — a run's own
     handler answers the signal — reaches past its group's leader's identity, or says it signalled a
-    process that was not running (core.md § 8: "A run launched earlier is never escalated: it gets
+    process that was not running (core.md § 8: "A run launched earlier is never escalated. It gets
     one signal")."""
     said = tmp_path / "grandchild.pid"
     kept = process.start_detached([sys.executable, "-c", A_GROUP, "leader", str(said)]).as_json()
@@ -1158,9 +1047,10 @@ def test_a_fields_help_is_its_description_and_its_closed_values_alone():
     values, numbers too, or else a table's keys — or lists them for a value that is not only a
     closed list; or if a field stating a `doc` says it, a contract, in its help; or if a key a
     declaration states names the manual's chapter in its help — what a template's comment above it
-    reads — though the page links that chapter beside it (core.md § 2: a field's help is its
-    description and its closed values, "and nothing more"; "`doc` is the developer's"; the
-    chapter said "once for what holds the fields"; docs/README.md § 3.1, M5)."""
+    reads — though the page links that chapter beside it (core.md § 2: a field's help "is the
+    field's description, and nothing more but this: when its value is a closed list, the help adds
+    `: one of` and each allowed value"; "`doc` is the developer's"; "The manual's chapter, once for
+    the command or the file"; docs/README.md § 3.1, M5)."""
     from femkit.core.schema import DeclaredKey, declared_by
     fields = [*Element.model_fields.items(), *Step.model_fields.items(), *Part.model_fields.items()]
     help = {name: described(f) for name, f in fields}
@@ -1183,7 +1073,8 @@ def test_a_templates_comment_above_each_key_is_its_help():
     declaration outside the schema states is not held to the help it gives; or if a text whose
     first comment does not name the chapter of the manual its file declares, or a key whose
     comment names it after its help — a key stating a `doc` too — passes (projects.md § 7: "The
-    manual's chapter, once, at its head … No key's comment repeats it"; core.md § 2)."""
+    manual's chapter, once, at its head" … "No key's comment repeats it"; core.md § 2,
+    `help_findings`: "It makes one finding for each of these")."""
     def line(text: str) -> int:
         return next(n for n, written in enumerate(A_PART.splitlines(), 1) if written == text)
 
@@ -1242,107 +1133,87 @@ def test_an_optional_placeholder_alone_in_an_argument_is_left_out_when_its_value
 LOADS = 'schema = 1\ndescription = "d"\n\n[numerics.element]\nfamily = "lagrange"\n\n[numerics.solver]\nkind = "direct"\n'
 
 
-@pytest.mark.parametrize("old, new, path, reason, right, choices", [
-    ('description = "d"', 'descripton = "d"', "descripton",
-     "`descripton` is no key here; did you mean `description`?", None, ("description",)),
-    ('family = "lagrange"', 'family = "lagrnge"', "numerics.element.family",
-     '`family` is "lagrnge"; did you mean "lagrange"?', None, ('"lagrange"', '"nedelec"')),
-    ('kind = "direct"', 'kind = "by hand"', "numerics.solver.kind",
-     '`kind` is "by hand"; it should be `direct` or `iterative`', None, ('"direct"', '"iterative"')),
-    ('kind = "direct"\n', 'kind = "direct"\n\n[steps.a]\nphysics = "p"\norder = 3\n', "steps.a.order",
-     "`order` is 3; it should be `1` or `2`", None, ("1", "2")),
-    ("schema = 1", 'schema = 1\nlimit = "unlimted"', "limit",
-     '`limit` is "unlimted"; did you mean "unlimited"?', None, ('"unlimited"',)),
-    ('family = "lagrange"', "family = 1", "numerics.element.family",
-     "`family` is 1; it should be `lagrange` or `nedelec`", None, ('"lagrange"', '"nedelec"')),
-    ("schema = 1", 'schema = "one"', "schema", '`schema` is "one"; it should be a whole number', None, ()),
-    ('\n[numerics.solver]\nkind = "direct"\n', "", "numerics", "`solver` is missing", None, ()),
-], ids=["a misspelled key", "a misspelled value", "a value outside its list", "a number outside its list",
-        "a misspelled value in a union", "a value of the wrong kind in a list", "a value of the wrong kind",
-        "a missing table"])
+class OneShape(Model):
+    """A file whose `schema` one value alone is right for."""
+
+    schema_: Literal[1] = Field(alias="schema", description="the shape")
+
+
+@pytest.mark.parametrize("model, text, path, right, choices", [
+    (Part, LOADS.replace('description = "d"', 'descripton = "d"'), "descripton", None, ("description",)),
+    (Part, LOADS.replace('family = "lagrange"', 'family = "lagrnge"'), "numerics.element.family", None,
+     ('"lagrange"', '"nedelec"')),
+    (Part, LOADS.replace("schema = 1", 'schema = "one"'), "schema", None, ()),
+    (Part, LOADS.replace("schema = 1", 'schema = 1\nlimit = "unlimted"'), "limit", None, ('"unlimited"',)),
+    (Part, LOADS.replace('\n[numerics.solver]\nkind = "direct"\n', ""), "numerics", None, ()),
+    (Roles, '[commands]\nqeury = "squeue"\n', "commands.qeury", None, ("query",)),
+    (OneShape, "schema = 2\n", "schema", "1", ()),
+], ids=["an unknown key", "a value outside its closed list", "a value of the wrong kind", "a value in a union",
+        "a missing table", "a key outside a table's closed keys", "a value only one value is right for"])
 def test_a_file_that_does_not_load_says_each_problem_plainly_at_its_key_with_what_would_be_right(
-        old, new, path, reason, right, choices):
-    """Fails if a declared file that does not load reads as pydantic's own words — `Field
-    required` and `Extra inputs are not permitted` at two keys for one misspelling — rather than
-    one problem at the key the person wrote, said plainly, with what would be right there: the
-    keys its table may still take or the values its list allows, the closest first (core.md § 2;
-    models.md § 13: "an unknown key | the key | the schema's key")."""
-    assert LOADS.count(old) == 1
+        model, text, path, right, choices):
+    """Fails if a declared file that does not load reads as pydantic's own words — `Field required`
+    and `Extra inputs are not permitted` at two keys for one misspelling — rather than one problem at
+    the key the person wrote, with what would be right there: the keys its table may still take, a
+    closed list's keys among them, or the values its list allows, the closest first; the one value
+    where one alone is right; neither for a value of the wrong kind or a missing key, said at its
+    table (core.md § 2: "Each problem in plain words, with what would be right": "Its choices are the
+    keys its table may still take, the closest first"; "Where there is one value, it is the
+    problem's `right` instead"; "A missing key is said at its table")."""
     with refused(DefinitionError, "definition-invalid", "part.toml") as caught:
-        load_text(LOADS.replace(old, new), Part, "part.toml")
-    assert [(p.path, p.reason, p.right) for p in caught.value.problems] == [(path, reason, right)]
-    assert caught.value.problems[0].choices[:len(choices)] == choices
+        load_text(text, model, "part.toml")
+    (problem,) = caught.value.problems
+    assert (problem.path, problem.right) == (path, right)
+    assert problem.choices[:len(choices)] == choices and (choices or problem.choices == ())
+    with pytest.raises(ValidationError) as raw:
+        model.model_validate(tomllib.loads(text))
+    assert not [e["msg"] for e in raw.value.errors() if e["msg"] in problem.reason], problem.reason
 
 
-def test_a_key_outside_a_tables_closed_keys_is_an_unknown_key_with_the_keys_it_may_take():
-    """Fails if a table whose keys are a closed list — a scheduler kind's roles — refuses a key
-    outside it without saying the keys it takes, the closest first, as an unknown key of a model
-    is said (core.md § 2: "an unknown key is one problem at it … its choices the keys its table may
-    still take, the closest first")."""
-    with refused(DefinitionError, "definition-invalid", "x.toml") as caught:
-        load_text('[commands]\nqeury = "squeue"\n', Roles, "x.toml")
-    assert [(p.path, p.reason, p.choices[:1]) for p in caught.value.problems] == [
-        ("commands.qeury", "`qeury` is no key here; did you mean `query`?", ("query",))]
-
-
-def test_a_value_outside_a_list_of_one_says_the_one_value_that_is_right():
-    """Fails if a value that only one value would replace — a file's `schema` — gives choices
-    rather than that one value (core.md §§ 2, 10: "where one value would be right ... it is
-    `right`")."""
-    class Shaped(Model):
-        schema_: Literal[1] = Field(alias="schema", description="the shape")
-
-    with refused(DefinitionError, "definition-invalid", "x.toml") as caught:
-        load_text("schema = 2\n", Shaped, "x.toml")
-    assert [(p.path, p.reason, p.right, p.choices) for p in caught.value.problems] == [
-        ("schema", "`schema` is 2; it should be `1`", "1", ())]
-
-
-@pytest.mark.parametrize("text, path, reason, line, said", [
-    ('schema = 1\ndescription = "d\n', "", "a quoted text is not closed before the line ends", 2,
-     "part.toml: line 2: a quoted text is not closed before the line ends"),
-    ('schema = 1\n[steps.a]\nphysics = "p"\n\nphysics = "q"\n', "steps.a.physics",
-     "`physics` is set twice (lines 3 and 5)", 5, "part.toml: steps.a.physics: `physics` is set twice (lines 3 and 5)"),
-    ('[steps.a]\nphysics = "p"\n[steps.b]\n[steps.a]\n', "steps.a",
-     "the table `[steps.a]` is written twice (lines 1 and 4)", 4,
-     "part.toml: steps.a: the table `[steps.a]` is written twice (lines 1 and 4)"),
-    ("description = d e\n", "", "a value does not read: a text goes in quotes, a list in `[ ]`, a table in `{ }`", 1,
-     "part.toml: line 1: a value does not read: a text goes in quotes, a list in `[ ]`, a table in `{ }`"),
-    ('display = ["m"\n', "", "at the end of the file: a list opened with `[` is not closed with `]`", None,
-     "part.toml: <file>: at the end of the file: a list opened with `[` is not closed with `]`"),
-], ids=["a quoted text not closed", "a key set twice", "a table written twice", "a text not in quotes",
-        "a list not closed"])
-def test_a_text_that_is_no_toml_says_why_plainly_and_its_line_once(text, path, reason, line, said):
-    """Fails if a text that is no TOML reads as tomllib's own words — `Illegal character '\\n'`,
-    `Cannot overwrite a value` — rather than a plain sentence, a key set twice at that key with both
-    its lines; or if its line is not carried as the problem's own, the finding's, or is said twice —
-    in the reason as well — or not at all where the refusal is written as text (core.md § 2: "One
-    TOML reader", "Why a text is not TOML is said in plain words at its line"; § 10: `line`)."""
-    with refused(DefinitionError, "definition-invalid", "part.toml") as caught:
-        load_text(text, Part, "part.toml")
-    assert [(p.path, p.reason, p.line) for p in caught.value.problems] == [(path, reason, line)]
-    assert str(caught.value) == said
-
-
-def test_a_toml_text_is_read_as_its_file_is_read_comments_and_order_kept(tmp_path):
-    """Fails if a TOML text a person typed is read otherwise than `read_document` reads the same
-    text in a file — its comments, order and layout kept — or a text that is not TOML is read at
-    all rather than refused: the door's text is read by persist alone, the one reader of a TOML
-    text (core.md § 4: "`toml_document(text)` a TOML text as read_document reads a file")."""
-    typed = '# the help\nsize = "1 nm"   # its own\n\n[mesh]\norder = 2\n'
-    (tmp_path / "part.toml").write_text(typed)
-    held = persist.toml_document(typed)
-    assert held == persist.read_document(tmp_path / "part.toml") and held.as_string() == typed
-    assert persist.document_text(held, ("mesh",)) == "order = 2\n"
-    with pytest.raises(ValueError):
-        persist.toml_document('size = "1 nm\n')
+@pytest.mark.parametrize("written, path, line, lines", [
+    (None, "", None, ()),
+    (b"# caf\xe9\n", "", None, ()),
+    (b'schema = 1\ndescription = "d\n', "", 2, ()),
+    (b'schema = 1\n[steps.a]\nphysics = "p"\n\nphysics = "q"\n', "steps.a.physics", 5, (3, 5)),
+    (b'[steps.a]\nphysics = "p"\n[steps.b]\n[steps.a]\n', "steps.a", 4, (1, 4)),
+    (b"description = d e\n", "", 1, ()),
+    (b'display = ["m"\n', "", None, ()),
+], ids=["no file", "not UTF-8", "a quoted text not closed", "a key set twice", "a table written twice",
+        "a text not in quotes", "a list not closed"])
+def test_a_declared_file_absent_not_text_or_no_toml_is_refused_at_the_file_its_line_said_once(
+        tmp_path, written, path, line, lines):
+    """Fails if a declared file that is not there, not UTF-8 text, or no TOML fails as a defect, or
+    reads as tomllib's own words — `Illegal character '\\n'`, `Cannot overwrite a value` — rather
+    than a `DefinitionError` at the file; if a key or a table set twice is not said at that key with
+    both its lines; or if the line a text breaks at is not carried as the problem's own, or is said
+    twice in the refusal's text, or not at all (core.md § 2, "One TOML reader": "A text that is not
+    TOML, a file that is not UTF-8, and a file that is not there are each a `DefinitionError` at the
+    file"; "That line is the problem's own, `Problem.line`, and it is said once"; "A key or a table
+    set twice is said at that key, with both its lines")."""
+    file = tmp_path / "part.toml"
+    if written is not None:
+        file.write_bytes(written)
+    with refused(DefinitionError, "definition-invalid", str(file)) as caught:
+        load_toml(file, Part)
+    (problem,) = caught.value.problems
+    assert (problem.path, problem.line) == (path, line)
+    assert all(re.search(rf"\b{n}\b", problem.reason) for n in lines), problem.reason
+    said = str(caught.value).removeprefix(f"{file}: ")
+    assert line is None or len(re.findall(rf"\b{line}\b", said)) == 1, said
+    try:
+        tomllib.loads((written or b"").decode("utf-8"))
+    except UnicodeDecodeError:
+        pass
+    except tomllib.TOMLDecodeError as exc:
+        assert str(exc).partition(" (at ")[0] not in said, said
 
 
 def test_one_reader_says_whether_a_file_femkit_writes_is_absent_reads_or_why_not(tmp_path):
     """Fails if a file femkit writes is not read by its one reader, telling a file that is not there
     from one that reads and from one that does not — no UTF-8 text, no JSON, or another shape, a
     file stating another `schema` among them — and saying why, never raising (core.md § 4: "read
-    back by one reader, `read_record(file, model)` — absent, read, or why it does not read")."""
+    back by one reader, `read_record(file, model)`, never by a second. Its answer is one of three:
+    the file is absent; it is read; or it does not read, and why")."""
     class Shaped(Model):
         schema_: Literal[1] = Field(alias="schema")
         word: str

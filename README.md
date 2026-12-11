@@ -34,10 +34,42 @@ says which document governs what
 
 Its first scientific use is frequency-domain electromagnetics of nanogaps.
 
-| | |
-|---|---|
-| **works today** | installing and proving the solvers (`env bootstrap`, `doctor`, `env …`, `job probe`), and the web page's developer tools only when asked (`--with-dev-tools`); femkit's demos in your projects root, ready to open, check and run (`project demos`); projects started from templates or from one of yours, written in your own editor — or in the web page's, which shows what a change does before it saves it — and checked (`project new / list / check / graph`); a project renamed, moved to a trash and back, or taken elsewhere as one zip (`project rename / remove / restore / archive`), and a file sent into one from the web page; their shared values as definitions — typed numbers with units, and Python functions in `definitions.py` for what you calculate, run in femkit's `model_prep` environment; studies, naming no engine — the engine is chosen when a study is prepped, `study prep --engine`, which checks that its plan makes the study's mesh — and observables parts reading them, each observable computed by your function in `observe.py`, read and checked before anything runs; studies prepped in one step for Elmer — the cases, every stage that meshes, solves and observes them, each solve's input with where each value comes from, and the three jobs that run them, planned whole before anything is written (`study list / prep / flow`, `case list / show`); each case's observables shown (`result show`); materials as values, tables and dispersion formulas, your global library, and imports from refractiveindex.info (`material import`); a job folder, prep's or one you write, run on this workstation (`job prepare / launch / status / list / cancel`); the web page's look made your own (`theme.toml`, `config theme`) |
-| **not built yet** ([`docs/plans/plan.md`](docs/plans/plan.md)) | solving in NGSolve, and comparing two engines' solves; matching a study against an engine's proven abilities; sending jobs through SLURM |
+**Works today:**
+
+- installing and proving the solvers (`env bootstrap`, `doctor`, `env …`,
+  `job probe`), and the web page's developer tools only when asked
+  (`--with-dev-tools`);
+- femkit's demos in your projects root, ready to open, check and run
+  (`project demos`);
+- projects started from templates or from one of yours, written in your own
+  editor or in the web page's, which shows what a change does before it
+  saves it, and checked (`project new`, `list`, `check`, `graph`);
+- a project renamed, moved to a trash and back, or taken elsewhere as one zip
+  (`project rename`, `remove`, `restore`, `archive`), and a file sent into
+  one from the web page;
+- a project's shared values as definitions: typed numbers with units, and
+  Python functions in `definitions.py` for what you calculate, run in
+  femkit's `model_prep` environment;
+- studies that name no engine: the engine is chosen when a study is
+  prepped, `study prep --engine`, which checks that its plan makes the
+  study's mesh;
+- observables parts reading the studies, each observable computed by your
+  function in `observe.py`, read and checked before anything runs;
+- studies prepped in one step for Elmer or NGSolve: the cases, every stage
+  that meshes, solves and observes them, each solve's input with where each
+  value comes from, and the three jobs that run them, planned whole before
+  anything is written (`study list`, `prep`, `flow`; `case list`, `show`);
+- each case's observables shown (`result show`);
+- materials as values, tables and dispersion formulas, your global library,
+  and imports from refractiveindex.info (`material import`);
+- the jobs prep wrote, run on this workstation (`job launch`, `status`,
+  `list`, `cancel`);
+- the web page's look made your own (`theme.toml`, `config theme`).
+
+**Not built yet** ([`docs/plans/plan.md`](docs/plans/plan.md)): comparing
+two engines' solves; matching a study against an engine's proven abilities;
+one job for each case, run by `bash job.sh` in its folder with no femkit
+installed; sending jobs through SLURM.
 
 ## Start here
 

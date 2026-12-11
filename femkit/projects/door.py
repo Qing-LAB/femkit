@@ -19,10 +19,10 @@ it reads and writes itself, `read_output` and `write_output` — and a file femk
 copied in whole, `copy_output` — each in a folder the layout declares femkit writes, refused
 elsewhere: `UsageError`, code `not-femkits`. What it forms inside a folder that holds no part — a
 case's file (`case_file`, and the cases written, `cases`), a study's kept definitions
-(`definitions_file`), a stage's calculation folder (`stage_folder`, and a study's stages, `stages`)
-and a launch folder (`launch_folder`), where the jobs domain writes — it forms as the layout declares (projects.md
-§§ 2, 4, 6); the steps such a path takes after a study's name, which no study's name may take
-(`made_steps`), are what `project check` holds a study's name to (§ 5). A new folder part the person
+(`definitions_file`), a stage's calculation folder in a study's run folder for one machine
+(`stage_folder`, and a study's stages in every run folder, `stages`) and a launch folder
+(`launch_folder`), where the jobs domain writes — it forms as the layout declares (projects.md
+§§ 2, 4, 6). A new folder part the person
 brings — a material `material import` writes from another source's file (materials.md § 7) — it
 writes whole where nothing is, in a project or a global library (`new_part`, `write_part`), never
 over or into one: `Refused`, code `exists` or `inside-part`, its subject the new part's name. A
@@ -63,8 +63,8 @@ and, where there is one, the key, each message a plain sentence that leaves both
 A refusal met in a project becomes a finding one way, `finding_of`: `Issue.of`, placed at its part's
 file, key and line where its subject is a part's address or a value's in it (core.md § 10).
 
-A part's text, or a value's, that cannot be given is refused: `UsageError` `unloadable`, subject
-the address asked for — a part that could not be read, a value in a part that is not TOML. A text
+A file's text that cannot be given is refused: `UsageError` `unloadable`, subject the address
+asked for — a file that could not be read, or is not UTF-8 text. A text
 in place of a file the project does not hold is refused: `UsageError` `no-such-file`, subject its
 address.
 """
@@ -111,7 +111,7 @@ def in_library(address: Address) -> bool:
 
 
 @dataclass(frozen=True)
-class Part:
+class ProjectPart:
     address: Address
     file: str                    # its own file: from the project's folder; a library's by its full path
     data: Model | None           # None: it does not load (its finding says why)
@@ -138,7 +138,7 @@ class Held:
 
 
 @dataclass(frozen=True)
-class Listed:
+class OpenedLibrary:
     """A global library as read when the project opened (materials.md § 4): where it lies, whether
     the root holds it yet, the parts it holds by name, its record of each part copied into it from
     femkit's shipped parts, with the digest of femkit's files then, and, for each of its parts
@@ -157,23 +157,23 @@ class Opened:
 
     project: Project
     layout: Layout
-    parts: dict[str, Part] = field(default_factory=dict)          # by str(address): the project's, and the
+    parts: dict[str, ProjectPart] = field(default_factory=dict)          # by str(address): the project's, and the
                                                                   # library parts it names
     issues: list[Issue] = field(default_factory=list)             # what opening found
     texts: dict[str, str] = field(default_factory=dict)           # every part's file as read
     sha256: dict[str, str] = field(default_factory=dict)          # each of those files' SHA-256, as read
     files: tuple[str, ...] = ()                                   # every file of the tree
     held: dict[str, Held] = field(default_factory=dict)           # each folder part's other files, by path
-    libraries: dict[str, Listed] = field(default_factory=dict)    # each kind's global library, by the kind
+    libraries: dict[str, OpenedLibrary] = field(default_factory=dict)    # each kind's global library, by the kind
 
-    def part(self, address: Address) -> Part:
+    def part(self, address: Address) -> ProjectPart:
         found = self.parts.get(str(address.part))
         if found is None:
             raise UsageError(f"no {address.kind} {quoted(address.name)} in the project {self.project.name}",
                              code="no-such-part", subject=str(address.part))
         return found
 
-    def owner(self, subject: str) -> Part | None:
+    def owner(self, subject: str) -> ProjectPart | None:
         """The part a finding's subject names — its address, a value's in it, or a file of it,
         `<kind>:<name>@<file>` (projects.md § 5): `observe.py`'s findings are its part's; none for a
         file that is no part's."""
@@ -185,7 +185,7 @@ class Opened:
         return {h.name: h for h in self.held.values() if h.part == address.part}
 
 
-def named(opened: Opened, kind: str, name: str) -> Part | None:
+def named(opened: Opened, kind: str, name: str) -> ProjectPart | None:
     """The part a name of ``kind`` names, loaded or not (materials.md § 4): for a kind the layout
     declares with a global library, `GLOBAL/<name>` names the library's, and any other name the
     project's own first, then the library's; for any other kind, the project's own. None where
@@ -407,7 +407,7 @@ def _load(opened: Opened, home: Home, file: str, address: Address, others: list[
                             message=p.reason, right=p.right, choices=p.choices)
                       for p in problems]
     folder = str(PurePosixPath(file).parent) if k.shape == "folder" else None
-    part = Part(address=address, file=shown, data=data, folder=None if folder is None else home.shown(folder))
+    part = ProjectPart(address=address, file=shown, data=data, folder=None if folder is None else home.shown(folder))
     opened.parts[str(address)] = part
     if folder is not None or k.optional:
         _hold(opened, part, k, others, home, folder, given)
@@ -419,7 +419,7 @@ def _library(opened: Opened, kind: str, library: Library, context: dict,
     holds and its record of femkit's copies; and each of its parts a loaded part of the project
     names, loaded as `GLOBAL/<name>` (`_take`)."""
     held = _held(opened, kind, library)
-    opened.libraries[kind] = Listed(library=library, there=library.place.is_dir(), names=tuple(sorted(held)),
+    opened.libraries[kind] = OpenedLibrary(library=library, there=library.place.is_dir(), names=tuple(sorted(held)),
                                     shipped=_record(opened, library))
     _take(opened, kind, _wanted(opened, kind), context, held, given)
 
@@ -496,7 +496,7 @@ def _stray(opened: Opened, file: str, why: str) -> Issue:
                  message=why + (f"; put your own files in {own[0]}/" if own else ""))
 
 
-def _hold(opened: Opened, part: Part, kind: PartKind, others: list[str], home: Home, folder: str | None,
+def _hold(opened: Opened, part: ProjectPart, kind: PartKind, others: list[str], home: Home, folder: str | None,
           given: dict[Address, str]) -> None:
     """A part's other files (projects.md § 6): those its kind fixes, those it may hold where they
     are there, and — once its own file loads — those it declares by a `file` reference; each read
@@ -594,7 +594,8 @@ def copy_output(opened: Opened, relative: str, source: Path) -> Path:
 #: What each step of a path the door forms may be (projects.md §§ 3, 5): a study, by its name; a
 #: stage's kind, one step of the name rule; an ID, a SHA-256 in hexadecimal; a launch folder's name,
 #: one step of a file's path.
-STEPS = {"study": names.NAME.pattern, "kind": names.STEP, "id": addresses.ID.pattern, "name": names.FILE_STEP}
+STEPS = {"study": names.NAME.pattern, "machine": names.FILE_STEP, "kind": names.STEP, "id": addresses.ID.pattern,
+         "name": names.FILE_STEP}
 
 
 def _formed(opened: Opened, what: str, **steps: str) -> str:
@@ -611,38 +612,40 @@ def _named(opened: Opened, made: addresses.Made) -> None:
                          code="bad-address", subject=str(made))
 
 
-def holder(layout: Layout) -> str:
-    """The folder that holds stages, as the layout declares it (projects.md § 4): `runs`."""
-    return next(f for f, v in layout.folders.items() if "stage" in v.holds)
+def _machine(machine: str) -> None:
+    """``machine`` as one step of a run folder's path (projects.md §§ 2, 5): a machine record's name;
+    a `ValueError` otherwise — femkit's defect, since the jobs domain names the machine."""
+    if not re.fullmatch(STEPS["machine"], machine) or machine in (".", ".."):
+        raise ValueError(f"{quoted(machine)} is no machine's name: one step of a file's path")
 
 
-def made_steps(layout: Layout, kinds: Iterable[str]) -> frozenset[str]:
-    """Each step a path the folder holding stages forms takes right after a study's name
-    (projects.md § 5): a fixed one as itself — a launch folder's `launch`; a stage's kind as each
-    of ``kinds``, the stage kinds declared — which no step of a study's name may be, so no study's
-    folder under `runs/` lies inside another's."""
-    steps: set[str] = set()
-    for path in layout.folders[holder(layout)].holds.values():
-        after = path.split("/")[1]
-        held = parsed(after)
-        steps |= {after} if not held else set(kinds) if held[0].name == "kind" else set()
-    return frozenset(steps)
+def run_folder(opened: Opened, study: str, machine: str) -> Path:
+    """A study's run folder for one machine (projects.md § 2; jobs.md § 1): the steps of a stage's
+    folder, as the layout declares it, up to the machine's — `runs/<study>/<machine>/`."""
+    names.check(study, what="a study's name")
+    _machine(machine)
+    steps = opened.layout.formed("stage").split("/")
+    upto = next(i for i, step in enumerate(steps) if any(p.name == "machine" for p in parsed(step)))
+    return opened.project.path(render("/".join(steps[:upto + 1]), {"study": study, "machine": machine}))
 
 
-def stage_folder(opened: Opened, study: str, kind: str, id: str) -> Path:
-    """A stage's calculation folder (projects.md §§ 2, 6; workflow.md § 4), by its study, its kind
-    and its ID, as the layout declares the folder that holds it: `runs/<study>/<kind>/<id>/`.
-    Formed by the door alone; the jobs domain writes inside it (jobs.md § 1.1)."""
+def stage_folder(opened: Opened, study: str, machine: str, kind: str, id: str) -> Path:
+    """A stage's calculation folder (projects.md §§ 2, 6; workflow.md § 4), by its study, the machine
+    whose run folder holds it, its kind and its ID, as the layout declares the folder that holds it:
+    `runs/<study>/<machine>/<kind>/<id>/` (jobs.md § 1). Formed by the door alone; the jobs domain
+    writes inside it (jobs.md § 1.1)."""
     _named(opened, addresses.Stage(study, kind, id))
-    return opened.project.path(_formed(opened, "stage", study=study, kind=kind, id=id))
+    _machine(machine)
+    return opened.project.path(_formed(opened, "stage", study=study, machine=machine, kind=kind, id=id))
 
 
-def launch_folder(opened: Opened, study: str, name: str) -> Path:
-    """A launch folder of a study (projects.md §§ 2, 6; jobs.md § 1.2), by its name, as the layout
-    declares the folder that holds it: `runs/<study>/launch/<name>/`. Formed by the door alone; the
-    jobs domain writes inside it."""
+def launch_folder(opened: Opened, study: str, machine: str, name: str) -> Path:
+    """A launch folder of a study (projects.md §§ 2, 6; jobs.md § 1.2), by its machine and its name,
+    as the layout declares the folder that holds it: `runs/<study>/<machine>/launch/<name>/`. Formed
+    by the door alone; the jobs domain writes inside it."""
     _named(opened, addresses.Launch(study, name))
-    return opened.project.path(_formed(opened, "launch", study=study, name=name))
+    _machine(machine)
+    return opened.project.path(_formed(opened, "launch", study=study, machine=machine, name=name))
 
 
 def case_file(opened: Opened, study: str, id: str) -> str:
@@ -663,7 +666,7 @@ def definitions_file(opened: Opened, study: str) -> str:
     return _formed(opened, "definitions", study=study)
 
 
-def comment(opened: Opened, part: Part, keys: tuple[str, ...]) -> str | None:
+def comment(opened: Opened, part: ProjectPart, keys: tuple[str, ...]) -> str | None:
     """The comment the person wrote directly above ``keys`` in ``part``'s file, as its text reads
     (`persist.key_comments`): what a definition or an observable is, in their words — the
     `long_name` the one store gives it (models.md § 3); none where none is written."""
@@ -694,16 +697,30 @@ def cases(opened: Opened) -> dict[str, dict[str, str]]:
     return found
 
 
-def stages(opened: Opened, study: str) -> dict[tuple[str, str], Path]:
-    """Every stage's calculation folder of ``study`` the project holds, by its kind and its ID:
+def stages(opened: Opened, study: str, machine: str | None = None) -> dict[tuple[str, str, str], Path]:
+    """Every stage's calculation folder of ``study`` the project holds, by the machine whose run
+    folder holds it, its kind and its ID — in ``machine``'s run folder alone, where one is named:
     each folder, holding a file, where the layout declares a stage's folder is formed (projects.md
-    § 2) — what `case list` reads a stage's `stage.json` in, whichever machine made it (workflow.md
-    § 4)."""
-    stage = _pattern(opened, "stage", study=study)
-    found: dict[tuple[str, str], Path] = {}
+    § 2) — what a reader finds a stage's `stage.json` in (workflow.md § 4)."""
+    stage = _pattern(opened, "stage", study=study, **({"machine": machine} if machine is not None else {}))
+    found: dict[tuple[str, str, str], Path] = {}
     for f in opened.files:
         if (match := stage.match(f)) and f[match.end():].startswith("/"):
-            found.setdefault((match["kind"], match["id"]), opened.project.path(f[:match.end()]))
+            held = match.groupdict()
+            found.setdefault((held.get("machine", machine), held["kind"], held["id"]),
+                             opened.project.path(f[:match.end()]))
+    return found
+
+
+def launches(opened: Opened, study: str, machine: str) -> dict[str, Path]:
+    """Every launch folder of ``study`` in ``machine``'s run folder the project holds, by its name:
+    each folder, holding a file, where the layout declares a launch folder is formed (projects.md
+    § 2; jobs.md § 1.2)."""
+    launch = _pattern(opened, "launch", study=study, machine=machine)
+    found: dict[str, Path] = {}
+    for f in opened.files:
+        if (match := launch.match(f)) and f[match.end():].startswith("/"):
+            found.setdefault(match["name"], opened.project.path(f[:match.end()]))
     return found
 
 
@@ -789,7 +806,7 @@ def write_part(home: Home, layout: Layout, kind: str, name: str, files: Mapping[
     return persist.write_folder(folder, files)
 
 
-def unloadable(opened: Opened, part: Part, why: str, next: Iterable[Action] = (), *,
+def unloadable(opened: Opened, part: ProjectPart, why: str, next: Iterable[Action] = (), *,
                subject: Address | None = None) -> UsageError:
     """The one refusal of a part that does not load, or cannot be read (projects.md § 6): `UsageError`
     `unloadable`, its subject the address asked for — the part's, by default — carrying the findings
@@ -798,7 +815,7 @@ def unloadable(opened: Opened, part: Part, why: str, next: Iterable[Action] = ()
                       issues=[i for i in opened.issues if opened.owner(i.subject) is part])
 
 
-def loaded(opened: Opened, part: Part, next: Iterable[Action] = ()) -> Part:
+def loaded(opened: Opened, part: ProjectPart, next: Iterable[Action] = ()) -> ProjectPart:
     """``part``, or refused, `unloadable` (`unloadable`), where it does not load: what every command
     that needs a part's content asks, and nothing else does."""
     if part.data is None:
@@ -808,9 +825,8 @@ def loaded(opened: Opened, part: Part, next: Iterable[Action] = ()) -> Part:
 
 def text(opened: Opened, address: Address) -> str:
     """The text of the file an address names, as the project read it, comments kept: a part's own
-    file, or a folder part's file (`component:bowtie@geometry.py`, projects.md § 5); a value's text
-    is its TOML. Refused, `unloadable` (`unloadable`), for a file that could not be read — or is not
-    UTF-8 text — or a value in a part that is not TOML."""
+    file, or a folder part's file (`component:bowtie@geometry.py`, projects.md §§ 5, 6). Refused,
+    `unloadable` (`unloadable`), for a file that could not be read, or is not UTF-8 text."""
     part = opened.part(address)
     if address.file is not None:
         held = opened.held_by(part.address).get(address.file)
@@ -824,37 +840,29 @@ def text(opened: Opened, address: Address) -> str:
     held = opened.texts.get(part.file)
     if held is None:
         raise unloadable(opened, part, "could not be read", subject=address)
-    if not address.path:
-        return held
-    try:
-        doc = persist.toml_document(held)
-    except ValueError as exc:
-        raise unloadable(opened, part, f"is not TOML, so {address} cannot be read: {exc}", subject=address) from None
-    if not persist.document_has(doc, address.path):
-        raise UsageError(f"{address} holds no value", code="no-such-value", subject=str(address))
-    return persist.document_text(doc, address.path)
+    return held
 
 
-def file(opened: Opened, address: Address) -> view.File:
+def file(opened: Opened, address: Address) -> view.NodeFile:
     """The file ``address`` names — a part's own, or a folder part's file — as the project read it,
     once (projects.md § 6): its text and the SHA-256 of its bytes the opened project keeps, what a
     save sends back (§ 7); neither where it could not be read (web.md § 7.6); and its path as a
     finding names it (core.md § 10), so a finding is marked at its line: the part's file, or the
     folder part's file by its path from the part's folder; and the action that saves it, exactly as
     the person types it — `project save` of its address and that SHA-256, its text the one value to
-    fill — none where it could not be read (`File.save`, projects.md § 7)."""
+    fill — none where it could not be read (`NodeFile.save`, projects.md § 7)."""
     part = opened.part(address)
     held = opened.held_by(part.address).get(address.file) if address.file is not None else None
     path = part.file if address.file is None else held.file if held is not None else f"{part.folder}/{address.file}"
     try:
         read = text(opened, Address(address.kind, address.name, file=address.file))
     except UsageError:
-        return view.File(address=str(address), path=path)
+        return view.NodeFile(address=str(address), path=path)
     kept = held.sha256 if held is not None else opened.sha256[part.file]
     save = view.command(PROJECT_SAVE, label=f"save {path}", note="saves it as typed, showing first what changes",
                         project=opened.project.name, address=str(address), sha256=kept,
                         fills=[view.Fill(field="text", label="the file's new text, as typed")])
-    return view.File(address=str(address), path=path, text=read, sha256=kept, save=save)
+    return view.NodeFile(address=str(address), path=path, text=read, sha256=kept, save=save)
 
 
 # ------------------------------------------------------------------ what a copy takes (projects.md §§ 4, 7)
@@ -901,7 +909,7 @@ def _kinds_of(ref: str, layout: Layout) -> list[str]:
     return [t for t in ref.split("|") if t in layout.kinds]
 
 
-def _citations(opened: Opened) -> list[tuple[Part, tuple, str, Address]]:
+def _citations(opened: Opened) -> list[tuple[ProjectPart, tuple, str, Address]]:
     """Every citation of a part: (the citing part, the location, how it is held, the part cited,
     as `named` finds it — a global library's by its `GLOBAL/` name). A `ref` offering
     alternatives cites the kind that has a part of that name — the first, when none has: a
@@ -918,7 +926,7 @@ def _citations(opened: Opened) -> list[tuple[Part, tuple, str, Address]]:
     return out
 
 
-def _citing(part: Part, location: tuple) -> Address:
+def _citing(part: ProjectPart, location: tuple) -> Address:
     """The value that cites: a list's item by its list — entries are keyed by name, never by position."""
     keys = tuple(str(p) for p in location if not isinstance(p, int))
     return Address(part.address.kind, part.address.name, keys)

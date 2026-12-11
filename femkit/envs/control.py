@@ -20,14 +20,15 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import dirs, locks, persist, states, text, view
+from femkit.core import commandline, dirs, locks, persist, states, text, view
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.schema import Model, render
 from femkit.definitions import catalogue
+from femkit.definitions.groups import group_name
 from femkit.envs import layout, requests, start
-from femkit.envs.manager import VARIABLE, made, resolve
+from femkit.envs.manager import VARIABLE, resolve
 
 STAMP = "control.sha256"           # in the control prefix's records; written last by the install script
 LINK_RECORD = "control.link"       # beside it: where `env bootstrap` linked the `femkit` command (envs.md § 8.3)
@@ -46,8 +47,16 @@ SCRIPT_DATA = dirs.INSTALL_SCRIPT.with_name("install-env-data.sh")   # in the ch
                                                                      # data, which it sources by this name (§ 8)
 
 
+#: The operation that lists the web servers running here, each holding the control environment
+#: (web.md § 4): what the install script names when a running femkit holds the control lock (§ 8.2).
+SERVERS = "serve.status"
+
+
 def shell_word(value: str) -> str:
-    """``value`` as one single-quoted shell word, each `'` in it written `'\\''`."""
+    """``value`` as one single-quoted shell word, each `'` in it written `'\\''`: always quoted, so the
+    `femkit` command's text has one shape whatever its paths hold, which `doctor` holds a command to
+    (`written`, envs.md § 8.3). Where nothing matches the text it writes, femkit quotes by
+    `shlex.quote`, which leaves a plain word bare."""
     return "'" + value.replace("'", "'\\''") + "'"
 
 
@@ -82,26 +91,17 @@ def _lines(name: str, lines: list[str]) -> list[str]:
 
 
 def script_data(ctx: Context) -> str:
-    """The install script's data, `scripts/install-env-data.sh` (envs.md § 8): all the script reads
-    of femkit's declarations, as plain bash assignments, so the script parses no TOML and no JSON.
-    Each manager kind, in the kinds' order: its name, its variable (`activate.executable`), the
-    variable an active environment of it sets (`activate.active`), the folder that marks an
-    environment, and the commands the script runs, each an argument template whose `{exe}`,
-    `{name}`, `{channel}` and `{file}` the script fills; the verbs that change environments, each
-    `env` verb not declared `reads`; the control environment's name and the paths in its prefix the
-    script tests or writes; how femkit is started (`START_FLAGS`, `ENTRY`); the home rule and the
-    control lock's name, for the lock's place; the command line's own words for a refusal and its
-    next steps (`commandline.toml`); the clean start's lines and what femkit's own process sheds,
-    by `envs/start.py`, their one writer; the variable that hands femkit the manager. `femkit
-    schema docs` writes it."""
+    """The install script's data, `scripts/install-env-data.sh`: all the script reads of femkit's
+    declarations, as plain bash assignments, so the script parses no TOML and no JSON — each item
+    as envs.md § 8's one list names it. `femkit schema docs` writes it."""
     kinds = catalogue.managers(ctx)                    # in their `order`
     process = catalogue.process(ctx)
     schedulers = catalogue.schedulers(ctx).values()
     home = catalogue.home(ctx)
     words = catalogue.load(ctx).commandline.words
-    group = requests.ENV_INSTALL.name.partition(".")[0]
-    changing = [v.name.partition(".")[2] for v in view.verbs()
-                if v.name.partition(".")[0] == group and v.effect != "reads"]
+    group = group_name(requests.ENV_INSTALL.name)                  # by the one function (api.md § 6)
+    changing = [commandline.verb_words(v.name)[-1] for v in view.verbs()
+                if v.effect != "reads" and group_name(v.name) == group]
     definitions = dirs.definitions().relative_to(dirs.checkout())
     records = layout.records(Path())
     out = ["# What scripts/install-env.sh reads of femkit's declarations (envs.md § 8), written by",
@@ -113,12 +113,13 @@ def script_data(ctx: Context) -> str:
            f"GROUP={shlex.quote(group)}",
            _array("CHANGING_VERBS", changing),
            "# The control environment: its name with the manager, the two lists it is made from, from the",
-           "# checkout, and the paths in its prefix the script tests or writes.",
+           "# checkout, and the paths in its prefix the script tests, writes or carries across a rebuild.",
            f"CONTROL_NAME={shlex.quote(catalogue.naming(ctx).control)}",
            _array("CONTROL_FILES", [str(f) for f in catalogue.control_files(definitions)]),
            f"CONTROL_PYTHON={shlex.quote(str(layout.PYTHON))}",
            f"CONTROL_STAMP={shlex.quote(str(records / STAMP))}",
            f"CONTROL_LINK_RECORD={shlex.quote(str(records / LINK_RECORD))}",
+           f"CONTROL_COMMAND={shlex.quote(str(LAUNCHER))}",
            "# How femkit is started on the control Python, as the `femkit` command starts it: these flags,",
            "# then its entry, by its path in the checkout.",
            _array("START_FLAGS", list(START_FLAGS)),
@@ -128,6 +129,8 @@ def script_data(ctx: Context) -> str:
            f"HOME_DEFAULT={shlex.quote(home.default)}",
            f"HOME_LOCKS={shlex.quote(home.folders.locks)}",
            f"CONTROL_LOCK={shlex.quote(locks.lock_name(dirs.CONTROL))}",
+           "# The line that lists the web servers running, each of which uses the control environment.",
+           f"SERVERS={shlex.quote(view.command(view.verb(SERVERS)).command)}",
            "# The command line's own words for a refusal and the heading of its next steps: {reason} and",
            "# {sentence} are filled by the script; INSTEAD is the sentence of a refusal's next steps.",
            f"REFUSED={shlex.quote(words.refused)}",
@@ -158,8 +161,8 @@ class ControlFacts:
     """What is observed of the control environment (envs.md § 2.4), and its `femkit` command (§ 8.3)."""
 
     prefix: bool           # the manager lists the control environment, and its prefix is there
-    environment: bool      # it holds conda-meta/
-    python: bool           # its bin/python can be run
+    environment: bool      # it holds the folder the named manager's kind marks an environment with
+    python: bool           # its own python can be run
     stamp: str | None      # the stamp's text; None: no stamp
     digest: str | None     # the SHA-256 of channels.txt then control.txt, read beside a stamp
     launcher: bytes | None   # its `femkit` command's bytes (envs.md § 8); None: there is none
@@ -215,15 +218,17 @@ def prefix(ctx: Context) -> Path | None:
 
 
 def facts(ctx: Context) -> ControlFacts:
-    """The control environment's facts, read from the prefix the manager lists — its `femkit` command
-    held to the one `env bootstrap` writes (`written`). No manager named, `prefix` refuses first."""
+    """The control environment's facts, read from the prefix the manager lists — the folder its kind
+    marks an environment with, the named manager's alone, as the install script tests it (envs.md
+    § 2.4, rule 2); its `femkit` command held to the one `env bootstrap` writes (`written`). No
+    manager named, `prefix` refuses first."""
     where = prefix(ctx)
     if where is None:
         return ControlFacts(prefix=False, environment=False, python=False, stamp=None, digest=None, launcher=None,
                             written=False, linked=False)
     stamp = persist.read_text(layout.records(where) / STAMP)   # None: there is none
     held, launcher = link(where), persist.read_bytes(where / LAUNCHER)
-    return ControlFacts(prefix=where.exists(), environment=made(where, catalogue.managers(ctx)),
+    return ControlFacts(prefix=where.exists(), environment=(where / resolve(ctx).kind.environment).is_dir(),
                         python=os.access(layout.python(where), os.X_OK), stamp=stamp,
                         digest=catalogue.control_digest(ctx.definitions) if stamp is not None else None,
                         launcher=launcher, written=written(ctx, launcher, layout.python(where)),

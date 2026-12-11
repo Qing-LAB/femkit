@@ -4,8 +4,9 @@
 **Status:** current; what is not built yet is marked so
 **Authority:** what an operation is and how it is declared
 (`femkit/core/operations.py`); the operation registry (`femkit/registry.py`,
-with `femkit/reference.py` beside it); and the command line over it
-(`femkit/cli/`). The web surface over it is [`web.md`](web.md)'s.
+with `femkit/reference.py` beside it); the list of femkit's surfaces; and the
+command line over the registry (`femkit/cli/`). The web surface over it is
+[`web.md`](web.md)'s.
 
 ## The short version
 
@@ -14,8 +15,10 @@ with `femkit/reference.py` beside it); and the command line over it
 | Everything femkit does for a person is an **operation**, declared once: its name, its request model and result model, its effect (whether it reads, changes or removes), and its lock subject | 2 |
 | An operation that changes something is **plan, then apply**. The plan is printable, it is what `--dry-run` shows, and it is what the person consents to. It holds no moment, so two plans of an unchanged world are one | 3 |
 | The command line and the web are **generic adapters**. Every command and route is derived from the declarations. Neither holds a decision, or a branch for one operation | 4; [`web.md`](web.md) |
+| Three more ways in stand outside the registry, each for its reason: the install script, which hands every verb to `femkit env` before femkit's environment exists; `bash job.sh` in a job folder, which runs that job with no femkit installed; and `bash run.sh` in a stage folder, which runs that one stage | 1.1 |
 | Request fields become options and arguments, and the field's description is the help | 4.1 |
 | One result model gives the text a person reads, the JSON a program reads, and the exit code | 2.3, 4.3 |
+| An operation's next steps are the actions its subject's state allows, through one function. None is written by hand | 2.3 |
 | An operation reaches files, processes and configuration only through its **`Context`** | 2.4 |
 | Adding a verb is one declared operation, and no surface file changes | 6 |
 
@@ -27,6 +30,26 @@ the web page, a test. Behaviour cannot drift between surfaces, because there
 is only one copy of it. A test drives an operation directly. A surface test
 checks only the generic adapter, once.
 
+### 1.1 The surfaces
+
+Each way into femkit is named here once, with what it serves and why it
+exists:
+
+| surface | serves | why it exists |
+|---|---|---|
+| the command line, `femkit/cli/` (§ 4) | every operation | a terminal, and a script that reads `--json` |
+| the page ([`web.md`](web.md)) | every operation but those marked for the command line alone (§ 2.2, `surfaces`) | a project drawn, as its flowchart and its runs, and a project the person's own tools may not reach |
+| the page alone | `project save`, `project upload` (§ 2.2, `surfaces`) | the request is a text the person typed in the page, or a file the person sent from it |
+| the install script, `scripts/install-env.sh` ([`envs.md`](envs.md) § 8) | every verb of `femkit env`, handed on unchanged | femkit's own environment must exist before femkit's Python can run. The script finds the package manager, makes that environment, and then hands over |
+| `bash job.sh`, in a job folder `study prep` wrote ([`jobs.md`](jobs.md)) | that job: its stages' run scripts, in order. By hand, the study's geometry job runs first, then each case's job. `job launch` starts the same script. With `--dry-run`, it shows what each stage would link and run, and writes nothing | a study runs where femkit is not installed. Everything a job runs is written in the study's run folder at prep, and its runs write their own records, which femkit reads afterwards |
+| `bash run.sh`, in a stage folder ([`jobs.md`](jobs.md)) | that stage's run, as `job.sh` runs it. With `--dry-run`, it prints how the run enters its environment and what it would run, and runs nothing | a stage is read, tried and run on its own: its run script is the one place that says how its run enters its environment and what it runs |
+
+The registry builds the first three (§ 6). The install script, `job.sh` and
+`run.sh` are no adapters over it: none builds an operation. `bash job.sh`
+is not built yet, and today a run starts only through `job launch`: plan
+§ 4, 14b ([ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 4).
+
 ## 2. Declaring an operation
 
 An operation lives in its domain package, in its operations module:
@@ -35,10 +58,28 @@ says when a domain has a second one). `schema check|docs` live in
 `femkit/reference.py`, because they read every domain
 ([`framework.md`](framework.md) § 1).
 
+- **An operations module serves the surfaces, and no other domain imports
+  it.** What another domain needs from a domain, such as a check, a record
+  or a reader, lies in that domain's library modules, which its own
+  operations module uses too: the one check of a project lies in
+  `models/check.py`, and what a command on one study's stages chooses, its
+  engine and its machine, in `workflow/chosen.py`. One operation composes
+  others: `env bootstrap` runs `config init`'s and `env install`'s plans
+  within its own (§ 3), so `jobs/setup.py` imports their operations; no
+  other module does.
+- **A type has one name across femkit.** No two of femkit's classes share a
+  name, so a request, a result or a record is never taken for another by
+  its name.
+- **One verb for one act.** `study prep` is the one verb that prepares: it
+  writes a study's stages and jobs, and prepares each of them to run
+  ([`jobs.md`](jobs.md)). No verb prepares a stage or a job apart from its
+  study. Today `job prepare` prepares one folder on its own: it goes with
+  plan § 4, 14b.
+
 ### 2.1 A read-only operation
 
 ```python
-class ListRequest(Model):
+class EnvListRequest(Model):
     """No inputs."""
 
 class EnvRow(Model):
@@ -51,11 +92,11 @@ class ListResult(Result):
     def report(self) -> Report:
         return Report(blocks=[Table.of(EnvRow, [r.model_dump() for r in self.rows], "name", "state")])
 
-ENV_LIST = Verb("env.list", ListRequest, on_machine=True, effect="reads",       # beside the request: femkit/envs/requests.py
+ENV_LIST = Verb("env.list", EnvListRequest, on_machine=True, effect="reads",    # beside the request: femkit/envs/requests.py
                 manual="1-install.md")
 
 @operation(ENV_LIST, result=ListResult)
-def env_list(req: ListRequest, ctx: Context) -> ListResult:
+def env_list(req: EnvListRequest, ctx: Context) -> ListResult:
     """Every environment with its definition, state and GPU qualification."""
 ```
 
@@ -79,7 +120,7 @@ class EnvInstall:
 | `result` | a `Result` subclass (§ 2.3) |
 | its effect | read from its verb, and never stated again. `reads`: one function, `(req, ctx) -> result`. It writes nothing but what any reader of a run writes through the run door: a job's word, and an ended job's address removed ([`core.md`](core.md) § 5; [`jobs.md`](jobs.md) §§ 5.1, 5.4). `changes` or `removes`: a class with `plan` and `apply` (§ 3) |
 | `subject` | for a changing operation: the lock subjects it holds while applying (core.md § 5), from the request. Or `"plan"`, when they depend on what the plan observes, and the plan names them. `serve start` is one: on a login node, the server listens on a socket unless asked otherwise ([`web.md`](web.md) § 4) |
-| `surfaces` | where it is offered. By default, that is the command line and the page. The command line alone offers an operation that would stop or hold the server the page talks to: `serve start`, `foreground`, `restart`, `stop`. A next step that names one of these is drawn on the page as its command line, to copy. The page alone offers an operation whose request is a text a person typed in the page, `project save` ([`projects.md`](projects.md) § 7). Its command-line form would be an option carrying a file's content (§ 4). The page alone also offers an upload the person sends from the page, `project upload`; on the command line, the person copies a file into the project themselves. The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes, and the page declaration's check. The command line writes a next step that names an operation of the page alone as where it is on the page, never as a command (not built yet, plan § 4, G) |
+| `surfaces` | where it is offered (§ 1.1). By default, that is the command line and the page. The command line alone offers two kinds of operation. The first would stop or hold the server the page talks to: `serve start`, `foreground`, `restart`, `stop`. The second reads the person's shell: its path, its modules, its package manager. These are `env bootstrap`, `env install`, `env validate`, `config init` and `job probe`. The page's server is a child started clean ([`web.md`](web.md) § 4), which sees none of that shell, so the same operation run from the page would measure another machine than the person's. The mark is the operation's, so `job probe` without `--write` is the command line's too: it measures the same shell. A next step that names any of these is drawn on the page as its command line, to copy. The page alone offers an operation whose request is a text a person typed in the page, `project save` ([`projects.md`](projects.md) § 7). Its command-line form would be an option carrying a file's content (§ 4). The page alone also offers an upload the person sends from the page, `project upload`; on the command line, the person copies a file into the project themselves. The registry decides each surface's set once (`registry.offered`): the command line's commands, the page's routes, and the page declaration's check. The command line writes a next step that names an operation of the page alone as where it is on the page, never as a command (not built yet, plan § 4, G) |
 | docstring | the command's help and the route's description |
 
 The name is unique. A second `Verb` of one name with another request is
@@ -109,6 +150,20 @@ class Outcome(Result):                    # the result of apply
   program reads is `model_dump(mode="json")`, and nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`. The exit code follows it (§ 4.3).
+- **Next steps come from the subject's table.** Every next step an
+  operation gives, in its outcome, its refusal or a finding, is an action
+  its subject's state allows. One function builds it, the state machines'
+  `Machine.next` ([`core.md`](core.md) § 7). An outcome that ends with
+  one step of its subject's names that step's row: `project new`, `material
+  import` into a project and `project demos` end with the project folder's
+  `check`. The line a job ends with is prep's, composed by one function and
+  written into the job's folder ([`jobs.md`](jobs.md) § 1.2), and no domain
+  hands one down (§ 6). No operation writes a next step by hand. Not built
+  yet: the job commands' and `result show`'s next steps come from the run
+  layer's tables with plan § 4, 14b; the rest that still stand in code —
+  `env install`'s `env log` after a failed install, a removed project's
+  restore, a save's impact (`project check`, `case list`, `study prep`,
+  `job cancel`) and `doctor`'s — with plan § 4, checklist item 14f.
 - **An upload in, a file out: one shape each, served by every surface.**
   - **An upload** is a request field declared `upload`
     (`json_schema_extra={"upload": true}`, [`core.md`](core.md) § 2). That
@@ -254,8 +309,10 @@ line never loses whose it is.
      grammar: it is handed each value with its row of the engine's map, and
      it decides nothing ([`translation.md`](translation.md) § 7).
 
-   `observe` never runs either of them. The plan lists every step with its
-   command line.
+   `observe` never runs either of them. Today prep's `observe` computes the
+   definitions, or reads them from femkit's cache, and runs the input
+   writers: not built yet: plan § 4, T, slice 2. The plan lists every step
+   with its command line.
 
    **A plan holds nothing that differs between two plans of an unchanged
    world**: no moment, no random value, nothing of the process that made
@@ -263,7 +320,7 @@ line never loses whose it is.
    apply plans again, and matches that digest against the plan the person
    saw ([`web.md`](web.md) § 1). A name or a record made from a moment is
    made when its step runs, at apply, and the outcome names it: a trash
-   entry, a demo's `replaced/<moment>/`, the time a machine record states.
+   entry, a demo's `replaced/<moment>/`, the time a machine's record states.
    The plan says where it goes without the moment: to the trash, `.trash/`,
    or aside into the demo's `replaced/` ([`projects.md`](projects.md) § 7;
    [`jobs.md`](jobs.md) § 9.1).
@@ -357,8 +414,9 @@ adapter, and nothing specific to one operation.
   that asks consent, and the headings and lines it writes of its own. They
   are one declaration of this surface, `femkit/data/commandline.toml`, read
   by one model, `core/commandline.py`'s `CommandLine`
-  (`commandline.declared()`). `schema check` checks it. The test of every
-  help holds it to the lengths of [`../README.md`](../README.md) § 3.2 T2.
+  (`commandline.declared()`). `schema check` checks it. The review holds
+  every help to the lengths of [`../README.md`](../README.md) § 3.2 T2, as
+  it holds the code's discipline ([`testing.md`](testing.md) § 3).
   No sentence of the command line's is written in code.
 - A command or argument the person leaves out, or a value not among its
   choices, is said as the person types it, such as `--as` or `STUDY`. The
@@ -370,7 +428,8 @@ adapter, and nothing specific to one operation.
 person, 2026-11-25). A request field chooses how femkit acts, and it is
 generic and justified where it is declared. It may choose:
 
-- which machine record;
+- which machine, `--machine`: a second machine is a second run folder
+  ([`jobs.md`](jobs.md) § 1);
 - whether to wait, and whether to only show;
 - what to display;
 - a setting of femkit's own at install;
@@ -383,7 +442,12 @@ generic and justified where it is declared. It may choose:
 What a calculation is, such as its resources, a recipe's description of its
 mesh, or a definition, is stated in the person's files and scripts. An
 option never sets, overrides or tunes it. So no command writes into the
-person's files behind their own editing.
+person's files behind their own editing. One value alone is restated by an
+option: the job's wall, `job launch --wall`, for that launch alone.
+Everything else a job asks is decided at prep, from the study's tables, and
+a launch sends what prep wrote ([`jobs.md`](jobs.md) § 5;
+[ADR 0037](../decisions/0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+decision 6).
 
 One option chooses which party solves, the person's own decision
 (2026-11-27): `--engine`, the engine that solves a study, which no file
@@ -392,10 +456,18 @@ the calculation, which every engine solves the same
 ([`workflow.md`](workflow.md) § 7;
 [ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)
 decision 1). It is one request field, `models.requests.engine`. Every
-command that names who solves takes it, as every command naming a machine
-record takes `jobs.requests.target`. Each command declares with that field
-whether it is required, or whether it takes two of it. No command reads its
-absence as no engine chosen ([`models.md`](models.md) § 11.1;
+command that names who solves takes it, as every command that reads or
+writes a study's run facts takes one field for the machine,
+`jobs.requests.machine`, `--machine`. [`framework.md`](framework.md) § 7.2
+lists those commands. `case list`, which shows cases alone, takes none.
+Every next step femkit composes for a run folder carries its `--machine`,
+as it carries `--project` ([`jobs.md`](jobs.md) §§ 1, 1.2). Today that
+field is `jobs.requests.target`, spelt `--target`: the code follows with
+plan § 4, 14b. Each command declares with the engine's field whether it
+is required, or whether it takes two of it. No command reads its
+absence as no engine chosen. A missing one is refused one way,
+`engine-unchosen`, offering the engines that can solve the study, as the
+field declares it once ([`models.md`](models.md) § 11.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 14).
 
 ### 4.1 From request fields to options
@@ -405,12 +477,22 @@ absence as no engine chosen ([`models.md`](models.md) § 11.1;
 | `json_schema_extra={"cli": "argument"}` | a positional argument. A `list[...]` field takes one or more |
 | `json_schema_extra={"cli": "words"}` | a positional argument whose words are taken as typed, a word that begins with `-` among them: `config set`'s value, such as a preamble line `module load mamba` ([`config.md`](config.md) § 3.2). A word that looks like an option its command does not know goes into that argument. The command's own options are still read as options |
 | `json_schema_extra={"cli": "--from"}` | an option spelt so, where the field's name cannot be the word: `project new`'s `source` is `--from` |
-| `json_schema_extra={"hidden": True}` | an option femkit itself writes and the person never types: the walk of a job's sequence writes `job launch --in-sequence … --in-job …` ([`jobs.md`](jobs.md) § 4.2). It is taken as any option, and left out of the command's help and the page's form ([`core.md`](core.md) § 2) |
 | `bool`, default `False` | a flag, `--name`. A `bool` field with another default cannot be written as a flag, and is refused when the operation is declared |
 | any other field | an option, `--name VALUE`. A `list[...]` field repeats it |
 | a field with no default | required |
 
+Every option is one the person may type, and every help and form shows it.
+Today a sequence's walk writes two options the person never types,
+`--in-sequence` and `--in-job`, marked `hidden` and left out of the help and
+the page's form ([`core.md`](core.md) § 2): they, and the mark with them, go
+with plan § 4, 14b.
+
 - Underscores become dashes (`cuda_architectures` → `--cuda-architectures`).
+- **A study is the first argument.** Every command that needs a study names
+  it first, as the argument `STUDY`: `study prep STUDY`,
+  `study flow STUDY`, `result show STUDY`, `result compare STUDY`. A command
+  for which a study is optional takes it as an option, `--study`:
+  `project graph`, `case show`, `case match`.
 - **The request model alone validates a value.** The adapter passes the
   words as they are typed, with no type or presence check of its own. So a
   missing argument and a word that is no number are the request's problems
@@ -514,6 +596,12 @@ written by [`../README.md`](../README.md) § 3.2.
 - **Values are shown as typed**, never as Python or JSON: a path as a path,
   a command line as a command line (`module load mamba`), a list joined by
   spaces, and `unset` and `none` in words (`text.show`).
+- **A state is said by its word, with its name beside it.** Wherever a
+  state is shown, on the command line as on the page, the card's word a
+  person reads comes first (`needs update`), then the state's own name
+  (`stale`) ([`web.md`](web.md) § 7.6). A subject that is not drawn as a
+  card has no word, and its state's name stands alone
+  ([`core.md`](core.md) § 7).
 - **A value inside a sentence** — a refusal's, a finding's, a file's
   problem's — is set apart in backticks, `` `Bowtie` ``, never in Python's
   quotes. A name or a word the person typed is shown as typed. A value
@@ -617,7 +705,6 @@ def register_verbs(name, verbs: Iterable[Verb]) -> None   # the verbs the module
                                              # vocabulary beside every other name's, replacing what `name`
                                              # handed before. femkit's start does this for each module of
                                              # DOMAINS, with its operations' verbs, and a test for verbs of its own
-def group_name(operation) -> str             # an operation's command group, by its name's prefix
 ```
 
 The registry holds four lists, each the one list of its kind: where
@@ -644,8 +731,8 @@ something, and what binds a state machine.
 
 Adding such a module adds a line to `PARTS`. A module that hands the jobs
 domain something declares it in one shape too, `HANDS =
-jobs.makers.HandDown(...)`, with its `makers`, `places` and `setup` (below).
-Adding one adds a line to `HANDING`.
+jobs.makers.HandDown(...)`, with its `setup` (below). Adding one adds a
+line to `HANDING`.
 
 The command groups are one table of data, `femkit/data/groups.toml`. It is a
 type of shipped definition that the catalogue loads
@@ -656,9 +743,11 @@ and the help of `femkit` itself. Each group has its title, its one sentence
 as `femkit --help` lists it, the chapter of the manual that explains it, and
 the icon and accent token the page bands it apart by. The command line reads
 its sentence and its chapter. The page reads its title, icon and accent, in
-its order ([`web.md`](web.md) § 8.1). `schema check` holds the table to the
-operations one to one: a group no operation has, or an operation of no
-group, is refused at its key.
+its order ([`web.md`](web.md) § 8.1). An operation's group is its name's
+prefix, by one function beside the table's model,
+`definitions.groups.group_name`, which every reader of a group uses.
+`schema check` holds the table to the operations one to one: a group
+no operation has, or an operation of no group, is refused at its key.
 
 `operations()` is femkit's start. The command line and the web server call
 it before anything else. Besides collecting the operations, it hands each
@@ -686,29 +775,26 @@ it:
 - **The jobs domain.** It hands the jobs domain what the domains above it
   give it, in one declared shape, as a module of `PARTS` registers in one.
   Each module of `HANDING` declares `HANDS = jobs.makers.HandDown(...)`,
-  filled only with what it has, every other field left empty:
-  - `makers`: each a `jobs.makers.MakerSteps`, the operation a launch
-    folder's `maker.json` names, and its one function of next steps. They
-    are `study prep`'s, the workflow's, and, with T, `formulation verify`'s,
-    the results domain's.
-  - `places`: what a launch folder's own place gives its maker's action, the
-    project it lies in (`jobs.makers.Place`; [`jobs.md`](jobs.md) § 1.1).
-    It is the `projects` domain's.
+  filled only with what it has:
   - `setup`: the step a machine's setup ends with, `project demos`. It is
-    the `projects` domain's too, so `env bootstrap`, in `jobs`, ends with it
+    the `projects` domain's, so `env bootstrap`, in `jobs`, ends with it
     while importing nothing above it ([`envs.md`](envs.md) § 7.3).
 
   `register_hands` hands them by one call, `jobs.makers.provide`, every
-  name's at once. The makers are keyed by their operation, so `job launch`,
-  `job status` and a `done` launch folder end with them. A maker's refusal is
-  said, never taken for no steps. Two makers of one operation, or two
-  places, are a defect. The jobs domain imports no maker, and holds what it
-  is handed in that one module ([`jobs.md`](jobs.md) § 1.1).
+  name's at once. The jobs domain imports nothing above it, and holds what
+  it is handed in that one module. No job's next step is handed down:
+  prep writes each job's next line into its folder ([`jobs.md`](jobs.md)
+  § 1.2). Not built yet (plan § 4, 14b): today `HandDown` also holds
+  `makers`, each the operation a job folder's `maker.json` names with its
+  one function of next steps (`study prep`'s, the workflow's), and
+  `places`, the project a job folder lies in (the `projects` domain's).
+  `job launch`, `job status` and a finished job end with the maker's
+  steps.
 - **A registration is by name, and the same name registered again replaces
   what it registered.** `register_parts` and `register_hands` are the calls
   femkit's start makes for each module of `PARTS` and `HANDING`, by the
   module's name. A test makes the same calls for a part kind, a check or a
-  maker of its own, under a name of its own, within its process
+  hand-down of its own, under a name of its own, within its process
   ([`testing.md`](testing.md) § 2.1). No lower layer keeps a registration of
   its own. The door, the check frame and the jobs domain are each handed the
   whole, every name's together. Nothing takes one back but the same call
@@ -728,8 +814,8 @@ it:
   operation's verb, by `register_verbs` for each module of `DOMAINS`,
   through the one `view.provide`. That is the one set a verb is looked up in
   by its name (`view.verb`): for an action's line and effect, an action read
-  back from a file as one just made, a state table's action as its next
-  step is built, and a launch folder's maker. It hands the state machines
+  back from a file as one just made, and a state table's action as its
+  next step is built. It hands the state machines
   every binding the modules of `MACHINES` declare (`states.provide`). That
   is the one set `schema check` loads every table bound to, one to one
   ([`core.md`](core.md) § 7). A test's own bindings are declared beside its

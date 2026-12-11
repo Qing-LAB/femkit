@@ -9,12 +9,12 @@ groups it hands, by how far each one's dimension lies below the frame's (`hands`
 cuts the engine's mesh for the solve's rank count (`partitions`). Neither names an engine, and none
 is a default: an engine's plan names them.
 
-An engine's plan (`Plan`) is its routes for the mesh — one from the geometry, one from a mesh the
-component's script writes — each its blocks in order, each a kind with its filler, and its recipe
-map: each key of the mesh recipe with its status and the setting it becomes; and its solve, the
-kind that realises it and the steps it merges into its own process. One function reads it,
-`plan`, and one chooses a case's route, `route`, for the graph, a stage's identity, folder writing
-and the `plan` filler rule (workflow.md §§ 2–5). No code compares an engine's name.
+An engine's plan (`EngineRoute`) is its routes for the mesh — one from the geometry, and one from a mesh
+the component's script writes where it has one — each its blocks in order, at least one, each a
+kind with its filler, and its recipe map: each key of the mesh recipe with its status and the
+setting it becomes; and its solve, the kind that realises it. One function reads it, `plan`, and
+one chooses a case's route, `route`, for the graph, a stage's identity, folder writing and the
+`plan` filler rule (workflow.md §§ 2–5). No code compares an engine's name.
 
 A mesher, a converter and a plan state only what is measured or cited, in `basis`; what is not
 known is left out.
@@ -22,7 +22,7 @@ known is left out.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal, Mapping
 
 from pydantic import Field, ValidationInfo, model_validator
 
@@ -34,18 +34,20 @@ Order = Literal[1, 2]   # a geometry order (geometry.md § 6)
 FRAMES = (2, 3)         # a geometry's dimensions: 2, drawn in the x-y plane, or 3 (geometry.md § 3)
 
 
-class Block(Model):
+class ToolDefinition(Model):
     """A filler of a meshing block: the environment that provides it, its program and check, what it
-    reads and writes, and the geometry orders it makes. Its validation context may hold
-    `environments`, `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and
-    `documents`, those the stage it fills is handed: given, what it names is one of them."""
+    reads and writes, and the geometry orders it makes. What it names of other files is checked
+    between files (`references`), which its validation context may give: `environments`,
+    `artifacts`, `programs` — femkit's programs a stage runs, by their paths — and `documents`,
+    those the stage it fills is handed."""
 
     description: str = Field(description="one line")
     provided_by: str = Field(description="the environment it runs in, which provides it")
     orders: list[Order] = Field(min_length=1, description="the geometry orders its mesh may have")
     program: str = Field(description="its program, by its path in `programs.toml`, run on its environment's own python")
-    arguments: list[str] = Field(description="its program's arguments: each a document its stage is handed, or "
-                                             "one of its files named in `reads` or `writes`")
+    arguments: list[str] = Field(description="its program's arguments: each a document its stage is handed, "
+                                             "one of its files named in `reads` or `writes`, or a value it "
+                                             "declares, such as a tolerance")
     check: list[str] = Field(description="its check: `{python}`, a femkit program and its arguments; it writes "
                                          "the verdict, `{checked}`, and `{outputs}`")
     reads: dict[Role, ArtifactType] = Field(description="the artifacts it reads from the block before it, each by the "
@@ -55,10 +57,39 @@ class Block(Model):
     basis: str = Field(description="where these facts come from: what was measured, on which version, or a citation")
 
     @model_validator(mode="after")
-    def _references(self, info: ValidationInfo) -> "Block":
-        context = info.context or {}
+    def _references(self, info: ValidationInfo) -> "ToolDefinition":
+        problems: list[tuple[tuple, str]] = []
+        problems += [(("reads", role), f"{quoted(role)} names a file it writes too: one name, one file")
+                     for role in sorted(set(self.reads) & set(self.writes))]
+        why = self._arguments_problem()
+        if why is not None:
+            problems.append((("arguments",), why))
+        why = arguments_problem(self.check)
+        if why is not None:
+            problems.append((("check",), why))
+        refuse(type(self).__name__, problems + self.references(info.context or {}))
+        return self
+
+    def _arguments_problem(self) -> str | None:
+        """Why its program's arguments are not what it is handed, as far as its own file says: an
+        argument list a stage runs, naming every file it writes, none optional."""
+        why = arguments_problem(self.arguments, run=False)
+        named = {p for a in self.arguments for p, _ in placeholders(a)}
+        if why is None and set(self.writes) - named:
+            why = f"its program is handed no {', '.join('{%s}' % r for r in sorted(set(self.writes) - named))}: every " \
+                  "file it writes is named"
+        optional = sorted({p.name for a in self.arguments for p in parsed(a) if p.optional})
+        if why is None and optional:
+            why = f"{', '.join('{%s?}' % r for r in optional)}: every file it reads or writes is handed, none optional"
+        return why
+
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """What it names of other files, against what ``context`` gives — each check left out where it
+        gives none (definitions.md § 2.2): the `environments`, `artifacts` and femkit's `programs` a
+        stage runs, and the `documents` the stage it fills is handed, as the catalogue loaded them."""
         environments, artifacts = context.get("environments"), context.get("artifacts")
         programs, documents = context.get("programs"), context.get("documents")
+        fixed = context.get("placeholders") or ()        # `stages.toml`'s closed list (workflow.md § 2.1)
         problems: list[tuple[tuple, str]] = []
         if environments is not None and self.provided_by not in environments:
             problems.append((("provided_by",), f"{self.provided_by!r} is not an environment "
@@ -70,37 +101,25 @@ class Block(Model):
             for role, typ in getattr(self, table).items():
                 if artifacts is not None and typ not in artifacts:
                     problems.append(((table, role), f"{typ!r} is no artifact type `artifacts.toml` declares"))
-        problems += [(("reads", role), f"{quoted(role)} names a file it writes too: one name, one file")
-                     for role in sorted(set(self.reads) & set(self.writes))]
+        if documents is None:
+            return problems
         problems += [((table, role), f"{quoted(role)} names a document or a run's record: one placeholder, one file")
                      for table in ("reads", "writes")
-                     for role in sorted(set(getattr(self, table)) & reserved(documents or ()))]
+                     for role in sorted(set(getattr(self, table)) & reserved(fixed, documents))]
         roles = {*self.reads, *self.writes}
-        why = arguments_problem(self.arguments, run=False)
         named = {p for a in self.arguments for p, _ in placeholders(a)}
-        if why is None and set(self.writes) - named:
-            why = f"its program is handed no {', '.join('{%s}' % r for r in sorted(set(self.writes) - named))}: every " \
-                  "file it writes is named"
-        if why is None and documents is not None and named - roles - set(documents):
-            why = f"{', '.join(sorted(named - roles - set(documents)))}: neither a file it reads or writes nor a " \
-                  "document its stage is handed"
-        optional = sorted({p.name for a in self.arguments for p in parsed(a) if p.optional})
-        if why is None and optional:
-            why = f"{', '.join('{%s?}' % r for r in optional)}: every file it reads or writes is handed, none optional"
-        if why is not None:
-            problems.append((("arguments",), why))
-        why = arguments_problem(self.check)
+        if self._arguments_problem() is None and named - roles - set(documents):
+            problems.append((("arguments",), f"{', '.join(sorted(named - roles - set(documents)))}: neither a file it "
+                                             "reads or writes nor a document its stage is handed"))
         checked = {p.name for a in self.check for p in parsed(a)}
-        if why is None and documents is not None and checked - roles - reserved(documents):
-            why = f"{', '.join(sorted(checked - roles - reserved(documents)))}: neither a file it reads or writes, " \
-                  "nor a document its stage is handed, nor a record its run writes"
-        if why is not None:
-            problems.append((("check",), why))
-        refuse(type(self).__name__, problems)
-        return self
+        if arguments_problem(self.check) is None and checked - roles - reserved(fixed, documents):
+            problems.append((("check",), f"{', '.join(sorted(checked - roles - reserved(fixed, documents)))}: neither "
+                                         "a file it reads or writes, nor a document its stage is handed, nor a record "
+                                         "its run writes"))
+        return problems
 
 
-class MesherDefinition(Block):
+class MesherDefinition(ToolDefinition):
     """One mesher, the filler of a mesh block (workflow.md § 2.3)."""
 
     dimensions: list[Literal[FRAMES]] = Field(min_length=1, description="the dimensions it meshes")
@@ -109,7 +128,7 @@ class MesherDefinition(Block):
                                                              "component's")
 
 
-class ConverterDefinition(Block):
+class ConverterDefinition(ToolDefinition):
     """One converter, the filler of a convert block (geometry.md § 8): it turns a mesh into the
     engine's own, or reads it as it is, and writes its report."""
 
@@ -139,49 +158,57 @@ class PlannedBlock(Model):
 
 
 class Route(Model):
-    """A route for the mesh: its blocks in order, and its recipe map."""
+    """A route for the mesh: its blocks in order, at least one, and its recipe map."""
 
-    blocks: list[PlannedBlock] = Field(description="the blocks that realise the mesh, in order; none where the "
-                                                   "solve merges the meshing into its own process")
+    blocks: list[PlannedBlock] = Field(description="the blocks that realise the mesh, in order: at least one")
     recipe: dict[str, Status] = Field(description="each key of the mesh recipe, with its status and the setting it "
                                                   "becomes on this route")
+
+    @model_validator(mode="after")
+    def _one_block(self) -> "Route":
+        refuse("Route", [(("blocks",), "a route has at least one block: each block is its own stage, and no plan "
+                                       "places the mesh inside another")] if not self.blocks else [])
+        return self
 
 
 class Routes(Model):
     geometry: Route = Field(description="the route for a mesh from the geometry")
-    given: Route = Field(description="the route for a mesh the component's script writes")
+    given: Route | None = Field(default=None, description="the route for a mesh the component's script writes; "
+                                                          "absent: a study whose component writes its own mesh is "
+                                                          "refused in this engine")
 
 
 class Solving(Model):
     kind: str = Field(description="the stage kind that realises the solve, one `stages.toml` declares")
-    merges: list[str] = Field(default_factory=list, description="the conceptual steps it merges into its own process")
 
 
-class Plan(Model):
+class EngineRoute(Model):
     """An engine's plan (definitions.md § 4): its routes for the mesh, and its solve."""
 
     mesh: Routes = Field(description="how this engine realises the mesh")
-    solve: Solving = Field(description="the solve, and any step merged into it")
+    solve: Solving = Field(description="the solve: the kind that realises it")
 
 
-def plan(definition) -> Plan | None:
+def plan(definition) -> EngineRoute | None:
     """The plan an engine's environment definition declares — the one reader of a plan
     (definitions.md § 4); None for a definition that declares none, an engine with no plan yet."""
     return getattr(definition, "plan", None)
 
 
-def route(p: Plan, given: bool) -> Route:
+def route(p: EngineRoute, given: bool) -> Route | None:
     """The route of ``p`` a case's mesh takes: for a mesh the component's script writes where
-    ``given``, else from the geometry (geometry.md §§ 3, 8)."""
+    ``given``, else from the geometry (geometry.md §§ 3, 8); None where the plan has no route for
+    a mesh the component's script writes (definitions.md § 4)."""
     return p.mesh.given if given else p.mesh.geometry
 
 
-def blocks(p: Plan, step: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
+def blocks(p: EngineRoute, step: str, given: bool) -> tuple[list[tuple[str, str | None]], bool]:
     """The blocks ``p`` composes for the conceptual step ``step`` — the plan's table of that name
     (definitions.md § 4) — and whether they realise the study's mesh recipe: for the mesh, the
-    route the case's mesh takes, each block a kind with its filler, which realises the recipe; for
-    the solve, its kind, filled by the request."""
+    route the case's mesh takes, each block a kind with its filler, which realises the recipe, none
+    where the plan has no such route; for the solve, its kind, filled by the request."""
     held = getattr(p, step)
     if isinstance(held, Routes):
-        return [(b.kind, b.filler) for b in route(p, given).blocks], True
+        taken = route(p, given)
+        return [(b.kind, b.filler) for b in (taken.blocks if taken is not None else [])], True
     return [(held.kind, None)], False

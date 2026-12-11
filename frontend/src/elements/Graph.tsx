@@ -10,11 +10,11 @@ import {
 import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
-import type { Graph as GraphPart, GraphNode, GraphPort, Wire } from "../generated/schemas";
+import type { Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
 import {
-  carried, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
+  carried, carrying, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
 } from "../kernel/declared";
-import { useCommand } from "../kernel/keys";
+import { useCommand, useKeyed } from "../kernel/keys";
 import { measure } from "../kernel/tokens";
 import { Badge } from "./Badge";
 import { attach, type Ends, type Placed } from "./attach";
@@ -80,8 +80,15 @@ type Side = typeof IN | typeof OUT;
 type Size = { width: number; height: number };
 type Tone = "lit" | "dim" | undefined;
 
-/** What the canvas reads of the project layout, as the declaration gives it. */
-type Reading = { listed: string; cards: string[] };
+/** What the canvas reads of the project layout and of the families, as the declaration gives it: the kind
+ *  listed and never drawn, of the family whose facts say it lists it, and the kinds of a node inside a
+ *  part each drawn as a small card of its own (web.md § 8.1). */
+type Reading = { listed: string; cards: string[]; lists: (family: string) => boolean };
+
+/** The canvas's reading of the declaration ``page``. */
+export function reading(page: Page): Reading {
+  return { ...page.canvas, lists: (family) => !!page.families[family as keyof Page["families"]]?.lists };
+}
 
 /** The cards of a graph — its parts and stages, but the listed kind's, and each object of a type drawn
  *  on its own — and the objects each part shows as its rows, in the graph's order; the card an address
@@ -96,8 +103,8 @@ export interface Scene {
 
 export function scene(graph: GraphPart, reading: Reading): Scene {
   const byAddress = new Map(graph.nodes.map((n) => [n.address, n]));
-  const alone = (n: GraphNode) => n.family === "object" && reading.cards.includes(n.kind);
-  const listed = (n: GraphNode) => n.family === "part" && n.kind === reading.listed;
+  const alone = (n: GraphNode) => !!n.part && reading.cards.includes(n.kind);   // inside a part, drawn on its own
+  const listed = (n: GraphNode) => reading.lists(n.family) && n.kind === reading.listed;
   const objects = new Map<string, GraphNode[]>();
   for (const n of graph.nodes) if (n.part && !alone(n)) objects.set(n.part, [...(objects.get(n.part) ?? []), n]);
   const cards = graph.nodes.filter((n) => (!n.part || alone(n)) && !listed(n));
@@ -339,9 +346,8 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
   const at = (slot: Slot) => facing.get(`${id}${FACES}${slot.id}`) ?? own(slot);
   const turned = [...ends, ...rows.flatMap((r) => r.slots)].map(at).join(" ");
   useEffect(() => update(id), [id, turned]);
-  const key = (e: KeyboardEvent) => {
-    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select?.(node.address); }
-  };
+  const keyed = useKeyed({ select: () => select?.(node.address) });   // the keys the declaration binds to it
+  const key = (e: KeyboardEvent) => { if (e.target === e.currentTarget) keyed(e); };
   const classes = ["graph__card", small && "graph__card--small", selected && "graph__card--selected", marked && "graph__card--marked",
                    tone && `graph__card--${tone}`].filter(Boolean).join(" ");
   const press = (act: (id: string) => void) => (e: MouseEvent) => { e.stopPropagation(); act(id); };
@@ -477,7 +483,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
                       viewport: flow.getViewport(), banner: shut });
   }, []);
 
-  const s = useMemo(() => scene(graph, page.canvas), [graph, page]);
+  const s = useMemo(() => scene(graph, reading(page)), [graph, page]);
   const carriedBy = (type: string) => carried(page, type);
   const drawn = useMemo(() => lines(s, graph.wires, folded, carriedBy), [s, graph, folded, page]);
   // Each node's cards: its first, and each copy the person put down — the same node, its file one.
@@ -613,7 +619,7 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       id, type: "card", position: held.current.get(id) ?? { x: 0, y: 0 }, selectable: false, draggable: true,
       zIndex: raised.current.get(id),
       data: {
-        node: n, small: n.family === "object", look: lookOf(page, n), copy: id !== n.address,
+        node: n, small: !!n.part, look: lookOf(page, n), copy: id !== n.address,
         copies: many > 1 ? said(page.says.copies, { count: many }) : "",
         chips: [...new Set([n, ...(s.objects.get(n.address) ?? [])].flatMap((x) => x.ports).filter(nodeless).flatMap((p) => p.names))],
         duplicate, remove, count: titled.length, severity: worst(titled),
@@ -777,19 +783,20 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     tip.current.dataset.before = String(x > box.width / 2);
   };
 
-  // The legend, in the declaration's words: each group the cards are told apart by — a part's section,
-  // its shape, colour and own icon; a stage's kind, its section's look and its kind's icon — what the
-  // wires carry, each by its colour.
+  // The legend, in the declaration's words: each group the cards are told apart by, as each family's
+  // facts say — a section, its shape, colour and own icon; or a kind, its section's look and its kind's
+  // icon — and what the wires carry, each by its colour.
   const groups = new Map<string, { look: Look; says: string }>();
   for (const c of s.cards) {
-    const key = c.family === "stage" ? `${c.family} ${c.kind}` : `${c.section}`;
-    if (!groups.has(key)) groups.set(key, c.family === "stage" ? { look: lookOf(page, c), says: page.stages[c.kind]?.says ?? c.kind }
-                                                              : { look: sectionLook(page, c.section ?? ""), says: c.section ?? "" });
+    const byKind = page.families[c.family as keyof Page["families"]]?.legend === "kind";
+    const key = byKind ? `${c.family} ${c.kind}` : `${c.section}`;
+    if (!groups.has(key)) groups.set(key, byKind ? { look: lookOf(page, c), says: c.kind }
+                                                 : { look: sectionLook(page, c.section ?? ""), says: c.section ?? "" });
   }
   const kinds = new Map<string, { carries: string; says: string }>();
   for (const k of new Set(drawn.map((l) => l.carries).filter((k): k is string => !!k))) {
-    const says = page.wires[k].says;
-    if (![...kinds.values()].some((e) => e.says === says && page.wires[e.carries].colour === page.wires[k].colour)) {
+    const says = carrying(page, k).says;
+    if (![...kinds.values()].some((e) => e.says === says && carrying(page, e.carries).colour === carrying(page, k).colour)) {
       kinds.set(k, { carries: k, says });
     }
   }
@@ -878,13 +885,13 @@ export function Graph({ graph, ...selecting }: { graph: GraphPart } & Selecting)
 }
 
 /** The nodes related to ``selected`` by the one relation between the diagrams (web.md § 2.4): a
- *  stage's `made_from`, both ways — what it is made from, and what is made from it. */
+ *  stage's `record`, both ways — what it is made from, and what is made from it. */
 export function related(graph: GraphPart, selected?: string): Set<string> {
   const out = new Set<string>();
   if (!selected) return out;
   for (const n of graph.nodes) {
-    if (n.address === selected) n.made_from.forEach((m) => out.add(m));
-    if (n.made_from.includes(selected)) out.add(n.address);
+    if (n.address === selected) n.record.forEach((m) => out.add(m));
+    if (n.record.includes(selected)) out.add(n.address);
   }
   return out;
 }

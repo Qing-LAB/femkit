@@ -10,7 +10,7 @@ sits below the `materials` package that owns the rule (framework.md § 1)."""
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Any, Literal, Mapping
 
 from pydantic import ConfigDict, Field, RootModel, ValidationInfo, model_validator
 
@@ -40,23 +40,30 @@ class Property(Model):
     @model_validator(mode="after")
     def _unit(self, info: ValidationInfo) -> "Property":
         units = (info.context or {}).get("units")
-        variables = (info.context or {}).get("variables")   # dispersion.toml's, where it loads (materials.md § 2)
         problems: list[tuple[tuple, str]] = []
         if units is not None:
             try:
                 units.unit(self.unit)
             except UnitError as exc:
                 problems.append((("unit",), str(exc)))
-        problems += [(("depends_on", i), f"{v!r} is none of the variables: {', '.join(sorted(variables))}"
-                      if variables is not None else f"{v!r} is no variable's name")
-                     for i, v in enumerate(self.depends_on)
-                     if not NAME.fullmatch(v) or variables is not None and v not in variables]
-        sources = (info.context or {}).get("sources")      # each importer's, where the list loads (materials.md § 7)
-        problems += [(("names", k), f"{k!r} is none of the sources: {', '.join(sorted(sources)) or 'none'}"
-                      if sources is not None else f"{k!r} is no source's ID")
-                     for k in self.names if not NAME.fullmatch(k) or sources is not None and k not in sources]
-        refuse("Property", problems)
+        problems += [(("depends_on", i), f"{v!r} is no variable's name")
+                     for i, v in enumerate(self.depends_on) if not NAME.fullmatch(v)]
+        problems += [(("names", k), f"{k!r} is no source's ID") for k in self.names if not NAME.fullmatch(k)]
+        refuse("Property", problems + self.references(info.context or {}))
         return self
+
+    def references(self, context: Mapping[str, Any]) -> list[tuple[tuple, str]]:
+        """What it names of other files, where ``context`` gives them — a check between files
+        (definitions.md § 2.2): each variable it depends on one of the dispersion file's `variables`
+        (materials.md § 2), each source it names a name in a declared importer's, `sources`
+        (materials.md § 7)."""
+        variables, sources = context.get("variables"), context.get("sources")
+        problems = [(("depends_on", i), f"{v!r} is none of the variables: {', '.join(sorted(variables))}")
+                    for i, v in enumerate(self.depends_on)
+                    if variables is not None and NAME.fullmatch(v) and v not in variables]
+        problems += [(("names", k), f"{k!r} is none of the sources: {', '.join(sorted(sources)) or 'none'}")
+                     for k in self.names if sources is not None and NAME.fullmatch(k) and k not in sources]
+        return problems
 
 
 class PropertyList(RootModel[dict[str, Property]]):

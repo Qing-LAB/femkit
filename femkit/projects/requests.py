@@ -21,7 +21,7 @@ ARCHIVE_SECTION = "2-start-a-project.md#a-project-as-one-zip"
 UPLOAD_SECTION = "2-start-a-project.md#a-file-from-the-web-page"
 
 
-class ListRequest(Model):
+class ProjectListRequest(Model):
     """The projects under the root — or, with `--trash`, the trash's entries (projects.md § 7)."""
 
     trash: bool = Field(default=False, description="list the trash's entries instead of the projects",
@@ -94,7 +94,7 @@ class UploadRequest(ProjectRequest):
 
 # ------------------------------------------------------------------ the operations these requests are for
 
-PROJECT_LIST = Verb("project.list", ListRequest, on_machine=False, effect="reads", manual="2-start-a-project.md")
+PROJECT_LIST = Verb("project.list", ProjectListRequest, on_machine=False, effect="reads", manual="2-start-a-project.md")
 class SaveRequest(ProjectRequest):
     """A file of the project saved exactly as the person typed it in the page's text editor
     (projects.md § 7): the request is the text they typed, so the page alone offers it (api.md § 2)."""
@@ -113,7 +113,7 @@ class SaveRequest(ProjectRequest):
 PROJECT_CHECK = Verb("project.check", ProjectRequest, on_machine=False, effect="reads", manual="4-check-it.md")
 # `project save`, implemented by the workflow — the lowest layer that reads every comparison of a
 # change's impact (projects.md § 7; workflow.md § 10) — is declared here, beside its request, so the
-# door gives each file it reads the action that saves it (web.md § 7.6, `File.save`).
+# door gives each file it reads the action that saves it (web.md § 7.6, `NodeFile.save`).
 PROJECT_SAVE = Verb("project.save", SaveRequest, on_machine=False, effect="changes", manual="4-check-it.md")
 PROJECT_NEW = Verb("project.new", NewRequest, on_machine=False, effect="changes", manual="2-start-a-project.md")
 PROJECT_DEMOS = Verb("project.demos", DemosRequest, on_machine=False, effect="changes", manual="2-start-a-project.md")

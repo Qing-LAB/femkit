@@ -2,10 +2,9 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** where every file femkit reads or writes lives, other than its
-source: femkit's one root, `FEMKIT_HOME`, and the two places outside it. Who
-writes each file, and how each is found. The user configuration, the page's
-theme the person chooses among it
+**Authority:** femkit's one root, `FEMKIT_HOME`, and the rule that places
+each folder in it; what femkit writes outside it, and which contract owns
+each; the user configuration, and the page's theme the person chooses
 
 ## The short version
 
@@ -13,13 +12,13 @@ theme the person chooses among it
 |---|---|
 | Information has **five homes**: shipped definitions, user configuration, machine records, install records and run files. Each home has one kind of writer | 1 |
 | Nothing a person sets, and nothing a machine reports, is in the repository. It lives under femkit's home, in the person's own account | 1, 2 |
-| **One root**, femkit's home: `FEMKIT_HOME`, else `~/.local/share/femkit`. Every folder femkit writes on its own account derives from it. Outside it lie only the projects root and the `femkit` link. A file is read from its one place only. Files are never merged, with one exception: the person's theme, the one declared overlay over femkit's (§ 3.3). `config path` says what chose the home | 2 |
+| **One root**, femkit's home: `FEMKIT_HOME`, else `~/.local/share/femkit`. Every folder femkit uses in it is declared in `femkit/data/home.toml`. Outside it lie the projects root, the environments the package manager keeps (the `femkit` command's launcher in femkit's own), the `femkit` link, and the files femkit generates in its checkout. A file is read from its one place only. Files are never merged, with one exception: the person's theme, the one declared overlay over femkit's (§ 3.3). `config path` says what chose the home | 2 |
 | A test and a check by hand each give femkit a home of its own by `FEMKIT_HOME`. The manual's tool gives each session a home folder of its own, with `FEMKIT_HOME` unset. Nothing else differs | 2 |
 | `config.toml` holds **how femkit itself behaves on this machine**. These are the person's choices: the projects root, the CUDA targets, the build jobs, the activation preamble and command, and the largest upload. It never holds what a project, a study or a job needs, which lives with it. It never holds where an environment lies, which is the package manager's ([`envs.md`](envs.md) § 3.1) | 3.1 |
-| Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the reference page read them there | 3.1, 3.2 |
+| Each key's **help**, what its **absence** means and the **question** `config init` asks for it are declared once, on its field of `UserConfig`. The template's comments, the questions, `config show` and the reference page read them there. Each key reaches what reads it along one path, a link of the chain [`framework.md`](framework.md) § 7 tells | 3.1, 3.2 |
 | How a job's shell gets ready on a machine and enters an environment (`activation.preamble`, `activation.command`) has **no default**. `config init` asks for both on a terminal and proposes nothing. No record is written, no job is prepared and no web server starts until both are stated | 3.1, 3.2 |
 | A **default is never written**. `build.jobs` unset means the CPUs this process may use, never a number fixed into the file | 3.2 |
-| A **machine record** holds **facts**. Only `job probe`, run on that machine, writes it. A choice is never measured into it, only copied. [`jobs.md`](jobs.md) § 9 states its contents | 1 |
+| A **machine record** holds **facts**. Only `job probe`, run on that machine, writes it. A choice is never measured into it, only copied. `--machine` names a record, and a study's run folder is named by it: a run folder's machine, once set, never changes ([`jobs.md`](jobs.md) § 1). [`jobs.md`](jobs.md) § 9 states a record's contents | 1, 4 |
 | The repository ships **templates**. `config init` turns them into the person's files and never overwrites what a person set | 3.2 |
 | The page's **theme is the person's to choose**: `<config>/theme.toml`, in the shipped theme's own format, laid over it | 3.3 |
 | `config init` writes **three files to copy from**, `*.toml.default`: the settings file's template, femkit's theme and a colour-blind preset. It writes each where it is absent or differs, and reports each `created`, `kept` or `rewritten`. femkit never reads them | 3.2, 3.3 |
@@ -28,20 +27,20 @@ theme the person chooses among it
 
 | home | holds | lives in | written by |
 |---|---|---|---|
-| shipped definitions | `channels.txt`, `control.txt`, `units.toml`, environments, manager and scheduler kinds, templates | the repository, `femkit/data/` | a femkit change, reviewed ([`definitions.md`](definitions.md)) |
+| shipped definitions | femkit's declarations, each listed once in [`definitions.md`](definitions.md) § 2.2 | the repository, `femkit/data/` | a femkit change, reviewed ([`definitions.md`](definitions.md)) |
 | user configuration | The person's choices for this machine. The page's theme the person chose. The three files of femkit's defaults that the person copies from, which femkit never reads | `<config>/config.toml`, `<config>/theme.toml` and `<config>/*.toml.default` | `config.toml`: the person, through `config init` or `config set`. `theme.toml`: the person alone, by hand (§ 3.3). The `.default` files: `config init` (§ 3.2) |
-| machine records | measured facts of a machine | this machine's record, `<config>/machine.toml`; every other machine's record, `<config>/machines/<name>.toml` | `job probe`, run on that machine ([`jobs.md`](jobs.md) § 9) |
+| machine records | measured facts of a machine, each named by the machine's name, which `--machine` takes | this machine's record, `<config>/machine.toml`; every other machine's record, `<config>/machines/<name>.toml` | `job probe`, run on that machine ([`jobs.md`](jobs.md)) |
 | install records | what was installed, and what its checks showed | inside each prefix, plus package locks under `<locks>` | the installer and the validator ([`envs.md`](envs.md) § 4) |
-| run files | a calculation's request, scripts and runs | the calculation folder | its writers, as the jobs domain's catalogue declares them ([`jobs.md`](jobs.md) § 1.1) |
+| run files | the stages' and jobs' requests, scripts and runs | the study's run folder for one machine, in the project ([`projects.md`](projects.md) § 2) | their writers, as the jobs domain's catalogue declares them ([`jobs.md`](jobs.md)) |
 
 A writer never writes another writer's home. A probe never writes a choice.
-`config set` never writes a fact. Preparing a job never edits configuration.
+`config set` never writes a fact. Prep never edits configuration.
 
 The repository holds none of the last four homes. No committed file holds a
 home path, a host name, a user name, a device model, a site name or a
 credential.
 
-## 2. femkit's home, and the two places outside it
+## 2. femkit's home, and what lies outside it
 
 **One root.** Everything femkit writes on its own account lies in one folder,
 **femkit's home**, `<home>`. It is the folder `FEMKIT_HOME` names, else
@@ -50,59 +49,45 @@ consults no XDG variable. This is the person's decision
 ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md)
 decision 1).
 
-| folder | holds |
-|---|---|
-| `<config>` = `<home>/config/` | What a person set and what a probe measured. `config.toml` holds the settings. `theme.toml` is the page's theme the person chose, and is optional (§ 3.3). `config.toml.default` (§ 3.2), `theme.toml.default` and `theme-colorblind.toml.default` (§ 3.3) are the three files `config init` writes for the person to copy; femkit never reads them. `machine.toml` is this machine's record, and `machines/` holds other machines' records. `secrets/` holds the web server's secrets ([`web.md`](web.md) § 5). The secrets are not built yet (plan § 4, M7's remainder) |
-| `<locks>` = `<home>/locks/` | Subject locks, `<locks>/<subject>.lock` ([`core.md`](core.md) § 5). Package locks, `<locks>/<environment>/<install fingerprint>.txt` ([`envs.md`](envs.md) § 4.3) |
-| `<cache>` = `<home>/cache/` | What femkit can make or fetch again. It may be emptied at any time. Source archives lie in `sources/`. The page's build folder and npm's cache lie in `frontend/` ([`web.md`](web.md) § 3). The definitions' computed values lie in `definitions/` ([`models.md`](models.md) § 3) |
-| `<state>` = `<home>/state/` | Operation logs ([`core.md`](core.md) § 6): what each install, check and probe did, kept until the person deletes them. The web server's logs lie in `<state>/logs/` ([`web.md`](web.md) § 4). The address of each job launched from this machine lies in `<state>/jobs/` ([`jobs.md`](jobs.md) § 5.4) |
-| `<runtime>` = `<home>/run/<host>/` | A running web server's pidfile, token and socket ([`web.md`](web.md) § 4). Its sign-in session records lie here too; they are not built yet (plan § 4, M7's remainder). The folder is keyed by the host, since every login node sees a home that lies on a shared file system |
+**One declaration.** The home's rule is data, in `femkit/data/home.toml`. It
+states the variable, the default, each folder of the home with what it
+holds, and the folders whose every file `config path` lists. Its model is
+`HomeRule` (`core/homerule.py`), whose fields the reference page shows
+([`../reference/definitions.md`](../reference/definitions.md)), and
+`schema check` holds the file to it.
 
-A log is not a cache. Emptying `<cache>` loses nothing but what femkit makes
-or fetches again. So the logs live apart from it, in `<state>`.
+- Every folder femkit uses under the home is declared there, a folder inside
+  one of the home's folders included. Code takes each folder from the
+  declaration, never by a name of its own (`dirs.folder`). `schema docs`
+  renders each folder, with its place and what it holds, into
+  [`../reference/home.md`](../reference/home.md).
+- Other documents write a folder of the home by its name in angle brackets:
+  `<config>`, `<locks>`, `<cache>`, `<state>`, and `<runtime>` for this
+  host's own folder under `run`, `<home>/run/<host>/`.
+- What each file in a folder holds, and who writes it, is its owning
+  contract's. This section points to it and draws no second tree.
+- The file's readers are listed once, in [`definitions.md`](definitions.md) § 2.2.
+  The install script needs the home before Python runs, for the control
+  environment's lock. It reads the home from its data, whose contents
+  [`envs.md`](envs.md) § 8 lists.
 
-**Outside the home lie exactly two things**, each with its own owner:
+Two rules place what the folders hold:
 
-- The **projects root**, `paths.projects` in `config.toml` (§ 3;
-  [`projects.md`](projects.md) § 1). It holds the person's research data,
-  femkit's demos among them, wherever the person keeps it.
-- The **`femkit` link**, which puts the command on the account's shell path.
-  Only `env bootstrap` writes it. [`envs.md`](envs.md) § 8.3 states where it
-  lies, its default and its record.
+- **A log is not a cache.** `<cache>` holds what femkit can make or fetch
+  again, and may be emptied at any time; emptying it loses nothing else. So
+  the logs live apart from it, in `<state>`, and are kept until the person
+  deletes them.
+- **A running server's files are keyed by the host**, in `<runtime>`,
+  since every login node sees a home that lies on a shared file system.
 
-Where an environment lies is the package manager's choice
-([`envs.md`](envs.md) § 3.1). No folder of femkit's holds an environment.
+**How the home is read.**
 
-- **One rule, one file.** The home's rule is data, in
-  `femkit/data/home.toml`. It holds:
-  - the variable, `FEMKIT_HOME`;
-  - the default, `.local/share/femkit` under the home folder;
-  - each folder's place under the home;
-  - the folders whose every file `config path` lists: `<config>`. Of the
-    other folders, `config path` lists the top level.
-
-  This section is the one home of what the file holds. Its model, `HomeRule`
-  (`core/homerule.py`), is the one home of its fields, and `schema check`
-  holds the file to that model.
-
-  Its readers:
-  - `core/dirs.py` reads it by that model, through the one TOML reader. It
-    reads it once a process, when first asked, and never at import
-    ([`core.md`](core.md) § 3).
-  - `scripts/install-env.sh` needs the home before Python runs, for the
-    control environment's lock in `<locks>`. It reads the rule from its
-    data, which Python writes from this file ([`envs.md`](envs.md) § 8).
-  - `tools/manual.py` reads the data file, importing nothing of femkit's, to
-    unset the home's variable in a session.
-
-  [`definitions.md`](definitions.md) § 2.2 holds the one list of these
-  readers, as it holds the readers of `naming.toml` and `process.toml`.
-- **How the home is read.** An empty `FEMKIT_HOME` counts as unset, so the
-  default applies. `~` is expanded. A path that is still relative is refused,
-  naming the variable, so no file is read from the working directory
-  (`dirs.folder_from`). No two files of one kind are combined: each file is
-  read from its one place. The one exception is the person's theme, a
-  declared overlay over femkit's shipped theme (§ 3.3;
+- An empty `FEMKIT_HOME` counts as unset, so the default applies. `~` is
+  expanded. A path that is still relative is refused, naming the variable,
+  so no file is read from the working directory (`dirs.folder_from`).
+- No two files of one kind are combined: each file is read from its one
+  place. The one exception is the person's theme, a declared overlay over
+  femkit's shipped theme (§ 3.3;
   [ADR 0029](../decisions/0029-the-persons-theme.md)).
 - **`FEMKIT_HOME` crosses every clean start.** So every program femkit starts
   writes into the home it was started with: the web server's supervisor and
@@ -125,6 +110,37 @@ Where an environment lies is the package manager's choice
 
   So which file is in effect is never a guess. The `femkit` link belongs to
   the environments, and `doctor` reports it ([`envs.md`](envs.md) § 7.2).
+
+**What lies outside the home.** femkit writes these outside its home, each
+owned by the contract named:
+
+- **The projects root**, `paths.projects` in `config.toml` (§ 3;
+  [`projects.md`](projects.md) § 1). It holds the person's research data,
+  femkit's demos and every stage folder, job folder and run of a project
+  among them, in each study's run folder for a machine, wherever the person
+  keeps it ([`projects.md`](projects.md) § 2).
+- **The environments.** Each lies where the package manager keeps it, never
+  in a folder of femkit's ([`envs.md`](envs.md) § 3.1). Inside a prefix,
+  femkit writes its install records under `.femkit/`
+  ([`envs.md`](envs.md) § 4.3), and an opt-in step's hook where the
+  manager runs one on entering the environment
+  ([`envs.md`](envs.md) § 3.7).
+- **The `femkit` command.** Its launcher lies in femkit's own environment,
+  `<prefix of femkit>/bin/femkit`. Beside it, in that prefix's `.femkit/`,
+  lie the record of where the link lies and the stamp of the control
+  environment's lists ([`envs.md`](envs.md) §§ 2.4, 8.3). The launcher and
+  the link's record are carried across a rebuild of that environment
+  ([`envs.md`](envs.md) § 8.3).
+- **The `femkit` link**, `<bin>/femkit`, which puts the command on the
+  account's shell path. Only `env bootstrap` writes it.
+  [`envs.md`](envs.md) § 8.3 states where it lies and its default.
+- **The files femkit generates in its checkout:** the install script's data,
+  the reference pages and the page's bundle, each written from its one
+  source by its own command ([`framework.md`](framework.md) § 5).
+
+Nothing else is written outside the home. femkit writes no shell start-up
+file and none of the package manager's settings
+([`envs.md`](envs.md) §§ 5.3, 8.3).
 
 `FEMKIT_ENV_MANAGER`, the package manager femkit uses, is not a setting.
 [`envs.md`](envs.md) § 8.1 states where it comes from.
@@ -170,17 +186,18 @@ command line's help, every step that states a key, and
 authority for types and allowed values too. `activation.command` is held as
 written; which forms it may take, and where a form the manager lacks is
 refused, is [`envs.md`](envs.md) § 3.8. The table names what reads each key,
-not its help.
+not its help. How each key's value travels to what reads it is one link of
+the chain [`framework.md`](framework.md) § 7 tells whole.
 
 | key | what reads it |
 |---|---|
 | `paths.projects` | every project operation, which finds the projects root by it ([`projects.md`](projects.md) § 1). It is the person's decision ([ADR 0011](../decisions/0011-project-structure.md)) |
-| `build.cuda_architectures` | a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both CUDA environments have one. The default environments never read it |
-| `build.jobs` | every build's compile |
-| `activation.preamble` | `job probe --write`, which copies it into the machine record ([`jobs.md`](jobs.md) § 9.1). A run script runs it from the record before it enters an environment ([`jobs.md`](jobs.md) § 4) |
-| `activation.command` | The same readers. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
+| `build.cuda_architectures` | `env install`, for a build compiled for CUDA ([`envs.md`](envs.md) § 3.5). Both CUDA environments have one. The default environments never read it |
+| `build.jobs` | `env install`, for every build's compile ([`envs.md`](envs.md) § 4) |
+| `activation.preamble` | `job probe --write`, which copies it into the machine record's `settings`; from there it reaches each folder's run script, by the path [`framework.md`](framework.md) § 7.2 tells |
+| `activation.command` | The same path. A run script enters an environment by it, after the preamble ([`envs.md`](envs.md) § 5.4) |
 | both activation keys | Also read from `config.toml` by `env bootstrap`, for the lines it ends with where `femkit` is not on the shell's path ([`envs.md`](envs.md) § 7.3), and by `serve`, which starts the web server's child by them ([`web.md`](web.md) § 4) |
-| `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). A megabyte is 1 000 000 bytes, `settings.MB`. One function, `settings.upload_limit`, reads it, in bytes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
+| `web.upload_max_mb` | `project upload`. The key is the largest file one upload may send, in MB. It has one meaning: a file's size limit. While it is unset, every upload is refused, naming the key ([`projects.md`](projects.md) § 7). Its MB is the core's one megabyte, the binary `MiB` that `units.toml` counts memory in, and it is turned into bytes through the core's units ([`core.md`](core.md) § 11). One function, `settings.upload_limit`, reads it, in bytes, as each upload comes. Both the operation's refusal and the web adapter's cap on an upload's body use it ([`web.md`](web.md) § 5) |
 
 The web server's other keys are [`web.md`](web.md) § 5's: `[web.auth]`,
 `web.tls`, `web.trust_proxy` and `web.public_name`. They are not built yet
@@ -192,10 +209,11 @@ its field states. Unknown keys are refused at load.
 `activation.preamble` and `activation.command` have no default, because
 nothing on the machine can reveal them. A login shell may have the manager
 on `PATH` through a module that a batch job does not load. A manager that
-answers here does not show that a batch job's shell can use it. Unset and
-`[]` are different answers for the preamble:
-unset means nobody has said, and `[]` means someone said nothing is needed.
-Which form works on a machine is [`envs.md`](envs.md) § 5.4.
+answers here does not show that a batch job's shell can use it. So femkit
+proposes neither. The earlier tool proposed the manager's own hook as the
+preamble; femkit departs from it for this reason. Unset and `[]` are different answers for the preamble: unset
+means nobody has said, and `[]` means someone said nothing is needed. Which
+form works on a machine is [`envs.md`](envs.md) § 5.4.
 
 ### 3.2 How it is made
 
@@ -219,7 +237,9 @@ Which form works on a machine is [`envs.md`](envs.md) § 5.4.
     GPU architectures the driver reports are measured.
 
   The person consents to the plan, and `--yes` is that consent. Or the
-  person runs it again with an option to change a value.
+  person runs it again with an option to change a value. `config init`
+  reads this shell, its loaded modules and its GPUs, so where it is offered
+  is [`api.md`](api.md) § 2's.
 - **A default is never written.** A default applies while its key is unset.
   So an unattended run never fixes a value measured on one machine into the
   file for good. For example, `build.jobs` is the CPUs this process may use.
@@ -256,8 +276,8 @@ Which form works on a machine is [`envs.md`](envs.md) § 5.4.
   - For a key left unset, the report says what that blocks and names the
     options, one step for each form of the command.
 - **A setting's next step is built in one place**, `config/settings.py`.
-  Other commands need keys: `doctor`, `job probe`, `study prep`,
-  `job prepare` and `serve`. Where such a key is unset, the next step is one of these:
+  Where a command needs a key that is unset (§ 3.1 names what reads each
+  key), the next step is one of these:
   - For a key the person states, it is `config init`, which asks for the key
     in words (`settings.asking`).
   - For a key `config init` proposes but cannot propose here, it is
@@ -359,4 +379,4 @@ Their domain contracts own their contents. Their homes are these:
 |---|---|
 | an environment's manifest, check results and package lock | inside its prefix, and under `<locks>` ([`envs.md`](envs.md) § 4.3) |
 | operation event logs and command logs | the operation directory ([`core.md`](core.md) § 6) |
-| job request, run script, scheduler header, machine record copy, runs | the calculation folder |
+| a stage's request and run script, a job's `job.sh` and scheduler header, the machine record's copy, runs | the study's run folder for the machine it is prepared for, as the project's layout declares it ([`projects.md`](projects.md) § 2; [`jobs.md`](jobs.md) § 1) |

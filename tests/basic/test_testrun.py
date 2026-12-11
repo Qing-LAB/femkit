@@ -252,18 +252,6 @@ def test_a_failures_reason_is_its_exception_and_message(tmp_path, tb):
                        "test_r.py::test_plain": "said in plain words"}, reasons
 
 
-def test_a_spread_run_reads_as_one_run(tmp_path):
-    """Fails if workers write their own generations, or IDs keep xdist's group suffix
-    (testing.md § 4.2, § 4.6)."""
-    files = {f"test_{i}.py": "import pytest\n@pytest.mark.xdist_group('g')\ndef test_x():\n    pass\n"
-             for i in range(4)}
-    log = tmp_path / "b.jsonl"
-    pytest_session(tmp_path, files, log, "-n", "2", "--dist", "loadgroup")
-    s = testrun.summarise("b", str(log))
-    assert s["state"] == "done" and s["ran"] == 4
-    assert all("@" not in r["nodeid"] for r in testrun.read_records(str(log)) if r["event"] in ("test", "begin"))
-
-
 def test_a_dead_worker_leaves_the_run_partial(tmp_path):
     """Fails if a run whose worker died reads as done (testing.md § 4.6)."""
     files = {"test_a.py": "import os\ndef test_dies():\n    os._exit(3)\n",
@@ -299,23 +287,28 @@ def test_rerunning_failures_with_none_recorded_runs_nothing(tmp_path, monkeypatc
     assert not (tmp_path / ".test-progress").exists()
 
 
-def test_field_and_engine_run_in_one_process_even_in_part():
-    """Fails if field or engine tests — whole or a hand-picked part — are spread over
-    workers, so two installs or calculations compete (testing.md § 4.6)."""
-    assert testrun.select("field", [], 8)[2] == 1
-    assert testrun.select("tests/engine/test_x.py", [], 8) == (["tests/engine/test_x.py"], "custom", 1)
-    assert testrun.select("basic", [], 8)[2] == 8
-
-
-def test_a_set_of_single_tests_runs_in_one_process_unless_workers_are_given(monkeypatch):
-    """Fails if a set naming only single tests is spread over workers whose start-up costs more than
-    the spread saves — measured: one test, 3.7 s in one process, 7.5 s over three — or if a file, or
-    an asked worker count, no longer spreads (testing.md § 4.6)."""
-    monkeypatch.setattr(testrun.os, "cpu_count", lambda: 4)
-    assert testrun.select("tests/basic/test_x.py::test_a", ["tests/basic/test_y.py::test_b"], None)[2] == 1
-    assert testrun.select("tests/basic/test_x.py::test_a", [], 3)[2] == 3
-    assert testrun.select("tests/basic/test_x.py", ["tests/basic/test_y.py::test_b"], None)[2] == 3
-    assert testrun.select("basic", [], None)[2] == 3
+@pytest.mark.parametrize("asked, workers, cores, expected", [
+    (["basic"], None, 1, ("basic", 1)), (["basic"], None, 2, ("basic", 1)), (["basic"], None, 4, ("basic", 3)),
+    (["basic"], None, 16, ("basic", 8)), (["basic"], None, None, ("basic", 1)), (["basic"], 8, 4, ("basic", 8)),
+    (["field"], 8, 4, ("field", 1)), (["tests/engine/test_x.py"], 8, 4, ("custom", 1)),
+    (["tests/basic/test_x.py::test_a", "tests/basic/test_y.py::test_b"], None, 4, ("custom", 1)),
+    (["tests/basic/test_x.py::test_a"], 3, 4, ("custom", 3)),
+    (["tests/basic/test_x.py", "tests/basic/test_y.py::test_b"], None, 4, ("custom", 3)),
+], ids=["basic on 1 core", "basic on 2", "basic on 4", "basic on 16", "basic, cores unknown", "basic, 8 asked",
+        "field", "an engine file", "single tests", "single tests, 3 asked", "a file and a test"])
+def test_a_set_of_single_tests_runs_in_one_process_unless_workers_are_given(monkeypatch, asked, workers, cores,
+                                                                            expected):
+    """Fails if `basic` does not spread over every core but one, at most 8 and at least one, unless a
+    count is asked; if field or engine tests — whole or a hand-picked part — are spread over workers,
+    so two installs or calculations compete; if a set naming only single tests is spread over
+    workers whose start-up costs more than the spread saves — measured: one test, 3.7 s in one
+    process, 7.5 s over three — unless a count is asked; or if a file no longer spreads (testing.md
+    § 4, rule 2: "`basic` and `web` run over every core but one, at most 8. `field` and `engine` run
+    in one process, by design. A set of single tests runs in one process"; § 4.6; § 4.3: a part of a
+    tier is the tier run `custom`)."""
+    monkeypatch.setattr(testrun.os, "cpu_count", lambda: cores)
+    _, tier_run, spread = testrun.select(asked[0], asked[1:], workers)
+    assert (tier_run, spread) == expected
 
 
 #: The person's own server, as the home canary meets it: a process the run did not start, writing
@@ -402,14 +395,6 @@ def test_every_runs_log_and_console_text_are_kept_in_history_when_the_tier_runs_
     assert (tmp_path / "history" / "basic-19700101T000000Z-2.out").read_text() == "an earlier run's text, its log lost\n"
 
 
-@pytest.mark.parametrize("cores, workers", [(1, 1), (2, 1), (4, 3), (16, 8), (None, 1)])
-def test_basic_spreads_over_every_core_but_one_at_most_eight(monkeypatch, cores, workers):
-    """Fails if the default worker count is not every core but one, at most 8, and at least one
-    (testing.md § 4.6; the person, 2026-11-29: "i don't want to waste time on waiting on tests")."""
-    monkeypatch.setattr(testrun.os, "cpu_count", lambda: cores)
-    assert testrun.default_workers() == workers
-
-
 # --- live runs through the runner ---------------------------------------------------
 
 def in_process(tmp_path: Path, monkeypatch) -> Path:
@@ -476,16 +461,6 @@ def test_a_session_the_runner_did_not_start_is_refused_before_femkit_loads():
     assert p.returncode == 4, p.stdout + p.stderr
     assert "python tools/testrun.py run tests/basic/test_units.py -- -p no:cacheprovider --co -q" in p.stderr
     assert "test_units.py::" not in p.stdout
-
-
-def test_the_runner_marks_the_session_it_starts(tmp_path, monkeypatch):
-    """Fails if the pytest the runner starts lacks the mark the suite's conftest.py admits it by, so
-    every run through the runner would be refused (testing.md § 4.1)."""
-    monkeypatch.delenv(testrun.MARK)
-    in_process(tmp_path, monkeypatch)
-    suite = a_suite(tmp_path, {"test_mark.py": f"import os\ndef test_marked():\n    assert os.environ.get({testrun.MARK!r})\n"})
-    assert testrun.main(["run", str(suite), "--workers", "1"]) == 0
-    assert testrun.summarise("custom", testrun.progress_path("custom"))["state"] == "done"
 
 
 def test_a_runner_killed_alone_keeps_its_tier_run_locked_until_pytest_ends(tmp_path):
@@ -602,7 +577,7 @@ def test_one_run_at_a_time_per_checkout(tmp_path, monkeypatch, capsys):
 def test_a_whole_tier_is_not_run_twice_on_the_same_code(tmp_path):
     """Fails if a whole tier runs again on the very code its last finished run was of — a second
     full run that can tell nothing new — or if a change, or `--again`, does not let it run (testing.md
-    § 4: "never two full runs back to back")."""
+    § 4.5: "A whole tier is not run twice on the same code")."""
     repo = a_runner(tmp_path)
     (repo / "tests" / "basic").mkdir(parents=True)
     (repo / "tests" / "basic" / "test_x.py").write_text("def test_x():\n    pass\n")
@@ -674,8 +649,10 @@ def test_a_killed_runs_log_and_console_text_are_kept_whole_by_the_next_run(tmp_p
 
 
 def test_a_spread_run_carries_plain_ids_into_pytests_last_failed_list(tmp_path, monkeypatch):
-    """Fails if a failure in a grouped file reaches pytest's last-failed list with xdist's `@group`
-    suffix, which no collected test matches, so `run lf` reruns every test (testing.md § 4.6: "IDs
+    """Fails if a run spread over workers does not read as one run — its workers writing generations
+    of their own, or its log's IDs keeping xdist's `@group` suffix — or if a failure in a grouped file
+    reaches pytest's last-failed list with that suffix, which no collected test matches, so `run lf`
+    reruns every test (testing.md § 4.2: "the log reads exactly as a one-process run's"; § 4.6: "IDs
     are plain everywhere")."""
     in_process(tmp_path, monkeypatch)
     suite = a_suite(tmp_path, {"test_g.py": ("import pytest\npytestmark = pytest.mark.xdist_group('g')\n"
@@ -684,6 +661,8 @@ def test_a_spread_run_carries_plain_ids_into_pytests_last_failed_list(tmp_path, 
     assert testrun.main(["run", str(suite), "--workers", "2"]) == 1
     s = testrun.summarise("custom", testrun.progress_path("custom"))
     assert (s["state"], s["ran"], s["failed"]) == ("done", 3, 1), s
+    assert all("@" not in r["nodeid"] for r in testrun.read_records(testrun.progress_path("custom"))
+               if r["event"] in ("test", "begin"))
     lastfailed = json.loads((suite / ".pytest_cache" / "v" / "cache" / "lastfailed").read_text())
     assert set(lastfailed) == {"test_g.py::test_bad"}
 

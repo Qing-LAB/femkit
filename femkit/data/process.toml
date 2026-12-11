@@ -31,8 +31,10 @@ passes = ["HOME", "USER", "LOGNAME", "HOSTNAME", "LANG", "LC_*", "TERM", "TZ", "
 # setting — Python's, library injection, an outside compiler and its flags — no pattern passes.
 removes = ["CONDA_PREFIX", "CONDA_PREFIX_*", "CONDA_DEFAULT_ENV", "CONDA_SHLVL", "CONDA_PROMPT_MODIFIER", "CONDA_SUBDIR", "CONDA_OVERRIDE_*", "*_ROOT"]
 
-# Set: no user site-packages load, in the manager's own Python or in an environment's.
-sets = { PYTHONNOUSERSITE = "1" }
+# Set: no user site-packages load, in the manager's own Python or in an environment's; and Python
+# writes no `__pycache__/` of what it imports — so a run, which runs femkit's programs from its own
+# folder, holds only what it made, and nothing is written into femkit's checkout.
+sets = { PYTHONNOUSERSITE = "1", PYTHONDONTWRITEBYTECODE = "1" }
 
 # femkit's own process — the `femkit` command, femkit/data/launcher.sh, which `env bootstrap`
 # writes, and the install script's forward: it keeps the shell it is typed in, so femkit sees the

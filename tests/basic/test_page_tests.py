@@ -9,7 +9,7 @@ from femkit.core import dirs
 
 WEB = "web"   # the environment the page's tests run in, as the runner's declaration names it (programs.toml)
 
-# What a runner prints: a line of its run, then its reading of its log, which `web test` keeps.
+# What a runner prints: a line of its run, then its reading of its log; `web test` says its last lines.
 RUNNER_SAID = ["[testrun] started custom", "[testrun] what the log says:", "  1 failed, 2 passed"]
 
 
@@ -18,8 +18,9 @@ def test_the_runner_starts_in_the_web_environment_from_the_checkout_and_its_last
     """Fails if `web test` starts the runner other than through the one door into the web
     environment — the manager's `run`, by the environment's name — or anywhere but the checkout's
     root, which it runs from; if it asks the runner other than `run` and the tests named; or if what
-    it says at its end is other than the runner's own reading of its log, or a failed run is told
-    as done (testing.md § 4.1)."""
+    it says at its end is other than the runner's own last lines — its reading of its log, or why it did
+    not run, as every step's log's last lines are shown, so femkit writes no line of the runner's — or a
+    failed run is told as done (testing.md § 4.1)."""
     seen = tmp_path / "runner.seen"
     printed = " ".join(shlex.quote(line) for line in RUNNER_SAID)
     manager_doing(f'  "run --no-capture-output") echo "$PWD" > {shlex.quote(str(seen))}; '
@@ -31,5 +32,5 @@ def test_the_runner_starts_in_the_web_environment_from_the_checkout_and_its_last
     assert where == str(dirs.checkout())
     assert line.split()[:4] == ["run", "--no-capture-output", "-n", f"femkit-{WEB}"]
     assert line.endswith("tools/testrun.py run tests/web/test_serve.py")
-    assert (outcome.status, outcome.said) == ("failed", RUNNER_SAID[1:])
+    assert (outcome.status, outcome.said) == ("failed", RUNNER_SAID)
 

@@ -15,8 +15,8 @@ from femkit.core.words import quoted
 from femkit.projects.requests import ProjectRequest
 
 
-#: The code of the refusal of a command that names who solves and names no engine where one is
-#: required — prep and `study flow`, every stage instance being an engine's (models.md § 11.1).
+#: The code of the refusal of a command that names who solves and names no engine: every such
+#: command refuses it one way, the field's (models.md § 11.1).
 ENGINE_UNCHOSEN = "engine-unchosen"
 #: The code of the refusal of a name no engine environment declares (models.md § 11.1).
 NO_SUCH_ENGINE = "no-such-engine"
@@ -27,24 +27,20 @@ ENGINE_SECTION = "5-studies-and-cases.md#the-engine-that-solves-them----engine"
 GRAPH_SECTION = "4-check-it.md#the-project-as-a-graph--project-graph"
 
 
-def engine(description: str = "the engine that solves the study", *,
-           unchosen: bool = False, **extra) -> Any:
+def engine(description: str = "the engine that solves the study", **extra) -> Any:
     """The one request field every command that names who solves takes (models.md § 11.1; ADR 0027
     decision 14): its help, its choices — the catalogue's engines — and what its absence means,
-    declared with it. Required either way: by default with no default value, its absence refused as
-    any missing field is (api.md § 4.1) — `result show`; ``unchosen``, unset in the model so the
-    command refuses its absence itself, `engine-unchosen`, with each engine that can solve the study
-    as a next step (`unchosen`) — prep and `study flow`. A name no engine environment declares is
-    refused by `unknown`, `no-such-engine`. Its place in the manual: the section on the engine."""
+    declared with it once. Required, and unset in the model, so a command naming none is refused
+    one way, `engine-unchosen`, with each engine that can solve the study as a next step
+    (`unchosen`), never as any missing field is; a name no engine environment declares is refused by
+    `unknown`, `no-such-engine`. Its place in the manual: the section on the engine."""
     extras = {"doc": "models.md § 11.1", "choices": "engines", "manual": ENGINE_SECTION, **extra}
-    if unchosen:
-        return Field(default=None, description=f"{description} (required)", json_schema_extra=extras)
-    return Field(description=description, json_schema_extra=extras)
+    return Field(default=None, description=f"{description} (required)", json_schema_extra=extras)
 
 
 def unchosen(study: str, steps: tuple) -> UsageError:
-    """The refusal of a command whose request declares its engine `unchosen` and names none
-    (models.md § 11.1): ``steps``, the command again with each engine that can solve the study."""
+    """The refusal of a command that names who solves and names no engine (models.md § 11.1):
+    ``steps``, the command again with each engine that can solve the study."""
     return UsageError(f"no engine is named for the study {study}: choose the one that solves it with --engine", steps,
                       code=ENGINE_UNCHOSEN, subject=study)
 

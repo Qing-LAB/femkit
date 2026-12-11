@@ -20,7 +20,7 @@ from femkit.core import commandline, persist
 from femkit.core.errors import Refusal
 from femkit.core.schema import (MANUAL_DIR, PAIRS, QUANTITIES, DeclaredKey, DefinitionError, Model, chapter, chapter_name,
                                 described, field_extras, field_named, fragment, key_path, may_hold, naming, narrowed,
-                                parse_text, path_fields, render, section, written_keys)
+                                parse_text, path_fields, render, section, titled, written_keys)
 from femkit.core.units import Dimension, UnitError, Units
 
 
@@ -182,14 +182,15 @@ class Fill(Model):
     def of(cls, request: type[BaseModel], name: str, *, choices: Iterable[str] | None = None,
            **given: Any) -> "Fill":
         """The fill of ``request``'s field ``name`` — the one builder of a fill (web.md § 7.2): ``given``
-        what its maker says of it, the rest read from the field — its label its key in words, its help
+        what its maker says of it, the rest read from the field — its label its title, a table's column's
+        (`schema.titled`), its help
         its description and its own place in the manual (`explained`), its schema fragment whole,
         whether it is required; with ``choices``, the names the field may take for the action's
         subject, narrower than its declaration — the engines that can solve a study — its fragment a
         closed list of them (`schema.narrowed`), so a surface offers those alone."""
         field = request.model_fields[name]
         held = given.get("json_schema") or fragment(request, (field.alias or name,))
-        return cls(**{"field": name, "label": name.replace("_", " "),
+        return cls(**{"field": name, "label": field.title or titled(name, field),
                       "help": Help.of(field.description, explained(field)), "required": field.is_required(),
                       **given, "json_schema": held if choices is None else narrowed(held, choices)})
 
@@ -303,7 +304,7 @@ def _line(line: str, fills: Iterable[Fill]) -> str:
 
 
 @dataclass(frozen=True)
-class Machine:
+class OtherMachine:
     """The machine a step is for, where it is not the one the page or the command line runs on
     (web.md § 7.2): its record's name, and the folder a line typed there starts in — the project's —
     from which each path field of a step's request is given; none where a step names no path."""
@@ -312,7 +313,7 @@ class Machine:
     folder: Path | None = None
 
 
-def at(action: Action, machine: Machine | None) -> Action:
+def at(action: Action, machine: OtherMachine | None) -> Action:
     """``action`` as the machine ``machine`` takes it (web.md § 7.2; workflow.md § 7): for this
     machine — no ``machine`` — as it is; for another, a step of an operation that acts on the machine it
     runs on, as its verb declares it (`Verb.on_machine`), or a shell line, carrying that machine,
@@ -341,7 +342,7 @@ def _from(folder: Path | None, path: str) -> str:
 
 
 def command(verb: Verb, *, label: str | None = None, note: str | None = None,
-            fills: Iterable[Fill] = (), machine: Machine | None = None, **values: Any) -> Action:
+            fills: Iterable[Fill] = (), machine: OtherMachine | None = None, **values: Any) -> Action:
     """The action that runs ``verb``'s operation with ``values`` — for the machine ``machine``, where
     it is another's, as `at` takes it there: its command written once, by the command line's own
     mapping, a value still to fill shown as what it asks for (`filled`), the help of each field
@@ -360,7 +361,7 @@ def command(verb: Verb, *, label: str | None = None, note: str | None = None,
 
 
 def shell(line: str, *, note: str | None = None, fills: Iterable[Fill] = (),
-          machine: Machine | None = None) -> Action:
+          machine: OtherMachine | None = None) -> Action:
     """A line a person types that is no operation of femkit's — for the machine ``machine``, where it
     is another's — each value it still needs, one only the person knows, a placeholder of the core's
     grammar, `{name}`, with its fill: written as what it asks for, its example said apart as help,
@@ -474,7 +475,7 @@ def column(model: type[BaseModel], key: str) -> Column:
     described = found[1].description
     if not described:
         raise ValueError(f"{model.__name__}.{key} has no description: a column's label and help are its field's")
-    label = found[1].title or key.replace("_", " ")
+    label = found[1].title or titled(key, found[1])
     return Column(key=key, label=label, help=Help.of(described))
 
 
@@ -557,7 +558,7 @@ BoxKind = Literal["folder", "case", "shared", "job"]
 FOLDER, CASE, SHARED, JOB = get_args(BoxKind)
 
 
-class File(Model):
+class NodeFile(Model):
     """A file a node opens as (web.md § 7.6): its text as the file holds it and its SHA-256, read
     once by the door (projects.md § 6), which a save sends back (projects.md § 7)."""
 
@@ -617,22 +618,23 @@ class GraphNode(Model):
                                 json_schema_extra={"doc": "web.md § 2.2"})
     rank: int | None = Describe(default=None, description="its place in order: what it is made from comes first; none "
                                                           "for a stage", json_schema_extra={"doc": "projects.md § 4"})
-    section: str | None = Describe(default=None, description="the section it is shown in; none for a stage",
-                                   json_schema_extra={"doc": "projects.md § 4"})
+    section: str | None = Describe(default=None, description="the section it is shown in: for a stage, the one it "
+                                                             "is made from, whose look its card wears",
+                                   json_schema_extra={"doc": "web.md § 7.6"})
     state: str | None = Describe(default=None, description="for a part or a stage, its state, in its machine's words")
     shows: Shows | None = Describe(default=None, description="for a part or a stage, its block's one plain word")
     ports: list[GraphPort] = Describe(default_factory=list, description="the fields or the artifacts it takes or "
                                                                         "gives, each typed")
     issues: list[_issues.Issue] = Describe(default_factory=list, description="the findings that name it",
                                            title="findings")
-    files: list[File] = Describe(default_factory=list, description="for a part, its files with their text; none for an "
+    files: list[NodeFile] = Describe(default_factory=list, description="for a part, its files with their text; none for an "
                                  "object or a stage", json_schema_extra={"doc": "web.md § 8.3"})
     keys: list[Field] = Describe(default_factory=list, description="for a part, every key its file may hold, with its "
                                  "help: what the page's editor explains and offers", json_schema_extra={
                                      "doc": "web.md § 8.3"})
     facts: list[Fact] = Describe(default_factory=list, description="what is shown of it")
-    made_from: list[str] = Describe(default_factory=list, description="for a stage, the parts and stages it is made "
-                                    "from, by their addresses", json_schema_extra={"doc": "workflow.md § 3"})
+    record: list[str] = Describe(default_factory=list, description="for a stage, the parts and stages its record "
+                                 "names, by their addresses", json_schema_extra={"doc": "workflow.md § 3"})
     engine: str | None = Describe(default=None, description="for a stage of a kind keyed by the engine, its engine; "
                                                             "none for every other node",
                                   json_schema_extra={"doc": "web.md § 7.6"})
@@ -727,6 +729,9 @@ class OperationInfo(Model):
     group: str = Describe(description="its command group, `\"\"` for none", json_schema_extra={"doc": "api.md § 6"})
     words: list[str] = Describe(description="its command, the words after `femkit`, as the command line spells it",
                                 json_schema_extra={"doc": "api.md § 4.1"})
+    routes: dict[str, str] = Describe(description="each route it is served at, by the route's name: its run for one "
+                                                  "that reads; its plan and its apply for one that changes",
+                                      json_schema_extra={"doc": "web.md § 1"})
     fills: list[Fill] = Describe(default_factory=list, description="each value its form asks for")
     request: dict[str, Any] = Describe(description="its request's JSON schema")
     result: dict[str, Any] = Describe(description="its result's JSON schema")
@@ -774,7 +779,7 @@ class Documents(Model):
     files: list[str] = Describe(description="every document the viewer shows")
 
 
-class Heading(Model):
+class DocumentHeading(Model):
     level: int
     text: str
     anchor: str = Describe(description="its link anchor, by GitHub's rule")
@@ -783,7 +788,7 @@ class Heading(Model):
 class Document(Model):
     path: str
     text: str
-    headings: list[Heading]
+    headings: list[DocumentHeading]
 
 
 class Image(Model):

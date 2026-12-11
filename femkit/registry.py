@@ -11,6 +11,7 @@ from femkit import page
 from femkit.core import schema, states, view
 from femkit.core.operations import Context, Operation
 from femkit.core.schema import Model
+from femkit.definitions import catalogue
 from femkit.definitions.requests import SCHEMA_CHECK
 from femkit.envs import state as env_state
 from femkit.jobs import makers
@@ -273,7 +274,8 @@ def operations() -> dict[str, Operation]:
     states.provide(machines())
     found = dict(sorted(found.items()))
     startup.register(startup.Load(what="the page's definition, page.toml", code="page-does-not-load",
-                                  load=lambda ctx: page.load(offered(found, "page"), ctx.definitions),
+                                  load=lambda ctx: page.load(offered(found, "page"), ctx.definitions,
+                                                            catalogue.state(ctx)),
                                   next=(view.command(SCHEMA_CHECK),)))
     return found
 

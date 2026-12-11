@@ -29,7 +29,6 @@ from femkit.server.protocol import Listen, LogRoll, Pidfile, event_line
 
 
 MODULE = "femkit.server.supervisor"   # started as `python -m femkit.server.supervisor`
-TICK = 0.2   # seconds between two looks for a stop or a restart a signal asked for: a person sees no delay
 
 
 def argv(python: str, web_python: str, module: str, enter: str, listen: Listen, fds: dict, hold: str,
@@ -126,9 +125,9 @@ def supervise(listen: Listen, fd: int, python: str, module: str, enter: str, sta
                 on_child(child.identity)
             reader = threading.Thread(target=copy, args=(child,), daemon=True)
             reader.start()
-            code = child.wait(TICK)
+            code = child.wait(protocol.TICK)
             while code is None:   # a stop or a restart asked stops it: SIGTERM, SIGKILL after the grace
-                code = child.stop() if asked["stop"] or asked["restart"] else child.wait(TICK)
+                code = child.stop() if asked["stop"] or asked["restart"] else child.wait(protocol.TICK)
             reader.join()
             child = reader = None
             if asked["stop"]:
@@ -177,9 +176,9 @@ def main(argv: list[str] | None = None) -> int:
     by, next = persist.json_value(args.hold)
     for fd in (args.lock_fd, *args.use_fd):  # held from here for as long as this process runs
         locks.adopt(fd, by, next)
-    # started by `serve start` from the clean start, femkit's checkout its import path (envs.md § 5)
-    begun = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    return supervise(listen, args.fd, args.python, args.module, args.enter, begun,
+    # started by `serve start` from the clean start, femkit's checkout its import path, which each child's
+    # start sets again (`child_env`, envs.md § 5.5)
+    return supervise(listen, args.fd, args.python, args.module, args.enter, dict(os.environ),
                      log_max_bytes=args.log_max_bytes, log_keep=args.log_keep)
 
 

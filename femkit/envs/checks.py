@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 import re
-import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,27 +19,30 @@ from femkit.core.operations import Context, Plan, Step, run_steps
 from femkit.core import persist
 from femkit.core.persist import write_json
 from femkit.core.schema import render
-from femkit.definitions.models import RUN_QUANTITIES, Check, EnvironmentDefinition, Expectation
+from femkit.definitions import catalogue
+from femkit.definitions.models import RUN_QUANTITIES, RUNS, Check, EnvironmentDefinition, Expectation
+from femkit.definitions.programs import Program, module_of
 from femkit.engines import Output, junit, reader
 from femkit.envs import layout, toolchain
-from femkit.definitions.programs import Program
-from femkit.envs.inside import Inside, entered, program
+from femkit.envs.inside import Inside, entered
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.requests import ENV_VALIDATE, ValidateRequest
 
 START_MARKER = ".femkit-check-start"
-CTEST = "ctest"  # the program that lists a `ctest` check's test (programs.toml)
+LISTING = "ctest-list"  # the program that lists a `ctest` check's test (programs.toml)
 
 
 @dataclass(frozen=True)
 class Runner:
     """Everything a check needs that is not in the check itself: the environment it runs in,
-    entered through the one door (envs.md § 5)."""
+    entered through the one door (envs.md § 5), and femkit's programs, `programs.toml`, by which
+    every check runs: a command check's own program by its key, a `ctest` or `pytest` check's run by
+    its kind's name, and CTest's listing of one test (envs.md §§ 5.2, 6.2)."""
 
     name: str
     env: EnvironmentDefinition
     inside: Inside
-    listing: Program        # CTest's listing of one test, `programs.toml`'s `ctest`
+    programs: Mapping[str, Program]
 
     @property
     def prefix(self) -> Path:
@@ -51,34 +54,7 @@ class Runner:
 def runner(ctx: Context, name: str, env: EnvironmentDefinition) -> Runner:
     """What runs the checks of the environment ``name``, defined as ``env``: entered as the manager
     lists it now."""
-    return Runner(name=name, env=env, inside=entered(ctx, name), listing=program(ctx, CTEST))
-
-
-# ------------------------------------------------------------------ what decides a verdict
-
-def code(env: EnvironmentDefinition) -> dict[str, str]:
-    """Every file of the code that decides the checks' verdicts, by its path from the checkout,
-    with its SHA-256 (envs.md § 6.1): this runner, which runs and judges them; what each check
-    runs — for `python -m <module>`, every file of that module's package, as the checkout holds
-    it; and the module of each reader they name. Nothing else: no other file changes a verdict."""
-    root = dirs.checkout()
-    files = {Path(__file__).resolve()}
-    for c in env.checks:
-        if c.run and len(c.run) > 2 and c.run[1] == "-m":   # the interpreter's own `-m <module>`
-            files |= _package(root, c.run[2])
-        files.add(Path(sys.modules[reader(env.engine, c.read).__module__].__file__).resolve())
-    return {str(path.relative_to(root)): persist.sha256(path) for path in sorted(files)}
-
-
-def _package(root: Path, module: str) -> set[Path]:
-    """Every file of the package that holds ``module``, as the checkout holds it — the one place a
-    check program is imported from inside an environment (envs.md § 6.2); none for a
-    module the checkout does not hold."""
-    where = root.joinpath(*module.split("."))
-    folder = where if (where / "__init__.py").is_file() else where.parent if where.with_suffix(".py").is_file() else None
-    if folder is None:
-        return set()
-    return {p.resolve() for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
+    return Runner(name=name, env=env, inside=entered(ctx, name), programs=catalogue.programs(ctx))
 
 
 # ------------------------------------------------------------------ which checks
@@ -127,8 +103,9 @@ def _declared(r: Runner, check: Check) -> dict[str, str]:
 def _ctest_dir(r: Runner, check: Check) -> Path:
     """The test's working directory, from CTest's own listing; it must lie inside the build tree."""
     build = layout.build_dir(r.prefix, check.build)
-    listing = r.inside.run(r.inside.program(r.listing, "--test-dir", str(build), "--tests-regex",
-                                            f"^{re.escape(check.test)}$"), declared=r.listing)
+    listed = r.programs[LISTING]
+    listing = r.inside.run(r.inside.program(listed, "--test-dir", str(build), "--tests-regex",
+                                            f"^{re.escape(check.test)}$"), declared=listed)
     if not listing.ok:
         raise ValueError(f"ctest could not list {check.test}: {listing.stderr.strip() or listing.stdout.strip()}")
     try:
@@ -151,21 +128,24 @@ def _pytest_root(r: Runner, check: Check) -> tuple[Path, list[str]]:
 
 
 def _argv(r: Runner, check: Check, work: Path) -> list[str]:
+    """What a check runs, by its program in `programs.toml` (envs.md §§ 5.2, 6.2): a command check's
+    own, by its key, started as femkit starts its own programs (`dirs.femkit_argv`) — through the
+    launch line of the MPI its environment runs on, on several ranks (envs.md § 3.3); a `ctest`
+    check's test, or a `pytest` check's nodes, by its kind's run."""
     if check.kind == "command":
         values = {"prefix": str(r.prefix), "work": str(work), "ranks": str(check.ranks), "threads": str(check.threads)}
-        argv = [render(a, values) for a in check.run]
+        argv = dirs.femkit_argv(check.run[0], module_of(check.run[RUNS]),
+                                *(render(a, values) for a in check.run[RUNS + 1:]))
         if check.ranks > 1:   # an environment on MPI alone loads with such a check (envs.md § 3.3)
             argv = [*toolchain.launch(r.env, check.ranks), *argv]
         return argv
+    runs = r.programs[check.kind]
     if check.kind == "ctest":
         build = layout.build_dir(r.prefix, check.build)
-        return ["ctest", "--test-dir", str(build), "--output-on-failure", "--no-tests=error",
-                "--tests-regex", f"^{re.escape(check.test)}$"]
+        return [*runs.command, "--test-dir", str(build), "--tests-regex", f"^{re.escape(check.test)}$"]
     root, nodes = _pytest_root(r, check)
-    return ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", *[a for p in check.plugins for a in ("-p", p)],
-            "--import-mode=importlib",
-            "-o", "addopts=", "-o", "junit_family=xunit2", "--rootdir", str(root), "--confcutdir", str(root),
-            "--junitxml", str(work / junit.FILE), *[str(root / n) for n in nodes]]
+    return [*runs.command, *[a for p in check.plugins for a in ("-p", p)], "--rootdir", str(root),
+            "--confcutdir", str(root), "--junitxml", str(work / junit.FILE), *[str(root / n) for n in nodes]]
 
 
 def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> CheckOutcome:
@@ -185,11 +165,8 @@ def run_check(r: Runner, check: Check, argv: tuple[str, ...], work: Path) -> Che
     # What the check writes is dated by the file system holding it: its start is a marker's time there.
     marker = persist.touch(outputs / START_MARKER)
     started = marker.stat().st_mtime
-    declared = _declared(r, check)
-    if check.kind == "pytest":  # the upstream tests alone: no plugin installed in the prefix loads by itself
-        declared.update(PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTHONDONTWRITEBYTECODE="1")
-    result = r.inside.run([a.replace(WORK, str(work)) for a in argv], checkout=True, more=declared,
-                          cwd=work, timeout=check.timeout, log=log)
+    result = r.inside.run([a.replace(WORK, str(work)) for a in argv], declared=r.programs.get(check.kind),
+                          checkout=True, more=_declared(r, check), cwd=work, timeout=check.timeout, log=log)
     if result.timed_out:
         return failed(f"stopped after {check.timeout} s")
     if not result.ok and check.upstream_verdict:  # set aside, only the check's expectations judge it

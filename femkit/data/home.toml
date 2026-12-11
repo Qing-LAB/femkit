@@ -1,10 +1,10 @@
 # femkit's home (config.md § 2): the one root under which femkit writes everything on its own
-# account, and every folder derived from it. Read by femkit/core/dirs.py once a process, when first
-# asked — never at import. The install script needs it before Python runs, for the control
-# environment's lock, and reads it from its data, scripts/install-env-data.sh, which `femkit schema
-# docs` writes from this file (envs.md § 8); tools/manual.py reads that data to unset the home's
-# variable in a session. Outside the home lie only the projects root (`paths.projects`) and the
-# `femkit` link, `env bootstrap`'s (envs.md § 8.3).
+# account, and every folder derived from it, each folder inside one of them included. Read by
+# femkit/core/dirs.py once a process, when first asked — never at import. The install script needs
+# it before Python runs, for the control environment's lock, and reads it from its data,
+# scripts/install-env-data.sh, which `femkit schema docs` writes from this file (envs.md § 8);
+# tools/manual.py reads that data to unset the home's variable in a session. Outside the home lie
+# only the projects root (`paths.projects`) and the `femkit` link, `env bootstrap`'s (envs.md § 8.3).
 
 # The variable that names the home; an empty value is unset, `~` is expanded, a relative path is
 # refused, naming it.
@@ -22,3 +22,17 @@ folders = { config = "config", locks = "locks", cache = "cache", state = "state"
 # The folders `config path` lists every file of: what a person set and a probe measured. Of the others
 # it lists the top level.
 every_file = ["config"]
+
+# Each folder femkit uses inside a folder of the home, by its name: the folder of the home it lies in,
+# and its place there. Code takes each by its name, never by a place of its own: the records of other
+# machines; the log of every operation; the web server's logs; the address of each job launched from
+# here; the source archives downloaded; where the web page is built; the computed definitions' values
+# kept, by what they rest on.
+[inside]
+machines = { folder = "config", place = "machines" }
+operations = { folder = "state", place = "operations" }
+logs = { folder = "state", place = "logs" }
+jobs = { folder = "state", place = "jobs" }
+sources = { folder = "cache", place = "sources" }
+frontend = { folder = "cache", place = "frontend" }
+definitions = { folder = "cache", place = "definitions" }

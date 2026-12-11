@@ -6,9 +6,12 @@ in `postprocess`; and `project check` computing a project's definitions through 
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
+
+import pytest
 
 from femkit.core import clock, persist
 from femkit.core.units import Quantity
@@ -55,7 +58,7 @@ def test_the_program_keeps_each_set_through_the_one_store_with_its_metadata(tmp_
     convention — its values in SI with `units`, `declared_unit`, `long_name` and its declared type,
     and the file's `schema` and provenance as its attributes, read back by the one reader; or if the
     same values written again do not read back the same (models.md § 3: "One store for every
-    declared output femkit keeps", "One writer, through xarray"; "The kept values"). What is
+    declared output femkit keeps"; "It has one writer, through xarray"; "The kept values"). What is
     compared is what the reader gives back, never the file's bytes: the netCDF library writes bytes
     of its own, the moment it made the complex type among them — and never when the values were
     computed, provenance alone."""
@@ -107,8 +110,8 @@ def test_an_array_returned_is_held_to_its_declared_dimensions_each_with_a_coordi
     """Fails if the one check of a typed value keeps an array not over exactly the dimensions its
     declaration names, one without a coordinate for each, one holding a value that is not finite, a
     number where an array is declared, or an array where a number is (models.md § 3: "One check
-    holds what a function returns to its declaration — its type, its dimensions by name, a
-    coordinate for each, every value finite")."""
+    holds what a function returns to its declaration: its type, its dimensions by name, a coordinate
+    for each, and every value finite")."""
     result = kit.inside("postprocess", ["python", "-P", "-c", ARRAY], tmp_path, checkout=True)
     assert result.ok, result.stdout
     said = json.loads(result.stdout.strip().splitlines()[-1])
@@ -118,6 +121,16 @@ def test_an_array_returned_is_held_to_its_declared_dimensions_each_with_a_coordi
 
 COMPUTED = ('[definitions.half]\ntype = "float"\nfunction = "half"\nunit = "m"\n',
             "def half():\n    return defs.side / 2\n")
+#: Computed definitions reading numpy and scipy, each in its order, a numpy integer for an `int` and a
+#: complex one among them.
+WITH_LIBRARIES = ('\n[definitions.circle]\ntype = "float"\nfunction = "circle"\nunit = "m"\n\n'
+                  '[definitions.root]\ntype = "float"\nfunction = "root"\nunit = "m"\n\n'
+                  '[definitions.turns]\ntype = "int"\nfunction = "turns"\nunit = "1"\n\n'
+                  '[definitions.phase]\ntype = "complex"\nfunction = "phase"\nunit = "V"\n',
+                  "\n\ndef circle():\n    return constants.pi * defs.side\n\n\n"
+                  "def root():\n    return float(np.sqrt(defs.circle * defs.side / constants.pi))\n\n\n"
+                  "def turns():\n    return np.int64(defs.side * 3)\n\n\n"
+                  "def phase():\n    return defs.bias * np.exp(1j * constants.pi / 2)\n")
 
 
 def define(project: Path, table: str = "", functions: str = "") -> None:
@@ -128,14 +141,16 @@ def define(project: Path, table: str = "", functions: str = "") -> None:
 
 
 def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with_its_file_and_line(tmp_path):
-    """Fails if `project check` does not run a project's computed definitions in `model_prep` — a
-    value its function returns reaching every check that reads it, a whole number returned for an
-    `int` the count it holds, a failure a finding at the definition's key with its file and line
-    said — or writes anything into the project (models.md § 3: "in `project check`, which computes
-    and validates them and writes nothing")."""
+    """Fails if `project check` does not run a project's computed definitions in `model_prep`, their
+    functions reading numpy and scipy — a value its function returns reaching every check that reads
+    it, each of its type in SI as returned, a whole number for an `int` the count it holds, a complex
+    one held to its value — or says a failure otherwise than as a finding at the definition's key
+    with its file and line, or writes anything into the project (models.md § 3: "They run in
+    `project check`, which computes and validates them and writes nothing"; `model_prep` "holds
+    numpy, scipy, the netCDF4 library and xarray")."""
     laplace = kit.copy_template(tmp_path / "projects", "laplace_square")
-    define(laplace, COMPUTED[0] + '\n[definitions.count]\ntype = "int"\nfunction = "count"\nunit = "1"\n',
-           COMPUTED[1] + "\n\ndef count():\n    return 4.0\n")
+    define(laplace, COMPUTED[0] + '\n[definitions.count]\ntype = "int"\nfunction = "count"\nunit = "1"\n'
+           + WITH_LIBRARIES[0], COMPUTED[1] + "\n\ndef count():\n    return 4.0\n" + WITH_LIBRARIES[1])
     kit.rewrite(laplace / "definitions.py", "return defs.side / 2", "return defs.side / 2 - 1")
     kit.rewrite(laplace / "mesh" / "uniform.toml", 'size = {value = 0.1, unit = "m"}', 'size = "half"')
     before = kit.tree(laplace)
@@ -145,6 +160,11 @@ def test_project_check_computes_each_function_and_says_a_failure_at_its_key_with
     opened = kit.opened(laplace)
     c = checking.Checking.of(opened, kit.ctx(), definitions.defined(opened, kit.ctx(), compute=True))
     assert c.definitions["count"] == Quantity(Fraction(4))
+    assert c.definitions["circle"].value == Fraction(math.pi) and c.definitions["root"].value == 1
+    assert c.definitions["turns"].value == 3
+    d = definitions.declared(opened, kit.ctx())
+    (computed,) = definitions.Computing(kit.ctx(), opened, d).run([d.constants()]).values
+    assert computed["phase"] == pytest.approx(1j * float(d.exact["bias"].value), rel=1e-12)
     kit.rewrite(laplace / "definitions.py", "return defs.side / 2 - 1", "return defs.side / 0")
     (failure,) = [i for i in kit.run("project.check", project=laplace.name).issues if i.code == "function-failed"]
     line = (laplace / "definitions.py").read_text().splitlines().index("    return defs.side / 0") + 1

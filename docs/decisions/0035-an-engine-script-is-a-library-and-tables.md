@@ -11,9 +11,29 @@ using the same call; NGSolve taking over from the shared geometry; a block
 never placed inside another; and each engine's code carrying a version
 that only goes up, which [ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)
 amends: a serial number for each program, not a stamp for an engine's
-package. The rest was settled as technical details, after two step reviews
-of the text. Not built yet: plan § 4, checklist item 14g. It
-amends:
+package. Amended on 2026-12-09, the person's: every module travels by its
+own entry's word, the chain followed by `job prepare`, as framework and API
+support, "not a patching" (decision 12). The rest was settled as technical details, after two step reviews
+of the text. Built with plan § 4, checklist item 14g, but for decision 8,
+a physics of the person's (plan § 4, M8), and decision 9, coupling (after
+M9). It is amended by
+[ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+(2026-12-04, the person's):
+
+- in decision 1 and its consequences' `solve/`, the main loop, the tables'
+  layout, a run's status and its read are femkit's, one package shared by
+  every engine whose input is a program, and such an engine brings its
+  library and one module for each formulation (decision 5 there; not built
+  yet: plan § 4, checklist item 14e);
+- in decision 10, a block runs where the run layer's one table of where
+  each tool runs says, never where its declaration names (decision 2
+  there; not built yet: plan § 4, checklist item 14b);
+- in decision 12, `study prep` prepares, and femkit's programs that travel
+  into a run are one zip, built from `programs.toml` and recorded by its
+  serial; a run asks once whether it loads (decision 6 there; not built
+  yet: plan § 4, checklist item 14b).
+
+It amends:
 
 - [ADR 0027](0027-the-translation.md) decision 1: a plan never merges a
   step into another block. Netgen meshes in a block of NGSolve's plan, run
@@ -233,7 +253,7 @@ environments only read:
     plan, `netgen`, run in `ngsolve`. Each group is carried onto Netgen's
     shapes by its pieces' centre and measure, before Netgen's geometry is
     built. No Gmsh mesh lies on that route. Netgen's meshing program is the
-    `netgen` mesher's, `stages/netgen.py`, a fixed program that reads the
+    `netgen` mesher's, `stages/netgen_mesh.py`, a fixed program that reads the
     recipe and the groups through the documents module, as Gmsh's meshing
     program does. *Why:* the person's "it can start or take over from
     geometry". The geometry is built once for every engine. Each engine
@@ -241,8 +261,11 @@ environments only read:
 12. **The solve's code is femkit's programs, by the one registry.** The
     main loop is an entry of `programs.toml`, which NGSolve's definition
     names for its solve. Its modules are the library, the tables' layout,
-    each formulation's module and the reporting module. `job prepare`
-    copies them. Each is an entry with its own serial number, which the
+    each formulation's module and the reporting module. Each module's entry
+    names the modules its own file imports, and `job prepare` follows the
+    chain and copies each once, so the prepared folder runs on its own in
+    `ngsolve`, with nothing of femkit's own process (the person,
+    2026-12-04). Each is an entry with its own serial number, which the
     solve records beside what it is made from, never in it
     ([ADR 0036](0036-a-card-is-made-from-what-it-depends-on.md)). *Why:*
     the person: "what's wrong about the high level always have a version
@@ -296,7 +319,8 @@ environments only read:
 2. **The run's messages are one JSON record a line**, where the earlier
    tool writes blocks between markers. A record a line is the shape of
    every record femkit appends to as something runs, its event logs
-   ([`core.md`](../contracts/core.md) § 6), so femkit reads one shape. Not
+   ([`core.md`](../contracts/core.md) § 6), and its records take those
+   logs' keys, `kind` and the moment, so femkit reads one shape. Not
    measured: no failure of the earlier tool's blocks was found. Kept from
    the earlier tool: a file of their own, a first record naming what the
    file holds, an error record with the message when an exception ends the
@@ -305,8 +329,8 @@ environments only read:
 3. **Kept as it is:** each value the engine used is reported beside what
    was asked, from the engine's own objects; each value of the input
    written beside its origin; and femkit's code reaching a run through one
-   registry, as the earlier tool's code travels in one bundle from one
-   registry.
+   registry, each module brought by its own entry's word, as each member of
+   the earlier tool's one bundle names what travels with it.
 
 ## Consequences
 
@@ -316,7 +340,7 @@ environments only read:
   the module for electrostatics, `formulations/electrostatics.py`, each an
   entry or a module of `programs.toml`. `femkit/engines/reporting.py` is
   built, the writer and the reader of the run's messages. `femkit/data/meshers/netgen.toml`
-  declares Netgen, its program `stages/netgen.py`. NGSolve's plan, parser
+  declares Netgen, its program `stages/netgen_mesh.py`. NGSolve's plan, parser
   and rows join its environment file, as Elmer's are, until the map moves
   them (plan § 4, 14e). `groups.json` gives each piece its centre and
   measure. The plan's `merges` is withdrawn.

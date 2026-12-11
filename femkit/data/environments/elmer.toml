@@ -278,7 +278,7 @@ AMGX_ROOT = "{prefix}"
 [[checks]]
 id = "mesh"
 kind = "command"
-run = ["python", "-m", "femkit.engines.elmer.checks.mesh", "{work}"]
+run = ["python", "elmer/checks/mesh.py", "{work}"]
 read = "summary"
 expect = { nodes = { min = 4 }, elements = { min = 2 }, boundary_elements = { min = 4 } }
 timeout = 300                          # the limit femkit kept for this check; not measured

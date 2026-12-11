@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import errno
 import json
 import hashlib
@@ -30,6 +29,10 @@ from femkit.core.paths import nearest_existing
 
 PRIVATE_FILE = 0o600
 PRIVATE_DIR = 0o700
+
+
+#: Bytes read, copied or digested at a time: a file may be larger than memory.
+BLOCK = 1 << 20
 
 
 def _umask() -> int:
@@ -88,7 +91,7 @@ def write_stream(path: Path, source: IO[bytes] | Iterable[bytes], accept: Callab
 
     def fill(fh: IO) -> None:
         if hasattr(source, "read"):
-            shutil.copyfileobj(source, fh, length=1 << 20)
+            shutil.copyfileobj(source, fh, length=BLOCK)
             return
         for block in source:
             fh.write(block)
@@ -259,7 +262,7 @@ def one_rename(source: Path, path: Path) -> None:
         raise _cross_device(Path(source), Path(path))
 
 
-def read_stream(path: Path, block: int = 1 << 20) -> Iterator[bytes]:
+def read_stream(path: Path, block: int = BLOCK) -> Iterator[bytes]:
     """A file's bytes in blocks, never whole — a download may be larger than memory — opened
     without following a link: a link at ``path`` is an `OSError` (core.md § 4)."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
@@ -682,13 +685,6 @@ def _parent(doc: Any, key: Key, create: bool) -> Any:
     return node
 
 
-def document_has(doc: Any, key: Key) -> bool:
-    try:
-        return key[-1] in _parent(doc, key, create=False)
-    except KeyError:
-        return False
-
-
 def document_set(doc: Any, key: Key, value: Any) -> None:
     """``key`` set to ``value``, every table on the way made when absent. A table set over a
     table already there is changed in place, key by key — a key the value leaves out removed —
@@ -876,25 +872,6 @@ def _written(statement: str) -> tuple[Key, bool, Any] | None:
     return tuple(path), bool(match.group(1)), value
 
 
-def document_text(doc: Any, key: Key) -> str:
-    """The entry at ``key`` as its file writes it: a table as a TOML document of its own — its
-    keys, its comments, its tables headed relative to it — a value as its TOML inline text."""
-    item = _parent(doc, key, create=False)[key[-1]]
-    if isinstance(item, tomlkit.items.InlineTable):          # one line, no comments: each key on its own
-        return "".join(f"{tomlkit.key(k).as_string()} = {inline_text(v)}\n" for k, v in item.unwrap().items())
-    if not isinstance(item, tomlkit.items.Table):
-        return item.as_string().strip()
-    own = tomlkit.document()
-    for k, v in item.value.body:
-        v = copy.deepcopy(v)
-        if k is None:
-            own.add(v)
-        else:
-            _headers_from_keys(v)
-            own.add(k, v)
-    return tomlkit.dumps(own).strip() + "\n"
-
-
 def inline_text(value: Any) -> str:
     """A plain value as TOML text on one line: a table inline, a list's tables inline in it."""
     return _inline(value).as_string()
@@ -920,21 +897,8 @@ def _inline(value: Any) -> Any:
     return tomlkit.item(value)
 
 
-def _headers_from_keys(item: Any) -> None:
-    """A parsed table keeps its header's text (`[axes."parameters.bias"]`); forgetting it, in
-    the table and every table under it, has each header written from its keys again — relative
-    to the table, when it stands as a document of its own."""
-    if isinstance(item, tomlkit.items.Table):
-        item.display_name = None
-        for _, child in item.value.body:
-            _headers_from_keys(child)
-    elif isinstance(item, tomlkit.items.AoT):
-        for table in item.body:
-            _headers_from_keys(table)
-
-
 @dataclass(frozen=True)
-class Shown:
+class CommentedKey:
     """A key a person's file leaves unset, shown commented out under its help with ``value`` as
     what it would take — an empty table: its header alone (projects.md § 7)."""
 
@@ -955,7 +919,7 @@ def commented_text(data: Mapping[str, Any], comment: Callable[[Key], str | None]
     and a blank line; then each key under ``comment(path)``, its path from the root as
     `key_comments` gives it — a list's index left out — as one comment line, none where it
     gives None; a table under its own header, a list of tables each table under its own, an
-    `Inline` one on its key's line; a `Shown` value commented out. A blank line stands before
+    `Inline` one on its key's line; a `CommentedKey` value commented out. A blank line stands before
     each key at the top and each header; the keys of one table follow each other."""
     doc = tomlkit.document()
     for line in prose.splitlines():
@@ -969,14 +933,14 @@ def _commented(table: Any, at: Key, data: Mapping[str, Any], comment: Callable[[
     """``data``'s keys added to ``table``, the document or a table at ``at``, as `commented_text`
     writes them."""
     for key, value in data.items():
-        path, held = (*at, key), value.value if isinstance(value, Shown) else value
+        path, held = (*at, key), value.value if isinstance(value, CommentedKey) else value
         tables = isinstance(held, list) and bool(held) and all(isinstance(v, dict) for v in held)
         header, said = isinstance(held, dict) or tables, comment(path)
         if header and at or not at and len(table.body):
             table.add(tomlkit.nl())
         if said is not None:
             table.add(tomlkit.comment(said))
-        if isinstance(value, Shown):
+        if isinstance(value, CommentedKey):
             shown = f"[{'.'.join(tomlkit.key(k).as_string() for k in path)}]" if held == {} else \
                 f"{tomlkit.key(key).as_string()} = {inline_text(held)}"
             table.add(tomlkit.comment(shown))
@@ -1024,9 +988,6 @@ def read_bytes(path: Path) -> bytes | None:
     """A file's bytes, or None when no file is there."""
     path = Path(path)
     return path.read_bytes() if path.is_file() else None
-
-
-BLOCK = 1 << 20   # bytes read at a time for a digest: a download may be larger than memory
 
 
 def sha256(path: Path) -> str | None:

@@ -38,11 +38,20 @@ M = TypeVar("M", bound="Model")
 SHA256 = re.compile(r"[0-9a-f]{64}")   # a SHA-256 digest, as its hex text
 
 
+def titled(name: str, field: Any) -> str:
+    """A field's short name, where its declaration gives no `title`: its key, with spaces for
+    underscores — the label of its form's field, of its table's column and of its key in a record a
+    form asks for (web.md §§ 7.2, 7.5, 9.2): the one rule, every field's `title` made by it."""
+    return name.replace("_", " ")
+
+
 class Model(BaseModel):
     """Unknown keys are refused; a loaded value never changes. What it writes holds every field,
-    so its serialization schema marks every field present, defaults too."""
+    so its serialization schema marks every field present, defaults too; each field's `title` is its
+    declared one, else `titled`'s, and its schema carries it."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True, json_schema_serialization_defaults_required=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, json_schema_serialization_defaults_required=True,
+                              field_title_generator=titled)
 
 
 class Problem(tuple):
@@ -279,7 +288,7 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
         written = _at(data, table)
         free = [k for k in _keys_of(_walk(model, err["loc"][:-1])[1])
                 if not isinstance(written, dict) or k not in written]
-        ranked = _closest(str(name), free)
+        ranked = closest(str(name), free)
         near = nearest(str(name), ranked)
         return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
                      values=tuple(key_path((k,)) for k in ranked), meant=(*table, near) if near else None)
@@ -289,7 +298,7 @@ def _said(model: type[BaseModel], data: Any, err: dict) -> _Said:
         closed_keys = [str(k) for m in _walk(model, err["loc"][:-2])[1] or () for k in allowed(keys_of(m))] \
             if kind == "literal_error" else []
         if closed_keys:                                  # a table whose keys are a closed list: as a model's key
-            ranked = _closest(str(name), closed_keys)
+            ranked = closest(str(name), closed_keys)
             return _Said(keys, f"{quoted(name)} is no key here" + meant(str(name), ranked),
                          values=tuple(key_path((k,)) for k in ranked))
         return _Said(keys, f"{quoted(name)} cannot name an entry of this table: its help says how one is named")
@@ -318,7 +327,7 @@ def _joined(path: tuple, said: list[_Said]) -> Problem:
         given = wanted[0].given
         values = [v for s in wanted for v in s.values]
         kinds = list(dict.fromkeys(s.wanted for s in wanted))
-        ranked = _closest(given, values) if isinstance(given, str) else values
+        ranked = closest(given, values) if isinstance(given, str) else values
         near = nearest(given, [v for v in ranked if isinstance(v, str)]) if isinstance(given, str) else None
         reasons.insert(0, f"{_named(path)} is {written(given, short=True)}; "
                        + (f"did you mean {written(near, short=True)}?" if near is not None
@@ -357,8 +366,10 @@ def _alike(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, a, b).ratio()
 
 
-def _closest(written: str, candidates: Iterable[Any]) -> list[Any]:
-    """``candidates``, the most like ``written`` first, the rest in their own order."""
+def closest(written: str, candidates: Iterable[Any]) -> list[Any]:
+    """``candidates``, the most like ``written`` first, the rest in their own order: the choices a
+    finding at an unknown name or a value outside a closed list carries, the closest first (core.md
+    §§ 2, 10)."""
     listed = list(candidates)
     return sorted(listed, key=lambda c: -_alike(written, c) if isinstance(c, str) else 0)
 
@@ -658,29 +669,17 @@ class Measure(Model, Generic[V]):
 #: finding saying the table to write anywhere else.
 Measured = Measure[Number] | Number | str
 
-#: Each number of a range's `{value, unit}` as a file writes it (core.md
-#: § 11): a number in its unit, or a text — the name of a definition, its own value, where the
-#: field's kind may cite one, and a finding anywhere else.
+#: Each number of a range's `{value, unit}` as a file writes it (core.md § 11): a number in its
+#: unit, or a text — a name written there, which is a finding saying to write each number bare: a
+#: definition's name stands only as a field's whole value.
 NumberOrName = Number | str
 
 
 def names_in(written: Any) -> list[str]:
-    """Each name a value written in the one quantity form gives in place of a number (core.md
-    § 11): itself, where it is a text; each text among a `{value, unit}`'s numbers. Whether a name
-    may stand there is the field's kind's (`QUANTITIES`)."""
-    if isinstance(written, str):
-        return [written]
-    if not isinstance(written, Measure):
-        return []
-    out: list[str] = []
-    walking = [written.value]
-    while walking:
-        now = walking.pop(0)
-        if isinstance(now, list):
-            walking[:0] = now
-        elif isinstance(now, str) and now not in out:
-            out.append(now)
-    return out
+    """The definition's name a value written in the one quantity form gives (core.md § 11):
+    itself, where it is a text, the field's whole value; none otherwise. Whether a name may stand
+    there is the field's kind's (`QUANTITIES`)."""
+    return [written] if isinstance(written, str) else []
 
 
 class QuantityKind(NamedTuple):

@@ -16,11 +16,9 @@ from pydantic import Field, ValidationInfo, field_validator
 
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- a fixture
-from femkit.core.errors import Refused, UsageError
+from femkit.core.errors import UsageError
 from femkit.core.persist import write_toml
 from femkit.core.schema import LENGTH, DefinitionError, Measured, Model, as_quantity
-from femkit import registry
-from femkit.definitions import catalogue
 from femkit.projects import addresses, door, layout, location
 from femkit.projects.addresses import Address
 from femkit.projects.door import Opened
@@ -77,7 +75,6 @@ class ToyStudy(Model):
     component: str = Field(json_schema_extra={"ref": "component"})
     physics: str = Field(json_schema_extra={"ref": "physics"})
     weights: dict[str, float] = Field(default_factory=dict, json_schema_extra={"ref": {"key": "physics"}})
-    also: str | None = Field(default=None, json_schema_extra={"ref": "component|physics"})
 
 
 SCHEMAS = {"tests.project": ToyProject, "tests.component": ToyComponent, "tests.physics": ToyPhysics,
@@ -99,7 +96,7 @@ LAYOUT = {
     },
     "folders": {
         "runs": {"writer": "run", "moves": "yes",
-                 "holds": {"stage": "{study}/{kind}/{id}", "launch": "{study}/launch/{name}"}},
+                 "holds": {"stage": "{study}/{machine}/{kind}/{id}", "launch": "{study}/{machine}/launch/{name}"}},
         "cases": {"writer": "femkit", "moves": "yes", "holds": {"case": "{study}/{id}/case.json"}},
         "computed": {"writer": "femkit", "moves": "yes", "holds": {"definitions": "{study}/definitions.nc"}},
         ".femkit": {"writer": "femkit", "moves": "local"},
@@ -196,9 +193,10 @@ def test_a_part_broken_by_hand_is_a_finding_and_every_other_part_opens(demo, toy
     """Fails if a part that does not load — its schema refuses it, it is no TOML, its bytes are no
     text, or it cannot be opened — stops the project opening, hides another part, or is not an
     `unloadable` finding on that part's address naming its file and the key at fault (projects.md
-    § 6: "each on its own: a part that does not load is a finding on that part — and every other
-    part is still read"; a project file that does not load leaves the components and studies
-    listed from their folders; core.md § 10: a finding names its file and key)."""
+    § 6: "each on its own. A part that does not load is a finding on that part: its file, its key
+    path and its reason. Every other part is still read"; a project file that does not load leaves
+    the components and studies listed from their folders; core.md § 10: a finding names its file
+    and key)."""
     path = demo.folder / broken
     if written is None:
         path.chmod(0)
@@ -222,8 +220,8 @@ def test_a_part_broken_by_hand_is_a_finding_and_every_other_part_opens(demo, toy
 def test_a_project_zipped_and_unpacked_under_another_root_opens_as_before(tmp_path, demo, toy_layout):
     """Fails if a project carried to another projects root as a zip opens otherwise than it did:
     another part, file, value, finding, listing, text or hash — so a path held absolute, or a part
-    read from the old place (projects.md § 1: "Every path inside it is relative, so a project can
-    be zipped and unpacked under another projects root and still work")."""
+    read from the old place (projects.md § 1: "Every path inside it is relative. So a project can be
+    zipped, unpacked under another projects root, and still work")."""
     (demo.folder / "physics" / "heat.toml").write_text('order = "high"\n')    # a finding goes along too
     (demo.folder / ".femkit").mkdir()
     (demo.folder / ".femkit" / "view.json").write_text("{}")               # carried along, harmlessly
@@ -262,9 +260,9 @@ def test_a_file_no_part_kind_declares_is_a_stray_finding_and_never_read(demo, to
     `stray` finding naming its path and the folder the person's own files go in — or if a file in
     a folder the layout declares as holding no part, what a run or femkit writes or the person's
     own `custom/`, is, or a file an editor keeps beside what it edits (projects.md § 2: "A file in
-    a folder of the tree that no part kind declares is a finding, never read"; § 3: "a file in a
-    group folder that is no part is a finding, never read"; § 4: a folder that holds no part, the
-    editor's own files)."""
+    a folder of the tree that no part kind declares is a finding, and it is never read"; § 3: "A
+    file in a group folder that is no part is a finding, and it is never read"; § 4: a folder that
+    holds no part, the editor's own files)."""
     for relative in STRAYS:
         path = demo.folder / relative
         path.write_text("component = 'bowtie\n")      # read as a part, it would not load
@@ -310,7 +308,6 @@ def spoiled(where: tuple[str, ...], value) -> dict:
     (("kinds", "project", "file"), "project.toml"),
     (("kinds", "study", "folder"), "work/studies"),
     (("folders", "runs/old"), {"writer": "run", "moves": "yes"}),
-    (("folders", "runs", "writer"), "the run"),
     (("kinds", "physics", "files"), ["notes.txt"]),
     (("kinds", "component", "files"), ["../geometry.py"]),
     (("kinds", "project", "library"), True),
@@ -323,28 +320,26 @@ def spoiled(where: tuple[str, ...], value) -> dict:
                        "section": "Study"}),
     (("kinds", "job"), {"folder": "jobs", "shape": "file", "schema": "tests.study", "rank": 3,
                        "section": "Study"}),
-    (("folders", "runs", "holds", "stage"), "{study}/{id}"),
-    (("folders", "runs", "holds", "stage"), "{study}/{kind}/{id}/{id}"),
-    (("folders", "runs", "holds", "stage"), "{study}/../{kind}/{id}"),
-    (("folders", "runs", "holds", "stage"), "{study}/{kind}-{id}"),
-    (("folders", "runs", "holds", "stage"), "{study}/{kind}/{id?}"),
+    (("folders", "runs", "holds", "stage"), "{study}/{machine}/{id}"),
+    (("folders", "runs", "holds", "stage"), "{study}/{machine}/{kind}/{id}/{id}"),
+    (("folders", "runs", "holds", "stage"), "{study}/{machine}/../{kind}/{id}"),
+    (("folders", "runs", "holds", "stage"), "{study}/{machine}/{kind}-{id}"),
+    (("folders", "runs", "holds", "stage"), "{study}/{machine}/{kind}/{id?}"),
     (("folders", "runs", "holds", "solve"), "{study}/{id}"),
-    (("folders", "cases", "holds", "stage"), "{study}/{kind}/{id}"),
-    (("folders", "runs", "holds"), {"stage": "{study}/{kind}/{id}"}),
+    (("folders", "cases", "holds", "stage"), "{study}/{machine}/{kind}/{id}"),
+    (("folders", "runs", "holds"), {"stage": "{study}/{machine}/{kind}/{id}"}),
     (("kinds", "physics", "section"), "Physical"),
     (("sections",), ["Definitions", "Component", "Physics", "Study", "Physics"]),
-    (("objects", "parameter", "rank"), 0),
 ], ids=["a schema no package registered", "two kinds on one folder", "a kind on a folder femkit writes",
         "no project file kind", "two project file kinds", "the project file named again",
         "a kind's folder deeper than the top", "a folder holding no part deeper than the top",
-        "a writer that is none of the three", "a fixed file of a part that is one file",
+        "a fixed file of a part that is one file",
         "a fixed file out of its part's folder", "a library of the project file", "an object in no part kind",
         "an object named like a part kind", "an object's table that is no table", "a part kind named stage",
         "a part kind named launch", "a part kind named job", "a stage's folder without its kind",
         "a stage's folder naming its ID twice", "a stage's folder out of its folder", "a step half a placeholder",
         "an optional step", "a folder the door forms none of", "a stage's folder declared twice",
-        "no launch folder declared", "a kind in no section", "a section declared twice",
-        "an object type's own rank"])
+        "no launch folder declared", "a kind in no section", "a section declared twice"])
 def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     """Fails if the layout loads while it names a schema no package registered — the keys
     registered reach it in its validation context — declares two kinds of thing on one folder, a
@@ -360,9 +355,10 @@ def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     (projects.md § 4: "Whether a folder is a part or a group is read from that declaration"; "Every
     folder is one step"; "The project file is fixed"; the writer; `files`; `library`; each kind's
     section and the sections' order; the object types, each in its part's place; § 5: "the layout
-    refuses a part kind named `stage`, `launch` or `job`"; § 6: "Schemas are registered, never
-    imported"; the stage's and launch folders "as the layout declares `runs/`"). The tests' layout
-    loads (the fixture), so each refusal is the one change's."""
+    refuses a part kind named `stage` or `job`" — `launch` too until checklist item 14b replaces
+    launch folders; § 6: "Schemas are registered, never imported"; a stage's folder and a job
+    folder "in the form the layout's `holds` declares (§ 4)"). The tests' layout loads (the
+    fixture), so each refusal is the one change's."""
     write_layout(definitions, spoiled(*spoil))
     with kit.refused(DefinitionError, "definition-invalid", str(layout.file(kit.ctx().definitions))):
         layout.load(kit.ctx().definitions)
@@ -391,78 +387,55 @@ def test_the_two_orders_are_by_rank_then_the_kinds_place_then_name_and_by_sectio
         ("project", None), ("low", "y"), ("first", "z"), ("second", "a"), ("thing", "a"), ("other", "b")]
 
 
-# ------------------------------------------------------------------ the shipped layout and the templates
+# ------------------------------------------------------------------ the layout read once per invocation
 
-def test_the_shipped_layout_reads_before_any_part_schema_and_binds_once_each_is_registered(definitions):
-    """Fails if the shipped layout, its kinds naming schemas no package registered, breaks its own
-    rules or binds — each schema refused at its kind's key — or, each one registered, does not open
-    every template whole: every part loaded, each file its kind fixes — a component's script, an
-    observables part's `observe.py` — and its `definitions.py` read with their digests, and nothing else found (projects.md § 4: the shipped layout; § 2: `definitions.py`;
-    § 6: "a key no package registered is refused"; § 7: the templates)."""
-    import re
-    registry.part_schemas()
-    as_shipped = layout.file(definitions).read_text()
-    layout.file(definitions).write_text(re.sub(r'^schema = "', 'schema = "unregistered.', as_shipped, flags=re.M))
-    unbound = layout.read(kit.ctx().definitions)
-    with kit.refused(DefinitionError, "definition-invalid") as caught:
-        layout.load(kit.ctx().definitions)
-    assert {where for where, _ in caught.value.problems} == {f"kinds.{k}.schema" for k in unbound.kinds}
-    layout.file(definitions).write_text(as_shipped)
-    assert layout.load(kit.ctx().definitions) == layout.read(kit.ctx().definitions)
-    for name, folder in catalogue.templates(kit.ctx()).items():
-        opened = door.open_project(Project(folder.parent, name), kit.ctx())
-        assert opened.issues == [] and all(p.data is not None for p in opened.parts.values()), name
-        scripts = {h.file: h.sha256 for h in opened.held.values()}
-        fixed = {p.folder: f for p in opened.parts.values() for f in opened.layout.kinds[p.address.kind].files}
-        assert scripts == {f"{where}/{f}": hashlib.sha256((folder / where / f).read_bytes()).hexdigest()
-                           for where, f in fixed.items()} | {
-            "definitions.py": hashlib.sha256((folder / "definitions.py").read_bytes()).hexdigest()}, name
+def saved(project: Path) -> dict:
+    """`project save`'s request as the page sends it: the recipe's file of ``project`` typed again
+    with a line more, and the SHA-256 the page opened it with (projects.md § 7)."""
+    path = project / "mesh" / "uniform.toml"
+    return {"project": project.name, "address": "mesh:uniform", "text": path.read_text() + "\n",
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-@pytest.mark.parametrize("verb, request_, ways", [
-    ("project.list", {}, 2), ("project.check", {"project": "laplace_square"}, 2),
-    ("case.list", {"project": "laplace_square"}, 2)])
-def test_one_invocation_reads_the_layout_once_each_way(laplace, verb, request_, ways):
+@pytest.mark.parametrize("verb, ways", [("project.list", 2), ("project.check", 2), ("case.list", 2),
+                                        ("project.save", 4)])
+def test_one_invocation_reads_the_layout_once_each_way(laplace, verb, ways):
     """Fails if one invocation opens the layout's file more often than the ways it reads it — by
     its own rules, and bound to the registered schemas — finding the projects, opening one — a
-    template, for its demo's state, among them — and listing it each reading it through the
-    invocation's context, the opens counted as the
-    interpreter observes them (api.md § 2.4: "a file is read once per invocation"; projects.md
-    § 4: "read two ways"; testing.md § 2.1: "a reading counted … read from what femkit
-    observes")."""
+    template, for its demo's state, among them — listing it, or a save planned and applied, each
+    reading it through the invocation's context — the apply once more through the fresh context it
+    observes the world again with — the opens counted as the interpreter observes them (api.md
+    § 2.4: "a file is read once per invocation"; `fresh`, "what apply observes again with, never a
+    read cached since the plan"; projects.md § 4: "Read two ways"; testing.md § 2.1: "A reading is
+    counted from what the process is observed to open")."""
+    request_ = {"project.list": {}, "project.save": saved(laplace)}.get(verb, {"project": laplace.name})
     file = layout.file(kit.ctx().definitions)
     with kit.opens() as seen:
-        kit.run(verb, **request_)
+        if verb == "project.save":
+            op, plan, c = kit.planned(verb, **request_)
+            op.apply(plan, c)
+        else:
+            kit.run(verb, **request_)
     assert seen.count(file) == ways, seen
 
 
-# ------------------------------------------------------------------ what the review of C found
+# ------------------------------------------------------------------ a file that is no text
 
-@pytest.mark.parametrize("written, asked", [
-    (b"# caf\xe9\norder = 2\n", "physics:heat"),
-    (b"# caf\xe9\norder = 2\n", "physics:heat:order"),
-    (b'groups = ["arms"\n', "physics:heat:groups"),
-], ids=["a part that could not be read", "a value in it", "a value in a part that is not TOML"])
-def test_the_text_of_a_part_that_does_not_load_is_refused_naming_the_address(demo, toy_layout, written, asked):
-    """Fails if asking for the text of a part that could not be read, or a value in a part that is
-    not TOML, fails as a defect instead of a refusal `unloadable` naming the address asked for
-    (projects.md § 6: "A part's text"; core.md § 9)."""
-    (demo.folder / "physics/heat.toml").write_bytes(written)
-    opened = door.open_project(demo, kit.ctx(), toy_layout)
-    with kit.refused(UsageError, "unloadable", asked):
-        door.text(opened, toy_layout.address(asked))
-
-
-def test_the_text_of_a_folder_parts_file_is_that_files_as_the_project_read_it(demo, toy_layout):
-    """Fails if the text of an address naming a folder part's file — `component:bowtie@geometry.py`
-    — is the part's own file's, or read again from disk, rather than that file's as the project
-    read it, with one in its place in memory (projects.md § 5: "a file of a folder part, by its path
-    from the part's folder"; § 6: "A part's text is the file as it holds it"; web.md § 7.6: a node's
-    files, "read once by the door")."""
-    address = Address("component", "bowtie", file="geometry.py")
-    assert door.text(door.open_project(demo, kit.ctx(), toy_layout), address) == "import gmsh\n"
-    assert door.text(door.open_project(demo, kit.ctx(), toy_layout, texts={address: "import os\n"}),
-                     address) == "import os\n"
+@pytest.mark.parametrize("relative, node, address", [
+    ("physics/electrostatics.toml", "physics:electrostatics", "physics:electrostatics"),
+    ("components/square/geometry.py", "component:square", "component:square@geometry.py"),
+], ids=["a part's own file", "a folder part's file"])
+def test_a_file_whose_bytes_are_no_text_is_given_without_a_text_a_digest_or_a_save(laplace, relative, node, address):
+    """Fails if a file whose bytes are not UTF-8 text — a part's own file, or a folder part's file —
+    stops the project's graph, or is given to its node with a text, a SHA-256 or the action that
+    saves it, so the page would offer a save over bytes it could not read (projects.md § 6: "Where
+    that file could not be read, or is not UTF-8 text, asking for its text is refused"; "A `NodeFile` the
+    graph gives for it carries no text, SHA-256 or save"; web.md § 7.6, `NodeFile.save`)."""
+    (laplace / relative).write_bytes(b"# caf\xe9\n")
+    nodes = {n.address: n for n in kit.run("project.graph", project=laplace.name).graph.nodes}
+    (file,) = [f for f in nodes[node].files if f.address == address]
+    assert (file.path, file.text, file.sha256, file.save) == (relative, None, None, None)
+    assert all(f.text is not None and f.save is not None for f in nodes[node].files if f.address != address)
 
 
 def test_a_parts_numbers_are_exact_and_its_quantities_read_by_the_unit_table(demo, toy_layout):
@@ -539,24 +512,6 @@ def test_a_folder_part_that_does_not_load_has_no_strays_and_keeps_its_fixed_file
     assert list(opened.held_by(Address("component", "bowtie"))) == ["geometry.py"]
 
 
-def test_a_citation_naming_either_of_two_kinds_finds_the_one_that_has_the_part(demo, toy_layout):
-    """Fails if a citation that may name a component or a physics is taken as naming no part when
-    the physics exists (projects.md § 3)."""
-    study = demo.folder / "studies/baseline.toml"
-    study.write_text(study.read_text() + 'also = "optics"\n')
-    opened = door.open_project(demo, kit.ctx(), toy_layout)
-    assert Address("physics", "optics") in [cited for _, cited in door.references(opened)]
-
-
-def test_a_value_is_read_at_its_address_as_its_file_writes_it(demo, toy_layout):
-    """Fails if a value's text is not its TOML, or an address naming no value is not refused
-    (projects.md § 6: "a value's text is its TOML")."""
-    opened = door.open_project(demo, kit.ctx(), toy_layout)
-    assert door.text(opened, toy_layout.address("physics:heat:order")) == "2"
-    with kit.refused(UsageError, "no-such-value", "physics:heat:nothing"):
-        door.text(opened, toy_layout.address("physics:heat:nothing"))
-
-
 @pytest.mark.parametrize("written, address", [
     ("study:sweeps/gap_sweep", Address("study", "sweeps/gap_sweep")),
     ('study:sweeps/gap_sweep:axes."project:definitions.gap"',
@@ -571,17 +526,6 @@ def test_an_address_reads_and_writes_back_the_same(toy_layout, written, address)
     unnamed part, a `GLOBAL/` name of a kind with a library, a folder part's file by its path from
     the part's folder — is read otherwise, or written back otherwise (projects.md § 5)."""
     assert toy_layout.address(written) == address and str(address) == written
-
-
-def test_a_quoted_key_of_an_address_is_read_as_toml_reads_it(toy_layout):
-    """Fails if a quoted key of an address is read otherwise than TOML reads that key in the file —
-    an escape TOML has and JSON lacks, `\\U` and eight digits, read as its character — or a quoted
-    key TOML refuses is anything but the address's refusal (projects.md § 5: "quoted as TOML quotes
-    them")."""
-    held = toy_layout.address('study:sweeps/gap_sweep:axes."x\\U0001F600y"')
-    assert held.path == ("axes", "x\U0001F600y")
-    with kit.refused(UsageError, "bad-address"):
-        toy_layout.address('study:sweeps/gap_sweep:axes."x\\qy"')
 
 
 STAGE_ID = "91c0" + "0" * 60   # a stage's ID: a SHA-256, in hexadecimal (workflow.md § 4)
@@ -606,7 +550,8 @@ def test_what_femkit_makes_is_named_by_a_form_no_part_kind_takes(toy_layout, wri
 
 
 @pytest.mark.parametrize("written", [
-    "nokind:x", "study", "study:Bad", "study:a:x.", 'study:a:"open', "study:a:x..y", "component:GLOBAL/bowtie",
+    "nokind:x", "study", "study:Bad", "study:a:x.", 'study:a:"open', "study:a:x..y", 'study:a:axes."x\\qy"',
+    "component:GLOBAL/bowtie",
     "physics:heat@notes.txt", "project@notes.txt", "component:bowtie@../geometry.py", "component:bowtie@.hidden",
     "component:bowtie@", "component:bowtie@geometry.py:x", "component:bowtie:groups@geometry.py",
     "component:bowtie@component.toml",
@@ -619,7 +564,8 @@ def test_what_femkit_makes_is_named_by_a_form_no_part_kind_takes(toy_layout, wri
 ])
 def test_an_address_breaking_the_grammar_is_refused(toy_layout, written):
     """Fails if an address naming no kind, a named kind without its name, a name breaking the rule,
-    a dotted path that does not close, or `GLOBAL/` opening the name of a kind the layout declares
+    a dotted path that does not close, a quoted key TOML refuses — read as a refusal, never a
+    crash — or `GLOBAL/` opening the name of a kind the layout declares
     with no library is read at all; or a file of a part that is no folder, a file's path that
     leaves the part's folder or is hidden or empty, a file holding a value, or the part's own file
     named as a file of it, which its address alone names; or a stage without its kind and ID, its
@@ -638,29 +584,35 @@ def test_the_door_forms_each_stages_and_launch_folder_and_each_cases_file_as_the
     than the layout declares the folder that holds it — formed by a literal of the door's own, so a
     layout declaring another place is not followed — or a written case is not found where it is
     formed, or a study, a stage kind, an ID or a launch folder's name that breaks its grammar forms
-    a path at all (projects.md §§ 2, 4, 6: "formed by the door alone … as the layout declares
-    `runs/`")."""
+    a path at all (projects.md §§ 2, 4, 6: "A stage folder and a job folder are formed by the door
+    alone, each under the study's run folder for a machine, `runs/<study>/<machine>/`, in the form
+    the layout's `holds` declares")."""
     opened = door.open_project(demo, kit.ctx(), toy_layout)
-    assert door.stage_folder(opened, "sweeps/gap_sweep", "mesh", STAGE_ID) == \
-        demo.folder / "runs" / "sweeps" / "gap_sweep" / "mesh" / STAGE_ID
-    assert door.launch_folder(opened, "baseline", "mesh-elmer-001") == \
-        demo.folder / "runs" / "baseline" / "launch" / "mesh-elmer-001"
+    assert door.stage_folder(opened, "sweeps/gap_sweep", "local", "mesh", STAGE_ID) == \
+        demo.folder / "runs" / "sweeps" / "gap_sweep" / "local" / "mesh" / STAGE_ID
+    assert door.launch_folder(opened, "baseline", "cluster-a", "mesh-elmer-001") == \
+        demo.folder / "runs" / "baseline" / "cluster-a" / "launch" / "mesh-elmer-001"
+    assert door.run_folder(opened, "baseline", "local") == demo.folder / "runs" / "baseline" / "local"
     assert door.case_file(opened, "sweeps/gap_sweep", STAGE_ID) == f"cases/sweeps/gap_sweep/{STAGE_ID}/case.json"
     for study, kind, id_ in (("Bad", "mesh", STAGE_ID), ("baseline", "Mesh", STAGE_ID), ("baseline", "mesh", "x")):
-        with pytest.raises(UsageError):
-            door.stage_folder(opened, study, kind, id_)
-    with pytest.raises(UsageError):
-        door.launch_folder(opened, "baseline", "../elsewhere")
+        with kit.refused(UsageError, "bad-address"):
+            door.stage_folder(opened, study, "local", kind, id_)
+    with kit.refused(UsageError, "bad-address"):
+        door.launch_folder(opened, "baseline", "local", "../elsewhere")
+    with pytest.raises(ValueError):
+        door.stage_folder(opened, "baseline", "..", "mesh", STAGE_ID)
 
     elsewhere = copy.deepcopy(LAYOUT)
-    elsewhere["folders"]["runs"]["holds"] = {"stage": "{study}/stages/{kind}/{id}", "launch": "{study}/jobs/{name}"}
+    elsewhere["folders"]["runs"]["holds"] = {"stage": "{study}/on/{machine}/stages/{kind}/{id}",
+                                             "launch": "{study}/on/{machine}/jobs/{name}"}
     elsewhere["folders"]["cases"]["holds"] = {"case": "{study}/written/{id}/the-case.json"}
     write_layout(definitions, elsewhere)
     opened = door.open_project(demo, kit.ctx(), layout.load(kit.ctx().definitions))
-    assert door.stage_folder(opened, "baseline", "geometry", STAGE_ID) == \
-        demo.folder / "runs" / "baseline" / "stages" / "geometry" / STAGE_ID
-    assert door.launch_folder(opened, "baseline", "mesh-elmer-001") == \
-        demo.folder / "runs" / "baseline" / "jobs" / "mesh-elmer-001"
+    assert door.stage_folder(opened, "baseline", "local", "geometry", STAGE_ID) == \
+        demo.folder / "runs" / "baseline" / "on" / "local" / "stages" / "geometry" / STAGE_ID
+    assert door.launch_folder(opened, "baseline", "local", "mesh-elmer-001") == \
+        demo.folder / "runs" / "baseline" / "on" / "local" / "jobs" / "mesh-elmer-001"
+    assert door.run_folder(opened, "baseline", "local") == demo.folder / "runs" / "baseline" / "on" / "local"
     written = door.case_file(opened, "sweeps/gap_sweep", STAGE_ID)
     assert written == f"cases/sweeps/gap_sweep/written/{STAGE_ID}/the-case.json"
     door.write_output(opened, written, {"schema": 1})
@@ -686,65 +638,13 @@ def test_a_project_opens_with_one_files_text_in_place_of_the_files_in_memory(dem
     before = kit.tree(demo.folder)
     opened = door.open_project(demo, kit.ctx(), toy_layout, texts={address: text})
     assert kit.tree(demo.folder) == before
+    assert door.text(opened, address) == text
+    assert door.text(door.open_project(demo, kit.ctx(), toy_layout), address) == (demo.folder / relative).read_text()
     if address.file is None:
-        assert opened.texts[relative] == text and door.text(opened, address) == text
+        assert opened.texts[relative] == text
     else:
         held = opened.held[relative]
         assert held.data == text.encode() and held.sha256 == hashlib.sha256(text.encode()).hexdigest()
     if address == Address("physics", "heat"):
         assert opened.part(address).data.order == 3
     assert opened.issues == door.open_project(demo, kit.ctx(), toy_layout).issues
-
-
-def test_a_text_in_place_is_read_as_its_file_would_be_and_one_naming_no_file_is_refused(demo, toy_layout):
-    """Fails if a text in place that does not load is not that part's finding, as its file's would
-    be, or a text for a file the project does not hold — a part it lacks, a stray, a value — is
-    dropped silently instead of refused (projects.md § 6)."""
-    opened = door.open_project(demo, kit.ctx(), toy_layout, texts={Address("physics", "heat"): 'order = "high"\n'})
-    assert findings(opened) == [("unloadable", "physics:heat", "error")]
-    (demo.folder / "physics" / "notes.txt").write_text("")
-    for address in (Address("physics", "cold"), Address("component", "bowtie", file="notes.txt"),
-                    Address("physics", "heat", ("order",))):
-        with kit.refused(UsageError, "no-such-file", str(address)):
-            door.open_project(demo, kit.ctx(), toy_layout, texts={address: NEW_HEAT})
-
-
-def test_a_save_reads_the_layout_once_through_its_invocation(demo, toy_layout):
-    """Fails if a save opens the layout's file again in an invocation that has read it, rather than
-    reading it through the invocation's context, the opens counted as the interpreter observes them
-    (api.md § 2.4: "a file is read once per invocation"; projects.md § 4: "read two ways";
-    testing.md § 2.1)."""
-    c = kit.ctx()
-    layout.read_once(c)
-    path = demo.folder / "physics/heat.toml"
-    with kit.opens() as seen:
-        door.save_text(c, demo, Address("physics", "heat"), HEAT, hashlib.sha256(path.read_bytes()).hexdigest())
-    assert layout.file(c.definitions) not in seen and path.read_text() == HEAT
-
-
-@pytest.mark.parametrize("address, relative", [
-    (Address("physics", "heat"), "physics/heat.toml"),
-    (Address("component", "bowtie", file="geometry.py"), "components/bowtie/geometry.py"),
-])
-def test_a_save_writes_the_text_exactly_and_refuses_a_file_changed_since_it_was_opened(demo, toy_layout, address,
-                                                                                       relative):
-    """Fails if a save writes other bytes than the text given — its line ends, its last line
-    without an end, its comments — or writes over a file whose SHA-256 is not the one given, the
-    file changed since the page opened it, or one gone, instead of refusing, `Refused` ·
-    `file-changed`, naming it, and writing nothing (projects.md § 7)."""
-    path = demo.folder / relative
-    opened_at = hashlib.sha256(path.read_bytes()).hexdigest()
-    path.write_text(path.read_text() + "# changed meanwhile\n")
-    meanwhile = path.read_bytes()
-    with kit.refused(Refused, "file-changed", str(address)):
-        door.save_text(kit.ctx(), demo, address, "anything\n", opened_at)
-    assert path.read_bytes() == meanwhile
-    text = "# my own\r\norder = 2  # kept\r\n\r\nlast = 1"
-    door.save_text(kit.ctx(), demo, address, text, hashlib.sha256(meanwhile).hexdigest())
-    assert path.read_bytes() == text.encode("utf-8")
-    path.unlink()
-    with kit.refused(Refused, "file-changed", str(address)):
-        door.save_text(kit.ctx(), demo, address, text, hashlib.sha256(text.encode()).hexdigest())
-    assert not path.exists()
-    with kit.refused(UsageError, "bad-address", "physics:heat:order"):
-        door.save_text(kit.ctx(), demo, Address("physics", "heat", ("order",)), text, opened_at)

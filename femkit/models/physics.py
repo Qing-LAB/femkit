@@ -31,7 +31,7 @@ from femkit.core.words import quoted
 from femkit.definitions.formulations import FormulationDefinition, KindSpec
 from femkit.models.parts import Parameterized, cited
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.schemas import PartFile
 
 
@@ -39,7 +39,7 @@ from femkit.projects.schemas import PartFile
 PHYSICS_SECTION = "3-write-each-part.md#the-physics--physicsnametoml"
 
 
-class Condition(Parameterized):
+class PhysicsCondition(Parameterized):
     """The condition on one group: its kind, one its formulation allows, and the parameters that
     kind lists (models.md § 3)."""
 
@@ -47,7 +47,7 @@ class Condition(Parameterized):
                       json_schema_extra={"manual": PHYSICS_SECTION})
 
 
-class Source(Parameterized):
+class PhysicsSource(Parameterized):
     """One source: its kind, one its formulation allows, the group it acts in or on, and the
     parameters that kind lists (models.md § 3)."""
 
@@ -64,17 +64,17 @@ class Physics(PartFile):
     meaning: dict[str, str] = Field(default_factory=dict, description="what each dimension of a component means for "
                                     "it, keyed by the dimension",
                                     json_schema_extra={"doc": "models.md § 3", "manual": PHYSICS_SECTION})
-    conditions: dict[str, Condition] = as_reference(
+    conditions: dict[str, PhysicsCondition] = as_reference(
         "the condition on each group that has one, keyed by its group", {"key": "group"}, default_factory=dict,
         extra={"manual": PHYSICS_SECTION})
-    sources: dict[str, Source] = Field(default_factory=dict, description="each source, by name: its kind, its group "
+    sources: dict[str, PhysicsSource] = Field(default_factory=dict, description="each source, by name: its kind, its group "
                                                                          "and its parameters")
 
 
 #: The tables whose entries are of a formulation's kinds, its table of the same name: each with what
 #: one entry is called, and its model.
-TABLES: dict[str, tuple[str, type[Parameterized]]] = {"conditions": ("condition", Condition),
-                                                      "sources": ("source", Source)}
+TABLES: dict[str, tuple[str, type[Parameterized]]] = {"conditions": ("condition", PhysicsCondition),
+                                                      "sources": ("source", PhysicsSource)}
 
 
 def kinds(f: FormulationDefinition, table: str) -> dict[str, KindSpec]:
@@ -121,7 +121,7 @@ def _stated(c: Checking, text: str) -> list[DeclaredKey]:
     return keys(c.formulations, text)
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The physics' own rules and its formulation's (models.md §§ 3–4)."""
     data: Physics = part.data
     yield from cited(c, part)
@@ -144,7 +144,7 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
             yield from _entry(c, part, (table, name), noun, entry, allowed, data.formulation)
 
 
-def _entry(c: Checking, part: Part, at: tuple[str, str], noun: str, entry: Parameterized,
+def _entry(c: Checking, part: ProjectPart, at: tuple[str, str], noun: str, entry: Parameterized,
            allowed: dict[str, KindSpec], formulation: str) -> Iterator[Issue]:
     """One condition or source: its kind, one the formulation allows, and the parameters it lists."""
     spec = allowed.get(entry.kind)

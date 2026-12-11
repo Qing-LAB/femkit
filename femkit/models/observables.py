@@ -53,7 +53,7 @@ from femkit.models.parts import Contract, cited, contract, objects
 from femkit.models.study import cites
 from femkit.models.typed import Typed, unit_said
 from femkit.projects.checking import DEFINITION, Checking, Registration, at_line
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.names import STEP
 from femkit.projects.schemas import VERSION, PartFile
 
@@ -123,7 +123,7 @@ class ObservablesPart(PartFile):
         return list(dict.fromkeys(f for o in self.observables.values() for f in o.takes.forms))
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The part's own rules, then what it reads of its studies (module docstring) — each said once
     at its key and code, however many values or studies show it (core.md § 10)."""
     data: ObservablesPart = part.data
@@ -169,7 +169,7 @@ def _the(noun: str, names: list[str]) -> str:
     return f"the {text.count(len(names), noun).partition(' ')[2]} {listed(map(quoted, names))}"
 
 
-def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...]
+def _script(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]
             ) -> Generator[Issue, None, functions.Written | None]:
     """`observe.py`, read without running it by the one static reader (models.md § 5.2): each fault
     at its line; each observable's function there, taking one argument. What it may import is what
@@ -209,7 +209,7 @@ def _script(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
     return written
 
 
-def _taken(c: Checking, part: Part, at: tuple[str, ...], name: str, o: Observable,
+def _taken(c: Checking, part: ProjectPart, at: tuple[str, ...], name: str, o: Observable,
            written: functions.Written) -> Iterator[Issue]:
     """What ``o``'s function reads of `case` — itself, or a function of `observe.py` it calls handed
     `case` first — that its `takes` does not list (models.md § 5.2: `takes` is the one statement of
@@ -240,17 +240,17 @@ def _none(outside: list[tuple[str, int]]) -> str:
     return f"none of {listed(names)}"
 
 
-def reads(c: Checking, part: Part) -> list[Part]:
+def reads(c: Checking, part: ProjectPart) -> list[ProjectPart]:
     """The studies ``part`` reads that the project holds and that load (models.md § 5.2)."""
     return [found for name in part.data.studies if (found := cites(c, "studies", name, ObservablesPart)) is not None]
 
 
-def _groups(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
+def _groups(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
     """Each group an observable takes, one the component of each study the part reads promises
     (models.md §§ 5.1, 5.2): what is not said once at its `takes.groups`, naming each group and, for
     each component lacking one, the studies that solve it — its choices the groups every such
     component promises."""
-    held: list[tuple[Contract, Part]] = []
+    held: list[tuple[Contract, ProjectPart]] = []
     for study in reads(c, part):
         holder = cites(c, "component", study.data.component)
         k = contract(c.opened, holder) if holder is not None else None
@@ -276,7 +276,7 @@ def _groups(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ..
                               + (meant(groups[0], promised) if len(groups) == 1 else ""))
 
 
-def _twice(c: Checking, part: Part, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
+def _twice(c: Checking, part: ProjectPart, data: ObservablesPart, table: tuple[str, ...]) -> Iterator[Issue]:
     """Each observable whose name a part reading one of its studies before it, in the reading order,
     gives an observable too (models.md § 5.2), said once at the later part's observable, naming each
     such part and the studies they share."""

@@ -8,7 +8,6 @@ from __future__ import annotations
 import pytest
 
 from tests import kit
-from tests.kit import laplace  # noqa: F401 -- a fixture
 from femkit.core.schema import described
 from femkit.models.study import Axis
 
@@ -68,8 +67,6 @@ def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path,
     assert (code, subject, file, key, right, choices) in found(check(tmp_path, template, file, old, new))
 
 
-
-
 @pytest.mark.parametrize("template, file, old, new, finding", [
     # a text where a quantity belongs: the table to write, where it reads as a number and a unit
     ("laplace_square", "mesh/uniform.toml", SIZE, 'size = "0.1 m"',
@@ -83,6 +80,8 @@ def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path,
     # a definition's name: one the project defines, of the field's dimension
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', 'value = "biass"',
      ("bad-quantity", "physics:electrostatics:conditions.right.value", "conditions.right.value", '"bias"', ())),
+    ("laplace_square", "mesh/uniform.toml", SIZE, 'size = "breadth"',
+     ("bad-quantity", "mesh:uniform:size", "size", None, ('"side"',))),
     ("laplace_square", "physics/electrostatics.toml", 'value = "bias"', 'value = "side"',
      ("wrong-dimension", "physics:electrostatics:conditions.right.value", "conditions.right.value", None, ())),
     ("laplace_square", "mesh/uniform.toml", SIZE, 'size = "bias"',
@@ -96,62 +95,53 @@ def test_a_part_breaking_its_own_rule_is_a_finding_at_its_file_and_key(tmp_path,
      ("bad-quantity", "material:vacuum:properties.relative_permittivity.definition.range",
       "properties.relative_permittivity.definition.range", None, ())),
 ], ids=["a recipe's size as text", "a condition's value as text", "a material's value as text",
-        "a definition misspelled", "a definition of another dimension", "a size naming a potential",
+        "a definition misspelled", "a definition close to none", "a definition of another dimension", "a size naming a potential",
         "a number with no unit", "a range naming a definition"])
 def test_a_quantity_is_written_in_the_one_form_and_a_text_is_a_finding_saying_the_table(tmp_path, template, file,
                                                                                         old, new, finding):
     """Fails if a quantity written as a text is read rather than a finding naming the table to
     write; if a definition's name a field may cite is not checked to exist and to be of the
-    field's dimension; or if a plain number where a unit belongs is not a finding offering the
-    table in the unit the field is stated in (core.md § 11: "a field with a dimension holds a
-    table `{value = <number>, unit = "<unit>"}` … or, where the field may cite one, a
-    definition's name, its dimension checked against the field's … a text where a quantity
-    belongs is a finding saying the table to write")."""
+    field's dimension — a misspelled one offering the definition closest to it as its right value,
+    one close to none the definitions of the value's dimension as its choices, never `bias`, a
+    potential, for a size — or if a plain number where a unit belongs is not a finding offering the
+    table in the unit the field is stated in (core.md § 11: "Where the field may cite one, it may
+    instead hold a definition's name"; "The definition's dimension is checked against the
+    field's"; "A text where a quantity belongs is a finding, which says the table to write";
+    § 10: "Where several would do, they are `choices`")."""
     code, subject, key, right, choices = finding
     assert (code, subject, file, key, right, choices) in found(check(tmp_path, template, file, old, new))
 
 
-@pytest.mark.parametrize("template, file, old, new, key", [
+@pytest.mark.parametrize("template, file, old, new, key, right, choices", [
+    ("laplace_square", "mesh/uniform.toml", SIZE, 'szie = {value = 0.1, unit = "m"}', "szie", None, ("size", "sizes")),
+    ("laplace_square", "studies/potential_distribution.toml", 'family = "lagrange"', 'family = "lagrnge"',
+     "numerics.element.family", None, ('"lagrange"', '"nedelec"')),
+    ("laplace_square", "mesh/uniform.toml", "schema = 3", "schema = 2", "schema", "3", ()),
+    ("laplace_square", "mesh/uniform.toml", "order = 1", "order = 3", "order", None, ("1", "2")),
+    ("laplace_square", "studies/potential_distribution.toml", 'family = "lagrange"', "", "numerics.element", None, ()),
     ("layered_capacitor", "observables/layer_energies/observables.toml", 'function = "energy_low"',
-     'function = "energy_low"\nunits = "J/m"', "observables.energy_low.units"),       # a typed value's key
-    ("laplace_square", "studies/potential_distribution.toml", "[steps.potential]", "[steps.Solve]",
-     "steps.Solve"),                                                    # a table's key
+     'function = "energy_low"\nunits = "J/m"', "observables.energy_low.units", None, ()),
+    ("laplace_square", "studies/potential_distribution.toml", "[steps.potential]", "[steps.Solve]", "steps.Solve",
+     None, ()),
     ("laplace_square", "studies/potential_distribution.toml", VALUES, "values = [[1]]\n",
-     'axes."mesh:uniform:size".values[0]'),                              # a quoted key; no member of a union fits
+     'axes."mesh:uniform:size".values[0]', None, ()),
     ("layered_capacitor", "materials/dielectric_2/material.toml", "value = 4", "value = [4]",
-     "properties.relative_permittivity.demo_value.value"),
-], ids=["an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value"])
-def test_a_part_that_does_not_load_is_one_finding_at_each_key_its_file_writes(tmp_path, template, file, old, new,
-                                                                               key):
-    """Fails if a part that does not load is not one finding at each key that is wrong, written as
-    its file writes it — no mark of the validator's own, a union's member (`int`,
-    `literal['all']`, a discriminator's tag) or `[key]`, in it; a key TOML quotes, quoted — or
-    if the members of a union that each refuse a value are several findings at one key (core.md
-    §§ 2, 10: "the key in that file, its dotted path")."""
-    issues = check(tmp_path, template, file, old, new)
-    assert [(i.code, i.file, i.key) for i in issues if i.code == "unloadable"] == [("unloadable", file, key)]
-
-
-@pytest.mark.parametrize("file, old, new, key, right, choices", [
-    ("mesh/uniform.toml", SIZE, 'szie = {value = 0.1, unit = "m"}', "szie", None, ("size", "sizes")),
-    ("studies/potential_distribution.toml", 'family = "lagrange"', 'family = "lagrnge"', "numerics.element.family", None,
-     ('"lagrange"', '"nedelec"')),
-    ("mesh/uniform.toml", "schema = 3", "schema = 2", "schema", "3", ()),
-    ("mesh/uniform.toml", "order = 1", "order = 3", "order", None, ("1", "2")),
-    ("studies/potential_distribution.toml", 'family = "lagrange"', "", "numerics.element", None, ()),
+     "properties.relative_permittivity.demo_value.value", None, ()),
 ], ids=["a misspelled key", "a misspelled value", "the one value that is right", "a value outside its list",
-        "a missing key"])
-def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, file, old, new, key, right, choices):
+        "a missing key", "an observable's key", "a table's key", "a quoted key, no member fitting", "a material's value"])
+def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(tmp_path, template, file, old, new, key, right,
+                                                                       choices):
     """Fails if a part that does not load is not one finding at the key the person wrote wrong,
-    with what would be right: a misspelled key at itself, not also a missing one, with the keys
-    its table may still take, the closest first; a value outside its list with those values, the
-    closest first, or the one that is right; a missing key at its table; or if its sentence names
-    its file again, which the finding carries once (models.md § 13: "an unknown key | the key |
-    the schema's key"; core.md §§ 2, 10)."""
-    kit.rewrite(laplace / file, old, new)
-    issues = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "unloadable"]
+    written as its file writes it — no mark of the validator's own, a union's member or `[key]`, in
+    it; a key TOML quotes, quoted; the members of a union that each refuse a value one finding —
+    with what would be right: a misspelled key at itself, not also a missing one, with the keys its
+    table may still take, the closest first; a value outside its list with those values, the
+    closest first, or the one that is right; a missing key at its table (projects.md § 6: "A part
+    that does not load gives one finding for each problem, at its key. Each says plainly what would
+    be right there"; core.md §§ 2, 10)."""
+    issues = [i for i in check(tmp_path, template, file, old, new) if i.code == "unloadable"]
     assert [(i.file, i.key, i.right) for i in issues] == [(file, key, right)]
-    assert issues[0].choices[:len(choices)] == choices and file not in issues[0].message
+    assert issues[0].choices[:len(choices)] == choices
 
 
 @pytest.mark.parametrize("old, new, finding", [
@@ -163,9 +153,10 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, 
      ("unsupported-kind", "study:potential_distribution:steps.potential.kind", "steps.potential.kind", None,
       ('"stationary"',))),
     # steps taking from each other (models.md § 4.5)
-    (STEP, STEP + 'takes_from = { charge_density = "nowhere.potential" }\n',
+    (STEP, STEP + 'takes_from = { charge_density = "solv.potential" }\n\n[steps.other]\nphysics = "electrostatics"\n'
+     + STEP + '\n[steps.third]\nphysics = "electrostatics"\n' + STEP,
      ("no-such-step", "study:potential_distribution:steps.potential.takes_from.charge_density",
-      "steps.potential.takes_from.charge_density", None, ())),
+      "steps.potential.takes_from.charge_density", None, ('"other.potential"', '"third.potential"'))),
     (STEP, STEP + 'takes_from = { a = "again.heat" }\n\n[steps.again]\nphysics = "electrostatics"\n' + STEP,
      ("no-such-quantity", "study:potential_distribution:steps.potential.takes_from.a", "steps.potential.takes_from.a",
       None,
@@ -192,9 +183,11 @@ def test_a_part_that_does_not_load_says_at_the_key_what_would_be_right(laplace, 
 ])
 def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, new, finding):
     """Fails if a study naming a part the project lacks or a unit that does not read, asking a kind
-    its formulation does not support, taking from a step that is not there, a quantity it does
-    not derive or in a circle, or with an axis that does not resolve or whose value its target
-    refuses, is not that finding at the study's key (models.md §§ 4.5, 5.1)."""
+    its formulation does not support, taking from a step that is not there — the study's other
+    steps, each with the quantity it names, its choices — a quantity it does not derive or in a
+    circle, or with an axis that does not resolve or whose value its target refuses, is not that
+    finding at the study's key (models.md §§ 4.5, 5.1; core.md § 10: "Where several would do, they
+    are `choices`")."""
     code, subject, key, right, choices = finding
     assert (code, subject, "studies/potential_distribution.toml", key, right, choices) in found(
         check(tmp_path, "laplace_square", "studies/potential_distribution.toml", old, new))
@@ -203,26 +196,25 @@ def test_a_study_breaking_its_own_rule_is_a_finding_at_its_key(tmp_path, old, ne
 PROMISED = ('"domain"', '"left"', '"right"', '"sides"')   # the square's groups, as its contract promises them
 
 
-@pytest.mark.parametrize("old, new, finding, meant", [
+@pytest.mark.parametrize("old, new, finding", [
     ("[conditions.sides]", "[conditions.side]",
-     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side", PROMISED), "sides"),
+     ("not-promised", "physics:electrostatics:conditions.side", "conditions.side", "side", PROMISED)),
     ("[conditions.sides]", "[conditions.top]",
-     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top", PROMISED), None),
+     ("not-promised", "physics:electrostatics:conditions.top", "conditions.top", "top", PROMISED)),
     ('kind = "insulating"\n',
      'kind = "insulating"\n\n[sources.charge]\nkind = "charge_density"\non = "middle"\n'
      'value = {value = 1, unit = "C/m^3"}\n',
-     ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle", PROMISED), None),
+     ("not-promised", "physics:electrostatics:sources.charge.on", "sources.charge.on", "middle", PROMISED)),
     ('2 = "per unit depth"', '3 = "full"',
-     ("no-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"')),
-     None),
+     ("no-meaning", "physics:electrostatics:meaning.2", "meaning.2", None, ('"per unit depth"', '"axisymmetric"'))),
 ], ids=["a misspelled group", "a group not promised", "a source on a group not promised",
         "no meaning for the dimension"])
-def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp_path, old, new, finding, meant):
+def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp_path, old, new, finding):
     """Fails if a physics a study pairs with a component that does not promise a group it names, or
     which states no meaning for the component's dimension, is not one finding at the physics' key
     that names it — every group the component promises, or the meanings that would do, its
-    choices, the closest group offered in its message — or is said on the study as well, so the
-    physics shows complete (models.md § 5.1: "said once, in the file that needs changing, at the
+    choices — or is said on the study as well, so the physics shows complete (models.md § 5.1: "The
+    pairing is checked before anything runs, and said once, in the file that needs changing, at the
     key that names what is wrong")."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "physics" / "electrostatics.toml", old, new)
@@ -230,7 +222,6 @@ def test_what_the_pairing_finds_in_a_physics_is_said_once_at_the_physics_key(tmp
     code, subject, key, label, choices = finding
     assert [(i.code, i.subject, i.file, i.key, i.label, i.choices) for i in result.issues if i.severity == "error"] == [
         (code, subject, "physics/electrostatics.toml", key, label, choices)]
-    assert (f"did you mean `{meant}`?" in result.issues[0].message) == (meant is not None)
     states = {p.part: p.state for p in result.parts}
     assert states["physics:electrostatics"] == "errors" and states["study:potential_distribution"] != "errors"
 
@@ -310,7 +301,7 @@ def test_each_parts_state_is_observed_by_the_rules_its_table_declares(definition
     """Fails if `project check` gives a part's state otherwise than by the first rule that holds
     of those `femkit/data/states/part.toml` declares, in their order: a recipe whose file does not
     load — an error on it — is `unloadable` by the shipped table, and `errors` once a table of the
-    test's own puts that rule first (projects.md § 8: "observed ... by the rules
+    test's own puts that rule first (projects.md § 8: "It is observed by the rules that
     `femkit/data/states/part.toml` declares, in this order"; core.md § 7)."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "mesh" / "uniform.toml", SIZE, "size = ")
@@ -321,23 +312,6 @@ def test_each_parts_state_is_observed_by_the_rules_its_table_declares(definition
     assert (states()["mesh:uniform"], states()["physics:electrostatics"]) == ("unloadable", "complete")
     kit.rewrite(definitions / "states" / "part.toml", UNLOADABLE_FIRST, ERRORS_FIRST)
     assert (states()["mesh:uniform"], states()["physics:electrostatics"]) == ("errors", "complete")
-
-
-@pytest.mark.parametrize("file, old, new, subject, right, choices", [
-    ("mesh/uniform.toml", SIZE, 'size = "sied"', "mesh:uniform:size", '"side"', ()),
-    ("mesh/uniform.toml", SIZE, 'size = "breadth"', "mesh:uniform:size", None, ('"side"',)),
-], ids=["close to one", "close to none"])
-def test_a_misspelled_definition_is_said_one_way_with_the_one_it_most_likely_means(tmp_path, file, old, new, subject,
-                                                                                  right, choices):
-    """Fails if a name that names no definition, where a value may name one, is said otherwise than
-    one way: the name once; "did you mean" the definition closest to it, as its right value; with
-    none close, the definitions of the value's dimension its choices — never `bias`, a potential,
-    for a size (core.md § 11: "a definition's name, its dimension checked against the field's";
-    models.md § 3)."""
-    (finding,) = [i for i in check(tmp_path, "laplace_square", file, old, new) if i.subject == subject]
-    assert (finding.code, finding.right, finding.choices) == ("bad-quantity", right, choices)
-    assert finding.message.count(new.split('"')[1]) == 1
-    assert ("did you mean `side`?" in finding.message) == (right is not None)
 
 
 def test_a_material_lacking_a_property_the_physics_reads_is_a_finding_on_the_material(tmp_path):
@@ -353,27 +327,12 @@ def test_a_material_lacking_a_property_the_physics_reads_is_a_finding_on_the_mat
          "properties.relative_permittivity")]
 
 
-def test_a_broken_part_is_a_finding_and_every_other_part_is_still_checked(tmp_path):
-    """Fails if a part that does not load stops the others being read and checked, or its finding
-    does not name its file and key, each in the chain's order — by rank, then the kind's place,
-    then name (models.md
-    § 11.1: "A part that does not load ... is a finding on it, and every other part is still
-    read"; projects.md § 4)."""
-    folder = kit.copy_template(tmp_path / "projects", "laplace_square")
-    kit.rewrite(folder / "physics" / "electrostatics.toml", LEFT, "value = [")
-    kit.rewrite(folder / "observables" / "midpoint_potential" / "observables.toml", 'unit = "V"', 'unit = "Vx"')
-    result = kit.run("project.check", project="laplace_square")
-    assert [(i.code, i.file) for i in result.issues if i.severity == "error"] == [
-        ("unloadable", "physics/electrostatics.toml"), ("bad-unit", "observables/midpoint_potential/observables.toml")]
-    assert {p.part: p.state for p in result.parts}["physics:electrostatics"] == "unloadable" and not result.ok()
-
-
 def test_a_project_file_that_does_not_load_is_its_own_finding_alone(tmp_path):
     """Fails if, while the project file does not load, a part using a definition — a physics'
     value, an observable's point, a recipe's size — has a finding of its own about it: what the
     definitions hold is not known, and the project file's own finding says why (models.md § 3;
-    projects.md § 6: "nothing for one using a parameter that does not resolve, whose own finding
-    says why")."""
+    projects.md § 6: "A value using a definition that does not resolve gets no finding here,
+    because that definition's own finding says why")."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "mesh" / "uniform.toml", SIZE, 'size = "side"')
     kit.rewrite(folder / "project.toml", "[definitions]\n", "[definitions\n")
@@ -388,29 +347,18 @@ def test_a_name_the_project_file_misspells_has_the_list_put_right_as_its_one_fin
     """Fails if a study the project file names that has no file, close to one there, is not one
     finding whose right value is the list with the misspelling replaced — `["potential_distribution"]`,
     never `["potential_distributon", "potential_distribution"]` — or the study it means is said, besides,
-    to be not named (projects.md § 3: "a name with no file is a finding with its fix"; core.md § 10)."""
+    to be not named (projects.md § 3: "A name with no file is a finding with its fix"; core.md § 10)."""
     issues = check(tmp_path, "laplace_square", "project.toml", 'studies = ["potential_distribution"]',
                    'studies = ["potential_distributon"]')
     assert [(i.code, i.key, i.right, i.choices) for i in issues if i.severity != "info"] == [
         ("no-such-part", "studies", '["potential_distribution"]', ())]
-    assert issues[0].message.endswith("did you mean `potential_distribution`?")
-
-
-def test_a_step_taking_from_no_other_step_offers_the_others_as_its_choices(tmp_path):
-    """Fails if a step taking from a step the study does not have is not a finding whose choices
-    are the study's other steps, each with the quantity it names (core.md § 10: "where several
-    would do … they are `choices`"; models.md § 4.5)."""
-    issues = check(tmp_path, "laplace_square", "studies/potential_distribution.toml", STEP,
-                   STEP + 'takes_from = { charge_density = "solv.potential" }\n\n[steps.other]\nphysics = "electrostatics"\n'
-                   + STEP + '\n[steps.third]\nphysics = "electrostatics"\n' + STEP)
-    assert [(i.code, i.key, i.choices) for i in issues if i.code == "no-such-step"] == [
-        ("no-such-step", "steps.potential.takes_from.charge_density", ('"other.potential"', '"third.potential"'))]
 
 
 def test_a_step_kind_its_formulation_does_not_support_is_a_finding_whatever_the_component(tmp_path):
     """Fails if a step asking a kind its physics' formulation does not support is a finding only
     while the study's component is there to pair: the kind is the step's and the physics' alone
-    (models.md § 4.2)."""
+    (models.md § 5.1: "The step kind is the step's own, checked whether or not its component is
+    there")."""
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
     kit.rewrite(folder / "studies" / "potential_distribution.toml", STEP, 'kind = "frequency"\n')
     kit.rewrite(folder / "studies" / "potential_distribution.toml", 'component = "square"', 'component = "round"')

@@ -31,7 +31,7 @@ importers. Other documents own the rest:
 | A component **assigns** a material, and a dataset for each property, to groups its contract promises | 5 |
 | A case holds the **data it used**, never where it was found. A changed material makes new cases, and the old ones keep their runs | 6 |
 | **Importers** are declared as data, one per source. Each writes a **new** material. A value without a source is refused | 7 |
-| An engine's input writer writes a property under **the keyword its engine's translation table gives it**. A property with no row is refused by name | 8 |
+| A property reaches an engine's input under **the keyword its engine's translation table gives it**. A property with no row is one the engine cannot take, and prep says so by name | 8 |
 
 ## 1. The property list — `femkit/data/properties.toml`
 
@@ -283,8 +283,8 @@ johnson = "Room temperature"
     closest name, by its whole name or its last step, in either place,
     written as the choice would be. With none close, its choices are the
     materials each place holds ([`core.md`](core.md) § 10). Where the root
-    has no library yet, the finding says so, and says that the next
-    `project new` or `project demos` makes it.
+    has no library yet, the finding says so, and its next step is
+    `project new`, whose new project makes it, as `project demos` does too.
   - A name the name rule refuses, such as `Global/gold`, is `bad-name` at
     the same key. It says what in the name breaks the rule. Its right value
     is the name the person most likely meant.
@@ -343,6 +343,11 @@ When `study prep` makes a study's cases ([`models.md`](models.md) § 5.3), it
 does the following for every property the physics reads, in every assigned
 group:
 
+- A material that holds the property neither under its own name nor
+  under an equivalent form of it (§ 1) is an error of `project check` at
+  the material's `properties.<property>`, `property-missing`, naming the
+  study, the group it fills and the component. `study prep` refuses a case
+  resting on it.
 - The dataset is read and checked against its SHA-256.
 - A dataset that varies with a variable the step does not supply is
   refused. An example is a table or a model under a `stationary` step, which
@@ -388,12 +393,13 @@ property the formulation reads. `study prep` refuses a case resting on it.
 
 It never holds where the material was found, or what else its file holds.
 So copying a library material into the project, or editing its `[notes]`,
-changes no case. Where each material was found, and its file's hash, are
-recorded in each preparation's manifest ([`models.md`](models.md) § 9.4).
+changes no case. Where each material was found is written beside each
+value it gives, as that line's origin in the solve's input
+([`models.md`](models.md) § 9.1).
 
 A dataset edited after the case was written is new content. Prepping the
-study again makes new cases, and the old ones become `orphaned` and keep
-their runs ([`models.md`](models.md) § 9.5). Until then, `case list` flags
+study again makes new cases. The old cases' stage folders are listed as
+no longer made, and keep their runs ([`workflow.md`](workflow.md) § 4). Until then, `case list` flags
 each case whose data differs from what its materials now hold. It names the
 body, the material and dataset, and what differs. This is shown, and never
 applied silently. Each step of `study prep`'s plan that writes a case
@@ -489,41 +495,45 @@ The file's other parts become these:
 - `NOTES`, or `COMMENTS` as older files call it, becomes the material's
   `[notes]`, under the dataset's name.
 
-An import into the library of a root that has no library is refused. The
-refusal says that the next `project new` or `project demos` makes it (§ 4).
+An import into the library of a root that has no library is refused,
+`Refused` · `no-library`. Its next step is `project new`, whose new project
+makes the library, as `project demos` does too (§ 4).
 
 ## 8. A property in an engine's input
 
-An engine's input writer ([`models.md`](models.md) § 9.1) writes each
-property of a case under the keyword its engine's **translation table**
-gives it. That table is `[inputs.properties]` in the engine's definition,
-beside its conditions. For each property the engine takes, by its name in
-the property list, the table's row gives:
+Each property of a case reaches an engine's input under the keyword its
+engine's **map** gives it: the rows `properties.<name>`, by its name in the
+property list, one for each level of group
+([`translation.md`](translation.md) §§ 4, 6.1). Each row gives:
 
-- the keyword;
+- its outcome;
+- the section and the keyword;
 - the sign femkit's value takes there;
 - the unit the keyword takes.
 
-Every field is written out, and a measured run holds every row
-([`models.md`](models.md) § 6.1;
+Every field is written out. A measured run holds each row it checks, and a
+row no run has checked yet is written with its note
+([`translation.md`](translation.md) § 5; [`models.md`](models.md) § 6.1;
 [ADR 0027](../decisions/0027-the-translation.md) decision 25). The keyword
-never comes from a material file or a library.
+never comes from a material file or a library. Not built yet: until the
+map, the rows lie in `[inputs.properties]` of the engine's definition, one
+for each property, with no level (plan § 4, checklist item 14e).
 
-The writer is handed each property under femkit's name, in the unit its row
-says. Its origin names the dataset, femkit's property and the engine's
-keyword:
+The match applies the row, as it applies a condition's row, and the
+engine's parser spells the line from its writer input
+([`models.md`](models.md) § 9.1; [`translation.md`](translation.md) § 7). The line holds the value in
+the unit its row says. Its origin names the dataset, femkit's property and
+the engine's keyword:
 `relative_permittivity = value (femkit); Relative Permittivity = value (elmer)`.
-The writer applies the row as it applies a condition's row. A
-property with no row is one the engine cannot take. Its writer refuses it by
-name, `unsupported`, and prep does with it what [`models.md`](models.md) § 7
-says.
+A property the engine cannot take has its row all the same, `unsupported`
+with its reason, and prep does with it what [`models.md`](models.md) § 7
+says. A property with no row is femkit's defect, which the map's load check
+finds ([`translation.md`](translation.md) § 8).
 
-An engine whose input femkit writes as a script, NGSolve's, states its rows
-all the same, with its parser (plan § 4, T). Which engines write one value
-as several keywords is not measured yet. Examples would be a complex value's
-real and imaginary parts, or a tensor's components. Such a row joins its
-engine's table once it is measured.
-
-With the map (plan § 4, T, "The map"), an engine's keyword for a property
-becomes a row of that engine's map, and a property with no row is femkit's
-defect, never a refusal ([`translation.md`](translation.md) §§ 6, 8).
+NGSolve's input is tables, from which femkit's library builds the solve
+([`translation.md`](translation.md) § 12). Its rows are of the same kind,
+each naming the section of the tables its line goes in, as a body's
+`coefficient` ([`translation.md`](translation.md) § 12.1). Which engines
+write one value as several keywords is not measured yet. Examples would be
+a complex value's real and imaginary parts, or a tensor's components. Such
+a row joins its engine's map once it is measured.

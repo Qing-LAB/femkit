@@ -42,13 +42,12 @@ from femkit.definitions import catalogue
 from femkit.materials import importer, material
 from femkit.materials.importer import Imported
 from femkit.materials.requests import MATERIAL_IMPORT, ImportRequest
-from femkit.projects import door, location, names
+from femkit.projects import door, location, names, state
 from femkit.projects import layout as layouts
 from femkit.projects.addresses import Address
 from femkit.projects.door import Home
 from femkit.projects.layout import Layout
-from femkit.projects.project import Library
-from femkit.projects.requests import PROJECT_CHECK
+from femkit.projects.project import Library, Project
 
 
 class ImportOutcome(Outcome):
@@ -207,5 +206,5 @@ class MaterialImport:
         return ImportOutcome(plan=plan, status=status, log=str(log), name=held["name"], path=held["path"],
                              property=held["property"], dataset=held["dataset"],
                              files=list(held["files"]) if status == "done" else [],
-                             next=[view.command(PROJECT_CHECK, project=req.project)]
-                             if status == "done" and req.project is not None else [])
+                             next=state.checking(ctx, location.root(ctx), layout, home)
+                             if status == "done" and isinstance(home, Project) else [])

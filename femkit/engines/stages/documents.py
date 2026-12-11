@@ -21,10 +21,12 @@ the fields below:
   frame's `dimension`, the `groups` it promises, each with its dimension, and `mesh`, the geometry
   order of the mesh the script writes too where the contract declares one (null where it does
   not); the check writes the geometry's shapes as BREP always (geometry.md § 8), schema 3;
-- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 3:
+- `groups` — `groups.json`, what the geometry stage's check observed (geometry.md § 7), schema 4:
   the frame's `dimension`; each promised group's `dimension` and its `pieces` — the geometry's
-  entities in it, each by its dimension and tag; `unpromised`, each group the script made that the
-  contract does not promise, alike with its name;
+  entities in it, each by its dimension and tag, with its `centre`, three coordinates in the
+  frame's unit, and its `measure`, its length, area or volume, 0 for a point, as Gmsh reads them
+  from the geometry, for the carry of the groups onto Netgen's shapes (geometry.md § 8);
+  `unpromised`, each group the script made that the contract does not promise, alike with its name;
 - `recipe` — `recipe.json`, what the mesh stage is handed (geometry.md §§ 5, 6), schema 2: the
   frame's `dimension` and promised `groups`, and the recipe resolved in the frame's unit —
   `size`, `order`, `growth` (null where unset) and `sizes`;
@@ -45,7 +47,9 @@ the fields below:
   `norm`;
 - `read` — `read.json`, what a parser's read is handed: the formulation's `field` and its
   `unit`, the frame's `dimension`, the standard `form` it gives and the file's `attributes`;
-- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1);
+- `observe` — `observe.json`, what femkit's observe program is handed (models.md § 10.1), schema 2:
+  among it `defs`, each definition its observables take at the case's point by its declared type —
+  a whole number, a real number, a complex one as `[real, imaginary]`;
 - `returned` — a run's `returned.json`, what a read's, a translator's or an observe program's
   functions returned: each `refused`, what and why;
 - `shared` — a run's `shared.json`, written by `job launch` as it fills the run (jobs.md § 2):
@@ -63,6 +67,10 @@ A program checks only a document's shape — its keys and the kind of each value
 may be is checked where the person wrote it (`project check`), before anything runs. A document of
 another schema than its kind's is refused before its shape is read, naming the schema it states
 and the one read (models.md § 2).
+
+Beside the documents lies the one rule of where an engine's input puts a group, read from the
+group's dimension and the frame's (`placed`, geometry.md § 7), and how far below the frame's it
+lies (`codimension`), for every writer, conversion and mesher, in a job or in femkit's process.
 """
 
 from __future__ import annotations
@@ -74,8 +82,8 @@ import os
 import sys
 
 #: The schema each kind's documents are written and read under, where it is not 1 (models.md § 2).
-SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 3, "groups": 3, "recipe": 2, "regions": 2, "report": 3,
-                           "checked": 2}
+SCHEMAS: dict[str, int] = {"inputs": 2, "contract": 3, "groups": 4, "recipe": 2, "regions": 2, "report": 3,
+                           "checked": 2, "observe": 2}
 
 
 def schema(kind: str) -> int:
@@ -105,7 +113,7 @@ CHECKED, OUTPUTS, RETURNED, SHARED = "checked", "outputs", "returned", "shared"
 RECORDS = (CHECKED, OUTPUTS, RETURNED, SHARED)
 #: The variable a check is told the command's exit status in (jobs.md § 4, block 13).
 COMMAND_STATUS = "FEMKIT_COMMAND_STATUS"
-PIECE = {"dimension": int, "tag": int}
+PIECE = {"dimension": int, "tag": int, "centre": [NUMBER], "measure": NUMBER}
 GROUPS = Each(int)   # each group by name, with its dimension
 
 SHAPES = {
@@ -129,7 +137,7 @@ SHAPES = {
              "attributes": Each(str)},
     "observe": {"observables": Each({"function": str, "type": str, "units": str, "declared_unit": str,
                                      "long_name": str, "dims": Each(str), "line": (int, None)}),
-                "defs": Each((NUMBER, None)), "study": str, "engine": str, "solve": str, "shared": str,
+                "defs": Each((NUMBER, [NUMBER])), "study": str, "engine": str, "solve": str, "shared": str,
                 "script": str, "timeout": int, "attributes": Each((int, str))},
     RETURNED: {"refused": [{"what": str, "why": str}]},
     SHARED: {"shares": [{"folder": str, "file": str, "run": str, "sha256": str, "named": bool,
@@ -241,6 +249,18 @@ def sha256(path: str) -> str | None:
         for block in iter(lambda: f.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def placed(dimension: int, frame: int) -> str:
+    """Where an engine's input puts a group of ``dimension`` in a geometry of ``frame``'s dimension:
+    a body, of the frame's own dimension, else a boundary (geometry.md § 7)."""
+    return "body" if dimension == frame else "boundary"
+
+
+def codimension(dimension: int, frame: int) -> int:
+    """How far a group of ``dimension`` lies below ``frame``'s dimension: 0 a body, 1 a face — what
+    a converter's `hands` counts by (geometry.md § 8)."""
+    return frame - dimension
 
 
 def _wrong(value, shape, at: str) -> str | None:

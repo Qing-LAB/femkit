@@ -2,27 +2,26 @@
 
 **Role:** ADR
 
-**Status:** accepted (2026-11-25); decisions 1 and 4 amended by
-[ADR 0027](0027-the-translation.md) (decision 1): Netgen meshes for NGSolve
-at every geometry order, as NGSolve's plan says — a meshing block of its own
-or inside its solve — and Gmsh's mesh reaches NGSolve only as a component's
-own, read by Netgen's reader; decision 4's one discrete geometry, held
-again by [ADR 0025](0025-one-engine-per-study-observables-after.md)
-(decision 1) until then, so gives way to each engine's own mesh of the one
-geometry; its consequence on a mesh-convergence axis amended by ADR 0027
-decision 17 (femkit guarantees accuracy, never a convergence rate); it
-amends decision 1 of [ADR 0012](0012-one-mesh-path.md) for a geometry order
-above 1 in NGSolve. The `ngsolve` environment was rebuilt with OpenCASCADE
-that day (decision 5). The route is no hand-over and no mesher's data of
-its own: a route of NGSolve's plan, declared in its environment's
-definition ([`geometry.md`](../contracts/geometry.md) § 8;
-[`definitions.md`](../contracts/definitions.md) § 4), written with plan
-§ 4, T, slice 2; each engine meshes its own way, so whether Elmer can take
-Netgen's mesh is no longer asked. Amended again by
-[ADR 0035](0035-an-engine-script-is-a-library-and-tables.md) (2026-12-03,
-the person's, decisions 10 and 11): Netgen meshes in a block of its own in
-NGSolve's plan, run in `ngsolve`, never inside the solve, and is built with
-plan § 4, checklist item 14g at order 1
+**Status:** accepted (2026-11-25). The `ngsolve` environment was rebuilt
+with OpenCASCADE that day (decision 5). It amends decision 1 of
+[ADR 0012](0012-one-mesh-path.md) for a geometry order above 1 in NGSolve.
+Built with plan § 4, checklist item 14g, at order 1. It is amended:
+
+- by [ADR 0027](0027-the-translation.md) (decision 1), in decisions 1 and
+  4: Netgen meshes for NGSolve at every geometry order, as NGSolve's plan
+  says, and Gmsh's mesh reaches NGSolve only as a component's own, read by
+  Netgen's reader. Decision 4's one discrete geometry, held again by
+  [ADR 0025](0025-one-engine-per-study-observables-after.md) (decision 1)
+  until then, gives way to each engine's own mesh of the one geometry. The
+  route is no hand-over and no mesher's data of its own, but a route of
+  NGSolve's plan ([`geometry.md`](../contracts/geometry.md) § 8;
+  [`definitions.md`](../contracts/definitions.md) § 4). Each engine meshes
+  its own way, so whether Elmer can take Netgen's mesh is no longer asked;
+- by ADR 0027 decision 17, in its consequence on a mesh-convergence axis:
+  femkit guarantees accuracy, never a convergence rate;
+- by [ADR 0035](0035-an-engine-script-is-a-library-and-tables.md)
+  (2026-12-03, the person's, decisions 10 and 11): Netgen meshes in a block
+  of its own in NGSolve's plan, run in `ngsolve`, never inside the solve.
 
 **Authority:** the reasons and the alternatives only;
 [`geometry.md`](../contracts/geometry.md) § 8 owns the rules

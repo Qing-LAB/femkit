@@ -1,8 +1,19 @@
-"""Load every shipped definition (definitions.md § 2.2).
+"""Load every shipped definition (definitions.md § 2.2), in two passes.
 
-Loading reads only definition files: it probes nothing and starts nothing. Every loader reads
-under the folder of definitions it is handed — an operation's, `ctx.definitions` (api.md § 2.4):
-femkit's shipped folder, or a test's own copy — and every loader it calls, under the same folder.
+Loading reads only definition files: it probes nothing and starts nothing. Every type of the
+catalogue's one list, `Catalogue`, loads under the folder of definitions it is handed — an
+operation's, `ctx.definitions` (api.md § 2.4): femkit's shipped folder, or a test's own copy — once
+per invocation, through the context's cache (`LoadedDefinitions`):
+
+1. each type, in the list's order, each file once, by its reader, handed each type it reads its own
+   values by as that type loaded — the unit table a quantity is read by, the control environment's
+   packages an environment takes;
+2. then every check between two types' files, `BETWEEN`, once, over the types that loaded: a check
+   whose other type did not load is left out, since that type's own failure is said already, and no
+   check is skipped because some other file failed.
+
+A type answers what it loaded, or every problem its files have, from either pass. Each `load_x`
+answers so under a folder no context holds, as a test's copy is read.
 """
 
 from __future__ import annotations
@@ -18,18 +29,18 @@ from femkit.core.locks import SUBJECT
 from femkit.core.operations import Context
 from femkit.core import commandline, homerule, states
 from femkit.core.commandline import CommandLine
-from femkit.core.schema import DefinitionError, key_path, load_toml, render, validate
+from femkit.core.schema import DefinitionError, load_toml, problem_path, render, validate
 from femkit.core.states import StateTable
 from femkit.core.units import UnitTable, Units
 from femkit.engines import registered
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind, StepKindList
-from femkit.definitions.groups import Group, Groups
-from femkit.definitions.importers import Importer, TableRecord, property_of
-from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, plan as plan_of, route
-from femkit.definitions.programs import OUTSIDE, Program, ProgramList, is_path
+from femkit.definitions.groups import CommandGroup, Groups
+from femkit.definitions.importers import MAPS, Importer, TableRecord, property_of
+from femkit.definitions.meshers import ConverterDefinition, MesherDefinition, EngineRoute, plan as plan_of, route
+from femkit.definitions.programs import OUTSIDE, Program, ProgramList, paths, placed
 from femkit.definitions.properties import Property, PropertyList
-from femkit.definitions.stages import Artifact, ArtifactList, Stages
+from femkit.definitions.stages import Artifact, ArtifactList, Stages, opened
 from femkit.engines.stages import documents
 from femkit.schedulers import readers as scheduler_readers
 from femkit.definitions.models import (ControlDefinition, EnvironmentDefinition, ManagerKind, Naming, ProcessStart,
@@ -63,6 +74,150 @@ def shipped(file: Path, read: Callable[[Path], Any] = persist.read_text) -> Any:
     return held
 
 
+CUDA_SUFFIX = "-cuda"  # a definition's CUDA environment is named after it with this (envs.md § 3.5)
+
+
+# ------------------------------------------------------------------ the two passes
+
+@dataclass(frozen=True)
+class LoadedDefinitions:
+    """What the two passes leave of one folder of definitions (definitions.md § 2.2): each type that
+    loaded, by its name in the catalogue — what its reader read, whatever a check between files later
+    found — and the problems of each type that has any, of its own or a check's."""
+
+    root: Path
+    types: dict[str, Any]
+    problems: dict[str, list[DefinitionError]]
+
+    def type(self, kind: str) -> Any:
+        """One type, by its name in the catalogue: what it loaded, or every problem its files have,
+        refused — a type held one to a file, or two files' problems, together (`CatalogueError`)."""
+        if kind not in _KINDS:
+            raise KeyError(f"{kind!r} is no type of shipped definition")
+        errors = self.problems.get(kind)
+        if errors:
+            merged = _by_file(errors)
+            raise merged[0] if len(merged) == 1 and "/<" not in _files(kind) else CatalogueError(merged, self.root)
+        return self.types[kind]
+
+    def whole(self) -> "Catalogue":
+        """Every type, or every problem with every file together."""
+        errors = [e for kind in _KINDS for e in _by_file(self.problems.get(kind, []))]
+        if errors:
+            raise CatalogueError(errors, self.root)
+        return Catalogue(**self.types)
+
+
+def _by_file(errors: list[DefinitionError]) -> list[DefinitionError]:
+    """``errors``, one for each file: a file both passes found problems in, said once with all of them."""
+    held: dict[str, list[DefinitionError]] = {}
+    for e in errors:
+        held.setdefault(e.file, []).append(e)
+    return [found[0] if len(found) == 1 else DefinitionError(file, [p for e in found for p in e.problems])
+            for file, found in held.items()]
+
+
+def loaded(root: Path) -> LoadedDefinitions:
+    """Every type of definition under ``root``, by the two passes (definitions.md § 2.2): each type
+    in the list's order, each handed what it reads its values by; then every check between two
+    types' files over the types that loaded."""
+    types: dict[str, Any] = {}
+    problems: dict[str, list[DefinitionError]] = {}
+    for kind in fields(Catalogue):
+        try:
+            types[kind.name] = kind.metadata["load"](root, types)
+        except CatalogueError as exc:
+            problems[kind.name] = list(exc.errors)
+        except DefinitionError as exc:
+            problems[kind.name] = [exc]
+    for check in BETWEEN:
+        if check.of in types and all(other in types for other in check.reads):
+            found = check.check(root, types)
+            if found:
+                problems.setdefault(check.of, []).extend(found)
+    return LoadedDefinitions(root, types, problems)
+
+
+def state(ctx: Context) -> LoadedDefinitions:
+    """The two passes under the context's definitions, once per invocation (api.md § 2.4)."""
+    return ctx.cached("definitions", lambda: loaded(ctx.definitions))
+
+
+def _cached(ctx: Context, kind: str) -> Any:
+    """One type of shipped definition, by its field of `Catalogue`, as the two passes under the
+    context's definitions left it (definitions.md § 2.2)."""
+    return state(ctx).type(kind)
+
+
+def load(ctx: Context) -> Catalogue:
+    """The shipped catalogue, every type loaded once per invocation (api.md § 2.4), or every problem
+    with every file."""
+    return ctx.cached("catalogue", lambda: state(ctx).whole())
+
+
+def load_catalogue(root: Path) -> Catalogue:
+    """Every definition under ``root``, or every problem with every file."""
+    return loaded(root).whole()
+
+
+def typed(root: Path, kind: str) -> Any:
+    """One type of definition under ``root``, by its name in the catalogue, as the two passes leave
+    it: what it loaded, or every problem its files have."""
+    return loaded(root).type(kind)
+
+
+def declared(ctx: Context, kind: str) -> Any:
+    """One type of shipped definition by its name in the catalogue, loaded once per invocation —
+    what a filler type's `declarations` names (workflow.md § 2.1)."""
+    return _cached(ctx, kind)
+
+
+def _files(kind: str) -> str:
+    """Where one type of shipped definition's files are, by its name in the catalogue, as its one
+    list declares it (`Catalogue`, its `files`; definitions.md § 2.1)."""
+    return next(f.metadata["files"] for f in fields(Catalogue) if f.name == kind)
+
+
+def located(root: Path, kind: str, name: str | None = None) -> Path:
+    """Where one type of shipped definition lies under ``root``, by its name in the catalogue, as
+    the catalogue's one list says (`Catalogue`, its `files`): its file, or its folder for a type
+    held one to a file — or, given ``name``, that definition's file in its folder (definitions.md
+    § 2.1). Every loader finds its files here, holding no path of its own."""
+    files = _files(kind)
+    if name is None:
+        return root / (files.split("/<", 1)[0] if "/<" in files else files)
+    folder, _, pattern = files.partition("/<")
+    return root / folder / (name + pattern.partition(">")[2])
+
+
+def each(root: Path, kind: str) -> list[Path]:
+    """Each file of one type of shipped definition held one to a file in its folder under ``root``,
+    by its name in the catalogue — `environments/<name>.toml` — in order of its name."""
+    return sorted(located(root, kind).glob(located(root, kind, "*").name))
+
+
+def _load_dir(root: Path, kind: str, model, context: dict | None = None) -> dict:
+    """Every definition of one type held one to a file in its folder, by its name in the catalogue,
+    each by its file's stem — or every problem of each that does not load."""
+    out, errors = {}, []
+    for path in each(root, kind):
+        try:
+            out[path.stem] = load_toml(path, model, context)
+        except DefinitionError as exc:
+            errors.append(exc)
+    if errors:
+        raise CatalogueError(errors, root)
+    return out
+
+
+def _units(loaded_: Mapping[str, Any]) -> dict[str, Units]:
+    """What a type that reads its quantities by the unit table is handed, ``{"units": …}``, as the
+    table loaded; nothing where it did not load, its own failure said already."""
+    return {"units": Units(loaded_["units"])} if "units" in loaded_ else {}
+
+
+# ------------------------------------------------------------------ pass 1: each type's reader
+
 def control_files(root: Path) -> tuple[Path, Path]:
     """The control environment's two files under ``root``, as the catalogue's one list names them
     (`Catalogue.control`): the channel order every environment is solved with, and the control
@@ -76,7 +231,7 @@ def control_digest(root: Path) -> str:
     return persist.digest(b"".join(shipped(file, persist.read_bytes) for file in control_files(root)))
 
 
-def load_control(root: Path) -> ControlDefinition:
+def _control(root: Path, loaded_: Mapping[str, Any]) -> ControlDefinition:
     """channels.txt is taken line by line as it stands, as the install script reads it; in
     control.txt, blank lines and `#` comments are skipped, as conda skips them."""
     channels_file, packages_file = control_files(root)
@@ -94,7 +249,51 @@ def load_control(root: Path) -> ControlDefinition:
         raise (errors[0] if len(errors) == 1 else CatalogueError(errors, root)) from None
 
 
-def load_managers(root: Path) -> dict[str, ManagerKind]:
+def environment_context() -> dict:
+    """What an environment definition's validators are given beside its file as it loads (core.md
+    § 2): the registered engines, each with the reader IDs it registers — what femkit's code
+    registers, never another file's."""
+    return {"engines": registered()}
+
+
+def _environments(root: Path, loaded_: Mapping[str, Any]) -> dict[str, EnvironmentDefinition]:
+    """Every environment: one per definition, built without CUDA, and a second, `<name>-cuda`, for
+    a definition with a [cuda] part (envs.md § 3.5); one that takes the control environment's
+    packages handed them as they loaded (envs.md § 3.6). Its engine and its checks' readers are held
+    to what the engine adapters register (`registered`)."""
+    found = _load_dir(root, "environments", EnvironmentDefinition, environment_context())
+    taken = {name: f"{CONTROL!r} names the control environment (control.txt)" for name in found if name == CONTROL}
+    taken |= {name: f"{name!r} is no environment name: a letter or digit, then letters, digits, '.', '_' or '-' — "
+                    "it names the environment's lock and folders" for name in found if not SUBJECT.fullmatch(name)}
+    taken |= {name: f"a name ending in {CUDA_SUFFIX!r} is a definition's CUDA environment"
+              for name in found if name.endswith(CUDA_SUFFIX)}
+    taken |= {name: "it takes the control environment's packages, which do not load (control.txt)"
+              for name, d in found.items() if d.control_packages and "control" not in loaded_}
+    engines: dict[str, list[str]] = {}
+    for name, definition in found.items():                 # one refused for its name declares nothing
+        if definition.engine is not None and name not in taken:
+            engines.setdefault(definition.engine, []).append(name)
+    clash = {name: ("engine", f"{' and '.join(names)} both declare the engine {engine}: an engine names one "
+                              "environment") for engine, names in engines.items() if len(names) > 1 for name in names}
+    if taken or clash:
+        raise CatalogueError([DefinitionError(located(root, "environments", name), [("", why)])
+                              for name, why in taken.items()]
+                             + [DefinitionError(located(root, "environments", name), [held])
+                                for name, held in clash.items() if name not in taken], root)
+    out = {}
+    control_ = loaded_["control"].dependencies if any(d.control_packages for d in found.values()) else []
+    for name, definition in found.items():
+        out[name] = definition.built(cuda=False)
+        if definition.control_packages:  # femkit's own libraries, by reference (envs.md § 3.6)
+            built = out[name]
+            out[name] = built.model_copy(update={"packages": built.packages.model_copy(
+                update={"conda": [*control_, *built.packages.conda]})})
+        if definition.cuda is not None:
+            out[name + CUDA_SUFFIX] = definition.built(cuda=True)
+    return dict(sorted(out.items()))
+
+
+def _managers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, ManagerKind]:
     """Every manager kind, in its declared `order`, which no two kinds share: the order of the
     install script's search and of femkit's reading of the kinds' variables (envs.md § 8.1)."""
     kinds = _load_dir(root, "managers", ManagerKind)
@@ -109,19 +308,389 @@ def load_managers(root: Path) -> dict[str, ManagerKind]:
     return dict(sorted(kinds.items(), key=lambda item: item[1].order))
 
 
-def load_process(root: Path) -> ProcessStart:
+def _process(root: Path, loaded_: Mapping[str, Any]) -> ProcessStart:
     """How every process femkit starts for an environment begins (envs.md § 5)."""
     return load_toml(located(root, "process"), ProcessStart)
 
 
+def _naming(root: Path, loaded_: Mapping[str, Any]) -> Naming:
+    """Every environment's name with the package manager (envs.md § 3.1)."""
+    return load_toml(located(root, "naming"), Naming)
+
+
+def _home(root: Path, loaded_: Mapping[str, Any]) -> HomeRule:
+    """femkit's home rule, by the core's one load of it (config.md § 2)."""
+    return homerule.load(root)
+
+
+def _of_the_checkout(module: str) -> bool:
+    """Whether ``module`` is one of femkit's checkout: a package's folder, or a file of one."""
+    where = checkout().joinpath(*module.split("."))
+    return (where / "__init__.py").is_file() or where.with_suffix(".py").is_file()
+
+
+def _programs(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Program]:
+    """Every femkit program that runs inside an environment (envs.md § 5; workflow.md § 2.1): each
+    module of the checkout; each program a stage's job or a check runs, and each module its chain
+    reaches, a file of `femkit/engines/` but the paths outside it the rule admits, and no two files of
+    one name in its folder."""
+    return dict(load_toml(located(root, "programs"), ProgramList,
+                          {"modules": _of_the_checkout, "engines": lambda path: program_source(path).is_file()}).root)
+
+
+def _schedulers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, SchedulerKind]:
+    """Every scheduler kind, each with commands or probe roles checked against its reader in
+    `femkit/schedulers/` (jobs.md § 7): a kind without one, or naming roles it does not read, is refused."""
+    kinds, errors = _load_dir(root, "schedulers", SchedulerKind), []
+    for name, kind in kinds.items():
+        module, file = scheduler_readers(name), located(root, "schedulers", name)
+        if module is None and (kind.commands or kind.probe):
+            errors.append(DefinitionError(file, [("", f"no reader in femkit/schedulers/ reads the {name} kind's "
+                                                      "commands")]))
+        elif module is not None and set(kind.probe) != set(module.PROBES):
+            errors.append(DefinitionError(file, [("probe", f"its reader reads the roles {', '.join(module.PROBES)}")]))
+    if errors:
+        raise CatalogueError(errors, root)
+    return kinds
+
+
+def _where(root: Path, loaded_: Mapping[str, Any]) -> dict[str, WhereWords]:
+    """What each place a process runs says, by its name (envs.md § 7.3)."""
+    return dict(load_toml(located(root, "where"), WhereTable).root)
+
+
+def _unit_table(root: Path, loaded_: Mapping[str, Any]) -> UnitTable:
+    return load_toml(located(root, "units"), UnitTable)
+
+
+def _formulations(root: Path, loaded_: Mapping[str, Any]) -> dict[str, FormulationDefinition]:
+    """Every formulation, its units read by the unit table (models.md § 4)."""
+    return _load_dir(root, "formulations", FormulationDefinition, _units(loaded_))
+
+
+def _artifacts(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Artifact]:
+    """The artifact types (workflow.md § 2.2)."""
+    return dict(load_toml(located(root, "artifacts"), ArtifactList).root)
+
+
+def _stages(root: Path, loaded_: Mapping[str, Any]) -> Stages:
+    """The stage kinds, the conceptual steps, the filler types, the jobs and the closing step
+    (workflow.md §§ 2.1, 5), each by its own rules, and against what femkit's code declares: each
+    document a kind names one a stage is handed, each filler type's declarations a type of this
+    list, each step left to the plan a part of an engine's plan (`EngineRoute`)."""
+    return load_toml(located(root, "stages"), Stages,
+                     {"documents": frozenset(documents.SHAPES), "plans": frozenset(EngineRoute.model_fields),
+                      "types": {f.name: f.metadata["model"] for f in fields(Catalogue)}})
+
+
+def _meshers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, MesherDefinition]:
+    """Every mesher (workflow.md § 2.3)."""
+    return _load_dir(root, "meshers", MesherDefinition)
+
+
+def _converters(root: Path, loaded_: Mapping[str, Any]) -> dict[str, ConverterDefinition]:
+    """Every converter (geometry.md § 8)."""
+    return _load_dir(root, "converters", ConverterDefinition)
+
+
+def _properties(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Property]:
+    """The property list, each unit read by the unit table (materials.md § 1)."""
+    return dict(load_toml(located(root, "properties"), PropertyList, _units(loaded_)).root)
+
+
+def _dispersion(root: Path, loaded_: Mapping[str, Any]) -> Dispersion:
+    """The variables and the dispersion models, each unit read by the unit table (materials.md § 2)."""
+    return load_toml(located(root, "dispersion"), Dispersion, _units(loaded_))
+
+
+def _step_kinds(root: Path, loaded_: Mapping[str, Any]) -> dict[str, StepKind]:
+    """The step kinds (models.md § 4.2)."""
+    return dict(load_toml(located(root, "step_kinds"), StepKindList).root)
+
+
+def _importers(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Importer]:
+    """Every importer, by its source's ID — its file's stem — its units read by the unit table
+    (materials.md § 7)."""
+    return _load_dir(root, "importers", Importer, _units(loaded_))
+
+
+def state_file(root: Path, machine: str) -> Path:
+    """`states/<machine>.toml`: one machine's table (core.md § 7)."""
+    return located(root, "states", machine)
+
+
+def _states(root: Path, loaded_: Mapping[str, Any], context: dict | None = None) -> dict[str, StateTable]:
+    """Every machine's table, each closed and total by its own rules; ``context`` adds what is
+    known beside it — the registered operations, for `schema check` (core.md § 7)."""
+    return _load_dir(root, "states", StateTable, context)
+
+
+def templates_dir(root: Path) -> Path:
+    """`templates/`: the settings file's template, and one folder per project template (projects.md § 7)."""
+    return located(root, "templates")
+
+
+def _templates(root: Path, loaded_: Mapping[str, Any]) -> dict[str, Path]:
+    """Each project template by its bare name — a folder of `templates/` — and its folder. Each is
+    a project, read through the parts' own schemas; what makes one a project, and its name, are
+    the projects domain's to check (projects.md § 7)."""
+    return {p.name: p for p in sorted(templates_dir(root).iterdir()) if p.is_dir()}
+
+
+def _groups(root: Path, loaded_: Mapping[str, Any], context: dict | None = None) -> Groups:
+    """The command groups (api.md § 6); ``context`` adds the registered operations' names, for
+    `schema check`, which holds the groups to them one to one."""
+    return load_toml(located(root, "groups"), Groups, context)
+
+
+def _commandline(root: Path, loaded_: Mapping[str, Any]) -> CommandLine:
+    """The command line's own declaration, by the core's one load of it (api.md § 4)."""
+    return commandline.load(root)
+
+
+# ------------------------------------------------------------------ pass 2: the checks between files
+
+@dataclass(frozen=True)
+class Between:
+    """One check between two types' files (definitions.md § 2.2): the type whose files its problems
+    are at, the other types it reads, and the check, given the folder and every type that loaded.
+    It runs only where each of them loaded."""
+
+    of: str
+    reads: tuple[str, ...]
+    check: Callable[[Path, Mapping[str, Any]], list[DefinitionError]]
+
+
+def _at(file: Path, model: type, problems: list[tuple[tuple, str]]) -> list[DefinitionError]:
+    """``problems`` of one file of ``model``, each at its key path as the file writes it."""
+    return [DefinitionError(file, [(problem_path(model, at), why) for at, why in problems])] if problems else []
+
+
+def _environment_names(loaded_: Mapping[str, Any]) -> set[str]:
+    """Every environment's name: each definition's, and its CUDA twin's (envs.md § 3.5)."""
+    return set(loaded_["environments"])
+
+
+def _definitions(loaded_: Mapping[str, Any]) -> dict[str, EnvironmentDefinition]:
+    """Each environment definition by its file's stem, as its file declares every part of it: its
+    CUDA twin where it has one, which keeps every check in its file's order, else the definition."""
+    envs = loaded_["environments"]
+    return {name: envs.get(name + CUDA_SUFFIX, env) for name, env in envs.items() if not name.endswith(CUDA_SUFFIX)}
+
+
+def _programs_placed(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each program of `programs.toml` that names an environment, one that exists, and no file a run
+    holds named like a module an environment provides (definitions.md § 2.2; jobs.md § 1.1)."""
+    return _at(located(root, "programs"), ProgramList, placed(
+        loaded_["programs"], _environment_names(loaded_),
+        (m for e in loaded_["environments"].values() for m in e.provides.modules)))
+
+
+def _artifacts_opened(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each artifact type opened in an environment that exists (workflow.md § 2.2)."""
+    return _at(located(root, "artifacts"), ArtifactList, opened(loaded_["artifacts"], _environment_names(loaded_)))
+
+
+def stage_programs(root: Path) -> frozenset[str]:
+    """femkit's programs a stage's job runs, by their paths (workflow.md § 2.1): the keys of
+    `programs.toml` that are paths; none while it does not load — its own loading says why."""
+    return frozenset(paths(loaded(root).types.get("programs") or {}))
+
+
+def _named(loaded_: Mapping[str, Any]) -> dict[str, Any]:
+    """What a stage kind, a mesher and a converter are held to beside their files: the environments,
+    the artifact types and femkit's programs a stage runs, as they loaded."""
+    return {"environments": _environment_names(loaded_), "artifacts": frozenset(loaded_["artifacts"]),
+            "programs": frozenset(paths(loaded_["programs"]))}
+
+
+def _stages_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each environment, artifact type and program the stage kinds name, one that exists
+    (definitions.md § 2.2)."""
+    return _at(located(root, "stages"), Stages, loaded_["stages"].references(_named(loaded_)))
+
+
+def _filling(held: Stages, declarations: str) -> list:
+    """The kinds a filler type whose declarations are the catalogue's type ``declarations`` fills
+    (`stages.toml`'s `[fillers]`, workflow.md § 2.1)."""
+    types = {name for name, f in held.fillers.items() if f.declarations == declarations}
+    return [k for k in held.kinds.values() if k.filled_by in types]
+
+
+def _blocks_named(declarations: str, model: type) -> Callable[[Path, Mapping[str, Any]], list[DefinitionError]]:
+    """The check of each filler of a meshing block, of the catalogue's type ``declarations``: it names
+    the environment that provides it, femkit's programs and artifact types that exist, and hands its
+    program only the documents the kind it fills is handed (definitions.md § 2.2)."""
+    def check(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+        handed = frozenset(d for k in _filling(loaded_["stages"], declarations) for d in k.documents)
+        context = {**_named(loaded_), "documents": handed, "placeholders": frozenset(loaded_["stages"].placeholders)}
+        return [e for name, block in loaded_[declarations].items()
+                for e in _at(located(root, declarations, name), model, block.references(context))]
+    return check
+
+
+def _meshers_after(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """The kind the meshers fill declared after every kind whose outputs they read, since a job runs
+    its batches in the kinds' order (workflow.md § 7): said at that kind in `stages.toml`."""
+    held, found = loaded_["stages"], loaded_["meshers"]
+    filled = [id(k) for k in _filling(held, "meshers")]
+    given: set[str] = set()
+    for name, kind in held.kinds.items():
+        reads = {t for m in found.values() for t in m.reads.values()} if id(kind) in filled else set()
+        if reads - given:
+            return [DefinitionError(located(root, "stages"), [(
+                f"kinds.{name}", f"its meshers read {', '.join(sorted(reads - given))}, which no kind declared "
+                                 "before it gives: a job runs its batches in the kinds' order")])]
+        given |= {*kind.stated_outputs().values(), *kind.asked.values()}
+        given |= {t for m in found.values() for t in m.writes.values()} if id(kind) in filled else set()
+    return []
+
+
+def _engines_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each environment definition's parser, main loop, formulations' modules and checks' programs
+    held to `programs.toml`, and the environment its parser's read runs in one that exists
+    (definitions.md § 2.2; envs.md § 5.2)."""
+    context = {"programs": loaded_["programs"], "environments": _environment_names(loaded_)}
+    return [e for name, d in _definitions(loaded_).items()
+            for e in _at(located(root, "environments", name), EnvironmentDefinition, d.references(context))]
+
+
+def _plans(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """What is wrong with each engine's plan (definitions.md §§ 2.2, 4): each block a kind the plan
+    composes, filled by a declaration of its kind's filler type, whose inputs the geometry or a block
+    before it gives by type, no kind twice in one route; and the solve's kind one its step can hold —
+    one the plan composes, filled by the engine."""
+    held = loaded_["stages"]
+    fillers = {name: loaded_[f.declarations] for name, f in held.fillers.items() if f.rule == "plan"}
+    before: list[str] = []                       # the kinds every engine's stages begin with, before its plan's
+    for step in held.steps.values():
+        if step.plan:
+            break
+        before += step.kinds or []
+    stated = {t for k in before for t in held.kinds[k].stated_outputs().values()}
+    asked = {t for k in before for t in held.kinds[k].asked.values()}
+    errors = []
+    for name, d in _definitions(loaded_).items():
+        p = plan_of(d)
+        if p is None:
+            continue
+        problems = []
+        solve = held.kinds.get(p.solve.kind)
+        if solve is None:
+            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind `stages.toml` declares"))
+        elif p.solve.kind not in held.planned() or not (solve.filled_by in held.fillers
+                                                        and held.fillers[solve.filled_by].engine):
+            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind the solve can hold: one the engine's "
+                                                "plan composes, which the engine fills"))
+        # What the geometry gives only when asked — the script's own mesh — counts as given on the
+        # route a case takes where the script writes its own mesh alone (`meshers.route`).
+        for route_name in type(p.mesh).model_fields:
+            taken = getattr(p.mesh, route_name)
+            if taken is None:                    # a plan with no route for the script's own mesh
+                continue
+            given = stated | (asked if taken is route(p, True) else set())
+            seen = set()
+            for i, b in enumerate(taken.blocks):
+                at = f"plan.mesh.{route_name}.blocks.{i}"
+                kind = held.kinds.get(b.kind)
+                if kind is None or b.kind not in held.planned():
+                    problems.append((at, f"{b.kind!r} is no kind the engine's plan composes"))
+                    continue
+                if b.kind in seen:
+                    problems.append((at, f"the kind {b.kind} twice in one route"))
+                seen.add(b.kind)
+                decl = fillers.get(kind.filled_by, {}).get(b.filler)
+                if decl is None:
+                    problems.append((at, f"{b.filler!r} is no {kind.filled_by}"))
+                    continue
+                lacking = sorted(set(decl.reads.values()) - given)
+                if lacking:
+                    problems.append((at, f"{b.filler} reads {', '.join(lacking)}, which neither the geometry nor a "
+                                         "block before it gives"))
+                given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
+        if problems:
+            errors.append(DefinitionError(located(root, "environments", name), problems))
+    return errors
+
+
+def _formulations_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each formulation's step kinds, properties and benchmarks' projects, ones that exist (models.md
+    § 4; materials.md § 1)."""
+    context = {"kinds": frozenset(loaded_["step_kinds"]), "properties": frozenset(loaded_["properties"]),
+               "templates": loaded_["templates"]}
+    return [e for name, f in loaded_["formulations"].items()
+            for e in _at(located(root, "formulations", name), FormulationDefinition, f.references(context))]
+
+
+def _step_kinds_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each variable a step kind supplies, one of the dispersion file's (materials.md § 6)."""
+    context = {"variables": frozenset(loaded_["dispersion"].variables)}
+    return _at(located(root, "step_kinds"), StepKindList,
+               [((name, *at), why) for name, k in loaded_["step_kinds"].items() for at, why in k.references(context)])
+
+
+def _properties_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each variable a property depends on, one of the dispersion file's; each source it names a
+    name in, a declared importer's (materials.md §§ 1, 2, 7)."""
+    context = {"variables": frozenset(loaded_["dispersion"].variables), "sources": frozenset(loaded_["importers"])}
+    return _at(located(root, "properties"), PropertyList,
+               [((name, *at), why) for name, p in loaded_["properties"].items() for at, why in p.references(context)])
+
+
+def _dispersion_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each dispersion model's property, one of the property list's (materials.md § 2)."""
+    return _at(located(root, "dispersion"), Dispersion,
+               loaded_["dispersion"].references({"properties": frozenset(loaded_["properties"])}))
+
+
+def _importers_named(root: Path, loaded_: Mapping[str, Any]) -> list[DefinitionError]:
+    """Each importer's variables and models the dispersion file's, each unit of its variable's
+    dimension, and each table's property the one the property list's `names` gives the source's name
+    for it — exactly one, which depends on the variable the source writes its data in (materials.md
+    § 7)."""
+    listed, errors = loaded_["properties"], []
+    context = {**_units(loaded_), "dispersion": loaded_["dispersion"]}
+    for source, importer in loaded_["importers"].items():
+        problems = importer.references(context)
+        for kind, record in importer.records.items():
+            if not isinstance(record, TableRecord):
+                continue
+            named = property_of(listed, source, record.property)
+            if len(named) != 1:
+                tag = next(t for t, form in MAPS.items() if isinstance(record, form))
+                problems.append((("records", kind, tag, "property"),
+                                 f"the property list's names give {source}'s {record.property!r} "
+                                 f"{'to ' + ', '.join(named) if named else 'to no property'}: one, exactly"))
+            elif importer.variable.name not in listed[named[0]].depends_on:
+                problems.append((("variable", "name"), f"the {named[0]} depends on no {importer.variable.name}"))
+        errors += _at(located(root, "importers", source), Importer, problems)
+    return errors
+
+
+#: Every check between two types' files, each run once after every type loaded (definitions.md § 2.2).
+BETWEEN = (
+    Between("programs", ("environments",), _programs_placed),
+    Between("artifacts", ("environments",), _artifacts_opened),
+    Between("stages", ("environments", "artifacts", "programs"), _stages_named),
+    Between("stages", ("meshers",), _meshers_after),
+    Between("meshers", ("environments", "artifacts", "programs", "stages"), _blocks_named("meshers", MesherDefinition)),
+    Between("converters", ("environments", "artifacts", "programs", "stages"),
+            _blocks_named("converters", ConverterDefinition)),
+    Between("environments", ("programs",), _engines_named),
+    Between("environments", ("stages", "meshers", "converters"), _plans),
+    Between("formulations", ("step_kinds", "properties", "templates"), _formulations_named),
+    Between("step_kinds", ("dispersion",), _step_kinds_named),
+    Between("properties", ("dispersion", "importers"), _properties_named),
+    Between("dispersion", ("properties",), _dispersion_named),
+    Between("importers", ("dispersion", "properties"), _importers_named),
+)
+
+
+# ------------------------------------------------------------------ each type, once per invocation
+
 def process(ctx: Context) -> ProcessStart:
     """The clean start, loaded once per invocation."""
     return _cached(ctx, "process")
-
-
-def load_naming(root: Path) -> Naming:
-    """Every environment's name with the package manager (envs.md § 3.1)."""
-    return load_toml(located(root, "naming"), Naming)
 
 
 def naming(ctx: Context) -> Naming:
@@ -141,97 +710,9 @@ def managed(ctx: Context, name: str) -> str:
     return managed_by(naming(ctx), name)
 
 
-def load_schedulers(root: Path) -> dict[str, SchedulerKind]:
-    """Every scheduler kind, each with commands or probe roles checked against its reader in
-    `femkit/schedulers/` (jobs.md § 7): a kind without one, or naming roles it does not read, is refused."""
-    kinds, errors = _load_dir(root, "schedulers", SchedulerKind), []
-    for name, kind in kinds.items():
-        module, file = scheduler_readers(name), located(root, "schedulers", name)
-        if module is None and (kind.commands or kind.probe):
-            errors.append(DefinitionError(file, [("", f"no reader in femkit/schedulers/ reads the {name} kind's "
-                                                      "commands")]))
-        elif module is not None and set(kind.probe) != set(module.PROBES):
-            errors.append(DefinitionError(file, [("probe", f"its reader reads the roles {', '.join(module.PROBES)}")]))
-    if errors:
-        raise CatalogueError(errors, root)
-    return kinds
-
-
-def load_units(root: Path) -> UnitTable:
-    return load_toml(located(root, "units"), UnitTable)
-
-
-def load_formulations(root: Path) -> dict[str, FormulationDefinition]:
-    """Every formulation, its units read by the unit table, its step kinds by their list, its
-    properties by the property list and its benchmarks' projects among the project templates
-    (models.md § 4; materials.md § 1)."""
-    return _load_dir(root, "formulations", FormulationDefinition,
-                     {"units": Units(load_units(root)), "templates": load_templates(root),
-                      **_names("kinds", lambda: load_step_kinds(root)),
-                      **_names("properties", lambda: load_properties(root))})
-
-
-def _names(key: str, load: Callable[[], Any]) -> dict[str, frozenset[str]]:
-    """``{key: the names ``load`` declares}``, what another file's validation context checks its
-    references by; nothing while that file does not load — its own loading says why, once."""
-    return {k: frozenset(loaded) for k, loaded in _loaded(key, load).items()}
-
-
-def _loaded(key: str, load: Callable[[], Any]) -> dict[str, Any]:
-    """``{key: what ``load`` loads}``, what another file's validation context checks it by; nothing
-    while that file does not load — its own loading says why, once."""
-    try:
-        return {key: load()}
-    except DefinitionError:
-        return {}
-
-
-CUDA_SUFFIX = "-cuda"  # a definition's CUDA environment is named after it with this (envs.md § 3.5)
-
-
-def environment_context() -> dict:
-    """What an environment definition's validators are given beside its file (core.md § 2): the
-    registered engines, each with the reader IDs it registers."""
-    return {"engines": registered()}
-
-
-def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
-    """Every environment: one per definition, built without CUDA, and a second, `<name>-cuda`,
-    for a definition with a [cuda] part (envs.md § 3.5)."""
-    found = _load_dir(root, "environments", EnvironmentDefinition, environment_context())
-    taken = {name: f"{CONTROL!r} names the control environment (control.txt)" for name in found if name == CONTROL}
-    taken |= {name: f"{name!r} is no environment name: a letter or digit, then letters, digits, '.', '_' or '-' — "
-                    "it names the environment's lock and folders" for name in found if not SUBJECT.fullmatch(name)}
-    taken |= {name: f"a name ending in {CUDA_SUFFIX!r} is a definition's CUDA environment"
-              for name in found if name.endswith(CUDA_SUFFIX)}
-    engines: dict[str, list[str]] = {}
-    for name, definition in found.items():                 # one refused for its name declares nothing
-        if definition.engine is not None and name not in taken:
-            engines.setdefault(definition.engine, []).append(name)
-    clash = {name: ("engine", f"{' and '.join(names)} both declare the engine {engine}: an engine names one "
-                              "environment") for engine, names in engines.items() if len(names) > 1 for name in names}
-    if taken or clash:
-        raise CatalogueError([DefinitionError(located(root, "environments", name), [("", why)])
-                              for name, why in taken.items()]
-                             + [DefinitionError(located(root, "environments", name), [held])
-                                for name, held in clash.items() if name not in taken], root)
-    out = {}
-    control = load_control(root).dependencies if any(d.control_packages for d in found.values()) else []
-    for name, definition in found.items():
-        out[name] = definition.built(cuda=False)
-        if definition.control_packages:  # femkit's own libraries, by reference (envs.md § 3.6)
-            built = out[name]
-            out[name] = built.model_copy(update={"packages": built.packages.model_copy(
-                update={"conda": [*control, *built.packages.conda]})})
-        if definition.cuda is not None:
-            out[name + CUDA_SUFFIX] = definition.built(cuda=True)
-    return dict(sorted(out.items()))
-
-
 def environments(ctx: Context) -> dict[str, EnvironmentDefinition]:
-    """Every environment, loaded once per invocation: what observing one needs, and nothing
-    else's loading — a formulation that does not load leaves the environments' commands
-    working."""
+    """Every environment, loaded once per invocation; a definition of another type that does not
+    load — a formulation — leaves them as they loaded (envs.md § 2.1)."""
     return _cached(ctx, "environments")
 
 
@@ -275,49 +756,6 @@ def managers(ctx: Context) -> dict[str, ManagerKind]:
     return _cached(ctx, "managers")
 
 
-def load(ctx: Context) -> Catalogue:
-    """The shipped catalogue, every type loaded once per invocation (api.md § 2.4) — each by the
-    one cached loader its own reader shares — or every problem with every file."""
-    return ctx.cached("catalogue", lambda: _whole(lambda kind: _cached(ctx, kind), ctx.definitions))
-
-
-def _cached(ctx: Context, kind: str) -> Any:
-    """One type of shipped definition, by its field of `Catalogue`, loaded once per invocation
-    under the context's definitions (definitions.md § 2.2)."""
-    return ctx.cached(f"definitions/{kind}", lambda: _loader(kind)(ctx.definitions))
-
-
-def declared(ctx: Context, kind: str) -> Any:
-    """One type of shipped definition by its name in the catalogue, loaded once per invocation —
-    what a filler type's `declarations` names (workflow.md § 2.1)."""
-    if kind not in {f.name for f in fields(Catalogue)}:
-        raise KeyError(f"{kind!r} is no type of shipped definition")
-    return _cached(ctx, kind)
-
-
-def _files(kind: str) -> str:
-    """Where one type of shipped definition's files are, by its name in the catalogue, as its one
-    list declares it (`Catalogue`, its `files`; definitions.md § 2.1)."""
-    return next(f.metadata["files"] for f in fields(Catalogue) if f.name == kind)
-
-
-def located(root: Path, kind: str, name: str | None = None) -> Path:
-    """Where one type of shipped definition lies under ``root``, by its name in the catalogue, as
-    the catalogue's one list says (`Catalogue`, its `files`): its file, or its folder for a type
-    held one to a file — or, given ``name``, that definition's file in its folder (definitions.md
-    § 2.1). Every loader finds its files here, holding no path of its own."""
-    files = _files(kind)
-    if name is None:
-        return root / (files.split("/<", 1)[0] if "/<" in files else files)
-    folder, _, pattern = files.partition("/<")
-    return root / folder / (name + pattern.partition(">")[2])
-
-
-def _loader(kind: str) -> Callable[[Path], Any]:
-    """The loader of one type of shipped definition, by its field of `Catalogue`."""
-    return next(f.metadata["load"] for f in fields(Catalogue) if f.name == kind)
-
-
 def home(ctx: Context) -> HomeRule:
     """femkit's home rule under the context's definitions, loaded once per invocation: what the install
     script's data carries of it (envs.md § 8)."""
@@ -325,13 +763,8 @@ def home(ctx: Context) -> HomeRule:
 
 
 def schedulers(ctx: Context) -> dict[str, SchedulerKind]:
-    """The scheduler kinds, loaded once per invocation; they need no engine registry."""
+    """The scheduler kinds, loaded once per invocation."""
     return _cached(ctx, "schedulers")
-
-
-def load_where(root: Path) -> dict[str, WhereWords]:
-    """What each place a process runs says, by its name (envs.md § 7.3)."""
-    return dict(load_toml(located(root, "where"), WhereTable).root)
 
 
 def where(ctx: Context) -> dict[str, WhereWords]:
@@ -340,53 +773,16 @@ def where(ctx: Context) -> dict[str, WhereWords]:
     return _cached(ctx, "where")
 
 
-def _environment_names(root: Path) -> set[str]:
-    """Every environment's name, what a definition naming one is checked by: each file's, and its
-    CUDA twin's, while the environments do not load — their own loading says why, once."""
-    try:
-        return set(load_environments(root))
-    except CatalogueError:
-        return {n for p in each(root, "environments") for n in (p.stem, p.stem + CUDA_SUFFIX)}
-
-
-def _of_the_checkout(module: str) -> bool:
-    """Whether ``module`` is one of femkit's checkout: a package's folder, or a file of one."""
-    where = checkout().joinpath(*module.split("."))
-    return (where / "__init__.py").is_file() or where.with_suffix(".py").is_file()
-
-
-def load_programs(root: Path) -> dict[str, Program]:
-    """Every femkit program that runs inside an environment (envs.md § 5; workflow.md § 2.1):
-    each in an environment that exists, its module one of the checkout; each a stage's job runs,
-    and each module it runs with, a file of `femkit/engines/` but the one path outside it the rule
-    admits."""
-    return dict(load_toml(located(root, "programs"), ProgramList,
-                          {"environments": _environment_names(root), "modules": _of_the_checkout,
-                           "engines": lambda path: program_source(path).is_file()}).root)
-
-
 def programs(ctx: Context) -> dict[str, Program]:
     """The programs that run inside an environment, loaded once per invocation."""
     return _cached(ctx, "programs")
 
 
 def program_source(path: str) -> Path:
-    """Where a program a stage's job runs lies, by its path (workflow.md § 2.1): under
-    `femkit/engines/`, but the one path the rule admits, from the femkit package."""
+    """Where a program a stage's job or a check runs lies, by its path (workflow.md § 2.1): under
+    `femkit/engines/`, but the paths outside it the rule admits, from the femkit package."""
     package = Path(documents.__file__).resolve().parent.parent.parent
-    return package / path if path == OUTSIDE else package / "engines" / path
-
-
-def stage_programs(root: Path) -> frozenset[str]:
-    """femkit's programs a stage's job runs, by their paths (workflow.md § 2.1): the keys of
-    `programs.toml` that are paths; none while it does not load — its own loading says why."""
-    held = _loaded("programs", lambda: load_programs(root)).get("programs")
-    return frozenset(n for n in (held or {}) if is_path(n))
-
-
-def load_artifacts(root: Path) -> dict[str, Artifact]:
-    """The artifact types (workflow.md § 2.2), each opened in an environment that exists."""
-    return dict(load_toml(located(root, "artifacts"), ArtifactList, {"environments": _environment_names(root)}).root)
+    return package / path if path in OUTSIDE else package / "engines" / path
 
 
 def artifacts(ctx: Context) -> dict[str, Artifact]:
@@ -394,138 +790,14 @@ def artifacts(ctx: Context) -> dict[str, Artifact]:
     return _cached(ctx, "artifacts")
 
 
-def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
-                operations: Mapping[str, type] | None = None) -> Stages:
-    """The stage kinds, the conceptual steps, the filler types, the jobs and the closing step
-    (workflow.md §§ 2.1, 5): each environment, artifact type, document and program the kinds name
-    one that exists; and, given ``parts`` — the project layout's part kinds, each with the files
-    every part of it holds by a fixed name, as the layout's one reader reads it — each part a kind
-    brings one the layout declares; given ``operations`` — each registered operation's request
-    model by its name — the closing step's operation one of them, whose request has each field it
-    fills. The layout's model and reader are the projects domain's, and the operations the
-    registry's, above this one, so `schema check` gives them (definitions.md §§ 2.2, 2.3)."""
-    return load_toml(located(root, "stages"), Stages,
-                     {"environments": _environment_names(root), **_names("artifacts", lambda: load_artifacts(root)),
-                      "programs": stage_programs(root), "documents": frozenset(documents.SHAPES),
-                      "types": {f.name: f.metadata["model"] for f in fields(Catalogue)},
-                      **({"parts": parts} if parts is not None else {}),
-                      **({"operations": operations} if operations is not None else {})})
-
-
 def stages(ctx: Context) -> Stages:
     """The stage declarations, loaded once per invocation."""
     return _cached(ctx, "stages")
 
 
-def _filling(held, declarations: str) -> list:
-    """The kinds a filler type whose declarations are the catalogue's type ``declarations`` fills
-    (`stages.toml`'s `[fillers]`, workflow.md § 2.1)."""
-    types = {name for name, f in held.fillers.items() if f.declarations == declarations}
-    return [k for k in held.kinds.values() if k.filled_by in types]
-
-
-def _blocks(root: Path, declarations: str, model) -> dict:
-    """Every declaration of a filler of a meshing block, of the catalogue's type ``declarations``:
-    each names the environment that provides it, femkit's programs and artifact types that exist,
-    and hands its program only the documents the kind it fills is handed (definitions.md § 2.2)."""
-    held = _loaded("stages", lambda: load_stages(root)).get("stages")
-    kinds = _filling(held, declarations) if held is not None else None
-    return _load_dir(root, declarations, model, {
-        "environments": _environment_names(root), **_names("artifacts", lambda: load_artifacts(root)),
-        "programs": stage_programs(root),
-        **({"documents": frozenset(d for k in kinds for d in k.documents)} if kinds is not None else {})})
-
-
-def load_meshers(root: Path) -> dict[str, MesherDefinition]:
-    """Every mesher (workflow.md § 2.3); and the kind they fill declared after every kind whose
-    outputs they read, since a job runs its batches in the kinds' order (workflow.md § 7)."""
-    found = _blocks(root, "meshers", MesherDefinition)
-    held = _loaded("stages", lambda: load_stages(root)).get("stages")
-    if held is not None:
-        filled = [id(k) for k in _filling(held, "meshers")]
-        given: set[str] = set()
-        for name, kind in held.kinds.items():
-            reads = {t for m in found.values() for t in m.reads.values()} if id(kind) in filled else set()
-            if reads - given:
-                raise CatalogueError([DefinitionError(located(root, "stages"), [(
-                    f"kinds.{name}", f"its meshers read {', '.join(sorted(reads - given))}, which no kind declared "
-                                     "before it gives: a job runs its batches in the kinds' order")])], root)
-            given |= {*kind.stated_outputs().values(), *kind.asked.values()}
-            given |= {t for m in found.values() for t in m.writes.values()} if id(kind) in filled else set()
-    return found
-
-
 def meshers(ctx: Context) -> dict[str, MesherDefinition]:
     """The meshers, loaded once per invocation."""
     return _cached(ctx, "meshers")
-
-
-def load_converters(root: Path) -> dict[str, ConverterDefinition]:
-    """Every converter (geometry.md § 8); and every engine's plan held to them (definitions.md
-    § 2.2): each block a kind the plan composes, filled by a declaration of its kind's filler type,
-    whose inputs the geometry or a block before it gives by type, no kind twice in one route, and the
-    solve's kind one `stages.toml` declares."""
-    found = _blocks(root, "converters", ConverterDefinition)
-    errors = _plans(root, found)
-    if errors:
-        raise CatalogueError(errors, root)
-    return found
-
-
-def _plans(root: Path, converters: dict[str, ConverterDefinition]) -> list[DefinitionError]:
-    """What is wrong with each engine's plan (definitions.md § 2.2)."""
-    held = _loaded("stages", lambda: load_stages(root)).get("stages")
-    environments = _loaded("environments", lambda: load_environments(root)).get("environments")
-    if held is None or environments is None:
-        return []
-    own = {"converters": converters}             # what this loader loads, handed to it
-    fillers = {name: own[f.declarations] if f.declarations in own else
-               _loaded(f.declarations, lambda d=f.declarations: _loader(d)(root)).get(f.declarations)
-               for name, f in held.fillers.items() if f.rule == "plan"}
-    if any(d is None for d in fillers.values()):
-        return []
-    before: list[str] = []                       # the kinds every engine's stages begin with, before its plan's
-    for step in held.steps.values():
-        if step.plan:
-            break
-        before += step.kinds or []
-    stated = {t for k in before for t in held.kinds[k].stated_outputs().values()}
-    asked = {t for k in before for t in held.kinds[k].asked.values()}
-    errors = []
-    for name, d in environments.items():
-        p = plan_of(d)
-        if p is None or name.endswith(CUDA_SUFFIX):
-            continue
-        problems = []
-        if p.solve.kind not in held.kinds:
-            problems.append(("plan.solve.kind", f"{p.solve.kind!r} is no kind `stages.toml` declares"))
-        # What the geometry gives only when asked — the script's own mesh — counts as given on the
-        # route a case takes where the script writes its own mesh alone (`meshers.route`).
-        for route_name in type(p.mesh).model_fields:
-            taken = getattr(p.mesh, route_name)
-            given = stated | (asked if taken is route(p, True) else set())
-            seen = set()
-            for i, b in enumerate(taken.blocks):
-                at = f"plan.mesh.{route_name}.blocks.{i}"
-                kind = held.kinds.get(b.kind)
-                if kind is None or b.kind not in held.planned():
-                    problems.append((at, f"{b.kind!r} is no kind the engine's plan composes"))
-                    continue
-                if b.kind in seen:
-                    problems.append((at, f"the kind {b.kind} twice in one route"))
-                seen.add(b.kind)
-                decl = fillers.get(kind.filled_by, {}).get(b.filler)
-                if decl is None:
-                    problems.append((at, f"{b.filler!r} is no {kind.filled_by}"))
-                    continue
-                lacking = sorted(set(decl.reads.values()) - given)
-                if lacking:
-                    problems.append((at, f"{b.filler} reads {', '.join(lacking)}, which neither the geometry nor a "
-                                         "block before it gives"))
-                given |= set(decl.writes.values()) | set(getattr(decl, "gives", {}).values())
-        if problems:
-            errors.append(DefinitionError(located(root, "environments", name), problems))
-    return errors
 
 
 def converters(ctx: Context) -> dict[str, ConverterDefinition]:
@@ -534,24 +806,13 @@ def converters(ctx: Context) -> dict[str, ConverterDefinition]:
 
 
 def formulations(ctx: Context) -> dict[str, FormulationDefinition]:
-    """The formulations, loaded once per invocation; they need no engine registry."""
+    """The formulations, loaded once per invocation."""
     return _cached(ctx, "formulations")
 
 
 def units(ctx: Context) -> Units:
-    """The unit table, read once per invocation (core.md § 11); it needs no engine registry."""
-    return ctx.cached("units", lambda: Units(load_units(ctx.definitions)))
-
-
-def load_properties(root: Path) -> dict[str, Property]:
-    """The property list, each unit read by the unit table, each variable it depends on one of
-    dispersion.toml's, and each source its `names` gives a name in one declared — an importer's,
-    the stem of its file, listed and not loaded, since an importer's loading reads this list
-    (materials.md §§ 1, 2, 7)."""
-    return dict(load_toml(located(root, "properties"), PropertyList,
-                          {"units": Units(load_units(root)),
-                           **_names("variables", lambda: load_dispersion(root).variables),
-                           "sources": frozenset(p.stem for p in each(root, "importers"))}).root)
+    """The unit table, read once per invocation (core.md § 11)."""
+    return ctx.cached("units", lambda: Units(_cached(ctx, "units")))
 
 
 def properties(ctx: Context) -> dict[str, Property]:
@@ -559,48 +820,9 @@ def properties(ctx: Context) -> dict[str, Property]:
     return _cached(ctx, "properties")
 
 
-def load_dispersion(root: Path) -> Dispersion:
-    """The variables and the dispersion models, each unit read by the unit table and each model's
-    property one of the property list's — the list read by its own rules alone, since its own
-    variables are checked against this file (materials.md § 2)."""
-    units = Units(load_units(root))
-    listed = _names("properties", lambda: load_toml(located(root, "properties"), PropertyList,
-                                                    {"units": units}).root)
-    return load_toml(located(root, "dispersion"), Dispersion, {"units": units, **listed})
-
-
 def dispersion(ctx: Context) -> Dispersion:
     """The variables and the dispersion models, loaded once per invocation."""
     return _cached(ctx, "dispersion")
-
-
-def load_importers(root: Path) -> dict[str, Importer]:
-    """Every importer, by its source's ID — its file's stem (materials.md § 7): its units read by
-    the unit table, its variables and models dispersion.toml's, and each table's property the one
-    the property list's `names` gives the source's name for it — exactly one, which depends on the
-    variable the source writes its data in."""
-    units = Units(load_units(root))
-    context = {"units": units, **_loaded("dispersion", lambda: load_dispersion(root))}
-    found = _load_dir(root, "importers", Importer, context)
-    listed = _loaded("properties", lambda: load_properties(root)).get("properties")
-    errors = []
-    for source, importer in found.items() if listed is not None else ():
-        problems = []
-        for kind, record in importer.records.items():
-            if not isinstance(record, TableRecord):
-                continue
-            named = property_of(listed, source, record.property)
-            if len(named) != 1:
-                problems.append((key_path(("records", kind, "property")),
-                                 f"the property list's names give {source}'s {record.property!r} "
-                                 f"{'to ' + ', '.join(named) if named else 'to no property'}: one, exactly"))
-            elif importer.variable.name not in listed[named[0]].depends_on:
-                problems.append(("variable.name", f"the {named[0]} depends on no {importer.variable.name}"))
-        if problems:
-            errors.append(DefinitionError(located(root, "importers", source), problems))
-    if errors:
-        raise CatalogueError(errors, root)
-    return found
 
 
 def importers(ctx: Context) -> dict[str, Importer]:
@@ -608,26 +830,9 @@ def importers(ctx: Context) -> dict[str, Importer]:
     return _cached(ctx, "importers")
 
 
-def load_step_kinds(root: Path) -> dict[str, StepKind]:
-    """The step kinds, each variable it supplies one of dispersion.toml's (models.md § 4.2)."""
-    return dict(load_toml(located(root, "step_kinds"), StepKindList,
-                          _names("variables", lambda: load_dispersion(root).variables)).root)
-
-
 def step_kinds(ctx: Context) -> dict[str, StepKind]:
     """The step kinds, loaded once per invocation."""
     return _cached(ctx, "step_kinds")
-
-
-def state_file(root: Path, machine: str) -> Path:
-    """`states/<machine>.toml`: one machine's table (core.md § 7)."""
-    return located(root, "states", machine)
-
-
-def load_states(root: Path, context: dict | None = None) -> dict[str, StateTable]:
-    """Every machine's table, each closed and total by its own rules; ``context`` adds what is
-    known beside it — the registered operations, for `schema check` (core.md § 7)."""
-    return _load_dir(root, "states", StateTable, context)
 
 
 def machine(ctx: Context, binding: states.Binding) -> states.Machine:
@@ -637,111 +842,164 @@ def machine(ctx: Context, binding: states.Binding) -> states.Machine:
                       lambda: states.load(state_file(ctx.definitions, binding.machine), binding))
 
 
-def templates_dir(root: Path) -> Path:
-    """`templates/`: the settings file's template, and one folder per project template (projects.md § 7)."""
-    return located(root, "templates")
-
-
-def load_templates(root: Path) -> dict[str, Path]:
-    """Each project template by its bare name — a folder of `templates/` — and its folder. Each is
-    a project, read through the parts' own schemas; what makes one a project, and its name, are
-    the projects domain's to check (projects.md § 7)."""
-    return {p.name: p for p in sorted(templates_dir(root).iterdir()) if p.is_dir()}
-
-
 def templates(ctx: Context) -> dict[str, Path]:
     """The project templates, listed once per invocation."""
     return _cached(ctx, "templates")
 
 
-def load_groups(root: Path, context: dict | None = None) -> Groups:
-    """The command groups (api.md § 6); ``context`` adds the registered operations' names, for
-    `schema check`, which holds the groups to them one to one."""
-    return load_toml(located(root, "groups"), Groups, context)
-
-
-def groups(ctx: Context) -> dict[str, Group]:
+def groups(ctx: Context) -> dict[str, CommandGroup]:
     """The command groups by their names, in the order of work, loaded once per invocation: what the
     command line's help and the page read (api.md § 6)."""
     return _cached(ctx, "groups").groups
 
 
-def _type(files: str, model: type | None, load: Callable[[Path], Any]) -> Any:
+# ------------------------------------------------------------------ each type under a folder of its own
+
+def load_control(root: Path) -> ControlDefinition:
+    return typed(root, "control")
+
+
+def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
+    return typed(root, "environments")
+
+
+def load_managers(root: Path) -> dict[str, ManagerKind]:
+    return typed(root, "managers")
+
+
+def load_process(root: Path) -> ProcessStart:
+    return typed(root, "process")
+
+
+def load_naming(root: Path) -> Naming:
+    return typed(root, "naming")
+
+
+def load_programs(root: Path) -> dict[str, Program]:
+    return typed(root, "programs")
+
+
+def load_schedulers(root: Path) -> dict[str, SchedulerKind]:
+    return typed(root, "schedulers")
+
+
+def load_where(root: Path) -> dict[str, WhereWords]:
+    return typed(root, "where")
+
+
+def load_units(root: Path) -> UnitTable:
+    return typed(root, "units")
+
+
+def load_formulations(root: Path) -> dict[str, FormulationDefinition]:
+    return typed(root, "formulations")
+
+
+def load_artifacts(root: Path) -> dict[str, Artifact]:
+    return typed(root, "artifacts")
+
+
+def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
+                operations: Mapping[str, type] | None = None) -> Stages:
+    """The stage kinds as the two passes leave them; and, given ``parts`` — the project layout's part
+    kinds, each with the files every part of it holds by a fixed name, as the layout's one reader
+    reads it — and ``operations`` — each registered operation's request model by its name — each part
+    a kind brings one the layout declares, each program it runs femkit's or a file every such part
+    holds, and the closing step's operation one of them, whose request has each field it fills. The
+    layout's model and reader are the projects domain's, and the operations the registry's, above
+    this one, so `schema check` gives them, last (definitions.md § 2.3)."""
+    state = loaded(root)
+    held = state.type("stages")
+    if parts is None and operations is None:
+        return held
+    errors = _at(located(root, "stages"), Stages, held.references(
+        {"parts": parts, "operations": operations, "programs": frozenset(paths(state.type("programs")))}))
+    if errors:
+        raise errors[0]
+    return held
+
+
+def load_meshers(root: Path) -> dict[str, MesherDefinition]:
+    return typed(root, "meshers")
+
+
+def load_converters(root: Path) -> dict[str, ConverterDefinition]:
+    return typed(root, "converters")
+
+
+def load_properties(root: Path) -> dict[str, Property]:
+    return typed(root, "properties")
+
+
+def load_dispersion(root: Path) -> Dispersion:
+    return typed(root, "dispersion")
+
+
+def load_step_kinds(root: Path) -> dict[str, StepKind]:
+    return typed(root, "step_kinds")
+
+
+def load_importers(root: Path) -> dict[str, Importer]:
+    return typed(root, "importers")
+
+
+def load_states(root: Path, context: dict | None = None) -> dict[str, StateTable]:
+    """Every machine's table; given ``context`` — the registered operations, as `schema check` gives
+    them, last — read again against it (core.md § 7)."""
+    return typed(root, "states") if context is None else _states(root, {}, context)
+
+
+def load_templates(root: Path) -> dict[str, Path]:
+    return typed(root, "templates")
+
+
+def load_groups(root: Path, context: dict | None = None) -> Groups:
+    """The command groups; given ``context`` — the registered operations' names, as `schema check`
+    gives them, last — read again against them, one to one (api.md § 6)."""
+    return typed(root, "groups") if context is None else _groups(root, {}, context)
+
+
+# ------------------------------------------------------------------ the one list
+
+def _type(files: str, model: type | None, load: Callable[[Path, Mapping[str, Any]], Any]) -> Any:
     return field(metadata={"files": files, "model": model, "load": load})
 
 
 @dataclass(frozen=True)
 class Catalogue:
     """Every shipped definition, one field per type, each with where its files are under the
-    folder of definitions, its model and its loader, handed that folder: the one list the
-    catalogue, `schema check`, `schema docs` and the reference read (definitions.md § 1). A
-    template has no model of its own: it is a project, read through the part schemas (projects.md
-    § 7)."""
+    folder of definitions, its model and its reader, handed that folder and every type loaded
+    before it: the one list the catalogue, `schema check`, `schema docs` and the reference read,
+    in the order the types load — each after every type it reads its values by (definitions.md
+    §§ 2.1–2.2). A template has no model of its own: it is a project, read through the part
+    schemas (projects.md § 7)."""
 
-    control: ControlDefinition = _type("channels.txt, control.txt", ControlDefinition, load_control)
-    environments:dict[str, EnvironmentDefinition] = _type("environments/<name>.toml", EnvironmentDefinition,
-                                                           load_environments)
-    managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, load_managers)
-    process: ProcessStart = _type("process.toml", ProcessStart, load_process)
-    naming: Naming = _type("naming.toml", Naming, load_naming)
-    home: HomeRule = _type(HOME_RULE, HomeRule, homerule.load)   # the core's name for it: its loader lies below
-    programs: dict[str, Program] = _type("programs.toml", Program, load_programs)
-    schedulers: dict[str, SchedulerKind] = _type("schedulers/<kind>.toml", SchedulerKind, load_schedulers)
-    where: dict[str, WhereWords] = _type("where.toml", WhereWords, load_where)
-    units: UnitTable = _type("units.toml", UnitTable, load_units)
+    control: ControlDefinition = _type("channels.txt, control.txt", ControlDefinition, _control)
+    environments: dict[str, EnvironmentDefinition] = _type("environments/<name>.toml", EnvironmentDefinition,
+                                                           _environments)
+    managers: dict[str, ManagerKind] = _type("managers/<kind>.toml", ManagerKind, _managers)
+    process: ProcessStart = _type("process.toml", ProcessStart, _process)
+    naming: Naming = _type("naming.toml", Naming, _naming)
+    home: HomeRule = _type(HOME_RULE, HomeRule, _home)   # the core's name for it: its loader lies below
+    programs: dict[str, Program] = _type("programs.toml", Program, _programs)
+    schedulers: dict[str, SchedulerKind] = _type("schedulers/<kind>.toml", SchedulerKind, _schedulers)
+    where: dict[str, WhereWords] = _type("where.toml", WhereWords, _where)
+    units: UnitTable = _type("units.toml", UnitTable, _unit_table)
     formulations: dict[str, FormulationDefinition] = _type("formulations/<family>.toml", FormulationDefinition,
-                                                           load_formulations)
-    artifacts: dict[str, Artifact] = _type("artifacts.toml", Artifact, load_artifacts)
-    stages: Stages = _type("stages.toml", Stages, load_stages)
-    meshers: dict[str, MesherDefinition] = _type("meshers/<id>.toml", MesherDefinition, load_meshers)
-    converters: dict[str, ConverterDefinition] = _type("converters/<id>.toml", ConverterDefinition, load_converters)
-    properties: dict[str, Property] = _type("properties.toml", Property, load_properties)
-    dispersion: Dispersion = _type("dispersion.toml", Dispersion, load_dispersion)
-    step_kinds: dict[str, StepKind] = _type("step_kinds.toml", StepKind, load_step_kinds)
-    importers: dict[str, Importer] = _type("importers/<source>.toml", Importer, load_importers)
-    states: dict[str, StateTable] = _type("states/<machine>.toml", StateTable, load_states)
-    templates: dict[str, Path] = _type("templates/<name>/", None, load_templates)
-    groups: Groups = _type("groups.toml", Groups, load_groups)
-    commandline: CommandLine = _type("commandline.toml", CommandLine, commandline.load)
+                                                           _formulations)
+    artifacts: dict[str, Artifact] = _type("artifacts.toml", Artifact, _artifacts)
+    stages: Stages = _type("stages.toml", Stages, _stages)
+    meshers: dict[str, MesherDefinition] = _type("meshers/<id>.toml", MesherDefinition, _meshers)
+    converters: dict[str, ConverterDefinition] = _type("converters/<id>.toml", ConverterDefinition, _converters)
+    properties: dict[str, Property] = _type("properties.toml", Property, _properties)
+    dispersion: Dispersion = _type("dispersion.toml", Dispersion, _dispersion)
+    step_kinds: dict[str, StepKind] = _type("step_kinds.toml", StepKind, _step_kinds)
+    importers: dict[str, Importer] = _type("importers/<source>.toml", Importer, _importers)
+    states: dict[str, StateTable] = _type("states/<machine>.toml", StateTable, _states)
+    templates: dict[str, Path] = _type("templates/<name>/", None, _templates)
+    groups: Groups = _type("groups.toml", Groups, _groups)
+    commandline: CommandLine = _type("commandline.toml", CommandLine, _commandline)
 
 
-def load_catalogue(root: Path) -> Catalogue:
-    """Every definition under ``root``, or every problem with every file."""
-    return _whole(lambda kind: _loader(kind)(root), root)
-
-
-def _whole(load_kind: Callable[[str], Any], root: Path) -> Catalogue:
-    """Every type of definition, each by ``load_kind`` given its field's name — or every problem
-    with every file, together, named from ``root``."""
-    errors: list[DefinitionError] = []
-    parts: dict = {}
-    for kind in fields(Catalogue):
-        try:
-            parts[kind.name] = load_kind(kind.name)
-        except CatalogueError as exc:
-            errors.extend(exc.errors)
-        except DefinitionError as exc:
-            errors.append(exc)
-    if errors:
-        raise CatalogueError(errors, root)
-    return Catalogue(**parts)
-
-
-def each(root: Path, kind: str) -> list[Path]:
-    """Each file of one type of shipped definition held one to a file in its folder under ``root``,
-    by its name in the catalogue — `environments/<name>.toml` — in order of its name."""
-    return sorted(located(root, kind).glob(located(root, kind, "*").name))
-
-
-def _load_dir(root: Path, kind: str, model, context: dict | None = None) -> dict:
-    """Every definition of one type held one to a file in its folder, by its name in the catalogue,
-    each by its file's stem — or every problem of each that does not load."""
-    out, errors = {}, []
-    for path in each(root, kind):
-        try:
-            out[path.stem] = load_toml(path, model, context)
-        except DefinitionError as exc:
-            errors.append(exc)
-    if errors:
-        raise CatalogueError(errors, root)
-    return out
+#: The catalogue's types, by their names, in the list's order.
+_KINDS = tuple(f.name for f in fields(Catalogue))

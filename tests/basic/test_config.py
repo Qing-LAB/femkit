@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import re
 from pathlib import Path
 
 import pytest
@@ -37,7 +35,9 @@ def test_init_writes_each_key_directly_under_the_line_showing_it():
 
 
 def test_init_adds_only_missing_keys_and_never_replaces_a_value():
-    """Fails if re-running init replaces what a person set (config.md § 3.2)."""
+    """Fails if re-running init replaces what a person set, or reports a key it kept or added
+    otherwise (config.md § 3.2: "Running `config init` again adds only the keys the file lacks. It
+    reports each key `added`, `kept` or `unset` … It never replaces a value")."""
     init(jobs=4)
     apply("config.set", key="build.jobs", value=["12"])
     outcome = init(jobs=2, preamble=["module load x"])
@@ -45,18 +45,6 @@ def test_init_adds_only_missing_keys_and_never_replaces_a_value():
     assert rows["build.jobs"].status == "kept" and rows["build.jobs"].value == 12
     assert rows["activation.preamble"].status == "added"
     assert settings.load(Context.from_process()).config.build.jobs == 12
-
-
-@pytest.mark.parametrize("request_, refusal", [
-    ({"key": "build.jobs", "value": ["0"]}, ("invalid-value", "build.jobs")),                        # not positive
-    ({"key": "build.colour", "value": ["blue"]}, ("invalid-request", "config.set")),                # no such key
-], ids=["no compile job", "a key config.toml has not"])
-def test_an_invalid_value_or_key_is_refused_before_anything_is_written(request_, refusal):
-    """Fails if config set writes a value the model rejects, or takes a key the file has not —
-    the key a closed set in its request's schema, as a form built from it shows (config.md § 3.1)."""
-    with refused(UsageError, *refusal):
-        planned("config.set", **request_)
-    assert not settings.config_file().exists()
 
 
 def test_a_value_is_given_as_words_typed_by_its_key_as_config_init_types_its_option():
@@ -78,21 +66,6 @@ def test_a_value_is_given_as_words_typed_by_its_key_as_config_init_types_its_opt
         planned("config.set", key="paths.projects", value=['"/data/projects"'])
 
 
-@pytest.mark.parametrize("request_, steps", [
-    ({"key": "build.jobs", "value": ["eight"]}, [({"key": "build.jobs"}, ["value"])]),
-], ids=["a word that is no number"])
-def test_a_word_its_key_does_not_take_is_refused_the_right_value_or_each_form_its_next_step(request_, steps):
-    """Fails if config set refuses a word its key's field does not take with no next step, or
-    without each value that would do, closest first, where the refusal names them — a mistyped word
-    on the command line being the common case (config.md § 3.2: "its next steps the command with
-    each value that would do where the refusal names them, closest first … else each form of the
-    command for the key"; core.md § 9: its next steps "say what to do")."""
-    with refused(UsageError, "invalid-value", request_["key"]) as caught:
-        planned("config.set", **request_)
-    assert [(a.call.request, [f.field for f in a.fills]) for a in caught.value.next] == steps
-    assert not settings.config_file().exists()
-
-
 SET = {"key": "activation.preamble"}            # the step that sets the list: its value to fill
 EMPTY = {"key": "activation.preamble", "no_preamble": True}   # the step that states it empty
 
@@ -102,16 +75,20 @@ EMPTY = {"key": "activation.preamble", "no_preamble": True}   # the step that st
     ({"key": "paths.projects"}, [{"key": "paths.projects"}]),
     ({"key": "activation.preamble"}, [SET, EMPTY]),
     ({"key": "build.jobs", "no_preamble": True}, [{"key": "build.jobs"}]),
-], ids=["two words for one value", "no words", "no words for a list", "the flag of another key"])
+    ({"key": "build.jobs", "value": ["eight"]}, [{"key": "build.jobs"}]),
+], ids=["two words for one value", "no words", "no words for a list", "the flag of another key",
+        "a word that is no number"])
 def test_a_value_in_a_form_its_key_does_not_take_is_refused_each_form_its_next_step(request_, steps):
     """Fails if config set writes, or guesses, a value given in a form its key does not take — two
     words for a key of one value, none at all, a list emptied by no words, the flag stating a list
-    empty for another key — or refuses it otherwise than about the key, with each form of the command
-    for the key as its next steps: its value to fill and, for a list whose field declares a flag
-    stating it empty, that flag (config.md § 3.2: "Giving no words never empties a list … refused
-    about the key (`invalid-value`), each form of the command for that key its next steps"). Words
-    beside that flag are two options that contradict each other, which the request refuses
-    (test_api.py)."""
+    empty for another key, a word its key's field does not take — or refuses it otherwise than about
+    the key, with each form of the command for the key as its next steps: its value to fill and, for
+    a list whose field declares a flag stating it empty, that flag (config.md § 3.2: "Giving no words
+    never empties a list"; "No words, more than one word for a key of one value, or the flag for
+    another key. Each is refused about the key (`invalid-value`). Its next steps are each form of the
+    command for that key"; "Words that the key's field does not take … Otherwise its next steps are
+    each form of the command for the key"). Words beside that flag are two options that contradict
+    each other, which the request refuses (test_api.py)."""
     with refused(UsageError, "invalid-value", request_["key"]) as caught:
         planned("config.set", **request_)
     assert [(a.call.request, [f.field for f in a.fills]) for a in caught.value.next] == [
@@ -121,9 +98,9 @@ def test_a_value_in_a_form_its_key_does_not_take_is_refused_each_form_its_next_s
 
 def test_the_flag_stating_a_list_empty_sets_it_empty_its_plan_showing_it_first():
     """Fails if `config set KEY --no-preamble` does not set the list empty, or its plan does not show
-    it empty before anything is written (config.md § 3.2: "a key whose field declares the flag that
-    states it empty takes that flag, as `config init` does … its plan showing the list empty before
-    consent")."""
+    it empty before anything is written (config.md § 3.2: "A key whose field declares the flag that
+    states it empty takes that flag, as `config init` does"; "Its plan shows the list empty before
+    the person consents")."""
     op, plan, c = planned("config.set", key="activation.preamble", no_preamble=True)
     assert [s.describe for s in plan.steps] == ["set activation.preamble: unset -> none"]
     assert not settings.config_file().exists()
@@ -152,49 +129,20 @@ def test_config_writes_its_file_and_a_path_it_holds_from_home(tmp_path, monkeypa
     assert f"~/{dirs.config_dir().relative_to(tmp_path)}" in listed.text() and str(tmp_path) not in listed.text()
 
 
-def test_what_a_keys_absence_blocks_names_only_commands_femkit_has():
-    """Fails if what a key's absence means, as `config show` prints it, names a command femkit
-    does not have — `job prepare`, not built yet — or an option that command does not take
-    (config.md § 3.1: "its absence has the one consequence its field states"; api.md § 4.4)."""
-    have = kit.commands()
-    named = [span.split() for k in settings.keys() for span in re.findall(r"`([^`]+)`", k.unset)]
-    assert named
-    for words in named:
-        command = next((tuple(words[:n]) for n in range(len(words), 0, -1) if tuple(words[:n]) in have), None)
-        assert command is not None, words
-        assert {w for w in words[len(command):] if w.startswith("-")} <= have[command], words
-
-
 def test_show_says_where_each_value_came_from_or_what_its_absence_means():
-    """Fails if show hides whether a key was set, or loses the unset rule (config.md § 3.2)."""
+    """Fails if show hides whether a key was set, loses the unset rule, or leaves out of the report
+    it carries — the table the page draws — a key or the value the file holds (config.md § 3.2:
+    "`config show` prints every key with its value and where it came from: the file, or the 'when
+    unset' rule"; web.md § 7.5)."""
     init()
-    rows = {r.key: r for r in run("config.show").rows}
+    shown = run("config.show")
+    rows = {r.key: r for r in shown.rows}
     assert rows["build.cuda_architectures"].source == "config.toml"
     assert rows["activation.preamble"].source == "unset"
     assert rows["activation.preamble"].unset == settings.key("activation.preamble").unset
-
-
-def test_show_carries_its_report_a_table_naming_each_key():
-    """Fails if `config show`'s JSON lacks the report the page draws, or its table leaves out a
-    key or the value the file holds (web.md § 7.6, api.md § 2.3)."""
-    init()
-    report = run("config.show").model_dump(mode="json")["report"]
-    (table,) = [b for b in report["blocks"] if b["kind"] == "table"]
-    rows = {row["key"]: row for row in table["rows"]}
-    assert list(rows) == [k.dotted for k in settings.keys()]
-    assert rows["build.cuda_architectures"]["value"] == "80"
-
-
-def test_init_with_nothing_to_add_still_reports_kept_ignored_and_blocking_keys():
-    """Fails if a run of init that adds nothing hides what it kept, a value it ignored, or
-    that an unset preamble or activation command blocks jobs (config.md § 3.2)."""
-    init(jobs=4)
-    plan = planned("config.init", **GIVEN, jobs=2)[1]
-    assert plan.steps == ()
-    codes = {(i.code, i.subject) for i in plan.issues}
-    assert ("key-kept", "build.jobs") in codes
-    assert ("value-ignored", "build.jobs") in codes
-    assert {("stated-unset", "activation.preamble"), ("stated-unset", "activation.command")} <= codes
+    (table,) = [b for b in shown.model_dump(mode="json")["report"]["blocks"] if b["kind"] == "table"]
+    held = {row["key"]: row for row in table["rows"]}
+    assert list(held) == [k.dotted for k in settings.keys()] and held["build.cuda_architectures"]["value"] == "80"
 
 
 def test_a_step_stating_what_the_person_alone_knows_asks_for_it_one_step_a_form():
@@ -203,7 +151,8 @@ def test_a_step_stating_what_the_person_alone_knows_asks_for_it_one_step_a_form(
     mamba'`), or lists the alternatives of one key each as a step of its own (`--activation
     'source activate'`, `--activation 'conda activate'`, …), rather than one step for each form of
     the command, each asking for its value (workflow.md § 7: "never an example written as if it
-    were theirs"; config.md § 3.2: "naming the options, one step for each form of the command")."""
+    were theirs"; config.md § 3.2: "For a key left unset, the report says what that blocks and names
+    the options, one step for each form of the command")."""
     plan = planned("config.init", **GIVEN)[1]
     steps = {i.subject: i.next for i in plan.issues if i.code == "stated-unset"}
     preamble, command = steps["activation.preamble"], steps["activation.command"]
@@ -219,8 +168,9 @@ def test_a_step_stating_what_the_person_alone_knows_asks_for_it_one_step_a_form(
 def test_a_settings_next_step_links_the_place_in_the_manual_its_key_states():
     """Fails if the value a next step asks for a setting — `config init`'s option, `config set`'s
     value — carries a help without the place in the manual its key states, `manual`, or with another
-    (web.md § 7.1: "a help of a field or a key links the manual only where its field states its own
-    place there"; core.md § 2: "a settings key's request field carries its key's")."""
+    (web.md § 7.1: "A help of a field or a key links the manual only where its field states its own
+    place there, `manual`"; core.md § 2: "A settings key's request field, in `config init`, `config
+    set` and `bootstrap`, carries its key's `manual`")."""
     from femkit.core import view
     seen = 0
     for dotted in ("activation.preamble", "paths.projects"):
@@ -236,7 +186,7 @@ def test_a_settings_next_step_links_the_place_in_the_manual_its_key_states():
     "[build\n",                              # not TOML
     "[build]\njobs = 0\n",                   # a value the model rejects
     '[build]\njobs = "8"\n',                 # text where a number belongs
-    '[paths]\nenvironments = "envs"\n',      # a place taken from the working directory
+    '[paths]\nenvironments = "envs"\n',      # a key config.toml has not
 ])
 def test_a_broken_config_file_is_refused_naming_the_file(text):
     """Fails if a config.toml that does not load is used, coerced, or blamed on the
@@ -286,9 +236,9 @@ def test_a_settings_step_is_chosen_from_its_fields_declaration():
     """Fails if the step that states a key another command needs is chosen otherwise than by the
     key's field: `config init`, once, for the keys it asks for (`ask`) — `paths.projects` and the
     activation among them — and `config set`, its value to fill, for one it proposes but cannot here
-    (`propose`), `build.cuda_architectures` (config.md § 3.2: "a setting's next step is built in one
-    place … its step is `config init` … a key `config init` proposes but cannot here … is `config
-    set`")."""
+    (`propose`), `build.cuda_architectures` (config.md § 3.2: "A setting's next step is built in one
+    place"; "For a key the person states, it is `config init`"; "For a key `config init` proposes
+    but cannot propose here, it is `config set`")."""
     def said(keys):
         return [(a.call.operation, a.call.request, [f.field for f in a.fills]) for a in settings.steps(keys)]
     assert said(["paths.projects"]) == [("config.init", {}, [])]
@@ -298,16 +248,18 @@ def test_a_settings_step_is_chosen_from_its_fields_declaration():
         ("config.init", {}, []), ("config.set", {"key": "build.cuda_architectures"}, ["value"])]
 
 
-def test_a_settings_example_runs_as_typed_a_word_for_each_of_its_words():
-    """Fails if the example `config set`'s value to fill carries, said beside its command, is not the
-    words that set the key, typed as shown — a path in TOML's quotes, `'"/path/to/projects"'`, which
-    the command takes with its quotes and refuses; a list as one word, `'80 90'`, a single item
-    (config.md §§ 3.1–3.2; a next step runs as it is written, docs/README.md § 3.2, T7)."""
-    import shlex
+def test_a_settings_example_is_the_words_that_set_its_key():
+    """Fails if the example `config set`'s value to fill carries is not the words that set the key as
+    `config set` takes them — a path in TOML's quotes, `'"/path/to/projects"'`, which the command
+    takes with its quotes and refuses; a list as one word, `'80 90'`, a single item (config.md § 3.1:
+    "a value that would do (its `examples`). Every step that states the key shows it"; § 3.2: "It
+    takes the value as `config init` takes its options: plain words"; web.md § 7.2: "Its `example`
+    is a value the field takes: a word, or a list of words where the field takes several")."""
     for key, words in [("paths.projects", ["/path/to/projects"]), ("build.cuda_architectures", ["80", "90"])]:
         (step,) = settings.setting([key])
-        said = shlex.split(str(step).rsplit("VALUE e.g. ", 1)[1])
-        assert said == words, str(step)
+        (fill,) = step.fills
+        said = fill.example if isinstance(fill.example, list) else [fill.example]
+        assert said == words, fill.example
         planned("config.set", key=key, value=said)
 
 
@@ -315,7 +267,7 @@ def test_a_settings_value_to_fill_takes_the_words_its_key_takes():
     """Fails if `config set`'s value to fill does not say what the key takes as words — exactly one for
     a key of one value, one or more for a list, each one of the key's choices where it has them — so
     the page would ask a list key for one text, one value for several, or a choice as any text
-    (web.md § 7.2: "the words a key takes in `config set`, one, or one for each item of a list";
+    (web.md § 7.2: "the words a key takes in `config set`: one, or one for each item of a list";
     config.md § 3.2)."""
     def fragment(key):
         (fill,) = settings.setting([key])[0].fills

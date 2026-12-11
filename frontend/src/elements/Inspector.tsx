@@ -92,10 +92,10 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
           </ul>
         </Section>
       )}
-      {node.made_from.length > 0 && (
+      {node.record.length > 0 && (
         <Section title={says["made-from"]}>
           <ul className="inspector__made">
-            {node.made_from.map((m) => (
+            {node.record.map((m) => (
               <li key={m}>
                 {lead ? <Press look="address" onClick={() => lead(m)}>{m}</Press> : <code>{m}</code>}
               </li>

@@ -55,3 +55,17 @@ def test_schema_check_holds_the_home_rule_to_its_model_at_its_key(definitions, o
     found = [i.message for i in result.issues if i.code == "definition-invalid"
              and Path(i.subject) == definitions / dirs.HOME_RULE]
     assert not result.ok() and any(f": {where}: " in m and said in m for m in found), found
+
+
+def test_git_keeps_out_every_folder_of_a_home_pointed_into_the_checkout():
+    """Fails if a folder of femkit's home, as `home.toml` names it, is not ignored by git where
+    `FEMKIT_HOME` points into the checkout — a server's access token in `run/`, a lock, a setting
+    or a log would become a source file (PROJECT_CONTRACT.md § 2: `.gitignore` owns "the folders
+    of femkit's home as `femkit/data/home.toml` names them")."""
+    import subprocess
+    places = dirs.rule().folders.model_dump().values()
+    found = subprocess.run(["git", "check-ignore", "--stdin", "-v", "-n"], cwd=dirs.checkout(), capture_output=True,
+                           text=True, input="".join(f"{place}/a-file\n" for place in places), timeout=30)
+    kept_out = {line.split("\t")[1].split("/")[0] for line in found.stdout.splitlines()
+                if not line.startswith("::")}
+    assert kept_out == set(places), sorted(set(places) - kept_out)

@@ -34,6 +34,25 @@ class HomeFolders(Model):
 Folder = Literal[tuple(HomeFolders.model_fields)]
 
 
+class NestedFolder(Model):
+    """A folder inside one of the home's folders: the folder it lies in, and its place there."""
+
+    folder: Folder = Field(description="the folder of the home it lies in")
+    place: str = Field(min_length=1, description="its place in that folder")
+
+
+class InsideFolders(Model):
+    """Each folder femkit uses inside one of the home's folders, by its name."""
+
+    machines: NestedFolder = Field(description="the records of other machines you copied here")
+    operations: NestedFolder = Field(description="the log of every command that changed something")
+    logs: NestedFolder = Field(description="the web page's server logs")
+    jobs: NestedFolder = Field(description="where each job launched from this machine runs")
+    sources: NestedFolder = Field(description="the source archives the environments' builds downloaded")
+    frontend: NestedFolder = Field(description="where the web page is built")
+    definitions: NestedFolder = Field(description="the values of your projects' computed definitions, kept to reuse")
+
+
 class HomeRule(Model):
     """`femkit/data/home.toml`: femkit's home, and every folder derived from it (config.md § 2)."""
 
@@ -42,6 +61,8 @@ class HomeRule(Model):
     folders: HomeFolders = Field(description="each folder of the home, at its place under the home")
     every_file: list[Folder] = Field(description="the folders `config path` lists every file of; of the others, "
                                                  "it lists what their top level holds")
+    inside: InsideFolders = Field(description="each folder femkit uses inside one of the home's folders, at its "
+                                              "place there")
 
 
 def load(root: Path) -> HomeRule:

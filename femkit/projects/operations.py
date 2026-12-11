@@ -40,9 +40,9 @@ from femkit.projects import layout as layouts
 from femkit.projects.addresses import Address
 from femkit.projects.layout import Layout
 from femkit.projects.project import PROJECT_FILE, Library, Project
-from femkit.projects.requests import (PROJECT_ARCHIVE, PROJECT_CHECK, PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW,
+from femkit.projects.requests import (PROJECT_ARCHIVE, PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW,
                                       PROJECT_REMOVE, PROJECT_RENAME, PROJECT_RESTORE, PROJECT_UPLOAD, ArchiveRequest,
-                                      DemosRequest, ListRequest, NewRequest, ProjectRequest, RenameRequest,
+                                      DemosRequest, ProjectListRequest, NewRequest, ProjectRequest, RenameRequest,
                                       RestoreRequest, UploadRequest)
 
 
@@ -157,7 +157,7 @@ def _trash(top: Path, layout: Layout) -> list[TrashRow]:
 
 
 @operation(PROJECT_LIST, result=ProjectList)
-def project_list(req: ListRequest, ctx: Context) -> ProjectList:
+def project_list(req: ProjectListRequest, ctx: Context) -> ProjectList:
     """List the projects in the projects root, with their studies. The demos are among them. With
     --trash, list the trash's entries instead."""
     top = location.root(ctx)
@@ -319,7 +319,8 @@ class ProjectNew:
         status, log = run_steps(plan, ctx, observer, do)
         return NewOutcome(plan=plan, status=status, log=str(log), name=req.name, path=held["path"],
                           source=req.source or "", copied=held["files"] if status == "done" else [],
-                          next=[view.command(PROJECT_CHECK, project=req.name)] if status == "done" else [])
+                          next=state.checking(ctx, Path(held["root"]), layouts.read_once(ctx),
+                                              Project(Path(held["root"]), req.name)) if status == "done" else [])
 
 
 # ------------------------------------------------------------------ what a project folder allows (projects.md § 7)
@@ -331,7 +332,7 @@ def _project(ctx: Context, req: ProjectRequest) -> tuple[Path, Layout, Project]:
 
 
 def _allowing(ctx: Context, top: Path, layout: Layout, project: Project, action: str
-              ) -> tuple[state.FolderFacts, Enum]:
+              ) -> tuple[state.ProjectFolderFacts, Enum]:
     """The project folder's facts and state, where its state allows ``action`` — the project
     folder's table, the one source (projects.md § 7); refused otherwise in that state's own words,
     its next steps the state's (`Machine.require`): `job-running` while a job of this machine runs in
@@ -359,7 +360,7 @@ def _place(ctx: Context, folder: Path) -> dict[str, Any]:
 #: What this module hands the jobs domain at femkit's start, in the one shape (api.md § 6): what a
 #: launch folder's own place gives its maker's action (jobs.md § 1.1), and the step a machine's setup
 #: ends with, which `env bootstrap`, below this domain, ends with (envs.md § 7.3).
-HANDS = makers.HandDown(places=(makers.Place(_place),),
+HANDS = makers.HandDown(places=(makers.FolderPlace(_place),),
                         setup=(view.command(PROJECT_DEMOS, note="place the demos in your projects root"),))
 
 
@@ -409,7 +410,7 @@ class _Demo:
 
     template: str
     project: Project
-    facts: state.FolderFacts
+    facts: state.ProjectFolderFacts
     state: Enum
     task: str
     does: str
@@ -512,15 +513,20 @@ class ProjectDemos:
 
     def outcome(self, plan: Plan, ctx: Context) -> DemosOutcome:
         """What the plan foresees: each demo, and what it does to it (api.md § 3)."""
-        return self._outcome(plan, "planned", None)
+        return self._outcome(plan, ctx, "planned", None)
 
-    def _outcome(self, plan: Plan, status: str, log: str | None, aside: dict[str, str] | None = None) -> DemosOutcome:
-        """The outcome, each demo replaced naming the moment's folder its files went into, once moved."""
+    def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None,
+                 aside: dict[str, str] | None = None) -> DemosOutcome:
+        """The outcome, each demo replaced naming the moment's folder its files went into, once moved;
+        then the check of each demo placed or replaced, as its folder's state allows it (projects.md
+        § 7)."""
         held, aside = plan.holds, aside or {}
         rows = [DemoRow.model_validate({**r, **({"aside": aside[r["name"]]} if r["name"] in aside else {})})
                 for r in held["rows"]]
+        top, layout = Path(held["root"]), layouts.read_once(ctx)
         return DemosOutcome(plan=plan, status=status, log=log, root=held["root"], demos=rows,
-                            next=[view.command(PROJECT_CHECK, project=r.project) for r in rows if r.task != state.LEAVE]
+                            next=[a for r in rows if r.task != state.LEAVE
+                                  for a in state.checking(ctx, top, layout, Project(top, r.project))]
                             if status == "done" else [])
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DemosOutcome:
@@ -547,7 +553,7 @@ class ProjectDemos:
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
-        return self._outcome(plan, status, str(log), aside)
+        return self._outcome(plan, ctx, status, str(log), aside)
 
 
 
@@ -592,9 +598,15 @@ class _Move:
         raise NotImplementedError
 
     def _arriving(self, held: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        """Where the move puts the folder, as it runs: its name, its folder and the outcome's next
-        steps — the plan's, for a place no moment names."""
-        return {"name": held["name"], "to": held["to"], "next": held["next"]}
+        """Where the move puts the folder, as it runs: its name and its folder — the plan's, for a
+        place no moment names."""
+        return {"name": held["name"], "to": held["to"]}
+
+    def _then(self, at: dict[str, Any], ctx: Context) -> list[view.Action]:
+        """The outcome's next steps, once moved: the check of the project where it arrived, as its
+        folder's state allows it (projects.md § 8)."""
+        top = location.root(ctx)
+        return state.checking(ctx, top, layouts.read_once(ctx), Project(top, at["name"]))
 
     def observe(self, req: Any, ctx: Context) -> dict:
         """What the move rests on: where from and to, the files it moves, and the jobs launched from it."""
@@ -609,14 +621,15 @@ class _Move:
         return Plan(subjects=tuple(m["subjects"]), steps=tuple(steps), holds={**m, "jobs": moved})
 
     def outcome(self, plan: Plan, ctx: Context) -> MoveOutcome:
-        return self._outcome(plan, "planned", None)
+        return self._outcome(plan, ctx, "planned", None)
 
-    def _outcome(self, plan: Plan, status: str, log: str | None, there: dict[str, Any] | None = None) -> MoveOutcome:
+    def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None,
+                 there: dict[str, Any] | None = None) -> MoveOutcome:
         held, done = plan.holds, status == "done"
         at = there if done and there else held          # where it is, once moved; where it goes, until then
         return MoveOutcome(plan=plan, status=status, log=log, project=held["project"], to=at["name"],
                            path=at["to"], jobs=held["jobs"] if done else [], how=held["how"],
-                           next=[view.Action.model_validate(a) for a in at["next"]] if done else [])
+                           next=self._then(at, ctx) if done else [])
 
     def apply(self, plan: Plan, ctx: Context, observer) -> MoveOutcome:
         held, there = plan.holds, {}
@@ -630,7 +643,7 @@ class _Move:
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
-        return self._outcome(plan, status, str(log), there)
+        return self._outcome(plan, ctx, status, str(log), there)
 
 
 @operation(PROJECT_RENAME, result=MoveOutcome, subject="plan")
@@ -645,8 +658,7 @@ class ProjectRename(_Move):
         persist.one_rename(project.folder, target.folder)
         return {"from": str(project.folder), "to": str(target.folder), "project": project.name, "name": target.name,
                 "forget": False, "subjects": [project.subject, target.subject], "how": "renamed",
-                "describe": f"move {text.path(project.folder)} to {text.path(target.folder)}",
-                "next": [view.command(PROJECT_CHECK, project=target.name).model_dump(mode="json")]}
+                "describe": f"move {text.path(project.folder)} to {text.path(target.folder)}"}
 
 
 @operation(PROJECT_REMOVE, result=MoveOutcome, subject="plan")
@@ -664,8 +676,12 @@ class ProjectRemove(_Move):
         files = len(door.files_in(project.folder))
         return {"from": str(project.folder), "to": str(trash), "project": project.name, "name": None, "forget": True,
                 "subjects": [project.subject], "how": "moved to the trash",
-                "describe": f"move {project.name} ({text.count(files, 'file')}) to the trash, {text.path(trash)}",
-                "next": []}
+                "describe": f"move {project.name} ({text.count(files, 'file')}) to the trash, {text.path(trash)}"}
+
+    def _then(self, at: dict[str, Any], ctx: Context) -> list[view.Action]:
+        """What brings it back, and the trash's list: a trash entry is no project folder, whose
+        table would give its steps (projects.md § 7)."""
+        return [view.Action.model_validate(a) for a in at["next"]]
 
     def _arriving(self, held: dict[str, Any], ctx: Context) -> dict[str, Any]:
         """The trash entry, named by the moment the move runs (projects.md § 7), and what brings it
@@ -693,8 +709,7 @@ class ProjectRestore(_Move):
         persist.one_rename(entry, target.folder)
         return {"from": str(entry), "to": str(target.folder), "project": req.trashed, "name": target.name,
                 "forget": False, "subjects": [target.subject], "how": "restored",
-                "describe": f"move {text.path(entry)} back to {text.path(target.folder)}",
-                "next": [view.command(PROJECT_CHECK, project=target.name).model_dump(mode="json")]}
+                "describe": f"move {text.path(entry)} back to {text.path(target.folder)}"}
 
 
 # ------------------------------------------------------------------ project archive (projects.md § 7)
@@ -739,7 +754,7 @@ class _Packed:
         return persist.zip_size(self.entries)
 
 
-def _packing(project: Project, layout: Layout, f: state.FolderFacts, with_runs: bool) -> _Packed:
+def _packing(project: Project, layout: Layout, f: state.ProjectFolderFacts, with_runs: bool) -> _Packed:
     """What `project archive` takes of ``project`` (projects.md § 7), read off names and sizes
     alone: every file but those of the folders femkit or a run writes — every one but the project's
     local folder with ``with_runs`` — so a file the person put anywhere in it is never left out; a
@@ -881,8 +896,8 @@ def _limit(ctx: Context, size: int) -> None:
     key, limit = settings.UPLOAD_LIMIT, settings.upload_limit(ctx)
     if limit is None:
         raise settings.unset_refusal([key], f"uploads are off while {key} is unset")
-    if size > limit:
-        raise Refused(f"the file is {size} bytes, over {key} ({limit // settings.MB} MB)",
+    if size > limit.bytes:
+        raise Refused(f"the file is {size} bytes, over {key} ({limit.megabytes} MB)",
                       tuple(settings.setting([key])), code="too-large", subject=key)
 
 
@@ -938,13 +953,15 @@ class ProjectUpload:
                     holds={"project": project.name, "path": str(path), "file": relative, "replaces": there is not None})
 
     def outcome(self, plan: Plan, ctx: Context) -> UploadOutcome:
-        return self._outcome(plan, "planned", None)
+        return self._outcome(plan, ctx, "planned", None)
 
-    def _outcome(self, plan: Plan, status: str, log: str | None) -> UploadOutcome:
+    def _outcome(self, plan: Plan, ctx: Context, status: str, log: str | None) -> UploadOutcome:
         req, held = UploadRequest.model_validate(plan.request), plan.holds
+        top = location.root(ctx)
         return UploadOutcome(plan=plan, status=status, log=log, project=held["project"], file=held["file"],
                              size=req.file.size, sha256=req.file.sha256, replaces=held["replaces"],
-                             next=[view.command(PROJECT_CHECK, project=held["project"])] if status == "done" else [])
+                             next=state.checking(ctx, top, layouts.read_once(ctx), Project(top, held["project"]))
+                             if status == "done" else [])
 
     def apply(self, plan: Plan, ctx: Context, observer, upload) -> UploadOutcome:
         """The body the surface streams, written beside its place and taken in only where its size
@@ -962,4 +979,4 @@ class ProjectUpload:
             return "done", None
 
         status, log = run_steps(plan, ctx, observer, do)
-        return self._outcome(plan, status, str(log))
+        return self._outcome(plan, ctx, status, str(log))

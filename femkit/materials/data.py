@@ -41,7 +41,7 @@ from femkit.core.units import Quantity, UnitError, Units, decimal
 from femkit.core.words import quoted
 from femkit.definitions.dispersion import REAL, Convention, Dispersion
 from femkit.definitions.properties import Property
-from femkit.materials.material import (Fault, Modelled, Rows, Span, Table, Value, bounds, faults, measured, model_of,
+from femkit.materials.material import (DatasetFault, Modelled, Rows, Span, TableDataset, ValueDataset, bounds, faults, measured, model_of,
                                        parameters, rows, spoken)
 
 
@@ -97,7 +97,7 @@ class Complex:
         return Complex(self.re, -self.im)
 
 
-def _refused(fault: Fault, subject: str) -> Refused | Unstated:
+def _refused(fault: DatasetFault, subject: str) -> Refused | Unstated:
     """A dataset's fault as a case refuses it (core.md § 9): what it does not state, `Unstated`;
     anything else, `Refused` — each with the fault's code, about ``subject``."""
     kind = Unstated if fault.code == "not-stated" else Refused
@@ -197,7 +197,7 @@ def evaluate(dataset: Modelled, held: str, at: Quantity, dispersion: Dispersion,
     fault's code; `no-formula` for a model declared with no formula here; `no-value` where the
     formula divides by zero."""
     model = model_of(dataset, held, dispersion)
-    if isinstance(model, Fault):
+    if isinstance(model, DatasetFault):
         raise _refused(model, subject)
     if dataset.model not in FORMULAS:
         raise Refused(f"femkit has no formula for the model {quoted(dataset.model)} yet", code="no-formula", subject=subject)
@@ -237,7 +237,7 @@ def in_convention(value: Complex, source: Convention, target: Convention, *, sub
 
 # ------------------------------------------------------------------ all of them
 
-def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity | None, convention: Convention, *,
+def taken(dataset: ValueDataset | TableDataset | Modelled, held: str, read: str, at: Quantity | None, convention: Convention, *,
           file: bytes | None, properties: Mapping[str, Property], dispersion: Dispersion, units: Units,
           subject: str) -> Complex:
     """What a dataset, held under the property ``held``, gives a formulation reading ``read``
@@ -254,10 +254,10 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
                       subject=subject)
     for fault in faults(dataset, held, listed, file, units, dispersion):
         raise _refused(fault, subject)
-    if isinstance(dataset, Table) and file is None:
+    if isinstance(dataset, TableDataset) and file is None:
         raise Refused(f"the table {dataset.table} is taken without its file", code="missing-file", subject=subject)
     model = model_of(dataset, held, dispersion) if isinstance(dataset, Modelled) else None
-    variable = dataset.variable.name if isinstance(dataset, Table) else model.variable if model else None
+    variable = dataset.variable.name if isinstance(dataset, TableDataset) else model.variable if model else None
     variables = [variable] if variable else [v for v in listed.depends_on if v in dispersion.variables]
     span = bounds(dataset, variables, None, units, dispersion)
     if at is None and variable is not None:
@@ -269,9 +269,9 @@ def taken(dataset: Value | Table | Modelled, held: str, read: str, at: Quantity 
                       "supplies no variable", code="dataset-varies", subject=subject)
     if at is not None and isinstance(span, Span):
         within(at, span.bounds, span.variable, dispersion, units, subject=subject)
-    if isinstance(dataset, Value):
+    if isinstance(dataset, ValueDataset):
         value = Complex(measured(dataset.value, "`value`", [listed.unit], units, dispersion).value)
-    elif isinstance(dataset, Table):
+    elif isinstance(dataset, TableDataset):
         try:
             x = units.convert(stated_as(at, variable, dispersion, units, subject=subject), dataset.variable.unit)
         except UnitError as exc:

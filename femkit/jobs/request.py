@@ -144,9 +144,8 @@ class Share(Model):
     placed: bool = Field(default=False, description="its program reads it by a fixed name: a link of its file's name "
                                                     "in the run, made by `job launch`", json_schema_extra={
                                                         "doc": "jobs.md § 2"})
-    through: list[Folder] = Field(default_factory=list, description="the stages' folders it is reached through, by "
-                                  "path: it is read from the run they read, never the newest",
-                                  json_schema_extra={"doc": "jobs.md § 2"})
+    takes_from: list[Folder] = Field(default_factory=list, description="the folders of the stages whose runs lead to "
+                                     "the run it is taken from: it takes the run they read, never the newest", json_schema_extra={"doc": "jobs.md § 2"})
 
 
 def _arguments(words: list[str] | None) -> list[str] | None:

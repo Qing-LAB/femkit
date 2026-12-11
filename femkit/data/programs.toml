@@ -8,7 +8,8 @@
 # (`femkit/envs/inside.py`), by the manager's own `run`, but the server's child, which enters its
 # environment by the person's activation, then runs its own `python`, since `run` would close the
 # socket it is handed (web.md § 4). One whose command is declared elsewhere, or that starts
-# none, states neither entry, only its time limit: `version` and `fetch`.
+# none, states neither entry, only its time limit: `version` and `fetch`. A check's runs, `ctest`'s
+# and `pytest`'s, state none: each check states its own (envs.md § 6.2).
 
 [definitions]
 describe = "computes a project's definitions with the person's definitions.py (models.md § 3)"
@@ -44,11 +45,26 @@ describe = "downloads a source's archive into femkit's cache: the install's `fet
 # build has none. The limit femkit has kept for it, not measured.
 timeout = 120
 
-[ctest]
+[ctest-list]
 describe = "lists one test of a build's CTest tree, to find the folder it runs in: a `ctest` check (envs.md § 6.2)"
 command = ["ctest", "--show-only=json-v1"]
 # One listing, nothing run: the limit femkit has kept for it, not measured.
 timeout = 120
+
+[ctest]
+describe = "runs one test of a build's CTest tree: a `ctest` check's run, its time limit the check's own (envs.md § 6.2)"
+# Its failure's output in its log, and no test found a failure, never a pass.
+command = ["ctest", "--output-on-failure", "--no-tests=error"]
+
+[pytest]
+describe = "runs named upstream test nodes, judged from their JUnit report: a `pytest` check's run, its time limit the check's own (envs.md § 6.2)"
+# The upstream tests alone: no cache written into the source tree, the tests imported as files
+# wherever they lie, no option of the invocation's or a configuration's, and no plugin installed in
+# the prefix loading by itself — those a check names are loaded first, `-p` (envs.md § 6.2).
+command = ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--import-mode=importlib", "-o", "addopts=", "-o", "junit_family=xunit2"]
+
+[pytest.sets]
+PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 
 [pip]
 describe = "installs an environment's opt-in pip packages by its own pip, inside its prefix: `env install --with-dev-tools` (envs.md § 3.7)"
@@ -103,12 +119,13 @@ module = "femkit.web"
 # ------------------------------------------------------------------ the programs a stage's job runs
 #
 # Each keyed by its path from femkit/engines/ alone (workflow.md § 2.1): `job prepare` copies it,
-# with the modules it names and those every such program has, into the calculation folder, each
-# under its file's last name, and it runs in its stage's environment.
+# with every module its chain reaches and those every such program has, into the calculation
+# folder, each under its file's last name, and it runs in its stage's environment. Each entry's
+# `modules` names only the modules its own file imports, beyond those every such program has.
 
 ["stages/documents.py"]
 describe = "the documents every femkit program a stage's job runs reads and writes (framework.md § 1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "49ef74b30656aaddf583bd9e1e2461ecee0177cc145b443aee9b6db3261a382d" }
+version = { serial = 3, date = 2026-12-10, sha256 = "2383ca880a4b03e00009039198ab81aa409ce9ca01ab751015cc6423284d0560" }
 beside = true
 
 ["core/process.py"]
@@ -116,40 +133,44 @@ describe = "the process runner every femkit program a stage's job runs starts a 
 version = { serial = 1, date = 2026-12-04, sha256 = "9b3a1467870a303d9e67ae0b62c065b4dff38b4364030189d7a1db13d440c78f" }
 beside = true
 
-# The modules the programs below name, each an entry of its own with its version (workflow.md § 2.1).
+["core/clock.py"]
+describe = "how femkit writes a moment, which every femkit program a stage's job runs writes its moments by (core.md § 1)"
+version = { serial = 1, date = 2026-12-10, sha256 = "92d973ed6eeb30a15ee40c1c851623d86fe6660be26b79fd2527727baf58355a" }
+beside = true
+
+# The modules the programs below name, each an entry of its own with its version, naming the modules
+# it imports in turn (workflow.md § 2.1).
 
 ["form.py"]
 describe = "the form of an engine's input: what its parser's write is handed and returns, and the markers of what femkit renders (models.md § 9.1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "5628bbc608ed44e3a1c557c772251d458fa1699858fc748485d39c277960fc54" }
+version = { serial = 5, date = 2026-12-10, sha256 = "6657581267d41fa8bd195baad533ce5a0be2ff13bfe4889d657d6f8cbbd731bd" }
 
 ["parsing.py"]
 describe = "the one API every engine's parser implements: what each of its functions takes and gives, and how a job runs them (models.md § 9.1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "e635ddd64ae0962a3fe96cd5c628a6d3b27d723f23f4e04e37959fda5992cc55" }
+version = { serial = 3, date = 2026-12-10, sha256 = "20aec859d9d488db1d726ce9bfafb6d1cc2bb0e73d5bf63886d6089fb1b83d50" }
+modules = ["person/values.py", "reporting.py"]
 
 ["person/values.py"]
 describe = "the one check of a value a function of the person's returned, and the one writer of the one store (models.md § 3)"
 version = { serial = 1, date = 2026-12-04, sha256 = "9665d3f0bca5355cdf280bde11f072c97311c3ad4267658505a853b79cc95692" }
 
-["person/functions.py"]
-describe = "reads a file of the person's functions without running it: each function, its arguments and what it reads (models.md § 3)"
-version = { serial = 1, date = 2026-12-04, sha256 = "692a070e78f5864327f35bddffea40ec3e15d6908c2eacd54639a6d7ce2257e4" }
-
 ["stages/report.py"]
-describe = "the one check of an engine's mesh report against the groups it was handed (geometry.md § 8)"
-version = { serial = 1, date = 2026-12-04, sha256 = "c13f08d9a03d5cfb1e56496c61785e05304af16c6fc3c3d5ae0bce03f6dd61a4" }
+describe = "the report of an engine's mesh, its one writer, and the one rule a region map and a report are held to (geometry.md §§ 5, 8)"
+version = { serial = 2, date = 2026-12-09, sha256 = "af35fb2eb1e9e8a6f8e9db2784334159b8e19c5f7c7202746229a79b11ef444e" }
 
 ["stages/monitor.py"]
 describe = "the monitor started beside every run (jobs.md § 4.3)"
-version = { serial = 1, date = 2026-12-04, sha256 = "47f781c678f18e712158c582e43aadd744d08ea24033693029980869d0d51935" }
+version = { serial = 2, date = 2026-12-10, sha256 = "4f749fa30e84c667685c6a94f917a6fa10afaf7dffc7d4fa6433a4e602142951" }
 every_run = true
 
 ["stages/check_geometry.py"]
 describe = "the geometry's check: the component's contract held to what its script wrote (geometry.md § 3)"
-version = { serial = 1, date = 2026-12-04, sha256 = "12ad8f19cf069ea604eeef8d6b959f01e0438668966f3b807cefb592868907ce" }
+version = { serial = 2, date = 2026-12-09, sha256 = "9531118b40c74dec50fe88eecf20f924d9b81f94e8a020a734ea179ef1dedd92" }
+modules = ["stages/report.py"]
 
-["stages/mesh.py"]
+["stages/gmsh_mesh.py"]
 describe = "Gmsh's meshing of the geometry, as the recipe says (geometry.md § 6)"
-version = { serial = 1, date = 2026-12-04, sha256 = "56589eea81fadb5dcdaa2beab269127ac7a2ff19d35234172cc94d1c1366c250" }
+version = { serial = 2, date = 2026-12-09, sha256 = "4111fa7c5d269f0d1cc2b2c17acc6a244c21e24992e728c840dcf8728d71d052" }
 
 ["stages/pass_mesh.py"]
 describe = "the pass-through: the mesh the component's script wrote, passed on unchanged (workflow.md § 2.3)"
@@ -157,11 +178,12 @@ version = { serial = 1, date = 2026-12-04, sha256 = "d2404760cbd0a459d264b7b4b2f
 
 ["stages/check_mesh.py"]
 describe = "the one check of a mesh, whichever mesher made it (geometry.md § 5)"
-version = { serial = 1, date = 2026-12-04, sha256 = "3883d5f88668e482106d16153b113023a686bf1aef44615d0400a9ee57dba5a7" }
+version = { serial = 2, date = 2026-12-09, sha256 = "0116d7cadc7f3f41e2c837919e4cfb4b50928c279194e6e6ba05b28ca82a3415" }
+modules = ["stages/report.py"]
 
 ["stages/check_report.py"]
 describe = "a converter's check: every handed group in its report (geometry.md § 8)"
-version = { serial = 1, date = 2026-12-04, sha256 = "47e79308a64846d247674f18bbceb425cfe15e595a39e66e6d4e59ca57803a91" }
+version = { serial = 2, date = 2026-12-09, sha256 = "a4a5e54f7d5d0a6f69be951a98ebb234e37222184047ad65378555e3e87d668d" }
 modules = ["stages/report.py"]
 
 ["stages/check_names.py"]
@@ -174,17 +196,107 @@ version = { serial = 1, date = 2026-12-04, sha256 = "e1abb37a6082e0d2291b9390acb
 
 ["elmer/convert.py"]
 describe = "ElmerGrid's conversion of Gmsh's mesh into Elmer's folder, and its report (geometry.md § 8)"
-version = { serial = 1, date = 2026-12-04, sha256 = "1ab1308b4c6fdefa84757a274f8d99f339641fa9754bf3c9d0c8116afa3fb544" }
+version = { serial = 2, date = 2026-12-09, sha256 = "605247345947c914c30ab1322fe68bf82561da2f155d7c7b88cb003bec8d22d0" }
+modules = ["stages/report.py"]
 
 ["elmer/parser.py"]
 describe = "Elmer's parser: the status of a solve from its log, and the read of its VTU (models.md § 9.1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "6a551d7efc9ab7f45c1025b2232042ee9f648307fcab02246f235e3b5280bab0" }
-modules = ["form.py", "parsing.py", "person/values.py"]
+version = { serial = 2, date = 2026-12-09, sha256 = "a6a6d9d3da66f1ae7f1fdaa34515b5688804f6a7b9deade6914546bcddbce07f" }
+modules = ["form.py", "parsing.py"]
 
 ["person/observing.py"]
 describe = "runs an observables part's observe.py on a case's finished solve (models.md § 10.1)"
-version = { serial = 1, date = 2026-12-04, sha256 = "3f1ac9d39cb8706ae02781b517afbcdc487c2ceb0222d7f7afb25a04fb67fe40" }
-modules = ["person/functions.py", "person/values.py"]
+version = { serial = 3, date = 2026-12-10, sha256 = "d119db5ea977cd96d9dcf403628e64133b7e695f3f8ab7f19675034a0160d05b" }
+modules = ["person/values.py"]
 # One call of a function of the person's on a small case's files: the limit femkit has kept for it,
 # not measured — a function past it fails its observe stage's run, naming the observable.
 timeout = 600
+
+["stages/carry.py"]
+describe = "the carry of a built geometry's groups onto a mesher's own reading of its shapes, by each piece's centre and measure (geometry.md § 8)"
+version = { serial = 1, date = 2026-12-09, sha256 = "81fc4ebfbe0f13cf83c2c34414a6640e7a50ce8a639a85b877134045f8e6275a" }
+
+["stages/netgen_mesh.py"]
+describe = "Netgen's meshing of the geometry's shapes, each group carried onto them, as the recipe says (geometry.md § 8)"
+version = { serial = 1, date = 2026-12-09, sha256 = "8c8a4b58f947866eb8f1a347e7f8b01f8cc44f4aaf6f16ecf2b2a4561da90ef1" }
+modules = ["stages/carry.py", "stages/report.py"]
+
+# NGSolve's solve (models.md § 9.1; ADR 0035): femkit's main loop and the modules it runs with, each
+# naming in `modules` the modules its own file imports, beyond those beside (workflow.md § 2.1).
+
+["reporting.py"]
+describe = "writes and reads a run's messages: what femkit's main loop for an engine whose input is a program tells its parser (models.md § 9.1)"
+version = { serial = 2, date = 2026-12-10, sha256 = "147c4895e7bc66ff63fd43d2159604edd20675a11006aaccd1145e4e2f34b363" }
+
+["ngsolve/solve/tables.py"]
+describe = "the layout of NGSolve's case tables: their schema, each section at its level, the keys femkit's library reads, and how the tables spell a value (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-09, sha256 = "3dc3041cd612e6233e8412d36ff4fc70f2f10d5749d45aa5567b16f7ff86f5c6" }
+
+["ngsolve/solve/femkit_ngsolve.py"]
+describe = "femkit's library for NGSolve: one API, each function taking the case's tables and building one piece in NGSolve's objects, each value it used reported (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-09, sha256 = "338b2b4a315e17486d6e7a725695961b933686f4c9c6b7d7f1fcb8eff5ea628e" }
+modules = ["ngsolve/solve/tables.py", "reporting.py"]
+
+["ngsolve/solve/formulations/electrostatics.py"]
+describe = "electrostatics' weak form in femkit's convention: the parts of a step, built with femkit's library (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-09, sha256 = "10d123e46a18f90b8597e4319401e8de035c8c12f18f21a67989093ab27d560c" }
+modules = ["ngsolve/solve/femkit_ngsolve.py", "ngsolve/solve/tables.py"]
+
+["ngsolve/solve/main.py"]
+describe = "femkit's main loop for NGSolve: reads the case's tables, solves its steps in order, each by one call, and exports each node's values (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-09, sha256 = "8dda2c14d449a09eba8555bd2867be601a8ae28aa82fb4030768ebfa21860444" }
+modules = ["reporting.py", "ngsolve/solve/tables.py", "ngsolve/solve/femkit_ngsolve.py", "ngsolve/solve/formulations/electrostatics.py"]
+
+["ngsolve/parser.py"]
+describe = "NGSolve's parser: the case's tables written, the status of a solve from its messages, and the read of the nodes it exported (models.md § 9.1)"
+version = { serial = 1, date = 2026-12-09, sha256 = "f0deca3d9f3d908ed95c11422a78e8d80425921c94914416d77920a11c2904da" }
+modules = ["form.py", "parsing.py", "reporting.py", "ngsolve/solve/tables.py"]
+
+# ------------------------------------------------------------------ the programs an environment's check runs
+#
+# Each keyed by its path from femkit/engines/ alone (envs.md §§ 5.2, 6.2): `env validate` starts it
+# by that path, as the module it is, from femkit's checkout, inside the environment whose check names
+# it; its time limit is that check's. Each entry's `modules` names the modules its own file imports,
+# each an entry in turn: its chain, which is what the environment's check fingerprint holds of
+# femkit's code (envs.md § 6.1).
+
+["summary.py"]
+describe = "the common summary a check program writes, and the reader of it (envs.md § 6.4)"
+version = { serial = 1, date = 2026-12-10, sha256 = "91827f2fe3a2315bf6ac7749105126bc6c05cdd264dacd6bbea81ae93f8699ef" }
+
+["stages/environment_check.py"]
+describe = "the `gmsh` environment's check: a square built, grouped and meshed with Gmsh's own Python module (envs.md § 3.6)"
+version = { serial = 1, date = 2026-12-10, sha256 = "43d04c75264e1d127fe522f5f716dbc41bfcc563e4e0cb28172be440b81732d8" }
+modules = ["summary.py"]
+
+["ngsolve/checks/common.py"]
+describe = "what every NGSolve check program shares: MPI and thread start-up, the free-equation residual (envs.md § 6.2)"
+version = { serial = 1, date = 2026-12-10, sha256 = "0ec43a2d16614b11d942f832838b3b235bfad9871de5d3988348fb23a6178699" }
+
+["ngsolve/checks/hcurl.py"]
+describe = "NGSolve's check: a small complex H(curl) solve, serial, threaded or over MPI (envs.md § 6.2)"
+version = { serial = 1, date = 2026-12-10, sha256 = "d7cc472370133a3236288c9053d301f9118423e58cf12b16ef75bab8839c5550" }
+modules = ["summary.py", "ngsolve/checks/common.py"]
+
+["ngsolve/checks/linear_backend.py"]
+describe = "NGSolve's check of an MPI linear backend, MUMPS or hypre (envs.md § 6.2)"
+version = { serial = 1, date = 2026-12-10, sha256 = "63369ee21560f42f105624399203f0e3af468f5fd13059749f5a71fc29615448" }
+modules = ["summary.py", "ngsolve/checks/common.py"]
+
+["cuda.py"]
+describe = "the GPU helper the check programs share: the device used, and data proven in its memory (envs.md § 6.3)"
+version = { serial = 1, date = 2026-12-10, sha256 = "699536864f7e6ab36679b540118beedce1ac6fc5c5f43d562cb0829ccd231155" }
+
+["ngsolve/checks/cuda_solve.py"]
+describe = "NGSolve's GPU check: a CG solve on the device against the same on the CPU (envs.md §§ 6.2, 6.3)"
+version = { serial = 1, date = 2026-12-10, sha256 = "85d47d0b6626e8154fa5173bac60058d83f178d74ee8c4cee8bbba84a597a589" }
+modules = ["summary.py", "cuda.py", "ngsolve/checks/common.py"]
+
+["elmer/readers.py"]
+describe = "Elmer's readers: its solver's log, and its version command's version (envs.md §§ 3.2, 6.4)"
+version = { serial = 1, date = 2026-12-10, sha256 = "e5350dbce6d6ea5ca5a14547603354ec92ac30a65969b7bdb19f204fd9071735" }
+
+["elmer/checks/mesh.py"]
+describe = "Elmer's check: Gmsh meshes a unit square and ElmerGrid converts it for Elmer (envs.md § 6.2)"
+version = { serial = 1, date = 2026-12-10, sha256 = "8b077086c2684f126cda47be56433be3600aba55614e37379990a9f1f7bb08e9" }
+modules = ["core/process.py", "summary.py", "elmer/readers.py"]

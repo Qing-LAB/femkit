@@ -18,18 +18,6 @@ from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, 
 
 PAD = "    "
 
-#: How long a text a person reads may be, in characters (docs/README.md § 3.2, T2), what a test
-#: holds every help to: a command's one-line help and a group's sentence, one line of `--help`'s
-#: list; a command's whole help; an option's or a key's help, a hint on the page, a state's
-#: sentence — before the choices and the manual's chapter a help adds.
-LINE = 60
-HELP = 240
-SENTENCE = 120
-
-#: Words of femkit's design that never reach a person (docs/README.md § 3.2, T4), as a test finds
-#: them in a help.
-INTERNAL = ("the person", "femkit's own", "declaration", "declared", "door", "residue", "subject")
-
 
 def show(value: Any) -> str:
     """A value as a person would type it: no quotes, no brackets; a path as `path` writes it."""
@@ -140,11 +128,12 @@ def typed(node: GraphNode) -> str:
 #: A graph's nodes, wires and the files its outputs hold, as the command line writes them (web.md
 #: § 7.7: "a graph as its tables"), each column a field of the node's, the box's, the wire's or the
 #: port's model — by that model and its key — and its cell as a person reads it, given the node and
-#: the box it sits in — shown only where some row holds a value for it; then each fact a node
-#: shows, a column of its own under the fact's own label (`facts`).
+#: the box it sits in — shown only where some row holds a value for it, a state's word before its
+#: name (api.md § 4.4); then each fact a node shows, a column of its own under the fact's own label
+#: (`facts`).
 NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: typed(n),
-        (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "state"): lambda n, b: n.state or "",
-        (GraphNode, "shows"): lambda n, b: n.shows or "", (Box, "label"): lambda n, b: b.label if b else "",
+        (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "shows"): lambda n, b: n.shows or "",
+        (GraphNode, "state"): lambda n, b: n.state or "", (Box, "label"): lambda n, b: b.label if b else "",
         (GraphNode, "issues"): lambda n, b: len(n.issues) or ""}
 WIRE = {(Wire, "source"): lambda w: w.source, (Wire, "source_port"): lambda w: w.source_port or "",
         (Wire, "target"): lambda w: w.target, (Wire, "target_port"): lambda w: w.target_port or "",

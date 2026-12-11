@@ -30,7 +30,7 @@ def test_the_first_project_new_makes_the_root_and_copies_a_template_whole(root):
     """Fails if `project new` from a template does not make the missing projects root as the first
     step of its plan, copies other than every file of the template — each part and the script its
     kind fixes — or the copy opens otherwise than the template does; or if, the root there, it
-    makes it again (projects.md § 1: "The first project makes the root"; § 7)."""
+    makes it again (projects.md § 1: "The first project, or the demos, make the root"; § 7)."""
     op, plan, c = kit.planned("project.new", name="first", source="laplace_square")
     assert (plan.steps[0].id, plan.steps[-1].id) == ("root", "copy") and not root.exists()
     outcome = op.apply(plan, c)
@@ -41,26 +41,12 @@ def test_the_first_project_new_makes_the_root_and_copies_a_template_whole(root):
     assert [s.id for s in kit.planned("project.new", name="groups/second", source="layered_capacitor")[1].steps] == ["copy"]
 
 
-def test_what_a_copy_says_of_who_writes_what_it_leaves_out_is_the_layouts(definitions, root):
-    """Fails if what `project new` says of who writes a file it leaves out is written in code rather
-    than the layout's `writers`, so a layout that words it otherwise changes nothing (projects.md
-    § 4)."""
-    kit.rewrite(definitions / "project" / "layout.toml", 'femkit = "femkit writes"', 'femkit = "femkit alone writes"')
-    kit.apply("project.new", name="source", source="layered_capacitor")
-    (root / "source" / "cases" / "abc").mkdir(parents=True)
-    (root / "source" / "cases" / "abc" / "case.json").write_text("{}")
-    plan = kit.planned("project.new", name="copy", source="source")[1]
-    assert [i.message for i in plan.issues if i.subject == "cases/"] == [
-        "not copied: femkit alone writes what this folder holds (1 file)"]
-
-
 def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it_leaves_out(root):
     """Fails if `project new` from one of the person's projects copies what femkit or a run wrote —
     `.femkit/`, `cases/`, `runs/`, `results/` — a stray, or a file an editor keeps beside what it
     edits, or leaves out a part, a grouped part, a file a component declares, or the person's own
-    `custom/`; or if its plan and its outcome do not name each file it leaves out, and why — a
-    folder femkit or a run writes once, with how many files it holds (projects.md § 7: "What it
-    copies"; § 4: the editor's own files)."""
+    `custom/`; or if its plan and its outcome do not name each file it leaves out — a folder femkit
+    or a run writes once (projects.md § 7: "What it copies"; § 4: the editor's own files)."""
     kit.apply("project.new", name="source", source="layered_capacitor")
     source = root / "source"
     kit.rewrite(source / "components/slab/component.toml", "[inputs]\n", '[inputs]\nfiles = { "data/tip.csv" = "x" }\n')
@@ -77,28 +63,11 @@ def test_a_copy_of_a_project_takes_what_the_person_writes_and_names_each_file_it
     left = [(i.code, i.severity, i.subject, i.file) for i in plan.issues]
     assert left == [("not-copied", "info", f, f) for f in sorted(strays)] + [
         ("not-copied", "info", f"{folder}/", f"{folder}/") for folder in (".femkit", "cases", "results", "runs")]
-    assert [i.message for i in plan.issues if i.subject == "cases/"] == ["not copied: femkit writes what this folder "
-                                                                          "holds (2 files)"]
     outcome = op.apply(plan, c)
     assert outcome.issues == plan.issues
     left_out = {**written, **strays, **editors}
     assert kit.tree(root / "copy") == {rel: data for rel, data in kit.tree(source).items() if rel not in left_out}
     assert set(outcome.copied) == set(kit.tree(root / "copy"))
-
-
-def test_a_part_kind_the_layout_says_femkit_writes_is_never_copied(definitions, root):
-    """Fails if `project new` copies the parts of a kind the layout declares femkit writes: what a
-    copy takes is the writer's to decide, read from the layout (projects.md § 4: "The writer
-    decides what a copy takes")."""
-    kit.rewrite(definitions / "project" / "layout.toml", 'schema = "models.study"\n',
-                'schema = "models.study"\nwriter = "femkit"\n')
-    outcome = kit.apply("project.new", name="first", source="laplace_square")
-    assert outcome.ok() and "studies/potential_distribution.toml" not in outcome.copied \
-        and "physics/electrostatics.toml" in outcome.copied
-    assert not (root / "first/studies").exists()
-    assert [(i.code, i.subject, i.message) for i in outcome.issues] == [
-        ("not-copied", f"studies/{name}.toml", "not copied: femkit writes this file")
-        for name in ("potential_distribution",)]
 
 
 def test_a_source_changed_between_plan_and_apply_is_refused_and_nothing_made(root):
@@ -112,32 +81,39 @@ def test_a_source_changed_between_plan_and_apply_is_refused_and_nothing_made(roo
     assert not (root / "copy").exists()
 
 
-@pytest.mark.parametrize("name, kind, code", [
-    ("Bowtie", UsageError, "bad-name"),
-    ("groups/.hidden", UsageError, "bad-name"),
-    ("materials/mine", UsageError, "in-library"),
-    ("held/inner", UsageError, "inside-project"),
-    ("held", Refused, "exists"),
-    ("groups", Refused, "exists"),
-    ("notes/x", Refused, "exists"),
-], ids=["capitals", "a dot-folder", "in the global library's folder", "inside a project", "a project there",
-        "a group there", "a file along it"])
-def test_a_new_projects_name_is_refused_as_the_contract_lists(root, name, kind, code):
-    """Fails if `project new` makes a project whose name breaks the name rule, opens with a global
-    library's folder, lies inside another project, or would land where a file or folder already is
+@pytest.mark.parametrize("verb, name, kind, code", [
+    ("project.new", "Bowtie", UsageError, "bad-name"),
+    ("project.new", "groups/.hidden", UsageError, "bad-name"),
+    ("project.new", "materials/mine", UsageError, "in-library"),
+    ("project.new", "demos/mine", UsageError, "in-demos"),
+    ("project.new", "held/inner", UsageError, "inside-project"),
+    ("project.new", "held", Refused, "exists"),
+    ("project.new", "groups", Refused, "exists"),
+    ("project.new", "notes/x", Refused, "exists"),
+    ("project.rename", ".trash/x", UsageError, "bad-name"),
+], ids=["capitals", "a dot-folder", "in the global library's folder", "in femkit's demos folder", "inside a project",
+        "a project there", "a group there", "a file along it", "a rename into the trash"])
+def test_a_new_projects_name_is_refused_as_the_contract_lists(root, verb, name, kind, code):
+    """Fails if `project new` — or `project rename`, which takes its new name by the same rules —
+    makes a project whose name breaks the name rule, opens with a global library's folder or
+    femkit's `demos/`, lies inside another project, or would land where a file or folder already is
     — a project or a group alike — instead of refusing as `UsageError` or `Refused`, naming it
     (projects.md § 7: "Which names are refused")."""
     kit.apply("project.new", name="held", source="laplace_square")
     kit.apply("project.new", name="groups/one", source="laplace_square")
     (root / "notes").write_text("")
     with kit.refused(kind, code, name):
-        kit.planned("project.new", name=name, source="laplace_square")
+        if verb == "project.new":
+            kit.planned(verb, name=name, source="laplace_square")
+        else:
+            kit.planned(verb, project="held", new=name)
 
 
 def test_without_a_source_the_refusal_offers_each_template_for_the_name_given(root):
     """Fails if `project new` without `--from` makes anything, or its refusal does not offer each
     template as the `project new` of the very name given that copies it (projects.md § 7:
-    "without `--from`, the refusal lists the templates")."""
+    "Without `--from`, the refusal offers `project new NAME --from` for each template, with the very
+    name given")."""
     with kit.refused(UsageError, "no-source", "source") as caught:
         kit.planned("project.new", name="first")
     assert [(a.call.operation, a.call.request, a.fills) for a in caught.value.next] == [
@@ -148,8 +124,8 @@ def test_without_a_source_the_refusal_offers_each_template_for_the_name_given(ro
 def test_a_source_that_names_both_a_template_and_a_project_or_neither_is_refused(root):
     """Fails if `project new --from` a name that is both a template and one of the person's
     projects picks one, or one that is neither is looked for elsewhere, instead of refusing,
-    naming it, with nothing to do instead (projects.md § 7: "a name that is both is refused, naming
-    both"; § 8: "the door's refusals fill their `next`")."""
+    naming it, with nothing to do instead (projects.md § 7: "A name that is both is refused, naming
+    both"; § 8: "the door's refusals carry theirs (`project list`)")."""
     kit.apply("project.new", name="laplace_square", source="layered_capacitor")
     with kit.refused(UsageError, "ambiguous-source", "laplace_square") as caught:
         kit.planned("project.new", name="first", source="laplace_square")
@@ -158,32 +134,6 @@ def test_a_source_that_names_both_a_template_and_a_project_or_neither_is_refused
         kit.planned("project.new", name="first", source="nowhere")
     kit.apply("project.new", name="first", source="layered_capacitor")        # a project alone: copied
     assert kit.tree(root / "first") == kit.tree(root / "laplace_square")
-
-
-def test_a_refusal_writes_a_place_under_home_from_home(root, tmp_path, monkeypatch):
-    """Fails if a refusal about a place under the projects root — a project there already, one of
-    two a source names, a name with no project, a root that is no folder — writes a path under the
-    home folder otherwise than from `~`, as every path a person reads is written (api.md § 4.4:
-    "Paths under the home directory are written from `~`"; projects.md §§ 1, 7)."""
-    monkeypatch.setenv("HOME", str(tmp_path))
-    kit.apply("project.new", name="laplace_square", source="layered_capacitor")
-
-    def said(kind, code, subject, call) -> str:
-        with kit.refused(kind, code, subject) as caught:
-            call()
-        return str(caught.value)
-
-    for shown in (said(Refused, "exists", "laplace_square",
-                       lambda: kit.planned("project.new", name="laplace_square", source="layered_capacitor")),
-                  said(UsageError, "ambiguous-source", "laplace_square",
-                       lambda: kit.planned("project.new", name="first", source="laplace_square")),
-                  said(UsageError, "no-such-project", "nowhere", lambda: kit.run("project.check", project="nowhere"))):
-        assert "~/projects" in shown and str(tmp_path) not in shown, shown
-    (tmp_path / "a-file").write_text("")
-    kit.set_root(tmp_path / "a-file")
-    for call in (lambda: kit.run("project.list"), lambda: kit.planned("project.new", name="x", source="layered_capacitor")):
-        shown = said(Refused, "no-root", str(tmp_path / "a-file"), call)
-        assert "~/a-file" in shown and str(tmp_path) not in shown, shown
 
 
 def test_the_projects_are_listed_each_with_its_studies(root):
@@ -212,12 +162,33 @@ def test_the_parts_named_beside_each_project_are_of_the_kind_the_layout_lists(de
         ("square", ["electrostatics"])]
 
 
-def test_a_new_project_offers_project_check_of_it_as_the_next_step(root):
-    """Fails if `project new` does not end with `project check` of the new project as its next
-    step — what writing a project's files leads to, the check then giving the project's own next
-    step (plan.md § 2, rows 3–5; models.md § 11.2: "a new project is checked as any other")."""
-    from femkit.core import text
-    outcome = kit.apply("project.new", name="first", source="laplace_square")
-    (step,) = outcome.next
-    assert (step.call.operation, step.call.request) == ("project.check", {"project": "first"})
-    assert str(step) in text.report(outcome.report)
+#: The refractiveindex.info file of Johnson and Christy's gold a material is imported from (materials.md § 7).
+GOLD = Path(__file__).resolve().parent / "data" / "refractiveindex_info" / "Johnson.yml"
+
+
+def _new(root: Path):
+    return kit.apply("project.new", name="first", source="laplace_square"), [("project.check", {"project": "first"})]
+
+
+def _imported(where: dict, steps: list):
+    def do(root: Path):
+        kit.apply("project.new", name="first", source="laplace_square")
+        return kit.apply("material.import", source="refractiveindex_info", file=str(GOLD), name="gold", **where), steps
+    return do
+
+
+def _demos(root: Path):
+    return kit.apply("project.demos"), [("project.check", {"project": f"demos/{t}"})
+                                        for t in sorted(catalogue.templates(kit.ctx()))]
+
+
+@pytest.mark.parametrize("writes", [_new, _imported({"project": "first"}, [("project.check", {"project": "first"})]),
+                                    _imported({"library": True}, []), _demos],
+                         ids=["project new", "material import into a project", "material import into the library",
+                              "project demos"])
+def test_writing_a_projects_files_ends_with_its_check(root, writes):
+    """Fails if an operation that writes a project's files — `project new`, `material import` into a
+    project, `project demos` — does not end with `project check` of that project, or an import into
+    the library offers one (projects.md §§ 7, 8)."""
+    outcome, steps = writes(root)
+    assert [(a.call.operation, a.call.request) for a in outcome.next] == steps

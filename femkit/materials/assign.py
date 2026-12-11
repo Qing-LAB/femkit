@@ -44,7 +44,7 @@ from femkit.core.words import quoted
 from femkit.materials import material as materials
 from femkit.projects import door, names
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 
 COMPONENT = "geometry.component"   # the schema key of the component whose table this is (projects.md § 4)
 TABLE = "assign"                   # the component's table holding the assignment (projects.md § 2)
@@ -78,7 +78,7 @@ def table() -> Any:
                         extra={"doc": "materials.md § 5"}, default_factory=dict)
 
 
-def check(checking: Checking, part: Part) -> Iterator[Issue]:
+def check(checking: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The findings on a component's assignment (module docstring), from the check frame
     (projects.md § 6): each assigned group one the component promises, and each material found —
     the project's own, or the global library's — with the datasets it names."""
@@ -104,7 +104,7 @@ def check(checking: Checking, part: Part) -> Iterator[Issue]:
             yield from _datasets(checking, part, group, assignment, loaded)
 
 
-def _nowhere(checking: Checking, part: Part, group: str, name: str, kind: str) -> Issue:
+def _nowhere(checking: Checking, part: ProjectPart, group: str, name: str, kind: str) -> Issue:
     """A material in neither place a name is looked for (materials.md § 4): the project's own
     materials — not for a `GLOBAL/` name — and the global library's, or none where the projects
     root holds none yet, which the next `project new` makes. The name either place holds closest
@@ -128,7 +128,7 @@ def _nowhere(checking: Checking, part: Part, group: str, name: str, kind: str) -
                                   + meant(names.bare(name), pool, names.whole_or_last))
 
 
-def _datasets(checking: Checking, part: Part, group: str, assignment: Assignment,
+def _datasets(checking: Checking, part: ProjectPart, group: str, assignment: Assignment,
               loaded: materials.Material) -> Iterator[Issue]:
     """The dataset of each property the material provides — held under it, or under an
     equivalent form of it (materials.md § 1): named where it provides several, by the property

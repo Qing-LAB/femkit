@@ -1,7 +1,7 @@
 """Gmsh's mesher (workflow.md § 2.3; geometry.md §§ 5, 6), the mesh stage's program in the `gmsh`
 environment:
 
-    python mesh.py RECIPE GEOMETRY MESH REGIONS
+    python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS
 
 A program run in the stage's job with `documents.py` beside it (framework.md § 1): it imports the
 standard library, Gmsh's Python module and `documents` only.
@@ -40,7 +40,7 @@ MOST_SAMPLES = {1: 10000, 2: 1000}
 
 def main(argv: list[str]) -> int:
     if len(argv) != 4:
-        return documents.stop("usage: python mesh.py RECIPE GEOMETRY MESH REGIONS", 2)
+        return documents.stop("usage: python gmsh_mesh.py RECIPE GEOMETRY MESH REGIONS", 2)
     recipe_file, geometry, mesh_file, regions_file = argv
     try:
         recipe = documents.read(recipe_file, "recipe")
@@ -120,7 +120,7 @@ def size_fields(recipe: dict, located: dict) -> None:
         if small >= size or not located.get(name, (0, []))[1]:  # never finer than everywhere: nothing to refine
             continue
         d, entities = located[name]
-        if d == recipe["dimension"]:  # a body: its size inside, grown from its boundary outward
+        if documents.placed(d, recipe["dimension"]) == "body":  # its size inside, grown from its boundary outward
             made.append(field("Constant", VIn=small, VOut=size, IncludeBoundary=1, **{LISTS[d]: entities}))
             d, entities = d - 1, sorted({abs(int(t)) for _, t in gmsh.model.getBoundary(
                 [(d, e) for e in entities], combined=True, oriented=False)})

@@ -1,5 +1,7 @@
 # The artifact types (workflow.md § 2.2): what flows between a case's stages, each typed — its
-# file's name, its format, and how it is opened. `file` is the one home of its path in the run: an
+# file's name, its format, what a person calls it (`says`: the page's legend says it of a wire
+# carrying it, its colour its category's, the name before its `/`; web.md § 8.1), and how it is
+# opened. `file` is the one home of its path in the run: an
 # engine's parser is handed the file of each type its solve may write, and names its outputs by it
 # (models.md § 9.1) — Elmer's results folder and output's name. A wire joins a stage's output to a
 # later stage's input of the same type, so a mismatch is a finding before anything runs. `opened`
@@ -9,46 +11,66 @@
 ["geometry/xao"]
 file = "geometry.xao"
 format = "the OpenCASCADE shapes with their groups"
+says = "a built geometry"
 opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
 
 ["geometry/brep"]
 file = "geometry.brep"
 format = "the shapes alone, for Netgen"
+says = "a built geometry"
 opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
 
 ["geometry/groups"]
 file = "groups.json"
-format = "each promised group's pieces with their measures, and each face's bodies: what the geometry's check observed"
+format = "what the geometry's check observed: each promised group's dimension and its pieces, each with its centre and its measure, and each group the script made unpromised"
+says = "a geometry's groups"
 
 ["mesh/msh-2.2"]
 file = "mesh.msh"
 format = "Gmsh's MSH 2.2, as text"
+says = "a mesh"
 opened = { environment = "gmsh", command = ["gmsh", "{file}"] }
+
+["mesh/netgen-vol"]
+file = "mesh.vol"
+format = "Netgen's own mesh, with every group's name, which NGSolve loads"
+says = "Netgen's mesh"
 
 ["mesh/regions"]
 file = "regions.json"
 format = "the region map: each group's dimension and its number of elements"
+says = "a mesh's regions"
 
 ["mesh/elmer"]
 file = "mesh"
 format = "ElmerGrid's mesh, the folder ElmerSolver reads: mesh.nodes, mesh.elements, mesh.boundary, mesh.header, mesh.names and entities.sif, and partitioning.<ranks>/ where the solve runs on several ranks"
+says = "Elmer's mesh"
 folder = true
 
 ["mesh/report"]
 file = "report.json"
 format = "each handed group's regions as the engine names them, and its elements there"
+says = "a mesh's report"
 
 ["solve/status"]
 file = "status.json"
 format = "the run-status record the engine's parser's status writes: the outcome, the exit code, the steps, the residuals, whether each solve converged, the values the engine used and its result norm"
+says = "a solve's status"
 
 ["solve/elmer-vtu"]
 file = "results/case_t0001.vtu"
 format = "Elmer's VTU of a solve on one rank: each node's field values and each cell's GeometryIds"
+says = "Elmer's solution"
+
+["solve/ngsolve-npz"]
+file = "nodes.npz"
+format = "NumPy's archive of each node's coordinates, each field by its name and whether each node lies in each region, which femkit's main loop for NGSolve exports for its parser's read"
+says = "NGSolve's solution at each node"
 
 ["form/nodes"]
 file = "nodes.nc"
 format = "the first standard form: a solve's values at its mesh's nodes, each node's coordinates and the groups it lies in, a file of the one store"
+says = "values at the nodes"
 
 # What the one check of a standard form holds a parser's read to (workflow.md § 2.4): its
 # dimension over which each field lies, its coordinates with their units — those a 2-D solve
@@ -64,3 +86,4 @@ membership = "in_group"
 ["observe/values"]
 file = "observables.nc"
 format = "a case's observables, a file of the one store"
+says = "a case's observables"

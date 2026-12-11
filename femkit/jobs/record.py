@@ -28,7 +28,7 @@ from femkit.definitions import catalogue
 from femkit.envs import state as env_state
 from femkit.jobs.requests import LOCAL, MACHINE_NAME
 
-SCHEMA = 6
+SCHEMA = 7
 #: The unit a record keeps memory in, whole, as the scheduler reports it (jobs.md § 9.1), as the unit
 #: table names it.
 MEBIBYTE = "MiB"
@@ -36,7 +36,7 @@ MEBIBYTE = "MiB"
 NAME = re.compile(MACHINE_NAME)   # the request's own grammar: a name typed in a request or found as a file
 
 
-class Unknown(Model):
+class NotMeasured(Model):
     """A fact that could not be measured, and why. Never read as zero or none."""
 
     unknown: str = Field(description="why it could not be measured")
@@ -45,14 +45,14 @@ class Unknown(Model):
 def shown(value: Any) -> str:
     """One fact of a record as a person reads it: an unknown with its reason (api.md § 4.4)."""
     if isinstance(value, dict) and set(value) == {"unknown"}:
-        value = Unknown.model_validate(value)
-    return f"unknown ({value.unknown})" if isinstance(value, Unknown) else text.show(value)
+        value = NotMeasured.model_validate(value)
+    return f"unknown ({value.unknown})" if isinstance(value, NotMeasured) else text.show(value)
 
 
 # A limit has three answers (jobs.md § 9.1): a number, `unlimited` (asked; none stated),
 # or unknown. Neither of the last two is counted against a request.
-Limit = int | Literal["unlimited"] | Unknown
-Wall = Literal["unlimited"] | Unknown | str  # str: the scheduler's own spelling, e.g. 7-00:00:00
+Limit = int | Literal["unlimited"] | NotMeasured
+Wall = Literal["unlimited"] | NotMeasured | str  # str: the scheduler's own spelling, e.g. 7-00:00:00
 
 
 class Measured(Model):
@@ -69,32 +69,32 @@ class HostGPU(Model):
 class Host(Model):
     os: str = Field(description="operating system and release")
     architecture: str = Field(description="e.g. x86_64")
-    cores: int | Unknown = Field(description="the machine's logical CPUs")
-    memory_mib: int | Unknown = Field(description="its memory")
-    gpus: list[HostGPU] | Unknown = Field(description="its GPUs, as the driver reports them")
+    cores: int | NotMeasured = Field(description="the machine's logical CPUs")
+    memory_mib: int | NotMeasured = Field(description="its memory")
+    gpus: list[HostGPU] | NotMeasured = Field(description="its GPUs, as the driver reports them")
 
 
 class ManagerFacts(Model):
-    kind: str | Unknown = Field(description="the package manager: `conda` or `mamba`")
-    path: str | Unknown = Field(description="the manager executable")
-    version: str | Unknown = Field(description="its version")
-    root: str | Unknown = Field(description="its base environment's folder")
-    platform: str | Unknown = Field(description="what an environment built here is for, e.g. linux-64")
-    run_enters: bool | Unknown = Field(description="whether `<manager> run -n femkit` runs inside the control environment")
+    kind: str | NotMeasured = Field(description="the package manager: `conda` or `mamba`")
+    path: str | NotMeasured = Field(description="the manager executable")
+    version: str | NotMeasured = Field(description="its version")
+    root: str | NotMeasured = Field(description="its base environment's folder")
+    platform: str | NotMeasured = Field(description="what an environment built here is for, e.g. linux-64")
+    run_enters: bool | NotMeasured = Field(description="whether `<manager> run -n femkit` runs inside the control environment")
 
 
 class SchedulerFacts(Model):
     kind: str = Field(description="the scheduler: `slurm`, or `local` for none")
-    commands: dict[str, str | Unknown] = Field(default_factory=dict, description="each job command by role: where it is")
-    probe: dict[str, str | Unknown] = Field(default_factory=dict, description="each probe command by role: where it is")
+    commands: dict[str, str | NotMeasured] = Field(default_factory=dict, description="each job command by role: where it is")
+    probe: dict[str, str | NotMeasured] = Field(default_factory=dict, description="each probe command by role: where it is")
 
 
 class NodeGroup(Model):
     count: int = Field(description="how many nodes are alike in the four facts below")
-    cores: int | Unknown = Field(description="cores per node")
-    memory_mib: int | Unknown = Field(description="memory per node")
-    gpus: dict[str, int] | Unknown = Field(default_factory=dict, description="GPUs per node, {type: count}; {} is none")
-    architecture: str | Unknown = Field(description="e.g. x86_64, aarch64")
+    cores: int | NotMeasured = Field(description="cores per node")
+    memory_mib: int | NotMeasured = Field(description="memory per node")
+    gpus: dict[str, int] | NotMeasured = Field(default_factory=dict, description="GPUs per node, {type: count}; {} is none")
+    architecture: str | NotMeasured = Field(description="e.g. x86_64, aarch64")
 
 
 class Partition(Model):
@@ -118,7 +118,9 @@ class Queue(Model):
 
 
 class EnvSnapshot(Model):
-    state: str = Field(description="its state when the probe ran", json_schema_extra={"doc": "envs.md § 2.1"})
+    facts: dict[str, bool] = Field(description="each fact its state is observed from, by its name, as the probe found "
+                                               "it; never the state's name, which a reader observes from them",
+                                   json_schema_extra={"doc": "envs.md § 2.1"})
     gpu: str | None = Field(default=None, description="whether its GPU checks passed, when ready or failing")
     install_fingerprint: str | None = Field(default=None, description="from its manifest")
     version: str | None = Field(default=None, description="what its version command stated, from its manifest")
@@ -131,7 +133,7 @@ def _copied() -> type[Model]:
     tables: dict[str, dict[str, Any]] = {}
     for k in map(settings.key, settings.ACTIVATION):
         tables.setdefault(k.section, {})[k.name] = (k.annotation, k.field)
-    models = {section: create_model(f"Copied{section.title()}", __base__=settings.Section, **fields)
+    models = {section: create_model(f"Copied{section.title()}", __base__=settings.ConfigSection, **fields)
               for section, fields in tables.items()}
     return create_model("Settings", __base__=Model, __doc__="config.toml's values a job run here needs, copied",
                         **{section: (model, Field(default_factory=model,
@@ -142,18 +144,18 @@ def _copied() -> type[Model]:
 Settings = _copied()
 
 
-class Record(Model):
+class MachineRecord(Model):
     """One machine's record, as measured on it (jobs.md § 9.1). Its file states the record's
     schema version, `schema`, first; a record of another version does not load."""
 
     measured: Measured = Field(description="when and where the probe ran")
-    identity: str | Unknown = Field(description="the scheduler's cluster name, or the host name")
+    identity: str | NotMeasured = Field(description="the scheduler's cluster name, or the host name")
     host: Host = Field(description="the machine the probe ran on; on a cluster, not the nodes a job runs on")
     manager: ManagerFacts = Field(description="the package manager here")
     scheduler: SchedulerFacts = Field(description="the scheduler, and where its commands are")
-    partitions: dict[str, Partition] | Unknown = Field(description="each partition's limits and node groups")
-    queues: list[Queue] | Unknown = Field(description="each (partition, QOS) pair this account may submit to")
-    environments: dict[str, EnvSnapshot] | Unknown = Field(description="`env list` here when the probe ran")
+    partitions: dict[str, Partition] | NotMeasured = Field(description="each partition's limits and node groups")
+    queues: list[Queue] | NotMeasured = Field(description="each (partition, QOS) pair this account may submit to")
+    environments: dict[str, EnvSnapshot] | NotMeasured = Field(description="`env list` here when the probe ran")
     settings: Settings = Field(description="this machine's config.toml values a job run here needs, copied")
     sources: dict[str, str] = Field(default_factory=dict, description="each fact, by its dotted key, and what measured it")
     notes: list[str] = Field(default_factory=list, description="what the probe could not do, and why")
@@ -169,7 +171,7 @@ class Record(Model):
             return data
         written = data.get("schema") if isinstance(data, dict) else None
         if written != SCHEMA:
-            refuse("Record", [(("schema",), f"written with schema {text.show(written)}; this femkit reads {SCHEMA}: "
+            refuse("MachineRecord", [(("schema",), f"written with schema {text.show(written)}; this femkit reads {SCHEMA}: "
                                            "rewrite it with `job probe --write` on that machine")])
         return {k: v for k, v in data.items() if k != "schema"}
 
@@ -178,16 +180,16 @@ class Record(Model):
         return {"schema": SCHEMA, **self.model_dump(mode="json", exclude_none=True)}
 
 
-def planned(r: Record) -> dict:
+def planned(r: MachineRecord) -> dict:
     """The record as a plan holds it: its file's data but when it was measured, a moment no plan
     holds (api.md § 3) — `made` gives it the moment its apply runs."""
     data = r.data()
     return {**data, "measured": {k: v for k, v in data["measured"].items() if k != "time"}}
 
 
-def made(held: dict, moment: datetime) -> Record:
+def made(held: dict, moment: datetime) -> MachineRecord:
     """The record a plan holds (`planned`), made at ``moment``: when its apply runs (jobs.md § 9.1)."""
-    return Record.model_validate({**held, "measured": {**held["measured"], "time": clock.stamp(moment)}})
+    return MachineRecord.model_validate({**held, "measured": {**held["measured"], "time": clock.stamp(moment)}})
 
 
 # ------------------------------------------------------------------ files
@@ -199,7 +201,7 @@ OWN = "machine.toml"
 def machines_dir() -> Path:
     """`<config>/machines/`: the records of other machines, each copied here from the machine it
     describes (jobs.md § 9.3)."""
-    return dirs.config_dir() / "machines"
+    return dirs.folder("machines")
 
 
 def path(name: str) -> Path:
@@ -220,7 +222,7 @@ def name_of(file: Path) -> str:
 FILE = "file"   # the validation context of a record read from its file, which states its schema version
 
 
-def read(file: Path) -> Record:
+def read(file: Path) -> MachineRecord:
     """The record, or DefinitionError naming what is wrong, by the one TOML reader (core.md § 2) —
     a record of another schema version names that version and the probe that rewrites it. Another
     machine's record is never named `local`, this machine's own name, as the probe never writes one
@@ -229,14 +231,14 @@ def read(file: Path) -> Record:
     if file == machines_dir() / f"{LOCAL}.toml":
         raise DefinitionError(file, [("", f"{quoted(LOCAL)} is this machine's own name, which another machine's "
                                          "record never takes")])
-    return load_toml(file, Record, {FILE: True})
+    return load_toml(file, MachineRecord, {FILE: True})
 
 
-def write(file: Path, record: Record) -> Path:
+def write(file: Path, record: MachineRecord) -> Path:
     return persist.write_toml(file, record.data())
 
 
-def listing() -> list[tuple[str, Path, Record | None, str]]:
+def listing() -> list[tuple[str, Path, MachineRecord | None, str]]:
     """Every record, by its name: (name, path, the record or None, why it does not load) — this
     machine's own, `local`, where it is there, and each other machine's in `machines/`, by its file's
     name."""
@@ -260,7 +262,7 @@ def host_identity() -> str:
     return dirs.host()
 
 
-def own() -> Record | None:
+def own() -> MachineRecord | None:
     """This machine's own record, `local` — always the machine a command runs on (jobs.md § 9.3) —
     where it is there and loads: what every other record is told this machine's by
     (`of_this_machine`)."""
@@ -273,7 +275,7 @@ def own() -> Record | None:
         return None
 
 
-def of_this_machine(r: Record | str) -> bool:
+def of_this_machine(r: MachineRecord | str) -> bool:
     """Whether a record describes this machine — told by its identity of the host, never its name
     nor this host's name, here alone (jobs.md § 9.3; workflow.md § 7). A record, by what it holds:
     this machine's own (`own`) does, and any naming its identity — so on a cluster its own record
@@ -309,7 +311,7 @@ def settings_now(config: settings.UserConfig) -> Settings:
     return Settings.model_validate(tables)
 
 
-def stale(record: Record, config: settings.UserConfig) -> list[str]:
+def stale(record: MachineRecord, config: settings.UserConfig) -> list[str]:
     """The settings a record of this machine no longer shares with its config.toml (jobs.md § 9.3)."""
     now = settings_now(config)
     return [f"{d}: recorded {settings.key(d).shown(copied(record.settings, d))}, now {settings.key(d).shown(copied(now, d))}"
@@ -320,8 +322,9 @@ def stale(record: Record, config: settings.UserConfig) -> list[str]:
 class Listing:
     """What a record lists of one environment (jobs.md § 9.1): whether it could list its
     environments at all — and, where not, why — what it lists of this one, none where it lists it
-    not, and as what: its state, the environment machine's member — none where it lists it not, or
-    in a state that machine does not have — and whether it lists it GPU-qualified."""
+    not, and as what: its state, the environment machine's member, observed from the facts it holds
+    by the environment table — none where it lists it not, or where its facts lack one the table
+    reads — and whether it lists it GPU-qualified."""
 
     known: bool
     why: str | None
@@ -329,20 +332,30 @@ class Listing:
     state: Enum | None
     qualified: bool
 
+    @property
+    def said(self) -> str:
+        """Its state as a sentence names it: the state's name, `unknown` where its facts cannot
+        tell it, `none` where the record lists it not."""
+        return self.state.value if self.state is not None else UNKNOWN if self.snapshot is not None else "none"
 
-def listed(ctx: Context, r: Record, name: str) -> Listing:
+
+#: What a record's environment reads as where the facts it holds lack one the environment table reads.
+UNKNOWN = "unknown"
+
+
+def listed(ctx: Context, r: MachineRecord, name: str) -> Listing:
     """Whether the record ``r`` lists the environment ``name``, and as what (jobs.md § 9.1): the one
-    reader of a record's environments, for a prepare's warning — comparing the state it lists by the
-    environment machine's member, never by its name."""
+    reader of a record's environments — its state observed from the facts it holds by the
+    environment table (`Machine.observe_named`), never read as a name."""
     if not isinstance(r.environments, dict):
         return Listing(known=False, why=r.environments.unknown, snapshot=None, state=None, qualified=False)
     snap = r.environments.get(name)
-    named = {s.value: s for s in env_state.machine(ctx).states}
-    return Listing(known=True, why=None, snapshot=snap, state=named.get(snap.state) if snap else None,
+    state = env_state.machine(ctx).observe_named(snap.facts) if snap is not None else None
+    return Listing(known=True, why=None, snapshot=snap, state=state,
                    qualified=snap is not None and snap.gpu == env_state.QUALIFIED)
 
 
-def environments_now(ctx: Context, r: Record) -> dict[str, tuple[str | None, str]]:
+def environments_now(ctx: Context, r: MachineRecord) -> dict[str, tuple[str | None, str]]:
     """Each environment whose state here now differs from what a record of this machine holds of
     it: (its state in the record, or None for one it lists not; its state now) — `env list` now
     against the record's snapshot (jobs.md § 9.3), which never makes the record stale; none where no
@@ -355,7 +368,7 @@ def environments_now(ctx: Context, r: Record) -> dict[str, tuple[str | None, str
             state = env_state.observe(ctx, name)[1]
         except Unstated:
             return {}
-        was = held[name].state if name in held else None
+        was = listed(ctx, r, name).said if name in held else None
         if was != state.value and not (was is None and state is m.states.absent):   # never installed: no change
             out[name] = (was, state.value)
     return out
@@ -422,7 +435,7 @@ def status(ctx: Context, file: Path, config: settings.UserConfig) -> tuple[Enum,
     return machine(ctx).observe(f), f.problem or "; ".join(f.drift), f
 
 
-def unknowns(record: Record) -> list[tuple[str, str]]:
+def unknowns(record: MachineRecord) -> list[tuple[str, str]]:
     """Every fact the record holds as unknown: (its key path, why)."""
     found: list[tuple[str, str]] = []
 
@@ -441,7 +454,7 @@ def unknowns(record: Record) -> list[tuple[str, str]]:
     return found
 
 
-def differences(old: Record, new: Record) -> list[str]:
+def differences(old: MachineRecord, new: MachineRecord) -> list[str]:
     """What changed, part by part, leaving out when it was measured."""
     a, b = _flat(old.data()), _flat(new.data())
     skip = ("measured.", "sources.")   # key paths, as core writes them

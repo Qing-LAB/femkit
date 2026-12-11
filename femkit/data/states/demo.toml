@@ -35,8 +35,8 @@ when = "stale"
 state = "current"
 when = "otherwise"
 
-# What each state allows (projects.md § 7): a demo is copied, archived and uploaded into as any
-# project, and never renamed or removed — `project demos` alone places and replaces it; beside them
+# What each state allows (projects.md § 7): a demo placed is checked, copied, archived and uploaded
+# into as any project, and never renamed or removed — `project demos` alone places and replaces it; beside them
 # its own state's next step: `project demos` for one missing or out of date, `project demos
 # <template>` for one changed, which only naming it replaces. A folder that is no demo is yours, as
 # any project of yours: renamed out of the way, or moved to the trash. Each row is its state's own: a
@@ -50,23 +50,27 @@ copy = { describe = "copy it to a new project", operation = "project.new", reque
 archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
 remove = { describe = "move it to the trash", operation = "project.remove", request = { project = "{project}" } }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 [actions.changed]
 replace = { describe = "replace it with femkit's template", operation = "project.demos", request = { names = ["{template}"] } }
 copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
 archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 [actions.out_of_date]
 replace = { describe = "replace the out-of-date demos", operation = "project.demos" }
 copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
 archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 [actions.current]
 copy = { describe = "copy it to a new project", operation = "project.new", request = { source = "{project}" }, fills = ["name"] }
 archive = { describe = "write it as one zip", operation = "project.archive", request = { project = "{project}" } }
 upload = { describe = "upload a file into it", operation = "project.upload", request = { project = "{project}" }, fills = ["folder", "file"] }
+check = { describe = "check it", operation = "project.check", request = { project = "{project}" } }
 
 # What a state says to what it does not allow (core.md § 7), its next steps the state's: a demo is
 # never renamed or removed. A folder that is no demo, yours, is never placed over or replaced: what

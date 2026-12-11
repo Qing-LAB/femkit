@@ -48,14 +48,14 @@ import yaml
 from femkit.core.errors import UsageError
 from femkit.core.markdown import plain
 from femkit.core import persist
-from femkit.core.persist import Inline, Shown, commented_text
+from femkit.core.persist import Inline, CommentedKey, commented_text
 from femkit.core.schema import Declared, Model, allowed, declared_by, described, field_named, pointer
 from femkit.core.units import Quantity, UnitError, Units, number
 from femkit.core.words import quoted
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.importers import Importer, ModelRecord, TableRecord, property_of
 from femkit.definitions.properties import Property
-from femkit.materials.material import (PROPERTIES, Column, Material, Modelled, Stated, Table, TableError, rows)
+from femkit.materials.material import (PROPERTIES, TableVariable, Material, Modelled, Stated, TableDataset, TableError, rows)
 from femkit.materials.material import keys as declared_keys
 from femkit.projects import names
 from femkit.projects.schemas import NOTE
@@ -173,7 +173,7 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
                                                                  for p in importer.doi if to.startswith(p)), shown))
     files: dict[str, bytes] = {}
     if isinstance(mapping, TableRecord):
-        form, prop = Table, property_of(properties, source, mapping.property)[0]
+        form, prop = TableDataset, property_of(properties, source, mapping.property)[0]
         table = TABLE_FILE.format(dataset=dataset)
         files[table], ends = _table(record, mapping, variable.name, read, refused)
         head = {"table": table, "sha256": persist.digest(files[table]),
@@ -188,10 +188,10 @@ def imported(importer: Importer, source: str, file: str, data: bytes | None, *, 
         within = {"parameters": _parameters(record, mapping, read, quantity, refused)}
     held = {**head, **_stated(stated, variable.unit, dispersion), **within}
     notes = _notes(doc, keys.notes, refused)
-    material = {"schema": max(allowed(field_named(Material, "schema")[1].annotation)), NOTE: Shown(""),
+    material = {"schema": max(allowed(field_named(Material, "schema")[1].annotation)), NOTE: CommentedKey(""),
                 "display": names.last(name),
-                "formula": Shown(""), "aliases": Shown([]), PROPERTIES: {prop: {dataset: held}},
-                "notes": {dataset: notes} if notes else Shown({})}
+                "formula": CommentedKey(""), "aliases": CommentedKey([]), PROPERTIES: {prop: {dataset: held}},
+                "notes": {dataset: notes} if notes else CommentedKey({})}
     # the help the property list and the dispersion list give its keys, read from the file as it
     # writes them — its dataset's model among them — as a template's is
     helps = declared_by(declared_keys(properties, dispersion, commented_text(material, lambda path: None)))
@@ -310,9 +310,9 @@ def _stated(stated: Mapping[str, Any], unit: str, dispersion: Dispersion) -> dic
         if key in stated:
             out[key] = stated[key]
         elif key == "range":
-            out[key] = Shown({"value": [UNSET, UNSET], "unit": unit})
+            out[key] = CommentedKey({"value": [UNSET, UNSET], "unit": unit})
         else:
-            out[key] = Shown({"value": UNSET, "unit": dispersion.variables[key].unit} if key in dispersion.variables
+            out[key] = CommentedKey({"value": UNSET, "unit": dispersion.variables[key].unit} if key in dispersion.variables
                              else UNSET)
     return out
 
@@ -338,6 +338,6 @@ def _comments(form: type[Model], helps: Declared) -> Callable[[tuple[str, ...]],
             return f"the dataset named {quoted(path[2])}"
         if len(path) == 4:
             return schema_help(form, path[3])
-        return schema_help(Column, path[4]) if len(path) == 5 and path[3] == "variable" else None
+        return schema_help(TableVariable, path[4]) if len(path) == 5 and path[3] == "variable" else None
 
     return comment

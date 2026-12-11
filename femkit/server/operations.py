@@ -34,10 +34,11 @@ from femkit.server.state import (ANSWER, ANSWERED, ATTACH, CLEAN, DETACH, GONE, 
                                  TOKEN, does, facts, machine, require)
 from femkit.config.requests import CONFIG_SHOW
 from femkit.server.requests import (DEFAULT_PORT, SERVE_FOREGROUND, SERVE_RESTART, SERVE_START, SERVE_STATUS,
-                                    SERVE_STOP, ServeRequest, StatusRequest, TargetRequest)
+                                    SERVE_STOP, ServeRequest, ServeStatusRequest, TargetRequest)
 
 ANSWER_WAIT = 30.0     # seconds a start or a restart waits for the child to answer
-STOP_WAIT = GRACE + 5.0
+ASKED = 2.0            # seconds one look at whether the child answers waits for its answer, within ANSWER_WAIT
+STOP_WAIT = GRACE + 5.0   # seconds `stop` waits for the supervisor to end: its grace with its child, and 5 s more
 
 
 # ------------------------------------------------------------------ requests
@@ -48,7 +49,7 @@ def _socket_here(ctx: Context) -> bool:
     return catalogue.where(ctx)[place(catalogue.schedulers(ctx), ctx.env).where].socket
 
 
-def _target(req: TargetRequest | StatusRequest, ctx: Context) -> Listen:
+def _target(req: TargetRequest | ServeStatusRequest, ctx: Context) -> Listen:
     """The server a request names: on the socket, or on its port (its schema refuses both); naming
     neither, the one a start naming neither makes here (`_listen`, web.md § 4)."""
     if req.socket:
@@ -109,16 +110,15 @@ def web_python(ctx: Context) -> str:
 
 def _entering(ctx: Context, config: settings.UserConfig) -> str:
     """The lines that enter the web environment, as one text: the person's activation, its preamble
-    then its command, taken by the one way every place takes them, `manager.entry`, with the manager
+    then its command, taken by the one way every place takes them, `Manager.entry`, with the manager
     in use (web.md § 4; envs.md §§ 5.4, 5.5). Refused while an activation key is unset, as every step
     needing a setting is (`settings.unset_refusal`); refused where the manager's kind has no form of
     the command (`manager.unusable`, envs.md § 3.8)."""
     if unset := settings.unstated(config, settings.ACTIVATION):   # the keys a run script enters by too
         raise settings.unset_refusal(unset, f"{unset[0]} is unset: the web server enters its environment the way "
                                             "you enter one")
-    m = manager.resolve(ctx)
-    return "\n".join(manager.entry(m.kind_name, m.kind, str(m.path), catalogue.managed(ctx, _child(ctx).environment),
-                                   config.activation.preamble or (), config.activation.command).lines)
+    return "\n".join(manager.resolve(ctx).entry(ctx, _child(ctx).environment, config.activation.preamble or (),
+                                                config.activation.command).lines)
 
 
 def _preflight(listen: Listen, ctx: Context) -> str:
@@ -130,8 +130,8 @@ def _preflight(listen: Listen, ctx: Context) -> str:
     try:
         config = settings.load(ctx, fresh=True).config
     except (DefinitionError, OSError) as exc:
-        raise Refused(f"config.toml does not load, so the server could not start: {exc}",
-                      (view.command(CONFIG_SHOW),), code="config-does-not-load", subject="config.toml") from None
+        raise Refused(f"{settings.FILE_NAME} does not load, so the server could not start: {exc}",
+                      (view.command(CONFIG_SHOW),), code="config-does-not-load", subject=settings.FILE_NAME) from None
     for declared in startup.registered():
         try:
             declared.load(ctx)
@@ -198,7 +198,7 @@ def _bind(listen: Listen) -> socket.socket:
                                             fills=[view.Fill(field="port", label="another port")])),
                               code="address-held", subject=listen.describe()) from None
             raise
-    sock.listen(128)
+    sock.listen(socket.SOMAXCONN)
     sock.set_inheritable(True)
     return sock
 
@@ -206,7 +206,7 @@ def _bind(listen: Listen) -> socket.socket:
 def _write_token(listen: Listen) -> str:
     """A new token. Written under the server's lock, so one left there is an ended server's —
     one it could not remove — and is replaced."""
-    token = secrets.token_urlsafe(32)
+    token = secrets.token_urlsafe(protocol.TOKEN_BYTES)
     persist.remove(protocol.token_file(listen.name))
     with open_private(protocol.token_file(listen.name), "x") as fh:  # exclusively, never through a link
         fh.write(token)
@@ -224,7 +224,7 @@ def _read_token(name: str) -> str | None:
 
 def address(listen: Listen, token: str) -> str:
     port = listen.port or DEFAULT_PORT    # a socket's: the local port its forwarding line names
-    return f"http://{LOOPBACK}:{port}/#token={token}"
+    return f"http://{LOOPBACK}:{port}/#{protocol.TOKEN}={token}"
 
 
 def forwarding(listen: Listen) -> str | None:
@@ -254,10 +254,10 @@ def _wait_answer(listen: Listen, token: str, alive, *, previous: Identity | None
             return False, "the supervisor ended"
         current = protocol.read_pidfile(protocol.pidfile(listen.name))
         if current is not None and current.child is not None and current.child != previous:
-            ok, said = health.ask(listen, token, timeout=2.0)
+            ok, said = health.ask(listen, token, timeout=ASKED)
             if ok:
                 return True, said
-        time.sleep(0.2)
+        time.sleep(protocol.TICK)
     return False, f"{said}, after {ANSWER_WAIT:g} s"
 
 
@@ -331,7 +331,8 @@ def _start_plan(req: ServeRequest, ctx: Context, detached: bool) -> Plan:
     if detached:
         shown = supervisor.argv(sys.executable, child["python"], child["module"], enter, listen,
                                 {"socket": "<socket>", "lock": "<lock>", "use": [f"<{s}>" for s in uses]},
-                                json.dumps(_holds(listen)), req.log_max_mb * 1024 * 1024, req.log_keep)
+                                json.dumps(_holds(listen)), catalogue.units(ctx).megabytes(req.log_max_mb),
+                                req.log_keep)
         steps += [_step(m, f, DETACH, shown), _step(m, f, ANSWER)]
         return Plan(subjects=(protocol.subject(listen.name),), shared=uses, steps=tuple(steps))
     steps += [_step(m, f, ATTACH, supervisor.child_argv(enter, child["python"], child["module"], listen, "<socket>",
@@ -446,7 +447,7 @@ class ServeForeground:
                 child = plan.holds["child"]                                     # the child the plan showed
                 code = supervisor.supervise(listen, held["socket"].fileno(), child["python"], child["module"],
                                             child["enter"], start.clean(ctx),
-                                            log_max_bytes=req.log_max_mb * 1024 * 1024,
+                                            log_max_bytes=catalogue.units(ctx).megabytes(req.log_max_mb),
                                             log_keep=req.log_keep, echo=sys.stdout.buffer,
                                             on_child=announce)
                 return ("done" if code == 0 else "failed"), protocol.log_file(listen.name)
@@ -572,7 +573,7 @@ class ServeStop:
                     return locks.is_held(protocol.subject(name)) or f.pidfile.supervisor.alive()
                 deadline = time.monotonic() + STOP_WAIT
                 while going() and time.monotonic() < deadline:
-                    time.sleep(0.1)
+                    time.sleep(protocol.TICK)
                 if going():
                     end(f.pidfile.supervisor, grace=0)   # alone: in a terminal it may share a group with others
                     if f.pidfile.child:
@@ -657,7 +658,7 @@ def _row(ctx: Context, name: str) -> ServerRow:
 
 
 @operation(SERVE_STATUS, result=StatusResult)
-def serve_status(req: StatusRequest, ctx: Context) -> StatusResult:
+def serve_status(req: ServeStatusRequest, ctx: Context) -> StatusResult:
     """Show your servers here: is each up, and does it answer. Name one with --port or --socket
     to print its address, with its token, too."""
     if req.port is not None or req.socket:
@@ -667,7 +668,5 @@ def serve_status(req: StatusRequest, ctx: Context) -> StatusResult:
         p = protocol.read_pidfile(protocol.pidfile(name))
         return StatusResult(servers=[row], address=address(p.listen, token) if token and p else None,
                             next=_not_answering(ctx, [row]))
-    runtime = dirs.runtime_dir()
-    names = sorted(p.name[len("serve-"):-len(".pid")] for p in runtime.glob("serve-*.pid")) if runtime.is_dir() else []
-    rows = [_row(ctx, n) for n in names]
+    rows = [_row(ctx, n) for n in protocol.named()]
     return StatusResult(servers=rows, next=_not_answering(ctx, rows))

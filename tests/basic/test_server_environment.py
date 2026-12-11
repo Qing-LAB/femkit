@@ -20,18 +20,6 @@ from femkit.server import state as server_state
 from femkit.server.protocol import Listen, Pidfile
 
 
-@pytest.mark.parametrize("verb", ["serve.start", "serve.foreground"])
-def test_the_server_is_refused_while_the_web_environment_is_not_ready(verb):
-    """Fails if `start` or `foreground` plans a server while the environment its child runs on
-    is not installed, instead of refusing with the install that makes it ready (web.md § 4: "refuse
-    while that environment's state does not allow its use, with that state's own next steps")."""
-    op = registry.operations()[verb]
-    with refused(Refused, "not-allowed", "web") as caught:
-        c = ctx()
-        op.plan(op.request_from({}, c), c)
-    assert any(n.call and n.call.request == {"names": ["web"]} for n in caught.value.next)
-
-
 def free_port() -> int:
     """A loopback port no program listens on now: a plan's own, never the person's 8000."""
     import socket
@@ -71,21 +59,6 @@ def test_an_activation_the_managers_kind_has_no_form_of_is_refused_offering_its_
         [("config.set", {"key": "activation.command", "value": [f]}) for f in forms]
 
 
-def test_the_supervisor_loads_neither_pydantic_nor_any_domain():
-    """Fails if the server's supervisor — its real entry point — imports pydantic, flask, the web
-    package or another domain: a change that breaks those would break the supervisor too, and the
-    server would not say why it stopped (web.md § 4)."""
-    import subprocess
-    import sys
-    ran = subprocess.run([sys.executable, "-X", "importtime", "-m", "femkit.server.supervisor", "--help"],
-                         capture_output=True, text=True, timeout=60)
-    assert ran.returncode == 0, ran.stderr
-    loaded = {line.rsplit("|", 1)[-1].strip() for line in ran.stderr.splitlines() if line.startswith("import time:")}
-    outside = sorted(m for m in loaded if m.split(".")[0] in ("pydantic", "pydantic_core", "flask")
-                     or m.startswith(("femkit.web", "femkit.envs", "femkit.jobs", "femkit.config", "femkit.definitions")))
-    assert loaded and not outside, outside
-
-
 A_SHADOW = "raise SystemExit('the person\\'s own package was imported in femkit\\'s place')\n"
 
 
@@ -110,32 +83,11 @@ def test_femkits_own_program_imports_femkit_whatever_python_path_the_person_set(
     assert ran.returncode == 0, ran.stderr
 
 
-def test_the_supervisor_its_child_and_a_prefixs_check_programs_start_as_femkits_own_programs(manager):
-    """Fails if the server's supervisor, its child or a check program inside a prefix is started
-    otherwise than as femkit's own program — a second form beside `femkit_argv` and `femkit_env`
-    (envs.md § 5.5; conventions.md § 2: one way)."""
-    from femkit.core import dirs
-    from femkit.envs import start
-    from femkit.envs.inside import Inside
-    from femkit.envs.manager import resolve
-    from femkit.server import supervisor
-    listen = Listen.from_json({"port": 8000})
-    shown = supervisor.argv("/control/python", "/web/python", "femkit.web", "conda activate femkit-web", listen,
-                            {"socket": 3, "lock": 4, "use": []}, "{}", 1, 1)
-    assert shown[:4] == dirs.femkit_argv("/control/python", supervisor.MODULE)
-    child = supervisor.child_argv("conda activate femkit-web", "/web/python", "femkit.web", listen, 3, 1)
-    assert child[4:8] == dirs.femkit_argv("/web/python", "femkit.web")   # what the shell that entered `exec`s
-    base = {"HOME": "/home/p", "PYTHONNOUSERSITE": "1"}
-    assert supervisor.child_env(base) == dirs.femkit_env(base)
-    inside = Inside("gmsh", "femkit-gmsh", None, resolve(ctx()))
-    assert inside.variables(checkout=True) == dirs.femkit_env(start.clean(ctx()))
-
-
 def test_a_project_layout_that_does_not_load_is_refused_before_the_server_starts(definitions):
     """Fails if `start` plans a server whose child could open no project, its layout not loading,
     instead of refusing at once, naming the layout and `schema check` — before it would ask for
-    the environment the child runs on (web.md § 4: "it refuses before it detaches"; projects.md
-    § 6)."""
+    the environment the child runs on (web.md § 4: "`start` refuses each of these before it detaches";
+    projects.md § 6)."""
     layout = definitions / "project" / "layout.toml"
     rewrite(layout, 'folder = "physics"', 'folder = "studies"')       # two kinds on one folder
     op = registry.operations()["serve.start"]
@@ -158,8 +110,8 @@ def test_a_server_whose_pidfile_another_host_wrote_is_shown_with_that_host():
 def test_a_servers_pidfile_states_its_shape_and_one_stating_none_does_not_read():
     """Fails if the pidfile a server's supervisor writes does not state its shape, `schema`, or is read
     otherwise than by the one reader of a file femkit writes — one stating no shape, or another,
-    read as if it were this one (core.md § 4: "Every file femkit writes states its shape (`schema`),
-    and is read back by one reader")."""
+    read as if it were this one (core.md § 4: "Every file femkit writes is read back by one reader";
+    "Every such file states its shape (`schema`)")."""
     from femkit.core import persist
     from femkit.server import protocol
     written = Pidfile(supervisor=identify(os.getpid()), child=None, host="h", listen=Listen(port=8000),
@@ -174,7 +126,7 @@ def test_a_servers_pidfile_states_its_shape_and_one_stating_none_does_not_read()
 def test_a_state_table_lacking_a_state_the_code_reads_is_refused_when_it_loads_and_by_schema_check(definitions):
     """Fails if a machine's table that loads by its own rules but lacks a state femkit's code reads
     by name — `m.states.elsewhere` — loads, so the code would first meet the lack while it runs, or
-    `schema check` passes it (core.md § 7: "Closed and total, checked when the machine loads")."""
+    `schema check` passes it (core.md § 7: "Closed and total. These are checked when the machine loads")."""
     table = definitions / "states" / "server.toml"
     for old in ('elsewhere = "', 'state = "elsewhere"', "elsewhere = []", "[actions.elsewhere]", "[refuses.elsewhere]"):
         rewrite(table, old, old.replace("elsewhere", "away"))

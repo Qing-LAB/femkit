@@ -26,9 +26,10 @@ from femkit.definitions import catalogue
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import inside
 from femkit.envs.manager import made, resolve
+from femkit.envs import state as env_state
 from femkit.envs.state import gpu, observe
 from femkit import schedulers
-from femkit.jobs.record import SCHEMA, Record, host_identity, settings_now
+from femkit.jobs.record import SCHEMA, MachineRecord, host_identity, settings_now
 from femkit.jobs.requests import JOB_PROBE
 
 MEMINFO = Path("/proc/meminfo")
@@ -142,10 +143,10 @@ def _run_enters(ctx: Context, m) -> Any:
 
 def _environments(ctx: Context) -> Any:
     try:
-        out = {}
+        out, m = {}, env_state.machine(ctx)
         for name in sorted(catalogue.load(ctx).environments):
             f, state = observe(ctx, name)
-            out[name] = {"state": state.value, "gpu": gpu(ctx, f, state),
+            out[name] = {"facts": m.named(f), "gpu": gpu(ctx, f, state),       # its facts, never its state's name
                          "install_fingerprint": f.manifest.install_fingerprint if f.manifest else None,
                          "version": f.manifest.version if f.manifest else None}
         return {k: {kk: vv for kk, vv in v.items() if vv is not None} for k, v in out.items()}
@@ -153,7 +154,7 @@ def _environments(ctx: Context) -> Any:
         return unknown(f"env list could not run: {exc}")
 
 
-def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Record:
+def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> MachineRecord:
     """The record of this machine, as measured here now."""
     kind_name, kind, why = scheduler_kind(ctx, scheduler, declared)
     for key in declared:                      # a role is the kind's: a mistyped one is never dropped silently
@@ -163,7 +164,7 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Re
                              f"it has {', '.join(getattr(kind, part)) or 'none'}", code="no-such-role", subject=key)
     sources: dict[str, str] = {"scheduler.kind": why, "host": f"platform, {MEMINFO}, {config_probe.GPU_QUERY[0]}",
                                "manager": "the package manager's answers", "environments": "env list",
-                               "settings": "config.toml"}
+                               "settings": settings.FILE_NAME}
     commands = locate(kind.commands, "commands", declared, sources)
     probe_paths = locate(kind.probe, "probe", declared, sources)
     where = config_probe.where(kind, ctx.env)
@@ -198,4 +199,4 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Re
         "sources": sources,
         "notes": notes,
     }
-    return Record.model_validate(data)
+    return MachineRecord.model_validate(data)

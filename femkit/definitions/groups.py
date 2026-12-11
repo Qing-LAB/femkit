@@ -17,7 +17,7 @@ from femkit.core.schema import MANUAL_DIR, Model, chapter_name, refuse
 NAME = r"|[a-z][a-z0-9-]*"
 
 
-class Group(Model):
+class CommandGroup(Model):
     """One command group: what the command line says of it, and what the page draws it by."""
 
     title: str = Field(description="what the page bands it under")
@@ -43,13 +43,13 @@ class Groups(Model):
     them one to one: a group no operation has, or an operation of no group, refused."""
 
     schema_: Literal[1] = Field(alias="schema", description="this file's shape; raised when it changes")
-    groups: dict[str, Group] = Field(min_length=1, description="each command group by its name — the first word of "
+    groups: dict[str, CommandGroup] = Field(min_length=1, description="each command group by its name — the first word of "
                                      "its commands, `\"\"` femkit's own — in the order of work, the order the page "
                                      "lists them in")
 
     @field_validator("groups")
     @classmethod
-    def _names(cls, value: dict[str, Group]) -> dict[str, Group]:
+    def _names(cls, value: dict[str, CommandGroup]) -> dict[str, CommandGroup]:
         bad = [name for name in value if not re.fullmatch(NAME, name)]
         if bad:
             raise ValueError(f"{', '.join(map(repr, bad))}: a group's name is the first word of its commands, "

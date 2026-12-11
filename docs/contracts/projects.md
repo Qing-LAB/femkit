@@ -2,11 +2,11 @@
 
 **Role:** contract
 **Status:** current; what is not built yet is marked so
-**Authority:** where projects live, and the tree of a project: every folder
-and file, what it holds, who writes it, which door reads it, and whether it
-moves with the project. This contract also decides the part kinds and what
-each may cite, the addresses, the one door that every read and write of a
-project passes through, and what femkit writes into a project. What
+**Authority:** where projects live, and the rules of a project's tree,
+whose one declaration is the layout, `femkit/data/project/layout.toml`. This
+contract also decides the part kinds and what each may cite, the addresses,
+the one door that every read and write of a project passes through, the
+check frame beside it, and what femkit writes into a project. What
 each part holds inside is decided by the contract that owns it:
 [`models.md`](models.md) for physics, studies, observables parts and
 analyses; [`geometry.md`](geometry.md) for the geometry script, its contract
@@ -21,13 +21,13 @@ assignment. The reasons are in
 | One **projects root**, set once in `config.toml`, holds the person's global material library, femkit's demos and the person's projects | 1 |
 | Each of femkit's project templates is placed in the root as a **demo**, `demos/<template>`. A demo is an ordinary project, which the person opens, checks and runs, and it is listed as a demo. When femkit changes a demo's template, the demo is replaced only through `project demos`' plan. The plan shows what replacing removes, and waits for the person's yes | 1, 7 |
 | A command names **a project as a whole**: by its path from the root, or by the folder it runs in | 1 |
-| A **project** is parts in a fixed tree: the project file, components, physics, mesh recipes, studies, observables parts, analyses and materials. The tree also holds what runs write | 2 |
+| A **project** is parts in a fixed tree, which the layout declares once: the project file, components, physics, mesh recipes, studies, observables parts and materials. The tree also holds what femkit and runs write | 2 |
 | A **component** is one geometry: its script and the contract that wraps it. Physics and mesh recipes name the groups a contract promises, and a study pairs them. An observables part reads studies | 3 |
 | Parts refer to each other **by name**. A name is a path, and a folder only groups | 3 |
 | The **layout is data**. It declares each part kind's folder, files, schema and writer, whether it moves with the project, and whether the root holds a library of it | 4 |
 | One **address** grammar names every part and every value in it | 5 |
 | **One door**: only `femkit/projects/` forms a path in a project, or reads or writes its files | 6 |
-| Each part **loads on its own**. A broken file is a finding on that part, never a refusal of the project | 6 |
+| Each part **loads on its own**. A broken file is a finding on that part, never a refusal of the project. One **check frame** runs every part kind's check | 6 |
 | femkit **changes no file the person wrote**, except through the page's plain text editor, exactly as they typed it. The person writes every part as text. femkit copies a template they ask for, each key with its help above it, and it writes its own outputs | 7 |
 
 ```mermaid
@@ -84,7 +84,9 @@ More rules:
 - **A command names a project as a whole**, never a loose file or folder
   inside it. It names the project by its path from the projects root
   (`--project bowtie`). With none named, the project is the folder the
-  command runs in, when that folder is the project or lies inside it.
+  command runs in, when that folder is the project or lies inside it. A
+  root stated through a link, as a cluster's file systems often are, is
+  compared by its real path, since the folder a command runs in is one.
   `material import` alone never takes the folder it runs in: it is told
   `--library` or `--project` ([`materials.md`](materials.md) § 7). The
   page lists the projects under the root and creates new ones there.
@@ -96,74 +98,55 @@ More rules:
 
 ## 2. A project's tree
 
-```text
-<project>/
-├── project.toml                    the project file
-├── definitions.py                  the functions that compute definitions
-├── materials/<material>/           the project's own materials
-│   ├── material.toml               the material
-│   └── <table>                     its tables, as material.toml declares them
-├── components/<component>/         one geometry
-│   ├── component.toml              the script's contract, the material assignment
-│   ├── geometry.py                 the geometry script
-│   └── <input file>                the files it reads, as component.toml declares them
-├── physics/<physics>.toml          one physics, on named groups
-├── mesh/<recipe>.toml              one mesh recipe, on named groups
-├── studies/<study>.toml            pairs a component with a physics and a recipe; what varies; its jobs' resources
-├── observables/<o>/                one observables part, reading studies' solutions
-│   ├── observables.toml            the studies it reads, each observable
-│   └── observe.py                  the functions that compute its observables
-├── translators/<t>/                one output translator of the person's own (T)
-│   ├── translator.toml             what it takes, what it gives
-│   └── translate.py                its script
-├── analyses/<analysis>.toml        comparisons and exports, from studies' results
-├── data/                           netCDF files of data a field varying in space takes (T)
-├── custom/                         customization files
-├── cases/<study>/<case id>/case.json  one resolved case of a study
-├── computed/<study>/definitions.nc  a study's computed definitions' values, kept
-├── computed/<study>/held_back.json  femkit's record of each stage prep held back, and why (T)
-├── runs/                           the stages, in calculation folders, and their jobs: the geometry, and for
-│                                   each engine chosen its plan's mesh, convert and solve, then read,
-│                                   translate and observe
-├── results/<analysis>/             what an analysis produces
-├── replaced/<moment>/              in a demo: what a replacement moved aside (§ 7)
-└── .femkit/                        in a demo, femkit's record of the template it was placed from (§ 7)
-```
+A project's tree is declared once, in the layout,
+`femkit/data/project/layout.toml` (§ 4). It names each part kind's folder
+and files, and each folder that holds no part, with what the door forms in
+it. For each, it names its writer and whether it moves with the project. The
+door reads it, and nothing else forms a path in a project (§ 6).
+`femkit schema docs` renders the layout into the reference,
+[`../reference/parts.md`](../reference/parts.md).
 
-| path | holds | written by | moves with the project |
-|---|---|---|---|
-| `project.toml` | Its description, and its definitions ([`models.md`](models.md) § 3). The names of its components and studies (§ 3). The packages its scripts need, each list under the name of the environment that runs those scripts ([`models.md`](models.md) § 2) | the person | yes |
-| `definitions.py` | The functions that compute the project's computed definitions. It holds imports and functions only. It is optional: the layout's project kind lists it under `optional`. Its findings are the project's, with the file and the line ([`models.md`](models.md) § 3; [ADR 0021](../decisions/0021-definitions.md)) | the person; its header is written once by the template | yes |
-| `materials/<m>/` | `material.toml` and its tables ([`materials.md`](materials.md) § 3) | the person; `material import`, for a new one | yes |
-| `components/<c>/component.toml` | The script's contract ([`geometry.md`](geometry.md) § 3), and the material assignment ([`materials.md`](materials.md) § 5) | the person | yes |
-| `components/<c>/geometry.py` | The geometry script ([`geometry.md`](geometry.md) § 2) | the person | yes |
-| `components/<c>/<file>` | A file the script reads, by its path from the component's folder, as its contract declares it ([`geometry.md`](geometry.md) § 3) | the person | yes |
-| `physics/<p>.toml` | One physics ([`models.md`](models.md) § 3) | the person | yes |
-| `mesh/<r>.toml` | One mesh recipe ([`geometry.md`](geometry.md) § 6) | the person | yes |
-| `studies/<s>.toml` | One study ([`models.md`](models.md) § 5) | the person | yes |
-| `observables/<o>/observables.toml` | One observables part: the studies it reads, and each observable with its function, what it takes, its type and its unit ([`models.md`](models.md) § 5.2) | the person | yes |
-| `observables/<o>/observe.py` | The part's script: a function for each observable ([`models.md`](models.md) § 5.2) | the person | yes |
-| `translators/<t>/` | One output translator of the person's own. `translator.toml` says what it takes and the standard form it gives. `translate.py` is its script. It runs in `postprocess` with the project's `[postprocess] packages`, as `observe.py` does ([`workflow.md`](workflow.md) § 2.4). Not built (plan § 4, T) | the person | yes |
-| `analyses/<a>.toml` | One analysis ([`models.md`](models.md) § 10.2) | the person | yes |
-| `data/` | netCDF files the person brings. Each is an array over the coordinates. A field varying in space cites it by its path from this folder and its SHA-256 ([`models.md`](models.md) § 3). It is a folder that holds no part, declared in the layout with its writer, the person. Not built (plan § 4, T) | the person | yes |
-| `custom/` | Customization files ([`models.md`](models.md) § 8) | the person | yes |
-| `cases/<study>/<id>/case.json` | One resolved case of its study ([`models.md`](models.md) § 5.3) | `study prep` | yes |
-| `computed/<study>/definitions.nc` | A study's computed definitions' values: an entry for each distinct set of constants, with the SHA-256s that keep them in sync. It is a folder that holds no part, declared in the layout with its `holds` ([`models.md`](models.md) § 3) | `study prep` | yes |
-| `computed/<study>/held_back.json` | Each stage that `study prep` held back, by its ID, with the finding that holds it: its code, subject, message and steps. So `study flow` and `case list` read why without running an input writer ([`workflow.md`](workflow.md) § 6). Not built (plan § 4, T) | `study prep` | yes |
-| `runs/<study>/` | Each stage's calculation folder, `<kind>/<id>/`. The kinds are `geometry/`, `mesh/`, `convert/`, `solve/`, `read/`, `observe/` and, with T, `translate/`. Every one but the geometry is an engine's, made once a study is prepped for that engine. Each folder holds its request, `stage.json`, its run script and its runs ([`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) § 1). `launch/` holds the launch folders of the batches and sequences that run them. Each holds its request, header, walk, launch record and log ([`jobs.md`](jobs.md) § 1.2; their names, [`workflow.md`](workflow.md) § 7) | The jobs domain's commands write in each folder the door forms ([`framework.md`](framework.md) § 1, rule 2). A run's script writes what is inside its `run-NNN/` ([`jobs.md`](jobs.md) §§ 1–5) | yes |
-| `results/<a>/` | An analysis's products | the analysis | yes |
-| `replaced/<moment>/` | In a demo alone: every file a replacement moved aside, as it stood. These are the person's changed and added files, cases, computed values, runs and results, in one folder for each replacement. They are never read as parts, and femkit never deletes them (§ 7). The layout declares the folder, `[folders.replaced]` | `project demos` | yes |
-| `.femkit/` | In a demo, femkit's record of the template it was placed from, `demo.json` (§ 7). `formulation verify` and `formulation record` hold a benchmark's demo to it ([`models.md`](models.md) § 6.3). It holds no project data. With the map (plan § 4, T, "The map"), `<project>/.femkit/python/` is femkit's folder in every project, written by `project stubs` ([`translation.md`](translation.md) § 10) | femkit | never: local |
+What each place holds is decided by the contract that owns it:
+
+| place | holds | its contract |
+|---|---|---|
+| `project.toml` | The project file. It holds the project's description and its definitions, the names of its components and studies (§ 3), and the packages its scripts need, one list, `[packages]`, which names no environment ([`models.md`](models.md) § 2). It is what makes a folder a project | [`models.md`](models.md) §§ 2, 3 |
+| `definitions.py` | The functions that compute the project's computed definitions: imports and functions only. It is optional, and its findings are the project's | [`models.md`](models.md) § 3; [ADR 0021](../decisions/0021-definitions.md) |
+| `materials/<m>/` | One material of the project's own: `material.toml` and its tables | [`materials.md`](materials.md) § 3 |
+| `components/<c>/` | One geometry: `component.toml`, which holds the script's contract and the material assignment; the script, `geometry.py`; and each file the script reads, as its contract declares it | [`geometry.md`](geometry.md) §§ 2, 3; [`materials.md`](materials.md) § 5 |
+| `physics/<p>.toml` | One physics, on named groups | [`models.md`](models.md) § 3 |
+| `mesh/<r>.toml` | One mesh recipe, on named groups | [`geometry.md`](geometry.md) § 6 |
+| `studies/<s>.toml` | One study: the parts it pairs, what varies, its jobs' resources | [`models.md`](models.md) § 5 |
+| `observables/<o>/` | One observables part: `observables.toml`, the studies it reads and each observable, and `observe.py`, a function for each observable | [`models.md`](models.md) § 5.2 |
+| `custom/` | Customization files | [`models.md`](models.md) § 8 |
+| `cases/` | Each resolved case of a study | [`models.md`](models.md) § 5.3 |
+| `computed/` | A study's computed definitions' values, kept | [`models.md`](models.md) § 3 |
+| `runs/` | Each study's run folder for each machine it is prepared for, `runs/<study>/<machine>/`, named by the machine's record: `runs/<study>/local/` for this machine's own record, and `runs/<study>/cluster-a/` for the record `machines/cluster-a.toml` ([`jobs.md`](jobs.md) § 1). It holds its stage folders and its job folders, each in the form the layout's `holds` declares (§ 4). A machine, once set, never changes; a second machine is a second run folder. A run's script writes inside its own run's folder. The study's run folder for a machine is what is copied to run it elsewhere | [`workflow.md`](workflow.md) § 4; [`jobs.md`](jobs.md) |
+| `results/` | What an analysis produces | [`models.md`](models.md) § 10.2 |
+| `replaced/` | In a demo alone: what each replacement moved aside, as it stood | § 7 |
+| `.femkit/` | In a demo, femkit's record of the template it was placed from. It holds no project data, and it stays local | § 7 |
+
+Four places are not built yet. Analyses, `analyses/<a>.toml`, come with
+plan § 4, M9, and until then `results/` holds nothing. The person's own
+output translators, `translators/<t>/` (§ 3), the netCDF files of data a
+field varying in space takes, `data/`, and prep's record of each stage it
+held back, `computed/<study>/held_back.json`
+([`workflow.md`](workflow.md) § 6), come with plan § 4, T. With the map
+(plan § 4, checklist item 14e), `.femkit/python/` becomes femkit's folder in
+every project, written by `project stubs`
+([`translation.md`](translation.md) § 10). The job folders are not built
+yet (plan § 4, checklist item 14b): today a study's jobs are launch
+folders, at `runs/<study>/<machine>/launch/<name>/`.
 
 - **Only data, facts and design are the project's protected data.** Where
   the page draws a node is not. A position says nothing of what connects to
   what, so it is never stored. The diagram arranges itself, and the person
-  moves blocks freely in the page ([`web.md`](web.md) § 2.2).
+  moves cards freely in the page ([`web.md`](web.md) § 2.2).
 - **One writer each.** A file is written by its writer alone, through the
   door (§ 6). A file in a folder of the tree that no part kind declares is a
-  finding, and it is never read. A run is the one writer that does not ask
-  the door: the door makes its run folder, and what the run writes inside it
-  is its own. When a sentence says who writes a file that a copy or an
+  finding, and it is never read. The jobs domain and a run are the writers
+  that do not ask the door inside a stage folder or a job folder: the door
+  forms the folder's path, and what they write inside it is theirs (§ 6). When a sentence says who writes a file that a copy or an
   archive leaves out, its words for each writer are the layout's `writers`,
   which gives them for every writer.
 - **`component.toml` has one schema**, the `geometry` package's. The part of
@@ -186,7 +169,7 @@ More rules:
 | analysis | `analyses/<a>.toml` | studies and their results |
 | material | `materials/<m>/material.toml` | nothing |
 
-With the map (plan § 4, T, "The map"), a component's `[inputs.definitions]`
+With the map (plan § 4, checklist item 14e), a component's `[inputs.definitions]`
 and an observable's `takes.definitions` and `takes.groups` go, with the
 citations they make, because what a script reads is read from its code
 ([`translation.md`](translation.md) § 9).
@@ -198,8 +181,8 @@ With T, the person's own output translators join as a part kind,
 - It ranks after the studies and before the observables parts that read
   what it gives, in the Results section.
 - It names no environment, since a part names no environment. Its script
-  runs in `postprocess`, with the project's `[postprocess] packages`, as
-  `observe.py` does.
+  runs where `observe.py` runs, with the project's packages, as
+  `observe.py` does ([`models.md`](models.md) § 2).
 - `project check` refuses two chains of translators that reach one standard
   form from one artifact type, the project's own with femkit's. It refuses
   them at the later translator's `gives`
@@ -294,52 +277,22 @@ One function gives each, and no caller sorts on its own:
   tables, and the manual's chapters on writing them. So an observables part
   is shown under Results, after the studies.
 
-```toml
-[kinds.material]
-folder = "materials"
-shape = "folder"
-file = "material.toml"
-schema = "materials.material"      # the key the layout names the schema by: its package, then its name
-rank = 1
-section = "Definitions"         # where a person finds it: one of `sections`, in their order
-library = true                  # the projects root holds a global library of materials, in materials/
-manual = "6-materials.md"       # the manual's chapter each of its files names at its head
-
-[kinds.component]
-folder = "components"
-shape = "folder"
-file = "component.toml"
-files = ["geometry.py"]         # every component holds its script by this name
-schema = "geometry.component"
-rank = 2
-section = "Component"
-
-[folders.cases]
-writer = "femkit"
-moves = "yes"
-holds = { case = "{study}/{id}/case.json" }
-
-[folders.runs]
-writer = "run"
-moves = "yes"
-holds = { stage = "{study}/{kind}/{id}", launch = "{study}/launch/{name}" }
-
-[folders.replaced]              # in a demo: what a replacement moved aside (§ 7)
-writer = "femkit"
-moves = "yes"
-holds = { moment = "{moment}" }
-```
+The declaration itself is the example: `femkit/data/project/layout.toml`,
+each key with its comment, which the reference renders (§ 2). This contract
+keeps its rules and draws no second copy of it.
 
 - **A folder that holds no part** is femkit's or a run's: `cases/`,
-  `runs/`, `results/`, `.femkit/`, and in a demo `replaced/`. Or it is the
-  person's own: `custom/` and, with T, `data/`. Its files are never read as
+  `computed/`, `runs/`, `results/`, `.femkit/`, and in a demo `replaced/`.
+  Or it is the person's own: `custom/` and, with T, `data/`. Its files are never read as
   parts, and none of them is a stray finding. Each such folder declares its
   writer.
 - **What the door forms inside such a folder** is declared there, in
   `holds`. Each form has its name, and its path from the folder. Each step
   it is formed from is a whole step in braces, named once. The forms are a
-  case's file, a stage's folder and a launch folder (§ 6: `case_file`,
-  `stage_folder`, `launch_folder`). A form declared twice, or a form that
+  case's file, a study's kept definitions, a stage's folder and a job's
+  folder, each under the study's run folder for a machine (§ 6:
+  `case_file`, `definitions_file`, `stage_folder`, `job_folder`), and in a
+  demo a replacement's folder (§ 7). A form declared twice, or a form that
   names a step twice, does not load.
 - **An editor's own files** are named by the patterns that `editor_files`
   declares, the one list of them:
@@ -434,42 +387,46 @@ address, `material:<name>` is the project's own material, and
 target exactly. Falling back to the global library is a component's
 assignment's alone ([`materials.md`](materials.md) § 4).
 
-With the map (plan § 4, T, "The map"), a message names a line of the
+With the map (plan § 4, checklist item 14e), a message names a line of the
 person's by its origin, which is the address of the key they wrote it in,
 and a row of an engine's map by its map key
 ([`translation.md`](translation.md) § 4).
 
 The same grammar names a part's own file and what femkit makes. Each is
 named by a form that no part kind can take: the layout refuses a part kind
-named `stage`, `launch` or `job`.
+named `stage` or `job`.
 
 | names | form | example |
 |---|---|---|
 | a file of a folder part, by its path from the part's folder | `<kind>:<name>@<file>` | `component:bowtie@geometry.py` |
-| a stage ([`workflow.md`](workflow.md) § 4) | `stage:<study>/<stage kind>/<id>`. Its last two steps are its kind and its ID, 64 hexadecimal digits | `stage:sweeps/gap/mesh/91c0…` |
-| a launch folder ([`jobs.md`](jobs.md) § 1.2) | `launch:<study>/<name>`. Its name is one step | `launch:potential_distribution/size-0.05m-elmer` |
-| a job launched from this machine ([`jobs.md`](jobs.md) § 5.4) | `job:<id>`, one step | `job:workstation-41822` |
+| a stage ([`workflow.md`](workflow.md) § 4), the same on every machine | `stage:<study>/<stage kind>/<id>`. Its last two steps are its kind and its stage ID, 64 hexadecimal digits | `stage:sweeps/gap/mesh/91c0…` |
+| a job, by its folder ([`jobs.md`](jobs.md)) | `job:<study>/<machine>/<name>`. The machine and the job's name are one step each | `job:potential_distribution/local/size-0.05m-elmer` |
 
 A file's form names only a folder part's other files, because its own file
 is the part. So each file has one address. The made forms are refused where
-a part is asked for.
+a part is asked for. A stage is a fact of the design layer, so its address
+names no machine; its folder on a machine is the run layer's, in that
+machine's run folder.
 
-A study's name has no step that is a stage kind or `launch`, so no study's
-folder under `runs/` lies inside another's. A name that has such a step is a
-finding of `project check` at the project file's `studies`, naming the step.
-So `study prep` refuses it before any case is written. The stage kinds are
-read from their declaration, so a kind added later makes such a name a
-finding then.
+No study's run folder lies inside another's. A study's name has no step
+that is the name of a machine it is prepared for, since
+`runs/<study>/<machine>/` would then lie inside another study's folder.
+Prep, which knows the machine, refuses such a pair before anything is
+written, `machine-in-name`, naming the study and the machine.
+
+Not built yet (plan § 4, checklist item 14b): today a job's folder is
+`launch:<study>/<name>`, and a job launched from this machine is also
+`job:<id>`, its address under `<state>`.
 
 ## 6. The one door — `femkit/projects/`
 
 - **Only this package** forms a path in a project, opens a project's file,
   or writes one. Every other package asks it
   ([`framework.md`](framework.md) § 1, rule 2). Files are read and written
-  by `core/persist.py`. There is one exception. Inside a calculation folder
-  under `runs/`, whose path the door forms, the jobs domain writes, and a
-  run's script writes its run. A calculation folder is the jobs domain's
-  wherever it lies ([`jobs.md`](jobs.md) §§ 1–5).
+  by `core/persist.py`. There is one exception. Inside a stage folder or a
+  job folder under `runs/`, whose path the door forms, the jobs domain
+  writes, and a run's script writes its run. Each is the jobs domain's
+  ([`jobs.md`](jobs.md)).
 - **Finding projects**: the root, the projects under it, and `project new`.
 - **Listing a project**: for each part kind, its tree, meaning its groups
   and the parts in each. It is read from the folders as the layout declares
@@ -545,10 +502,10 @@ finding then.
       and dispersion models, and the step kinds;
     - the engines that `study prep --engine` may name, which a study's
       `[solve.<engine>]` names;
-    - the meshers and the converters, and each engine's plan, read by its
-      one reader;
-    - the stage kinds, and the modules provided by the environment that a
-      stage kind bringing a part runs in;
+    - the meshers and the converters, and each engine's route, read by its
+      engine's one loader;
+    - the stage kinds, and the modules provided by the environment in which
+      the run layer's table runs a part's script;
     - every package that femkit's recipe declares or pins, for each
       environment;
   - the definitions resolved once ([`models.md`](models.md) § 3).
@@ -574,19 +531,20 @@ finding then.
   ([`models.md`](models.md) § 11.2). Within each, the findings go part by
   part in the chain's order, by the layout's ranks, and those on a file that
   is no part's come last. A part that does not load is not checked.
-- **A part's text** is the file as it holds it, comments kept. A value's
-  text is its TOML. Asking for the text of a part that could not be read, or
-  of a value in a part that is not TOML, is refused: a `UsageError`, code
+- **A part's text** is the file as it holds it, comments kept: a part's own
+  file, or a folder part's file. Where that file could not be read, or is not
+  UTF-8 text, asking for its text is refused: a `UsageError`, code
   `unloadable`, whose subject is the address asked for
-  ([`core.md`](core.md) § 9).
+  ([`core.md`](core.md) § 9). A `NodeFile` the graph gives for it carries no
+  text, SHA-256 or save ([`web.md`](web.md) § 7.6).
 - **Every operation** (check, graph, prep, the page) receives the opened
   project. None reads a file again on its own.
 - **One part's file read on its own**, without opening the project, is the
   door's `read_alone(project, layout, address)`. It gives the text of the
   part's own file where the layout puts it, or None where it is not there.
   It is for a reader that needs one table of that file alone, through that
-  table's schema: each project file's `[postprocess]` and `[gmsh]`, for
-  `env install` ([`models.md`](models.md) § 2;
+  table's schema: each project file's `[packages]`, for `env install`
+  ([`models.md`](models.md) § 2;
   [`framework.md`](framework.md) § 5). So a project whose other parts or
   keys do not load still says what it declares there.
 - **femkit's own outputs** are read and written through the door too.
@@ -594,14 +552,12 @@ finding then.
   `write_output(opened, path, data)` writes the file whole, as JSON
   (`core.md` § 4). Each takes a path from the project's folder. Each
   refuses a path outside a folder that the layout declares femkit writes
-  (§ 7), as a `UsageError` `not-femkits`. A stage's calculation folder and a
-  launch folder are formed by the door alone, as the layout declares `runs/`
-  (§ 4):
-  - `stage_folder(opened, study, kind, id)`, `runs/<study>/<kind>/<id>/`;
-  - `launch_folder(opened, study, name)`, `runs/<study>/launch/<name>/`.
-
-  The jobs domain writes inside them ([`jobs.md`](jobs.md) § 1.1;
-  [`workflow.md`](workflow.md) § 5).
+  (§ 7), as a `UsageError` `not-femkits`. A stage folder and a job folder
+  are formed by the door alone, each under the study's run folder for a
+  machine, `runs/<study>/<machine>/`, in the form the layout's `holds`
+  declares (§ 4): `stage_folder(opened, study, machine, kind, id)` and
+  `job_folder(opened, study, machine, name)`. The jobs domain writes inside
+  them ([`jobs.md`](jobs.md)).
 - **A global library** is read through the door too. Opening a project
   lists each library's materials and its record of femkit's copies. It
   loads each library material that a loaded part names
@@ -734,9 +690,9 @@ finding then.
     stored, by `femkit/data/states/demo.toml` ([`core.md`](core.md) § 7). It
     is observed over the facts of its folder and its record: whether the
     record is there, the shipped template's digest against the record's, and
-    each placed file's SHA-256 against the record's. For a folder `held` by
-    a running job, the project folder's table above it decides first (below,
-    managing projects). The first state that holds is its state:
+    each placed file's SHA-256 against the record's. For a folder a running
+    job is in, `in_job`, the project folder's table above it decides first
+    (below, managing projects). The first state that holds is its state:
     - `missing`: there is no folder.
     - `not_a_demo`: a folder with no record that reads, whatever it holds.
       It is never placed over or replaced.
@@ -778,8 +734,8 @@ finding then.
       - `place` for a demo that is `missing`;
       - `replace` for one that is `out_of_date`, or `changed` and named;
       - `leave` for one that is `current`, or `changed` and not named;
-      - none for one that is `held` or `not_a_demo`, which it leaves as it
-        is (below).
+      - none for one that is `in_job` or `not_a_demo`, which it leaves as
+        it is (below).
     - Its plan says which task it does for each demo it acts on. For each
       demo it replaces, the plan says what replacing moves aside into the
       demo's `replaced/` (below).
@@ -803,8 +759,7 @@ finding then.
     - `<moment>` comes from `clock.moment_name`, taken when the demo's
       replacement runs. The plan names what goes aside into `replaced/`, but
       never the moment, which the outcome names ([`api.md`](api.md) § 3).
-    - The addresses of the ended jobs under it are relocated (below,
-      managing projects).
+    - Its jobs' records move with it (below, managing projects).
     - The earlier moments there are kept, and femkit never deletes one. The
       person removes a moment they no longer want, as they remove any folder
       of theirs.
@@ -828,7 +783,7 @@ finding then.
     A demo in a state where it does nothing is left as it is, and every
     other demo is placed or replaced. The left demo's state's refusal (below,
     managing projects) is said in the plan as a finding:
-    - for a demo that is `held` (the project folder's state), a warning
+    - for a demo that is `in_job` (the project folder's state), a warning
       `job-running`, naming each job. Its steps are the state's, its job's
       `job cancel` among them;
     - for one that is `not_a_demo`, an `info` finding `not-a-demo`, naming
@@ -865,11 +820,11 @@ finding then.
     What may be done to a project folder is read from its state. The state
     is observed by `femkit/data/states/project_folder.toml`
     ([`core.md`](core.md) § 7) over the folder's facts:
-    - `held`: a job launched from this machine still runs in it, or one
-      launched on another host that shares this home, which cannot be asked
-      from here: *on HOST: ask there*. The one containment test is the jobs
-      domain's, `jobs.addresses.inside(folder)` ([`jobs.md`](jobs.md)
-      § 5.4).
+    - `in_job`, in a job: a job still runs in it, here or on another host
+      that shares this home, which cannot be asked from here: *on HOST: ask
+      there*. The one test of whether a job runs in a folder is the jobs
+      domain's: the newest start record of each job folder in it, asked
+      once ([`jobs.md`](jobs.md) § 5.1, the job's word).
     - Past that, for a folder under `demos/`, a demo's states (`demo.toml`,
       above).
     - Otherwise `free`.
@@ -878,37 +833,39 @@ finding then.
     gives its words for what it does not allow. This table is the one source
     that a project's row in `project list`, its card on the page, and every
     refusal below read (`Machine.require`):
-    - `free` offers copy, rename, archive, upload and remove.
-    - `held` offers archive, which leaves the running run out, and its job's
-      `job cancel`. It refuses rename, remove and upload, `Refused` ·
-      `job-running`, naming each job.
-    - A demo offers copy, archive and upload, and its own state's next step.
-      It refuses rename and remove, `Refused` · `demo`.
+    - `free` offers copy, rename, archive, upload, remove and its check.
+    - `in_job` offers archive, which leaves the running run out, its job's
+      `job cancel`, and its check. It refuses rename, remove and upload,
+      `Refused` · `job-running`, naming each job.
+    - A demo placed offers its own state's next step, copy, archive, upload
+      and its check. It refuses rename and remove, `Refused` · `demo`.
     - A folder that is `not_a_demo`, the person's own in a demo's place,
-      offers `project rename`, copy, archive, upload and `project remove`, as
-      any project of theirs does.
+      offers `project rename`, copy, archive, upload, `project remove` and
+      its check, as any project of theirs does.
 
     `project list`'s rows carry these actions. The server builds them from
     the table, as it builds a graph node's (`GraphNode.actions`,
     [`web.md`](web.md) § 7.6), and never from a list of the page's.
-  - **Its jobs follow a move.** A move keeps a launch folder's next steps:
-    a rename, a remove, a restore, or a demo's replacement. The launch
-    folder's `maker.json` holds each action without its project. The maker
-    finds the project from the launch folder's own place, through the door
-    ([`workflow.md`](workflow.md) § 5; [`jobs.md`](jobs.md) § 1.1). The jobs
-    domain's one function `jobs.addresses.moved(folder, to)` relocates the
-    address of each ended job whose folder lies under the folder moved. For
-    a folder moved to the trash, it forgets the address. This is a step of
-    each move's plan, named there. A job launched on another host is never
-    relocated or forgotten here.
+  - **Its jobs follow a move.** A job's records, its start records among
+    them, lie in its job folder inside the project, and each names the
+    project by no path of its own. So a rename, a remove, a restore or a
+    demo's replacement moves them with the project, and nothing outside the
+    project is rewritten ([`jobs.md`](jobs.md)). Not built yet (plan § 4,
+    checklist item 14b): the state is named `held` in the code, and its
+    test is `jobs.addresses.inside`, the addresses of the jobs launched
+    from this machine; a launch folder's next steps lie in its
+    `maker.json`; and the jobs domain's
+    `jobs.addresses.moved(folder, to)` relocates the address of each ended
+    job under the folder moved, kept under `<state>`, and forgets it for a
+    folder moved to the trash, as a step of each move's plan.
   - **`project rename NEW`** moves the project's folder to the place that
     `NEW` names under the projects root. It does so in one rename on one
     file system, never over anything there
     (`persist.move(…, replace=False)`), under both names' locks. Nothing
-    inside is rewritten. Every path inside a project is relative (§ 1), and a
-    run's shares are relative links ([`jobs.md`](jobs.md) § 2). So the
-    project works under its new name as before. Its plan names both folders, and the job
-    addresses it relocates.
+    inside is rewritten. Every path inside a project is relative (§ 1), and
+    each file a run takes from an earlier stage is a relative link
+    ([`jobs.md`](jobs.md)). So the project works under its new name as
+    before. Its plan names both folders.
   - **`project remove`** moves the project's folder whole, by the same move,
     to the trash.
     - The trash is the projects root's folder that the layout declares for
@@ -953,8 +910,8 @@ finding then.
       the same folder without a zip, `rsync -a` with the same exclusions,
       from this machine's account and address. For a large project, that is
       the better tool.
-    - A run still going, `held`, is left out whole, and named in the plan
-      and the outcome. It is never sent half.
+    - A run still going is left out whole, and named in the plan and the
+      outcome. It is never sent half.
     - On the person's yes, the plan's facts are read again, under the
       project's lock held shared. The outcome is a file to take away
       ([`api.md`](api.md) § 2.3). `persist.zip_stream` makes it as its files
@@ -1004,7 +961,7 @@ finding then.
     | a new name that breaks the name rule, `.trash/…` among them, since no name can hold a dot-folder; one that opens with a library's folder or `demos/`; or one that lies inside another project (rename, restore) | `UsageError` · `bad-name`, `in-library`, `in-demos`, `inside-project` | the same command with another name |
     | a new name where a file or folder already is (rename, restore) | `Refused` · `exists` | the same command with another name |
     | a move from one file system to another, which would not be one rename (rename, remove, restore) | `Refused` · `cross-device`, naming both folders | moving the folder by hand |
-    | a project `held` (rename, remove, upload) | `Refused` · `job-running`, naming each job | what `held` allows: its archive, and its job's `job cancel`. For a job launched on another host, none: *on HOST: ask there* |
+    | a project a job is in, `in_job` (rename, remove, upload) | `Refused` · `job-running`, naming each job | what `in_job` allows: its archive, and its job's `job cancel`. For a job launched on another host, none: *on HOST: ask there* |
     | a demo (rename, remove) | `Refused` · `demo` | what its state allows: a copy, its archive, its upload, and its own state's next step |
     | a trash entry that is not there (restore) | `UsageError` · `no-such-trashed` | `project list --trash` |
     | `--to` inside the project archived (archive, the command line) | `Refused` · `to-inside` | the same command with `--to` outside it, `~/<name>.zip` |
@@ -1117,19 +1074,17 @@ The findings on a part are its own, by their subject. A file of the part,
 `<kind>:<name>@<file>`, is among those subjects, so a finding in
 `observe.py` is its part's.
 
-| state | observed when | its block shows |
-|---|---|---|
-| `unloadable` | its file does not load | *needs attention* |
-| `errors` | it loads and `project check` has an error on it | *needs attention* |
-| `uses_errors` | it is a study whose own file loads with no error, and a part it uses does not load or has an error | *needs attention* |
-| `complete` | otherwise | *up to date* |
+Its states are `unloadable`, `errors`, `uses_errors` and, otherwise,
+`complete`. Each state's rule, its sentence and its card's word are the
+table's, rendered from it into
+[`../reference/states.md`](../reference/states.md).
 
 A project's state is a count over its parts. It is never a machine of its
 own. Each state's block word ([`web.md`](web.md) § 7.6) is declared beside
 it, in the same file's `[shows]` ([`core.md`](core.md) § 7). A part the
 person changed is not itself out of date: it is what they wrote. What is
 made from it is out of date, and the workflow diagram shows it so
-([`workflow.md`](workflow.md) § 6).
+([`jobs.md`](jobs.md) § 5.5).
 
 **A study that uses a broken part** is in `uses_errors`. It reads *needs
 attention*, though it has no error of its own. Its card shows one line, why
@@ -1150,4 +1105,5 @@ fill their `next` from those rows, and the door's refusals carry theirs
 offered: the first error is the project's next step
 ([`models.md`](models.md) § 11.2). `project new`, and `material import` into
 a project, end with `project check` of that project, since that is what
-writing a project's files leads to.
+writing a project's files leads to: its folder's state's `check` row
+(`project_folder.toml`, § 7).

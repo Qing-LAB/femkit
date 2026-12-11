@@ -1,0 +1,23 @@
+{
+  "engine": "NGSolve 6.2.2606",
+  "measured": "2026-12-09",
+  "square": "the unit square meshed by Netgen at maxh 0.1 m, 136 nodes, eps_r 1, its left side held at 0 V, its top and bottom insulating, each run's condition on its right side, the tables written by femkit's writer and renderer of NGSolve's form and solved by femkit's main loop: the potential its export holds along the right side, one value on each of its 11 nodes, each the value below to within 4e-15 V",
+  "bodies": {"square": {"relative_permittivity": {"value": 1.0, "line": "relative_permittivity = 1.0"}}},
+  "runs": [
+    {"kind": "potential", "value": 1.0, "line": "value = 1.0", "potential": 1.0},
+    {"kind": "surface_charge", "value": 8.8541878188e-12, "line": "value = -8.8541878188e-12", "potential": 1.0},
+    {"kind": "normal_flux", "value": 8.8541878188e-12, "line": "value = 8.8541878188e-12", "potential": -1.0}
+  ],
+  "layered": "the same square in two bodies meshed by Netgen at maxh 0.1 m, 139 nodes, eps_r 1 for x < 0.5 m and 4 beyond, its left side at 0 V and its right at 1 V, its top and bottom insulating, the face x = 0.5 m an interface, its natural section alone: the potential along the face, one value on each of its 11 nodes, each 0.8 V to within 7e-16 V",
+  "layered_bodies": {"low": {"relative_permittivity": {"value": 1.0, "line": "relative_permittivity = 1.0"}},
+                     "high": {"relative_permittivity": {"value": 4.0, "line": "relative_permittivity = 4.0"}}},
+  "faces": [
+    {"kind": "interface", "potential": 0.8}
+  ],
+  "natural": ["insulating"],
+  "inputs": "the lines each run's tables held for the rest of femkit's vocabulary, femkit's writer writing them: the meaning of the square, per unit depth; its step, stationary; its element, lagrange of degree 1, NGSolve's h1ho read back from the space; the vacuum permittivity, the charge s = eps0 giving 1 V; and, on the unit cube meshed by Netgen at maxh 0.25 m, 135 nodes, its left face at 0 V, its right at 1 V, its other faces insulating, the meaning full: the potential at every node x to within 9e-16 V",
+  "meanings": {"per unit depth": "meaning = \"per unit depth\"", "full": "meaning = \"full\""},
+  "steps": {"stationary": "kind = \"stationary\""},
+  "elements": {"lagrange": {"1": "element = \"h1ho\""}},
+  "constants": {"vacuum_permittivity": {"value": 8.8541878188e-12, "line": "vacuum_permittivity = 8.8541878188e-12"}}
+}

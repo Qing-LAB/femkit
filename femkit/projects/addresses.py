@@ -28,6 +28,9 @@ from femkit.core.schema import key_path
 from femkit.core.words import quoted
 from femkit.projects import names
 
+#: What ends an address's form, its first word (projects.md § 5): `component:` of `component:box`. The
+#: page reads it from the bundle (web.md § 8.1).
+FORM_END = ":"
 #: A stage's ID: the SHA-256 of what it is made from, in hexadecimal (workflow.md § 4).
 ID = re.compile(r"[0-9a-f]{64}")
 #: A launch folder's name or a job's ID: one step of a file's path, so never `..` nor hidden.
@@ -165,7 +168,7 @@ def parse(text: str, kinds: Mapping[str, bool], libraries: Collection[str] = (),
     are named (the project file's is not), ``libraries`` names the kinds whose names may open
     with `GLOBAL/`, and ``folders`` maps each kind whose parts are folders to its parts' own file,
     which the part's address alone names."""
-    kind, sep, rest = text.partition(":")
+    kind, sep, rest = text.partition(FORM_END)
     if kind in MADE:
         return MADE[kind](text, rest)
     if kind not in kinds:

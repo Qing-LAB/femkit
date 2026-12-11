@@ -9,9 +9,10 @@ field that states it and the definition it names, or the engine's declared defau
 holds. The writer reads what it needs and leaves the rest unread.
 
 **What it returns** (`Form`): each file of its input as its members in order — a `Section`, its
-heading and its entries, each `Entry` the line spelling handed values by their handles — one, or
-several where one line of the engine's spells several — or a fixed line of the engine's syntax that
-spells none; or a `Block`, text no entry says — with the file's
+heading, the handed values its heading spells, where an engine's input names a group by its
+section's heading, and its entries, each `Entry` the line spelling handed values by their handles —
+one, or several where one line of the engine's spells several — or a fixed line of the engine's
+syntax that spells none; or a `Block`, text no entry says — with the file's
 comment marker, its indent and the line that closes a section; the command; the artifact types this
 solve writes, of those its engine's definition declares; each parameter's row — its name in the
 engine, its default and what the case asks; and what it refuses, each element by its address and
@@ -28,11 +29,11 @@ it as `femkit.engines.form` (framework.md § 1).
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from typing import Any, Union
 
 #: The shape of what a writer is handed and returns (models.md § 2).
-SCHEMA = 4
+SCHEMA = 5
 #: The word femkit writes before each value's origin, in the comment directly above the line that
 #: spells it (models.md § 9.1).
 ORIGIN = "from"
@@ -77,22 +78,35 @@ class Condition:
 class Translation:
     """How one parameter of a condition or source kind, one material property or one constant
     reaches the engine's input from femkit's convention, as the engine's definition declares it: the
-    keyword that holds it, the sign femkit's value takes there (`1` or `-1`), and the unit the
-    keyword takes, which femkit has converted the value into."""
+    keyword that holds it, the sign femkit's value takes there (`1` or `-1`), the unit the keyword
+    takes, which femkit has converted the value into, and the section of the engine's input its line
+    goes in, where the definition declares its sections (translation.md § 6.2)."""
 
     keyword: str
     sign: int
     unit: str
+    section: str | None = None
 
 
 @dataclass(frozen=True)
 class Word:
     """How one of femkit's words — a dimension's meaning, a step's kind, an element — reaches the
-    engine's input, as the engine's definition declares it: the keyword that holds it and the
-    engine's own word, as its input writes it."""
+    engine's input, as the engine's definition declares it: the keyword that holds it, the engine's
+    own word, as its input writes it, and the section its line goes in, where the definition
+    declares its sections."""
 
     keyword: str
     word: str
+    section: str | None = None
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where the line of one of the engine's declared defaults goes, where its definition says it:
+    the section of its input and the keyword (translation.md § 6.3)."""
+
+    section: str | None
+    keyword: str | None
 
 
 @dataclass(frozen=True)
@@ -101,6 +115,8 @@ class Handed:
 
     formulation: str
     unknown: str                         # the formulation's declared name of its field: `potential`
+    step_name: str                       # the study's step the solve solves, by its name: `potential`
+    physics_name: str                    # the physics part that step solves, by its name: `electrostatics`
     step: Value                          # the step's kind: `stationary`
     dimension: int
     meaning: Value                       # what the dimension means for the formulation
@@ -126,6 +142,10 @@ class Handed:
     steps: dict[str, Word] = field(default_factory=dict)      # each step kind it takes: its row
     elements: dict[str, dict[int, Word]] = field(default_factory=dict)   # each element family it writes, by
     #   each degree: its row
+    default_rows: dict[str, Place] = field(default_factory=dict)   # each default, by its name: where its line
+    #   goes, where the definition says it
+    sections: dict[str, str] = field(default_factory=dict)   # its input's sections, the closed list, in their
+    #   order, each with the level it lies at: the case, a step, a physics or a group (translation.md § 6.4)
     schema: int = SCHEMA
 
     def values(self) -> list[Value]:
@@ -149,8 +169,13 @@ class Entry:
 
 @dataclass(frozen=True)
 class Section:
+    """A section of a file: its heading, its entries, and the handed values its heading spells, by
+    their handles — a group's name, where the engine's input names a group in a heading — whose
+    origin femkit writes directly above the heading, as above an entry's line."""
+
     heading: str
     entries: tuple[Entry, ...]
+    handles: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -200,38 +225,25 @@ def rows(form: Form) -> list[dict]:
     return [asdict(r) for r in form.parameters]
 
 
-def handed_of(held: dict, **tables: Any) -> Handed:
-    """What a writer is handed, from the JSON a parser's declared `write` fixture states — the case's
-    fields of a `Handed` as `dataclasses.asdict` writes them — with ``tables``, the fields the
-    engine's definition fills (models.md § 9.1). Refused: another
-    `schema`, and a field `Handed` or `Group` has not, or lacks, so a fixture written before a change
-    of shape is found, never read as if current. ``tables`` is what `models.inputs.tables` builds."""
-    if held.get("schema") != SCHEMA:
-        raise ValueError(f"what a writer is handed is schema {SCHEMA}, not {held.get('schema')}")
-    named = {f.name for f in fields(Handed)}
-    stale, missing = sorted(set(held) - named), sorted(named - set(held) - set(tables))
-    if stale or missing or set(held) & set(tables):
-        raise ValueError(f"what a writer is handed: stale {stale}, missing {missing}, "
-                         f"both in the fixture and handed {sorted(set(held) & set(tables))}")
+#: The fields of what a writer is handed that a solve's record holds none of (workflow.md § 4): the
+#: words femkit writes beside each value — its origin, a default's reason — and the schema of this
+#: module. Fields of femkit's dataclasses, never a key of a table, which may be a name of the person's.
+UNRECORDED = {(Value, "origin"), (Handed, "schema")}
 
-    def value(v: dict) -> Value:
-        return Value(**v)
 
-    def table(named: dict) -> dict[str, Value]:
-        return {k: value(v) for k, v in named.items()}
+def recorded(handed: Handed) -> dict:
+    """The writer input as a solve's record holds it (workflow.md § 4; models.md § 9.4): every field
+    of ``handed``, each value with its handle, its value and its unit — never a sentence femkit
+    writes beside it, nor this module's schema, which are femkit's own, so rewording a sentence
+    makes no solve anew. Every key of every table is kept, whatever it is named."""
+    def kept(held: Any) -> Any:
+        if is_dataclass(held) and not isinstance(held, type):
+            return {f.name: kept(getattr(held, f.name)) for f in fields(held)
+                    if (type(held), f.name) not in UNRECORDED}
+        if isinstance(held, dict):
+            return {str(k): kept(v) for k, v in held.items()}       # as JSON keys them
+        if isinstance(held, (list, tuple)):
+            return [kept(v) for v in held]
+        return held
 
-    def conditions(listed: list) -> tuple[Condition, ...]:
-        return tuple(Condition(c["group"], c["kind"], table(c["values"])) for c in listed)
-
-    def plain(v: Any) -> Any:
-        return v
-
-    # Each field a fixture states, by its reader: a field of `Handed` with none is a KeyError, never
-    # read as raw JSON.
-    read = {"formulation": plain, "unknown": plain, "dimension": plain, "schema": plain,
-            "step": value, "meaning": value, "scaling": value, "mesh": value,
-            "groups": lambda listed: tuple(Group(**{**g, "value": value(g["value"])}) for g in listed),
-            "materials": lambda assigned: {g: table(p) for g, p in assigned.items()},
-            "conditions": conditions, "sources": conditions,
-            "numerics": table, "constants": table, "statements": table}
-    return Handed(**{k: read[k](v) for k, v in held.items()}, **tables)
+    return kept(handed)

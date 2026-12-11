@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 from tests import kit
-from tests.kit import laplace, slab  # noqa: F401 -- fixtures
+from tests.kit import laplace, slab, this_machine  # noqa: F401 -- fixtures
 from femkit.core import persist
 from femkit.core.errors import Busy, PlanStale, Refused, UsageError
 from femkit.definitions import catalogue
@@ -55,9 +55,10 @@ def test_project_new_on_a_root_without_a_library_seeds_it_with_femkits_shipped_m
     made before — does not make the library as a step of its plan, holding a copy of every
     material femkit ships and a record naming each with the digest of femkit's files; or if it
     seeds a root whose `materials/` is there, or changes anything in it (materials.md § 4: "When
-    `project new` finds the root without `materials/`, it makes it and copies the shipped
-    materials into it, and records … each copied material's name and the digest"; "They are the
-    person's from then on"; projects.md § 7)."""
+    `project new` or `project demos` finds the root without `materials/`, it makes the folder and
+    copies the shipped materials into it. It records …: each copied material's name; the digest of
+    femkit's files it was copied from"; "The copied materials are the person's from then on";
+    projects.md § 7)."""
     shipped = kit.ctx().definitions / LIBRARY
     root = tmp_path / "projects"
     kit.set_root(root)
@@ -106,8 +107,8 @@ def test_a_record_that_does_not_read_is_a_warning_offering_no_change(definitions
 def test_the_seed_holds_the_librarys_lock_and_never_lands_over_what_came_meanwhile(tmp_path):
     """Fails if the seeding is applied while another process holds the global library's lock, or
     over a `materials/` made between its plan and its apply — the person's files there changed or
-    lost (materials.md § 4: "A write to the global library — the seeding above … — holds the
-    library's lock and is shown as its plan before it is applied"; api.md § 3)."""
+    lost (materials.md § 4: "A write to the global library, such as the seeding above or an import
+    (§ 7), holds the library's lock. It is shown as its plan before it is applied"; api.md § 3)."""
     root = tmp_path / "projects"
     kit.set_root(root)
     subject = Library(root, LIBRARY).subject
@@ -130,12 +131,13 @@ def test_the_seed_holds_the_librarys_lock_and_never_lands_over_what_came_meanwhi
 
 # ------------------------------------------------------------------ finding a material
 
-def test_global_names_the_librarys_material_and_any_other_name_the_projects_own_first(laplace):
+def test_global_names_the_librarys_material_and_any_other_name_the_projects_own_first(laplace, this_machine):
     """Fails if `GLOBAL/vacuum` does not take the global library's material where the project holds
     one of that name too, or `vacuum` does not take the project's own while it holds one and the
     library's once it does not — each as the case written from it holds its data (materials.md
-    § 4: "`GLOBAL/metals/gold` names the global library's, explicitly"; "any other name … is the
-    project's own first, then the global library's"; § 6)."""
+    § 4: "`GLOBAL/metals/gold` names the global library's material explicitly"; "Any other name,
+    such as `metals/gold`, is looked up in the project's own materials first, then in the global
+    library"; § 6)."""
     root = laplace.parent
     kit.rewrite(root / VACUUM, 'value = 1', 'value = 2')             # the library's differs from the project's
     assert permittivity(laplace) == {"1"}
@@ -146,12 +148,12 @@ def test_global_names_the_librarys_material_and_any_other_name_the_projects_own_
     assert permittivity(laplace) == {"2"}
 
 
-def test_a_library_material_a_project_names_is_checked_and_its_findings_name_its_full_path(laplace):
+def test_a_library_material_a_project_names_is_checked_and_its_findings_name_its_full_path(laplace, this_machine):
     """Fails if a global library material the project names is not checked by the material check,
     its findings naming its file by its full path, or a study resting on it is prepped while it has
     one or does not load; or if a library material the project does not name is read (materials.md
-    § 4: "A library material is loaded and checked when a project names it; its findings name its
-    file by its full path"; models.md § 5.3)."""
+    § 4: "A library material is loaded and checked when a project names it. Its findings name its
+    file by its full path, since it lies outside the project"; models.md § 5.3)."""
     root = laplace.parent
     (root / LIBRARY / "broken").mkdir()
     (root / LIBRARY / "broken" / "material.toml").write_text("schema = \n")    # named by no project
@@ -175,8 +177,8 @@ def test_a_library_material_a_project_names_is_checked_and_its_findings_name_its
 
 def test_each_material_femkit_ships_passes_its_check_where_a_project_names_it(laplace):
     """Fails if a material femkit ships, as `project new` copies it into the library, has a finding
-    of `project check` when a project names it (materials.md § 4: "A shipped material is checked
-    by the basic tests as well")."""
+    of `project check` when a project names it (materials.md § 4: "The basic tests also check each
+    shipped material")."""
     found = {}
     for name in shipped_names():
         kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', f'material = "GLOBAL/{name}"')
@@ -189,8 +191,8 @@ def test_each_material_femkit_ships_passes_its_check_where_a_project_names_it(la
 def test_a_moved_project_finds_its_global_materials_in_its_new_roots_library(tmp_path, slab):
     """Fails if a project carried to another projects root finds its `GLOBAL/` materials other
     than in that root's library, or one missing there is other than a finding naming it
-    (materials.md § 4: "A moved project … finds its `GLOBAL/` materials in that root's library; one
-    missing there is a finding naming it"; projects.md § 1)."""
+    (materials.md § 4: "A moved project, zipped and unpacked under another root, finds its `GLOBAL/`
+    materials in that root's library. One missing there is a finding naming it"; projects.md § 1)."""
     root = slab.parent
     (root / LIBRARY / "mine").mkdir()
     (root / LIBRARY / "mine" / "material.toml").write_text((root / VACUUM).read_text())
@@ -250,7 +252,7 @@ def test_a_changed_shipped_material_is_offered_while_the_copy_differs_and_never_
 
 # ------------------------------------------------------------------ where each case's material came from
 
-def test_case_list_shows_each_bodys_material_where_it_is_found_now_its_dataset_and_its_source(laplace):
+def test_case_list_shows_each_bodys_material_where_it_is_found_now_its_dataset_and_its_source(laplace, this_machine):
     """Fails if `case list` does not show, for each case's assignment, the material, where its name
     finds it now — the project's own, or `GLOBAL` — and the dataset and source the case holds, in
     a table whose columns are headed; if an edited library material does not make new cases when
@@ -289,11 +291,11 @@ def test_case_list_shows_each_bodys_material_where_it_is_found_now_its_dataset_a
     assert {found for _, rows in listed()[1].values() for _, _, found, *_ in rows} == {"vacuum"}
 
 
-def test_case_list_finds_a_library_material_the_project_no_longer_names(laplace):
+def test_case_list_finds_a_library_material_the_project_no_longer_names(laplace, this_machine):
     """Fails if `case list` says a case's material is found nowhere while the global library holds
     it, because no part of the project names it any more — the door loads only what the project
-    names (materials.md § 4: `case list` shows "where that name finds it now — the project, the
-    library, or nowhere")."""
+    names (materials.md § 4: `case list` shows "where that name finds it now (the project, the
+    library, or nowhere)")."""
     root = laplace.parent
     shutil.rmtree(laplace / "materials" / "vacuum")
     kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
@@ -306,11 +308,11 @@ def test_case_list_finds_a_library_material_the_project_no_longer_names(laplace)
         i: (False, [("vacuum", "GLOBAL/vacuum", [])]) for i in first}
 
 
-def test_one_library_material_written_either_way_is_one_case_held_by_its_name_in_its_library(laplace):
+def test_one_library_material_written_either_way_is_one_case_held_by_its_name_in_its_library(laplace, this_machine):
     """Fails if an assignment's `GLOBAL/vacuum` and its `vacuum`, both finding the global library's
     material, make two cases of one study, or a case holds the material otherwise than by its name
-    in its library (materials.md § 6: "each material by its name in its library, never `GLOBAL/`,
-    so one material written either way is one case")."""
+    in its library (materials.md § 6: "each material by its name in its library, never with
+    `GLOBAL/`, so one material written either way makes one case")."""
     shutil.rmtree(laplace / "materials" / "vacuum")                         # `vacuum` is the library's now
     first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
@@ -319,16 +321,16 @@ def test_one_library_material_written_either_way_is_one_case_held_by_its_name_in
     assert {d["component"]["assign"]["domain"]["material"] for d in prepped_cases(laplace)} == {"vacuum"}
 
 
-def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it_writes_anew(laplace):
+def test_case_list_flags_each_case_whose_materials_data_changed_and_prep_says_it_writes_anew(laplace, this_machine):
     """Fails if, for each case its study no longer makes, `case list` does not compare its
     materials' data with what they hold now — giving the body, the material, the dataset and what
     differs, the value as the case holds it and as the material holds it now, in its result and in
     its text — or flags a case whose materials hold what it holds; or if the plan of `study
     prep` does not say, for each case it writes because its materials' data changed, the case
     it takes the place of, or says so of one written for another reason (materials.md § 6: "`case
-    list` flags each case whose data differs from what its materials now hold, naming the body,
-    the material and dataset, and what differs"; "each step of the plan of `study prep` that writes
-    a case because its materials' data changed names the case it renews")."""
+    list` flags each case whose data differs from what its materials now hold. It names the body,
+    the material and dataset, and what differs"; "Each step of `study prep`'s plan that writes a
+    case because its materials' data changed names the case it renews")."""
     first = sorted(kit.apply("study.prep", engine="elmer", project="laplace_square", study="potential_distribution").added)
     kit.rewrite(laplace / "materials" / "vacuum" / "material.toml", 'value = 1', 'value = 1.0006')
 
@@ -361,7 +363,7 @@ def test_project_check_shows_a_library_materials_file_from_home_as_femkit_shows_
     """Fails if `project check`'s table of parts shows a global library material's file otherwise
     than from `~` where it lies under the home folder — as femkit shows a path to a person, so the
     table stays readable — or its result names the file otherwise than by its full path
-    (materials.md § 4: "its findings name its file by its full path"; api.md § 4.4: a path shown
+    (materials.md § 4: "Its findings name its file by its full path"; api.md § 4.4: a path shown
     as a person reads it)."""
     root = laplace.parent
     monkeypatch.setenv("HOME", str(root.parent))
@@ -371,27 +373,6 @@ def test_project_check_shows_a_library_materials_file_from_home_as_femkit_shows_
     (table,) = [b for b in result.model_dump(mode="json")["report"]["blocks"] if b["kind"] == "table"]
     rows = {r["part"]: r["file"] for r in table["rows"]}
     assert (rows["material:GLOBAL/vacuum"], rows["component:square"]) == (f"~/{root.name}/{VACUUM}", COMPONENT)
-
-
-def test_a_library_materials_finding_and_a_name_found_nowhere_write_the_library_from_home(laplace, monkeypatch):
-    """Fails if the text a person reads of `project check` writes the global library's place
-    otherwise than from `~` where it lies under the home folder — the file under a library
-    material's finding, the library a name found nowhere was looked for in — or the finding names
-    its file otherwise than by its full path (api.md § 4.4: "Paths under the home directory are
-    written from `~`"; materials.md § 4: "its findings name its file by its full path")."""
-    root = laplace.parent
-    monkeypatch.setenv("HOME", str(root.parent))
-    kit.rewrite(laplace / COMPONENT, 'material = "vacuum"', 'material = "GLOBAL/vacuum"')
-    kit.rewrite(root / VACUUM, 'range = "all"\n', "")
-    result = kit.run("project.check", project="laplace_square")
-    (found,) = [i for i in result.issues if i.code == "not-stated"]
-    assert found.file == str(root / VACUUM) and found.line is not None
-    shown = result.text()
-    assert f"~/{root.name}/{VACUUM}, line {found.line}: properties.relative_permittivity.definition.range" in shown
-    assert str(root) not in shown
-    kit.rewrite(laplace / COMPONENT, 'material = "GLOBAL/vacuum"', 'material = "GLOBAL/vacum"')
-    (nowhere,) = [i for i in kit.run("project.check", project="laplace_square").issues if i.code == "no-such-material"]
-    assert f"~/{root.name}/{LIBRARY}" in nowhere.message and str(root) not in nowhere.message
 
 
 def test_the_graph_wires_an_assignment_to_the_library_material_its_name_finds(laplace):

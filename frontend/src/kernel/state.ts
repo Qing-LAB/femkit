@@ -6,6 +6,7 @@
 // selection.
 
 import type { ContextPart } from "../generated/schemas";
+import bundle from "../generated/bundle.json";
 import { store } from "./store";
 
 /** The page's own keys beside the context's: the workspace in view, the node selected, the
@@ -15,7 +16,7 @@ export const SELECTED = "selected";
 export const OPERATION = "operation";
 
 export type PageState = Record<string, string>;
-const HIDDEN = new Set(["token"]);   // the access token, taken by the client and never mirrored
+const HIDDEN = new Set([bundle.grammar.token]);   // the access token's key, taken by the client, never mirrored
 
 function fromAddress(): PageState {
   const state: PageState = {};

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import shlex
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,8 @@ from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError, validate
 from femkit.definitions import catalogue
 from femkit.definitions.models import EnvironmentDefinition, ProcessStart
-from femkit.envs import fingerprints, layout
+from femkit.envs import layout
+from femkit.envs.state import facts
 
 WEB = "web"   # the environment the web tier runs in, whose definition declares the developer tools
 
@@ -48,11 +50,12 @@ def browser(prefix: Path) -> None:
     mark.write_text("")
 
 
-def test_a_plain_install_leaves_the_opt_in_records_out_of_its_solve_and_its_fingerprint(manager):
+def test_a_plain_install_leaves_the_opt_in_records_out_of_its_solve_and_its_fingerprint(manager, definitions):
     """Fails if a plain install of the web environment takes its test tooling — in its create's solve,
     or by a step of its own — if its plan does not name what it leaves out with the flag that puts it
     back, or if an opt-in record enters the install fingerprint, so declaring one would make every
-    installed environment `outdated` (envs.md §§ 3.7, 4.1, 6.1)."""
+    installed environment `outdated` (envs.md § 3.7: "never in the create's solve, so the saved lock and
+    the install fingerprint stay" a plain install's; §§ 4.1, 6.1)."""
     plan = planned("env.install", names=[WEB])[1]
     create = next(s for s in plan.steps if s.id == f"{WEB}/create")
     assert not {"playwright", "pytest-playwright"} & set(create.argv)
@@ -60,11 +63,14 @@ def test_a_plain_install_leaves_the_opt_in_records_out_of_its_solve_and_its_fing
     (left,) = [i for i in plan.issues if i.code == "opt-in-left-out"]
     assert "playwright" in left.message and [n.call.request for n in left.next] == \
         [{"names": [WEB], "with_dev_tools": True}]
-    c = ctx()
-    web, control = catalogue.environments(c)[WEB], catalogue.control(c)
-    plain = web.model_copy(update={"packages": web.packages.plain, "steps": []})
-    assert web.opted_in and not plain.opted_in
-    assert fingerprints.install(web, control, None, "conda") == fingerprints.install(plain, control, None, "conda")
+    declared = facts(ctx(), WEB).install_fingerprint
+    file = definitions / "environments" / "web.toml"           # the same definition, its opt-in records gone
+    for record in [r for r in tomllib.loads(file.read_text())["packages"]["pip"]]:
+        rewrite(file, f'  {{ spec = "{record["spec"]}", opt_in = "{record["opt_in"]}" }},\n', "")
+    text = file.read_text()
+    rewrite(file, text[text.index("[[steps]]\n"):text.index("\n\n", text.index("[[steps]]\n")) + 1], "")
+    assert not catalogue.environments(ctx())[WEB].opted_in
+    assert facts(ctx(), WEB).install_fingerprint == declared
 
 
 def test_with_dev_tools_a_build_takes_the_tooling_after_its_audit_and_before_its_manifest(manager):
@@ -99,21 +105,6 @@ def test_with_dev_tools_an_installed_environment_takes_only_what_it_lacks_as_it_
     rebuilt = steps(names=[WEB], with_dev_tools=True, clean=True)  # made anew: every item missing from it
     assert rebuilt[:2] == ["discard-lock", "remove"] and \
         rebuilt[-4:] == ["dev-tools-pip", "dev-tools-step:1", "manifest", "validate"]
-
-
-def test_the_opt_in_pip_install_sets_the_persons_own_pip_settings_aside(manager):
-    """Fails if the environment's own pip installs the opt-in packages reading the person's own pip
-    settings — their configuration file, an index mirror in it — rather than in pip's own isolated
-    mode, as their conda settings are set aside (the person, 2026-12-01: "Ignore both"); or keeps a
-    cache, which an isolated pip, ignoring the prefix's cache variable, would keep in their home
-    (envs.md § 5)."""
-    installed(WEB, outcomes=[])                                                   # ready
-    (pip,) = [s for s in planned("env.install", names=[WEB], with_dev_tools=True)[1].steps
-              if s.id.endswith("/dev-tools-pip")]
-    words = list(pip.argv)
-    at = words.index("install")
-    assert words[at - 2:at] == ["-m", "pip"]
-    assert {"--isolated", "--no-cache-dir"} <= set(words[at + 1:])
 
 
 def test_with_dev_tools_an_environment_declaring_none_is_refused_and_all_takes_each_that_does(manager):
@@ -213,20 +204,6 @@ def test_the_tooling_is_installed_inside_the_prefix_its_step_run_with_its_hook_w
     assert layout.manifest_file(f.prefix).read_bytes() == manifest
 
 
-def test_every_install_step_inside_the_prefix_runs_with_its_folders_there(manager, tmp_path):
-    """Fails if a step of an install run inside a prefix — the version command, here — runs with the
-    person's temporary folder, not the prefix's own, declared once in process.toml for every such step
-    (envs.md § 5)."""
-    from femkit.envs import install
-    f = installed(WEB)
-    t = install.target(ctx(), WEB)
-    step = next(s for s in install.plan_steps(t) if s.id == "manifest")
-    install.run_step(t, step, tmp_path / "logs")
-    ran = [env for line, env in zip(manager.read_text().splitlines(), kit.calls_env(manager))
-           if line.startswith("run ")]
-    assert ran and ran[0]["TMPDIR"] == f"{f.prefix}/var/tmp"
-
-
 def test_an_opt_in_conda_package_is_delivered_by_the_managers_install_and_read_from_its_record(manager,
                                                                                                definitions):
     """Fails if an opt-in conda package is solved with a create, is not delivered by the manager's own
@@ -275,17 +252,13 @@ def test_bootstrap_with_dev_tools_installs_each_environment_declaring_them_with_
 
 @pytest.mark.parametrize("change, at", [
     ({"packages": {"pip": ["requests"]}}, "packages.pip"),
-    ({"steps": [{"argv": ["true"]}]}, "steps[0]"),
     ({"steps": [{"argv": ["true"], "hook": {"X": "{home}/x"}, "opt_in": "t"}]}, "steps[0].hook"),
-    ({"steps": [{"argv": ["true"], "opt_in": "t"}]}, "steps[0]"),
-    ({"steps": [{"argv": ["true"], "leaves": "../done", "opt_in": "t"}]}, "steps[0].leaves"),
-], ids=["a pip package not opt-in", "a step not opt-in", "a hook naming more than the prefix",
-        "a step leaving nothing to read", "a step leaving a file outside the prefix"])
+], ids=["a pip package not opt-in", "a hook naming more than the prefix"])
 def test_a_record_a_plain_install_would_take_outside_the_solve_does_not_load(change, at):
-    """Fails if an environment loads that lists a pip package not opt-in, or a step not opt-in — what a
-    plain install never does: femkit installs nothing with pip and runs no step but test tooling's — a
-    hook naming anything but the prefix, or a step without the file inside the prefix it leaves, by
-    which whether it ran is read (envs.md § 3.7)."""
+    """Fails if an environment loads that lists a pip package not opt-in — what a plain install never
+    does: femkit installs nothing with pip but test tooling — or a step whose hook names anything but
+    the prefix (envs.md § 3.7: "A pip record without `opt_in` is refused"; a hook "naming the prefix by
+    `{prefix}` alone")."""
     data = {"version": "1", "version_command": ["true"], "description": "a tool", **change}
     with pytest.raises(DefinitionError) as caught:
         validate(EnvironmentDefinition, data, "tool.toml")

@@ -80,8 +80,8 @@ $ femkit project demos --yes
   laplace_square     missing  placed
   layered_capacitor  missing  placed
 next -- check each:
-    femkit project check --project demos/laplace_square
-    femkit project check --project demos/layered_capacitor
+    femkit project check --project demos/laplace_square   # check it
+    femkit project check --project demos/layered_capacitor   # check it
 ```
 
 The first `project demos` — or your first project, whichever comes first —
@@ -159,7 +159,7 @@ $ femkit project new square --from laplace_square --yes
   project.toml
   studies/potential_distribution.toml
 next -- check the new project:
-    femkit project check --project square
+    femkit project check --project square   # check it
 ```
 
 A second project, from the other template:
@@ -186,7 +186,7 @@ $ femkit project new layers --from layered_capacitor --yes
   project.toml
   studies/potential_distribution.toml
 next -- check the new project:
-    femkit project check --project layers
+    femkit project check --project layers   # check it
 ```
 
 Your projects root now holds this:
@@ -218,6 +218,11 @@ Your projects root now holds this:
 Chapter 3 goes through each of these files. The Laplace template carries a
 `vacuum` of its own beside your library's; a project's own material comes
 first (chapter 6).
+
+On the page, the projects list is `project list`: a card for each project,
+and a card for each template that starts a new project from it,
+`project new`. Each project's card carries its copy, `project new --from`
+that project.
 
 `project list` shows your projects, each with its studies:
 
@@ -256,7 +261,7 @@ $ femkit project new gaps/narrow --from laplace_square --yes
   project.toml
   studies/potential_distribution.toml
 next -- check the new project:
-    femkit project check --project gaps/narrow
+    femkit project check --project gaps/narrow   # check it
 $ femkit project list
 [project list] 5 projects in ~/femkit-projects
   name                     studies                 demo
@@ -322,7 +327,7 @@ $ femkit project new layers_thin --from layers --yes
   - not copied: femkit ignores this file: it is no part of the project
       notes.txt
 next -- check the new project:
-    femkit project check --project layers_thin
+    femkit project check --project layers_thin   # check it
 ```
 
 The copy keeps `custom/plot.py`, and leaves out `notes.txt`, saying so in a
@@ -364,10 +369,11 @@ next -- for the demos:
 ```
 
 `project demos` alone leaves a demo you changed as it is; naming it puts
-femkit's example back. Nothing is deleted: every file that is not femkit's
-example as it placed it — your changed and added files, and the demo's
-cases, runs and results — is moved, as it stood, into the demo's folder
-`replaced/`, under the moment it was moved:
+femkit's example back. On the page, a demo's card shows its state and
+carries this same command as its action. Nothing is deleted: every file
+that is not femkit's example as it placed it — your changed and added
+files, and the demo's cases, runs and results — is moved, as it stood, into
+the demo's folder `replaced/`, under the moment it was moved:
 
 ```console
 $ femkit project demos laplace_square --yes
@@ -381,7 +387,7 @@ $ femkit project demos laplace_square --yes
   name            moved
   laplace_square  mesh/uniform.toml
 next -- check each:
-    femkit project check --project demos/laplace_square
+    femkit project check --project demos/laplace_square   # check it
 ```
 
 femkit never deletes what is in `replaced/`: remove a moment you no longer
@@ -403,7 +409,7 @@ $ femkit project rename thin --project layers_thin --yes
 [1/1] move ~/femkit-projects/layers_thin to ~/femkit-projects/thin
 [project rename] layers_thin renamed: ~/femkit-projects/thin
 next -- then:
-    femkit project check --project thin
+    femkit project check --project thin   # check it
 ```
 
 `project remove` moves a project whole to the projects root's trash,
@@ -441,7 +447,7 @@ $ femkit project restore --trashed thin-20261130T220200.353455Z --as thin_again 
 [1/1] move ~/femkit-projects/.trash/thin-20261130T220200.353455Z back to ~/femkit-projects/thin_again
 [project restore] thin-20261130T220200.353455Z restored: ~/femkit-projects/thin_again
 next -- then:
-    femkit project check --project thin_again
+    femkit project check --project thin_again   # check it
 ```
 
 Neither moves a demo — `project demos` alone places and replaces one — nor a
@@ -457,11 +463,19 @@ next -- instead:
     femkit project new NAME --from demos/layered_capacitor   # copy it to a new project
     femkit project archive --project demos/layered_capacitor   # write it as one zip
     femkit project upload --project demos/layered_capacitor --folder FOLDER --file FILE   # upload a file into it
+    femkit project check --project demos/layered_capacitor   # check it
 ```
+
+The last of these, `project upload`, is the page's alone: on the page, it
+is the project card's upload (below); in your shell, you copy the file in
+yourself.
 
 A folder of yours where a demo goes is yours: rename it out of the way, or
 move it to the trash as any project. To bring it back from the trash, give
 it a name of yours with `--as`, since `demos/` is femkit's.
+
+On the page, a project's card on the projects list carries its rename and
+its move to the trash, each showing its plan first.
 
 ## A project as one zip
 
@@ -495,8 +509,9 @@ next -- or copy the same files without a zip, on the machine they go to:
 is refused. A file that grows while the zip is made goes in as it was when
 the plan measured it, and the operation's log names it.
 
-On the web page, the same archive comes as your browser's download. Unzipped
-under another computer's projects root, the project works there as here.
+On the web page, the same archive comes from the project's card, as your
+browser's download. Unzipped under another computer's projects root, the
+project works there as here.
 
 ## A file from the web page
 
@@ -511,6 +526,8 @@ through the page's text editor instead, which shows first what the change
 does (chapter 4). A file's name is letters, digits, `.`, `_` and `-`, not
 starting with `.` or `-`. The largest file an upload takes is your setting
 `web.upload_max_mb` (chapter 1); while it is unset, no upload is taken.
+The upload is the page's alone: in your shell, you copy the file into the
+project yourself.
 
 ## Your files are yours
 

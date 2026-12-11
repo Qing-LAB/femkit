@@ -6,7 +6,8 @@ case's finished solve, in `postprocess`, as the observe stage's program:
 OBSERVE is the `observe` document folder writing wrote: each observable of the part by its name —
 its function, its declared type, its SI unit (`units`), its declared unit, its description and its
 dimensions — what each function's `takes` names: each definition's value at the case's point, in
-SI; the study and the engine; the folder of the solve it reads, as its request names it, and the
+SI, by its declared type — a complex one written `[real, imaginary]`, handed back as a complex
+number; the study and the engine; the folder of the solve it reads, as its request names it, and the
 file of the run's records of what it shared; the part's script; and the file's provenance. Each
 ROLE=PATH is a file the run shares, by its role: `outputs.<role>`, the files the solve's form says
 it writes; `forms.<form>`, each standard form the part takes; `report`, the engine's mesh report
@@ -22,7 +23,7 @@ document gives and the SHA-256 of the script it ran; it writes RETURNED, a `retu
 document — each refusal, the observable and why — which the generic check of declared outputs reads.
 It exits 0 when it ran through, whatever its functions did; a malformed call exits 2.
 
-A program run in the stage's job with `documents.py`, `functions.py` and `values.py` beside it
+A program run in the stage's job with `documents.py` and `values.py` beside it
 (framework.md § 1): the standard library, what `postprocess` provides, and those.
 """
 
@@ -61,7 +62,8 @@ def case_of(doc: dict, shared: dict[str, str]) -> types.SimpleNamespace:
               for name in sorted(set(report) | set(built))}
     return types.SimpleNamespace(
         run=pathlib.Path(solve_run).resolve() if solve_run is not None else None,
-        defs=types.SimpleNamespace(**doc["defs"]), groups=types.SimpleNamespace(**groups),
+        defs=types.SimpleNamespace(**{name: complex(*v) if isinstance(v, list) else v for name, v in doc["defs"].items()}),
+        groups=types.SimpleNamespace(**groups),
         study=doc["study"], engine=doc["engine"],
         forms={role.partition(".")[2]: pathlib.Path(path) for role, path in shared.items() if role.startswith("forms.")})
 

@@ -43,7 +43,7 @@ def laplace(tmp_path) -> Path:
     r = kit.a_record(identity=record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
                      manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": "/x",
                               "platform": "linux-64", "run_enters": True},
-                     environments={e: {"state": "ready", "install_fingerprint": FINGERPRINT} for e in STAGED},
+                     environments={e: kit.listed_as("ready", install_fingerprint=FINGERPRINT) for e in STAGED},
                      settings=record.settings_now(config).model_dump(exclude_none=True))
     record.write(record.path("local"), r)
     folder = kit.copy_template(tmp_path / "projects", "laplace_square")
@@ -63,7 +63,7 @@ def laplace(tmp_path) -> Path:
 def runs_kept() -> dict[str, int]:
     """Each run of the definitions' program femkit's cache keeps, by its file, with when it was
     written: one written again is a run made again."""
-    cache = dirs.cache_dir() / "definitions"
+    cache = dirs.folder("definitions")
     return {p.name: p.stat().st_mtime_ns for p in cache.glob("*.nc")} if cache.is_dir() else {}
 
 
@@ -74,10 +74,11 @@ def test_prep_computes_its_definitions_at_every_point_once_and_keeps_them_whole(
     with every value, saying each in its declared unit in its plan, and when they were computed,
     `date_created`, a moment as femkit writes one; if a case does not hold the value it got, its
     script's input among them; or if a second prep writes the values again though nothing they rest
-    on changed — the moment they were computed none of it (models.md § 3: "keeps their values for
-    its study", "when its values were computed, `date_created` ... never compared", "A plan runs
-    them once, cached in femkit's cache by what they rest on", "each case records the values it got
-    — the one source of a case's values, a geometry script's included"; workflow.md § 7)."""
+    on changed — the moment they were computed none of it (models.md § 3: "That step keeps their
+    values for its study"; "when they were computed, `date_created` … None of it is ever compared";
+    "A plan runs them once, cached in femkit's cache by what they rest on"; "Each case records the
+    values it got. That record is the one source of a case's values, a geometry script's included";
+    workflow.md § 7)."""
     from femkit.models import definitions
     op, plan, c = kit.planned("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
     (step,) = [s for s in plan.steps if s.id.startswith("definitions:")]
@@ -105,7 +106,7 @@ def test_readers_take_computed_values_kept_in_sync_and_otherwise_the_cases_wait(
     whose kept SHA-256s are not those of now, or makes a case resting on one not kept without a
     finding saying its stages wait for `study prep` — never a value used silently; or if a second
     `study prep`, the definitions unchanged, computes them again (models.md § 3: "Every other reader
-    ... takes a computed value from the kept values where they are in sync"; workflow.md § 3; the
+    takes a computed value from the kept values, where those are in sync"; workflow.md § 3; the
     person, 2026-12-04: "kept values recompute only when definitions change")."""
     def flow():
         return kit.run("study.flow", project="laplace_square", study="potential_distribution", engine=ENGINE)
@@ -132,8 +133,9 @@ def test_a_saves_plan_names_the_computed_definitions_the_change_computes_again_a
     """Fails if a change to what a study's kept computed values rest on — the `[definitions]` table
     — does not name, before it writes, the computed definitions the next `study prep` computes again
     and the cases that wait for it, or runs a function of `definitions.py` to find out (workflow.md
-    § 10, "Quick": "it runs no tool — no ... function of `definitions.py`, whose computed values it
-    takes as they are kept and names those the change will compute again"; models.md § 3)."""
+    § 10, "Quick": "It runs no tool: no script, no mesher, no solver, and no function of
+    `definitions.py`. It takes the computed values as they are kept, and names those the change will
+    compute again"; models.md § 3)."""
     kit.apply("study.prep", project="laplace_square", study="potential_distribution", engine=ENGINE)
     ran = runs_kept()
     held = (laplace / "project.toml").read_text()

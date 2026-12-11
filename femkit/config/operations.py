@@ -15,7 +15,7 @@ from femkit.config import probe, settings
 from femkit.core import commandline, dirs, text, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.operations import Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
+from femkit.core.operations import CLI_ALONE, Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core import persist
 from femkit.core.persist import inline_text
 from femkit.core.schema import DefinitionError, Model, key_path
@@ -53,7 +53,7 @@ class PathResult(Result):
                 continue
             blocks += [view.Text(text=f"in {f.name}:"),
                        view.Table.of(FolderRow, [{"entries": e} for e in f.entries], "entries")]
-        said = (f"config.toml does not load: {self.unloaded}" if self.unloaded else
+        said = (f"{settings.FILE_NAME} does not load: {self.unloaded}" if self.unloaded else
                 f"projects root: {text.path(self.projects)}" if self.projects else "projects root: unset")
         unset = not (self.unloaded or self.projects)
         return view.Report(blocks=[*blocks, view.Text(text=said),
@@ -88,18 +88,18 @@ def config_path(req: PathRequest, ctx: Context) -> PathResult:
 class ShowRow(Model):
     key: str = Field(description="the dotted key")
     value: Any = Field(default=None, description="its value; none when unset")
-    source: Literal["config.toml", "unset"] = Field(description="where its value came from")
+    source: Literal[settings.FILE_NAME, "unset"] = Field(description="where its value came from")
     unset: str = Field(description="what happens while it is unset", title="when unset")
 
 
 class ShowResult(Result):
     file: str | None = Field(description="the settings file read; none when there is none")
-    rows: list[ShowRow] = Field(description="every key, in the file's order")
+    rows: list[ShowRow] = Field(description="every key, section by section")
 
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
-            view.Text(text=f"read {text.path(self.file)}" if self.file else "no config.toml: every key is unset"),
+            view.Text(text=f"read {text.path(self.file)}" if self.file else f"no {settings.FILE_NAME}: every key is unset"),
             view.Table.of(ShowRow, [{"key": r.key, "value": settings.key(r.key).shown(r.value),
                                      "unset": r.unset if r.value is None else ""} for r in self.rows],
                           "key", "value", "unset")])
@@ -113,7 +113,7 @@ def config_show(req: ShowRequest, ctx: Context) -> ShowResult:
     for k in settings.keys():
         value = settings.value_of(loaded.config, k)
         rows.append(ShowRow(key=k.dotted, value=settings.plain(value),
-                            source="config.toml" if value is not None else "unset", unset=k.unset))
+                            source=settings.FILE_NAME if value is not None else "unset", unset=k.unset))
     return ShowResult(file=str(loaded.file) if loaded.file else None, rows=rows)
 
 
@@ -264,16 +264,17 @@ def _proposals(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> 
     out = {k: (v, "given") for k, v in given.items() if k not in present}
     for k in settings.keys():
         if "propose" in k.extras and k.dotted not in present and k.dotted not in out:
-            value, source = probe.PROPOSALS[k.extras["propose"]](ctx)
-            if value is not None:
-                out[k.dotted] = (value, source)
+            found = probe.MEASURED[k.extras["propose"]](ctx)
+            if found.value is not None:
+                out[k.dotted] = (found.value, found.said)
     return out
 
 
 def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, Any]) -> list[Issue]:
-    issues = [Issue(severity="info", code="key-kept", subject=k, message=f"kept {k} = {settings.key(k).shown(v)}")
-              for k, v in present.items()]
-    issues += [Issue(severity="warning", code="value-ignored", subject=k,
+    """What config init's plan says beside its steps (config.md § 3.2): a value given for a key the
+    file holds already, ignored; a key only the person states, left unset. A key it keeps is said
+    once, on its row of the outcome, never here too."""
+    issues = [Issue(severity="warning", code="value-ignored", subject=k,
                      message=f"{k} is already {settings.key(k).shown(present[k])}; the value given is ignored",
                      next=settings.setting_to(k, [given[k]]))
                for k in given if k in present and given[k] != present[k]]
@@ -285,27 +286,21 @@ def _issues(given: dict[str, Any], present: dict[str, Any], adding: dict[str, An
     return issues
 
 
-#: What is measured here and shown beside a key's question, by the name its field gives it
-#: (`beside`, config.md § 3.2).
-BESIDE = {
-    "loaded-modules": lambda ctx: "loaded modules: " + (ctx.env.get("LOADEDMODULES", "").replace(":", " ")
-                                                        or "none listed by this shell"),
-}
-
-
 def _asks(ctx: Context, given: dict[str, Any], present: dict[str, Any]) -> tuple[Ask, ...]:
     """What config init asks on a terminal (config.md § 3.2): each key that declares its question
     and is neither in the file nor given — its question, and beside it its help, what is measured
     for it here and what its absence means; for a list its field declares a flag stating empty, that
     flag, which the answer `none` gives. Nothing is proposed; an empty answer leaves it unset."""
     return tuple(Ask(key=k.name, question=k.ask,
-                     context=(k.help, *((BESIDE[k.extras["beside"]](ctx),) if "beside" in k.extras else ()),
+                     context=(k.help, *((probe.MEASURED[k.extras["beside"]](ctx).said,) if "beside" in k.extras
+                                        else ()),
                               f"when unset: {k.unset}"),
                      empty=Empty(field=k.empty[0], says=k.empty[1]) if k.empty else None)
                  for k in settings.keys() if k.ask and k.dotted not in present and k.dotted not in given)
 
 
-@operation(CONFIG_INIT, result=InitOutcome, subject=lambda req: ["config"])
+@operation(CONFIG_INIT, result=InitOutcome, subject=lambda req: ["config"],
+           surfaces=CLI_ALONE)   # it reads the shell it is typed in (api.md § 2, `surfaces`)
 class ConfigInit:
     """Add the settings config.toml lacks. Asks for each one nothing here can measure, never replaces a value, and
     writes the .default files beside it to copy."""

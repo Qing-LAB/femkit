@@ -1,8 +1,7 @@
 # The states of the control environment, the one femkit runs in (envs.md § 2.4), observed from
 # the facts femkit/envs/control.py gathers and names: `prefix`, the manager names the environment
-# `femkit` and its prefix is there;
-# `environment`, it holds `conda-meta/`; `python`, its `bin/python` can be run; `stamp`, its
-# stamp file is there; `stamp_matches`, the stamp holds the SHA-256 of channels.txt then
+# `femkit` and its prefix is there; `environment`, it holds the folder the named manager's kind
+# marks an environment with; `python`, its own python can be run; `stamp`, its stamp file is there; `stamp_matches`, the stamp holds the SHA-256 of channels.txt then
 # control.txt; `command`, its `femkit` command is the one `env bootstrap` writes from this
 # checkout; `linked`, bootstrap recorded where it linked that command, beside it in the prefix, and
 # the link that record names is a link to it (envs.md § 8.3). The first rule that holds gives the
@@ -16,7 +15,7 @@ label = "control environment"
 
 [states]
 absent = "not installed"
-broken = "it is there, but conda-meta/, bin/python or its stamp file is missing"
+broken = "it is there, but it is no environment of your package manager's, or its python or its stamp file is missing"
 outdated = "channels.txt or control.txt changed since it was built"
 unlinked = "its femkit command is missing, or not linked to this checkout"
 current = "installed, and its femkit command runs this checkout"

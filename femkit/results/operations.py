@@ -5,8 +5,9 @@ its solve converged — a column of its own: a number as itself, a complex one a
 imaginary parts in the one unit, and, for one case, an array as a table of its own, a column for
 each dimension's coordinate and one for its value, the whole array; for every case, a row for each
 case, its point and each observable a column, an array named with the case that shows it. Its
-stages are found for a machine as prep finds them (`--target`), by the study's workflow graph in
-the engine, through the workflow's one public way (`workflow.flowed`): the stages that bring a part
+stages are found by the study's workflow graph in the engine, through the workflow's one public way
+(`chosen.flowed`), in the run folder of the machine chosen as prep chooses it (`--target`,
+`chosen.machine`): the stages that bring a part
 reading the study, by the layout's reading relation, each output it gives read by the one reader,
 and the solve each reads, the stage it takes from that gives the run-status record `stages.toml`
 declares. A case the engine
@@ -14,7 +15,7 @@ has not solved, or whose observe stage has not run, is named with its stage's st
 empty.
 
 Before the match is built (plan § 4, T, slice 5) every solve's fidelity is `not matched`
-(`workflow.NOT_MATCHED`).
+(`graph.NOT_MATCHED`).
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.models import cases
 from femkit.models.observables import OBSERVED
-from femkit.results.requests import RESULT_SHOW, ShowRequest
-from femkit.workflow import graph, operations as workflow, state
+from femkit.results.requests import RESULT_SHOW, ResultShowRequest
+from femkit.workflow import chosen, graph, state
 from femkit.workflow.requests import STUDY_FLOW
 
 
@@ -47,7 +48,6 @@ class ObservedAttributes(Model):
     study: str = Field(description="the study")
     case: str = Field(description="the case, by its ID")
     engine: str = Field(description="the engine whose solve it reads")
-    environment: str = Field(description="the environment its script ran in")
     part: str = Field(description="the observables part, by its address")
     script_sha256: str = Field(description="the SHA-256 of the part's `observe.py`, the script that computed it")
 
@@ -82,6 +82,8 @@ class ResultRow(Model):
     fidelity: str = Field(default="", description="how faithful its solve is: `not matched` for now", json_schema_extra={"doc": "models.md § 10.1"})
     converged: str = Field(default="", description="whether its solve converged, as the engine says",
                            json_schema_extra={"doc": "models.md § 9.1"})
+    shows: str = Field(default="", description="for a case with no result yet, its observe stage's word, as its "
+                                               "card shows it", json_schema_extra={"doc": "web.md § 7.6"})
     state: str = Field(default="", description="for a case with no result yet, its observe stage's state")
 
 
@@ -124,8 +126,8 @@ class ResultShow(Result):
         blocks: list[Any] = [view.Text(text=f"{self.study} in {self.engine}: "
                                             f"{text.count(len({r.case for r in shown}), 'case')} with results")]
         if shown and self.case is not None:
-            blocks.append(view.Table.of(ResultRow, [{**r.model_dump(exclude={"state"}), "case": cases.short(r.case)}
-                                                    for r in shown],
+            blocks.append(view.Table.of(ResultRow, [{**r.model_dump(exclude={"shows", "state"}),
+                                                     "case": cases.short(r.case)} for r in shown],
                                         "case", "point", "observable", "value", "fidelity", "converged"))
         elif shown:
             blocks.append(_by_case(shown))
@@ -136,8 +138,9 @@ class ResultShow(Result):
                    for d, unit in a.units.items()),
                  view.column(ResultPoint, "value")], a.points))
         if waiting:
-            blocks.append(view.Table.of(ResultRow, [{"case": cases.short(r.case), "point": r.point, "state": r.state}
-                                                    for r in waiting], "case", "point", "state"))
+            blocks.append(view.Table.of(ResultRow, [{"case": cases.short(r.case), "point": r.point, "shows": r.shows,
+                                                     "state": r.state} for r in waiting],
+                                        "case", "point", "shows", "state"))
         if self.next:
             blocks.append(view.Next(label="to see more", actions=self.next))
         return view.Report(blocks=blocks)
@@ -205,15 +208,15 @@ def _length(values: Any, depth: int) -> int:
 
 
 @operation(RESULT_SHOW, result=ResultShow)
-def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
+def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     """Show a study's observables in one engine. Every case's, or one's with its arrays whole, in
     the study's display units, with whether it converged; a case with no result yet shows its
     state. Changes nothing but the record of an ended job."""
-    opened, c, part, made, t, _ = workflow.flowed(req, ctx, RESULT_SHOW)
-    derived = graph.derive(ctx, opened, c, part, made, t, req.engine)
+    opened, c, part, derived, _ = chosen.flowed(req, ctx, RESULT_SHOW)
+    graph.on(ctx, derived, chosen.machine(req, ctx, opened, req.study, RESULT_SHOW))
     seen = graph.observed(ctx, derived, req.target)
-    chosen = [m for m in made if req.case is None or m.id.startswith(req.case)]
-    if req.case is not None and not chosen:
+    named = [m for m in derived.made if req.case is None or m.id.startswith(req.case)]
+    if req.case is not None and not named:
         raise UsageError(f"no case of {req.study} has an ID starting {req.case}", code="no-such-case",
                          subject=req.case)
     artifacts, status = catalogue.artifacts(ctx), catalogue.stages(ctx).status
@@ -222,14 +225,15 @@ def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
     arrays: list[ResultArray] = []
     alone: dict[str, view.Action] = {}
     display = part.data.display
-    for m in chosen:
+    for m in named:
         point = cases.at_point(m.point)
         observes = [s for s in derived.stages.values() if s.case_id == m.id and s.part is not None
                     and s.part.address.kind in reading]
         for s in observes:
             now = seen[s.address]
             if not state.finished(ctx, now):
-                rows.append(ResultRow(case=m.id, point=point, state=now.state.value))
+                rows.append(ResultRow(case=m.id, point=point, shows=state.machine(ctx).word(now.state) or "",
+                                      state=now.state.value))
                 continue
             run = now.facts.calculation.newest.run
             solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
@@ -255,7 +259,7 @@ def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
                         dimension = c.units.unit(variable.attributes[DECLARED]).dimension
                         value = _number(c, variable.values, dimension, display)
                     rows.append(ResultRow(case=m.id, point=point, observable=name, value=value,
-                                          fidelity=workflow.NOT_MATCHED, converged=converged))
+                                          fidelity=graph.NOT_MATCHED, converged=converged))
     return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
                       arrays=arrays,
                       next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,
@@ -264,8 +268,8 @@ def result_show(req: ShowRequest, ctx: Context) -> ResultShow:
 
 def _converged(ctx: Context, seen: state.Seen) -> str:
     """Whether a solve's solver converged, from its newest run's run-status record, in the
-    workflow's one word for it (`workflow.converged`); `not solved` where its newest run did not
+    workflow's one word for it (`graph.converged`); `not solved` where its newest run did not
     finish."""
     if not state.finished(ctx, seen):
         return "not solved"
-    return workflow.converged(workflow.run_status(ctx, seen.facts.calculation.newest.run))
+    return graph.converged(graph.run_status(ctx, seen.facts.calculation.newest.run))

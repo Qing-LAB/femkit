@@ -107,3 +107,38 @@ def give_checks(definitions):
         data["agreements"] = {k: a.model_dump(mode="json", exclude_defaults=True) for k, a in (agreements or {}).items()}
         write_toml(path, data)
     return give
+
+
+#: The program a check of a test's own names, by its key in `programs.toml` (envs.md § 5.2): any of
+#: the registry's — in the stand-in environment of `stand_in_checks`, the test's own program of the
+#: check runs in its place.
+CHECK_PROGRAM = "stages/environment_check.py"
+
+# The python of a stand-in environment whose checks are a test's own: asked to run one of femkit's
+# programs as femkit starts one, `-P -m <module> WORK …`, it runs in its place the test's own
+# program of the check whose folder WORK is — the file named after it, the check's ID — with the
+# same arguments and variables; anything else as it is asked.
+STAND_IN_PYTHON = """#!/bin/bash
+if [ "$1 $2" = "-P -m" ]; then shift 3; exec @PYTHON@ @PROGRAMS@/"$(basename "$1")".py "$@"; fi
+exec @PYTHON@ "$@"
+"""
+
+
+@pytest.fixture
+def stand_in_checks(manager_doing, tmp_path):
+    """The stand-in manager, running what it is asked to run in an environment, as `running_manager`
+    does, where the environment's python is `STAND_IN_PYTHON`: a check names a program of femkit's by
+    its key, `CHECK_PROGRAM`, and its own program runs in that program's place — the check runner is
+    the same whatever a program computes (envs.md §§ 6.2, 6.4). Returns the manager's log, and a
+    function that writes the program of the check of an ID from its text."""
+    programs, bin_ = tmp_path / "check-programs", tmp_path / "stand-in-environment-bin"
+    programs.mkdir()
+    bin_.mkdir()
+    (bin_ / "python").write_text(STAND_IN_PYTHON.replace("@PYTHON@", shlex.quote(sys.executable))
+                                 .replace("@PROGRAMS@", shlex.quote(str(programs))))
+    (bin_ / "python").chmod(0o755)
+    log = manager_doing(RUNS.replace("PATH=@TRIPWIRES@", f"PATH={shlex.quote(str(bin_))}:@TRIPWIRES@"))
+
+    def program(check_id: str, text: str) -> None:
+        (programs / f"{check_id}.py").write_text(text)
+    return log, program

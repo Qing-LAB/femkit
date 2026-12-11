@@ -32,7 +32,7 @@ Every durable fact has:
 2. **one authority** — the document, schema or module that defines it;
 3. **one writer** — the person, a probe, the installer, the preparer, the run
    script, a solver;
-4. **one scope** — repository, machine, environment, calculation, run;
+4. **one scope** — repository, machine, environment, stage, run;
 5. **one reader** — consumers call the owning API instead of reparsing it.
 
 Other documents and modules link to the authority. They may summarize it in one
@@ -55,7 +55,7 @@ same change.
 | `CONTRIBUTING.md` | where a contributor starts, pointing to the rules | a second set of rules |
 | `SECURITY.md` | the trust boundary and how to report a problem | scientific validation |
 | `LICENSE` | the terms femkit is distributed under | anything else |
-| `.gitignore` | what git never tracks: caches, build output, credentials, femkit's folders where a home points into the checkout, and `projects/` and `work/` | where a tracked file belongs |
+| `.gitignore` | what git never tracks: caches, build output, credentials, the folders of femkit's home as `femkit/data/home.toml` names them, for a home pointed into the checkout, the test runner's logs, and `projects/` and `work/` | where a tracked file belongs |
 | `pyproject.toml` | developer-tool configuration (pytest) | package metadata for installing femkit |
 | `scripts/` | the install script, and the data it reads, written from `femkit/data/` by `femkit schema docs` and never edited ([`envs.md`](docs/contracts/envs.md) § 8) | version or package knowledge kept outside `femkit/data/` |
 | `femkit/` | product code and shipped definitions, run from the checkout | user projects, generated cases or results |

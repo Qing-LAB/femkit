@@ -43,6 +43,13 @@ _ADAPTIVE_CONVERGED = re.compile(r"Mesh convergence limit reached")
 _ADAPTIVE_DEPTH_LIMITED = re.compile(r"Max adaptive depth reached")
 
 
+def read_version(stdout: str, stderr: str) -> str | None:
+    """`major.minor` from the `Version: 26.2-…` line that `ElmerSolver -v`, the environment's
+    version command, prints on either stream: no last line it prints is the version (envs.md § 3.2)."""
+    found = VERSION.search(stdout) or VERSION.search(stderr)
+    return found.group(1) if found else None
+
+
 def solver_log(output: Output) -> dict:
     logs = output.written(f"test-stdout_{output.ranks}.log") or output.written("test-stdout.log")
     if not logs:

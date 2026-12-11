@@ -1,7 +1,7 @@
 """A stage's state (workflow.md § 6): observed, never stored, by the rules
 `femkit/data/states/stage.toml` declares over the facts gathered and named here — a stage's own
 states first: whether a stage it takes from has no finished newest run while its folder does not
-read `in_launch`, whether its folder is there for the machine its identity is formed with; past
+read `in_launch`, whether its folder is there in the run folder of the machine chosen; past
 them, its calculation folder's state, as the jobs domain's machine observes it (jobs.md § 5.5),
 with that machine's actions and words — `stage.toml` is past `calculation` (core.md § 7), and the
 facts handed it are the folder's. A stage whose folder is there reads its folder's state, whatever
@@ -52,8 +52,8 @@ SOURCE = "source"
 
 @dataclass(frozen=True)
 class StageFacts:
-    """What is observed of one stage: its study's project, its study and the target its identity
-    is formed with — what its next steps take — and the engines that can solve its study, which its
+    """What is observed of one stage: its study's project, its study and the machine whose run
+    folder holds it — what its next steps take — and the engines that can solve its study, which its
     prep may name, where they are told; its folder and whether it is there; each stage it
     takes from that has no finished newest run; where its folder is there, the folder's facts,
     which the machine it is past observes; whether it is to be prepared; and, as `study prep`

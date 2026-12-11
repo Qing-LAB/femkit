@@ -1,12 +1,12 @@
 # Every file of a calculation folder, a launch folder and a run (jobs.md § 1.1): its name, where
-# it lies, the code or the program that writes it, who reads it, and whether `job launch` copies it
-# into each run — for a program of femkit's, never where it comes from, which is the one registry of
-# programs' (programs.toml, workflow.md § 2.1); and, for a record a stage's run holds, the stage
-# programs' document it holds
+# it lies, the code or the program that writes it, who reads it, and whether a run takes a copy of
+# it as it opens — for femkit's programs, never where they come from, which is the one registry of
+# programs' (programs.toml, workflow.md § 2.1), nor which of them a run holds, which its
+# prepared.json says; and, for a record a stage's run holds, the stage programs' document it holds
 # (femkit/engines/stages/documents.py), by which a stage kind's check names it. Read by
-# femkit/jobs/layout.py, the one reader; jobs.md § 1's tree and § 5.1's records are a summary of it,
-# held to it by a test. A name in angle brackets stands for files the
-# request or its maker names — a stage's maker names its own, as the workflow declares it; `run-NNN`
+# femkit/jobs/layout.py, the one reader; `femkit schema docs` renders it into docs/reference/jobs.md.
+# A name in angle brackets stands for files the request or the workflow names — a stage's record,
+# as the workflow declares it; `run-NNN`
 # for each run, numbered from 1. A prepare's files are written by `jobs.prepare.commit` into a folder
 # there, or with the folder, whole, by `jobs.folders.write` — what `job prepare` and `study prep`
 # both call (jobs.md § 3).
@@ -29,12 +29,12 @@ readers = ["the command"]
 copied = true
 says = "files the command reads, as the request lists them"
 
-[files.maker]
-name = "<maker's files>"
+[files.record]
+name = "<record>"
 lies = ["calculation"]
 writer = "jobs.folders.write"
-readers = ["the folder's maker"]
-says = "what the folder's maker keeps beside the request, named as the maker declares it — a stage's stage.json"
+readers = ["study prep", "study flow", "case show", "a save's impact"]
+says = "the stage's record beside the request, named as the workflow declares it, stage.json (workflow.md § 4)"
 
 [files.maker_action]
 name = "maker.json"
@@ -54,33 +54,9 @@ says = "the calculation's own copy of its target's record, taken at its first pr
 name = "<programs>"
 lies = ["calculation"]
 writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["the command", "the check"]
+readers = ["the command", "the check", "the run script"]
 copied = true
-says = "femkit's programs the request names, by their paths in programs.toml, each under its path's last step, with the modules each runs with"
-
-[files.monitor]
-name = "monitor.py"
-lies = ["calculation"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["the run script"]
-copied = true
-says = "the monitor started beside every run (jobs.md § 4.3)"
-
-[files.documents]
-name = "documents.py"
-lies = ["calculation"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["the command", "the check"]
-copied = true
-says = "the documents every femkit program reads and writes (framework.md § 1)"
-
-[files.process]
-name = "process.py"
-lies = ["calculation"]
-writer = "jobs.prepare.commit, or jobs.folders.write with the folder"
-readers = ["the command", "the check", "the monitor"]
-copied = true
-says = "the process runner every femkit program starts a process through (framework.md § 1)"
+says = "femkit's programs the request names, by their paths in programs.toml, each under its path's last step, with every module its chain reaches, the two every program has and the monitor (workflow.md § 2.1)"
 
 [files.script]
 name = "run.sh"
@@ -145,6 +121,14 @@ writer = "the run script"
 readers = ["a person", "the monitor"]
 own = true
 says = "the run script's standard output and error, the command's among them (jobs.md § 4, block 5)"
+
+[files.messages]
+name = "messages.jsonl"
+lies = ["run"]
+writer = "femkit's main loop for an engine whose input is a program, through femkit/engines/reporting.py"
+readers = ["the check", "a person"]
+own = true
+says = "the run's messages: its steps, each value the engine used, an error that ended it, and its end (models.md § 9.1)"
 
 [files.check_log]
 name = "check.log"

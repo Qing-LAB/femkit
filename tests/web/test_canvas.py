@@ -180,10 +180,11 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     into slots of several cards, at either end; a card of the node stands idle while another carries two
     or more of its wires, or carries two while the node has cards enough; or the wires land other than
     on the assignment the rule names, the shortest in all — each copy taking the input beside it
-    (web.md § 2.2: "every wire attaches to exactly one card at each end; a card carries more than one of
-    its node's wires only when its node has fewer cards than wires — then every card carries at least
-    one before any card takes a second — and with enough cards, one wire per card; among the
-    assignments that hold to that, the one whose wires are shortest in all")."""
+    (web.md § 2.2, the person's rule: "Every wire attaches to exactly one card at each end. A card
+    carries more than one of its node's wires only when its node has fewer cards than wires. Then
+    every card carries at least one wire before any card takes a second. With enough cards, each card
+    carries one wire. Among the assignments that hold to that, the one whose wires are shortest in all
+    is chosen")."""
     port, token = served
     opened(tab, port, token)
     declared = page.load(registry.offered(registry.operations(), "page"), dirs.definitions())

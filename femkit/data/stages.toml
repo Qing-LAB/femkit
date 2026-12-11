@@ -1,17 +1,27 @@
-# The stage kinds (workflow.md § 2.1): femkit's building blocks, declared once — each slot stated by
+# The stage kinds (workflow.md § 2.1): femkit's building blocks, declared once — each the section of
+# the project layout it is made from, whose colour and shape its stages' cards wear, its stage's node
+# giving it (web.md § 7.6): the geometry the component's, the meshing and the conversion the mesh
+# recipe's, the solve the study's, the read and the observe the results'; each slot stated by
 # the kind, or naming its source (`{ source = … }`): `filler`, its filler's declaration by the field
 # its filler type maps the slot to; `plan`, the last block of the engine's plan's route for the
 # case's mesh, by the role's name; `form`, its engine's parser's form for its case; `solve`, the form
-# of the solve it takes from; `brings`, the part it brings. `{python}` is the environment's own
-# python; `{checked}` and `{outputs}` the run's records its check writes; `{parser}` the program its
-# filler type gives (`programs`); every other placeholder one of the stage's own files or documents,
-# `{name?}` one it is handed only when asked; `by_role`, its program handed each share by its role
-# after its arguments. Each kind's `per` says how many stages it makes and what each is one of;
+# of the solve it takes from; `brings`, the part it brings. A placeholder of a stage's commands names
+# one of `placeholders` below, one of its kind's documents or roles, or a program its filler type
+# gives (`programs`): `{parser}`, and `{solve}`, named by the form's command of an engine whose input
+# is a program; `{name?}` one it is handed only when asked; `by_role`, its program handed each share
+# by its role after its arguments. Each kind's `per` says how many stages it makes and what each is one of;
 # `job` and `batch`, the job it rides and its batch there.
 
-# The file a stage's folder keeps what the stage is made from in, whose `made_from`'s SHA-256 as
-# canonical JSON is its ID, and by which every reader finds a case's stages (workflow.md § 4).
+# The file a stage's folder keeps the stage's record in, whose SHA-256 as canonical JSON, with the
+# record's shape, is its ID, and by which every reader finds a case's stages (workflow.md § 4).
 stage_record = "stage.json"
+
+# What a stage's commands may name by a placeholder beside its kind's documents, its roles and the
+# programs its tool gives — the one closed list, read by this file's load check and by folder
+# writing (workflow.md § 2.1): the environment's own python, and the records of the stage's run,
+# each by its name in the run layer's catalogue of a run's files — the verdict and the outputs its
+# check writes, what its program's functions returned, its log, and its messages.
+placeholders = ["python", "checked", "outputs", "returned", "log", "messages"]
 
 # The run-status record (models.md § 9.1): one shape for every engine, what a solve's check — its
 # engine's parser's status — writes among the solve's outputs, beside the files its form says it
@@ -57,7 +67,7 @@ rule = "request"
 declarations = "environments"
 engine = true
 own = ["solve"]                         # the engine's own environment, as the catalogue resolves it
-programs = { parser = "parser.path" }
+programs = { parser = "parser.path", solve = "parser.solve" }
 # None of its definition: what a solve reads of it — its rows, its units — reaches the solve in what
 # its writer is handed, held there once, and a read reads none of it (workflow.md § 4; ADR 0036).
 stage_parts = []
@@ -69,6 +79,7 @@ environment = "parser.read"
 # (§ 3), writing what the geometry holds into `groups.json` (§ 7). It reads no stage's output.
 [kinds.geometry]
 description = "the component's script builds the geometry, then femkit checks it against component.toml"
+section = "Component"
 environment = "gmsh"
 documents = { inputs = "inputs.json", contract = "contract.json" }
 brings = "component"
@@ -87,6 +98,7 @@ one_process = true
 # environment, what it reads and writes, its program and its check are its mesher's.
 [kinds.mesh]
 description = "a mesher meshes the geometry, then femkit checks the mesh"
+section = "Mesh"
 filled_by = "mesher"
 documents = { recipe = "recipe.json" }
 per = ["case", "engine"]
@@ -103,6 +115,7 @@ one_process = true
 # the engine's plan composes it.
 [kinds.convert]
 description = "a converter turns the mesh into the engine's format and reports each group's regions"
+section = "Mesh"
 filled_by = "converter"
 documents = { handed = "handed.json", ranks = "ranks.json" }
 per = ["case", "engine"]
@@ -118,9 +131,10 @@ one_process = true
 # The engine solves the case (models.md § 9): its input the form its parser's write returns, which
 # femkit renders and checks at prep; its mesh and its report from the plan's last meshing block, the
 # mesh placed by its fixed name; the names check before the engine; its parser's status as its
-# check, writing the run-status record.
+# check, reading the run's log and its messages, writing the run-status record.
 [kinds.solve]
 description = "the engine solves the case from the input femkit wrote, and femkit reads how it ran"
+section = "Study"
 filled_by = "engine"
 documents = { names = "names.json", parameters = "parameters.json" }
 per = ["case", "engine"]
@@ -131,19 +145,20 @@ inputs = { mesh = { source = "plan", placed = true }, report = { source = "plan"
 outputs = { source = "form" }
 program = { source = "form" }
 before = ["{python}", "stages/check_names.py", "{names}", "{report}"]
-check = ["{python}", "{parser}", "status", "{parameters}", "{log}", "{status}", "{checked}", "{outputs}"]
+check = ["{python}", "{parser}", "status", "{parameters}", "{log}", "{messages}", "{status}", "{checked}", "{outputs}"]
 
 # The engine's parser reads the solve's result files into the first standard form (workflow.md
 # § 2.4), in the environment its engine's definition names for its read.
 [kinds.read]
 description = "femkit reads the solve's results into the form every engine gives"
+section = "Results"
 filled_by = "engine"
 documents = { read = "read.json" }
 per = ["case", "engine"]
 job = "observe"
 batch = "readings"
 environment = { source = "filler" }
-inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", through = "outputs" } }
+inputs = { outputs = { source = "solve" }, report = { type = "mesh/report", takes_from = "outputs" } }
 outputs = { nodes = "form/nodes" }
 program = ["{python}", "{parser}", "read", "{read}", "{nodes}", "{returned}"]
 by_role = true
@@ -153,17 +168,19 @@ one_process = true
 # Each observables part's script computes its observables from a case's finished solve, in femkit's
 # `postprocess` environment, which the part names not (models.md § 5.2) — the one home of where
 # `observe.py` runs. The standard forms its part takes come from their stages' newest runs, and the
-# solve's files, the engine's mesh report and the geometry's groups `through` them: of the very
-# solve run the form was read from, and the mesh that run read (ADR 0027 decision 9).
+# solve's files, the engine's mesh report and the geometry's groups take from the runs they were
+# taken from: of the very solve run the form was read from, and the mesh that run read (ADR 0027
+# decision 9).
 [kinds.observe]
 description = "your observe.py computes the case's observables from its finished solve"
+section = "Results"
 environment = "postprocess"
 documents = { observe = "observe.json" }
 brings = "observables"
 per = ["case", "engine", "reader"]
 job = "observe"
 batch = "observations"
-inputs = { forms = { source = "brings" }, outputs = { source = "solve", through = "forms" }, report = { type = "mesh/report", through = "forms" }, groups = { type = "geometry/groups", through = "forms" } }
+inputs = { forms = { source = "brings" }, outputs = { source = "solve", takes_from = "forms" }, report = { type = "mesh/report", takes_from = "forms" }, groups = { type = "geometry/groups", takes_from = "forms" } }
 outputs = { values = "observe/values" }
 program = ["{python}", "person/observing.py", "{observe}", "{values}", "{returned}"]
 by_role = true

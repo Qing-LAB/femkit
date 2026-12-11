@@ -30,12 +30,12 @@ from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.definitions.models import EnvironmentDefinition, ManagerKind, package_name, taken
-from femkit.envs import checks, fingerprints, layout, manager
+from femkit.envs import fingerprints, layout, manager
 
 from femkit.core.persist import read_record
 from femkit.core.words import quoted
 from femkit.envs.records import ChecksRecord, Manifest
-from femkit.envs.requests import ENV_LIST
+from femkit.envs.requests import ENV_INSTALL, ENV_LIST
 
 #: An environment's GPU qualification (envs.md § 6.5): a summary of its device checks' outcomes —
 #: none declared, some without one, every one passed, or not — which allows and refuses nothing
@@ -284,7 +284,7 @@ class _Named:
     device_checks: frozenset[str] = frozenset()
 
 
-def steps(ctx: Context, name: str, state: Enum, where: view.Machine | None = None) -> tuple[view.Action, ...]:
+def steps(ctx: Context, name: str, state: Enum, where: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
     """What ``state`` allows the environment ``name``, as its table gives each step (envs.md § 2.2)
     — for the machine ``where``, where it is another's record that lists it in that state, as
     `view.at` takes each step there."""
@@ -292,7 +292,7 @@ def steps(ctx: Context, name: str, state: Enum, where: view.Machine | None = Non
 
 
 def step(ctx: Context, name: str, state: Enum, action: str,
-         where: view.Machine | None = None) -> tuple[view.Action, ...]:
+         where: view.OtherMachine | None = None) -> tuple[view.Action, ...]:
     """The one step the row ``action`` of ``state`` is for the environment ``name``, as its table
     gives it (envs.md § 2.2) — for the machine ``where``, as `steps` takes it; none where the state
     allows no such action."""
@@ -317,7 +317,7 @@ def usable(ctx: Context, name: str, by: str) -> EnvFacts:
 
 
 @dataclass(frozen=True)
-class Declared:
+class DeclaredPackages:
     """What the projects under the projects root declare for each environment that takes their
     packages, by the environment's name (envs.md § 3.6): each package as a project writes
     it, and a note at each project file whose packages for it could not be read — it adds none
@@ -331,16 +331,16 @@ class Declared:
 #: What gives, for a context, what the projects under the projects root declare (envs.md
 #: § 3.6): the projects lie above this domain, so femkit's start hands it here (api.md § 6), as it
 #: hands the door the part schemas.
-_DECLARED: list[Callable[[Context], Declared]] = []
+_DECLARED: list[Callable[[Context], DeclaredPackages]] = []
 
 
-def provide(declared: Callable[[Context], Declared]) -> None:
+def provide(declared: Callable[[Context], DeclaredPackages]) -> None:
     """``declared`` gives, for a context, what the projects under the projects root declare
     (envs.md § 3.6); providing it again replaces it."""
     _DECLARED[:] = [declared]
 
 
-def projects(ctx: Context) -> Declared:
+def projects(ctx: Context) -> DeclaredPackages:
     """What the projects under the projects root declare for each environment — each package once,
     in order — read once per invocation (envs.md § 3.6): what an environment that takes them
     is installed with beside its own, and delivered into as it stands (envs.md §§ 2.2, 4.1).
@@ -352,9 +352,19 @@ def projects(ctx: Context) -> Declared:
     return ctx.cached("projects' packages", lambda: _once(_DECLARED[0](ctx)))
 
 
-def _once(declared: Declared) -> Declared:
-    return Declared(packages={name: list(dict.fromkeys(sorted(found))) for name, found in declared.packages.items()},
+def _once(declared: DeclaredPackages) -> DeclaredPackages:
+    return DeclaredPackages(packages={name: list(dict.fromkeys(sorted(found))) for name, found in declared.packages.items()},
                     notes=declared.notes)
+
+
+def default_environments(ctx: Context) -> list[str]:
+    """What `env install` with `all`, and `env bootstrap`, install (envs.md § 3.1)."""
+    return sorted(n for n, e in catalogue.environments(ctx).items() if e.default)
+
+
+def with_dev_tools(name: str) -> view.Action:
+    """The command that adds the environment ``name``'s opt-in test tooling (envs.md § 3.7)."""
+    return view.command(ENV_INSTALL, names=[name], with_dev_tools=True)
 
 
 def definition(ctx: Context, name: str) -> EnvironmentDefinition:
@@ -452,7 +462,7 @@ def facts(ctx: Context, name: str) -> EnvFacts:
         manifest=manifest,
         install_fingerprint=install_fingerprint(ctx, name, _built_by(manifest, ctx)),
         checks=read_record(layout.checks_file(where), ChecksRecord).value if where is not None else None,
-        check_fingerprint=fingerprints.check(env, checks.code(env)),
+        check_fingerprint=fingerprints.check(env, catalogue.programs(ctx)),
         declared_checks=frozenset(c.id for c in env.checks),
         device_checks=frozenset(c.id for c in env.checks if c.device),
         conda=conda,
@@ -470,3 +480,11 @@ def gpu(ctx: Context, f: EnvFacts, state: Enum) -> Gpu | None:
     """The GPU qualification an environment reports: only while it is `failing` or `ready` (envs.md § 2.1)."""
     m = machine(ctx)
     return f.gpu if state in (m.states.failing, m.states.ready) else None
+
+
+def sentences(ctx: Context, name: str, does: Sequence[str]) -> list[str]:
+    """What install does to the environment ``name``: each of its tasks ``does`` in its table's sentence
+    (`Machine.said`; envs.md § 2.2) — what heads its part of the plan, its row of the outcome and
+    `env bootstrap`'s step for it."""
+    m, f = machine(ctx), observe(ctx, name)[0]
+    return [m.said(t, f) for t in does]

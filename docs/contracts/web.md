@@ -17,14 +17,16 @@ styles and help
 | `web build` builds the page in the `web` environment, `web test` runs its tests there, and the page is shipped with its hashes | 3 |
 | `serve` is a state machine observed from its lock and its pidfile. A supervisor runs the application | 4 |
 | Every request carries the token. The page holds nothing the server did not give it | 5 |
-| The page shows the project's structure. Each part's detail is its text: TOML, or a geometry script. The text is shown in a plain text editor, beside the help of every key it may hold, with its findings and the templates to copy. The page writes a file the person wrote only as they typed it there ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)). The same graph element draws a study's workflow: its stages, their states and the jobs that run them | 2.2, 8.3 |
+| The page shows the project's parts as a flowchart. Each part's detail is its text: TOML, or a geometry script. The text is shown in a plain text editor, beside the help of every key it may hold, with its findings and the templates to copy. The page writes a file the person wrote only as they typed it there ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)). The same graph element draws Runs: the stages one engine's route makes of a case, drawn without a machine, with the run facts of the machine chosen laid over them. Two drawings, never three | 2.2, 2.4, 8.3 |
 | A view is a thin consumer of documents and elements. A missing capability is work on the document or the element | 6 |
 | Everything the page shows is written in one vocabulary: help, action, field, finding, table, graph, report | 7 |
-| The server declares the page's structure, the part kinds and object types, what may be added, and the next step | 8 |
+| The server declares the page's structure, the part kinds and object types, what may be added, and the next step. It hands the page the grammar the page speaks to it, routes and keys alike, and the page forms none of it | 8 |
+| An operation of the command line alone is drawn on the page as its command line, to copy | 4, 7.2 |
 | The page is a kernel, elements, views and a shell. It has one action machine, and one page state that the address mirrors | 9 |
 | Styles lie in five layers, and every value is a token | 10 |
 | The page's theme is the person's to choose: their `theme.toml`, in the shipped theme's own format, laid over it. The one theme model checks it. It is served and applied when the page loads, with no rebuild. A colour-blind preset is among the templates to copy | 10.3 |
 | Every element carries its help, and every action a key path | 11 |
+| Adding an engine changes no page file and needs no rebuild: what the page draws of an engine is served with the engine's own declarations | 8.1 |
 
 
 The web surface has two parts. One is a flask application built from the
@@ -41,8 +43,8 @@ Built:
   Operations forms and the documents. What is left of the page is marked
   where it stands (plan § 4, G).
 
-TLS, sign-in and `--no-auth` are not built yet (M7's remainder), and these
-rules hold when they are. A basic test checks that every registered
+TLS, sign-in and `--no-auth` are not built yet (plan § 4, M7's
+remainder), and these rules hold when they are. A basic test checks that every registered
 operation can be expressed this way: its request and result models produce a
 JSON schema. [ADR 0009](../decisions/0009-web-front-end.md) gives the
 reasons for the page's form.
@@ -51,7 +53,7 @@ reasons for the page's form.
 
 | route | does |
 |---|---|
-| `GET /api/operations` | Every operation the page offers ([`api.md`](api.md) § 2, `surfaces`). It gives each operation's name, description, `effect`, group and command words (`core/commandline.py`). It gives its `fills` (`Fill.of`, the one builder), and its request and result JSON schemas. It gives `choices`: for each request field whose values are declared data, the names declared now (`schema.choices`) |
+| `GET /api/operations` | Every operation the page offers ([`api.md`](api.md) § 2, `surfaces`). It gives each operation's name, its routes, description, `effect`, group and command words (`core/commandline.py`). It gives its `fills` (`Fill.of`, the one builder), and its request and result JSON schemas. It gives `choices`: for each request field whose values are declared data, the names declared now (`schema.choices`) |
 | `GET /api/page` | The page declaration (§ 8.1), loaded against the operations the server serves. Its `ETag` is the digest of the declaration and the page's schemas, as this server's own code gives them. Its `Femkit-Restart` is the line that restarts this server (§ 9.1) |
 | `POST /api/<name>` | A read-only operation: request JSON in, result JSON out |
 | `POST /api/<name>/plan` | A changing operation: request JSON in, plan JSON out |
@@ -128,12 +130,12 @@ a pipeline, in a run folder, with its contract checked before and after
 | view | shows | acts through |
 |---|---|---|
 | operation | any operation as a form, its plan and its outcome | the routes of § 1 |
-| project graph | The flowchart: the project's parts and their references, which are the calculation's structure, engine-neutral. It shows the overview, and the detail inside a part ([`models.md`](models.md) § 11.2). It shows the findings on each node. It never shows an engine, a stage or a match line ([`workflow.md`](workflow.md) § 1) | `project graph`, `project check` |
+| project graph | The flowchart: the project's parts and their references, engine-neutral, drawn without a machine. It shows the overview, and the detail inside a part ([`models.md`](models.md) § 11.2). It shows the findings on each node. It never shows an engine, a stage or a map's row ([`workflow.md`](workflow.md) § 1) | `project graph`, `project check` |
 | node | The selected part's text, as its file holds it, a component's geometry script included. The text stands in a plain text editor, beside the help of every key it may hold, and its findings ([ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md)) | `project save`, with the file's digest when opened |
-| review | `study prep`'s preview: every value, case, stage and job's fit. For a solve stage, it also shows the match report, each customization with its hash, and the input writer's command ([`models.md`](models.md) § 9.6) | apply with the digest |
+| review | `study prep`'s preview: every value, case, stage and job's fit. For a solve stage, it also shows its input line by line, each line's origin and its outcome (§ 2.2), each customization with its hash, and the input writer's command ([`models.md`](models.md) § 9.6) | apply with the digest |
 | progress | an operation's steps as they run, and the running step's log's last lines | `GET /api/events/…`, `GET /api/tail/…` |
-| workflow | One job of a study's workflow graph for the engine chosen. The job is chosen in the header. It is a case's stages, or the study's geometries, as that engine's plan composes them. It shows their typed wires, each stage's state, each solve's worst match line in the engine (T), each axis value on the card it is fed to, and the loop on its solve's card. A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) §§ 3, 9; § 7.6). One job per drawing is not built yet (plan § 4, checklist item 14b). | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
-| stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. It shows its folder, its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by an open match line, it shows the line and the customizations that resolve it (T). Opening the stage opens the parts it is made from, as text | `study flow`, `job status` |
+| workflow | Runs: one job of a study's workflow for the engine chosen. The job is the one case choice, in the header. It is a case's stages, or the study's geometries, as that engine's route composes them, drawn without a machine. Over them lie the run facts of the machine chosen: each stage's state, its stage folder and its runs. It shows their typed wires, each axis value on the card it is fed to, the loop on its solve's card, and each solve's map line by line (§ 2.2). A stage of another job that it reads is drawn once, at the input it feeds. Two jobs are never in one drawing ([`workflow.md`](workflow.md) §§ 3, 9; § 7.6) | `study flow`, `study prep`, `job launch`, `job list`, `job cancel` |
+| stage | The selected stage's kind and its contract: its inputs, its outputs and their types, its program and its check. Its run part shows its stage folder, its files with the lines that open them, its run's log and the monitor's readings. For a solve held back by a row its engine's map marks `unsupported`, it shows that row and the customizations that resolve it (plan § 4, T). Opening the stage opens the parts it is made from, as text. Its program, its check, its log and the monitor's readings are not built yet: a stage's node carries none of them (plan § 4, G) | `study flow`, `job status` |
 | results | The result tables, and where each field file is, for ParaView | the result operations |
 | documents | The repository's documents, in a tab of their own (§ 2.3) | `GET /api/docs…` |
 
@@ -148,8 +150,9 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
 ├─────────────────────────────────────────────────────────────────────────────────────┤
 │ Project   project ▾  study ▾   (the next step)                        (its summary) │
 ├───────────────────────────────────────────────────────────────┬─────────────────────┤
-│ canvas — the overview, or the detail inside a part  (toolbar) │ Details · Parts ·   │
-│ square — its note, its description, its cards per section     │ Findings · Cases ·  │
+│ canvas — the overview, or the detail inside a part  (toolbar) │ Details ·           │
+│ square — its note, its description, its cards per section     │ Master list ·       │
+│                                                               │ Findings · Cases ·  │
 │                                                               │ Progress            │
 │ definitions ─▶ component ─┬─▶ physics ─┐                      │ the selected part's │
 │   (script + contract,     └─▶ mesh ────┴─▶ study ─┐           │ text, or its script │
@@ -174,13 +177,15 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     through its one state (`kernel/state.ts`, § 9.1). The mark beside the
     breadcrumb does what the first step does.
 
-  Under the top bar, each workspace's header row chooses the project, the
-  study and the machine its stages are for. In Runs alone, it also chooses
-  the engine that solves the study. A study chosen wires each group through
-  its pairing ([`models.md`](models.md) § 11.2). The Project workspace's
-  canvas is the flowchart, the calculation's structure. It never shows an
-  engine, a stage or a match line. Those are the translation's, drawn in
-  Runs for the engine chosen ([`workflow.md`](workflow.md) § 1;
+  Under the top bar, each workspace's header row chooses the contexts its
+  document's request takes (§ 8.1): in Project, the project and, where one
+  is wanted, the study; in Runs, the project, the study, the engine that
+  solves it, the machine whose run facts it lays over the stages, and the
+  job. A study chosen wires each group through its pairing
+  ([`models.md`](models.md) § 11.2). The Project workspace's canvas is the
+  flowchart, your parts. It never shows an engine, a machine, a stage or a
+  map's row. The stages are what one engine's route makes of a case, drawn
+  in Runs for the engine chosen ([`framework.md`](framework.md) § 7;
   [ADR 0027](../decisions/0027-the-translation.md)).
 - **Project** is the palette, the canvas and the inspector:
   - **The palette** lists femkit's project templates and their parts
@@ -205,7 +210,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     state and its findings. A definition and a material are listed under
     Definitions. Clicking an entry selects its node and brings its card into
     view. **Each definition is a small card of its own**, with its value and
-    its one output slot, placed beside what uses it (the person, 2026-11-26:
+    its one output port, placed beside what uses it (the person, 2026-11-26:
     the project "is the master list", and "each used constant/definition is
     a small card that can be more flexibly used in the graph next to the
     card that use them"). The declaration says which kind is listed and
@@ -218,24 +223,24 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     is. Then the card's kind, state badge, engine and tags stand on one line.
     Only a stage shows an engine, and only in Runs. The card widens to hold
     that line up to its widest (`size.card-wide`), and wraps it only past
-    that. The card holds its slots and nothing else, and they are always
-    shown: its own ports, and a row for each object that has a slot. Each
-    slot is a connector with its name and what it connects to. An output is
+    that. The card holds its ports and nothing else, and they are always
+    shown: its own, and a row for each object that has one. Each port is
+    drawn as a connector with its name and what it connects to. An output is
     a round dot, and an input is a triangle pointing into its card, one size
-    for both. A slot sits on the edge that faces the cards its wires come
+    for both. A port sits on the edge that faces the cards its wires come
     from or go to. That is the side most of their other ends stand on, read
     again as cards move. Where none is on either side, an input is on the
     left and an output on the right.
 
     A row's label and its sentence start at the row's top. A sentence that
     wraps runs down inside its own row. A port whose names are no node of
-    the graph is no slot, since nothing ever reaches it: its types are no
+    the graph has no connector, since nothing ever reaches it: its types are no
     kind of node, and nothing a wire carries. Each name such a port holds is
     a tag on the card's kind line, as a stage's engine is. On the flowchart,
     no tag names an engine or a tool. A mesh recipe's card shows the mesh
     its description asks for, and no mesher. A study's card shows no engine.
-    An object with no slot is read in the inspector. A finding on an object
-    is counted on its slot's row. Where the object has no slot, the finding
+    An object with no port is read in the inspector. A finding on an object
+    is counted on its port's row. Where the object has no port, the finding
     is counted on the card's badge.
 
     **The project's master list is no card.** The part kind the declaration
@@ -245,16 +250,16 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     names (`canvas.cards`, the definitions) is a card of its own.** It is
     smaller (`size.card-small`), in its section's shape and colour, with its
     kind's icon. It shows its name, and its value with its unit where the
-    graph gives one (its facts). It has one output slot, and a wire runs
-    from it to each slot that uses it. It is dragged and copied as any card,
+    graph gives one (its facts). It has one output port, and a wire runs
+    from it to each port that uses it. It is dragged and copied as any card,
     so a copy can stand beside each user. An observables part names the
     studies it reads. So each such wire runs from the study into the part,
     by the data itself, and the part stands after the studies
     ([ADR 0025](../decisions/0025-one-engine-per-study-observables-after.md)).
 
-    Every wire is a smooth curve plugged from slot to slot. It is coloured
+    Every wire is a smooth curve plugged from port to port. It is coloured
     by what it carries, its `type`, with one colour token for each type,
-    and the slots' dots take the same colour. No box, band or frame stands
+    and the ports' dots take the same colour. No box, band or frame stands
     around any node. A category, a part's section, is its card's shape and
     colour, declared per section. The shape is a word of a closed list. A
     stage wears the shape and colour of the section it is made from. A kind
@@ -272,7 +277,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     - Among the assignments that hold to that, the one whose wires are
       shortest in all is chosen. A wire's length counts the gap between its
       two cards' facing edges, which is none where they overlap, and the
-      rise between its own two slots. The choice is made again as cards
+      rise between its own two ports. The choice is made again as cards
       move.
     - The choice is one minimum-cost assignment of each node's wires
       together. Where both ends of wires stand as several cards, each node's
@@ -314,7 +319,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
       proposes positions only: no routes and no compound nodes.
     - The first draw and **reset layout** fit every card in view, down to
       the readable minimum.
-    - The person drags any card anywhere, and the curves follow. A slot's
+    - The person drags any card anywhere, and the curves follow. A port's
       dot stays on the side facing the cards its wires come from.
     - A refresh of the same graph keeps where the person put each card. ELK
       places only the cards the refresh adds.
@@ -344,7 +349,7 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
     ([`projects.md`](projects.md) § 7;
     [ADR 0018](../decisions/0018-one-graph-from-description-to-execution.md);
     [ADR 0024](../decisions/0024-codemirror-text-editor.md)). Each file the
-    graph gives a node carries the action that saves it, `File.save`. The
+    graph gives a node carries the action that saves it, `NodeFile.save`. The
     door builds it: `project save` of the file's address and the SHA-256 it
     was read with, with its text the one value to fill. Each part node
     carries its keys (§ 8.3). So the page names no operation or field to
@@ -354,18 +359,26 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   through the nodes, and opening a part, a finding or a template.
 - **The side column**, beside the canvas, holds the inspector and the
   panels as tabs. The inspector appears and takes focus when a node is
-  selected. The tabs are these:
-  - First, the parts: the project's master list, from the canvas's own
-    graph. The project stands at its head. Under it stands every part by its
-    section, in the layout's order, with each definition and each material
-    under Definitions. Each entry is in its category's shape and colour,
-    with its kind's icon, its state, and its findings counted. A press
-    selects it and brings its card, the first of its copies, into view.
-  - The findings of `project check`, alone, each leading to its node. The
-    project's own findings are among them.
-  - The cases, with their axis values and their match and preparation state
-    (`case list`), and `study prep`.
-  - The progress of the running operation (§ 2.1).
+  selected. The tabs are these, each named by one word that names nothing
+  else on the page:
+  - First, **Master list**: the project's master list, from the canvas's
+    own graph. The project stands at its head. Under it stands every part by
+    its section, in the layout's order, with each definition and each
+    material under Definitions. Each entry is in its category's shape and
+    colour, with its kind's icon, its state, and its findings counted. A
+    press selects it and brings its card, the first of its copies, into
+    view. `Parts` is the breadcrumb's word for the Project workspace alone
+    (§ 8.1).
+  - **Findings**: the findings of `project check`, alone, each leading to
+    its node. The project's own findings are among them.
+  - **Cases**: each case with its axis values, the case columns of
+    `case list`, and `study prep`. A case's stages and their states are
+    Runs', where the case is chosen (below), never this tab's.
+  - **Progress**: the running operation's (§ 2.1).
+
+  Today the first tab is worded `Parts`, as the breadcrumb is, and the
+  Cases tab shows each case's stages and states too: not built yet: plan
+  § 4, checklist item 21, G.
 
   So the canvas fills the height under one header row. That row holds, in
   this order:
@@ -385,34 +398,47 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   2026-11-29). The engine is the context `engine` (§ 8.1). Its choices are
   the engines that can solve the study chosen, as the study's own row of
   `study list` lists them (`engines`, by the one rule `solvers`,
-  [`models.md`](models.md) § 5.1). One is chosen without asking where only
-  one can, and it is chosen again when the study changes. Where none can,
-  its chooser says why, in the declaration's words (`empty`, § 8.1). Until
-  one is chosen, no stage is drawn. Runs is also drawn for the machine
-  chosen beside them. The **job** it draws is chosen last (the person,
-  2026-12-02: "one run diagram presents one job … the run should be
+  [`models.md`](models.md) § 5.1). Where only one can, it is taken without
+  asking (§ 8.1), and it is chosen again when the study changes. Where none
+  can, its chooser says why, in the declaration's words (`empty`, § 8.1).
+  Until one is chosen, no stage is drawn.
+
+  The stages are drawn without a machine. Each card holds its design facts,
+  and a run part apart from them that only the run layer fills (§ 7.6).
+  The **machine** chosen beside them names the run folder whose facts are
+  laid over the drawing: each stage's state, its stage folder and its runs.
+  A study's run folder is set for one machine once, and never for another;
+  a second machine is a second run folder ([`jobs.md`](jobs.md)). So
+  choosing another machine lays that machine's facts over the same drawing,
+  and changes no stage.
+
+  The **job** it draws is chosen last, and is Runs' one case choice (the
+  person, 2026-12-02: "one run diagram presents one job … the run should be
   something with a selection dropping menu that switches between them";
-  [ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). The job
-  is the context `job` (§ 8.1). Its choices are the study's geometry job
-  and each case's job, each by its label, and each with its state's word.
-  The label is the one its launch folder's name begins with
-  ([`workflow.md`](workflow.md) § 7, step 5). A case's later job is an
-  entry of its own, with its number. Runs' next step stands after the
-  choosers it acts on. While the stages are to make, it is `study prep`,
-  and its press is worded **Prepare**, as the person's mockup words it (the
-  stage table's `to_prep` row, [`workflow.md`](workflow.md) § 6). Once the
+  [ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). The job is
+  the context `job` (§ 8.1). Its choices are the study's geometry job and
+  each case's job in the engine chosen. A case's job is named by its label
+  and the engine, `size-0.05m-elmer`, and every prep writes it again whole,
+  so a case has one job (ADR 0032 decision 5; [`workflow.md`](workflow.md)
+  § 7). Each choice shows its state's word, with its state's name beside it
+  ([`api.md`](api.md) § 4.4). The job chooser and one job per drawing are
+  not built yet: plan § 4, 14b. Until then, Runs draws every case's stages
+  at once. Runs' next step stands after the choosers it acts on. While the
+  stages are to make, it is `study prep`, and its press is worded
+  **Prepare**, as the person's mockup words it. Prepare names `study prep`
+  alone, the one verb that prepares ([`api.md`](api.md) § 2). Once the
   chosen job's stages offer it, it is that job's launch:
 
   ```text
-  Runs   study [potential_distribution ▾]   engine [elmer ▾]   machine [this machine ▾]   job [size-0.05m ▾]   (Launch)
+  Runs   study [potential_distribution ▾]   engine [elmer ▾]   machine [this machine ▾]   job [size-0.05m-elmer ▾]   (Launch)
 
   (geometry · shared by 3 cases)──▶[mesh]──▶[convert]──▶[solve]──▶[read]──▶[observe]
                                    size = 0.05 m        loop: <its axes> · <n> sets, where the study has one
 
-  job [▾]  geometry       up to date
-           size-0.1m      running
-           size-0.05m     waiting
-           size-0.025m    waiting
+  job [▾]  geometry             up to date
+           size-0.1m-elmer      running
+           size-0.05m-elmer     waiting
+           size-0.025m-elmer    waiting
   ```
 
   The stages drawn, and every action they offer, follow the engine chosen.
@@ -423,43 +449,52 @@ under one top bar. The documents open in a tab of their own (§ 2.3):
   ([ADR 0020](../decisions/0020-each-engine-its-own-stages.md)), and keeps
   the job of the same case where that engine has one. Runs is drawn by the
   same graph element as the canvas. It draws the chosen job's stages alone
-  and their typed wires, each colored by its block word (§ 7.6). A stage
+  and their typed wires, each card coloured by its word (§ 7.6). A stage
   of another job that the chosen job reads, the study's geometry, is drawn
   once, at the input it feeds. Pressing it chooses that job. Each of the
   case's axis values is shown on the card it is fed to. The solve's card
   shows the loop's axes, how many sets it runs and, once it ran, its count
-  ([`workflow.md`](workflow.md) § 3; [`jobs.md`](jobs.md) § 5.6). Runs
+  ([`workflow.md`](workflow.md) § 3; [`jobs.md`](jobs.md)). Runs
   never draws two jobs in one drawing. It never repeats a case's chain,
   never draws a card for each set of a loop, and never shows the ranks or
   threads a stage runs on.
-  Selecting a stage shows its contract, its folder, its files and the lines
-  that open them, its log and the monitor's readings, and its state's next
+
+  **A solve's card shows the map, line by line**: its input as written;
+  each line's origin, the key of the person's file its value comes from;
+  and each line's outcome in the engine's map: exact, approximated, left
+  out or unsupported ([`translation.md`](translation.md)). That is card →
+  code, in view. It is not built yet: plan § 4, checklist item 21, G, once a
+  solve's record holds its outcomes (plan § 4, 14e).
+
+  Selecting a stage shows the stage view (§ 2.1) and its state's next
   steps: `study prep`, `job launch`, `job cancel`. Opening it opens the
   parts it is made from in the text editor. Then come the review of prep's
   plan before a job is launched, the result tables and analyses, and where
-  each field file is for ParaView. The job chooser is not built yet
-  (plan § 4, checklist item 14b).
-- **Operations** is every operation as a form (§ 2.1), for what no workspace
-  shows.
+  each field file is for ParaView.
+- **Operations** is every operation the page offers, as a form (§ 2.1), for
+  what no workspace shows. An operation of the command line alone has no
+  form there: an action that names one is drawn as its line to copy
+  (§ 7.2).
 - **On a narrow screen** the palette and the inspector become drawers over
   the canvas.
 
-A person's way through it, from a new project, is this. The structure comes
-first, in Project, engine-neutral. Then comes its translation, in Runs, for
-the engine chosen (§ 2.4; [`workflow.md`](workflow.md) § 1):
+A person's way through it, from a new project, is this. The parts come
+first, in Project, engine-neutral. Then come the stages one engine makes of
+them, in Runs, for the engine chosen (§ 2.4; [`framework.md`](framework.md)
+§ 7):
 
 ```mermaid
 flowchart LR
-    subgraph P["Project: the structure"]
+    subgraph P["Project: your parts"]
         E["new project"] --> C["a component: its script,<br/>its contract's groups,<br/>its materials"]
         C --> H["a physics: conditions<br/>and sources on groups"]
         H --> M["a mesh recipe, a study,<br/>an observables part"]
         M --> F{"findings?"}
         F -->|"each fix written in the person's editor"| C
     end
-    subgraph R["Runs: its translation, for the engine chosen"]
+    subgraph R["Runs: the stages, for the engine chosen"]
         X["an engine chosen to solve:<br/>study prep → cases, stages, jobs"]
-        X -->|"a customization, for a line<br/>the engine cannot take (T)"| X
+        X -->|"a customization, for a line<br/>the engine cannot take<br/>(not built yet)"| X
         X --> J["review, launch each job;<br/>progress"]
         J --> O["each case's observables"]
     end
@@ -468,14 +503,13 @@ flowchart LR
 ```
 
 The Project workspace, Runs with its Prepare, Operations, progress and the
-documents are built. For the engine chosen, Runs draws the stages its plan
+documents are built. The results view is not built yet (plan § 4,
+checklist item 21, G): today a result is shown as a form under
+Operations. For the engine chosen, Runs draws the stages its route
 composes: Elmer's geometry, meshing, conversion, solve, read and observe
-stages. It draws none before an engine is chosen, and it draws every
-case's stages at once. Each job's launch is offered by its stages' states,
-once the job before it finished. The job chooser and one job per drawing
-are not built yet (plan § 4, checklist item 14b). The match overlay waits
-on abilities and the match report (T), and goes to the workflow view. The
-translate stages and NGSolve's plan are not built yet (T).
+stages; NGSolve's geometry, Netgen's meshing, solve, read and observe
+stages. It draws none before an engine is chosen. Each job's launch is
+offered by its stages' states, once the job before it finished.
 
 ### 2.3 The document viewer
 
@@ -510,65 +544,73 @@ translate stages and NGSolve's plan are not built yet (T).
   So these always agree: a link written in one document, a section a
   formulation names, and the viewer's address of that section.
 
-### 2.4 The diagrams, and how they relate
+### 2.4 The two drawings, and how they relate
 
-There are three diagrams, one `Graph` each (§ 7.6), drawn by the one graph
-element. Their one relation is declared: a stage's `made_from`. It is never
-inferred from a name or a position. The description's boxes are tags on the
-cards they hold, never frames (§ 7.6). The workflow's boxes are its jobs,
-and one is drawn at a time ([`workflow.md`](workflow.md) §§ 3, 9;
-[ADR 0032](../decisions/0032-one-job-per-case.md) decision 8). The
-description and the workflow are built. Until the job chooser is built,
-the workflow draws every case's stages at once (plan § 4, checklist item
-14b):
+The chain from the person's files to the run folders, and its two layers,
+are told once, in [`framework.md`](framework.md) § 7. The page draws views of
+it. There are two drawings, one `Graph` each (§ 7.6), drawn by the one
+graph element, and never a third. The flowchart draws the person's parts,
+in Project. The workflow draws the stages one engine's route makes of a
+case, in Runs. Both are the design layer, and both are drawn without a
+machine. Runs lays the run layer's facts of the machine chosen over the
+workflow: each stage's state, its stage folder and its runs, in each card's
+run part (§ 7.6). The two drawings' one relation is declared: a stage's
+`record`. It is never inferred from a name or a position. The
+flowchart's boxes are tags on the cards they hold, never frames (§ 7.6).
+The workflow's boxes are its jobs, and one is drawn at a time
+([`jobs.md`](jobs.md) § 1.2;
+[ADR 0032](../decisions/0032-one-job-per-case.md) decision 8; § 2.2):
 
-| diagram | where | nodes | ports and wires | boxes, each a tag | derived by |
+| drawing | where | nodes | ports and wires | boxes, each a tag | derived by |
 |---|---|---|---|---|---|
-| **description** | Project | each part and object, laid out by section, in the sections' order (§ 7.6) | the fields that name another part or a group, typed by `ref`; each reference | each of the person's grouping folders, a tag on its parts | `project graph` ([`models.md`](models.md) § 11.2) |
-| **workflow** | Runs | each stage of the job chosen (one case's, or the study's geometries), and, once, each stage of another job it reads | each artifact a stage takes or gives, typed; each flowing | None. The job is the drawing, chosen in the header. | `study flow` ([`workflow.md`](workflow.md) §§ 3, 5) |
-| **execution** | Runs, over the workflow | the same stages, with their folders and runs' states | — | None. The job's state, from its runs' `launched.json` and its launch record, stands beside its name in the chooser. | `study flow` with the jobs domain's facts |
+| **flowchart** | Project | each part and object, laid out by section, in the sections' order (§ 7.6) | the fields that name another part or a group, typed by `ref`; each reference | each of the person's grouping folders, a tag on its parts | `project graph` ([`models.md`](models.md) § 11.2) |
+| **workflow** | Runs | each stage of the job chosen (one case's, or the study's geometries), and, once, each stage of another job it reads. Each card's run part holds the machine's facts, laid over | each artifact a stage takes or gives, typed; each flowing | None. The job is the drawing, chosen in the header. Its state, read from its stages' ([`jobs.md`](jobs.md)), stands beside its name in the chooser | `study flow` ([`workflow.md`](workflow.md) §§ 3, 5), the run part from the jobs domain's facts |
 
 ```mermaid
 flowchart LR
     subgraph P["Project"]
-        PD["description diagram"] --> PI["inspector: text editor,<br/>help, findings"]
+        PD["flowchart"] --> PI["inspector: text editor,<br/>help, findings"]
         PI -->|"save"| IM["impact of the change<br/>(workflow.md § 10)"]
     end
     subgraph R["Runs"]
-        RW["workflow diagram<br/>+ execution tags"] --> SV["stage view: contract,<br/>folder, files, log, monitor"]
+        RW["workflow, the machine's<br/>run facts laid over"] --> SV["stage view: contract,<br/>folder, files, log, monitor"]
     end
-    PD <-->|"a stage's made_from"| RW
+    PD <-->|"a stage's record"| RW
     SV -->|"open the parts it is made from"| PI
     IM -->|"stages made anew,<br/>impossible, orphaned"| RW
 ```
 
-- **The flowchart is the structure, and the workflow is its translation**
-  ([`workflow.md`](workflow.md) § 1). The description diagram draws the
-  person's parts: the conceptual steps, engine-neutral. It draws no stage,
-  engine, tool or match line. The workflow and execution diagrams draw the
-  stages the chosen engine's plan composes. Those stages are made only once
-  an engine is chosen.
+- **The flowchart is the person's parts, and the workflow is what one
+  engine's route makes of a case** ([`framework.md`](framework.md) § 7).
+  The flowchart draws the parts: the phases, engine-neutral. It draws no
+  stage, engine, tool, machine or map's row. The workflow draws the stages
+  the chosen engine's route composes. Those stages are made only once an
+  engine is chosen.
 - **Selecting relates the views.** Selecting a part marks the stages made
   from it in the workflow:
   - a component marks its geometry stages;
   - a recipe marks the engine's meshing and conversion stages in view;
   - a study marks all of its own.
 
-  Selecting a stage marks its parts in the description, and the stages its
+  Selecting a stage marks its parts in the flowchart, and the stages its
   job's tag names.
 - **Opening a stage** opens the parts it is made from in the inspector, as
   text. A stage has no text of its own.
-- **Prepare** runs `study prep` for the study and machine in view. Its plan
-  is shown first, as every changing action's is, and written on the
-  person's yes. In Runs, it runs for the engine the selector holds, which
-  every stage's action carries too. From the Project workspace's study, the
-  engine that solves is asked first, as the action's one fill. Its choices
-  are the engines that can solve the study (`solvers`,
+- **Prepare** runs `study prep` for the study in view. Its machine is the
+  one Runs' machine chooser holds; where none is chosen, as from the Project
+  workspace, it is prep's default machine ([`jobs.md`](jobs.md) § 3, step
+  2). Its plan is shown first, as every changing action's is, and written
+  on the person's yes. In Runs, it runs for the engine the selector holds,
+  which every stage's action carries too. From the Project workspace's
+  study, the engine that solves is asked first, as the action's one fill.
+  Its choices are the
+  engines that can solve the study (`solvers`,
   [`models.md`](models.md) § 5.1), and one of them is required, as
-  `study prep`'s `--engine` is. The workflow diagram then shows what prep
-  made ([`workflow.md`](workflow.md) § 7).
+  `study prep`'s `--engine` is. Where only one can, it is taken without
+  asking (§ 8.1). The workflow then shows what prep made
+  ([`workflow.md`](workflow.md) § 7).
 - **Saving a part** shows its impact (§ 8.5) before it writes, marked on
-  both diagrams.
+  both drawings.
 
 ## 3. Source and build
 
@@ -591,6 +633,10 @@ flowchart LR
   `~/.npm` or `~/.npmrc`, and no `node_modules` lands in the checkout.
   `web build --relock` first solves `package-lock.json` again from
   `package.json` and writes it into `frontend/`.
+  `web build` holds the generated files it builds from shared while it
+  runs, the subject `reference-docs`, which `schema docs` holds alone while
+  it writes them ([`core.md`](core.md) § 5): one never builds from what the
+  other half wrote.
 - **Tested by `web test`**, which runs the page's tests, the web tier, in
   the same environment, by femkit's test runner
   ([`testing.md`](testing.md) § 4.1).
@@ -617,9 +663,17 @@ flowchart LR
 |---|---|
 | `serve start` | It plans the address, the files and the child's command. Applying it takes the server's lock, opens the listening socket, writes the access token (§ 5), and starts the supervisor detached. The supervisor inherits the lock and holds it for as long as it runs. `start` returns once the child answers with that token. It prints the address to open, with the token |
 | `serve status` | It shows every server this account runs under this home. A server belongs to its home, and its pidfile lies in that home's `<runtime>` ([`config.md`](config.md) § 2). Each server has two answers, kept apart: is the process up (the pidfile's checks), and does it answer with this server's token (§ 5). It shows the address with its token only for one named server (`--port`, `--socket`) |
-| `serve restart` | It first reads the configuration and the page's declaration (§ 8.1), as a fresh child would. If either does not load, it refuses with its reason and leaves the running server alone. It refuses while the child holds an operation's lock, such as an install started from the page, unless `--force` is given; the refusal names each operation. Otherwise it signals the supervisor (`SIGHUP`), which replaces its child with the same token |
+| `serve restart` | It first reads the configuration and the page's declaration (§ 8.1), as a fresh child would. If either does not load, it refuses with its reason and leaves the running server alone. It refuses while the child holds an operation's lock, such as a `study prep` started from the page, unless `--force` is given; the refusal names each operation. Otherwise it signals the supervisor (`SIGHUP`), which replaces its child with the same token |
 | `serve stop` | It refuses while the child holds an operation's lock, unless `--force` is given; the refusal names each operation. Otherwise it stops the supervisor (`SIGTERM`). The supervisor sends its child `SIGTERM`, ends its event streams, waits, then sends `SIGKILL`. It removes the pidfile, the socket and the token. Forced or not, `stop` returns once the supervisor has ended and its lock is free. It sees each of the two, since the kernel frees the lock a moment before the process has ended. Where the supervisor has not ended in time, `stop` kills it and its child |
 | `serve foreground` | It is `start` without detaching. It takes the same lock, checks and files, so `status`, `restart` and `stop` from another terminal act on it. The child's output goes to the terminal as well as the log. Ctrl-C stops them, and is a normal stop, exit 0 |
+
+`start`, `foreground`, `restart` and `stop` are the command line's alone
+([`api.md`](api.md) § 2, `surfaces`): run from the page, each would stop or
+hold the server the page talks to. The commands that read the person's
+shell are the command line's alone too: the server's child starts clean
+(below), and sees none of that shell. An action that names any of these is
+drawn on the page as its line, to copy (§ 7.2), as a page newer than its
+server shows `serve restart` (§ 9.1).
 
 The supervisor runs, as a child process, the `server` program that
 `programs.toml` declares. That program is femkit's module `femkit.web`,
@@ -719,7 +773,7 @@ manual's section that explains it (§ 7.1). So `--port` and `--socket` of
 | `<runtime>/serve-<name>.pid` | the supervisor's and the child's process IDs and start times, the host and its boot ID, and where it listens | by `start`; rewritten by the supervisor at each respawn; `0600` |
 | `<runtime>/serve-<name>.token` | the access token (§ 5) | by `start`, before the child runs. It is created exclusively, never following a link, `0600` |
 | `<runtime>/serve-<name>.sock` | The Unix socket, when the server listens on one. Its path is at most 108 bytes, or `start` refuses, naming it. It is never an abstract socket, which has no permissions | by the supervisor, `0600` |
-| `<state>/logs/serve-<name>.log` | Every event the supervisor and the server report, one line each: `[serve-<source>] <moment> <message>` (`protocol.event_line`, its moment as `core/clock.py` writes one). The events are child start, respawn, give-up and stop. Each request is logged too, except an answered `GET /api/health`, which `start` and `status` ask. A request's line holds its method, its path without its query (control characters escaped), its status, its time and, with sign-in, the account. It never holds a header, a token or a body | by the supervisor alone, `0600` |
+| `<state>/logs/serve-<name>.log` | Every event the supervisor and the server report, one line each: `[serve-<source>] <moment> <message>` (`protocol.event_line`, its moment as `core/clock.py` writes one). The events are child start, respawn, give-up and stop. Each request is logged too, except an answered `GET /api/health`, which `start` and `status` ask. A request's line holds its method, its path without its query (control characters escaped), its status, its time and, with sign-in, the account. It never holds a header, a token or a body. The log is written one way: every line, a defect's traceback included, is formed by `protocol.event_line`, so no line of it stands without its prefix | by the supervisor alone, `0600` |
 | `<state>/logs/serve-<name>.supervisor.log` | What the detached supervisor itself prints before or outside the server's log, such as a traceback or an import that failed. `start` shows its last lines when the child never answers. So it is begun empty at each start, and those lines are that start's own | by the supervisor's own output, `0600` |
 | `<state>/logs/serve-<name>.stacks.log` | Every thread's stack, appended each time the child receives `SIGUSR1` | by the child, `0600` |
 
@@ -739,7 +793,10 @@ writable by others.
   Over its size limit, the log is closed and compressed to
   `serve-<name>.log.1.gz`. Each older archive is renamed one place up,
   through the core ([`core.md`](core.md) § 4), and never read and written
-  again. Only the newest few are kept (`--log-max-mb`, `--log-keep`).
+  again. Only the newest few are kept (`--log-max-mb`, `--log-keep`). A
+  size in MB means one thing everywhere, the core's unit table's
+  ([`config.md`](config.md) § 3.1): `--log-max-mb` here as
+  `web.upload_max_mb` (§ 5).
 - **Every verb checks before it acts.** It checks that the processes the
   pidfile names are alive, are this account's and are femkit servers, with
   the recorded start times. A pidfile written on another host names that host, and is never
@@ -1031,10 +1088,10 @@ Built:
   (§ 10.1);
 - the kernel, the views and the shell;
 - a node's keys and their fragments (§ 8.3);
-- the elements of § 9.2, the text editor, `TextEditor`, among them.
+- the elements of § 9.2, the text editor, `TextEditor`, among them, but
+  the three that § 9.2 names as not built.
 
-Not built: the elements `Keys`, `Confirm` and `Busy` (plan § 4, G). The page
-is held to the web discipline of
+The page is held to the web discipline of
 [`../process/conventions.md`](../process/conventions.md) § 2.1. It is also
 held to one doctrine: **a view is a thin consumer of documents and elements;
 a missing capability is work on the document or the element, never a
@@ -1113,8 +1170,9 @@ command, so it says its sentence alone (§ 7.5).
 something a person may do.
 
 - `call` is an operation with its request. Or `shell` is a line for what is
-  no operation: a shell's activation line, or a scheduler's interactive
-  command.
+  no operation: a shell's activation line, a scheduler's interactive
+  command, or `bash job.sh` in a job's folder, the second way to run a job
+  that prep offers ([`jobs.md`](jobs.md) § 1.2).
 - `command` is the line the command line writes for the action.
   `core/commandline.py` builds it once, and it is serialized with the
   action. The page shows each step's line from it, and an `on` step only as
@@ -1154,7 +1212,10 @@ something a person may do.
 **Every next step is an `Action`**: a refusal's and an issue's `next`, a
 state machine's action ([`core.md`](core.md) § 7), and a result field that
 holds a command. The command line writes its `command`. The page draws a
-button where the action may run here, and the line where it may not. A
+button where the action may run here, and the line where it may not. An
+action whose operation the page does not offer, one of the command line
+alone ([`api.md`](api.md) § 2, `surfaces`), may not run here either: the
+page draws its line, to copy, by the one `CopyLine` (§ 9.2). A
 request model lives apart from its operation's code
 (`<domain>/requests.py`). So a check builds an action without importing the
 operation that runs it.
@@ -1227,7 +1288,7 @@ It is a block of a report (§ 7.7). The operation that derives it builds it,
 and the one graph element draws it:
 
 - `GraphNode {address, family, kind, type, part, label, note, rank, section,
-  state, shows, ports, issues, files, keys, facts, made_from, engine,
+  state, shows, ports, issues, files, keys, facts, record, engine,
   actions}` is one field list for every node:
   - `address` is in the one grammar ([`projects.md`](projects.md) § 5).
   - `family` is `part`, `object` or `stage`, and `kind` is the kind within
@@ -1241,11 +1302,12 @@ and the one graph element draws it:
     and none for a stage (§ 2.2).
   - `rank` and `section` are its kind's, as the layout declares them; an
     object's are its part's ([`projects.md`](projects.md) § 4). A stage has
-    neither.
-  - `state` is in its machine's words, and `shows` is its block word
+    no rank. Its `section` is the section it is made from, given with the
+    node, so the page holds no table of stage kinds (§ 8.1).
+  - `state` is in its state table's words, and `shows` is its card's word
     (below), for a part or a stage. An object has neither.
   - `files` is each file it opens as, a
-    `File {address, path, text, sha256, save}`. A `File` holds its text, as
+    `NodeFile {address, path, text, sha256, save}`. A `NodeFile` holds its text, as
     the file holds it, and its SHA-256. The door reads them once, and a save
     sends them back ([`projects.md`](projects.md) § 7). A part opens as its
     file; a component also as its contract and its script. An object has no
@@ -1257,23 +1319,27 @@ and the one graph element draws it:
     give:
     - the project's description, as its file writes it;
     - the cases a study's `study prep` makes now, or why it cannot. They are
-      never how many are written, which is the translation's
+      never how many are written, which is prep's
       ([`models.md`](models.md) § 11.2);
     - a definition's value, in the unit it declares, where one is at hand.
       A computed definition's value is as its function returned it.
 
-    What is built for a machine, such as a geometry or a mesh, is a stage's.
-    `study flow`, which knows the machine, shows it: a stage's environment
-    and its calculation folder, their one home. Each fact stands under the
-    label that `stages.toml`'s `shown` gives it, a part's as a stage's
-    ([`workflow.md`](workflow.md) §§ 2.1, 3).
-  - `made_from`, for a stage, is the addresses of the parts and the stages
-    it is made from.
+    A stage's facts are in two parts, never mixed. Its design facts are
+    what it is made from, the same on every machine
+    ([`workflow.md`](workflow.md) §§ 2.1, 3). Its run part is what only the
+    run layer fills, for the machine chosen: its environment, its stage
+    folder, its state and its runs, their one home
+    ([`jobs.md`](jobs.md)). Each fact stands under its label, a page word
+    kept with the page's own words (§ 8.1), never in `stages.toml`. Today
+    `stages.toml`'s `shown` holds the labels: not built yet: plan § 4,
+    checklist item 14b.
+  - `record`, for a stage, is the addresses of the parts and the stages
+    its record names, what it is made from.
   - `engine`, for a stage of a kind keyed by the engine, is the engine whose
     stage it is ([`workflow.md`](workflow.md) § 2.1). Such stages are each
-    block the engine's plan composes, and what follows the solve. `engine`
+    stage the engine's route composes, and what follows the solve. `engine`
     is never read from the stage's label. A geometry stage has none, since
-    it serves every engine. No part has one: the description is
+    it serves every engine. No part has one: the flowchart is
     engine-neutral ([`workflow.md`](workflow.md) § 1). The page shows the
     engine's tag only where it is given. The command line's table writes
     what a node's ports name that is no node, and each fact as a column
@@ -1310,11 +1376,10 @@ and the one graph element draws it:
   the case boxes, and its address is theirs joined by `+`. The page draws a
   grouping folder's box as a tag on each card it holds, never as a frame
   around them (§ 2.2). A case's box and the study's geometry box are the
-  study's jobs ([`workflow.md`](workflow.md) § 5). Each carries its job's
+  study's jobs ([`jobs.md`](jobs.md) § 1.2). Each carries its job's
   state's word and its launch, none before prep. Each is what the Runs job
-  chooser chooses, and its members alone are drawn (§ 2.2). This is not
-  built yet (plan § 4, checklist item 14b).
-- **One plain word per block.** The words are a closed list, declared once
+  chooser chooses, and its members alone are drawn (§ 2.2).
+- **One plain word per card.** The words are a closed list, declared once
   in the vocabulary, `Shows`
   ([ADR 0019](../decisions/0019-section-order-block-states-axes-together.md)):
   - *up to date*: nothing to do;
@@ -1325,25 +1390,26 @@ and the one graph element draws it:
   - *running*;
   - *failed*.
 
-  Each state table of a thing drawn as a block declares its states' words
+  Each state table of a thing drawn as a card declares its states' words
   ([`core.md`](core.md) § 7):
   - a part's ([`projects.md`](projects.md) § 8), a study that uses a broken
     part among them;
-  - a stage's ([`workflow.md`](workflow.md) § 6);
-  - a calculation folder's and its run's ([`jobs.md`](jobs.md) § 5.5). A
-    stage past its own states takes these.
+  - a stage's, its newest run's, and a job's, read from its stages'
+    ([`jobs.md`](jobs.md)).
 
-  The page colors a block by its word alone, the same in every diagram.
-  Each word's color is the page declaration's (§ 8.1). The page shows the
-  block's own state beside the word. The page's drawing of them is G's.
-- **One relation between the views**: a stage's `made_from`. The page
+  The page colours a card by its word alone, the same in both drawings.
+  Each word's colour is the page declaration's (§ 8.1). The page shows the
+  card's own state beside the word ([`api.md`](api.md) § 4.4). The page's
+  drawing of them is plan § 4, G's.
+- **One relation between the views**: a stage's `record`. The page
   selects across the views by it alone. A stage's parts are read from it,
   and a part's stages are the stages that name it. A stage's job is the box
   it lies in.
 
-The description graph (`femkit/models/graph.py`) and the workflow graph
+The flowchart (`femkit/models/graph.py`) and the workflow
 (`femkit/workflow/graph.py`) are built with these models. The page's
-drawing of each, its icons, its block colors and its layout, is G's.
+drawing of each, its icons, its words' colours and its layout, is plan § 4,
+G's.
 
 ### 7.7 Report
 
@@ -1384,7 +1450,8 @@ derived is never written in the file (`page.Page`: the file's model
 - **The workspaces**, in order. Each has its key, title, icon, tagline and
   help, the operation whose document it shows, and the context it needs.
   Each has its **panels**, shown beside the document; the Project
-  workspace's are its parts, issues, cases and progress. A panel holds a
+  workspace's are its master list, findings, cases and progress (§ 2.2).
+  A panel holds a
   read-only operation's document and its context, or none, the page's own:
   the running operation's progress, from the events and tail routes
   (§ 2.1). A panel says what of its document it shows (`shows`):
@@ -1395,7 +1462,8 @@ derived is never written in the file (`page.Page`: the file's model
   - or, for a panel with no document, the parts its workspace's own graph
     lists (`parts`, the master list, § 2.2).
 
-  Runs shows `study flow` for the study and the machine in view.
+  Runs shows `study flow` for the study and the engine in view, with the
+  run facts of the machine in view laid over it (§ 2.4).
 - **The groups of operations.** They come from the one table of command
   groups, `femkit/data/groups.toml` ([`api.md`](api.md) § 6), which the
   command line reads too. They are never written in page.toml. The table
@@ -1415,15 +1483,20 @@ derived is never written in the file (`page.Page`: the file's model
     (`models.requests.engine`, [`models.md`](models.md) § 11.1). Its
     choices are the engines that can solve the study chosen, by the one
     rule `solvers`.
-  - `target`, the machine a study's stages are for. Its choices are
-    `job machines`'.
+  - `machine`, the machine whose run folder's facts Runs lays over the
+    stages (§ 2.2). Its choices are `job machines`'. Today page.toml names
+    this context `target`, as its request field is named: the code follows
+    with plan § 4, 14b.
   - `job`, the job a Runs drawing shows. Its choices are the job boxes of
     `study flow`'s graph for the study, engine and machine chosen (`Box`,
     § 7.6). The page draws the chosen one's members from the graph it
     holds. `job` is never a request field. Where nothing is chosen, the
     page chooses the first without asking (`first`, a context's flag,
-    declared in page.toml). This is not built yet (plan § 4, checklist
-    item 14b).
+    declared in page.toml). The chooser is § 2.2's.
+
+  **A choice with one option is taken without asking**, wherever the page
+  asks one: a context's chooser, and an action's fill whose choices narrow
+  to one.
 
   Each context is declared with these:
   - the operation that lists its choices (`choices`, the field of its
@@ -1435,11 +1508,11 @@ derived is never written in the file (`page.Page`: the file's model
     on, whose own operation lists its choices. Each is checked at load.
   - for such a context, what its chooser says where the row chosen there
     holds none, and why (`empty`). This is required of such a context. The
-    engine's says that no engine's plan makes the mesh the study's recipe
+    engine's says that no engine's route makes the mesh the study's recipe
     asks for at its cases' geometry orders, by the one rule `solvers`.
   - what it depends on. A change of it clears the choice.
   - where the request field has a default, the word its empty choice shows
-    (`unset`: `target`, "this machine").
+    (`unset`: `machine`, "this machine").
   - where a row may open nothing, the row key holding whether it does
     (`opens`: the project's `there`, false for a demo not placed yet). It
     is checked at load to hold a yes or no. Such a row is offered by no
@@ -1481,7 +1554,15 @@ derived is never written in the file (`page.Page`: the file's model
   keyed by the node's `family` and `kind` (§ 7.6). An icon tells a kind; a
   color never does. This is the one home of a node's icon, which its card,
   its inspector and its entry in the parts' list each show.
-- **The block words' colors**: a design token for each word of the
+- **Each family's drawing facts** (`families`): how a node of each family
+  (§ 7.6) is drawn. It may be a card, a small card of its own, or listed
+  and never drawn. Its look is its section's, as its node gives it (§ 7.6).
+  The legend groups it by its section, or by its kind (`legend`). One
+  family's facts say the kind `canvas.listed` names is its own (`lists`).
+  A node the graph gives inside a part (`part`) is a row of that part's
+  card, or, of a kind `canvas.cards` names, a small card of its own. The
+  page reads these facts and branches on no family's name.
+- **The cards' words' colours**: a design token for each word of the
   vocabulary's closed list (§ 7.6). A word without one is refused. The
   tokens themselves are `theme.toml`'s (§ 10.1).
 - **The schemes**, light and dark. The system's scheme comes first and is
@@ -1507,31 +1588,46 @@ derived is never written in the file (`page.Page`: the file's model
   and the words of the line's copy control (`controls.copy`) are written
   into the bundle, since an older server's declaration may not hold them.
 - **The families each workspace draws** (`families`). So following a
-  stage's `made_from` opens the workspace that draws the address's family.
+  stage's `record` opens the workspace that draws the address's family.
   The family is read off the address by the first word of its form, as the
   declaration is served with it (`addressed`). That is derived when the
   declaration loads, from the layout's part kinds and the address grammar's
   made forms ([`projects.md`](projects.md) § 5), and never written.
 - **The outcomes**: each step outcome's word and colour token. A word
   without a colour, or without a contrast, is refused.
-- **The categories of the canvas** (`sections`, `stages`). Each section of
+- **The effects' words** (`effects`): what an action's mark says beside it,
+  by its effect: it only reads, it changes something, or it removes
+  something ([`api.md`](api.md) § 2). An effect without its words is
+  refused.
+- **The categories of the canvas** (`sections`). Each section of
   the layout has its colour, its shape and its own icon. The shape is a
   word of a closed list (`tab`, `square`, `round`, `notch`, `double`,
   `rounded`). The legend and the banner's count of its cards show the
   icon. None is missing, none is for what does not exist, and each colour
-  is held to its contrast. Each stage kind has the section it is made
-  from, declared once, and its cards wear that section's colour and shape.
-  The solve's section is the study's (the person, 2026-11-29: "the stage
-  cards' shape follows its section as its colour does"). So a theme's
-  colour of a section reaches the stages made from it, and a stage's icon
-  is its kind's (above). **What a wire carries** (`wires`): each part kind
-  and artifact type a wire may carry has its colour token. A wire takes
-  the colour of the key its type is, and never of a key its type only
-  begins with. **The tags** (`tags`) are the colours a box's tag takes in
-  turn. **The canvas's reading of the layout** (`canvas`) is the part kind
-  that is the master list, listed and not drawn (`listed`, the project
-  kind), and the object kinds drawn as cards of their own (`cards`, the
-  definition). Each is refused where the layout declares no such kind.
+  is held to its contrast. A stage's card wears the colour and shape of the
+  section it is made from, which its node gives (§ 7.6). The solve's
+  section is the study's (the person, 2026-11-29: "the stage cards' shape
+  follows its section as its colour does"). So a theme's colour of a
+  section reaches the stages made from it, and a stage's icon is its
+  kind's (above). **What a wire carries** (`wires`): each part kind and
+  object type a wire may carry has its colour token and its words, keyed by
+  its kind. **A file type**, an artifact a stage takes or gives, has its
+  short name declared with the file type, in `artifacts.toml` beside its
+  file ([`workflow.md`](workflow.md) § 2.2). Its colour is its category's,
+  the name before its `/`: each category of files has its colour, one of
+  the theme's named colours, in page.toml (`files`). Each file type's
+  colour and words are served at run time with the declaration, and the
+  page binds them when it loads, as it lays the person's theme (§ 10.3).
+  So **adding an engine changes no page file and needs no rebuild**: its
+  file types bring their own words and take their category's colour, and
+  each stage's node gives its own section. A wire takes the colour of the
+  part kind its type is, or of its file type, and never of a part kind its
+  type only begins with. **The tags**
+  (`tags`) are the colours a box's tag takes in turn. **The canvas's
+  reading of the layout** (`canvas`) is the part kind that is the master
+  list, listed and not drawn (`listed`, the project kind), and the object
+  kinds drawn as cards of their own (`cards`, the definition). Each is
+  refused where the layout declares no such kind.
 - **The gate and the addresses.** These are the token gate's words, icon
   and mark, the page's own addresses (the bundle, the documents), and its
   API's routes (§ 1). Each route is its path under the API's path
@@ -1543,6 +1639,15 @@ derived is never written in the file (`page.Page`: the file's model
   checked at load to lie under the API's path. `schema docs` writes all of
   these into `frontend/src/generated/bundle.json`, so the bundle carries
   them before any token.
+
+  **The page receives the server's grammar as data, and forms none of it.**
+  The grammar is each operation's routes, given with it by
+  `GET /api/operations` (§ 1); the token's key in the address's fragment,
+  and the form of its header, `Authorization: Bearer <token>` (§ 5); the
+  apply's field names, `request` and `digest`; the stream's media type and
+  the keys of its lines (§ 1); and the separator that ends an address's
+  form ([`projects.md`](projects.md) § 5). Each has its one home in the
+  server, and the bundle carries what the page needs before its token.
 - **The door's words** (`door`). They are what the web adapter and its door
   (§ 5) answer each request they refuse, by what it refuses. Each
   sentence's placeholders are checked at load. They also hold what the
@@ -1555,25 +1660,28 @@ derived is never written in the file (`page.Page`: the file's model
 - **The notices**: how many stay in the stack, and the templates the page
   writes its own words with (`line`, `copies`, `labelled`).
 - **The lists of sentences** (`sentences`). They say a wire clicked, a port
-  of an opened block, and a help's place in the manual (§ 7.1). Each is a
+  of an opened card, and a help's place in the manual (§ 7.1). Each is a
   list of templates over the fields of `Wire`, `GraphPort` or `Chapter`. The
   first template whose every placeholder the thing said fills is used. A
   list is refused at load where a placeholder is no text field of its
   model, or where the last template of the list cannot be filled by every
   thing it says. The sentences also hold the legend's words and the
   reset-layout control.
-- **The severities**: each finding's severity, its word, icon and colour
-  token.
+- **The severities**: each finding's severity, its icon and colour token.
+  Its word is the one the command line says it by too, `commandline.toml`'s
+  `[severities]`, which the declaration is served with: one word on both
+  surfaces.
 - **The controls and the page's sentences** (`controls`, `says`): every word
-  the page says of its own, such as a button, a label, an empty list, a
-  note's pencil and the banner's fold. So no sentence is written in the
+  the page says of its own, such as a button, a label, a node's fact's
+  label (§ 7.6), an empty list, a note's pencil and the banner's fold. So no sentence is written in the
   page's code (§ 11).
 - **A workspace's first step** (`first`): what the hero offers before there
   is anything to show (§ 10.2).
 - **The shortcuts**: each key, and the page's command it runs, such as
   `cancel`, which closes what is open: a menu, the legend. The kernel binds
   them (`kernel/keys.ts`) to whatever element is open. No key is named in
-  an element's code.
+  an element's code: a tab strip's arrow keys, and Enter and Space on a
+  card, are declared shortcuts too.
 - **The empty states**: what a workspace says before there is anything to
   show.
 
@@ -1591,13 +1699,13 @@ Each part kind is declared once, in the project layout
 is each object type inside a part: its table, whether it is named, and its
 place in the chain's order. The door, the graph, the checks and the page
 all read the layout. A kind is told by its icon (§ 8.1) and placed by its
-section. A block is colored by its word alone (§ 7.6), so no style names a
+section. A card is coloured by its word alone (§ 7.6), so no style names a
 kind or a state.
 
 ### 8.3 Text, its help, and templates
 
 Each node carries its **text**: its part's file as it holds it, comments
-kept, or the value's TOML. It also carries its **keys**: a `Field` for every
+kept; an object, its part's (§ 7.6). It also carries its **keys**: a `Field` for every
 key it may hold. One builder of fragments builds them from the schema, and,
 for what a formulation or the property list declares, from those. They are
 the very fragments the loader's schema states (`schema.fragment`;
@@ -1670,7 +1778,7 @@ Each card carries its row's own actions. The server builds them from the
 project folder's table (`project_folder.toml`,
 [`projects.md`](projects.md) § 7), as it builds a graph node's
 (`GraphNode.actions`, § 7.6). They are copy, rename, move to the trash,
-download as a zip, upload, or a demo's next step. The page draws them with
+download as a zip, upload, a demo's next step, and the project's check. The page draws them with
 the one `Actions` element (§ 9.2), and branches on no kind of project. Each
 is shown as its plan first and applied on the person's press, as every
 changing action is (§ 9.1). `project list --trash` lists the trash's
@@ -1697,12 +1805,14 @@ holds this ([`testing.md`](testing.md) § 3).
 ### 9.1 Kernel
 
 - **The client** (`kernel/client.ts`) is the only code that talks to the
-  server. It reaches each route by the grammar the bundle carries
-  (`addresses`, § 8.1). It is the one reader of the server's answers. Each
-  answer comes back as ok, refused (with its next steps), defect (with its
-  log), token missing, unreachable or unreadable. Each is said one way, and
-  never painted as data. One renderer draws the server's sentences, with a
-  command or a value in backticks drawn as code.
+  server. It reaches each route by the grammar it receives (§ 8.1, "The
+  gate and the addresses"): the bundle's addresses, and each operation's
+  routes as `GET /api/operations` gives them. It is the one reader of the
+  server's answers. Each answer comes back as ok, refused (with its next
+  steps), defect (with its log), token missing, unreachable or unreadable.
+  Each is said one way, and never painted as data. One renderer draws the
+  server's sentences, with a command or a value in backticks drawn as code
+  (`Sentence`, § 9.2).
 - **Never a blank window.** When femkit is rebuilt under an open page, a
   piece of the old page is gone from the server. Asking for it fails, and
   the page reads itself again, once for each build of it (`main.tsx`,
@@ -1723,7 +1833,9 @@ holds this ([`testing.md`](testing.md) § 3).
   - The server's digest is the answer's `ETag`. The server computes it when
     it starts, from the declaration it loaded and the schemas its own code
     writes (`page.digest`, the function `schema docs` writes the bundle's
-    digest with).
+    digest with). Each file type's colour and words, which the page reads
+    from the server as it runs (§ 8.1), are left out of it, so a file type
+    an engine adds makes no page newer than its server.
   - The line is the answer's `Femkit-Restart`, the server's own. The server
     writes it when it starts, by the command line's own mapping
     (`view.command`, `page.restart`), from the declared `restart` and the
@@ -1792,30 +1904,37 @@ classes prefixed with its name. Every view uses these and nothing else.
 
 The page derives nothing the server holds:
 
-- an operation's group, command words and fills come in `/api/operations`;
+- an operation's routes, group, command words and fills come in
+  `/api/operations`;
 - a result is typed as what the page reads of every result (`Shown`:
   report, issues, status);
 - a run's progress comes as the event log's fold;
-- `study flow` builds a stage's facts.
+- `study flow` builds a stage's facts;
+- a field's label comes with its `Fill` or its `Field`, its declared title
+  where it has one (§§ 7.2, 7.5);
+- a list in a table's cell is joined by the declaration's word for it
+  (`says.and`, § 8.1).
 
-`Keys`, `Confirm` and `Busy` are not built yet (plan § 4, G).
+The elements `Keys`, `Confirm` and `Busy` are not built yet: plan § 4, G.
 
 | element | renders | is |
 |---|---|---|
 | `Report`, `Text`, `Code`, `Table`, `Next` | a report and its blocks | A result as data. A table's columns' help stands on their heads |
 | `ActionButton`, `Actions` | an `Action` | Any action. Its fills are asked first, then the action machine runs: one `Flow`, in a dialog or inline in the Operations view. Its outcome is kept until the person closes it. In a list, actions of one label are one press, with their count. That press opens a menu of each one's `command` and machine. An operation the page does not offer is drawn as its command line, to copy |
 | `Issue`, `Issues` | an `Issue` | A finding with its next steps, at its file's line. In a list, findings of one severity, code and message are one entry, with their count, and their subjects on demand |
-| `Graph` | a `Graph` | The node editor, for every diagram of § 2.2–2.4. A card is made from a graph node. It has a title bar in its group's colour, its kind's icon and its name. Then its kind, state badge, engine and tags stand on one line. Its named slots are always shown, each dot on the edge facing its wires' other ends. Its objects are rows. An object kind `canvas.cards` names is a small card of its own. The kind `canvas.listed` names is never drawn, but listed (`Parts`). Every `Box` is a tag on the cards it holds, never a frame. A node's note is one line under its name, after the declaration's pencil, cut short and whole on hover. The listed part's banner is fixed at the canvas's top-left while the canvas pans and zooms. The banner shows the part's name, note and facts, and each section's count. A fit stands the whole below the banner. The banner can be folded to the part's name. Each wire is on one card at each end. A card carries more than one of its node's wires only when its node has fewer cards than wires, and every card carries one before any takes a second. The shortest such assignment in all is chosen, and chosen again as cards move. Wires are smooth curves from slot to slot, coloured by their `type`, each ending at its input's triangle. Every marker is inside its card's border: an output is a round dot, and an input is a triangle pointing in. A legend shows the colours, each in the declaration's words. Every card is dragged freely, and the curves follow. The editor pans and zooms, and has a minimap. Clicking a wire lights every wire under the click and their ends, dims the rest, and says each by the first `sentences.wire` template it fills. A second click lets them go. Selecting a card, or Tab to it, lights its wires and neighbours. The pointer passing over a card or a wire lights nothing (the person, 2026-11-27). |
+| `Graph` | a `Graph` | The node editor, for both drawings (§§ 2.2–2.4). A card is made from a graph node. It has a title bar in its group's colour, its kind's icon and its name. Then its kind, state badge, engine and tags stand on one line. Its named ports are always shown, each dot on the edge facing its wires' other ends. Its objects are rows. An object kind `canvas.cards` names is a small card of its own. The kind `canvas.listed` names is never drawn, but listed (`Parts`). Every `Box` is a tag on the cards it holds, never a frame. A node's note is one line under its name, after the declaration's pencil, cut short and whole on hover. The listed part's banner is fixed at the canvas's top-left while the canvas pans and zooms. The banner shows the part's name, note and facts, and each section's count. A fit stands the whole below the banner. The banner can be folded to the part's name. Each wire is on one card at each end. A card carries more than one of its node's wires only when its node has fewer cards than wires, and every card carries one before any takes a second. The shortest such assignment in all is chosen, and chosen again as cards move. Wires are smooth curves from port to port, coloured by their `type`, each ending at its input's triangle. Every marker is inside its card's border: an output is a round dot, and an input is a triangle pointing in. A legend shows the colours, each in the declaration's words. Every card is dragged freely, and the curves follow. The editor pans and zooms, and has a minimap. Clicking a wire lights every wire under the click and their ends, dims the rest, and says each by the first `sentences.wire` template it fills. A second click lets them go. Selecting a card, or Tab to it, lights its wires and neighbours. The pointer passing over a card or a wire lights nothing (the person, 2026-11-27). |
 | `Inspector`, `Fact` | a `GraphNode`, a `Fact` | The selected node: its note, whole; its text, its facts, its findings and its actions |
 | `Parts` | a `Graph` | The master list beside the canvas. The listed part stands at its head, then every drawn card's node by its section. Each is in its category's look, with its state and its findings counted. A press selects it and brings its first card into view |
-| `TextEditor` | a `File` and its node's keys | A file's text, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)). It is read-only where shown, and plain text where edited. It shows each finding at its line and key, and each key's help on hover. It suggests a key's allowed values, and the keys the part may hold, as the person types. The file is always exactly what was typed. Its save shows its plan, the change's impact, before it writes ([`workflow.md`](workflow.md) § 10) |
+| `TextEditor` | a `NodeFile` and its node's keys | A file's text, on CodeMirror 6 ([ADR 0024](../decisions/0024-codemirror-text-editor.md)). It is read-only where shown, and plain text where edited. It shows each finding at its line and key, and each key's help on hover. It suggests a key's allowed values, and the keys the part may hold, as the person types. The file is always exactly what was typed. Its save shows its plan, the change's impact, before it writes ([`workflow.md`](workflow.md) § 10) |
 | `Field` | a `Fill` | One request field, from its schema fragment: text, number, choice, boolean, list or record |
 | `Steps` | a list of steps | Steps under their headings. Each heading stands once, above the steps after it that share it. The steps are numbered on across headings ([`api.md`](api.md) § 3). This is the one way a list of steps is shown |
 | `Plan`, `Progress` | a `PlanAnswer`, the event log's fold (`LogState`) | A plan's steps, by `Steps`, each with its command, then its Preview and its findings. A run's steps as they go, by `Steps`, each said as its start line states it (§ 1), with the running step said |
+| `Sentence` | a sentence the server wrote | Its words as they are, each part between backticks drawn as code. It is the one renderer of the server's sentences (§ 9.1) |
+| `Key` | one `Field` of a node's keys | One key a file may hold: its path, its sentence, whether it must be stated, its choices and units, and its place in the manual. The text editor shows it on hover and beside a suggestion |
 | `Help`, `ManualPlace`, `Context`, `Chooser`, `Notifications`, `Document` | a field's help, a `Chapter`, a `ContextPart`, a run's end, a document | `Help` and `ManualPlace`: a sentence on hover and on focus of its `?`. The `?` opens its place in the manual, where it names one: the chapter, at its section, in the document viewer. That place is said in the declaration's `sentences.manual`, in a help and beside a key in the text editor alike. `Context` and `Chooser`: the context's choosers; one with no choice to offer says its `empty`. `Notifications`: the one stack of what applied and what failed. `Document`: a document of the viewer |
-| `Keys` | a node's keys | The help of every key an object may hold. Not built yet |
+| `Keys` | a node's keys | The help of every key an object may hold, beside its text |
 | `Button`, `Press`, `Entry`, `Tile`, `Input`, `Search`, `Switch`, `Trail`, `CopyLine`, `Icon`, `Tabs`, `Dialog`, `Drawer`, `Card`, `Badge`, `Empty`, `Banner` | — (primitives) | `Button`: a press, primary, quiet or danger. `Press`: a press with no frame of its own, such as a link, a step, a place in a file, or the way to the documents. `Entry`: one entry of a list; the one chosen is marked, with a tone's mark beside it. `Tile`: a card to press, with its actions at its foot. `Input`: the one text, number, choice or file input. `Search`: the one search field. `Switch`: one of a few choices, each an icon. `Trail`: a trail of steps, the last where the page stands. `CopyLine`: a line to copy, with its Copy control. `Icon`: an icon the declaration names. `Tabs`: one tab strip, with one tab stop and the arrow keys. `Dialog`: the one dialog, never the browser's. `Drawer`: a side panel on a narrow screen. `Card`: a surface. `Badge`: a word toned by its ancestor's binding. `Empty`: what to do first. `Banner`: the mark, name and tagline |
-| `Confirm`, `Busy` | — | `Confirm`: the one confirmation. `Busy`: one cover for a long action. Not built yet |
+| `Confirm`, `Busy` | — | `Confirm`: the one confirmation. `Busy`: one cover for a long action |
 
 ### 9.3 Views
 
@@ -1847,8 +1966,8 @@ The context's choosers are elements (`Context`), imported downward.
 
 | layer | owns |
 |---|---|
-| `femkit/data/web/theme.toml` | Every design value, declared once under schema. The schema is `Theme`, in `femkit/definitions/theme.py`, below every domain that reads it, with its one writer of the tokens as custom properties. `page.py` keeps only the bindings page.toml declares. `schema check` loads it. Under `color` it holds a palette scale; `[color.named]`, each named colour with its light and its dark; the opacities; and the pairs held to a contrast. Each named colour has its help, one sentence saying what it colours, in the comment directly above it, and a colour without one is refused. A contrast pair is a text on its surface, at 4.5:1, or a graphic, at 3:1; a pair below its minimum is refused at load. `space` is on the 4px grid, and a value off it is refused. It also holds `size` and `type`. `motion` holds the durations, the easings, and which timings reduced motion leaves. `layer` holds each layer's z-order and its shadow. `layout` holds the content's minimums. It holds the group, block-word and severity tokens the declaration names, and a name it lacks is refused. It is the one place a value changes |
-| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds the bindings of `data-shows`, `data-group` and `data-severity` to `--shows`, `--group` and `--severity`, so no page code names a colour. It holds nothing else. It is never written by hand: the reference test refuses one that differs from what they give. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
+| `femkit/data/web/theme.toml` | Every design value, declared once under schema. The schema is `Theme`, in `femkit/definitions/theme.py`, below every domain that reads it, with its one writer of the tokens as custom properties. `page.py` keeps only the bindings page.toml declares. `schema check` loads it. Under `color` it holds a palette scale; `[color.named]`, each named colour with its light and its dark; the opacities; and the pairs held to a contrast. Each named colour has its help, one sentence saying what it colours, in the comment directly above it, and a colour without one is refused. A contrast pair is a text on its surface, at 4.5:1, or a graphic, at 3:1; a pair below its minimum is refused at load. `space` is on the 4px grid, and a value off it is refused. It also holds `size` and `type`. `motion` holds the durations, the easings, and which timings reduced motion leaves. `layer` holds each layer's z-order and its shadow. `layout` holds the content's minimums. It holds the group, card-word and severity tokens the declaration names, and a name it lacks is refused. It is the one place a value changes |
+| `frontend/src/generated/tokens.css` | Generated from `theme.toml` and the declaration by `schema docs`, with the page's other generated files (§ 3). Each value is a custom property, `--color-*`, `--space-*`, …, in both schemes. It holds each word of the declaration bound to its colour token (`page.bindings`): an element carrying the word in its `data-<attribute>` reads the token as `--<attribute>`. The seven attributes are a card's word (`shows`), a group of operations (`group`), a finding's severity (`severity`), a step's outcome (`outcome`), a section (`section`), what a wire carries (`wire`; a file type's, bound when the page loads, § 8.1) and a box's tag (`tag`). So no page code names a colour. It holds nothing else. It is never written by hand: the reference test refuses one that differs from what they give. The person's theme is laid over it when the page loads, by the same writer (§ 10.3) |
 | `styles/shell.css` | the page: body, the banner's place, the workspace bar, `main` |
 | `elements/<element>.css` | one element each, its classes prefixed with its name |
 | a view's sheet | arrangement only |
@@ -1885,12 +2004,12 @@ ELK runs in a worker file the bundle ships, same-origin under the page's
   is the first default. The browser alone remembers the choice, never the
   server. Both schemes are one set of tokens (§ 10.1), each value given for
   both, so no element knows a scheme. Every pair of a text and its surface,
-  and every block word's color on its block, meets WCAG AA contrast in
+  and every card's word's colour on its card, meets WCAG AA contrast in
   both.
 - **A designed palette.** It has a neutral scale for surfaces and text, and
   one primary accent. Each group of operations has its own accent (§ 8.1):
   the project's parts, a study's prep and flow, materials, environments,
-  jobs, the server. The block words have their colors. Each is a token,
+  jobs, the server. The cards' words have their colours. Each is a token,
   harmonious in both schemes. So the groups read as separate bands wherever
   they are listed, each with its title and icon.
 - **The icon** is femkit's one logo, `docs/assets/femkit.svg`, the README's
@@ -1906,7 +2025,7 @@ ELK runs in a worker file the bundle ships, same-origin under the page's
 - **Visual effects**: soft elevation for surfaces, a hover and a focus
   state for everything that acts, and short transitions between states.
   Each is a token, and every motion honours reduced motion.
-- Icons come from the Lucide set, named by the declaration. A block's color
+- Icons come from the Lucide set, named by the declaration. A card's colour
   is the token of its word, as the declaration gives it (§§ 7.6, 8.1).
 
 ### 10.3 The person's theme
@@ -1982,9 +2101,9 @@ type, everything the theme holds. It needs no rebuild of the page
   each scheme, as [`testing.md`](testing.md) § 3 measures it. The sets are
   read from the page declaration's own declarations, never listed again:
   - each section's colour (`sections`), which the stages made from each
-    section wear (`stages`);
-  - each wire's colour (`wires`);
-  - each block word's colour (`[shows]`, the states, § 8.1).
+    section wear;
+  - each wire's colour (`wires`, and each category of files', `files`);
+  - each card's word's colour (`[shows]`, the states, § 8.1).
 
   A case's tags would join the sets while their colour alone told them
   apart. Today each tag names its case in words (§ 2.2), so they do not.

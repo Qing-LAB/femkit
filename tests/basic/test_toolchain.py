@@ -7,102 +7,102 @@ The program that runs inside an environment is exercised in the field tier
 
 from __future__ import annotations
 
-import shlex
+import json
+import re
 import tomllib
 
 import pytest
 
-from tests.kit import ctx, made, planned
+from tests import kit
+from tests.kit import apply, ctx, made, planned, rewrite
+from femkit.core import dirs
 from femkit.definitions.catalogue import CUDA_SUFFIX, load_environments
 from femkit.engines.toolchain import LANGUAGES
-from femkit.envs import checks, install, toolchain
+from femkit.envs import checks, install, layout, toolchain
 
 
-def test_every_environment_with_builds_solves_its_own_toolchain():
-    """Fails if an engine environment's solve lacks its toolchain's compilers, sysroot or build
-    tools — they would come from wherever the solver or the host chose (envs.md § 3.3)."""
-    for name, env in load_environments(ctx().definitions).items():
-        if env.builds:
-            assert env.toolchain and set(env.toolchain.packages) <= set(env.packages.conda), name
-
-
-def test_each_environment_on_mpi_solves_its_own_mpi_and_takes_its_libraries_as_that_mpis_build():
-    """Fails if an engine environment on MPI does not solve its own toolchain's MPI, or if a
-    library its recipe takes as the MPI's build is solved as another build, or listed twice: a
-    serial library beside the MPI runs serially (envs.md § 3.3)."""
+def test_each_engine_environments_create_solves_its_own_toolchain_and_its_libraries_as_its_mpis_build(manager):
+    """Fails if what an environment with builds hands the manager to create lacks its toolchain's
+    packages — its compilers, sysroot or build tools would come from wherever the solver or the host
+    chose — or its Fortran runtime held below the next major of the compiler its recipe pins, so a
+    library built by a newer compiler ships module files this one refuses and the build dies at its
+    `use` line; or, on MPI, lacks that MPI, or solves a library its recipe takes as the MPI's build
+    as another build, or names it twice: a serial library beside the MPI runs serially (envs.md
+    § 3.3: "its packages, its Fortran limit (below), and, on MPI, the MPI and the libraries taken as
+    its build"; "`gfortran_linux-64=14.4` gives `libgfortran5<15`")."""
+    apply("config.set", key="build.cuda_architectures", value=["80"])        # what a CUDA build is compiled for
     root = ctx().definitions
-    engines = {name: env for name, env in load_environments(root).items() if env.engine}
-    assert {n for n, env in engines.items() if env.on_mpi and not n.endswith(CUDA_SUFFIX)} == {"elmer", "ngsolve"}
-    for name, env in engines.items():
-        mpi = env.toolchain.mpi
-        assert set(mpi.packages) <= set(env.packages.conda), name
-        taken = tomllib.loads((root / "environments" / f"{name.removesuffix(CUDA_SUFFIX)}.toml").read_text())
-        for library in taken["packages"]["mpi"]:
-            assert [c for c in env.packages.conda if c.split("=")[0] == library] == \
-                [f"{library}=*={mpi.build}"], (name, library)
-
-
-def test_every_fortran_toolchain_holds_its_libraries_to_what_its_compiler_reads():
-    """Fails if an environment with a Fortran compiler solves without the runtime its recipe names
-    held below the next major of the compiler package its recipe pins — `libgfortran5<15` for
-    `gfortran_linux-64=14.4`: a library built by a newer compiler ships module files this one
-    refuses, and the build dies at its `use` line (envs.md § 3.3)."""
-    for name, env in load_environments(ctx().definitions).items():
-        if env.toolchain and "fortran" in env.toolchain.compilers:
-            fortran = env.toolchain.fortran
-            pin = next(s for s in env.toolchain.packages if s.startswith(f"{fortran.compiler}="))
-            major = int(pin.split("=")[1].split(".")[0])
-            assert f"{fortran.runtime}<{major + 1}" in env.packages.conda, name
+    built = [name for name, env in load_environments(root).items() if env.builds]
+    assert built
+    for name in built:
+        declared = tomllib.loads((root / "environments" / f"{name.removesuffix(CUDA_SUFFIX)}.toml").read_text())
+        chain = declared["toolchain"]
+        (create,) = [list(s.argv) for s in planned("env.install", names=[name])[1].steps if s.id == f"{name}/create"]
+        assert set(chain["packages"]) <= set(create), name
+        if "fortran" in chain:
+            compiler, runtime = chain["fortran"]["compiler"], chain["fortran"]["runtime"]
+            pin = next(p for p in chain["packages"] if p.startswith(f"{compiler}="))
+            assert f"{runtime}<{int(pin.split('=')[1].split('.')[0]) + 1}" in create, name
+        if "mpi" in chain:
+            assert set(chain["mpi"]["packages"]) <= set(create), name
+            for library in declared["packages"].get("mpi", []):
+                assert [a for a in create if re.split(r"[=<>!~ ]", a, maxsplit=1)[0] == library] == \
+                    [f"{library}=*={chain['mpi']['build']}"], (name, library)
 
 
 def test_the_toolchain_is_proven_before_any_source_is_fetched(manager):
     """Fails if the toolchain check is missing from an install, or comes after a download
-    (envs.md § 4.1)."""
-    c = ctx()
+    (envs.md § 3.3: "Proven before any source is fetched"; § 4.1)."""
     ids = [s.id.split("/", 1)[1] for s in planned("env.install", names=["elmer"])[1].steps]
     assert ids.index("forbid") < ids.index("toolchain") < min(i for i, s in enumerate(ids) if s.startswith("fetch:"))
 
 
-def test_the_toolchain_check_runs_its_two_ranks_by_the_environments_launch_line():
-    """Fails if the toolchain check of an environment on MPI is asked to run its MPI programs with
-    anything but the launch line of the MPI the environment runs on, on two ranks, or with
-    wrappers other than that MPI's (envs.md § 3.3; envs.md § 4.1)."""
-    for name, env in load_environments(ctx().definitions).items():
-        mpi = env.toolchain.mpi if env.on_mpi else None
-        if env.proven_toolchain and mpi:
-            asked = toolchain.spec(env)
-            assert asked["launcher"] == [w.replace("{ranks}", "2") for w in mpi.launch], name
-            assert asked["mpi"] == mpi.wrappers, name
-
-
-LEAKS = {"CC": "/opt/site/gcc", "LD_LIBRARY_PATH": "/opt/site/lib", "HYPRE_ROOT": "/opt/site",
-         "CMAKE_PREFIX_PATH": "/opt/site", "CPATH": "/opt/site/include"}  # what a module may set
+def test_the_toolchain_check_runs_its_two_ranks_by_the_environments_launch_line(manager, definitions, tmp_path):
+    """Fails if the toolchain step of an environment on MPI asks its program to run the MPI programs
+    with anything but the launch line of the MPI its definition declares now, on two ranks, or with
+    wrappers other than that MPI's: a launch line changed in the definition, and a check that does not
+    follow it (envs.md § 3.3: "a program built with each wrapper runs on two ranks, started by the
+    launch line"; § 4.1)."""
+    file = definitions / "environments" / "ngsolve.toml"
+    rewrite(file, 'launch = ["mpirun", "-np", "{ranks}"]', 'launch = ["mpirun", "--bind-to", "none", "-np", "{ranks}"]')
+    made("ngsolve")                                                  # as its create left it
+    t = install.target(ctx(), "ngsolve")
+    step = next(s for s in install.plan_steps(t, discard_lock=True) if s.id == "toolchain")
+    install.run_step(t, step, tmp_path / "logs")                     # the stand-in runs nothing: no report
+    asked = json.loads((layout.toolchain_dir(t.prefix) / "spec.json").read_text())
+    assert asked["launcher"] == ["mpirun", "--bind-to", "none", "-np", "2"]
+    assert asked["mpi"] == tomllib.loads(file.read_text())["toolchain"]["mpi"]["wrappers"]
 
 
 INSIDE = ("toolchain", "configure", "compile", "install", "audit", "manifest")  # step kinds run in the prefix
+OWN = ("toolchain", "audit", "check")   # each runs a program of femkit's there
 
 
 def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(manager_doing, monkeypatch, tmp_path):
-    """Fails if a command femkit runs inside the prefix — the toolchain check, configure,
-    compile, install, the audit, the version probe, a check — or the manager's own create sees a
-    compiler, search path or package root the person's shell set, or loses the locale: each begins
-    from the clean start (envs.md § 5)."""
-    for name, value in {**LEAKS, "LC_ALL": "C.UTF-8"}.items():
-        monkeypatch.setenv(name, value)
-    handed = tmp_path / "handed"   # the variables each command was handed, as the manager received them
-    handed.mkdir()
-    manager_doing('  "env list") @LISTS@ ;;\n  "info --json") @FOLDERS@ ;;\n'   # where its environments are,
-                  '  "config --show-sources") @SETTINGS@ ;;\n'                # as it keeps them; the settings it read
-                  f'  *) env -0 > "$(mktemp -p {shlex.quote(str(handed))})"; exit 1 ;;')   # each fails at once
+    """Fails if a command femkit runs inside the prefix — the toolchain check, configure, compile,
+    install, the audit, the version probe, a check — or the manager's own create sees anything of
+    the shell femkit was typed in but what the clean start passes — another active environment,
+    outside Python, injected libraries, an outside compiler or package root — or loses the person's
+    own; if a command in the prefix enters it other than by the manager's own `run`, by the
+    environment's name; if a program of femkit's there has any Python path but the checkout; or if
+    an install's step there runs with a temporary folder outside the prefix, which removing the
+    environment would not remove (envs.md § 5: every process femkit starts for an environment
+    "begins from a clean start"; § 5.1: step variables "declared once, for every such step"; § 5.2;
+    § 5.5)."""
+    log = manager_doing('  "env list") @LISTS@ ;;\n  "info --json") @FOLDERS@ ;;\n'   # where its environments are,
+                        '  "config --show-sources") @SETTINGS@ ;;\n'                # as it keeps them; the settings it read
+                        '  *) exit 1 ;;')                                           # each command fails at once
+    kit.polluted(monkeypatch)
     made("ngsolve")                                                  # as its create left it
     t = install.target(ctx(), "ngsolve")
     env = t.env
 
-    def seen(run) -> list[dict]:
-        for earlier in handed.iterdir():
-            earlier.unlink()
+    def seen(run) -> list[tuple[list[str], dict[str, str]]]:
+        """Each call the manager took while ``run`` ran — its words and the variables it was handed."""
+        before = len(log.read_text().splitlines()) if log.exists() else 0
         run()
-        return [dict(v.split("=", 1) for v in f.read_bytes().decode().split("\0") if v) for f in handed.iterdir()]
+        return [(line.split(), handed) for line, handed in
+                list(zip(log.read_text().splitlines(), kit.calls_env(log)))[before:]]
 
     steps = install.plan_steps(t, discard_lock=True)
     confined = {s.id: seen(lambda: install.run_step(t, s, tmp_path / "logs"))
@@ -112,13 +112,19 @@ def test_every_command_in_the_prefix_sees_none_of_the_shells_build_settings(mana
     r = checks.runner(ctx(), "ngsolve", env)
     confined["check"] = seen(lambda: checks.run_check(r, env.checks[0], checks.steps(r, env.checks[:1])[0].argv,
                                                       work))   # as validate runs one
-    assert {i.split(":")[0] for i, envs in confined.items() if envs} == {*INSIDE, "check"}  # every kind ran something
-    for step_id, envs in confined.items():
-        for variables in envs:
-            assert not set(LEAKS) & set(variables) and variables["LC_ALL"] == "C.UTF-8", step_id
+    ran = {i: [(argv, handed) for argv, handed in calls if argv[0] == "run"] for i, calls in confined.items()}
+    assert {i.split(":")[0] for i, inside in ran.items() if inside} == {*INSIDE, "check"}  # every kind ran something
+    for step_id, inside in ran.items():
+        kind = step_id.split(":")[0]
+        for argv, handed in inside:
+            assert argv[:4] == ["run", "--no-capture-output", "-n", "femkit-ngsolve"], (step_id, argv)
+            assert kit.kept(handed) and not kit.leaked(handed), (step_id, kit.leaked(handed))
+            assert kind not in OWN or handed["PYTHONPATH"] == str(dirs.checkout()), step_id
+            assert kind == "check" or handed["TMPDIR"] == f"{t.prefix}/var/tmp", step_id
     create = next(s for s in steps if s.id == "create")            # the manager's own command, from the same start
-    assert all(not set(LEAKS) & set(v) and v["LC_ALL"] == "C.UTF-8"
-               for v in seen(lambda: install.run_step(t, create, tmp_path / "logs")))
+    created = [handed for argv, handed in seen(lambda: install.run_step(t, create, tmp_path / "logs"))
+               if argv[0] == "create"]
+    assert created and all(kit.kept(handed) and not kit.leaked(handed) for handed in created)
 
 
 def _report(prefix) -> dict:

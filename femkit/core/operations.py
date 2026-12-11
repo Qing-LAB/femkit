@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable, Iterator, Literal, Mapping, Protocol, TypeVar
 
-from pydantic import Field, ValidationError, computed_field
+from pydantic import Field, ValidationError, computed_field, field_validator
 
 from femkit.core import clock, commandline, dirs, persist, text, view
 from femkit.core.errors import PlanStale, UsageError
@@ -184,6 +184,23 @@ class PlanAnswer(Model):
         return cls(plan=plan, digest=plan.digest(), text=plan.text())
 
 
+class Applying(Model):
+    """What an apply is sent (web.md § 1): the request, and the digest of the plan the person saw — the
+    one home of the apply's field names, which the web adapter reads a body by and the bundle carries to
+    the page (web.md § 8.1). An upload's apply sends each in its query, by the same names."""
+
+    request: dict[str, Any] = Field(description="the request, as its plan was made from it; in a query, as its JSON")
+    digest: str | None = Field(default=None, description="the digest of the plan the person saw; another, or "
+                                                         "none, and the apply is refused, `plan-differs`")
+
+    @field_validator("request", mode="before")
+    @classmethod
+    def _queried(cls, value: Any) -> Any:
+        """A request sent in a query, as its JSON text: read as JSON (core.md § 4); anything else as it
+        is."""
+        return persist.json_value(value) if isinstance(value, str) else value
+
+
 class Started(Model):
     """A line of an apply's answer: a run started, at this operation directory, with the steps it runs
     as its own plan states them — what its event log names them by, which an operation running each
@@ -320,7 +337,7 @@ def operations_root(subject: str | None = None) -> Path:
     (core.md § 6)."""
     if subject is not None and not SUBJECT.fullmatch(subject):
         raise ValueError(f"{subject!r} is no subject (core.md § 5)")
-    return dirs.state_dir() / "operations" / (subject or "")
+    return dirs.folder("operations") / (subject or "")
 
 
 #: An operation folder's name: the moment its run started, the one moment for a name (core.md § 6).
@@ -415,7 +432,8 @@ def run_steps(
 
 SURFACES = ("cli", "page")   # where an operation is offered, both by default (api.md § 2)
 PAGE_ALONE = ("page",)       # the page alone: a request that is a text a person typed there
-CLI_ALONE = ("cli",)         # the command line alone: what run from the page would stop or hold the server it talks to
+CLI_ALONE = ("cli",)         # the command line alone: what run from the page would stop or hold the server it
+                             # talks to, or would read the shell it is typed in, which the page's server never sees
 
 @dataclass(frozen=True)
 class Operation:

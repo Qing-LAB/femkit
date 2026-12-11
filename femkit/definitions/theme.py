@@ -25,8 +25,9 @@ from pydantic import Field, ValidationError, model_validator
 
 from femkit.core import commandline, persist
 from femkit.core.issues import Issue
-from femkit.core.persist import Inline, Key, Shown, commented_text, key_comments, key_line
-from femkit.core.schema import DefinitionError, Model, key_path, meant, parse_text, pointer, problems, refuse, render
+from femkit.core.persist import Inline, Key, CommentedKey, commented_text, key_comments, key_line
+from femkit.core.schema import (DefinitionError, Model, closest, key_path, meant, parse_text, pointer, problems, refuse,
+                                 render)
 from femkit.core.words import listed, quoted
 
 #: A design token's name within its namespace: lower case, words joined by `-`.
@@ -313,16 +314,21 @@ def load_preset(root: Path) -> Theme:
 def _entries(data: Mapping[str, Any], shipped: Mapping[str, Any], at: Key = ()) -> tuple[list, list]:
     """Each entry ``data`` sets, by its path — a table the shipped theme holds read key by key, so one
     scheme of one colour is an entry of its own — and each name the shipped theme does not hold, with
-    why and what it most likely meant."""
+    why, what it most likely meant, and the names its table may still take, the closest first, as an
+    unknown key of a model is said (core.md § 2): each the file does not set, or sets in part — a
+    colour given for one scheme may still take another."""
     entries: list[tuple[Key, Any]] = []
-    unknown: list[tuple[Key, str, str | None]] = []
+    unknown: list[tuple[Key, str, tuple[str, ...]]] = []
+    free = [k for k, v in shipped.items() if k not in data
+            or isinstance(v, dict) and isinstance(data[k], dict) and set(v) - set(data[k])]
     for name, value in data.items():
         here = (*at, name)
         if name not in shipped:
             noun = "colour" if at[:2] in (NAMED, ("color", "scale")) and len(at) == 2 else "key"
-            near = meant(name, list(shipped))
+            ranked = closest(name, free)
+            near = meant(name, ranked)
             unknown.append((here, f"{quoted(name)} is no {noun} here" + (near or ": femkit's theme holds no such key"),
-                            None))
+                            tuple(key_path((k,)) for k in ranked)))
         elif isinstance(value, dict) and isinstance(shipped[name], dict):
             more, missed = _entries(value, shipped[name], here)
             entries += more
@@ -367,16 +373,19 @@ class Laid:
 def laid(text: str, file: Path, root: Path) -> Laid:
     """``text``, the person's `theme.toml` at ``file``, laid over femkit's theme under ``root`` key by key and checked
     by the one model (web.md § 10.3): a name femkit's theme does not hold, and a value the model
-    refuses, each a finding at its key and line, that entry left out and femkit's value kept there,
+    refuses, each a finding at its key and line with what would be right there — the names its table
+    may still take, the closest first; the one value, or the values, the model takes (core.md §§ 2,
+    10) — that entry left out and femkit's value kept there,
     every other entry taken; a text that is not TOML lays nothing; a pair the person's values put
     under its contrast a warning, the theme used as written."""
     shipped_file = path(root)
     shipped = parse_text(_text(shipped_file), shipped_file)
     base = _validated(shipped, shipped_file)
 
-    def at_key(severity: str, code: str, where: str, message: str) -> Issue:
+    def at_key(severity: str, code: str, where: str, message: str, right: str | None = None,
+               choices: tuple[str, ...] = ()) -> Issue:
         return Issue(severity=severity, code=code, subject=where or str(file), message=message, file=str(file),
-                     key=where or None, line=key_line(text, where) if where else None)
+                     key=where or None, line=key_line(text, where) if where else None, right=right, choices=choices)
 
     try:
         data = parse_text(text, file)
@@ -386,7 +395,8 @@ def laid(text: str, file: Path, root: Path) -> Laid:
                                      key=p.path or None, line=p.line,
                                      message=f"nothing of it is taken, femkit's theme is drawn: {p.reason}")])
     entries, unknown = _entries(data, shipped)
-    issues = [at_key("error", "not-in-theme", key_path(at), f"left out: {reason}") for at, reason, _ in unknown]
+    issues = [at_key("error", "not-in-theme", key_path(at), f"left out: {reason}", choices=choices)
+              for at, reason, choices in unknown]
     while True:
         try:
             theme = Theme.model_validate(_laid_over(shipped, entries))
@@ -398,12 +408,13 @@ def laid(text: str, file: Path, root: Path) -> Laid:
                 owner = _owner(p.path, entries)
                 if owner is None:              # a problem no entry of the person's makes: nothing taken
                     out = dict(enumerate(entries))
-                    issues.append(at_key("error", "bad-value", p.path, f"nothing of the file is taken: {p.reason}"))
+                    issues.append(at_key("error", "bad-value", p.path, f"nothing of the file is taken: {p.reason}",
+                                         p.right, p.choices))
                     break
                 out.setdefault(owner, p)
             else:
                 issues += [at_key("error", "bad-value", key_path(entries[i][0]), f"left out, femkit's value kept: "
-                                                                                    f"{p.reason}")
+                                                                                    f"{p.reason}", p.right, p.choices)
                            for i, p in sorted(out.items())]
             entries = [e for i, e in enumerate(entries) if i not in out]
     set_by = {at[2]: key_path(at[:3]) for at, _ in entries if at[:2] == NAMED and len(at) >= 3}
@@ -511,7 +522,7 @@ def _written(item: Any, shown: bool) -> dict[str, Any]:
             out[name] = _written(value, shown)
             continue
         plain = value.unwrap() if hasattr(value, "unwrap") else value
-        out[name] = Shown(plain) if shown else Inline(plain) if isinstance(plain, dict) else plain
+        out[name] = CommentedKey(plain) if shown else Inline(plain) if isinstance(plain, dict) else plain
     return out
 
 
@@ -522,7 +533,7 @@ def template(root: Path) -> str:
     text = _text(path(root))
     said = helps(text)
     return commented_text(_written(persist.toml_document(text), shown=True), said.get,
-                          prose=_prose(commandline.declared().templates.theme))
+                          prose=_prose(root, "theme"))
 
 
 def preset_template(root: Path) -> str:
@@ -530,13 +541,14 @@ def preset_template(root: Path) -> str:
     the help femkit's theme gives it — copied to `theme.toml`, it is the theme the page draws."""
     said = helps(_text(path(root)))
     return commented_text(_written(persist.toml_document(_text(preset_path(root))), shown=False), said.get,
-                          prose=_prose(commandline.declared().templates.preset))
+                          prose=_prose(root, "preset"))
 
 
-def _prose(head: str) -> str:
-    """The prose at the head of a theme template, as the command line's declaration gives it
-    (`commandline.toml`'s `[templates]`, api.md § 4): each sentence both templates say written once
-    there, and the chapter that explains the theme by its title (`schema.pointer`)."""
-    words = commandline.declared().templates
-    return render(head, {"kept": words.kept, "back": words.back,
-                         "shows": render(words.shows, {"manual": pointer(MANUAL)})})
+def _prose(root: Path, template: str) -> str:
+    """The prose at the head of the theme template ``template``, as the command line's declaration
+    under ``root`` gives it (`commandline.toml`'s `[templates]`, api.md § 4; definitions.md § 2.2):
+    each sentence both templates say written once there, and the chapter that explains the theme by
+    its title (`schema.pointer`)."""
+    words = commandline.load(root).templates
+    return render(getattr(words, template), {"kept": words.kept, "back": words.back,
+                                             "shows": render(words.shows, {"manual": pointer(MANUAL)})})

@@ -42,7 +42,7 @@ def _check_export(work: Path, stem: str) -> None:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or not argv[1].isdigit():
-        print("usage: python -m femkit.engines.ngsolve.checks.hcurl WORK THREADS", file=sys.stderr)
+        print("usage: python -P -m femkit.engines.ngsolve.checks.hcurl WORK THREADS", file=sys.stderr)
         return 2
     work, threads = Path(argv[0]), int(argv[1])
     comm = start(threads)

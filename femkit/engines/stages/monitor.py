@@ -5,12 +5,13 @@ observes, and never decides.
     python monitor.py --watch-pid PID --cores N [--gpus N] [--in-job] [--interval S]
                       --log RUN_LOG --writes MONITOR_LOG --util UTIL_CSV --ended ENDED --checked CHECKED
 
-A program run in a job (framework.md § 1): the standard library, and `process` beside it, only —
-it is the instrument that reports a failure, so it must load where the environment's own packages
-do not. Every name it reads or writes is given by the run script, which the catalogue of a run's
-files names them for (jobs.md § 1.1). femkit's control process imports it as
-`femkit.engines.stages.monitor` for the words of its closing record and the job's clock's
-variables, defined here once; it imports `process` only where it starts one, beside it in a run.
+A program run in a job (framework.md § 1): the standard library, and `process` and `clock` beside
+it, only — it is the instrument that reports a failure, so it must load where the environment's own
+packages do not. It writes each moment as femkit writes one, by `clock` (core.md § 1). Every name it
+reads or writes is given by the run script, which the catalogue of a run's files names them for
+(jobs.md § 1.1). femkit's control process imports it as `femkit.engines.stages.monitor` for the
+words of its closing record and the job's clock's variables, defined here once, and its `clock` as
+femkit's own; it imports `process` only where it starts one, beside it in a run.
 
 It wakes every 10 seconds, reads what the run's log gained, and samples what the run uses against
 what the job holds, never the node: inside a scheduler's job (`--in-job`), the job's own control
@@ -30,7 +31,11 @@ import signal
 import socket
 import sys
 import time
-from datetime import datetime, timezone
+
+try:                                     # femkit's own process
+    from femkit.core import clock
+except ImportError:                      # in a run: beside it
+    import clock
 
 INTERVAL = 10.0    # seconds between two wakes
 KEEPALIVE = 300.0  # a util.csv row at least this often
@@ -49,11 +54,6 @@ class Stopped(Exception):
     """A signal that stops the monitor, by its name."""
 
 
-def now() -> str:
-    """A moment as femkit writes one: UTC, ISO 8601, to the second."""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
 def human(seconds: float) -> str:
     s = int(round(seconds))
     return f"{s // 3600}h {s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m {s % 60:02d}s"
@@ -66,7 +66,7 @@ class Log:
         self.file = open(path, "a", encoding="utf-8")
 
     def say(self, tag: str, text: str) -> None:
-        self.file.write(f"[{now()}] [{tag}] {text}\n")
+        self.file.write(f"[{clock.stamp()}] [{tag}] {text}\n")
         self.file.flush()
 
 
@@ -295,7 +295,7 @@ def main(argv: list[str]) -> int:
             moment = time.time()
             if not last_row or moment - last_row[0] >= KEEPALIVE or any(
                     abs(v - w) > MOVED * max(abs(w), 1e-9) for v, w in ((pct, last_row[1]), (mem, last_row[2]))):
-                util.write(f"{int(moment)},{now()},{pct:.1f},{mem:.3f}\n")
+                util.write(f"{int(moment)},{clock.stamp()},{pct:.1f},{mem:.3f}\n")
                 util.flush()
                 last_row = [moment, pct, mem]
             size = os.path.getsize(args.log) if os.path.exists(args.log) else 0

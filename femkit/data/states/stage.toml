@@ -3,7 +3,7 @@
 # run and is not placed before it in the job that holds it, whether or not its folder is in a job
 # (workflow.md § 6); `in_launch`, its folder reads `in_launch`, as the folder's machine observes it — prepared with
 # a launch folder not launched yet, there and whole, whatever runs it made before (jobs.md § 5.5);
-# `folder`, its calculation folder is there for the machine its identity is formed with (§ 4). The
+# `folder`, its calculation folder is there in the run folder of the machine chosen (jobs.md § 1). The
 # first rule that holds gives the state; where none holds, the stage is in its calculation folder's
 # state (jobs.md § 5.5), with that table's actions and words — a stage whose folder is there, in its
 # folder's state, whatever case first needed it; one in a job not launched yet, whatever it takes
@@ -32,7 +32,7 @@ to_prep = "needs update"
 
 # What `study prep` does to a stage (§ 6), each task with the sentence its plan and its outcome say,
 # and its guard, where it has one: the stage's facts where it is done — `folder`, its folder is there
-# for the machine its identity is formed with; `unready`, its folder is to be prepared: none there, or
+# in the run folder of the machine chosen; `unready`, its folder is to be prepared: none there, or
 # one whose state allows `prepare` and not `launch`; `restated`, its request states other resources
 # than a stage inside the study's job states (§ 5). A stage is written where it
 # has no folder; prepared where its folder is to be prepared and in no job not launched yet; its

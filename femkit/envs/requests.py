@@ -19,7 +19,7 @@ DEV_TOOLS_SECTION = "1-install.md#developer-tools----with-dev-tools"
 GPU_SECTION = "1-install.md#the-gpu-checks----gpu"
 
 
-class ListRequest(Model):
+class EnvListRequest(Model):
     """No inputs."""
 
 
@@ -62,6 +62,6 @@ class ValidateRequest(Model):
 
 ENV_CLEAN = Verb("env.clean", CleanRequest, on_machine=True, effect="removes", manual="1-install.md")
 ENV_INSTALL = Verb("env.install", InstallRequest, on_machine=True, effect="changes", manual="1-install.md")
-ENV_LIST = Verb("env.list", ListRequest, on_machine=True, effect="reads", manual="1-install.md")
+ENV_LIST = Verb("env.list", EnvListRequest, on_machine=True, effect="reads", manual="1-install.md")
 ENV_LOG = Verb("env.log", LogRequest, on_machine=True, effect="reads", manual="1-install.md")
 ENV_VALIDATE = Verb("env.validate", ValidateRequest, on_machine=True, effect="changes", manual="1-install.md")

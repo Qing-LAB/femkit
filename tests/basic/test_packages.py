@@ -15,6 +15,7 @@ from pathlib import Path
 from femkit import registry
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- a fixture
+from femkit.definitions import catalogue
 from femkit.envs import install
 from femkit.envs.state import facts, observe
 from femkit.models import project
@@ -51,8 +52,8 @@ def test_a_project_declares_its_scripts_packages_each_with_the_name_it_is_import
     conda package by its name, or a table naming the module a script imports it by — or if the
     names the scripts that run in each environment may import are not each of its own packages' own
     name or the module it states; or if an entry that is no conda package is not a finding at its
-    key (models.md § 2: "The packages its scripts need travel with it"; § 5.2: "How a declared
-    package's modules are known")."""
+    key (models.md § 2: "The packages its scripts need travel with it"; "Where the name it is
+    imported by differs, or the package is pip's, the entry is a table that states it")."""
     declare(laplace)
     declare(laplace, GEOMETRY)
     opened = kit.opened(laplace)
@@ -64,25 +65,6 @@ def test_a_project_declares_its_scripts_packages_each_with_the_name_it_is_import
     kit.rewrite(laplace / "project.toml", 'packages = ["meshio",', 'packages = ["mesh io",')
     found = [(i.code, i.key) for i in kit.run("project.check", project=laplace.name).issues if i.file == "project.toml"]
     assert ("unloadable", "postprocess.packages[0]") in found
-
-
-def test_the_door_reads_one_parts_file_on_its_own(laplace):
-    """Fails if the door gives no read of one part's file on its own — the project file's text, as the
-    layout puts it, without opening the project; None where it is not there — the read each project
-    file's `[postprocess]` is taken through, so a project whose other parts do not load still declares
-    its packages (projects.md § 6: "One part's file read on its own, never the project opened";
-    framework.md § 5; framework.md § 1, rule 2: only the door reads a project's file)."""
-    from femkit.projects import door, layout
-    from femkit.projects.addresses import Address
-    from femkit.projects.project import Project
-    shape = layout.read_once(kit.ctx())
-    alone, file = Project(laplace.parent, laplace.name), Address(shape.project_kind, None)
-    declare(laplace)
-    (laplace / "studies" / "potential_distribution.toml").write_text("schema = [\n")
-    assert door.read_alone(alone, shape, file) == (laplace / "project.toml").read_text()
-    assert "meshio" in project.declared(kit.ctx()).packages["postprocess"]
-    (laplace / "project.toml").unlink()
-    assert door.read_alone(alone, shape, file) is None
 
 
 def _steps(name: str = "postprocess") -> dict[str, tuple[str, ...] | None]:
@@ -166,9 +148,11 @@ def test_a_build_of_postprocess_takes_every_package_the_projects_declare(laplace
 def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace, manager):
     """Fails if a project file whose `[postprocess]` does not load, or which is no TOML, adds a
     package, makes `postprocess` anything but what it was, or goes unsaid in `env install`'s plan —
-    a note naming the file; or if a project file whose other keys do not load loses the packages its
-    `[postprocess]` declares: each is read alone, through the project file's schema, never by
-    opening the project (envs.md §§ 2.1, 3.6)."""
+    a note naming the file; or if a project file whose other keys do not load, or a project another
+    of whose parts does not load, loses the packages its `[postprocess]` declares: each is read
+    alone, through the project file's schema, never by opening the project (envs.md § 3.6: "A
+    project whose other parts do not load still declares its packages"; "A list that does not read
+    adds none, and the install's report says so"; § 2.1)."""
     registry.operations()
     kit.installed("postprocess", outcomes=[])
     declare(laplace, '\n[postprocess]\npackages = ["mesh io"]\n')
@@ -176,10 +160,13 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
     (other / "project.toml").write_text("description = \"unclosed\n")
     third = kit.copy_template(laplace.parent, "layered_capacitor", "third")
     declare(third, '\nnot_a_key_of_the_project_file = 1\n[postprocess]\npackages = ["pint"]\n')
+    fourth = kit.copy_template(laplace.parent, "layered_capacitor", "fourth")
+    declare(fourth, '\n[postprocess]\npackages = ["sympy"]\n')
+    (fourth / "studies" / "potential_distribution.toml").write_text("schema = [\n")   # a part that does not load
     assert observe(kit.ctx(), "postprocess")[1].value == "ready"
     plan = kit.planned("env.install", names=["postprocess"])[1]
     assert [s.id for s in plan.steps] == ["postprocess/deliver", "postprocess/manifest", "postprocess/validate"]
-    assert [w for w in plan.steps[0].argv if w in ("pint", "mesh io")] == ["pint"]
+    assert sorted(w for w in plan.steps[0].argv if w in ("pint", "sympy", "mesh io")) == ["pint", "sympy"]
     notes = {Path(i.file).parent.name for i in plan.issues if i.severity == "info" and i.file}
     assert notes == {laplace.name, "slab"}
     both = kit.planned("env.install", names=["gmsh", "postprocess"])[1]          # the file that is no TOML: said once
@@ -187,9 +174,18 @@ def test_a_project_file_whose_packages_do_not_load_adds_none_and_says_so(laplace
         == sorted([laplace.name, "slab"])
 
 
-def test_model_prep_and_postprocess_are_installed_by_default(manager):
-    """Fails if `env install --all` does not install `model_prep` and `postprocess`, where every
-    project's definitions and observables scripts run (envs.md § 3.1: "a default"; envs.md
-    § 3.6: "It is `default` when every project needs it")."""
-    steps = kit.planned("env.install", all=True)[1].steps
-    assert {s.id.split("/", 1)[0] for s in steps} >= {"model_prep", "postprocess"}
+def test_install_all_installs_exactly_the_environments_whose_definition_is_default(manager, definitions):
+    """Fails if `env install --all` plans another set than the environments whose definition has
+    `default = true` — so `model_prep` and `postprocess`, where every project's definitions and
+    observables scripts run, would be left out though marked so — or does not follow a definition
+    that changes its mark (envs.md § 2.2: "`install --all` applies `install` to every environment
+    whose definition has `default = true`")."""
+    def planned() -> set[str]:
+        return {s.id.split("/", 1)[0] for s in kit.planned("env.install", all=True)[1].steps}
+
+    def marked() -> set[str]:
+        return {n for n, e in catalogue.environments(kit.ctx()).items() if e.default}
+
+    assert planned() == marked() and "postprocess" in marked()
+    kit.rewrite(definitions / "environments" / "postprocess.toml", "default = true", "default = false")
+    assert planned() == marked() and "postprocess" not in marked()

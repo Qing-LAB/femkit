@@ -1,0 +1,13 @@
+{"engine": "ngsolve", "kind": "start", "schema": 1, "time": "2026-12-09T23:19:58+00:00"}
+{"kind": "step", "name": "mesh", "seconds": null, "time": "2026-12-09T23:19:58+00:00"}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "schema", "section": "case", "value": "1"}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "mesh", "section": "case", "value": "\"mesh.vol\""}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "dimension", "section": "case", "value": "2"}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "scaling", "section": "case", "value": "1.0"}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "steps", "section": "case", "value": "[\"potential\"]"}]}
+{"kind": "step", "name": "potential: parts", "seconds": 0.002513912011636421, "time": "2026-12-09T23:19:58+00:00"}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "physics", "section": "steps.potential", "value": "[\"electrostatics\"]"}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "formulation", "section": "steps.potential.electrostatics", "value": "\"electrostatics\""}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "meaning", "section": "steps.potential.electrostatics", "value": "\"per unit depth\""}]}
+{"kind": "values", "time": "2026-12-09T23:19:58+00:00", "values": [{"key": "unknown", "section": "steps.potential.electrostatics", "value": "\"potential\""}]}
+{"kind": "error", "message": "LookupError: top: no face of the mesh of that name (it has: left, right, sides)", "seconds": 0.001062745985109359, "time": "2026-12-09T23:19:58+00:00"}

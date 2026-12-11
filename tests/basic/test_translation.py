@@ -1,8 +1,8 @@
-"""The translation, slice 1 (ADR 0027; workflow.md §§ 1, 2, 4; models.md § 9.1; geometry.md §§ 5, 6,
-8): a prep naming no engine refused; every parser held to the one API by its declared fixtures; femkit's renderer of a form and its check, a miss femkit's defect; the
-solve's names check; the one check of a report; the generic check of declared outputs; a stage's
-identity by the one rule, its record's shape no part of it. On copies of the templates, and on the
-stage programs run as a job runs them."""
+"""The translation, slice 1 (ADR 0027; workflow.md §§ 1, 2; models.md § 9.1; geometry.md §§ 5, 6, 8):
+every parser held to the one API by its declared fixtures; femkit's renderer of a form and its
+check, a miss femkit's defect; the solve's names check; the one check of a report; the generic check
+of declared outputs. On copies of the templates, and on the stage programs run as a job runs
+them."""
 
 from __future__ import annotations
 
@@ -11,36 +11,22 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from femkit.core import dirs
-from femkit.core.errors import UsageError
 from femkit.definitions import catalogue
-from femkit.engines import form, parsing
+from femkit.engines import form, parsing, reporting
+from femkit.engines.ngsolve.solve import tables
 from femkit.engines.stages import documents
 from femkit.models import inputs as solving
-from femkit.workflow import identity
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- fixture
 
 SHIPPED = dirs.definitions()   # femkit's shipped definitions: no test here edits a copy of its own
 STAGES = Path(documents.__file__).parent
-
-
-# ------------------------------------------------------------------ the two layers
-
-def test_a_prep_naming_no_engine_is_refused_with_each_engine_that_can_solve_the_study(laplace):
-    """Fails if `study prep` without `--engine` writes anything, or is refused otherwise than
-    `UsageError` · `engine-unchosen` with a next step for each engine that can solve the study
-    (workflow.md § 7: "A prep naming none is refused, `engine-unchosen`, its next steps `study prep
-    STUDY --engine E` for each engine that can solve the study")."""
-    with kit.refused(UsageError, "engine-unchosen") as caught:
-        kit.planned("study.prep", project="laplace_square", study="potential_distribution")
-    steps = [a.call.request.get("engine") for a in caught.value.next]
-    assert steps == ["elmer"]
-    assert not (laplace / "cases").exists()
 
 
 # ------------------------------------------------------------------ every parser, by the one API
@@ -84,9 +70,9 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
     conditions = tuple(form.Condition(g, kind, {} if value is None else {"value": v(
         f"condition:{g}:value", value, rows[kind]["value"].unit)}) for g, (kind, value) in kinds.items())
     return form.Handed(
-        formulation="electrostatics", unknown="potential", step=v("step", step), dimension=2,
-        meaning=v("meaning", meaning), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
-        groups=tuple(sorted(groups, key=lambda g: g.name)),
+        formulation="electrostatics", unknown="potential", step_name="potential", physics_name="electrostatics",
+        step=v("step", step), dimension=2, meaning=v("meaning", meaning), scaling=v("scaling", 1.0),
+        mesh=v("mesh", "mesh"), groups=tuple(sorted(groups, key=lambda g: g.name)),
         materials={b: {p: v(f"material:{b}:{p}", e, props[p].unit) for p, e in held.items()}
                    for b, held in bodies.items()},
         conditions=conditions, sources=(), numerics={"element.family": v("numerics:element.family", element[0]),
@@ -100,19 +86,21 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
 EPS0 = 8.8541878188e-12
 
 
-def _sections(f: form.Form) -> dict[str, list[str]]:
-    """Each section of a form by the name its group's entry spells — a body's its material's
-    section's entries beside its own: its entries' lines."""
-    out = {}
-    for file in f.files.values():
-        sections = {m.heading: m for m in file.members if isinstance(m, form.Section)}
-        for m in sections.values():
-            named = [e.line for e in m.entries if e.line.startswith("Name = ")]
-            material = [e.line.split(" = ")[1] for e in m.entries if e.line.startswith("Material = ")]
-            if named:
-                out[named[0].split('"')[1]] = [e.line for e in m.entries] + [
-                    e.line for n in material for e in sections[f"Material {n}"].entries]
-    return out
+def _entries(f: form.Form) -> list[form.Entry]:
+    return [e for file in f.files.values() for m in file.members if isinstance(m, form.Section) for e in m.entries]
+
+
+def _on(f: form.Form, group: str) -> list[str]:
+    """Each line of a form that spells a value stated on ``group``, by the value's handle: a material
+    property's on it, or a condition's parameter — whichever section the engine writes it in."""
+    return [e.line for e in _entries(f)
+            if any(h.split(":")[1] == group for h in e.handles if h.startswith(("material:", "condition:")))]
+
+
+def _named(f: form.Form, group: str) -> bool:
+    """Whether a form names ``group``: its handle spelled by a section's heading or by an entry."""
+    return f"group:{group}" in {h for file in f.files.values() for m in file.members if isinstance(m, form.Section)
+                                for h in (*m.handles, *(h for e in m.entries for h in e.handles))}
 
 
 def _bodies(held: dict) -> dict[str, dict[str, float]]:
@@ -141,9 +129,9 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
                      "top": ("insulating", None)}, _bodies(held["bodies"]), engine)
         f = p.write(h)
         solving.check(h, f, solving.render(f, h), d)
-        assert run["line"] in _sections(f)["right"], (run["kind"], _sections(f)["right"])
+        assert run["line"] in _on(f, "right"), (run["kind"], _on(f, "right"))
         for body, props in held["bodies"].items():
-            assert {m["line"] for m in props.values()} <= set(_sections(f)[body]), (body, _sections(f)[body])
+            assert {m["line"] for m in props.values()} <= set(_on(f, body)), (body, _on(f, body))
         fixes, eps_r = defines[run["kind"]], held["bodies"]["square"]["relative_permittivity"]["value"]
         exact = fixes.sign * run["value"] if fixes.quantity == "phi" else -fixes.sign * run["value"] / (EPS0 * eps_r)
         assert run["potential"] == pytest.approx(exact, rel=1e-12), run["kind"]   # phi = a x; n . D = -eps0 eps_r a
@@ -153,9 +141,9 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
                     _bodies(held["layered_bodies"]), engine)
         f = p.write(h)
         solving.check(h, f, solving.render(f, h), d)
-        assert _sections(f)[face["kind"]] == [f'Name = "{face["kind"]}"'], _sections(f)[face["kind"]]
+        assert _named(f, face["kind"]) and _on(f, face["kind"]) == [], _on(f, face["kind"])   # its section alone
         for body, props in held["layered_bodies"].items():
-            assert {m["line"] for m in props.values()} <= set(_sections(f)[body]), (body, _sections(f)[body])
+            assert {m["line"] for m in props.values()} <= set(_on(f, body)), (body, _on(f, body))
         assert defines[face["kind"]].quantity == "[n.D]"
         low, high = (held["layered_bodies"][b]["relative_permittivity"]["value"] for b in ("low", "high"))
         assert face["potential"] == pytest.approx((0.5 / low) / (0.5 / low + 0.5 / high), rel=1e-12)  # in series
@@ -176,17 +164,20 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
         h = _square(square, _bodies(held["bodies"]), engine, **row)
         f = p.write(h)
         solving.check(h, f, solving.render(f, h), d)
-        assert line in {e.line for file in f.files.values() for m in file.members if isinstance(m, form.Section)
-                        for e in m.entries}, row
+        assert line in {e.line for e in _entries(f)}, row
 
 
 @pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
 def test_a_word_or_a_constant_its_engines_table_has_no_row_for_is_named_not_raised(engine):
     """Fails if a parser's write, handed a meaning, a step kind, an element's family or degree, or a
     constant its engine's definition has no row for at all, raises or drops it rather than naming it
-    by its handle in its form's `refused` (models.md § 6.1: "a word its table has no row for at all
-    is named in its form's `refused`"; § 9.1)."""
-    p = dict(_parsers())[engine]
+    by its handle in its form's `refused`; or, handed an iterative solve — which femkit's library for
+    NGSolve does not build — writes it as another solve, or leaves its kind or its tolerance neither
+    spelled nor named there. This is the interim of models.md § 9.1, which the match retires (plan
+    § 4, checklist item 14e): "Until then each engine's `write` reads its definition's tables itself,
+    and names in its form's `refused` what it has no row for (§ 7)"; "today the form also has
+    `refused`, each element its writer cannot write, named by its address"."""
+    p, d = dict(_parsers())[engine], _definition(engine)
     square, body = {"left": ("potential", 0.0), "right": ("potential", 1.0)}, {"square": {"relative_permittivity": 1.0}}
 
     def refused(h: form.Handed) -> set[str]:
@@ -198,19 +189,33 @@ def test_a_word_or_a_constant_its_engines_table_has_no_row_for_is_named_not_rais
     assert "numerics:element.degree" in refused(_square(square, body, engine, element=("lagrange", 99)))
     assert "constant:no_such" in refused(_square(square, body, engine, constants={"vacuum_permittivity": EPS0,
                                                                                  "no_such": 1.0}))
+    h = _square(square, body, engine)
+    tolerance = form.Value(handle="numerics:solver.tolerance", value=1e-10, unit="1", origin="the test's tolerance")
+    iterative = dataclasses.replace(h, numerics={**h.numerics, "solver.kind": dataclasses.replace(
+        h.numerics["solver.kind"], value="iterative"), "solver.tolerance": tolerance})
+    f = p.write(iterative)
+    solving.check(iterative, f, solving.render(f, iterative), d)        # each value spelled, or named refused
+    named, spelled = {r for r, _ in f.refused}, {x for e in _entries(f) for x in e.handles}
+    solve = {"numerics:solver.kind", "numerics:solver.tolerance"}
+    assert solve <= named or (solve <= spelled and not solve & named), (named, spelled)
 
 
-def test_elmers_writer_names_a_material_on_a_face_and_a_condition_on_a_body_not_raised():
-    """Fails if Elmer's parser's write, handed a material on a group below the frame's dimension, a
-    condition on a group of the frame's dimension — which femkit's translation for Elmer writes in a
-    Body section and a Boundary Condition section alone — or a condition on a group Elmer's mesh does
-    not keep, drops it or writes a section for it, leaving femkit's check to call it femkit's defect,
-    rather than naming it by its handle in its form's `refused` (models.md § 9.1: "Anything stated on
-    a group the engine's mesh does not keep … its writer refuses by name"; "So does a material on a
-    boundary or a condition on a body"; § 7)."""
-    p, d = dict(_parsers())["elmer"], _definition("elmer")
+@pytest.mark.parametrize("engine", [engine for engine, _ in _parsers()])
+def test_a_writer_names_a_material_on_a_face_and_a_condition_on_a_body_not_raised(engine):
+    """Fails if a parser's write, handed a material on a group below the frame's dimension, a
+    condition on a group of the frame's dimension — which femkit's translation writes in a body's
+    section and a boundary's alone, for Elmer its Body and Boundary Condition sections, for NGSolve
+    the `coefficient` its library applies over a body and the `fixed` it applies on a face — or a
+    condition on a group the engine's mesh does not keep, drops it or writes a section for it,
+    leaving femkit's check to call it femkit's defect, rather than naming it by its handle in its
+    form's `refused`. This is the interim of models.md § 9.1, which the match retires (plan § 4,
+    checklist item 14e): "Until then each engine's `write` reads its definition's tables itself, and
+    names in its form's `refused` what it has no row for (§ 7)". With the match, a material on a
+    boundary or a condition on a body "is the outcome of that level's row, such as Elmer's material on
+    a boundary, `left_out` with its note" (§ 9.1; translation.md § 6.6)."""
+    p, d = dict(_parsers())[engine], _definition(engine)
     base = _square({"left": ("potential", 0.0), "right": ("potential", 1.0)},
-                   {"square": {"relative_permittivity": 1.0}}, "elmer")
+                   {"square": {"relative_permittivity": 1.0}}, engine)
 
     def v(handle, value, unit):
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
@@ -225,9 +230,7 @@ def test_elmers_writer_names_a_material_on_a_face_and_a_condition_on_a_body_not_
         f = p.write(h)
         assert handle in {r for r, _ in f.refused}, f.refused
         solving.check(h, f, solving.render(f, h), d)       # nothing left unspelled and unrefused
-    names = [e.line for file in p.write(lost).files.values() for m in file.members if isinstance(m, form.Section)
-             for e in m.entries if e.line.startswith("Name = ")]
-    assert 'Name = "left"' not in names and 'Name = "right"' in names, names
+    assert not _named(p.write(lost), "left") and _named(p.write(lost), "right")
 
 
 @pytest.mark.parametrize("engine,fixture", _write_fixtures(),
@@ -242,7 +245,7 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     p = dict(_parsers())[engine]
     d = next(e for e in catalogue.load_environments(SHIPPED).values() if e.engine == engine and e.parser is not None)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
-    h = form.handed_of(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
+    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
@@ -251,30 +254,18 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
         assert set(want) <= set(lines.get(heading, ())), (heading, lines.get(heading))
 
 
-def test_a_writers_fixture_written_in_another_shape_is_refused_never_read_as_current():
-    """Fails if a parser's `write` fixture of another schema than what a writer is handed now, or one
-    holding a key what a writer is handed, or a group in it, no longer has — or lacking one it has
-    now — reads as current, the stale key ignored or the missing one filled silently (models.md
-    § 9.1; conventions § 3: never a default chosen silently)."""
-    held = json.loads((Path(form.__file__).parent / "elmer" / "fixtures" / "handed.json").read_text(encoding="utf-8"))
-    tables = {name: {} for name in solving.tables(_definition("elmer"), "electrostatics", catalogue.load_artifacts(SHIPPED))}
-    assert form.handed_of(held, **tables).groups
-    with pytest.raises(ValueError, match="schema"):
-        form.handed_of({**held, "schema": form.SCHEMA - 1}, **tables)
-    with pytest.raises(ValueError, match="stale.*places"):
-        form.handed_of({**held, "places": {}}, **tables)
-    with pytest.raises(ValueError, match="missing.*elements"):
-        form.handed_of(held, **{k: t for k, t in tables.items() if k != "elements"})
-    stale = {**held, "groups": [{**held["groups"][0], "place": "outer_boundary"}, *held["groups"][1:]]}
-    with pytest.raises(TypeError, match="place"):
-        form.handed_of(stale, **tables)
-    lacking = {**held, "groups": [{k: v for k, v in held["groups"][0].items() if k != "kept"}, *held["groups"][1:]]}
-    with pytest.raises(TypeError, match="kept"):
-        form.handed_of(lacking, **tables)
+def _fixture_run(p, fixture: parsing.Fixture) -> parsing.Run:
+    """The run a parser's status fixture declares: the engine's log and the run's messages, each
+    where the run wrote them, and its exit."""
+    held = Path(p.__file__).parent / "fixtures"
+    given = fixture.given
+    return parsing.Run(log=(held / given["log"]).read_text(encoding="utf-8") if "log" in given else "",
+                       exit=given["exit"],
+                       messages=reporting.records(str(held / given["messages"])) if "messages" in given else [])
 
 
 @pytest.mark.parametrize("engine,fixture", _status_fixtures(),
-                         ids=lambda v: v if isinstance(v, str) else v.given["log"])
+                         ids=lambda v: v if isinstance(v, str) else v.given.get("log", v.given.get("messages")))
 def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixture):
     """Fails if a parser's `status`, run on a log its engine wrote and its exit code, does not give
     the one run-status record in its one shape, holding what its fixture says — the outcome,
@@ -282,12 +273,32 @@ def test_every_parser_gives_the_run_status_record_its_fixtures_say(engine, fixtu
     one generic test of every parser over its declared fixtures (models.md § 9.1: "femkit holds
     every parser to it by one generic test of any parser over the fixtures it declares")."""
     p = dict(_parsers())[engine]
-    log = (Path(p.__file__).parent / "fixtures" / fixture.given["log"]).read_text(encoding="utf-8")
-    record = p.status(parsing.Run(log=log, exit=fixture.given["exit"]))
+    record = p.status(_fixture_run(p, fixture))
     documents.check("status", record)
     for key, want in fixture.expects.items():
         head, _, rest = key.partition(".")
         assert (record[head][rest] if rest else record[head]) == want, key
+
+
+@pytest.mark.parametrize("engine,section,keyword,run,used", [
+    ("elmer", "Boundary Condition 2", "Potential", ("finished.log", None), "1.000E+00"),
+    ("ngsolve", "steps.potential.electrostatics.fixed.right", "value", (None, "finished.jsonl"), "1.0")])
+def test_the_solves_check_finds_each_value_the_engine_used_by_the_one_key_its_row_and_echo_join_by(
+        engine, section, keyword, run, used, tmp_path, capsys):
+    """Fails if the solve's check, handed the run's log and its messages as a run hands them — each
+    absent where the run wrote none — says a value the case asked is not reported, where its row
+    spells its section and keyword as the input does — Elmer's `Boundary Condition 2`, `Potential`,
+    which its echo reports lower-cased; NGSolve's tables' heading and key, which femkit's library
+    reports in the run's messages: each side spells the one key by `parsing.used`, which alone
+    lower-cases (models.md § 9.1: "the one `used` key … holds for both engines")."""
+    p = dict(_parsers())[engine]
+    row = {"handle": "condition:right:value", "section": section, "keyword": keyword, "default": None, "asked": "1.0"}
+    documents.write(str(tmp_path / "parameters.json"), "parameters", documents.make("parameters", rows=[row]))
+    held = Path(p.__file__).parent / "fixtures"
+    log, messages = (str(held / f) if f else str(tmp_path / absent) for f, absent in zip(run, ("run.log", "messages.jsonl")))
+    files = [str(tmp_path / f) for f in ("parameters.json", "status.json", "checked.json", "outputs.json")]
+    assert parsing.main(p, ["status", files[0], log, messages, *files[1:]]) == 0
+    assert f"{section}: {keyword} — default none, asked 1.0, used {used}" in capsys.readouterr().out
 
 
 def test_every_parser_declares_fixtures_of_each_of_its_functions():
@@ -300,36 +311,57 @@ def test_every_parser_declares_fixtures_of_each_of_its_functions():
 
 # ------------------------------------------------------------------ the engines whose plan makes a study's mesh
 
-@pytest.mark.parametrize("change", ["empty route", "a converter of the mesher's name"])
-def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(laplace, definitions, change):
+def test_a_plan_takes_a_mesh_only_where_each_block_s_own_declaration_makes_it(laplace, definitions):
     """Fails if an engine whose route for the study's mesh makes no mesh at its order is among the
-    engines that can solve it: a route with no block, which makes none until its plan declares the
-    orders its solve meshes at; or a mesh block whose mesher makes order 1 alone, found instead
-    among the converters by a converter of the same name that makes order 2 (definitions.md § 4:
-    "each block's filler found among the declarations of its kind's filler type … never by its name
-    alone … an empty route makes no geometry order")."""
-    elmer = definitions / "environments" / "elmer.toml"
-    if change == "empty route":
-        kit.rewrite(elmer, 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]',
-                    "blocks = []")
-        kit.rewrite(elmer, '[plan.solve]\nkind = "solve"', '[plan.solve]\nkind = "solve"\nmerges = ["mesh"]')
-    else:
-        kit.rewrite(definitions / "meshers" / "gmsh.toml", "orders = [1, 2]", "orders = [1]")
-        (definitions / "converters" / "gmsh.toml").write_text(
-            (definitions / "converters" / "elmergrid.toml").read_text(encoding="utf-8"), encoding="utf-8")
-        kit.rewrite(laplace / "mesh/uniform.toml", "order = 1", "order = 2")
+    engines that can solve it: a mesh block whose mesher makes order 1 alone, found instead among the
+    converters by a converter of the same name that makes order 2 (definitions.md § 4: "Each block's
+    filler is found among the declarations of its kind's filler type … It is never found by its
+    name alone")."""
+    kit.rewrite(definitions / "meshers" / "gmsh.toml", "orders = [1, 2]", "orders = [1]")
+    (definitions / "converters" / "gmsh.toml").write_text(
+        (definitions / "converters" / "elmergrid.toml").read_text(encoding="utf-8"), encoding="utf-8")
+    kit.rewrite(laplace / "mesh/uniform.toml", "order = 1", "order = 2")
     (row,) = kit.run("study.list", project="laplace_square").studies
     assert row.engines == []
 
 
+def test_a_plan_with_an_empty_route_is_refused_when_it_loads_at_its_key(definitions):
+    """Fails if an engine's plan whose route holds no block loads, or its refusal names another key
+    than the route's: each block is its own stage, and no plan places the mesh inside another
+    (definitions.md § 4: "A route has at least one block. A plan with an empty route is refused
+    when it loads, at its key")."""
+    kit.rewrite(definitions / "environments" / "elmer.toml",
+                'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]',
+                "blocks = []")
+    with pytest.raises(catalogue.CatalogueError) as caught:
+        catalogue.load_environments(definitions)
+    assert [p.where for e in caught.value.errors for p in e.problems] == ["plan.mesh.geometry.blocks"]
+
+
 # ------------------------------------------------------------------ femkit's renderer and its check
+
+def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_it():
+    """Fails if a solve's record leaves out a key of a table the case names — a body the person named
+    `origin` or `schema` — beside the sentence femkit writes beside each value and the form's schema,
+    which it leaves out: that body's material would then be no part of the record, and a change to
+    it would make no solve anew, its old run used (workflow.md § 4: "its documents … with its whole
+    content"; "no sentence of femkit's, and no … schema version of femkit's")."""
+    h = _handed()
+    for name in ("origin", "schema"):
+        held = form.recorded(dataclasses.replace(h, materials={**h.materials, name: h.materials["domain"]}))
+        assert held["materials"][name] == held["materials"]["domain"], name
+    held = form.recorded(h)
+    assert "schema" not in held and set(held["materials"]["domain"]["relative_permittivity"]) == {
+        "handle", "value", "unit"}
+
 
 def _handed() -> form.Handed:
     def v(handle, value):
         return form.Value(handle=handle, value=value, unit="1", origin=f"the test's {handle}")
     elmer = catalogue.load_environments(SHIPPED)["elmer"]
     return form.Handed(
-        formulation="electrostatics", unknown="potential", step=v("step", "stationary"), dimension=2,
+        formulation="electrostatics", unknown="potential", step_name="potential", physics_name="electrostatics",
+        step=v("step", "stationary"), dimension=2,
         meaning=v("meaning", "per unit depth"), scaling=v("scaling", 1.0), mesh=v("mesh", "mesh"),
         groups=(form.Group("domain", 2, v("group:domain", "domain"), True),
                 form.Group("left", 1, v("group:left", "left"), True)),
@@ -418,6 +450,54 @@ def test_a_form_leaving_out_a_file_its_engine_declares_a_solve_writes_is_femkits
         solving.check(h, silent, solving.render(silent, h), d)
 
 
+# ------------------------------------------------------------------ NGSolve's tables
+
+def _ngsolve(fixture: str = "handed.json"):
+    """NGSolve's definition and parser, what its write fixture hands it, and the form it writes."""
+    d = _definition("ngsolve")
+    p = solving.parser(d)
+    held = json.loads((Path(p.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
+    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
+    return d, p, h, p.write(h)
+
+
+def test_ngsolves_definition_declares_the_sections_of_its_tables_layout_each_at_its_level():
+    """Fails if NGSolve's definition declares other sections than its tables' layout lays out, or one
+    at another level, or in another order: its parser places each by the layout and its library
+    reads each there (models.md § 9.1: "The sections themselves are the closed list its definition
+    declares"; translation.md § 6.4: "NGSolve's are its tables'")."""
+    assert list(_definition("ngsolve").inputs.sections.items()) == list(tables.SECTIONS.items())
+
+
+def test_ngsolves_rendered_tables_parse_and_hold_each_value_where_its_parameters_row_names_it():
+    """Fails if NGSolve's tables, rendered by femkit's renderer from its parser's form, do not parse
+    as TOML; if a parameters row's value is not held under its key in the section its row names, as
+    the tables spell it — the key femkit's library reports it used by; or if a group's origin is not
+    written directly above the heading that names the group (models.md § 9.1: "Each parameters row
+    names its value by its section and its key"; "each value's origin written as a comment directly
+    above it")."""
+    d, _, h, f = _ngsolve()
+    rendered = solving.render(f, h)
+    solving.check(h, f, rendered, d)
+    text = rendered["tables.toml"].text
+    held: set[tuple[str, str, str]] = set()
+
+    def leaves(table: dict, names: tuple = ()) -> None:
+        for key, value in table.items():
+            if isinstance(value, dict):
+                leaves(value, (*names, key))
+            else:
+                held.add((".".join(tables.named(n) for n in names), key, tables.spell(value)))
+    leaves(tomllib.loads(text))
+    rows = {(r.section, r.keyword, r.asked) for r in f.parameters}
+    assert rows and rows <= held, rows - held
+    lines = text.splitlines()
+    for g in h.groups:
+        headings = [i for i, line in enumerate(lines) if line.startswith("[") and line.endswith(f".{g.name}]")]
+        assert headings, g.name
+        assert all(lines[i - 1] == f"# from {g.value.origin}" for i in headings), g.name
+
+
 # ------------------------------------------------------------------ the stage programs, as a job runs them
 
 def _run(program: str, *args: str, cwd: Path, env: dict | None = None) -> subprocess.CompletedProcess:
@@ -477,7 +557,7 @@ def test_the_observe_program_hands_each_group_its_regions_and_its_dimension(tmp_
         (tmp_path / source.name).write_bytes(source.read_bytes())
     _write(tmp_path / "shared.json", documents.SHARED, shares=[])
     _write(tmp_path / "report.json", "report", groups=_report({"domain": 2, "left": 1}))
-    piece = {"dimension": 1, "tag": 1}
+    piece = {"dimension": 1, "tag": 1, "centre": [0.0, 0.5, 0.0], "measure": 1.0}
     _write(tmp_path / "groups.json", "groups", dimension=2, unpromised=[], groups={
         "domain": {"dimension": 2, "pieces": [piece | {"dimension": 2}]}, "left": {"dimension": 1, "pieces": [piece]}})
     told = subprocess.run([sys.executable, "-c", "import json, observing\n"
@@ -500,19 +580,3 @@ def test_the_generic_check_fails_a_run_whose_program_refused_a_value(tmp_path):
     returned = _write(tmp_path / "returned.json", "returned", refused=[])
     assert _run("check_outputs.py", returned, "checked.json", "outputs.json", "nodes.nc", cwd=tmp_path,
                 env={documents.COMMAND_STATUS: "0"}).returncode == 0
-
-
-# ------------------------------------------------------------------ a stage's identity
-
-def test_a_stages_id_holds_its_records_shape_and_its_record_no_version_of_femkits_code():
-    """Fails if a stage's ID is not the SHA-256 of what it is made from with `stage.json`'s shape
-    number — a record of an older shape would lie in a current stage's folder — or `stage.json`
-    holds anything of femkit's code, whose versions lie with its copies in `prepared.json`
-    (workflow.md § 4: "shape number is part of a stage's ID"; "Each file of femkit's code it runs
-    is recorded with its copy"; conventions § 2)."""
-    made = identity.Made(kind="mesh", takes_from={}, documents={}, filler=None, brings={}, extras={},
-                         engine="elmer", environment="gmsh", target="h")
-    kept = json.loads(identity.kept(kit.ctx(), made)["stage.json"])
-    assert set(kept) == {"schema", "made_from", "prepared"} and kept["schema"] == identity.SHAPE
-    assert identity.identity(made) == identity.persist.canonical_sha256(
-        {"schema": identity.SHAPE, "made_from": kept["made_from"]})

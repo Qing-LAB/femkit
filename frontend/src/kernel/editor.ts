@@ -3,7 +3,7 @@
 // has not saved, by the file's address, kept while the page is open so a workspace left and come back
 // to still holds it — never written anywhere but by the file's save.
 
-import type { File, Page } from "../generated/schemas";
+import type { NodeFile, Page } from "../generated/schemas";
 import { store } from "./store";
 
 export type Language = Page["editor"]["languages"][number]["language"];
@@ -23,12 +23,12 @@ export function languageOf(editor: Page["editor"], path: string): Language | nul
 /** What the person typed into a file and has not saved: the text, and the file as it was when they
  *  began — its save the one that states the SHA-256 it had then (projects.md § 7), so a file changed
  *  since is refused, never written over. */
-export interface Edit { text: string; opened: File }
+export interface Edit { text: string; opened: NodeFile }
 
 const edits = store(new Map<string, Edit>());
 
 /** Keep ``text`` typed into the file ``opened``, as it was when the person began. */
-export function keep(opened: File, text: string): void {
+export function keep(opened: NodeFile, text: string): void {
   edits.set(new Map(edits.get()).set(opened.address, { text, opened }));
 }
 

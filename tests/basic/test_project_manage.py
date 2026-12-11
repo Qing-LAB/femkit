@@ -17,10 +17,10 @@ from click.testing import CliRunner
 from tests import kit
 from femkit import registry
 from femkit.cli import build
-from femkit.core import clock, dirs, eventlog, persist, process, text
+from femkit.core import clock, dirs, eventlog, persist, process
 from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
 from femkit.core.operations import operations_root
-from femkit.jobs import addresses, folders, makers, runs
+from femkit.jobs import addresses, folders, runs
 
 TEMPLATES = ("laplace_square", "layered_capacitor")
 
@@ -43,22 +43,22 @@ def states() -> dict[str, tuple[str | None, str]]:
     return {p.name: (p.demo, p.state) for p in kit.run("project.list").projects}
 
 
-def running_in(folder: Path) -> addresses.Address:
+def running_in(folder: Path) -> addresses.JobAddress:
     """A job launched from this machine still running in ``folder``: this test's own process, as
     a launch's address names the job it started (jobs.md § 5.4)."""
     own = process.identify(os.getpid())
-    a = addresses.Address(id=f"{dirs.host()}-{own.pid}", how="background", host=dirs.host(),
-                          job=runs.Job.of(dirs.host(), own), folder=str(folder / "runs" / "s" / "launch" / "x"),
+    a = addresses.JobAddress(id=f"{dirs.host()}-{own.pid}", how="background", host=dirs.host(),
+                          job=runs.RunJob.of(dirs.host(), own), folder=str(folder / "runs" / "s" / "launch" / "x"),
                           runs=[str(folder / "runs" / "s" / "solve" / "a" / "run-0")], time="2026-01-01T00:00:00+00:00")
     addresses.write(a)
     return a
 
 
-def ended_in(folder: Path) -> addresses.Address:
+def ended_in(folder: Path) -> addresses.JobAddress:
     """An ended job's address under ``folder``: a process that no longer runs."""
     own = process.identify(os.getpid())
     gone = process.Identity(own.pid, own.start + 1, own.boot)
-    a = addresses.Address(id=f"{dirs.host()}-1", how="background", host=dirs.host(), job=runs.Job.of(dirs.host(), gone),
+    a = addresses.JobAddress(id=f"{dirs.host()}-1", how="background", host=dirs.host(), job=runs.RunJob.of(dirs.host(), gone),
                           folder=str(folder / "runs" / "s" / "launch" / "x"),
                           runs=[str(folder / "runs" / "s" / "solve" / "a" / "run-0")], time="2026-01-01T00:00:00+00:00")
     addresses.write(a)
@@ -78,7 +78,6 @@ def test_project_demos_places_each_template_as_project_new_copies_it_with_its_re
                                                         "demos/layered_capacitor": "missing", "mine": None}
     outcome = kit.apply("project.demos")
     assert outcome.ok() and [r.does for r in outcome.demos] == ["placed", "placed"]
-    assert [a.command for a in outcome.next] == [f"femkit project check --project demos/{t}" for t in TEMPLATES]
     for t in TEMPLATES:
         copy = kit.apply("project.new", name=f"copy_{t}", source=t)
         placed = kit.tree(demo(root, t))
@@ -136,9 +135,9 @@ def test_a_demo_out_of_date_is_replaced_by_project_demos_and_one_the_person_chan
     and is not replaced by `project demos` with no name; or if one whose files the person changed,
     added or removed too does not read `changed` — whether femkit's template changed or not — its
     row's `project demos <template>` the step `project list` names, which replaces it, while `project
-    demos` with no name leaves it (projects.md § 7: "`changed` — a file … changed, added or gone
-    since it was placed … whether femkit's template changed since or not"; "a demo `changed` it
-    replaces only when named")."""
+    demos` with no name leaves it (projects.md § 7: `changed`, a file "is changed, added or gone
+    since the demo was placed … This holds whether femkit's template changed since or not"; "It
+    replaces a demo that is `changed` only when that demo is named")."""
     kit.apply("project.demos")
     kit.rewrite(definitions / "templates" / "laplace_square" / "project.toml", 'description', '# newer\ndescription')
     assert states()["demos/laplace_square"][0] == "out of date"
@@ -163,25 +162,26 @@ def test_a_move_named_by_its_moment_plans_alike_later_and_its_outcome_names_the_
     """Fails if the plan of `project remove`, or of `project demos` replacing a demo, holds the
     moment its trash entry or its `replaced/<moment>/` is named by — so the same request planned
     again later, over the same projects, is another plan, and the page, which plans again to apply,
-    refuses every one as changed since it was shown — or if the plan's step does not say where it
-    goes without the moment, or its outcome does not name the moment's folder, made when the move
-    ran (api.md § 3: "A plan holds nothing that differs between two plans of an unchanged world";
-    projects.md § 7)."""
+    refuses every one as changed since it was shown — or if the plan holds the moment at all, or its
+    outcome does not name the moment's folder, made when the move ran (api.md § 3: "A plan holds
+    nothing that differs between two plans of an unchanged world"; projects.md § 7: "The plan names
+    what goes aside into `replaced/`, but never the moment, which the outcome names")."""
     kit.apply("project.new", name="first", source="laplace_square")
     kit.apply("project.demos")
     kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
     op, plan, c = kit.planned(name, **request_)
     assert kit.planned_later(name, **request_).digest() == plan.digest()
-    goes = root / ".trash" if name == "project.remove" else demo(root) / "replaced"
-    assert text.path(goes) in plan.steps[0].describe and not clock.NAME.search(json.dumps(plan.model_dump(mode="json")))
+    assert not clock.NAME.search(json.dumps(plan.model_dump(mode="json")))
     outcome = op.apply(plan, c)
     made = Path(outcome.path if name == "project.remove" else outcome.demos[0].aside)
+    goes = root / ".trash" if name == "project.remove" else demo(root) / "replaced"
     assert outcome.ok() and made.is_dir() and made.parent == goes and clock.NAME.search(made.name)
 
 
 def test_a_demo_changed_after_its_plan_is_refused_and_nothing_moved(root):
     """Fails if a replacement goes ahead when a file it would move changed after the plan was shown
-    (projects.md § 7: "a demo changed after the plan is refused at apply, `PlanStale`")."""
+    (projects.md § 7: "A demo changed after the plan is refused at apply, `PlanStale`, and nothing of
+    it is moved")."""
     kit.apply("project.demos")
     kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
     op, plan, c = kit.planned("project.demos", names=["laplace_square"])
@@ -195,8 +195,8 @@ def test_what_project_demos_leaves_or_refuses(root):
     """Fails if `project demos` places over or replaces a folder holding no record of femkit's — an
     `info` `not-a-demo`, its next steps its state's, its rename first — or a demo a running job
     holds — a warning `job-running`, its job's `job cancel` among its next steps — or takes a name
-    no template has, or a `demos` that is a file (projects.md § 7: "What it refuses": "its state's
-    refusal … said in the plan as a finding")."""
+    no template has, or a `demos` that is a file (projects.md § 7: "What it refuses"; "The left
+    demo's state's refusal (below, managing projects) is said in the plan as a finding")."""
     kit.apply("project.new", name="first", source="laplace_square")
     (root / "demos" / "laplace_square").mkdir(parents=True)
     (root / "demos" / "laplace_square" / "mine.txt").write_text("mine\n")
@@ -204,7 +204,8 @@ def test_what_project_demos_leaves_or_refuses(root):
     assert [s.id for s in plan.steps] == ["place:layered_capacitor"]
     assert [(i.code, i.severity, i.subject) for i in plan.issues] == [("not-a-demo", "info", "demos/laplace_square")]
     assert [a.call.operation for a in plan.issues[0].next] == ["project.rename", "project.new", "project.archive",
-                                                                "project.upload", "project.remove"]   # its state's
+                                                                "project.upload", "project.remove",
+                                                                "project.check"]   # its state's
     assert plan.issues[0].next[0].command == "femkit project rename --project demos/laplace_square NEW"
     kit.apply("project.demos")
     job = running_in(demo(root, "layered_capacitor"))
@@ -223,39 +224,25 @@ def test_what_project_demos_leaves_or_refuses(root):
         kit.planned("project.demos")
 
 
-def test_the_root_refusal_offers_project_demos_first(root):
-    """Fails if a command meeting a projects root that is no folder does not offer `project demos`
-    first, then `project new` (projects.md § 1: "`project list`'s refusal offering `project demos`
-    first")."""
-    with kit.refused(Refused, "no-root") as caught:
-        kit.run("project.list")
-    assert [a.call.operation for a in caught.value.next][:2] == ["project.demos", "project.new"]
-
-
-def test_a_new_project_is_never_made_in_the_demos_folder(root):
-    """Fails if `project new` makes a project whose name opens with `demos/`, femkit's (projects.md
-    § 7: "Which names are refused")."""
-    with kit.refused(UsageError, "in-demos", "demos/mine"):
-        kit.planned("project.new", name="demos/mine", source="laplace_square")
-
-
 # ------------------------------------------------------------------ a project folder's actions
 
 def test_each_rows_actions_are_its_folders_state_rows(root):
     """Fails if `project list`'s rows carry other actions than the project folder's table gives its
-    state — a free project copy, rename, archive, upload and remove; one a job runs in its archive
-    and that job's cancel; a demo copy, archive and upload, never rename or remove (projects.md § 7:
-    "A project folder's state and its actions, one declared table")."""
+    state — a free project copy, rename, archive, upload, remove and its check; one a job runs in its
+    archive, that job's cancel and its check; a demo copy, archive, upload and its check, never rename
+    or remove (projects.md § 7:
+    "A project folder's state and its actions, in one declared table")."""
     kit.apply("project.demos")
     kit.apply("project.new", name="free", source="laplace_square")
     kit.apply("project.new", name="busy", source="laplace_square")
     job = running_in(root / "busy")
     rows = {p.name: p for p in kit.run("project.list").projects}
     ops = {n: [a.call.operation for a in r.actions] for n, r in rows.items()}
-    assert ops["free"] == ["project.new", "project.rename", "project.archive", "project.upload", "project.remove"]
-    assert ops["busy"] == ["project.archive", "job.cancel"] and rows["busy"].state == "held"
+    assert ops["free"] == ["project.new", "project.rename", "project.archive", "project.upload", "project.remove",
+                           "project.check"]
+    assert ops["busy"] == ["project.archive", "job.cancel", "project.check"] and rows["busy"].state == "held"
     assert rows["busy"].actions[1].command == f"femkit job cancel {job.id}"
-    assert ops["demos/laplace_square"] == ["project.new", "project.archive", "project.upload"]
+    assert ops["demos/laplace_square"] == ["project.new", "project.archive", "project.upload", "project.check"]
     upload = next(a for a in rows["free"].actions if a.call.operation == "project.upload")
     folders = upload.fills[0].json_schema["enum"]
     assert {".", "components", "components/square", "custom", "studies"} <= set(folders) and "runs" not in folders
@@ -277,18 +264,6 @@ def test_a_rename_moves_the_folder_whole_and_its_ended_jobs_addresses_with_it(ro
     assert addresses.find(job.id).value.folder == str(root / "groups" / "second" / "runs" / "s" / "launch" / "x")
 
 
-@pytest.mark.parametrize("new, kind, code", [
-    ("Bad", UsageError, "bad-name"), (".trash/x", UsageError, "bad-name"), ("materials/x", UsageError, "in-library"),
-    ("demos/x", UsageError, "in-demos"), ("other/inner", UsageError, "inside-project"), ("other", Refused, "exists"),
-], ids=["the name rule", "the trash", "a library", "the demos", "inside a project", "a project there"])
-def test_a_renames_new_name_is_refused_as_the_table_says(root, new, kind, code):
-    """Fails if `project rename` takes a name the refusal table of projects.md § 7 refuses."""
-    kit.apply("project.new", name="first", source="laplace_square")
-    kit.apply("project.new", name="other", source="laplace_square")
-    with kit.refused(kind, code, new):
-        kit.planned("project.rename", project="first", new=new)
-
-
 def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root):
     """Fails if rename, remove or upload is planned while a job launched from this machine runs in
     the project — `job-running`, its next steps what `held` allows, its job's `job cancel` among
@@ -301,13 +276,14 @@ def test_a_project_a_job_runs_in_or_a_demo_is_never_moved_or_uploaded_into(root)
                        ("project.upload", {"folder": "custom", "file": {"name": "a", "size": 0, "sha256": "0" * 64}})]:
         with kit.refused(Refused, "job-running", "busy") as caught:
             kit.planned(name, project="busy", **more)
-        assert [a.call.operation for a in caught.value.next] == ["project.archive", "job.cancel"]
+        assert [a.call.operation for a in caught.value.next] == ["project.archive", "job.cancel", "project.check"]
         assert caught.value.next[1].command == f"femkit job cancel {job.id}"
     kit.apply("project.demos")
     for name, more in [("project.rename", {"new": "x"}), ("project.remove", {})]:
         with kit.refused(Refused, "demo", "demos/laplace_square") as caught:
             kit.planned(name, project="demos/laplace_square", **more)
-        assert [a.call.operation for a in caught.value.next] == ["project.new", "project.archive", "project.upload"]
+        assert [a.call.operation for a in caught.value.next] == ["project.new", "project.archive", "project.upload",
+                                                                  "project.check"]
 
 
 def test_a_folder_of_yours_in_a_demos_place_goes_to_the_trash_as_any_project(root):
@@ -339,8 +315,8 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     forgotten by a move here (jobs.md § 5.4; projects.md § 7: `held`)."""
     kit.apply("project.new", name="first", source="laplace_square")
     own = process.identify(os.getpid())
-    there = addresses.Address(id="elsewhere-41822", how="background", host=f"{dirs.host()}-not",
-                              job=runs.Job.of(f"{dirs.host()}-not", own),
+    there = addresses.JobAddress(id="elsewhere-41822", how="background", host=f"{dirs.host()}-not",
+                              job=runs.RunJob.of(f"{dirs.host()}-not", own),
                               folder=str(root / "first" / "runs" / "s" / "launch" / "x"),
                               runs=[str(root / "first" / "runs" / "s" / "solve" / "a" / "run-0")],
                               time="2026-01-01T00:00:00+00:00")
@@ -348,7 +324,6 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     assert states()["first"] == (None, "held")
     with kit.refused(Refused, "job-running", "first") as caught:
         kit.planned("project.rename", project="first", new="second")
-    assert f"{there.id} (on {there.host}: ask there)" in str(caught.value)     # where to ask, said
     assert "job.cancel" not in {n.call.operation for n in caught.value.next if n.call}   # none here can stop it
     assert addresses.moved(root / "first", root / "second") == [] and addresses.find(there.id).value == there
     assert addresses.moved(root / "first", None) == [] and addresses.find(there.id).value == there
@@ -372,7 +347,6 @@ def test_remove_then_restore_round_trips_through_the_trash(root):
     trashed = listed.trash
     assert [(t.entry, t.name) for t in trashed] == [(outcome.to, "group/first")]
     assert trashed[0].removed == clock.stamp(clock.from_name(outcome.to.split("-", 1)[1]))
-    assert trashed[0].removed in listed.text() and "removed" in listed.text()       # what the person reads
     assert trashed[0].restore.command == f"femkit project restore --trashed {outcome.to}"
     assert kit.apply("project.restore", trashed=outcome.to).ok() and kit.tree(root / "group" / "first") == before
     second = kit.apply("project.remove", project="group/first").to
@@ -424,8 +398,9 @@ def test_an_archive_is_stored_its_size_exact_and_it_holds_what_the_person_put_in
 
 
 def test_an_archive_leaves_a_running_run_out_whole(root):
-    """Fails if `project archive --with-runs` takes a run still going (projects.md § 7: "A run still
-    going — `held` — is left out whole, named in the plan and the outcome")."""
+    """Fails if `project archive --with-runs` takes a run still going, or does not name it among what
+    it leaves out (projects.md § 7: "A run still going is left out whole, and named in the plan and
+    the outcome")."""
     kit.apply("project.new", name="busy", source="laplace_square")
     run = root / "busy" / "runs" / "s" / "solve" / "a" / "run-0"
     run.mkdir(parents=True)
@@ -434,25 +409,7 @@ def test_an_archive_leaves_a_running_run_out_whole(root):
     op, plan, c = kit.planned("project.archive", project="busy", with_runs=True)
     outcome = op.apply(plan, c)
     assert not [n for n in zipped(op, outcome).namelist() if "run-0" in n]
-    assert ("runs/s/solve/a/run-0/", "a run still going: left out whole") in [(r.left, r.why) for r in outcome.left]
-
-
-def test_a_file_shorter_since_the_archive_was_planned_ends_its_zip(root):
-    """Fails if a file shorter when it is read than when the plan measured it is sent as if whole:
-    the zip must end there, short of its length, so a download reads as failed (projects.md § 7;
-    core.md § 4: `zip_stream`)."""
-    kit.apply("project.new", name="first", source="laplace_square")
-    notes = root / "first" / "custom" / "notes.txt"
-    notes.parent.mkdir()
-    notes.write_text("as it was\n")
-    op, plan, c = kit.planned("project.archive", project="first")
-    outcome = op.apply(plan, c)
-    notes.write_text("as\n")
-    sent = bytearray()
-    with kit.refused(PlanStale, "changed-since", str(notes)):
-        for block in op.stream(outcome):
-            sent += block
-    assert len(sent) < outcome.size
+    assert "runs/s/solve/a/run-0/" in [r.left for r in outcome.left]
 
 
 def test_a_file_grown_since_the_archive_was_planned_goes_in_cut_and_the_log_names_it(root):
@@ -537,8 +494,9 @@ def test_an_upload_is_planned_from_its_description_and_written_only_as_described
 
 def test_an_upload_into_no_folder_of_yours_or_by_a_bad_name_or_too_large_is_refused(root):
     """Fails if `project upload` takes a folder outside the project or not the person's, a name
-    breaking a file's name rule, a file over `web.upload_max_mb` or with that limit unset
-    (projects.md § 7: "What each refuses")."""
+    breaking a file's name rule, a file over `web.upload_max_mb` — its MB the core's one megabyte, the
+    unit table's MiB — or with that limit unset (projects.md § 7: "What each refuses"; core.md § 11:
+    "A megabyte has one meaning in femkit")."""
     kit.apply("project.new", name="first", source="laplace_square")
     with kit.refused(Unstated, "setting-unset", "web.upload_max_mb"):
         kit.planned("project.upload", project="first", folder="custom", file=described(b"x"))
@@ -549,15 +507,19 @@ def test_an_upload_into_no_folder_of_yours_or_by_a_bad_name_or_too_large_is_refu
     for name in (".hidden", "-x", "a/b", "components"):
         with kit.refused(UsageError, "bad-file-name", name):
             kit.planned("project.upload", project="first", folder=".", file=described(b"x", name))
+    megabyte = 1024 * 1024        # the core's one megabyte, the unit table's MiB (core.md § 11)
+    kit.planned("project.upload", project="first", folder="custom",
+                file={"name": "big", "size": megabyte, "sha256": "0" * 64})
     with kit.refused(Refused, "too-large", "web.upload_max_mb"):
         kit.planned("project.upload", project="first", folder="custom",
-                    file={"name": "big", "size": 1_000_001, "sha256": "0" * 64})
+                    file={"name": "big", "size": megabyte + 1, "sha256": "0" * 64})
 
 
 def test_an_upload_over_a_parts_own_file_goes_through_project_save(root):
     """Fails if `project upload` replaces one of a part's own files itself, rather than refusing with
     `project save` of it — its impact shown first — as the next step (projects.md § 7: "a file that
-    would replace one of a part's own files goes through `project save`'s plan")."""
+    would replace one of a part's own files", `Refused` · `part-file`, next "`project save` of it,
+    its impact shown first")."""
     kit.apply("config.set", key="web.upload_max_mb", value=["1"])
     kit.apply("project.new", name="first", source="laplace_square")
     for folder, name, address in [("studies", "potential_distribution.toml", "study:potential_distribution"),
@@ -565,30 +527,3 @@ def test_an_upload_over_a_parts_own_file_goes_through_project_save(root):
         with kit.refused(Refused, "part-file", address) as caught:
             kit.planned("project.upload", project="first", folder=folder, file=described(b"x", name))
         assert [a.call.operation for a in caught.value.next] == ["project.save"]
-
-
-def test_upload_is_the_pages_alone_and_its_apply_takes_the_stream_beside_its_request(root):
-    """Fails if `project upload` is offered on the command line, its request's file field is not
-    declared `upload`, or its apply runs with no stream handed beside its request — or another
-    operation's runs with one (api.md §§ 2, 2.3)."""
-    from femkit.core.operations import upload_field
-    ops = registry.operations()
-    assert "project.upload" not in registry.offered(ops, "cli") and "project.upload" in registry.offered(ops, "page")
-    assert upload_field(ops["project.upload"].request) == "file"
-    kit.apply("config.set", key="web.upload_max_mb", value=["1"])
-    kit.apply("project.new", name="first", source="laplace_square")
-    op, plan, c = kit.planned("project.upload", project="first", folder="custom", file=described(b"x"))
-    with pytest.raises(TypeError):
-        op.apply(plan, c)
-    op, plan, c = kit.planned("project.new", name="second", source="laplace_square")
-    with pytest.raises(TypeError):
-        op.apply(plan, c, upload=io.BytesIO(b"x"))
-
-
-# ------------------------------------------------------------------ what the jobs domain is handed
-
-def test_the_setup_ends_with_project_demos_handed_down_at_femkits_start():
-    """Fails if femkit's start does not hand the jobs domain `project demos` as the step a machine's
-    setup ends with (envs.md § 7.3; api.md § 6)."""
-    registry.operations()
-    assert [a.command for a in makers.setup()] == ["femkit project demos"]

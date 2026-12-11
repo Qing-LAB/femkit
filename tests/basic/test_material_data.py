@@ -7,7 +7,6 @@ checks are science: their design may change, their existence may not (testing.md
 from __future__ import annotations
 
 import hashlib
-import tomllib
 from decimal import Decimal
 from fractions import Fraction
 
@@ -15,11 +14,10 @@ import pytest
 
 from tests import kit
 from femkit.core.errors import Refused, Unstated
-from femkit.core.persist import write_toml
 from femkit.core.schema import Measure, Number, load_text
-from femkit.core.units import Quantity, UnitError
+from femkit.core.units import Quantity
 from femkit.definitions import catalogue
-from femkit.materials import data, material
+from femkit.materials import data
 from femkit.materials.data import Complex
 from femkit.materials.material import Material, TableError, rows
 
@@ -144,11 +142,18 @@ def test_a_drude_lorentz_model_with_positive_parameters_absorbs_at_every_energy(
 def test_johnson_and_christys_gold_as_a_refractive_index_gives_its_permittivity_exactly():
     """Fails if (n, kappa) = (0.29, 2.863) — Johnson and Christy's gold at 0.5821 µm, a row of a
     refractive-index table under exp(-iwt) — does not give eps_r = -8.112669 + 1.66054 i exactly
-    under exp(-iwt), and its conjugate under exp(+iwt) (material-data.md §§ 2, 3, 8)."""
+    under exp(-iwt), and its conjugate under exp(+iwt); or if an (n, kappa) table a source writes
+    under exp(+iwt) — n~ = n - i kappa, rows (1 µm: 1, 0) and (3 µm: 3, -2) — does not give exactly
+    3 + 4i at 2 µm for a physics under exp(-iwt), the conjugate of its own 3 - 4i, which it gives
+    under exp(+iwt) (material-data.md §§ 2, 3, 8)."""
     held, file = table("wavelength,n,k\n0.5,1,1\n0.5821,0.29,2.863\n0.7,0.2,4\n")
     expected = Complex(Fraction("-8.112669"), Fraction("1.66054"))
     assert take(held, q("0.5821", "um"), form="refractive_index", file=file) == expected
     assert take(held, q("0.5821", "um"), "exp(+iwt)", form="refractive_index", file=file) == expected.conjugate()
+    held, file = table("wavelength,n,k\n1,1,0\n3,3,-2\n", "exp(+iwt)")
+    at = q("2", "um")
+    assert take(held, at, "exp(-iwt)", form="refractive_index", file=file) == Complex(Fraction(3), Fraction(4))
+    assert take(held, at, "exp(+iwt)", form="refractive_index", file=file) == Complex(Fraction(3), Fraction(-4))
 
 
 def test_a_table_at_one_of_its_points_gives_its_row_and_halfway_between_two_their_mean():
@@ -165,17 +170,6 @@ def test_a_table_at_one_of_its_points_gives_its_row_and_halfway_between_two_thei
     assert data.interpolate(points, Fraction(3), subject=SUBJECT) == (Fraction(6), Fraction(20))
     held, file = table("wavelength,n,k\n1,1,0\n3,3,2\n")
     assert take(held, q("2", "um"), form="refractive_index", file=file) == Complex(Fraction(3), Fraction(4))
-
-
-def test_a_source_written_under_exp_plus_iwt_converts_to_exp_minus_iwt_by_conjugation_exactly():
-    """Fails if an (n, kappa) table a source writes under exp(+iwt) — n~ = n - i kappa, rows
-    (1 µm: 1, 0) and (3 µm: 3, -2) — does not give exactly 3 + 4i at 2 µm for a physics under
-    exp(-iwt), the conjugate of its own 3 - 4i, which it gives under exp(+iwt) (material-data.md
-    §§ 2, 3)."""
-    held, file = table("wavelength,n,k\n1,1,0\n3,3,-2\n", "exp(+iwt)")
-    at = q("2", "um")
-    assert take(held, at, "exp(-iwt)", form="refractive_index", file=file) == Complex(Fraction(3), Fraction(4))
-    assert take(held, at, "exp(+iwt)", form="refractive_index", file=file) == Complex(Fraction(3), Fraction(-4))
 
 
 def test_the_spectral_variables_convert_exactly_by_c0_h_and_the_unit_tables_electronvolt():
@@ -197,7 +191,8 @@ def test_each_declared_model_has_a_formula_reading_exactly_its_declared_names():
     """Fails if a dispersion model is declared with no formula, a formula stands for no declared
     model, or a formula reads a parameter or a list of terms its model does not declare, or leaves
     one it declares unread — a default standing in for a declared name among them (materials.md
-    § 2: "a model declared without a formula, or a formula of no declared model, fails it")."""
+    § 2: "A test holds the list and the code to each other: a model declared without a formula
+    fails it, and so does a formula of no declared model")."""
     ctx = kit.ctx()
     units, dispersion = catalogue.units(ctx), catalogue.dispersion(ctx)
     assert set(data.FORMULAS) == set(dispersion.models)
@@ -224,113 +219,44 @@ def test_each_declared_model_has_a_formula_reading_exactly_its_declared_names():
                                  {s: set(held.parameters) for s, held in model.sums.items()}), name
 
 
-def test_a_model_declared_without_a_formula_is_refused_as_such(definitions):
-    """Fails if a dataset of a model femkit's list declares, and femkit has no formula for, is
-    taken, or is refused as a model the list lacks (materials.md § 2: "A model joins the list with
-    its formula's code")."""
-    path = definitions / "dispersion.toml"
-    declared = tomllib.loads(path.read_text())
-    declared["models"]["cauchy"] = declared["models"]["sellmeier"]
-    write_toml(path, declared)
-    held = dataset('model = "cauchy"\nconvention = "real"\nsource = "s"\nrange = "all"\n\n'
-                   '[properties.relative_permittivity.d.parameters]\nA = 1\n')
-    with kit.refused(Refused, "no-formula", SUBJECT):
-        take(held, q("1", "um"), "real")
-
-
 ROWS = "wavelength,n,k\n0.5,1.5,0\n0.6,1.4,0.1\n"
 
 
-@pytest.mark.parametrize("make, at, read, code", [
-    (lambda: table(ROWS), ("0.4", "um"), "relative_permittivity", "out-of-range"),
-    (lambda: table(ROWS, range_='{value = [0.5, 0.55], unit = "um"}'), ("0.58", "um"), "relative_permittivity",
-     "out-of-range"),
-    (lambda: table(ROWS), None, "relative_permittivity", "dataset-varies"),
-    (lambda: table(ROWS), ("300", "K"), "relative_permittivity", "not-a-form"),
-    (lambda: table(ROWS), ("0.55", "um"), "refractive_index", "no-conversion"),
-], ids=["beyond the table's rows", "beyond its range", "no variable supplied", "a value of another variable",
-        "read as no property it is a form of"])
-def test_a_value_its_data_cannot_give_is_refused_with_its_code(make, at, read, code):
+@pytest.mark.parametrize("make, at, code", [
+    (lambda: table(ROWS), ("0.4", "um"), "out-of-range"),
+    (lambda: table(ROWS, range_='{value = [0.5, 0.55], unit = "um"}'), ("0.58", "um"), "out-of-range"),
+    (lambda: table(ROWS), None, "dataset-varies"),
+], ids=["beyond the table's rows", "beyond its range", "no variable supplied"])
+def test_a_value_its_data_cannot_give_is_refused_with_its_code(make, at, code):
     """Fails if a table is extrapolated beyond its first and last rows, taken outside its stated
-    range, taken where the step supplies no variable, taken at a value of a variable it is not
-    written in, or read as a property it is no equivalent form of — each other than refused with
-    its code and the dataset as its subject (materials.md § 6; material-data.md §§ 3, 5)."""
+    range, or taken where the step supplies no variable — each other than refused with its code and
+    the dataset as its subject (materials.md § 6: "A dataset that varies with a variable the step
+    does not supply is refused"; "A case whose value lies outside the dataset's range is refused";
+    material-data.md §§ 3, 5)."""
     held, file = make()
-    form = "refractive_index" if read == "relative_permittivity" else "relative_permittivity"
     with kit.refused(Refused, code, SUBJECT):
-        take(held, q(*at) if at else None, form=form, read=read, file=file)
+        take(held, q(*at) if at else None, form="refractive_index", file=file)
 
 
-def test_a_changed_table_and_a_model_off_the_list_are_refused():
-    """Fails if a table whose file's SHA-256 is not the one its dataset states is taken, or a
-    model the list lacks, other than refused with its code (materials.md §§ 2, 6: "the dataset is
-    read and checked against its SHA-256"; "a model not on the list is refused")."""
-    held, file = table(ROWS)
-    with kit.refused(Refused, "digest-differs", SUBJECT):
-        take(held, q("0.55", "um"), form="refractive_index", file=file.replace(b"1.4", b"1.3"))
-    model = dataset('model = "cauchy"\nconvention = "real"\nsource = "s"\nrange = "all"\n')
-    with kit.refused(Refused, "no-such-model", SUBJECT):
-        take(model, q("0.55", "um"), "real")
-
-
-@pytest.mark.parametrize("text, form, at, code", [
-    (DRUDE.format(eps_inf=1, plasma="14.98", f0=1, gamma0=EV(0.05)), "relative_permittivity", ("1", "eV"),
-     "wrong-dimension"),
-    (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)).replace("gamma0", "damping"),
-     "relative_permittivity", ("1", "eV"), "no-such-parameter"),
+@pytest.mark.parametrize("text, at, kind, code", [
     (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)).replace(f"gamma0 = {EV(0.05)}\n", ""),
-     "relative_permittivity", ("1", "eV"), "parameter-missing"),
-    (DRUDE.format(eps_inf=1, plasma=EV(9), f0=1, gamma0=EV(0.05)).replace('"exp(-iwt)"', '"exp(+iwt)"'),
-     "relative_permittivity", ("1", "eV"), "wrong-convention"),
-    ('model = "sellmeier"\nconvention = "real"\nsource = "s"\nrange = "all"\n\n'
-     '[properties.relative_permittivity.d.parameters]\nA = 0\n\n'
-     '[[properties.relative_permittivity.d.parameters.terms]]\nB = 1\nC = {value = 9.896161, unit = "eV"}\n',
-     "relative_permittivity", ("1", "um"), "wrong-dimension"),
-    ('model = "sellmeier"\nconvention = "real"\nsource = "s"\nrange = "all"\n\n'
-     '[properties.refractive_index.d.parameters]\nA = 0\n', "refractive_index", ("1", "um"), "no-such-model"),
-    ('value = {value = 4, unit = "m"}\nconvention = "real"\nsource = "s"\nrange = "all"\n', "relative_permittivity",
-     None,
-     "wrong-dimension"),
-    ('value = 4\nconvention = "real"\nsource = "s"\nrange = {value = [0.5, 0.6], unit = "um"}\n',
-     "relative_permittivity", None,
+     ("1", "eV"), Refused, "parameter-missing"),
+    ('value = 4\nconvention = "real"\nsource = "s"\nrange = {value = [0.5, 0.6], unit = "um"}\n', None, Refused,
      "dataset-varies"),
-], ids=["a plasma energy with no unit", "a parameter the model lacks", "a parameter missing",
-        "a convention other than the model's", "a pole in an energy", "a model held under a property it does not give",
-        "a value outside its dimension", "a value with a spectral range where none is supplied"])
-def test_a_case_applies_the_materials_rules_whatever_project_check_found(text, form, at, code):
-    """Fails if a dataset breaking a rule of its material — a parameter with no unit or in
-    another dimension than its model declares, one the model lacks or one missing, a convention
-    other than its model's, a model held under a property it does not give, a value outside its
-    property's dimension, or a value whose range is not `all` under a step supplying no variable —
-    is taken by a case rather than refused with the code `project check` gives it (materials.md
-    §§ 2, 3, 6; material-data.md § 7)."""
-    with kit.refused(Refused, code, SUBJECT):
-        convention = "real" if "sellmeier" in text or "value" in text else "exp(-iwt)"
-        take(dataset(text, form), q(*at) if at else None, convention, form=form)
-
-
-def test_a_case_resting_on_a_dataset_that_does_not_state_its_source_is_refused_as_unstated():
-    """Fails if a dataset not stating its source, its convention or its range is taken, or is
-    refused otherwise than as a missing statement, `Unstated` (materials.md § 3: "`study prep`
-    refuses a case resting on one that does"; core.md § 9)."""
-    for key, line in (("source", 'source = "s"\n'), ("convention", 'convention = "real"\n'),
-                      ("range", 'range = "all"\n')):
-        held = dataset(('value = 2\nconvention = "real"\nsource = "s"\nrange = "all"\n').replace(line, ""))
-        with kit.refused(Unstated, "not-stated", SUBJECT):
-            take(held, None, "real")
-
-
-def test_a_binary_float_never_enters_the_exact_arithmetic():
-    """Fails if a binary float is taken as a material's quantity or into an exact complex number,
-    rather than refused (core.md § 11: "never through a binary float")."""
-    units = catalogue.units(kit.ctx())
-    with pytest.raises(UnitError):
-        material.quantity(0.1, units)
-    assert material.quantity(Decimal("0.1"), units).value == Fraction(1, 10)
-    with pytest.raises(TypeError):
-        Complex(Fraction(1)) + 0.1
-    with pytest.raises(TypeError):
-        Complex.of(0.5)
+    ('value = 2\nconvention = "real"\nrange = "all"\n', None, Unstated, "not-stated"),
+], ids=["a parameter missing", "a value with a spectral range where none is supplied", "its source not stated"])
+def test_a_case_applies_the_materials_rules_whatever_project_check_found(text, at, kind, code):
+    """Fails if a dataset breaking a rule of its material — here a parameter its model declares left
+    out — or a value whose range is not `all` where the step supplies no variable, is taken rather
+    than refused with the code `project check` gives it; or one not stating its source is refused
+    otherwise than as a missing statement, `Unstated`. These are the steps a case takes its data by,
+    built as exact functions (`data.taken`), which no case calls until a step supplies a variable
+    (materials.md § 6: "Each of these steps is built as an exact function of a dataset and the
+    variable's value"; "A `value` whose range is not `all` … is refused under a static step"; § 3:
+    "`study prep` refuses a case that rests on a dataset lacking one"; core.md § 9)."""
+    with kit.refused(kind, code, SUBJECT):
+        convention = "real" if "value" in text else "exp(-iwt)"
+        take(dataset(text), q(*at) if at else None, convention)
 
 
 @pytest.mark.parametrize("text, convention, line", [

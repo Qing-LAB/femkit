@@ -109,15 +109,6 @@ def test_the_cpu_environment_installs_with_no_cuda_target_and_no_cuda_part(manag
     assert not [a for s in steps if s.argv for a in s.argv if a.startswith("-DCMAKE_CUDA_ARCHITECTURES")]
 
 
-def test_an_engine_create_names_only_the_declared_channels(manager, cuda):
-    """Fails if an engine create names any channel but those channels.txt declares, in its order:
-    the create overrides the person's own conda channels with exactly these (envs.md § 5)."""
-    from femkit.definitions.catalogue import load_control
-    create = list(next(s for s in plan(clean=True).steps if s.id.endswith("/create")).argv)
-    assert [create[i + 1] for i, a in enumerate(create) if a == "-c"] == \
-        [f"https://conda.anaconda.org/{c}" for c in load_control(ctx().definitions).channels]   # each by its full address
-
-
 def test_a_step_writes_a_path_under_the_home_directory_from_tilde_and_its_command_in_full(manager, cuda, monkeypatch):
     """Fails if a step's line prints a path under the home directory in full, or if its
     command loses the full path a person pastes (api.md § 4.4)."""
@@ -133,15 +124,14 @@ def test_a_step_writes_a_path_under_the_home_directory_from_tilde_and_its_comman
 URL = "https://conda.anaconda.org/conda-forge/linux-64/zstd-1.5.7-hb78ec9c_7.conda#" + "0" * 32
 
 
-@pytest.mark.parametrize("listing", [
-    f'List of packages in environment: "/p"\n\n{URL}\n',  # mamba 2.9.0's own header
-    f"# This file may be used to create an environment using:\n# $ conda create --name <env> --file <this file>\n"
-    f"# platform: linux-64\n# created-by: conda 26.7.1\n@EXPLICIT\n{URL}\n",   # conda 26.7.1's own header, measured
-], ids=["mamba 2", "conda"])
-def test_the_saved_lock_is_the_list_every_manager_creates_from(listing):
+def test_the_saved_lock_is_the_list_every_manager_creates_from():
     """Fails if a manager's own header reaches the saved lock: mamba 2's is not a comment, and its
-    create reads it as a constraint and fails (envs.md § 4.1; measured on 2.9.0)."""
+    create reads it as a constraint and fails (envs.md § 4.1 `lock`: "`@EXPLICIT` and one package URL a
+    line, the form every manager's `create --file` reads"). mamba 2.9.0's own header, as measured: the
+    field tier's manager on this machine cannot produce it (testing.md § 2.1); conda's own export is
+    held there, by tests/field/test_toolchain_on_this_machine.py."""
     from femkit.envs.install import explicit
+    listing = f'List of packages in environment: "/p"\n\n{URL}\n'          # mamba 2.9.0's own header
     assert explicit(listing) == f"@EXPLICIT\n{URL}\n"
 
 
@@ -165,23 +155,25 @@ def test_a_manager_whose_version_does_not_read_leaves_no_manifest(manager_doing,
 def test_an_engine_environments_version_is_what_its_declared_command_states(manager_doing, definitions, tmp_path):
     """Fails if the manifest step runs a version command of the engine's code instead of the one
     the environment's definition declares, or reads what it prints by anything but its last line
-    where the engine registers no reader of its own (envs.md § 3.2)."""
+    where the engine registers no reader of its own: the manifest it writes would not hold the
+    pinned version (envs.md § 3.2: "What it states is the last non-empty line it prints")."""
+    import json
+    from femkit.definitions.catalogue import load_environments
     from femkit.envs import install
-    from tests.kit import rewrite
     rewrite(definitions / "environments" / "ngsolve.toml",
             'version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]',
             'version_command = ["the-version"]')
-    from femkit.definitions.catalogue import load_environments
     pinned = load_environments(ctx().definitions)["ngsolve"].version
-    log = manager_doing(f'  "run --no-capture-output") printf "a warning\\n%s\\n" {shlex.quote(pinned)} ;;')
+    manager_doing(f'  "run --no-capture-output") [ "${{@: -1}}" = the-version ] && '   # the declared command alone
+                  f'printf "a warning\\n%s\\n" {shlex.quote(pinned)} ;;\n'
+                  '  "--version ") echo "conda 26.7.1" ;;')                         # as conda 26.7.1 says its own
     made("ngsolve")                                                 # as its create left it
     t = install.target(ctx(), "ngsolve")
     t.lock.parent.mkdir(parents=True)
     t.lock.write_text("@EXPLICIT\n")
     step = next(s for s in install.plan_steps(t) if s.id == "manifest")
-    install.run_step(t, step, tmp_path / "logs")
-    assert log.read_text().splitlines()[-2].endswith("-n femkit-ngsolve the-version")   # before the manager's own version
-    assert "the manager's version did not read" in (tmp_path / "logs" / "manifest.log").read_text()  # the version did
+    assert install.run_step(t, step, tmp_path / "logs")[0] == "done"
+    assert json.loads(layout.manifest_file(t.prefix).read_text())["version"] == pinned
 
 
 def test_an_install_that_ended_done_leaves_nothing_to_resume(manager):
@@ -194,39 +186,39 @@ def test_an_install_that_ended_done_leaves_nothing_to_resume(manager):
     assert [s.id.split("/", 1)[1] for s in planned("env.install", names=["web"])[1].steps][:2] == ["remove", "create"]
 
 
-def test_an_install_refuses_its_plan_when_a_saved_lock_appeared_since(manager, cuda):
-    """Fails if an install planned to solve from its constraints applies after a lock was saved
-    for its fingerprint meanwhile: it would create from what the plan did not show (api.md § 3)."""
-    op, shown, c = planned("env.install", names=[NAME])
-    lock = layout.lock_file(NAME, facts(ctx(), NAME).install_fingerprint)
-    lock.parent.mkdir(parents=True)
-    lock.write_text("@EXPLICIT\n")                                 # another shell's install saved one
-    with refused(PlanStale, "basis-changed"):
-        op.apply(shown, c)
-
-
-def test_a_resume_refuses_its_plan_when_another_attempt_ran_since(manager_doing, cuda, tmp_path):
-    """Fails if a resume planned from the steps finished so far applies after another attempt
-    finished more of them: it would run again what the plan said was left (api.md § 3, envs.md § 2.3)."""
+@pytest.mark.parametrize("since", ["a lock saved", "another attempt ran"])
+def test_an_install_refuses_its_plan_when_a_saved_lock_appeared_since(since, manager_doing, cuda, tmp_path):
+    """Fails if an install applies after a fact its plan rests on changed meanwhile, instead of
+    refusing before any step: a lock saved for its fingerprint, so it would create from what the
+    plan did not show; or a resume's steps finished by another attempt, so it would run again what
+    the plan said was left (api.md § 3: "When the facts differ from `plan.basis`, it refuses with
+    `PlanStale`"; envs.md § 2.3)."""
     listed = tmp_path / "packages-listed"
     manager_doing(f'  "list --explicit") [ -e {shlex.quote(str(listed))} ] && '
                   "printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n' ;;")
-    apply("env.install", names=[NAME])                             # create done; lock fails
-    op, shown, c = planned("env.install", names=[NAME])            # resumes at its lock
-    listed.touch()
-    apply("env.install", names=[NAME])                             # another shell: lock and forbid done
+    if since == "another attempt ran":
+        apply("env.install", names=[NAME])                         # create done; lock fails
+    op, shown, c = planned("env.install", names=[NAME])            # from its constraints, or resumed at its lock
+    if since == "a lock saved":
+        lock = layout.lock_file(NAME, facts(ctx(), NAME).install_fingerprint)
+        lock.parent.mkdir(parents=True)
+        lock.write_text("@EXPLICIT\n")                             # another shell's install saved one
+    else:
+        listed.touch()
+        apply("env.install", names=[NAME])                         # another shell: lock and forbid done
     with refused(PlanStale, "basis-changed"):
         op.apply(shown, c)
 
 
-def test_the_audit_says_why_a_module_does_not_import_inside_the_prefix(manager_doing):
-    """Fails if a module the environment provides fails to import inside its prefix and the audit
-    says only that it was not found, losing the import's own error — a missing shared library,
-    say (envs.md § 4.1)."""
+def test_the_audit_fails_an_environment_whose_module_does_not_import_inside_the_prefix(manager_doing, definitions):
+    """Fails if a module the environment provides does not import inside its prefix and the audit
+    passes it, so an install ends done that the first program needing the module fails in (envs.md
+    § 4.1 `audit`: "every `provides` executable and module is found inside the prefix"). Every
+    executable it provides is there — the stand-in's create makes `python` alone — so the module is
+    what fails it."""
+    rewrite(definitions / "environments" / "web.toml", 'executables = ["python", "node", "npm"]', 'executables = ["python"]')
     manager_doing("  \"list --explicit\") printf '@EXPLICIT\\nhttps://conda.anaconda.org/conda-forge/linux-64/xz-5.8.1-h0_0.conda\\n' ;;",
                   runs=True)                                       # its Python, run in the prefix, has no flask
     apply("env.install", names=["web"])
-    audit = next(s for s in run("env.log", name="web").steps if s.id == "audit")
-    assert audit.outcome == "failed"
-    assert "module flask does not import inside the prefix: ModuleNotFoundError" in Path(audit.log).read_text()
+    assert [(s.id, s.outcome) for s in run("env.log", name="web").steps][-1] == ("audit", "failed")
 

@@ -41,18 +41,18 @@ from femkit.core.words import quoted, written
 from femkit.definitions import catalogue
 from femkit.definitions.dispersion import Dispersion
 from femkit.definitions.formulations import FormulationDefinition, StepKind
-from femkit.definitions.meshers import Plan, plan as plan_of
-from femkit.envs.state import Declared
+from femkit.definitions.meshers import EngineRoute, plan as plan_of
+from femkit.envs.state import DeclaredPackages
 from femkit.definitions import stages as stage_kinds
 from femkit.definitions.properties import Property
 from femkit.projects import door, schemas
 from femkit.projects.addresses import Address
-from femkit.projects.door import Held, Opened, Part
+from femkit.projects.door import Held, Opened, ProjectPart
 from femkit.engines.person.functions import Fault
 
 DEFINITION = "definition"   # the object type the project file holds its definitions as (projects.md § 4)
 
-Check = Callable[["Checking", Part], Iterable[Issue]]
+Check = Callable[["Checking", ProjectPart], Iterable[Issue]]
 _CHECKS: dict[str, tuple[Check, ...]] = {}
 #: What states the keys a declaration beside a part schema gives (web.md § 8.3): from the frame and
 #: the part's text.
@@ -73,7 +73,7 @@ class Registration:
     schemas: Mapping[str, type] = field(default_factory=dict)
     checks: Mapping[str, Check] = field(default_factory=dict)
     keys: Mapping[str, Stated] = field(default_factory=dict)
-    packages: Callable[[Context], Declared] | None = None
+    packages: Callable[[Context], DeclaredPackages] | None = None
 
 
 def provide(checks: Mapping[str, tuple[Check, ...]], keys: Mapping[str, tuple[Stated, ...]]) -> None:
@@ -91,7 +91,7 @@ def registered() -> dict[str, tuple[Check, ...]]:
     return dict(_CHECKS)
 
 
-def stated(c: "Checking", part: Part) -> list[DeclaredKey]:
+def stated(c: "Checking", part: ProjectPart) -> list[DeclaredKey]:
     """The keys the declarations beside ``part``'s schema state in its text (web.md § 8.3): what
     each registered for its schema gives; none for a part whose text was not read."""
     text = c.opened.texts.get(part.file)
@@ -99,7 +99,7 @@ def stated(c: "Checking", part: Part) -> list[DeclaredKey]:
     return [] if text is None else [d for give in _STATED.get(kind.schema_, ()) for d in give(c, text)]
 
 
-def keys(c: "Checking", part: Part) -> list[Field]:
+def keys(c: "Checking", part: ProjectPart) -> list[Field]:
     """Every key ``part``'s file may hold (web.md § 8.3), by the one builder of fragments
     (`view.Field.keys`): its registered schema's, and those the declarations beside it state — a
     part that does not load among them, from its text; none for one whose text was not read."""
@@ -155,7 +155,7 @@ class Checking:
                                           # resolves to (models.md § 5.1; framework.md § 5)
     fillers: Mapping[str, Mapping[str, Any]]   # each filler type's declarations, by the type's name — a mesh
                                           # block's meshers, a convert block's converters (workflow.md § 2.1)
-    plans: Mapping[str, Plan]             # each engine's plan, by the engine (definitions.md § 4)
+    plans: Mapping[str, EngineRoute]             # each engine's plan, by the engine (definitions.md § 4)
     running: Mapping[str, Running]       # for each part kind a stage kind brings, the environment that kind runs
                                          # in and the modules it provides: what its script may import beside
                                          # its project's packages for that environment — `observe.py`'s, the
@@ -190,12 +190,12 @@ class Checking:
                    unresolved=frozenset(defined.unresolved), complex=frozenset(defined.complex),
                    issues=tuple(defined.issues), known=project is not None and project.data is not None)
 
-    def measure(self, part: Part, keys: tuple[str, ...], value: Any, dimension: Dimension | None = None,
+    def measure(self, part: ProjectPart, keys: tuple[str, ...], value: Any, dimension: Dimension | None = None,
                 what: str = "", *, definitions: bool = True, unit: str | None = None
                 ) -> tuple[Any, list[Issue]]:
         """The value at ``keys`` of ``part``, written in the one quantity form (core.md § 11) —
         `{value, unit}`, a plain number where it has no unit and, with ``definitions``, a
-        definition's name, alone or in place of any number of a `{value, unit}` — read exactly by
+        definition's name, as the field's whole value — read exactly by
         the units' one reader and, given a ``dimension``, in it, ``what`` saying that dimension to
         a person and ``unit`` the unit it is stated in: the quantity — each of a range's, a list —
         or the finding at its key. A definition's name is one the project
@@ -204,8 +204,8 @@ class Checking:
         why (models.md § 3); a complex one is no value of a real field. Without ``definitions`` a
         text names none — a material's (projects.md § 3). The findings: `bad-quantity`, a value
         that does not read — a text saying the table to write, a name the project does not define
-        with the definitions of the field's dimension its choices, or, among a `{value, unit}`'s
-        numbers, the table with the name put right; `wrong-dimension`, one outside ``dimension`` —
+        with the definitions of the field's dimension its choices, or a text among a `{value,
+        unit}`'s numbers; `wrong-dimension`, one outside ``dimension`` —
         a plain number with the table it would be, in ``unit``; a definition named, naming it."""
         names = names_in(value) if definitions else []
         complex_ = next((n for n in names if n in self.complex), None)
@@ -240,7 +240,7 @@ class Checking:
                                                 f'unit = "{stated}"}}' if plain else ""))]
         return found, []
 
-    def issue(self, part: Part, *keys: str, code: str, message: str, severity: str = "error", right: Any = None,
+    def issue(self, part: ProjectPart, *keys: str, code: str, message: str, severity: str = "error", right: Any = None,
               choices: Iterable[Any] = (), label: str | None = None, next: Iterable[Action] = ()) -> Issue:
         """A finding at ``part``'s file and the key ``keys`` name (core.md § 10): ``right``, the one
         value that would be right, or ``choices``, the values that would — each a plain value,
@@ -251,7 +251,7 @@ class Checking:
                             choices=[persist.inline_text(c) for c in choices])
 
 
-def _plans(ctx: Context) -> dict[str, Plan]:
+def _plans(ctx: Context) -> dict[str, EngineRoute]:
     """Each engine's plan, by the engine, as its environment's definition declares it — one with no
     plan yet left out (definitions.md § 4)."""
     environments = catalogue.environments(ctx)
@@ -281,7 +281,7 @@ def at_line(opened: Opened, held: Held, fault: Fault) -> Issue:
     `definitions.py`, a part's `observe.py` — so the part holding it counts it (`Opened.owner`). The
     one maker of a finding at a line of the person's Python (models.md §§ 3, 5.2)."""
     return Issue(severity="error", code=fault.code, subject=str(Address(held.part.kind, held.part.name, file=held.name)),
-                 message=fault.message, file=held.file, line=fault.line)
+                 message=fault.message, file=held.file, line=fault.line, right=fault.right)
 
 
 #: The order findings come in, by severity: the first finding is the next step (models.md § 11.2).
@@ -303,7 +303,7 @@ def findings(checking: Checking) -> list[Issue]:
     found = [*opened.issues, *checking.issues]
     layout = opened.layout
 
-    def place(part: Part) -> tuple[int, int, str]:
+    def place(part: ProjectPart) -> tuple[int, int, str]:
         return layout.chain(part.address.kind, part.address.name)
 
     for part in sorted(opened.parts.values(), key=place):

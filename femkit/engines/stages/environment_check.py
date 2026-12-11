@@ -1,114 +1,65 @@
-"""The `gmsh` environment's check (envs.md § 3.6), a command check run inside it:
+"""The `gmsh` environment's own check (envs.md §§ 3.6, 6.3), a command check run inside it:
 
-    python -m femkit.engines.stages.environment_check WORK
+    python -P -m femkit.engines.stages.environment_check WORK
 
-The Laplace square built from its template's script, as the geometry stage runs it; checked by the
-geometry's check against the template's contract; meshed by Gmsh's meshing; and judged by the
-mesh's check (geometry.md §§ 2, 5, 7). It runs femkit's own stage programs as Elmer's plan's geometry and mesh
-stages run them (workflow.md §§ 2.1, 5): each stage in a folder of its own under WORK, as a run is,
-its program and its check called in that order with the arguments the stage's folder states
-(`calls`), handed the documents it is handed (`handed`) — each made by `documents.make`, under its
-kind's schema — with its programs and the modules they run with beside them (`beside`; framework.md
-§ 1), the mesh reading the geometry from the geometry's folder, as its share is read. A basic test
-holds all three to what femkit's own folder writing writes for those stages, so the check moves with
-them. It writes the common summary, read by the generic `summary` reader (envs.md § 6.4):
+It proves the environment's own tool, Gmsh with its Python module, as the earlier tool's checks do:
+it builds a unit square with Gmsh's own Python module, names four groups on it — the square, its
+left side, its right side, and its top and bottom together — meshes it in two dimensions, and
+counts the groups that hold elements of the mesh. No program of femkit's stages runs here, and no
+template is read: those are proven by the test tiers (testing.md § 1). It writes the common summary,
+read by the generic `summary` reader (envs.md § 6.4):
 
-- `regions`: the groups the mesh holds.
+- `regions`: the groups that hold elements of the mesh — four, where Gmsh meshed every one.
 
-A program that fails ends the check with its reason, its log in its stage's folder.
-
-It runs inside the environment, which holds none of femkit's libraries, so it cannot read the
-template through the definitions' loader nor its parameter through the unit table: it finds the
-template beside femkit's own data, and hands the script the square's side as the template's project
-file states it, 1 m, in its frame's unit, metres.
+Its time limit is its check's, stated once in the environment's file.
 """
 
 from __future__ import annotations
 
 import sys
-import tomllib
 from pathlib import Path
 
-from femkit.core import process
 from femkit.engines import summary
-from femkit.engines.stages import documents
 
-HERE = Path(__file__).resolve().parent
-DATA = HERE.parent.parent / "data"
-SQUARE = DATA / "templates" / "laplace_square" / "components" / "square"
-INPUTS = {"side": 1.0}   # the template's `side`, 1 m, in its frame's unit, metres
-# A recipe of the check's own: one size, first order.
-RECIPE = {"size": 0.25, "order": 1, "growth": None, "sizes": {}}
-TIMEOUT = 300
-#: The two stages it runs, each in a folder of its own under WORK, in order.
-GEOMETRY, MESH = "geometry", "mesh"
-#: The geometry the geometry stage writes, which the mesh stage reads from the geometry's folder.
-SHAPES_FILE = "geometry.xao"
+#: The square's corners, counter-clockwise from the origin, and its sides between them, in order:
+#: bottom, right, top, left — each by its place in this list, its tag in Gmsh's built-in kernel.
+CORNERS = ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))
+#: The groups named on it, each with its dimension and the sides it holds; the square itself, 2.
+GROUPS = {"domain": (2, ()), "left": (1, (4,)), "right": (1, (2,)), "sides": (1, (1, 3))}
+#: The largest element's size: a few elements across the square, enough for every group to hold some.
+SIZE = 0.25
 
 
-def handed() -> dict[str, dict[str, tuple[str, dict]]]:
-    """The documents each stage is handed, by their file names, each with its kind: the geometry's the
-    template's inputs and its contract as its component states it; the mesh's the check's own recipe
-    over the template's groups. Malformed where a document is no longer of its kind's shape."""
-    with open(SQUARE / "component.toml", "rb") as f:
-        component = tomllib.load(f)
-    dimension, groups = component["frame"]["dimension"], component["groups"]
-    mesh = component.get("outputs", {}).get("mesh")
-    return {
-        GEOMETRY: {
-            "inputs.json": ("inputs", documents.make("inputs", definitions=INPUTS)),
-            "contract.json": ("contract", documents.make(
-                "contract", dimension=dimension, groups=groups, mesh=mesh["order"] if mesh is not None else None)),
-        },
-        MESH: {"recipe.json": ("recipe", documents.make("recipe", dimension=dimension, groups=groups, **RECIPE))},
-    }
+def regions() -> int:
+    """How many of the square's groups hold elements once Gmsh meshed it."""
+    import gmsh  # the environment's own
 
-
-def calls(work: Path, python: str) -> dict[str, list[list[str]]]:
-    """Each stage's program, then its check, as its folder states them, run by ``python``: the mesh
-    stage's geometry the geometry stage's, in its folder under ``work``."""
-    shapes = str(work / GEOMETRY / SHAPES_FILE)
-    return {
-        GEOMETRY: [[python, "geometry.py", "inputs.json", SHAPES_FILE],
-                   [python, "check_geometry.py", "contract.json", SHAPES_FILE, "groups.json", "geometry.brep",
-                    "checked.json", "outputs.json"]],
-        MESH: [[python, "mesh.py", "recipe.json", shapes, "mesh.msh", "regions.json"],
-               [python, "check_mesh.py", "recipe.json", "regions.json", "checked.json", "outputs.json", "mesh.msh"]],
-    }
-
-
-def beside() -> dict[str, list[Path]]:
-    """Each stage's files beside its documents: the component's script for the geometry, and each
-    stage's programs with the modules they run with — the two every such program has among them."""
-    common = [Path(documents.__file__), Path(process.__file__)]
-    return {GEOMETRY: [SQUARE / "geometry.py", HERE / "check_geometry.py", *common],
-            MESH: [HERE / "mesh.py", HERE / "check_mesh.py", *common]}
+    gmsh.model.add("square")
+    for x, y in CORNERS:
+        gmsh.model.geo.addPoint(x, y, 0.0, SIZE)
+    sides = [gmsh.model.geo.addLine(i + 1, (i + 1) % len(CORNERS) + 1) for i in range(len(CORNERS))]
+    square = gmsh.model.geo.addPlaneSurface([gmsh.model.geo.addCurveLoop(sides)])
+    gmsh.model.geo.synchronize()
+    for name, (dimension, held) in GROUPS.items():
+        gmsh.model.setPhysicalName(dimension, gmsh.model.addPhysicalGroup(dimension, list(held) or [square]), name)
+    gmsh.model.mesh.generate(2)
+    return sum(1 for dimension, tag in gmsh.model.getPhysicalGroups()
+               if any(len(tags) for entity in gmsh.model.getEntitiesForPhysicalGroup(dimension, tag)
+                      for tags in gmsh.model.mesh.getElements(dimension, entity)[1]))
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
-        print("usage: python -m femkit.engines.stages.environment_check WORK", file=sys.stderr)
+        print("usage: python -P -m femkit.engines.stages.environment_check WORK", file=sys.stderr)
         return 2
     import gmsh  # the environment's own, the version this check ran
 
-    work = Path(argv[0])
-    given, files, called = handed(), beside(), calls(work, sys.executable)
-    for stage in (GEOMETRY, MESH):
-        folder = work / stage
-        folder.mkdir()
-        for name, (kind, document) in given[stage].items():
-            documents.write(str(folder / name), kind, document)
-        for source in files[stage]:
-            documents.write_bytes(str(folder / source.name), source.read_bytes())
-        for argv_ in called[stage]:
-            program = Path(argv_[1]).stem
-            result = process.run(argv_, cwd=folder, timeout=TIMEOUT, log=folder / f"{program}.log")
-            if not result.ok:
-                reason = result.stdout.strip().splitlines()[-1:] or ["no output"]
-                print(f"{stage}: {program} failed ({result.returncode}): {reason[0]}", file=sys.stderr)
-                return 1
-    regions = documents.read(str(work / MESH / "regions.json"), "regions")["groups"]
-    summary.write(work, {"regions": len(regions)}, {"gmsh": gmsh.__version__})
+    gmsh.initialize(readConfigFiles=False)   # Gmsh as it ships: no settings file of yours read
+    try:
+        found = regions()
+    finally:
+        gmsh.finalize()
+    summary.write(Path(argv[0]), {"regions": found}, {"gmsh": gmsh.__version__})
     return 0
 
 

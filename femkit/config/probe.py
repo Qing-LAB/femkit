@@ -9,6 +9,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from femkit.core import process
 from femkit.core.operations import Context
@@ -77,7 +78,7 @@ def where(kind: SchedulerKind, env: Mapping[str, str]) -> Where:
 
 
 @dataclass(frozen=True)
-class Place:
+class ProcessPlace:
     """Where this process runs, with the scheduler kind detected here (envs.md § 7.3)."""
 
     where: Where
@@ -85,19 +86,34 @@ class Place:
     kind: SchedulerKind | None = None
 
 
-def place(kinds: dict[str, SchedulerKind], env: Mapping[str, str]) -> Place:
+def place(kinds: dict[str, SchedulerKind], env: Mapping[str, str]) -> ProcessPlace:
     """Where this process runs on the detected kind; where no kind can be told apart, a workstation."""
     name, _ = detect_scheduler(kinds)
-    return Place(where(kinds[name], env), name, kinds[name]) if name else Place("workstation")
+    return ProcessPlace(where(kinds[name], env), name, kinds[name]) if name else ProcessPlace("workstation")
 
 
-# ------------------------------------------------------------------ what config init proposes
+# ------------------------------------------------------------------ what config init measures
 
-def _gpu_architectures(ctx: Context) -> tuple[list[str] | None, str]:
+@dataclass(frozen=True)
+class Measurement:
+    """One measurement a settings key's field names (config.md § 3.1): what was measured — None where
+    nothing here says — and, in words, what it is or where it came from."""
+
+    value: Any
+    said: str
+
+
+def _gpu_architectures(ctx: Context) -> Measurement:
     archs, source = gpu_architectures()
-    return archs, f"measured by {source}"
+    return Measurement(archs, f"measured by {source}")
 
 
-#: What `config init` proposes a key from, by the name the key's field gives it (`propose`,
-#: config.md § 3.1): the value, or None and why not, and where it came from.
-PROPOSALS = {"gpu-architectures": _gpu_architectures}
+def _loaded_modules(ctx: Context) -> Measurement:
+    loaded = ctx.env.get("LOADEDMODULES", "").replace(":", " ")
+    return Measurement(loaded or None, "loaded modules: " + (loaded or "none listed by this shell"))
+
+
+#: Each measurement a settings key's field names, by that name, each written once (config.md § 3.1):
+#: what `config init` shows beside a key's question (`beside`), the words, or proposes a key from
+#: (`propose`), the value and where it came from.
+MEASURED = {"gpu-architectures": _gpu_architectures, "loaded-modules": _loaded_modules}

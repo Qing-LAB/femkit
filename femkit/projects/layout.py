@@ -102,12 +102,13 @@ class PartKind(Model):
 
 
 #: What the door forms inside a folder that holds no part (projects.md §§ 2, 6), each by what it is,
-#: with the steps its path is formed from: a stage's calculation folder, by its study, its kind and
-#: its ID (workflow.md § 4); a launch folder, by its study and its name (jobs.md § 1.2); a case's
+#: with the steps its path is formed from: a stage's calculation folder, by its study, the machine
+#: whose run folder holds it, its kind and its ID (workflow.md § 4; jobs.md § 1); a launch folder,
+#: by its study, its machine and its name (jobs.md § 1.2); a case's
 #: file, by its study and its ID (models.md § 5.3); a study's computed definitions' values, kept,
 #: by its study (models.md § 3); in a demo, what one replacement moved aside, by its moment
 #: (projects.md § 7). The layout declares each once.
-FORMED = {"stage": ("study", "kind", "id"), "launch": ("study", "name"), "case": ("study", "id"),
+FORMED = {"stage": ("study", "machine", "kind", "id"), "launch": ("study", "machine", "name"), "case": ("study", "id"),
           "definitions": ("study",), "moment": ("moment",)}
 
 
@@ -121,8 +122,8 @@ class Folder(Model):
     holds: dict[str, str] = Field(default_factory=dict, description="what the door forms inside it, each by what it "
                                   "is — a stage's calculation folder, `stage`; a launch folder, `launch`; a case's "
                                   "file, `case`; a study's kept definitions, `definitions`; in a demo, what one "
-                                  "replacement moved aside, `moment` — with its path from this "
-                                  "folder, each step it is formed from a placeholder of its own: `{study}/{kind}/{id}`",
+                                  "replacement moved aside, `moment` — with its path from this folder, each step "
+                                  "it is formed from a placeholder of its own: `{study}/{machine}/{kind}/{id}`",
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
 
 
@@ -309,7 +310,7 @@ class Layout(Model):
     def formed(self, what: str) -> str:
         """Where the door forms ``what`` — a stage's folder, a launch folder, a case's file, a
         study's kept definitions — as the layout declares it: its folder at the project's top, then
-        its path there, each step it is formed from a placeholder (`runs/{study}/{kind}/{id}`)."""
+        its path there, each step it is formed from a placeholder (`runs/{study}/{machine}/{kind}/{id}`)."""
         return next(f"{f}/{v.holds[what]}" for f, v in self.folders.items() if what in v.holds)
 
     def person_writes(self) -> list[str]:

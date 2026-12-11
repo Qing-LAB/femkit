@@ -1,0 +1,26 @@
+{"engine": "ngsolve", "kind": "start", "schema": 1, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "step", "name": "mesh", "seconds": null, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "schema", "section": "case", "value": "1"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "mesh", "section": "case", "value": "\"mesh.vol\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "dimension", "section": "case", "value": "2"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "scaling", "section": "case", "value": "1.0"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "steps", "section": "case", "value": "[\"potential\"]"}]}
+{"kind": "step", "name": "potential: parts", "seconds": 0.002335330005735159, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "physics", "section": "steps.potential", "value": "[\"electrostatics\"]"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "formulation", "section": "steps.potential.electrostatics", "value": "\"electrostatics\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "meaning", "section": "steps.potential.electrostatics", "value": "\"per unit depth\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "unknown", "section": "steps.potential.electrostatics", "value": "\"potential\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "element", "section": "steps.potential.numerics", "value": "\"h1ho\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "order", "section": "steps.potential.numerics", "value": "1"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "vacuum_permittivity", "section": "constants", "value": "8.8541878188e-12"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "relative_permittivity", "section": "steps.potential.electrostatics.coefficient.domain", "value": "1.0"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "value", "section": "steps.potential.electrostatics.fixed.left", "value": "0.0"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "value", "section": "steps.potential.electrostatics.fixed.right", "value": "1.0"}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "kind", "section": "steps.potential", "value": "\"stationary\""}]}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "solver", "section": "steps.potential.numerics", "value": "\"sparsecholesky\""}]}
+{"kind": "step", "name": "potential: assemble", "seconds": 0.0033477169927209616, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "step", "name": "potential: solve", "seconds": 0.000598294980591163, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "norm", "norm": 6.863765937277635, "solve": "potential", "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "step", "name": "export", "seconds": 0.0005035219946876168, "time": "2026-12-09T22:45:14+00:00"}
+{"kind": "values", "time": "2026-12-09T22:45:14+00:00", "values": [{"key": "export", "section": "case", "value": "\"nodes.npz\""}]}
+{"kind": "done", "seconds": 0.003175927995471284, "time": "2026-12-09T22:45:14+00:00"}

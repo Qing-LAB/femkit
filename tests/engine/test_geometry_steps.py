@@ -1,33 +1,21 @@
 """The geometry's check, Gmsh's meshing, the pass-through and the mesh's check, run inside the
-person's `gmsh` environment (geometry.md §§ 3, 5, 6, 7, 8; workflow.md § 2.3; testing.md § 1): on the
-templates' geometries, and on a unit disk of the test's own."""
+person's `gmsh` environment, and Netgen's meshing and the mesh's check inside their `ngsolve`
+(geometry.md §§ 3, 5, 6, 7, 8; workflow.md § 2.3; testing.md § 1): on the templates' geometries, and
+on a unit disk and a square with a named corner of the test's own."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
+
+import pytest
 
 from femkit.core.persist import read_json, write_json
 from femkit.definitions import catalogue
 from femkit.engines.stages import documents
-from tests.kit import ctx, inside, mesh, program, said, template_geometry
+from tests.kit import DISK, ctx, inside, mesh, said, staged, template_geometry
 
-# A unit disk, a script of the test's own written to the hand-over (geometry.md § 2): the body
-# `body`, its circle `rim`.
-DISK = """
-import json, sys
-import gmsh
-radius = json.load(open(sys.argv[1]))["definitions"]["radius"]
-gmsh.initialize()
-disk = gmsh.model.occ.addDisk(0, 0, 0, radius, radius)
-gmsh.model.occ.synchronize()
-rim = [tag for _, tag in gmsh.model.getBoundary([(2, disk)], oriented=False)]
-gmsh.model.setPhysicalName(2, gmsh.model.addPhysicalGroup(2, [disk]), "body")
-gmsh.model.setPhysicalName(1, gmsh.model.addPhysicalGroup(1, rim), "rim")
-gmsh.write(sys.argv[2])
-gmsh.finalize()
-"""
-DISK_CONTRACT = documents.make("contract", dimension=2, groups={"body": 2, "rim": 1}, mesh=None)
 # The unit disk again, its script meshing it too at order 2 and writing MESH (geometry.md § 3); with
 # `forget`, its circle's group is taken out before the mesh is written.
 DISK_MESHED = DISK.replace("gmsh.write(sys.argv[2])\n", """gmsh.write(sys.argv[2])
@@ -42,20 +30,9 @@ gmsh.write(sys.argv[3])
 """)
 
 
-def disk(work: Path) -> dict:
-    (work / "geometry.py").write_text(DISK)
-    write_json(work / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
-    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], work).ok
-    return DISK_CONTRACT
-
-
-def staged(path: str, work: Path) -> str:
-    """The program a stage's job runs, by its path in `programs.toml` (workflow.md § 2.1), copied
-    into ``work`` with the modules its entry names and those every such program has, as `job
-    prepare` copies them (jobs.md § 1.1): its name there."""
-    for module in catalogue.programs(ctx())[path].modules:
-        program(catalogue.program_source(module), work)
-    return program(catalogue.program_source(path), work)
+def disk_contract() -> dict:
+    """The unit disk's contract (`kit.disk`), for a test that writes its script itself."""
+    return documents.make("contract", dimension=2, groups={"body": 2, "rim": 1}, mesh=None)
 
 
 def check(work: Path, contract: dict, *mesh: str):
@@ -132,12 +109,14 @@ def test_a_size_on_a_group_refines_the_mesh_near_it(tmp_path):
 
 def test_the_mesh_is_written_as_the_type_gmshs_definition_says_it_writes(tmp_path):
     """Fails if Gmsh's meshing writes its mesh in a format of its own choosing rather than the type
-    its definition declares it writes — `mesh/msh-2.2`, MSH 2.2 as text, the one every converter
-    reads (workflow.md § 2.2; geometry.md §§ 5, 8)."""
+    its definition declares it writes — the file that type names, Gmsh's MSH of the version the type
+    names, as text: the one every converter reads (workflow.md § 2.2; geometry.md §§ 5, 8)."""
     contract = template_geometry("laplace_square", tmp_path)
     assert mesh(tmp_path, contract, size=0.5, order=1).ok
-    assert catalogue.meshers(ctx())["gmsh"].writes["mesh"] == "mesh/msh-2.2"
-    assert (tmp_path / "mesh.msh").read_text().split("\n")[:2] == ["$MeshFormat", "2.2 0 8"]
+    declared = catalogue.meshers(ctx())["gmsh"].writes["mesh"]               # `mesh/<format>-<version>`
+    form, version = declared.split("/", 1)[1].split("-", 1)
+    written = tmp_path / catalogue.artifacts(ctx())[declared].file
+    assert form == "msh" and written.read_text().split("\n")[:2] == ["$MeshFormat", f"{version} 0 8"]   # 0: as text
 
 
 def test_the_geometry_check_records_what_passed_and_writes_the_shapes_as_brep(tmp_path):
@@ -161,9 +140,9 @@ def test_the_geometry_check_records_what_passed_and_writes_the_shapes_as_brep(tm
 def test_a_mesh_the_script_writes_is_checked_for_every_promised_group(tmp_path):
     """Fails if the geometry's check passes a mesh the contract declares that lacks a promised
     group, or fails without naming it; or refuses one holding every promised group, or records it
-    without its SHA-256 (geometry.md § 3: "after the script runs, the check finds each promised
-    group in it")."""
-    contract = DISK_CONTRACT | {"mesh": 2}
+    without its SHA-256 (geometry.md § 3: "After the script runs, the check finds each promised group
+    in the mesh")."""
+    contract = disk_contract() | {"mesh": 2}
     (tmp_path / "geometry.py").write_text(DISK_MESHED)
     write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
     for argv, passes in ((["forget"], False), ([], True)):
@@ -177,9 +156,10 @@ def test_a_mesh_the_script_writes_is_checked_for_every_promised_group(tmp_path):
 def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_every_mesher_does(tmp_path):
     """Fails if the pass-through changes the mesh the script wrote, or maps it otherwise than every
     mesher's region map — each promised group by name with its elements, the mesh's own order —
-    or the one mesh check refuses it (workflow.md § 2.3: "passes it on unchanged and writes its region map from it and
-    `groups.json`, under the same check as any mesher's"; geometry.md § 5)."""
-    contract = DISK_CONTRACT | {"mesh": 2}
+    or the one mesh check refuses it (workflow.md § 2.3: the pass-through "passes it on unchanged";
+    "The program writes its region map from the mesh and `groups.json`, under the same check as any
+    mesher's"; geometry.md § 5)."""
+    contract = disk_contract() | {"mesh": 2}
     (tmp_path / "geometry.py").write_text(DISK_MESHED)
     write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"radius": 1.0}))
     assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao", "given.msh"], tmp_path).ok
@@ -198,10 +178,84 @@ def test_the_pass_through_passes_the_scripts_mesh_on_unchanged_and_maps_it_as_ev
     assert judged.ok, judged.stdout
 
 
+def test_each_piece_carries_its_centre_and_measure_as_the_geometry_has_them(tmp_path):
+    """Fails if the geometry's check gives a piece of the Laplace square — the side 1 m — another
+    centre or measure than the square's own: its body centred at (0.5, 0.5) with area 1, each side
+    at its middle with length 1 — so Netgen's shapes would be matched to the wrong pieces, or none
+    (geometry.md § 7: "its centre and its measure, its length, area or volume, for the carry onto
+    Netgen's shapes")."""
+    contract = template_geometry("laplace_square", tmp_path)
+    assert check(tmp_path, contract).ok
+    held = {name: sorted((tuple(p["centre"]), p["measure"]) for p in group["pieces"])
+            for name, group in observed(tmp_path)["groups"].items()}
+    assert held == pytest.approx({"domain": [((0.5, 0.5, 0.0), 1.0)], "left": [((0.0, 0.5, 0.0), 1.0)],
+                                  "right": [((1.0, 0.5, 0.0), 1.0)],
+                                  "sides": [((0.5, 0.0, 0.0), 1.0), ((0.5, 1.0, 0.0), 1.0)]}, abs=1e-12), held
+
+
+def netgen(work: Path, contract: dict, size: float):
+    """Netgen's meshing of `<work>/geometry.brep` and `<work>/groups.json`, as the geometry's check
+    wrote them, at the largest size ``size``, then the one mesh check, each run inside the `ngsolve`
+    environment that provides the mesher, with the arguments its definition declares (netgen.toml):
+    the meshing's result where it failed, else the check's."""
+    mesher = catalogue.meshers(ctx())["netgen"]
+    write_json(work / "recipe.json", documents.make("recipe", dimension=contract["dimension"],
+                                                    groups=contract["groups"], size=size, order=1, growth=None,
+                                                    sizes={}))
+    files = {"{recipe}": "recipe.json", "{geometry}": "geometry.brep", "{groups}": "groups.json", "{mesh}": "mesh.vol",
+             "{regions}": "regions.json", "{report}": "report.json", "{checked}": "checked.json",
+             "{outputs}": "outputs.json"}
+    meshed = inside(mesher.provided_by, ["python", staged(mesher.program, work),
+                                         *[files.get(a, a) for a in mesher.arguments]], work)
+    if not meshed.ok:
+        return meshed
+    return inside(mesher.provided_by, ["python", staged(mesher.check[1], work),
+                                       *[files.get(a, a) for a in mesher.check[2:]]], work)
+
+
+@pytest.mark.parametrize("template", ["laplace_square", "layered_capacitor"])
+def test_netgen_meshes_a_templates_geometry_with_every_promised_group_named(tmp_path, template):
+    """Fails if Netgen's meshing of a template's geometry fails, or its mesh — as NGSolve reads
+    `mesh.vol` back — leaves out a promised group, or the one mesh check refuses it; or its report
+    does not give each promised group its own name as its region, with the elements the region map
+    counts (geometry.md § 8: "It writes `mesh.vol`, its region map and its report. Its regions are
+    the group names themselves"; § 5)."""
+    contract = template_geometry(template, tmp_path)
+    assert check(tmp_path, contract).ok
+    result = netgen(tmp_path, contract, size=0.1)
+    assert result.ok, result.stdout
+    regions = documents.check("regions", read_json(tmp_path / "regions.json"))["groups"]
+    report = documents.check("report", read_json(tmp_path / "report.json"))["groups"]
+    assert {n: g["dimension"] for n, g in regions.items()} == contract["groups"]
+    assert {n: g["regions"] for n, g in report.items()} == {n: [n] for n in contract["groups"]}
+    assert all(report[n]["elements"] == regions[n]["elements"] > 0 for n in regions), (regions, report)
+    assert set(read_json(tmp_path / "outputs.json")["files"]) == {"regions.json", "mesh.vol", "report.json"}
+
+
+def test_a_group_of_points_netgen_keeps_none_of_in_2d_is_named_by_the_mesh_check(tmp_path):
+    """Fails if a 2-D geometry promising a group of points breaks Netgen's meshing — named, Netgen
+    keeps no such group, and NGSolve does not read the mesh it saves (measured 2026-12-09) — rather
+    than leaving it unnamed for the one mesh check to name, as every group a mesher does not keep is
+    (geometry.md §§ 5, 8)."""
+    square = catalogue.templates(ctx())["laplace_square"] / "components" / "square" / "geometry.py"
+    named = '        name(1, sides, "sides")\n'   # the square, its first corner named too: a group of points
+    corner = square.read_text().replace(named, named + '        name(0, [gmsh.model.getEntities(0)[0][1]], "corner")\n')
+    assert "corner" in corner
+    (tmp_path / "geometry.py").write_text(corner)
+    write_json(tmp_path / "inputs.json", documents.make("inputs", definitions={"side": 1.0}))
+    assert inside("gmsh", ["python", "geometry.py", "inputs.json", "geometry.xao"], tmp_path).ok
+    contract = documents.make("contract", dimension=2, groups={"domain": 2, "left": 1, "right": 1, "sides": 1,
+                                                               "corner": 0}, mesh=None)
+    assert check(tmp_path, contract).ok
+    result = netgen(tmp_path, contract, size=0.25)
+    assert not result.ok and said(result, "`corner` is not in the mesh"), result.stdout
+    assert json.loads((tmp_path / "checked.json").read_text())["reason"] == "`corner` is not in the mesh"
+
+
 def test_the_gmsh_environments_own_check_passes(tmp_path):
-    """Fails if the `gmsh` environment's declared check — the Laplace square built from its
-    template's script, checked, meshed and its mesh checked — does not
-    pass as `env validate` would run it (envs.md § 3.6)."""
+    """Fails if the `gmsh` environment's declared check — a square built, grouped and meshed with
+    Gmsh's own Python module, its groups counted — does not pass as `env validate` would run it, by
+    its program's key in `programs.toml` (envs.md §§ 3.6, 6.2)."""
     from femkit.envs import checks
     from femkit.envs.state import definition
     r = checks.runner(ctx(), "gmsh", definition(ctx(), "gmsh"))

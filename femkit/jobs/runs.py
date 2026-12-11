@@ -38,7 +38,7 @@ from femkit.jobs.request import JobRequest, context, wall_seconds
 
 # ------------------------------------------------------------------ the records (jobs.md § 5.1)
 
-class Job(Model):
+class RunJob(Model):
     """The job a run rides: on a machine without a scheduler, the process its launch started — the
     run script, or the walk of the batch or sequence it is a member or a part of."""
 
@@ -51,7 +51,7 @@ class Job(Model):
         return process.Identity(self.pid, self.start, self.boot)
 
     @classmethod
-    def of(cls, host: str, identity: process.Identity) -> "Job":
+    def of(cls, host: str, identity: process.Identity) -> "RunJob":
         return cls(host=host, pid=identity.pid, start=identity.start, boot=identity.boot)
 
     @property
@@ -65,11 +65,11 @@ class Launched(Model):
 
     time: str = Field(description="when it was launched")
     identity: str = Field(description="the machine it was launched from")
-    job: Job = Field(description="the job it runs in: its run script's process, or its job's")
+    job: RunJob = Field(description="the job it runs in: its run script's process, or its job's")
     wall: str | None = Field(default=None, description="the wall time a queued job was sent with; none for a run here")
 
 
-class Started(Model):
+class RunStarted(Model):
     """`started.json`, written by the run script, its first write (jobs.md § 4, block 4): every
     value the scheduler granted as its variable held it."""
 
@@ -84,7 +84,7 @@ class Started(Model):
     gpu_model: str | None = Field(default=None, description="the GPU model the driver reports; no count")
 
 
-class Ended(Model):
+class RunEnded(Model):
     """`ended.json`, written by the run script: how the command ended, or why the script stopped
     before its end — never on a stop signal (jobs.md § 4, blocks 6 and 14)."""
 
@@ -161,7 +161,7 @@ class Cancelled(Model):
 
 #: Each record a run's facts read that its launch, its run script and its readers write, by its role in
 #: the catalogue: its model.
-RECORDS: dict[str, type[Model]] = {"launched": Launched, "started": Started, "ended": Ended, "gone": Gone,
+RECORDS: dict[str, type[Model]] = {"launched": Launched, "started": RunStarted, "ended": RunEnded, "gone": Gone,
                                    "cancel": Cancelled}
 #: Each record a stage's check writes, by the stage programs' document it holds — named there once,
 #: `documents.RECORDS` — its file the one the catalogue says holds it (jobs.md § 5.1): its model.
@@ -177,8 +177,7 @@ def request_of(ctx: Context, folder: Path) -> JobRequest:
     """A request — a calculation folder's, a launch folder's, a run's own copy — by the one
     reader, its names held to the catalogue's (jobs.md § 2); a `DefinitionError` when it does
     not load."""
-    files = layout.read_once(ctx)
-    return load_toml(folder / files.name("request"), JobRequest, context(files.reserved()))
+    return load_toml(folder / layout.read_once(ctx).name("request"), JobRequest, context(layout.reserved(ctx)))
 
 
 # ------------------------------------------------------------------ a calculation folder's runs
@@ -213,7 +212,7 @@ class RunFacts:
     run: Path
     here: str                                 # this machine's identity
     now: datetime
-    files: layout.Catalogue                   # what each record of it is named
+    files: layout.RunCatalogue                   # what each record of it is named
     records: dict[str, persist.Read] = field(default_factory=dict)
     check_stated: bool = True                 # its own job.toml states a check, or does not read
     closed: bool = False                      # the monitor's closing record is in monitor.log
@@ -261,7 +260,7 @@ def machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, BINDING)
 
 
-def _records(files: layout.Catalogue, run: Path) -> dict[str, persist.Read]:
+def _records(files: layout.RunCatalogue, run: Path) -> dict[str, persist.Read]:
     return {**{role: persist.read_record(run / files.name(role), model) for role, model in RECORDS.items()},
             **{kind: persist.read_record(run / files.record(kind), model) for kind, model in CHECKS.items()}}
 
@@ -273,12 +272,12 @@ def _check_stated(ctx: Context, run: Path) -> bool:
         return True        # a request that does not read cannot say it states none
 
 
-def _closed(files: layout.Catalogue, run: Path) -> bool:
+def _closed(files: layout.RunCatalogue, run: Path) -> bool:
     held = persist.read_text(run / files.name("monitor_log"))
     return held is not None and any(CLOSED in line for line in held.splitlines())
 
 
-def _newest_write(files: layout.Catalogue, run: Path) -> float | None:
+def _newest_write(files: layout.RunCatalogue, run: Path) -> float | None:
     own = files.own()
     times = [p.stat().st_mtime for p in run.iterdir() if p.name in own and p.is_file()] if run.is_dir() else []
     return max(times) if times else None
@@ -325,21 +324,22 @@ def _with_word(f: RunFacts, gone: Gone) -> RunFacts:
 
 
 @dataclass(frozen=True)
-class Seen:
-    """One run as every reader shows it: its state, in its words."""
+class RunSeen:
+    """One run as every reader shows it: its state, its card's word for it, and its words."""
 
     run: Path
     state: Enum
     words: str
     facts: RunFacts
+    shows: str = ""     # its state's word, as its card shows it, by the machine it was observed by (web.md § 7.6)
 
 
-def observe(ctx: Context, run: Path) -> Seen:
+def observe(ctx: Context, run: Path) -> RunSeen:
     """A run's state and its words, the job's word asked and written once (jobs.md §§ 5.1, 5.2)."""
     f = ask(ctx, facts(ctx, run, record.host_identity(), ctx.now()))
     m = machine(ctx)
     state = m.observe(f)
-    return Seen(run=run, state=state, words=words(f, state, m), facts=f)
+    return RunSeen(run=run, state=state, words=words(f, state, m), facts=f, shows=m.word(state) or "")
 
 
 def words(f: RunFacts, state: Enum, m: states.Machine) -> str:
@@ -408,7 +408,7 @@ def _failed(f: RunFacts) -> list[str]:
     return out
 
 
-def newest(ctx: Context, folder: Path) -> Seen | None:
+def newest(ctx: Context, folder: Path) -> RunSeen | None:
     """The folder's newest run, observed; None when it has none."""
     found = runs(ctx, folder)
     return observe(ctx, found[-1]) if found else None

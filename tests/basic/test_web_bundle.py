@@ -56,9 +56,10 @@ def test_npm_runs_in_the_web_environment_with_the_variables_its_declaration_give
     environment — the manager's `run`, the clean start, and those its declaration names: a proxy the
     person set, passed as the start passes it, and npm's cache and configuration in femkit's cache — so
     that a variable of the person's shell reaches it, or a proxy does not (envs.md § 5.2: "the
-    variables it passes or sets"; web.md § 3); or if a registry of the person's — a mirror
-    their shell or their `~/.npmrc` names — can send it elsewhere than npm's own, which its
-    declaration names (envs.md § 5: the recipe decides what goes in)."""
+    variables it passes or sets"; web.md § 3: "Nothing is read from or written to the person's `~/.npm`
+    or `~/.npmrc`"); or if a registry of the person's — a mirror their shell or their `~/.npmrc` names —
+    can send it elsewhere than npm's own, which its declaration names (envs.md § 5.3, "Conda manages,
+    the recipe decides")."""
     seen = tmp_path / "npm.env"
     manager_doing(f'  "run --no-capture-output") env > {shlex.quote(str(seen))}; exit 1 ;;')   # npm ci fails
     installed(WEB, outcomes=[])
@@ -69,4 +70,4 @@ def test_npm_runs_in_the_web_environment_with_the_variables_its_declaration_give
     held = dict(line.split("=", 1) for line in seen.read_text().splitlines() if "=" in line)
     assert held["HTTPS_PROXY"] == "http://proxy.example:3128" and "CC" not in held
     assert held["npm_config_registry"] == "https://registry.npmjs.org/"
-    assert held["npm_config_cache"] == str(dirs.cache_dir() / "frontend" / "npm-cache")
+    assert held["npm_config_cache"] == str(dirs.folder("frontend") / "npm-cache")

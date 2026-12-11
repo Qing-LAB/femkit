@@ -99,9 +99,6 @@ DEFINITIONS = "definitions"
 #: those `model_prep` declares (models.md § 3).
 FILE, MODULE, ALIAS = "definitions.py", "project.definitions", "defs"
 ALWAYS = ("math", "cmath")
-#: Where a run's values are kept in femkit's cache, by the SHA-256 of what they rest on.
-CACHE = "definitions"
-
 Plain = int | float | complex          # a value as a function reads it, and returns it: in SI
 
 
@@ -569,7 +566,7 @@ class Computing:
         env_state.usable(self.ctx, environment(self.ctx), "the project's computed definitions")
         document = self.document(sets)
         key = persist.canonical_sha256(document)
-        kept = dirs.cache_dir() / CACHE / f"{key}.nc"
+        kept = dirs.folder("definitions") / f"{key}.nc"
         return self.ctx.cached(f"definitions run {key}", lambda: self._ran(document, kept))
 
     def _ran(self, document: dict, kept: Path) -> Ran:

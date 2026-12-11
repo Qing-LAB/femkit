@@ -56,6 +56,89 @@ launch = ["mpirun", "-np", "{ranks}"]
 executables = ["python"]
 modules = ["h5py", "ngsolve", "ngsolve.ngslib", "netgen", "netgen.libngpy", "netgen.occ", "pyngcore.pyngcore", "pytest"]
 
+# Its plan (definitions.md § 4): Netgen's meshing of the geometry, whose mesh NGSolve reads as it
+# is, then the solve. No route for a mesh the component's script writes until slice 2.
+[plan.mesh.geometry]
+blocks = [{ kind = "mesh", filler = "netgen" }]
+
+[plan.mesh.geometry.recipe]
+size = { status = "exact", setting = "Netgen's largest element size, maxh" }
+order = { status = "exact", setting = "Netgen's mesh as it is made, at order 1" }
+sizes = { status = "unsupported", setting = "no local size: a local maxh on a group is not measured against the recipe's sizes" }
+growth = { status = "unsupported", setting = "no growth: Netgen's grading is not measured against the recipe's growth" }
+
+[plan.solve]
+kind = "solve"
+
+# Its parser (models.md § 9.1), and femkit's main loop for it, whose modules are in programs.toml:
+# its read of the exported nodes runs in postprocess, where NumPy reads them.
+[parser]
+path = "ngsolve/parser.py"
+read = "postprocess"
+solve = "ngsolve/solve/main.py"
+
+# How its input, the case's tables, is written (models.md § 9.1; translation.md §§ 6.2–6.4): each
+# row names its section and the key femkit's library reads there. Every row named measured is held
+# by fixtures/measured.json, NGSolve 6.2.2606 run by femkit's main loop on tables femkit's renderer
+# wrote, 2026-12-09.
+[inputs]
+units = { length = "m", mass = "kg", time = "s", current = "A", temperature = "K", amount = "mol", luminous_intensity = "cd" }
+# Its sections, the closed list, each at its level: the tables' own (ngsolve/solve/tables.py, which
+# its parser places them by); each group section says how femkit's library applies a value there.
+sections = { case = "case", constants = "case", step = "step", numerics = "step", physics = "physics", fixed = "group", flux = "group", source = "group", coefficient = "group", natural = "group" }
+# What every input states, each the handed value an entry spells, by its handle: its mesh, and the
+# file its nodes are exported to (artifacts.toml, the one home of that name).
+states = ["mesh", "writes:solve/ngsolve-npz"]
+forbids = []
+writes = { electrostatics = ["solve/ngsolve-npz"] }   # beside the run-status record every solve's check writes (stages.toml)
+
+# How each condition kind of femkit's convention (formulations/electrostatics.toml, `defines`)
+# reaches the tables: its section, its key there, the sign femkit's value takes and the unit. The
+# library's weak form is the science's, ∫ ε0 εr ∇φ·∇v + Σ ∫ Φ v ds = ∫ ρ v, Φ = n · D outward as a
+# face's `flux` section holds it (formulations/electrostatics.py): so surface_charge, n · D = -σ,
+# takes -σ, and normal_flux, n · D = q, takes q. A kind with no parameter is its group's `natural`
+# section alone. Measured on the unit square, εr = 1, its left side at 0 V, its top and bottom
+# insulating, the kind on its right side: `fixed` with 1 V holds 1 V there; `flux` with -ε0 holds
+# 1 V, with ε0 -1 V; the face x = 0.5 m between εr 1 and 4, natural, holds 0.8 V, the layers in
+# series. A kind with no row — every source, not measured — femkit has no translation of for
+# NGSolve: refused at prep by name.
+[inputs.conditions]
+potential = { value = { section = "fixed", keyword = "value", sign = 1, unit = "V" } }
+insulating = {}
+surface_charge = { value = { section = "flux", keyword = "value", sign = -1, unit = "C/m^2" } }
+normal_flux = { value = { section = "flux", keyword = "value", sign = 1, unit = "C/m^2" } }
+interface = {}
+
+[inputs.sources]
+
+# Each material property, under its own name in a body's `coefficient` section, and each constant,
+# under its own name in `[constants]` — the names the formulation's module asks the library for.
+# Held by the runs above: εr 1 with the charge ε0 gives 1 V; εr 1 and 4 give 0.8 V along their face.
+[inputs.properties]
+relative_permittivity = { section = "coefficient", keyword = "relative_permittivity", sign = 1, unit = "1" }
+
+[inputs.constants]
+vacuum_permittivity = { section = "constants", keyword = "vacuum_permittivity", sign = 1, unit = "F/m" }
+
+# How each of femkit's words reaches the tables: the key and the word, as the library and the
+# formulation's module take it. Measured — held by the runs above, their tables written with each:
+# `per unit depth`, `stationary`, and the first-degree Lagrange element as NGSolve's own name of its
+# H1 space, `h1ho`, which the space reads back; `full` on the unit cube, its face x = 0 at 0 V and
+# x = 1 m at 1 V, the others insulating, gives φ = x at every node within 9e-16 V. No row for
+# `axisymmetric`: the electrostatics module states its weak form for the other two alone.
+[inputs.meanings]
+"per unit depth" = { section = "physics", keyword = "meaning", word = "per unit depth" }
+full = { section = "physics", keyword = "meaning", word = "full" }
+
+[inputs.steps]
+stationary = { section = "step", keyword = "kind", word = "stationary" }
+
+[inputs.elements.lagrange]
+1 = { section = "numerics", keyword = "element", word = "h1ho" }
+
+[inputs.defaults]
+direct_method = { value = "sparsecholesky", why = "NGSolve's own sparse Cholesky factorisation, for the symmetric positive system electrostatics gives: a direct solve names its inverse, since NGSolve's Inverse() names none on one process without MPI started", section = "numerics", keyword = "solver" }
+
 [cuda]                                # the CUDA environment, ngsolve-cuda (envs.md § 3.5)
 description = "CUDA: device matrices and preconditioners for iterative solves"
 # CUDA 12.9 Update 1 as the cuda-toolkit metapackage composes it, less cuda-tools, whose
@@ -159,7 +242,7 @@ USE_CUDA = true
 [[checks]]
 id = "hcurl-serial"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.hcurl", "{work}", "{threads}"]
+run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
 agree = "hcurl-field"
@@ -168,7 +251,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hcurl-threaded"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.hcurl", "{work}", "{threads}"]
+run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 threads = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -178,7 +261,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hcurl-mpi"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.hcurl", "{work}", "{threads}"]
+run = ["python", "ngsolve/checks/hcurl.py", "{work}", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -188,7 +271,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "mumps-mpi"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.linear_backend", "{work}", "mumps", "{threads}"]
+run = ["python", "ngsolve/checks/linear_backend.py", "{work}", "mumps", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -197,7 +280,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "hypre-mpi"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.linear_backend", "{work}", "hypre", "{threads}"]
+run = ["python", "ngsolve/checks/linear_backend.py", "{work}", "hypre", "{threads}"]
 ranks = 2
 read = "summary"
 expect = { relative_residual = { max = 1e-9 } }
@@ -219,7 +302,7 @@ timeout = 300                          # the limit femkit kept for this check; n
 [[checks]]
 id = "cuda-solve"
 kind = "command"
-run = ["python", "-m", "femkit.engines.ngsolve.checks.cuda", "{work}", "{threads}"]
+run = ["python", "ngsolve/checks/cuda_solve.py", "{work}", "{threads}"]
 read = "summary"
 expect = { relative_difference = { max = 1e-9 }, cpu_relative_residual = { max = 1e-9 }, gpu_relative_residual = { max = 1e-9 } }
 device = true

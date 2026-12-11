@@ -47,11 +47,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings.load(Context.from_process(), fresh=True)
     except (DefinitionError, OSError) as exc:  # a configuration that does not load: exit, not respawned
-        print(protocol.event_line("error", f"config.toml does not load: {exc}"), end="", flush=True)
+        protocol.told("error", f"config.toml does not load: {exc}")
         return 2
     token = read_text(protocol.token_file(listen.name))
     if token is None:  # removed by a stop meanwhile: nothing to serve with
-        print(protocol.event_line("error", "the token file is gone"), end="", flush=True)
+        protocol.told("error", "the token file is gone")
         return 2
     token = token.strip()
 
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    print(protocol.event_line("child", f"serving on {listen.describe()}, pid {os.getpid()}"), end="", flush=True)
+    protocol.told("child", f"serving on {listen.describe()}, pid {os.getpid()}")
     server.serve_forever()
     server.close()
     return 0

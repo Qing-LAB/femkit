@@ -71,6 +71,13 @@ error = "x"
 warning = "!"
 info = "-"
 
+# The word a finding's severity is said by, on the command line and the page alike: `project check`'s
+# first line counts the findings by it, and the page marks each finding with it.
+[severities]
+error = "error"
+warning = "warning"
+info = "note"
+
 # The prose at the head of each theme template `config init` writes (config.md § 3.3): `{kept}`,
 # `{back}` and `{shows}` the sentences both say, written once below.
 [templates]

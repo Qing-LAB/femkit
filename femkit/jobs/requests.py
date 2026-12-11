@@ -110,13 +110,13 @@ class LaunchRequest(Model):
                                json_schema_extra={"doc": "jobs.md § 4.2", "hidden": True})
 
 
-class StatusRequest(Model):
+class JobStatusRequest(Model):
     """A stage's or a job's folder."""
 
     dir: str = folder()
 
 
-class ListRequest(Model):
+class JobListRequest(Model):
     """No inputs."""
 
 
@@ -154,6 +154,6 @@ JOB_MACHINES = Verb("job.machines", MachinesRequest, on_machine=True, effect="re
 JOB_PROBE = Verb("job.probe", ProbeRequest, on_machine=True, effect="changes", manual="1-install.md")
 JOB_PREPARE = Verb("job.prepare", PrepareRequest, on_machine=False, effect="changes", manual="7-run-a-study.md")
 JOB_LAUNCH = Verb("job.launch", LaunchRequest, on_machine=True, effect="changes", manual="7-run-a-study.md")
-JOB_STATUS = Verb("job.status", StatusRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
-JOB_LIST = Verb("job.list", ListRequest, on_machine=True, effect="reads", manual="7-run-a-study.md")
+JOB_STATUS = Verb("job.status", JobStatusRequest, on_machine=False, effect="reads", manual="7-run-a-study.md")
+JOB_LIST = Verb("job.list", JobListRequest, on_machine=True, effect="reads", manual="7-run-a-study.md")
 JOB_CANCEL = Verb("job.cancel", CancelRequest, on_machine=True, effect="changes", manual="7-run-a-study.md")

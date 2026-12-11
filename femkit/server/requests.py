@@ -45,7 +45,7 @@ class TargetRequest(Model):
     force: bool = Field(False, description="even while a command started from the page runs; that command stops too")
 
 
-class StatusRequest(Model):
+class ServeStatusRequest(Model):
     """Every server of this account, or the one named."""
 
     port: int | None = Field(None, ge=1, le=65535, description="only the server on this TCP port",
@@ -77,7 +77,7 @@ class PageTestsRequest(Model):
 SERVE_FOREGROUND = Verb("serve.foreground", ServeRequest, on_machine=True, effect="changes", manual="1-install.md")
 SERVE_RESTART = Verb("serve.restart", TargetRequest, on_machine=True, effect="changes", manual="1-install.md")
 SERVE_START = Verb("serve.start", ServeRequest, on_machine=True, effect="changes", manual="1-install.md")
-SERVE_STATUS = Verb("serve.status", StatusRequest, on_machine=True, effect="reads", manual="1-install.md")
+SERVE_STATUS = Verb("serve.status", ServeStatusRequest, on_machine=True, effect="reads", manual="1-install.md")
 SERVE_STOP = Verb("serve.stop", TargetRequest, on_machine=True, effect="changes", manual="1-install.md")
 WEB_BUILD = Verb("web.build", BuildRequest, on_machine=True, effect="changes", manual="1-install.md")
 WEB_TEST = Verb("web.test", PageTestsRequest, on_machine=True, effect="changes", manual="1-install.md")

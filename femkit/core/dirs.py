@@ -76,6 +76,18 @@ def folders() -> dict[str, Path]:
     return {name: root / place for name, place in rule().folders.model_dump().items()}
 
 
+def folder(name: str) -> Path:
+    """The folder of femkit's named ``name`` in the home, at its place `home.toml` declares: one of
+    the home's own folders (`folders`), or one inside them (`inside`). The one way code reaches a
+    folder of the home by its name, never by a place of its own (config.md § 2); a name the rule does
+    not declare is a defect where it is asked (`KeyError`)."""
+    held = folders()
+    if name in held:
+        return held[name]
+    inside = rule().inside.model_dump()[name]
+    return held[inside["folder"]] / inside["place"]
+
+
 def config_dir() -> Path:
     """`<home>/config`: what a person set and what a probe measured."""
     return folders()["config"]

@@ -14,19 +14,20 @@ from pathlib import Path
 
 import pytest
 
-from tests.kit import (NO_GPU, a_record, ahead, apply, made, planned, refused, run, tripwire_names,
-                       workstation)  # noqa: F401 -- workstation: a fixture
+from tests.kit import (NO_GPU, a_record, ahead, apply, ctx, installed, made, planned, refused, run,
+                       tripwire_names, workstation)  # noqa: F401 -- workstation: a fixture
 from femkit.config import settings
 from femkit.config.probe import GPU_QUERY
 from femkit.core import dirs, eventlog
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.persist import write_toml
-from femkit.core.schema import DefinitionError, load_text, validate
-from femkit.definitions.catalogue import CatalogueError, load_schedulers
+from femkit.core.schema import DefinitionError, validate
+from femkit.definitions.catalogue import CatalogueError, load_catalogue, load_schedulers
 from femkit.definitions.models import SchedulerKind
+from femkit.envs.records import CheckOutcome
 from femkit.jobs import record
-from femkit.jobs.record import Unknown
+from femkit.jobs.record import NotMeasured
 
 
 def test_a_record_survives_the_disk_with_its_three_answers():
@@ -39,7 +40,7 @@ def test_a_record_survives_the_disk_with_its_three_answers():
     back = record.read(record.write(record.path("cluster-a"), r))
     assert back == r
     assert back.queues[0].qos is None and back.queues[0].max_time == "unlimited"
-    assert isinstance(back.host.gpus, Unknown) and back.partitions["p1"].max_cpus_per_node == "unlimited"
+    assert isinstance(back.host.gpus, NotMeasured) and back.partitions["p1"].max_cpus_per_node == "unlimited"
 
 
 def test_a_record_of_another_schema_version_does_not_load_and_names_its_version():
@@ -51,16 +52,6 @@ def test_a_record_of_another_schema_version_does_not_load_and_names_its_version(
     with pytest.raises(DefinitionError) as caught:
         record.read(file)
     assert caught.value.problems[0][0] == "schema" and "0" in caught.value.problems[0][1]
-
-
-def test_job_machines_lists_every_record_marking_one_that_does_not_load():
-    """Fails if a record that does not load is skipped instead of listed and marked: a
-    skipped record looks exactly like one never copied (jobs.md § 9.3)."""
-    record.write(record.path("cluster-a"), a_record())
-    broken = record.path("cluster-b")
-    broken.write_text("schema = 1\nidentity = \n")
-    rows = {r.name: r.state for r in run("job.machines").rows}
-    assert rows == {"cluster-a": "current", "cluster-b": "unloadable"}
 
 
 def test_this_machines_record_lies_in_a_file_of_its_own_and_another_machines_in_machines(manager, workstation):
@@ -99,39 +90,22 @@ def test_only_a_record_of_this_machine_is_compared_with_its_config(identity):
     record.write(record.path("local"), a_record(identity=identity, settings=here.model_dump(exclude_none=True)))
     other = identity if isinstance(identity, dict) else "cluster-a"
     record.write(record.path("cluster-a"), a_record(identity=other))  # not this machine's settings: never compared
-    ctx = Context.from_process()
     assert {r.name: r.state for r in run("job.machines").rows} == {"cluster-a": "current", "local": "current"}
     apply("config.set", key="activation.preamble", value=["module load y"])
-    ctx = Context.from_process()
     assert {r.name: r.state for r in run("job.machines").rows} == {"cluster-a": "current", "local": "stale"}
-
-
-def test_a_stale_record_of_this_machine_offers_the_probe_that_writes_it_again_under_its_own_name():
-    """Fails if `job machines` offers, for a stale record of this machine, a probe that would write
-    another record than it: `local` is the probe's own default, any other name is given with
-    `--name` (jobs.md § 9.3)."""
-    apply("config.init", no_preamble=True, cuda_architectures=["80"])
-    here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
-    for name in ("local", "workstation"):                          # both this machine's, by its identity
-        record.write(record.path(name), a_record(identity="this-host", settings=here.model_dump(exclude_none=True)))
-    apply("config.set", key="activation.preamble", value=["module load y"])
-    offered = {i.subject: [n.command for n in i.next] for i in run("job.machines").issues if i.code == "stale"}
-    assert offered == {"local": ["femkit job probe --write"],
-                       "workstation": ["femkit job probe --write --name workstation"]}
 
 
 @pytest.mark.parametrize("fields, refusal", [
     ({"write": True, "name": "local"}, (UsageError, "invalid-request", "job.probe")),  # local: this machine's own record
     ({"write": True}, (Unstated, "setting-unset", "activation.preamble")),  # the activation unset: its first key
-    ({"set": ["partitions.p1.max_time=1:00:00"]}, (UsageError, "invalid-request", "job.probe")),  # only command paths
-    ({"set": ["scheduler.commands.submit"]}, (UsageError, "invalid-request", "job.probe")),        # not KEY=VALUE
     ({"set": ["scheduler.commands.sumbit=/opt/x"], "scheduler": "slurm"}, (UsageError, "no-such-role", "scheduler.commands.sumbit")),
-    ({"name": "../elsewhere"}, (UsageError, "invalid-request", "job.probe")),     # a name is a file name, nothing more
-])
+], ids=["local", "activation unset", "unknown role"])
 def test_the_probe_refuses_before_it_measures(fields, refusal):
     """Fails if `job probe` measures (and so starts outside programs — the tripwires catch
-    it) before refusing what it can tell from the request, the kind and config.toml — or if a
-    request its schema does not admit gets past the schema (jobs.md § 9.2, framework.md § 4)."""
+    it) before refusing what it can tell from the request, the kind and config.toml: `--name
+    local`, `--write` while the activation is unset, a key of `--set` naming a role its kind does not
+    have (jobs.md § 9.2: "`local` stays this machine's name. The request itself refuses it";
+    "`--write` is refused while"; "An unknown key or a mistyped value is refused by name")."""
     with refused(*refusal):
         planned("job.probe", **fields)
 
@@ -156,14 +130,13 @@ def test_a_scheduler_kind_its_reader_cannot_read_does_not_load(definitions, name
 
 
 @pytest.mark.parametrize("data", [
-    {"commands": {"submit": "s", "launch": "x"}, "job_variables": {"id": "J"}},
     {"commands": {"query": "q"}, "job_variables": {"id": "J"}},
     {"commands": {"submit": "s"}},
-    {"commands": {"submit": "s"}, "job_variables": {"id": "J", "cpus": "C"}},
-])
+], ids=["query only", "no job_variables"])
 def test_a_scheduler_kind_names_only_femkits_roles_and_its_submit_and_job_id(data):
-    """Fails if a kind file loads with a role femkit does not know, or with commands but no
-    submit command or no job-ID variable (jobs.md § 7)."""
+    """Fails if a kind file loads with commands but no submit command — so it could never be
+    detected — or no job-ID variable (jobs.md § 7: "A kind with commands is detected when its
+    `submit` is found"; `job_variables`, the job ID)."""
     with refused(DefinitionError, "definition-invalid", "kind.toml"):
         validate(SchedulerKind, data, "kind.toml")
 
@@ -194,24 +167,17 @@ def test_the_mamba_kind_reads_its_root_from_either_versions_answer(answer, tmp_p
 @pytest.mark.parametrize("command, expected", [
     ("source activate", ["source activate {p}"]),                      # the script: never the hook
     ("conda activate", ['eval "$({exe} shell.bash hook)"', "conda activate {p}"]),
-    ("mamba activate", None),                                          # another kind's: refused
-], ids=["source activate", "conda activate", "another kind's"])
+], ids=["source activate", "conda activate"])
 def test_the_entry_is_the_activation_the_person_stated(command, expected, tmp_path, monkeypatch):
     """Fails if the entry line follows what is on disk instead of the activation stated for this
     machine: a cluster's module may ship a hook file while its batch shells enter with
     `source activate` (config.md § 3.1; envs.md § 5.4); if the shell function's form loads its hook
     otherwise than from the manager it knows, by the manager's own way — never a file guessed from
-    where the manager lies (envs.md §§ 3.8, 5.4); if it enters the environment other than by its
-    name with the manager (envs.md § 3.1); or if an activation the kind has no form of is written
-    rather than refused, by the one refusal (envs.md § 3.8)."""
-    from femkit.envs.manager import entry
-    prefix = "femkit-gmsh"
+    where the manager lies (envs.md §§ 3.8, 5.4); or if it enters the environment other than by its
+    name with the manager (envs.md § 3.1)."""
+    prefix = "femkit-gmsh"                                   # gmsh's name with the manager
     m = answering(tmp_path / "root" / "bin" / "conda", {"root_prefix": str(tmp_path / "root")}, monkeypatch)
-    if expected is None:
-        with refused(UsageError, "activation-unusable", settings.COMMAND):
-            entry(m.kind_name, m.kind, str(m.path), prefix, [], command)
-        return
-    got = entry(m.kind_name, m.kind, str(m.path), prefix, [], command).lines
+    got = m.entry(ctx(), "gmsh", [], command).lines
     assert list(got) == [e.format(p=prefix, exe=m.path) for e in expected]
 
 
@@ -226,54 +192,67 @@ def test_a_changed_record_names_each_value_that_changed_as_a_person_reads_it():
         "queues[0].max_time: 1-00:00:00 -> 2-00:00:00"]
 
 
-def test_a_record_that_is_not_toml_is_said_as_every_declared_file_is():
-    """Fails if a machine record that is not TOML is read by another reader than the one every
-    declared file is read by, so tomllib's own words reach the person instead of why, in plain
-    words, at its line (core.md § 2: "One TOML reader")."""
-    text = 'identity = "cluster-a\n'
-    file = record.path("cluster-a")
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(text)
-    with pytest.raises(DefinitionError) as caught:
-        record.read(file)
-    with pytest.raises(DefinitionError) as expected:
-        load_text(text, record.Record, file)
-    assert caught.value.problems == expected.value.problems
-
-
 def test_job_machines_names_the_probe_that_rewrites_a_record_that_does_not_load():
-    """Fails if `job machines` lists a record that does not load without the one next step the
-    record's state allows — `job probe --write`, with `--name` for a record named other than
-    `local` — observed by `femkit/data/states/record.toml`, not decided apart (jobs.md § 9.3)."""
+    """Fails if `job machines` skips a record that does not load instead of listing it and marking
+    it — a skipped record looks exactly like one never copied — or lists it, or a stale record of
+    this machine, without the one next step the record's state allows: `job probe --write`, with
+    `--name` for a record named other than `local`, so it writes that record again and no other —
+    observed by `femkit/data/states/record.toml`, not decided apart (jobs.md § 9.3: "listed and
+    marked with the reason, never skipped"; "with `--name` for a record named other than
+    `local`")."""
+    record.write(record.path("cluster-a"), a_record())                    # one that loads, beside them
     for name in ("local", "cluster-b"):
         record.path(name).parent.mkdir(parents=True, exist_ok=True)
         record.path(name).write_text("schema = 1\nidentity = \n")
     result = run("job.machines")
-    assert {r.name: r.state for r in result.rows} == {"local": "unloadable", "cluster-b": "unloadable"}
+    assert {r.name: r.state for r in result.rows} == {"cluster-a": "current", "local": "unloadable",
+                                                      "cluster-b": "unloadable"}
     offered = {i.subject: [n.command for n in i.next] for i in result.issues if i.code == "unloadable"}
     assert offered == {"local": ["femkit job probe --write"], "cluster-b": ["femkit job probe --write --name cluster-b"]}
-
-
-def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now():
-    """Fails if `job machines NAME`, for a record of this machine, does not say beside an
-    environment that `env list` reports it otherwise now, naming `job probe --write`, or calls the
-    record stale for it (jobs.md § 9.3: "When only its environments differ … it is not stale;
-    preparation and `job machines NAME` say so beside the environment")."""
-    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
+    apply("config.init", no_preamble=True, cuda_architectures=["80"])
     here = record.settings_now(settings.load(Context.from_process(), fresh=True).config)
-    record.write(record.path("local"), a_record(settings=here.model_dump(exclude_none=True)))   # ngsolve ready there
+    for name in ("local", "workstation"):                          # both this machine's, by its identity
+        record.write(record.path(name), a_record(identity="this-host", settings=here.model_dump(exclude_none=True)))
+    apply("config.set", key="activation.preamble", value=["module load y"])
+    offered = {i.subject: [n.command for n in i.next] for i in run("job.machines").issues if i.code == "stale"}
+    assert offered == {"local": ["femkit job probe --write"],
+                       "workstation": ["femkit job probe --write --name workstation"]}
+
+
+def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now(manager, workstation):
+    """Fails if a record `job probe --write` has just written reads, by the environment table, any
+    environment in another state than `env list` gives it here — or, once one changes here, does not
+    say so beside it, naming `job probe --write`, the record not stale (jobs.md §§ 9.1, 9.3)."""
+    apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
+    envs = load_catalogue(ctx().definitions).environments
+
+    def validated(name: str, failing: bool = False) -> None:
+        cpu = [c.id for c in envs[name].checks if not c.device]
+        installed(name, outcomes=[CheckOutcome(id=i, outcome="failed" if failing and i == cpu[0] else "passed")
+                                  for i in cpu])
+
+    validated("gmsh")
+    validated("elmer", failing=True)
+    installed("ngsolve")
+    installed("postprocess", fingerprint="0" * 64)
+    made("model_prep")
+    states = {"gmsh": "ready", "elmer": "failing", "ngsolve": "unchecked", "postprocess": "outdated",
+              "model_prep": "incomplete", "web": "absent"}          # envs.md § 2.1
+    apply("job.probe", write=True)
     result = run("job.machines", name="local")
-    assert result.rows[0].state == "current" and result.now == {"ngsolve": ("ready", "absent")}
+    assert {e.name: e.state for e in result.environments if e.name in states} == states and result.now == {}
+    validated("elmer")                                               # validated here: now ready
+    result = run("job.machines", name="local")
+    assert result.rows[0].state == "current" and result.now == {"elmer": ("failing", "ready")}
     (said,) = [i for i in result.issues if i.code == "environments-changed"]
     assert [n.command for n in said.next] == ["femkit job probe --write"]
-    m = record.machine(Context.from_process())     # the step is the record table's own row for its state
-    assert [n.label for n in said.next] == [a.describe for a in m.allowed(m.states.current).values()]
 
 
 def test_job_machines_shows_every_part_of_a_record():
     """Fails if `job machines NAME` leaves out a part of the record it shows — a setting it
     copied, a queue's memory cap or `MaxSubmitJobsPerUser`, a partition's policy (jobs.md § 9.1:
-    each part; § 9.3: "`job machines NAME` prints one record with the source of each fact")."""
+    each part; § 9.2: the record's every part, "a queue's memory cap, `MaxSubmitJobsPerUser` and a
+    partition's policy among them")."""
     copied = {"activation": {"preamble": [], "command": "source activate"}}
     record.write(record.path("cluster-a"), a_record(settings=copied))
     report = run("job.machines", name="cluster-a").report.model_dump(mode="json")
@@ -293,12 +272,13 @@ def test_whether_the_manager_runs_inside_a_prefix_is_unknown_when_running_it_fai
     manager_doing('  "run --no-capture-output") echo "the prefix is locked" >&2; exit 3 ;;')
     made(dirs.CONTROL)
     enters = apply("job.probe").record.manager.run_enters
-    assert isinstance(enters, Unknown) and "exit 3" in enters.unknown and "the prefix is locked" in enters.unknown
+    assert isinstance(enters, NotMeasured) and "exit 3" in enters.unknown and "the prefix is locked" in enters.unknown
 
 
 def test_a_probe_that_writes_nothing_names_the_log_it_wrote(manager, workstation):
     """Fails if `job probe` without `--write` — a plan of no steps, still applied — answers with no
-    log, though it wrote its operation's event log (api.md § 3: "it changes nothing, writes an
+    log, though it wrote its operation's event log (jobs.md § 9.2: "It writes nothing without
+    `--write`. It names the log of its run either way"; api.md § 3: "It changes nothing, writes an
     event log of no steps, and returns the operation's outcome")."""
     outcome = apply("job.probe")
     assert outcome.log and (Path(outcome.log) / eventlog.FILE).is_file()

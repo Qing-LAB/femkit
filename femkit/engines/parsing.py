@@ -10,13 +10,14 @@ A parser is `femkit/engines/<engine>/parser.py`, standard library only at import
 needs of its environment imported inside it — and declares `FIXTURES`, what the one generic test of
 every parser runs it on (`Fixture`).
 
-**Its command line**, in a stage's job, where it lies beside this module, `form.py`, the stage
-programs' `documents.py` and `values.py`, and ends `sys.exit(parsing.main(sys.modules[__name__],
-sys.argv[1:]))`:
+**Its command line**, in a stage's job, where it lies beside this module, `form.py`, the reporting
+module, the stage programs' `documents.py` and `values.py`, and ends
+`sys.exit(parsing.main(sys.modules[__name__], sys.argv[1:]))`:
 
-    python parser.py status PARAMETERS LOG STATUS CHECKED OUTPUTS [OUTPUT ...]
+    python parser.py status PARAMETERS LOG MESSAGES STATUS CHECKED OUTPUTS [OUTPUT ...]
 
-the solve's check: it reads the run's log and the command's exit status, `FEMKIT_COMMAND_STATUS`
+the solve's check: it reads the run's log, its messages — every complete record, by the reporting
+module, none where the run wrote none — and the command's exit status, `FEMKIT_COMMAND_STATUS`
 (jobs.md § 4, block 13), has the parser's `status` fill the run-status record, writes it as STATUS,
 prints the effective parameters — each row of PARAMETERS, its default, what was asked and what the
 engine used — into the check's log, and writes the verdict: passed for a run that finished, with
@@ -36,15 +37,16 @@ It exits 0 when it ran through, whatever it found; 2 for a malformed call.
 from __future__ import annotations
 
 import os
-import sys
 import traceback
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 if __package__:                              # femkit's own process: the modules as femkit holds them
+    from femkit.engines import reporting
     from femkit.engines.stages import documents
 else:                                        # in a stage's job, the modules beside it
     import documents
+    import reporting
 
 #: The role under which a read is handed the solve's outputs and the engine's mesh report
 #: (stages.toml, the read kind's inputs); the run-status record among those outputs by the role its
@@ -64,16 +66,46 @@ def shared(type_: str) -> str:
     return f"{OUTPUTS}.{role_of(type_)}"
 
 
+#: What joins a value's section to its keyword in the key it is reported as used under, as Elmer's
+#: echo of its keywords writes it (models.md § 9.1).
+JOIN = " :: "
+
+
+def used(section: str, keyword: str) -> str:
+    """The key a value is reported as used under in the run-status record's `used`, which joins what
+    was asked to what the engine used (models.md § 9.1): its section and its keyword, as the input
+    femkit wrote names them, joined `section :: keyword` and lower-cased, as Elmer's echo writes it —
+    the one joiner, every parser's and the solve's check's."""
+    return f"{section}{JOIN}{keyword}".lower()
+
+
+def section_and_keyword(key: str) -> tuple[str, str]:
+    """The section and the keyword a key of `used` joins, lower-cased as it holds them."""
+    section, _, keyword = key.partition(JOIN)
+    return section, keyword
+
+
+def asked(row: dict) -> str:
+    """One parameter as asked, the line of the earlier tool's effective parameters (models.md § 9.1):
+    its section and keyword, its default and what the case asks — the one form of it, which the
+    rendered input's parameters block and the solve's check, which adds what the engine used, both
+    write."""
+    return f"{row['section']}: {row['keyword']} — default {row['default'] or 'none'}, asked {row['asked']}"
+
+
 #: The outcomes of a run, as the run-status record names them (models.md § 9.1).
 FINISHED, FAILED, NOT_CONVERGED = "finished", "failed", "not-converged"
 
 
 @dataclass(frozen=True)
 class Run:
-    """What a parser's status reads: the run's log as text, and the command's exit status."""
+    """What a parser's status reads: the run's log as text, the command's exit status, and the run's
+    messages — each complete record the reporting module reads, in order; none where the run wrote
+    none, as Elmer's runs write none (models.md § 9.1)."""
 
     log: str
     exit: int | None
+    messages: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -94,8 +126,10 @@ class Fixture:
     functions, the files it reads beside the parser — by their names in its package's `fixtures/` —
     and what it must give, each a key of what it returns with the value it must hold.
 
-    A `read` fixture's given: `files`, each result file by the role its read is handed it under;
-    `log` and `exit`, the run that wrote them, whose run-status record its status gives; the
+    A `status` fixture's given: `log`, the engine's log, and `messages`, the run's messages, each
+    where the run wrote them, and `exit`, its command's exit status. A `read` fixture's given:
+    `files`, each result file by the role its read is handed it under; `log`, `messages` and
+    `exit`, the run that wrote them, whose run-status record its status gives; the
     `formulation` and the frame's `dimension`; and `groups`, each group's regions in the engine's
     mesh. What it must give, of the standard form: `nodes`, how many; `groups`, their names; and
     `<group>.<coordinate>.min` or `.max`, that coordinate's least or greatest over the group's
@@ -115,29 +149,30 @@ def record(outcome: str, exit: int | None, reason: str | None = None, steps=(), 
 
 
 def _status(parser, argv: list[str]) -> int:
-    if len(argv) < 5:
-        return _stop("usage: python parser.py status PARAMETERS LOG STATUS CHECKED OUTPUTS [OUTPUT ...]", 2)
-    parameters_file, log_file, status_file, checked, outputs, *files = argv
+    if len(argv) < 6:
+        return documents.stop("usage: python parser.py status PARAMETERS LOG MESSAGES STATUS CHECKED OUTPUTS "
+                              "[OUTPUT ...]", 2)
+    parameters_file, log_file, messages_file, status_file, checked, outputs, *files = argv
     try:
         rows = documents.read(parameters_file, "parameters")["rows"]
-    except documents.Malformed as exc:
-        return _stop(str(exc), 2)
+        messages = reporting.records(messages_file)
+    except (documents.Malformed, ValueError) as exc:
+        return documents.stop(str(exc), 2)
     try:
         with open(log_file, encoding="utf-8", errors="replace") as f:
             log = f.read()
     except OSError:
         log = ""
     exit = documents.command_status() if os.environ.get(documents.COMMAND_STATUS) else None   # none: run by hand
-    found = parser.status(Run(log=log, exit=exit))
+    found = parser.status(Run(log=log, exit=exit, messages=messages))
     missing = [f for f in files if not os.path.exists(f)] if found["outcome"] != FAILED else []
     if missing:
         found = dict(found, outcome=FAILED, reason=f"it wrote no {', '.join(missing)}")
     documents.write(status_file, "status", found)
     print("the parameters, each with its default, what the case asked and what the engine used:")
     for row in rows:
-        used = found["used"].get(f"{row['section']} :: {row['keyword']}".lower(), "not reported")
-        print(f"  {row['section']}: {row['keyword']} — default {row['default'] or 'none'}, asked {row['asked']}, "
-              f"used {used}")
+        value = found["used"].get(used(row["section"], row["keyword"]), "not reported")
+        print(f"  {asked(row)}, used {value}")
     print(f"outcome: {found['outcome']}" + (f" ({found['reason']})" if found["reason"] else ""))
     reason = (found["reason"] or "it failed") if found["outcome"] == FAILED else None
     warnings = [{"code": NOT_CONVERGED, "message": "the solver did not converge: "
@@ -149,13 +184,13 @@ def _status(parser, argv: list[str]) -> int:
 
 def _read(parser, argv: list[str]) -> int:
     if len(argv) < 3:
-        return _stop("usage: python parser.py read READ NODES RETURNED ROLE=PATH ...", 2)
+        return documents.stop("usage: python parser.py read READ NODES RETURNED ROLE=PATH ...", 2)
     read_file, nodes, returned, *words = argv
     try:
         doc = documents.read(read_file, "read")
         given = documents.pairs(words)
     except (documents.Malformed, ValueError) as exc:
-        return _stop(str(exc), 2)
+        return documents.stop(str(exc), 2)
     import pathlib
 
     if __package__:
@@ -188,11 +223,5 @@ COMMANDS: dict[str, Callable] = {"status": _status, "read": _read}
 def main(parser, argv: list[str]) -> int:
     """A parser run as a program in a stage's job: the function its first word names."""
     if not argv or argv[0] not in COMMANDS:
-        return _stop(f"usage: python parser.py {{{'|'.join(COMMANDS)}}} …", 2)
+        return documents.stop(f"usage: python parser.py {{{'|'.join(COMMANDS)}}} …", 2)
     return COMMANDS[argv[0]](parser, argv[1:])
-
-
-def _stop(reason: str, status: int) -> int:
-    sys.stdout.flush()
-    print(reason, file=sys.stderr, flush=True)
-    return status

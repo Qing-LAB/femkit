@@ -15,6 +15,9 @@ from pydantic import Field, PrivateAttr, model_validator
 
 from femkit.core.operations import Context
 from femkit.core.schema import DefinitionError, Model, key_path, load_toml, parsed, refuse, templated
+from femkit.definitions import catalogue
+from femkit.definitions import programs
+from femkit.definitions.stages import file_of
 from femkit.engines.stages import documents
 
 FILE = Path("jobs") / "files.toml"   # under the shipped definitions (definitions.md § 1)
@@ -24,15 +27,16 @@ NUMBERED = re.compile(r"([^N]*)(N+)")
 
 
 class FileRow(Model):
-    """One file: its name, where it lies, who writes and reads it, and whether a run holds a copy."""
+    """One file: its name, where it lies, and who writes and reads it."""
 
     name: str = Field(description="its name; `<…>` stands for names job.toml gives, `run-NNN` for each run's folder")
     lies: list[WHERE] = Field(min_length=1, description="where it lies: a stage's folder, a job's folder, or a run")
     writer: str = Field(description="who writes it")
     readers: list[str] = Field(min_length=1, description="who reads it")
-    copied: bool = Field(default=False, description="whether `job launch` copies it from the folder into each run")
     own: bool = Field(default=False, description="whether the run writes it while it runs: what tells when a run "
                                                  "last wrote")
+    copied: bool = Field(default=False, description="whether a run takes a copy of it from its stage's folder as "
+                                                    "it opens")
     document: str | None = Field(default=None, description="for a record a stage's check writes, the kind of "
                                                            "document it holds", json_schema_extra={
                                                                "doc": "jobs.md § 5.1"})
@@ -47,7 +51,7 @@ class Holds(Model):
     part: templated("job") = Field(description="a part of a sequence the job has not reached, or a member of one")
 
 
-class Catalogue(Model):
+class RunCatalogue(Model):
     """`femkit/data/jobs/files.toml`: every file of a calculation folder, a launch folder and a run;
     what the run script says when it stops; and what a folder a job holds says of that job."""
 
@@ -60,11 +64,11 @@ class Catalogue(Model):
     _source: Path = PrivateAttr(default=FILE)   # the file it was read from, which a refusal of it names
 
     @model_validator(mode="after")
-    def _stops(self) -> "Catalogue":
+    def _stops(self) -> "RunCatalogue":
         """Each sentence in the grammar of placeholders, each a value the script fills by its name
         alone: none optional, none with an argument (core.md § 2.1). Which values it may name are
         those it names (`stop`)."""
-        refuse("Catalogue", [(("stops", r), f"{{{p.name}{'?' if p.optional else ''}"
+        refuse("RunCatalogue", [(("stops", r), f"{{{p.name}{'?' if p.optional else ''}"
                                             f"{':' + p.argument if p.argument is not None else ''}}} is no value the "
                                             f"run script fills: write `{{{p.name}}}`")
                              for r, said in self.stops.items() for p in parsed(said)
@@ -87,11 +91,11 @@ class Catalogue(Model):
         return said
 
     @model_validator(mode="after")
-    def _documents(self) -> "Catalogue":
+    def _documents(self) -> "RunCatalogue":
         """Each record a stage's check writes, as the stage programs' documents name them
         (`documents.RECORDS`), held by one file, and no file holding another document."""
         kinds = [r.document for r in self.files.values() if r.document is not None]
-        refuse("Catalogue", [(("files", role, "document"), f"{r.document!r} is no record a stage's check writes "
+        refuse("RunCatalogue", [(("files", role, "document"), f"{r.document!r} is no record a stage's check writes "
                                                            f"(they are: {', '.join(documents.RECORDS)})")
                              for role, r in self.files.items()
                              if r.document is not None and r.document not in documents.RECORDS]
@@ -109,9 +113,9 @@ class Catalogue(Model):
         return self.row(role).name
 
     def copied(self) -> list[str]:
-        """The names of the files of a calculation folder a run holds a copy of, those the catalogue
-        names itself; the request's inputs and programs besides."""
-        return [r.name for r in self.files.values() if r.copied and "calculation" in r.lies and self._named(r)]
+        """The role of each file a run takes a copy of from its stage's folder as it opens, in the
+        catalogue's order (jobs.md § 1.1)."""
+        return [role for role, r in self.files.items() if r.copied]
 
     def own(self) -> frozenset[str]:
         """The names of the files a run writes of its own while it runs (jobs.md § 5.2, rule 6)."""
@@ -160,14 +164,22 @@ def file(root: Path) -> Path:
     return root / FILE
 
 
-def read(root: Path) -> Catalogue:
+def read(root: Path) -> RunCatalogue:
     """The catalogue under ``root``; a `DefinitionError` naming each problem when it does not load."""
-    found = load_toml(file(root), Catalogue)
+    found = load_toml(file(root), RunCatalogue)
     found._source = file(root)
     return found
 
 
-def read_once(ctx: Context) -> Catalogue:
+def read_once(ctx: Context) -> RunCatalogue:
     """The catalogue under the context's definitions, read once per invocation (jobs.md § 1.1; api.md
     § 2.4): every name the jobs domain writes or reads is looked up in it."""
     return ctx.cached("jobs/files", lambda: read(ctx.definitions))
+
+
+def reserved(ctx: Context) -> frozenset[str]:
+    """Every name a request's file may not take (jobs.md § 2): each the catalogue gives a file
+    itself, and each of femkit's files every calculation folder holds whatever it runs — the
+    modules every program has and the monitor, by their names there (workflow.md § 2.1)."""
+    every = {file_of(p) for p in programs.always(catalogue.programs(ctx))}
+    return read_once(ctx).reserved() | every

@@ -8,7 +8,7 @@ of the registry's `HANDING` declares its `HANDS`, filled only with what it has �
   launch folder end with the steps its maker gives now (`folders.after`), read from the states of
   what the job made, the jobs domain importing no maker and no launch folder storing an answer;
 - `places`: what a launch folder's own place gives the action its `maker.json` holds without its
-  project — the project it lies in, found through the door (`Place`), the `projects` domain's — so a
+  project — the project it lies in, found through the door (`FolderPlace`), the `projects` domain's — so a
   project renamed, removed and restored, or a demo replaced, keeps its jobs' next steps;
 - `setup`: the step a machine's setup ends with, `project demos`, the `projects` domain's, which
   `env bootstrap` ends with (envs.md § 7.3).
@@ -38,7 +38,7 @@ class MakerSteps:
 
 
 @dataclass(frozen=True)
-class Place:
+class FolderPlace:
     """What a folder's own place gives a request, as the domain that knows where it lies declares it
     in its module's `HANDS`: given the context and a folder, the values its place names — the
     project a launch folder lies in, by its name — none where it lies in none (jobs.md § 1.1)."""
@@ -54,7 +54,7 @@ class HandDown:
     step a machine's setup ends with (`setup`)."""
 
     makers: tuple[MakerSteps, ...] = ()
-    places: tuple[Place, ...] = ()
+    places: tuple[FolderPlace, ...] = ()
     setup: tuple[view.Action, ...] = ()
 
 
@@ -66,7 +66,7 @@ def provide(handed: Iterable[HandDown]) -> None:
     """Hand the jobs domain what every module hands it, together (api.md § 6), replacing what was
     handed before. Two makers of one operation, or two places, are a defect."""
     makers: dict[str, MakerSteps] = {}
-    places: list[Place] = []
+    places: list[FolderPlace] = []
     setup: list[view.Action] = []
     for hands in handed:
         for m in hands.makers:
@@ -86,7 +86,7 @@ def steps_of(operation: str) -> MakerSteps | None:
     return next((m for m in _HANDED[0].makers if m.operation == operation), None)
 
 
-def place() -> Place | None:
+def place() -> FolderPlace | None:
     """What a launch folder's own place gives its maker's action — the project it lies in — as
     femkit's start handed it; none before it."""
     return next(iter(_HANDED[0].places), None)

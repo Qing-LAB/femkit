@@ -18,7 +18,16 @@ where decision 4's serials lie: with the copies, in the folder's
 asked to "think logically when and where the fingerprint is
 updated/checked at different steps in the workflow"; and kept a femkit
 update to that record and `case show`'s mark, the person preparing again
-when they choose. It amends:
+when they choose. Decision 1's "where it runs, the environment by its name
+and the machine" is amended by
+[ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md)
+(2026-12-04, the person's, decisions 1, 7 and 8): the environment and the
+machine leave a stage's record, and so do process counts, threads and GPUs.
+The machine is named by the run folder's path instead,
+`runs/<study>/<machine>/`, and a machine, once set, never changes. So a
+second machine is still a second run folder, and its alternative "leaving
+the machine out too, so that a card finished on one machine serves
+another" stays refused. It amends:
 
 - [ADR 0021](0021-definitions.md) decision 6, by the person's
   "kept values recompute only when definitions change" (2026-12-04): a
@@ -26,7 +35,9 @@ when they choose. It amends:
   install fingerprint is their provenance, never compared;
 - [ADR 0016](0016-every-step-runs-from-a-run-folder.md) decision 3: what a
   step is made from holds no install fingerprint, so a rebuilt environment
-  makes it anew no longer. Each machine still makes its own;
+  makes it anew no longer. By
+  [ADR 0037](0037-what-a-case-is-kept-apart-from-how-it-runs.md) decision
+  7, the machine names the run folder instead;
 - [ADR 0025](0025-one-engine-per-study-observables-after.md), its stored
   outputs: an observe stage's identity holds neither its environment's
   install fingerprint nor a project's packages;

@@ -1,11 +1,13 @@
 // The client (web.md § 9.1): the only code that talks to the server, and the one reader of its
 // answers. Every answer comes back as one outcome — ok, refused, defect, token, unreachable,
 // unreadable — and is never painted as data. The token is taken once from the address's
-// fragment and kept in this tab; it is sent as a Bearer header, never a cookie. An upload's apply
-// streams the file as its body, its request and digest in the query; a file an outcome names is
-// taken through its one-time address, never the session's token, each read by the field the
-// declaration names (web.md §§ 1, 5, 8.1; api.md § 2.3). Every route is the declaration's, by the
-// grammar the bundle carries (`addresses`): no path is written here.
+// fragment and kept in this tab; it is sent in the header the server names, never a cookie. An
+// upload's apply streams the file as its body, its request and digest in the query; a file an
+// outcome names is taken through its one-time address, never the session's token, each read by the
+// field the declaration names (web.md §§ 1, 5, 8.1; api.md § 2.3). Every route, the token's key and
+// header, the apply's fields, a stream's media type and the keys of its lines are the server's, by
+// the grammar the bundle carries (`addresses`, `grammar`), and each operation's routes are those
+// `GET /api/operations` gives it: nothing of the server's grammar is written here.
 
 import type {
   DefectAnswer, Document, Documents, Ended, Image, Lines, LogState, OperationInfo, Page, PlanAnswer, RefusalAnswer,
@@ -29,25 +31,34 @@ export type ApplyLine =
   | { kind: "refused"; refusal: RefusalAnswer }
   | { kind: "defect"; defect: DefectAnswer };
 
-const KEY = "femkit-token";
+const KEY = "femkit-token";          // where this tab keeps the token
+const said = bundle.grammar;         // the server's grammar, as the bundle carries it (web.md § 8.1)
+
+/** The token the address's fragment holds, by the key the server writes it under; none where it holds
+ *  none. */
+function given(): string | null {
+  return new URLSearchParams(window.location.hash.slice(1)).get(said.token);
+}
 
 function takeToken(): string | null {
-  const match = window.location.hash.match(/token=([A-Za-z0-9_-]+)/);
+  const found = given();
   try {
-    if (match) {
-      sessionStorage.setItem(KEY, match[1]);
-      const rest = window.location.hash.slice(1).split("&").filter((p) => !p.startsWith("token=")).join("&");
-      history.replaceState(null, "", window.location.pathname + window.location.search + (rest ? "#" + rest : ""));
+    if (found) {
+      sessionStorage.setItem(KEY, found);
+      const rest = new URLSearchParams(window.location.hash.slice(1));
+      rest.delete(said.token);
+      const left = rest.toString();
+      history.replaceState(null, "", window.location.pathname + window.location.search + (left ? "#" + left : ""));
     }
     return sessionStorage.getItem(KEY);
   } catch {
-    return match ? match[1] : null;
+    return found;
   }
 }
 
 let token: string | null = takeToken();
 const refused = new Set<() => void>();
-const given = new Set<() => void>();
+const back = new Set<() => void>();
 
 export function hasToken(): boolean {
   return !!token;
@@ -56,28 +67,28 @@ export function hasToken(): boolean {
 export function setToken(value: string): void {
   token = value;
   try { sessionStorage.setItem(KEY, value); } catch { /* the token lives only in this page */ }
-  given.forEach((l) => l());
+  back.forEach((l) => l());
 }
 
 /** Be told when the server refuses the token (401), wherever the page asked — the shell asks for it
  *  again; and when a token is given anew — typed, or in the address's fragment. Returns the end of it. */
-export function onToken(lost: () => void, back: () => void): () => void {
+export function onToken(lost: () => void, again: () => void): () => void {
   refused.add(lost);
-  given.add(back);
-  return () => { refused.delete(lost); given.delete(back); };
+  back.add(again);
+  return () => { refused.delete(lost); back.delete(again); };
 }
 
-// A new `#token=` in the address, as a move within the page brings it: taken, as at the start.
+// A new token in the address's fragment, as a move within the page brings it: taken, as at the start.
 window.addEventListener("hashchange", () => {
-  if (!/token=/.test(window.location.hash)) return;
+  if (!given()) return;
   const held = token;
   token = takeToken();
-  if (token && token !== held) given.forEach((l) => l());
+  if (token && token !== held) back.forEach((l) => l());
 });
 
-/** What every request carries: the token, as a Bearer header. */
-export function authorization(): string {
-  return `Bearer ${token ?? ""}`;
+/** What every request carries: the token, in the header the server reads it from, as its scheme. */
+function authorization(): Record<string, string> {
+  return { [said.header]: `${said.scheme} ${token ?? ""}` };
 }
 
 /** The document viewer's address, in a tab of its own, its token handed over as the page's was. */
@@ -92,7 +103,7 @@ async function send(path: string, body?: unknown): Promise<Response | Outcome<ne
   try {
     const response = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { Authorization: authorization(), ...(body === undefined ? {} : { "Content-Type": type }) },
+      headers: { ...authorization(), ...(body === undefined ? {} : { "Content-Type": type }) },
       body: body === undefined ? undefined : file ?? JSON.stringify(body),
       credentials: "omit",
     });
@@ -103,24 +114,39 @@ async function send(path: string, body?: unknown): Promise<Response | Outcome<ne
   }
 }
 
+/** Whether ``data``, a line or an answer the server sent, is of the kind its key tells (web.md § 1). */
+function is(data: unknown, key: string): boolean {
+  return !!data && typeof data === "object" && key in data;
+}
+
 /** A JSON answer read once, by the one rule every route's answer follows (web.md § 1). */
 function read<T>(status: number, data: any): Outcome<T> {
   if (status === 401) return { kind: "token" };
-  if (data && typeof data === "object" && "refused" in data) return { kind: "refused", refusal: data };
-  if (data && typeof data === "object" && "defect" in data) return { kind: "defect", defect: data };
+  if (is(data, said.lines.refused)) return { kind: "refused", refusal: data };
+  if (is(data, said.lines.defect)) return { kind: "defect", defect: data };
   if (status >= 400) return { kind: "unreadable", status };
   return { kind: "ok", value: data as T };
 }
 
-async function ask<T>(path: string, body?: unknown): Promise<Outcome<T>> {
+/** A route's JSON answer, read by the one rule, and the headers it came with — none where none came. */
+async function answer<T>(path: string, body?: unknown): Promise<{ outcome: Outcome<T>; headers?: Headers }> {
   const response = await send(path, body);
-  if (!(response instanceof Response)) return response;
-  if (response.status === 401) return { kind: "token" };
+  if (!(response instanceof Response)) return { outcome: response };
+  if (response.status === 401) return { outcome: { kind: "token" } };
   try {
-    return read<T>(response.status, await response.json());
+    return { outcome: read<T>(response.status, await response.json()), headers: response.headers };
   } catch {
-    return { kind: "unreadable", status: response.status };
+    return { outcome: { kind: "unreadable", status: response.status } };
   }
+}
+
+async function ask<T>(path: string, body?: unknown): Promise<Outcome<T>> {
+  return (await answer<T>(path, body)).outcome;
+}
+
+/** Whether a response streams its answer, a JSON document a line, by the media type the server names. */
+function streams(response: Response): boolean {
+  return (response.headers.get("Content-Type") ?? "").split(";")[0].trim() === said.stream;
 }
 
 /** Each JSON line of a streamed answer as it arrives; an empty line only keeps it alive. */
@@ -150,9 +176,6 @@ const PART = /\{([^{}:?]+)(?::[^{}]*)?\}/g;     // a part a request fills, `{nam
 function route(name: Route, values: Record<string, string> = {}): string {
   return bundle.addresses.api + bundle.addresses.routes[name].replace(PART, (_, part: string) => values[part]);
 }
-
-/** An operation's command words as its routes take them: one part, its steps joined. */
-const words = (said: string[]) => ({ words: said.join("/") });
 
 /** A run's operation directory, `<subject>/<time>`, as the event and tail routes take it. */
 function directory(address: string): Record<string, string> {
@@ -191,31 +214,26 @@ export type EventLine = { kind: "state"; state: LogState } | { kind: "lost"; why
 
 export const server = {
   async page(): Promise<Outcome<Served>> {
-    const response = await send(route("page"));
-    if (!(response instanceof Response)) return response;
-    if (response.status === 401) return { kind: "token" };
-    let data: unknown;
-    try { data = await response.json(); } catch { return { kind: "unreadable", status: response.status }; }
-    const answer = read<Page>(response.status, data);
-    if (answer.kind !== "ok") return answer;
-    const tag = (response.headers.get("ETag") ?? "").replace(/^W\//, "").replace(/"/g, "");
-    return { kind: "ok", value: { page: answer.value, digest: tag || null,
-                                  restart: response.headers.get(bundle.older.header) || null } };
+    const { outcome, headers } = await answer<Page>(route("page"));
+    if (outcome.kind !== "ok") return outcome;
+    const tag = (headers?.get("ETag") ?? "").replace(/^W\//, "").replace(/"/g, "");
+    return { kind: "ok", value: { page: outcome.value, digest: tag || null,
+                                  restart: headers?.get(bundle.older.header) || null } };
   },
   operations: () => ask<OperationInfo[]>(route("operations")),
-  run: (said: string[], request: unknown) => ask<RunAnswer>(route("run", words(said)), request),
-  plan: (said: string[], request: unknown) => ask<PlanAnswer>(route("plan", words(said)), request),
+  run: (op: OperationInfo, request: unknown) => ask<RunAnswer>(op.routes.run, request),
+  plan: (op: OperationInfo, request: unknown) => ask<PlanAnswer>(op.routes.plan, request),
 
   /** An apply's answer: each run as it starts, then how it ended — or, before any run, a refusal; a
    *  stream that ends before saying how the run ended is lost. An operation that takes an upload is
    *  sent ``file`` as its body, its request and digest in the query (web.md § 1). */
-  async *apply(said: string[], request: unknown, digest: string, file?: File): AsyncGenerator<ApplyLine | Outcome<never>> {
-    const path = route("apply", words(said));
+  async *apply(op: OperationInfo, request: unknown, digest: string, file?: File): AsyncGenerator<ApplyLine | Outcome<never>> {
+    const path = op.routes.apply, body = { [said.apply.request]: request, [said.apply.digest]: digest };
     const response = file
-      ? await send(path + "?" + new URLSearchParams({ request: JSON.stringify(request), digest }), file)
-      : await send(path, { request, digest });
+      ? await send(path + "?" + new URLSearchParams({ [said.apply.request]: JSON.stringify(request), [said.apply.digest]: digest }), file)
+      : await send(path, body);
     if (!(response instanceof Response)) { yield response; return; }
-    if (!response.ok || !(response.headers.get("Content-Type") ?? "").includes("ndjson")) {
+    if (!response.ok || !streams(response)) {
       let data: any = null;
       try { data = await response.json(); } catch { /* unreadable */ }
       const once = read<Ended>(response.status, data);
@@ -225,9 +243,9 @@ export const server = {
     let ended = false;
     try {
       for await (const line of jsonLines(response)) {
-        if ("operation" in line) yield { kind: "started", started: line };
-        else if ("refused" in line) { ended = true; yield { kind: "refused", refusal: line }; }
-        else if ("defect" in line) { ended = true; yield { kind: "defect", defect: line }; }
+        if (is(line, said.lines.started)) yield { kind: "started", started: line };
+        else if (is(line, said.lines.refused)) { ended = true; yield { kind: "refused", refusal: line }; }
+        else if (is(line, said.lines.defect)) { ended = true; yield { kind: "defect", defect: line }; }
         else { ended = true; yield { kind: "ended", ended: line }; }
       }
     } catch { /* the stream broke: said below */ }
@@ -243,7 +261,7 @@ export const server = {
     let last: LogState | null = null;
     try {
       for await (const line of jsonLines(response)) {
-        if ("refused" in line) { yield { kind: "lost", why: "unreadable" }; return; }
+        if (is(line, said.lines.refused)) { yield { kind: "lost", why: "unreadable" }; return; }
         last = line as LogState;
         yield { kind: "state", state: last };
       }

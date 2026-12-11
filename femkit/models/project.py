@@ -13,10 +13,7 @@ Its findings, each at the project file's key:
 - `no-such-part` (error): a component or study it names has no file; its right value the list
   with the closest name there put in its place, or, with none close, its choices the ones there;
 - `not-named` (warning): a component or study is in its folder but the project file does not name
-  it, nor a name close to it — inert, `study prep` makes no case of it; right: the list with it named;
-- `made-step` (error), at `studies`: a study's name with a step a stage's or a launch folder's path
-  takes after a study's name — a stage kind, or `launch` — so its folder under `runs/` would lie
-  inside another study's (projects.md § 5); the stage kinds read from their declaration.
+  it, nor a name close to it — inert, `study prep` makes no case of it; right: the list with it named.
 """
 
 from __future__ import annotations
@@ -36,11 +33,11 @@ from femkit.definitions.models import CONSTRAINT, package_name, taken
 from femkit.envs import state as env_state
 from femkit.models.definitions import Definition
 from femkit.models.parts import cited, missing
-from femkit.projects import door, location, names
+from femkit.projects import door, location
 from femkit.projects import layout as layouts
 from femkit.projects.addresses import Address
 from femkit.projects.checking import Checking, Registration
-from femkit.projects.door import Part
+from femkit.projects.door import ProjectPart
 from femkit.projects.project import PROJECT_FILE
 from femkit.projects.schemas import PartFile
 
@@ -64,7 +61,7 @@ class Package(Model):
     module: str = matching(MODULE, description="the name a script imports it by: `skimage`")
 
 
-class Packages(Model):
+class ProjectPackages(Model):
     """What the project's scripts that run in one environment import beyond what that environment
     holds: the project file's table named after the environment (models.md § 2)."""
 
@@ -89,14 +86,14 @@ class ProjectFile(PartFile):
     # A table for each environment that takes a project's packages, named after it: the key is the
     # environment's name. These tables are the one place that says which environments take them
     # (models.md § 2; envs.md § 3.6).
-    gmsh: Packages | None = Field(default=None, description="what your geometry scripts need beyond the `gmsh` "
+    gmsh: ProjectPackages | None = Field(default=None, description="what your geometry scripts need beyond the `gmsh` "
                                   "environment", json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
-    postprocess: Packages | None = Field(default=None, description="what your observables scripts need beyond the "
+    postprocess: ProjectPackages | None = Field(default=None, description="what your observables scripts need beyond the "
                                          "`postprocess` environment",
                                          json_schema_extra={"doc": "models.md § 2", "manual": PACKAGES_SECTION})
 
 
-def check(c: Checking, part: Part) -> Iterator[Issue]:
+def check(c: Checking, part: ProjectPart) -> Iterator[Issue]:
     """The project file's own rules (projects.md § 3, models.md § 3). A part the project file does
     not name, but which a name it holds without a file most likely misspells, is that name's
     finding alone (`parts.cited`): one mistake, said once, its right value the list with the name
@@ -124,13 +121,6 @@ def check(c: Checking, part: Part) -> Iterator[Issue]:
                               message=f"{name} is in the {quoted(environment)} environment already, "
                                       + ("at the version femkit sets, not this one: write it without the version, "
                                          "or remove it" if version else "so this entry is ignored"))
-    taken = door.made_steps(c.opened.layout, c.stages)
-    for name in data.studies:
-        steps = sorted(set(names.steps(name)) & taken) if names.valid(name) else []
-        if steps:
-            yield c.issue(part, "studies", code="made-step", label=name,
-                          message=f"the study's name {quoted(name)} holds {quoted(steps[0])}, a name femkit gives folders under "
-                                  f"{door.holder(c.opened.layout)}/: rename the study")
 
 
 def _name(entry: str | Package) -> str:
@@ -139,14 +129,14 @@ def _name(entry: str | Package) -> str:
 
 
 #: Each table's list of packages: its field's key, as the file writes it.
-PACKAGES = Packages.model_fields["packages"].alias or "packages"
+PACKAGES = ProjectPackages.model_fields["packages"].alias or "packages"
 
 
 def tables() -> dict[str, str]:
     """The project file's tables of packages, each by its key — the name of the environment its
     packages go into (envs.md § 3.6) — with its field's name in the schema."""
     return {field.alias or name: name for name, field in ProjectFile.model_fields.items()
-            if Packages in classes(field.annotation)}
+            if ProjectPackages in classes(field.annotation)}
 
 
 def listed(data: Any, environment: str) -> list[str | Package]:
@@ -182,13 +172,13 @@ def own(data: Any, environment: str, held: frozenset[str]) -> list[str]:
     return sorted(set(taken((_name(e) for e in listed(data, environment)), held)))
 
 
-def declared(ctx: Context) -> env_state.Declared:
+def declared(ctx: Context) -> env_state.DeclaredPackages:
     """Every conda package the projects under the projects root list for each environment that takes
     a project's packages, by the environment's name — the table each project file names after it,
     as each writes it (envs.md § 3.6): what that environment is installed with on this
     machine beside femkit's own set. Each project file is read alone, by the door's read of one
     part's file on its own (`door.read_alone`, projects.md § 6), and each table through the project
-    file's schema (`Packages`), never by opening the project, so a project whose other parts or keys
+    file's schema (`ProjectPackages`), never by opening the project, so a project whose other parts or keys
     do not load still declares its packages. None where no projects root is stated or made. A table
     that does not load adds nothing to its environment, and a project file that is no TOML adds
     nothing to any: a note at it says why, under each environment it adds nothing to (envs.md
@@ -200,7 +190,7 @@ def declared(ctx: Context) -> env_state.Declared:
     try:
         found = location.projects(ctx)
     except Refusal:
-        return env_state.Declared(packages=packages, notes=notes)
+        return env_state.DeclaredPackages(packages=packages, notes=notes)
     layout = layouts.read_once(ctx)
     for project in found:
         file = project.path(PROJECT_FILE)
@@ -220,12 +210,12 @@ def declared(ctx: Context) -> env_state.Declared:
             continue
         for name in taking:
             try:
-                held = validate(Packages, data.get(name, {}), file)
+                held = validate(ProjectPackages, data.get(name, {}), file)
             except DefinitionError as exc:
                 notes[name].append(unread(_why(exc, name), name))
                 continue
             packages[name] += [_name(e) for e in held.packages]
-    return env_state.Declared(packages=packages, notes=notes)
+    return env_state.DeclaredPackages(packages=packages, notes=notes)
 
 
 def _why(exc: DefinitionError | OSError, table: str | None) -> str:

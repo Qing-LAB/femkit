@@ -84,7 +84,7 @@ def lock_file(name: str, install_fingerprint: str) -> Path:
 
 
 def archive_cache(sha256: str) -> Path:
-    return dirs.cache_dir() / "sources" / f"{sha256}.tar.gz"
+    return dirs.folder("sources") / f"{sha256}.tar.gz"
 
 
 def subject(name: str) -> str:

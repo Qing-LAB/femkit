@@ -44,8 +44,3 @@ export function kindOf(schema: Schema, root: Schema = {}): Kind {
   if (s.type === "object" && typeof s.additionalProperties === "object") return "map";
   return "json";
 }
-
-/** A field's words, from its key: underscores read as spaces. */
-export function words(key: string): string {
-  return key.replace(/_/g, " ");
-}
