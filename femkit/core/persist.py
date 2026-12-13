@@ -420,10 +420,12 @@ def unpack_single(archive: Path, path: Path) -> bool:
     return True
 
 
-def json_text(data: Any) -> str:
+def json_text(data: Any, *, ordered: bool = False) -> str:
     """The text `write_json` writes: sorted keys, two-space indent, a final newline — for a file
-    written among others, as one folder written whole (`write_folder`)."""
-    return json.dumps(data, indent=2, sort_keys=True) + "\n"
+    written among others, as one folder written whole (`write_folder`); ``ordered``, each table's
+    keys in the order ``data`` holds them, as a generated file the page reads keeps its
+    declaration's order. femkit's one writer of a JSON text."""
+    return json.dumps(data, indent=2, sort_keys=not ordered) + "\n"
 
 
 def write_json(path: Path, data: Any, *, private: bool = False) -> Path:
@@ -468,14 +470,16 @@ def link(path: Path, target: str) -> Path:
 
 
 def read_json(path: Path) -> Any:
+    """A JSON file's value, its text read by `json_value`."""
     with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+        return json_value(fh.read())
 
 
 def json_value(text: str) -> Any:
     """A JSON text read already — one of femkit's outputs a project's door reads (projects.md § 6),
-    a server's answer, a program's arguments, a request an address carries — as plain Python, as
-    `read_json` reads a file; a ValueError saying why for one that is not JSON."""
+    a server's answer, a program's arguments, a request an address carries — as plain Python;
+    a ValueError saying why for one that is not JSON. femkit's one reader of a JSON text, a file's
+    by `read_json`."""
     return json.loads(text)
 
 

@@ -50,8 +50,7 @@ the design layer apart from the run layer, a stage's record holding nothing
 of where it runs, every check a registered program, and each test pinning a
 contract's rule. Next, in the checklist's order (§ 4): the run layer — one
 job per case, with a sweep that keeps the mesh a loop in its solve, each
-job's folder run on its own by `bash job.sh` (14b); the read path given one
-structure, a project and a run folder each read once in a request (14i); the
+job's folder run on its own by `bash job.sh` (14b); the
 map, with one
 program package for every engine whose input is a program (14e); then T's
 slices 2–5 — a
@@ -65,7 +64,7 @@ built is said there too, pointing to the step of § 4 that builds it.
 
 **Not built**, in the road's order (§ 4): the run layer,
 one job per case and a job's folder run by `bash job.sh` with no femkit
-(14b); the read path, one structure (14i); the map, and one program package for every engine whose input is a
+(14b); the map, and one program package for every engine whose input is a
 program (14e); `result compare`;
 the person's own translators; a
 prepared case's input hashes and the build each run entered; the monitor reading an
@@ -347,9 +346,9 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
         there.
       - A stage made anew says why, in prep's plan, naming each entry of
         its record that differs.
-      - The page's words, `shown`, stay in `stages.toml`: 14i's cards read
+      - The page's words, `shown`, stay in `stages.toml`: the cards read
         them there, as a state's words are read from its table, and both
-        surfaces print them as given (14b's review).
+        surfaces print them as given (14b's review; `workflow.md` § 2.1).
       - The jobs' drift, gone with the code it lies in or fixed in the new
         code: `script.py` writes `$prefix/bin/femkit` beside
         `envs/control.py`'s `LAUNCHER`; the refusal of a folder with no
@@ -446,173 +445,94 @@ decisions 2–4, 6 and 8–10, the person, 2026-12-04)
 **The read path, one structure** (the person, 2026-12-12: "a systematic
 architecturally sound product, not a pile of rules")
 
-14i. [ ] Give the read path one structure, so that nothing is read twice or
-    gathered to be filtered, and the page shows what the person wrote and
-    what ran, in their words.
-    - *What femkit is for, and who it serves.* One researcher. Their files
-      are the truth. femkit reads them, derives the cases and stages, runs
-      them and shows them: on the command line, and on a page they open again
-      and again, on a workstation or over ssh from a cluster. So a read must
-      stay cheap whatever a project holds, and the page must show the
-      person's own names and values.
-    - *What went wrong* (measured 2026-12-12: 11–30 s a read on the page,
-      3 s on the command line). The read path has no structure. Each
-      function that needs a fact reaches the disk itself, by a path it forms:
-      - the whole project walked to find a few folders;
-      - a stage folder's files read again each time anyone asks: a run's
-        request 201 times in one `study flow`, and each stage's state again
-        for every later stage of its job;
-      - one stage's facts gathered by two functions from different inputs
-        (`flow.observed`, `stages.from_folder`);
-      - a project folder's state observed three times in one request;
-      - each part of the page fetching its own copy of one document.
+14l. [ ] A defect found while building 14i, not yet reproduced by me: `study
+    prep` in Elmer refused itself for a component whose script writes its own
+    mesh. The job's request named `mesh.msh` among its `outputs` twice
+    (`JobRequest`'s check, "is named by `outputs` too"). Reproduce it on a
+    fixture of the tests, then fix it where the request lists a stage's
+    outputs, with a test seen failing first. S.
 
-      The contracts already say otherwise (`core.md` § 7, `api.md` § 2.4,
-      `projects.md` § 6, `web.md` § 9.1). With no structure to hold those
-      rules, each caller broke them in its own way, and no review counted
-      what a request reads. The earlier tool held them by structure: a
-      calculation opened once per command and passed whole, each answer read
-      once.
-    - *The design*: the two layers of `framework.md` § 7.1, made concrete on
-      the read path, and the page fed by them.
-      1. **The opened project**, the design layer's (it exists). It is
-         opened once in a request and passed whole to every operation, as
-         `projects.md` § 6 says. It holds the person's parts, and what femkit
-         derives for the design layer, each found where the layout declares
-         it: the cases and a study's kept definitions. It holds nothing of
-         `runs/`. It is held in the request's context only where the
-         registry hands an answer the context alone, and never when it is
-         opened with a save's text in memory.
-      2. **The opened run folder**, the run layer's: the run door
-         (`jobs/runs.py`, `framework.md` § 5) as one object. It is one
-         study's run folder on one machine, its stage and job folders found
-         where the layout declares them.
-         - *One gatherer of a stage's facts.* It takes everything from the
-           run folder itself: the study and the machine from its path, the
-           engine from the stage's record, the job from its
-           `prepared.json`. So a state observed once is the same for every
-           caller.
-         - *Read once, held.* Each record and run is read once, when first
-           asked, and each state is held once observed.
-         - *From a folder alone.* It is built the same way from a run folder
-           alone, for `job status`, `launch`, `cancel` and `list`, and for a
-           run folder copied with no project (`jobs.md` § 1).
-         - *Running jobs.* A project's running jobs are read from its run
-           folders and from each old copy under `replaced/`. The layout
-           declares that a copy holds the project's run folders as they
-           stood.
+14m. [ ] The drift 14i's review found, cleared in one batch at the next
+    milestone review. Each breaks a written rule's letter, and none changes
+    an answer today:
+    - One-line JSON written and read by hand beside `persist.json_text` and
+      `json_value`: the event log, the lock's line, the supervisor's
+      arguments, a request's copy in `view`, a kept definition's axes.
+    - Joins and words written by hand in tables' cells, beside the message
+      renderer's one joiner (`core.md` § 12): `result show`'s over-line,
+      prep's table (`to write`, `now`, `before`), `case show`'s cells, the
+      run's read words in `jobs/flow.py`.
+    - Three controls with one icon and close words: the editor's Reload,
+      a view's Refresh, and Reload the page (README § 3.2 T4).
+    - Second readers beside the opened run folder: `runs_going` reading a
+      run's records itself, `job launch`'s basis listing runs itself.
+    - The engine a command was asked, held on a run folder the context
+      shares: the first caller's wins.
+    - Repeated reads in one request: a demo's facts walking its files again
+      beside the opened project; a save's other side listing `cases/` again.
+    - A card's values by two writers: a definition's plain (`definitions.shown`),
+      an object's set apart by the message renderer.
+    - `models/graph.py` `_varied` naming the object types `axis` and
+      `together` (framework.md § 6).
+    S.
 
-         It replaces whole: `door.stages` and `door.jobs` over every file of
-         the project, the `rglob` in `stages.under`, `ahead`'s re-observation
-         and `_job_boxes`' second observation.
+14n. [ ] The page sees your edits when you come back to it, by a timestamp
+    check, never a full read (the person, 2026-12-13).
+    - *Why.* You edit a part in your own editor and come back to the
+      page's tab: today it shows what it read before, until you press
+      Refresh.
+    - *The design.* Each document carries the time and size of every file
+      it read and every folder it listed, recorded by the reader that read
+      them: the opened project and the opened run folder, never a list
+      written by hand. When the browser says the tab is shown again, the
+      page asks the server whether those still stand. The server compares
+      the times and sizes alone, reading no file. Only where one changed is
+      the document read again; else nothing is read and nothing is drawn
+      again.
+    - The same check replaces the full read every 5 s while a document is
+      live (`web.md` § 9.1): it is read again only once a run wrote
+      something.
+    - A full read can always be forced (the person, 2026-12-13: "you can
+      always enforce a refresh/reread - make the ui able to do that and/or
+      having cli provide this enforced update/refresh/reread"):
+      - on the page, Refresh reads everything, past the timestamp check: the
+        way past a time that misleads, as an edit saved from another node of
+        a cluster can show its new time late on the node that serves the
+        page;
+      - on the command line, every command reads anew, never from a stamp or
+        an answer held, so a command typed again is a full read. The
+        contract says so in words.
+    - The earlier tool's history panel compares size and time by default,
+      and content on request.
+    - Its contract first: `web.md` § 9.1, `api.md` § 2.4. M.
 
-         **One interface for both views.** Each answers, for an address
-         (`projects.md` § 5), in one shape: its state, the state's word and
-         its next steps. `PartSeen` and `stages.Seen` become that one shape.
-         Both views live for one request, in its context, and go with it.
-         `fresh()` starts new ones, as an apply's re-check and a launch
-         after its wait do now. A row in `framework.md` § 5 names it.
-      3. **The page's one store** (`web.md` § 9.1). Each document is fetched
-         once for its context and shared by every part that shows it. It is
-         fetched again:
-         - when the context changes;
-         - after an action;
-         - at a press;
-         - while the document says it is live (a job of the drawing
-           running), at the interval a motion token gives.
-      4. **The server says what the person sees.** A card is built from the
-         two views, in the person's own names and values: a component's
-         groups and their materials, a physics' conditions, a study's axis
-         values, the state's word, "shared by 3 cases".
-         - femkit's few words of its own, a fact's label and the loop, stay
-           with the stage kinds' declaration (`stages.toml`'s `[shown]`), as
-           a state's words stay in its table. So the domain that builds a
-           card reads them, and both surfaces print them as given.
-           `web.md` § 7.6's "never in `stages.toml`" changes with it.
-         - No identifier in a text a person reads:
-           - a case's box is named by its axis values (`axes.label`), with a
-             machine or without;
-           - a stage is named by its job and its kind;
-           - a stage's folder is given as the line that opens it.
-
-           An address or a digest travels only as data, for an action.
-         - femkit's own report lines, about fifty `view.Text(text=f"…")`
-           written by hand, are read from their tables of words.
-         - One word each: "Prepare", "Ports" and "slots", and "Parts" each
-           name one thing (from item 21).
-         - Which node heads a graph is said once, read by both surfaces: the
-           command line's tables are headed by the project's own part
-           (`GraphResult.heads`), the page's banner by the part kind
-           `page.toml`'s `[canvas] listed` names (from § 7).
-         - The page draws the card and adds nothing.
-         - D2's three lines change everywhere they stand, each left with one
-           home: `api.md` § 4.4; `web.md` §§ 2.2, 2.4, 7.6, 8.1;
-           `page.toml`.
-    - *The map of the packages* (D1). `framework.md` § 1's tree becomes one
-      table, with a row for each directory git tracks under `femkit/`,
-      `frontend/src/`, `scripts/`, `tools/` and `tests/`: what it owns, its
-      layer, and the contract sections to read first.
-      - A file whose owner differs from its directory's has its own row:
-        `core/operations.py` is `api.md`'s, and `jobs/setup.py` is
-        `envs.md` §§ 7.2–7.3's.
-      - The table takes the place of § 1's tree and its rule "one name per
-        domain". § 2, for concerns across packages such as `translation.md`,
-        stays, and so does § 5.
-      - A basic test holds every such directory to a row, and every section
-        cited to one that exists. It reads the tree and the documents
-        alone: `testing.md` § 3 names it as a third exception to "no test
-        reads code".
-      - `conventions.md` § 1: each brief starts from the rows of the
-        directories it touches.
-    - *Cleanup*. No answer changes.
-      - Removed:
-        - the four catalogue loaders nobody calls, `load_process`,
-          `load_naming`, `load_where` and `load_templates`;
-        - each of the sixteen that only tests call, where its test can make
-          its context by the one function (`definitions.md` § 2.2); one is
-          kept where a test checks a rule on that loader's own answer
-          (`testing.md` § 2.1);
-        - `GraphNode.rank`, `GraphPort.many` and `Box.serves`, with
-          `web.md` § 7.6's lines on them;
-        - a part reference's `a|b`.
-      - Made one:
-        - `prepare.kind_of` and `record.host_identity`, each folded into
-          what it wraps;
-        - `unknown`, written twice (`schedulers/slurm.py`,
-          `jobs/probe.py`);
-        - femkit's reader of a wall time in its own spelling;
-        - the reader and the writer of a JSON text, with an ordered writer
-          beside the sorted;
-        - a flag typed by hand in a refusal, written by
-          `commandline.written` alone;
-        - `registry.py` and `reference.py`, which import each other.
-      - A state table's actions stay as they are. Of the 70 rows written in
-        several states, 40 are worded for their state.
-    - *Kept*, each by its contract or the person's decision:
-      - the developer tools' opt-in;
-      - prep's fit of a job to a scheduler's queues;
-      - `set.toml` and `run.toml`'s rule 1, with their travelling copies;
-      - `every_run`, `step_kinds.toml`, `schedulers/local.toml` and
-        `programs.toml`'s import lists.
-    - *Order*: the map; the cleanup; the read path, the one gatherer of a
-      stage's facts first; the page's store; the cards. Each step is its
-      contract first, then its test designer, its builder and its review.
-    - *Proof*: what a request reads, counted through the test runner on a
-      fixture shaped as the measured case (a demo replaced three times,
-      three cases run). Counted are the files opened and the folders listed
-      (the audit events `open`, `os.scandir` and `os.listdir`), each listing
-      a folder the layout's forms name. Each file is read once in a request,
-      and each document is fetched once per view. Answers are unchanged on
-      the basic tier, and the times are said. Never the person's projects
-      (`PROJECT_CONTRACT.md`).
-    - *Decided* (the person, 2026-12-12: "agree with D1 and D2"):
-      - D1: the map, as above.
-      - D2: the cards, drawn to the mockup. Three contract lines change:
-        - a port is named by its group, repeating no wire;
-        - a state is said by its word, its name in the side panel;
-        - the engine and the job stand in the header alone.
-
-    After 14b; before 14e. L.
+14o. [ ] A job's end, a record written once, read by the one reader (the
+    person, 2026-12-13: "the status should be a persistent flag only
+    updated by the parser", that reader being femkit's one reader of a
+    run's and a job's records, `jobs/runs.py`).
+    - *Why.* `job.sh` writes a start record and no end record. So whether a
+      job still goes is asked of its process, which cannot be done from
+      another node of a cluster that shares the home. Launched on login
+      node A, a job reads `running` forever on login node B, even after
+      every stage of it finished, and its project stays held, "on A: ask
+      there".
+    - *The design*, as a run's end already is: its script writes
+      `ended.json`, the one reader of "finished" writes `finished.json`
+      once, and a run found over is written `gone.json` once. `job.sh`
+      writes the job's end record when it ends, beside its start record.
+      The one reader of a job's state reads its start and end records and
+      its stages' `finished.json`, and asks a process only where there is
+      no end record and the job started on this machine. So a job that
+      ended reads so on every node.
+    - A job cut off with no end (a node losing power) is still said as it
+      is today: on its host, the process asked; elsewhere, "on A: ask
+      there".
+    - A full read can always be forced (the person, 2026-12-13): the job's
+      state is never stored, only the records it rests on. The one reader
+      derives it from them each time it is asked, so `job status` typed
+      again, or the page's Refresh, reads them all anew.
+    - Its contract first: `jobs.md` §§ 4.2, 5.1, 5.4, 5.5 and `job.toml`.
+      M.
 
 **The translation, the rest (T)**
 
@@ -736,9 +656,9 @@ architecturally sound product, not a pile of rules")
       type's short name lies with the file type in `artifacts.toml`, its
       colour by its category (revision 6), served as the page runs; each
       card gives its own section.
-    - What every card says, its words and its state, is 14i's.
+    - What every card says, its words and its state, is `web.md` § 7.6's.
     - Runs is checked in Chrome end to end.
-    After 14b and 14i. M.
+    After 14b. M.
 **R3, the third systematic review** (§ 3): after 19 and 20, before M4. M.
 
 22. [ ] M4 SLURM, with a proof per machine read for `--machine` from that

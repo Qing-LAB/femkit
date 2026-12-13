@@ -19,7 +19,7 @@ kind of document each is.
 | folder | holds |
 |---|---|
 | *(root)* | this index; [`design.md`](design.md) — mission, design values, the two layers and the glossary, scientific-data rules, settled choices |
-| `contracts/` | one contract per package, named after it, with the exceptions [`contracts/framework.md`](contracts/framework.md) § 1 names |
+| `contracts/` | the contracts; [`contracts/framework.md`](contracts/framework.md) § 1's map says which sections each directory's work reads first, and § 2 which contract owns each concern |
 | `reference/` | pages generated from the schema models and the declarations by `femkit schema docs`; never edited by hand |
 | `science/` | equations, assumptions, validity limits, citations, observable definitions |
 | `decisions/` | ADRs, `NNNN-short-name.md`, one settled choice each |

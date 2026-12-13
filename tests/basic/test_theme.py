@@ -335,8 +335,8 @@ def test_the_bundle_carries_the_digest_of_the_declaration_and_schemas_it_was_bui
     saying nothing (web.md § 9.1: "The bundle carries the digest of the declaration and schemas it
     was built from")."""
     from femkit import reference
+    before = page.load(registry.operations(), _root())   # femkit's start: what the schemas read of the registry
     schemas = reference.page_schemas()
-    before = page.load(registry.operations(), _root())
     held = page.bundle(before, schemas)
     other = json.dumps({**json.loads(schemas), "$comment": "another build"})
     assert held["digest"] == page.digest(before, schemas) != page.digest(before, other)

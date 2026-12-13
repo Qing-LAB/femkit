@@ -93,7 +93,7 @@
 .graph__note-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph__card .graph__note { contain: inline-size; }
 
-/* What the card is, its state, its engine and its tags, on one line — wrapped only where it outgrows the card. */
+/* What the card is, its state's word and its tags, on one line — wrapped only where it outgrows the card. */
 .graph__kind-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
 .graph__kind {
   font-size: var(--type-size-2xs); font-weight: var(--type-weight-strong); letter-spacing: var(--type-tracking-caps);
@@ -101,7 +101,15 @@
 }
 /* An object's value on its own card — a definition's, in its unit. */
 .graph__value { font-family: var(--type-mono); font-size: var(--type-size-xs); color: var(--color-text); overflow-wrap: anywhere; }
-/* A word the card carries in a pill: a stage's engine, or what a port names that is no node — a study's. */
+/* A word the card carries in a pill: what a port names that is no node — a study's. */
+/* The card's facts, under its kind line: each label, then its value, in the node's own words. */
+.graph__facts {
+  position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0 var(--space-2); margin: var(--space-1) 0 0;
+  font-size: var(--type-size-2xs);
+}
+.graph__fact { display: contents; }
+.graph__fact > dt { color: var(--color-text-muted); }
+.graph__fact > dd { margin: 0; font-family: var(--type-mono); color: var(--color-text); overflow-wrap: anywhere; }
 .graph__chip {
   padding: 0 var(--space-2); font-size: var(--type-size-2xs); font-weight: var(--type-weight-strong);
   letter-spacing: var(--type-tracking-caps); text-transform: uppercase; color: var(--color-text-muted);

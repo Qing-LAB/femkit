@@ -1118,8 +1118,9 @@ def test_every_place_in_the_manual_a_field_states_is_a_section_the_manual_holds(
         return [*classes(annotation), *(m for held in (items_of(annotation), values_of(annotation))
                                         if held is not None for m in inside(held))]
 
+    ops = operations()                  # femkit's start: what the reference pages read of the registry, handed
     models = [m for page in reference.pages().values() for m in page.models]
-    models += [op.request for op in operations().values()]
+    models += [op.request for op in ops.values()]
     seen, stated = set(), {}
     while models:
         model = models.pop()

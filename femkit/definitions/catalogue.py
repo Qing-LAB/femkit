@@ -12,8 +12,9 @@ per invocation, through the context's cache (`LoadedDefinitions`):
    whose other type did not load is left out, since that type's own failure is said already, and no
    check is skipped because some other file failed.
 
-A type answers what it loaded, or every problem its files have, from either pass. Each `load_x`
-answers so under a folder no context holds, as a test's copy is read.
+A type answers what it loaded, or every problem its files have, from either pass. `typed` answers
+so under a folder no context holds; `load_stages`, `load_states` and `load_groups` also read their
+type again against what only the registry holds, for `schema check` (definitions.md § 2.3).
 """
 
 from __future__ import annotations
@@ -27,8 +28,9 @@ from femkit.core.dirs import CONTROL, HOME_RULE, checkout
 from femkit.core.homerule import HomeRule
 from femkit.core.locks import SUBJECT
 from femkit.core.operations import Context
-from femkit.core import commandline, homerule, states
+from femkit.core import commandline, homerule, reports, states
 from femkit.core.commandline import CommandLine
+from femkit.core.reports import Reports
 from femkit.core.schema import DefinitionError, load_toml, placeholders, problem_path, render, validate
 from femkit.core.sentence import Sentence, one_of, say, spoken
 from femkit.core.states import StateTable
@@ -153,11 +155,6 @@ def load(ctx: Context) -> Catalogue:
     """The shipped catalogue, every type loaded once per invocation (api.md § 2.4), or every problem
     with every file."""
     return ctx.cached("catalogue", lambda: state(ctx).whole())
-
-
-def load_catalogue(root: Path) -> Catalogue:
-    """Every definition under ``root``, or every problem with every file."""
-    return loaded(root).whole()
 
 
 def typed(root: Path, kind: str) -> Any:
@@ -466,6 +463,11 @@ def _groups(root: Path, loaded_: Mapping[str, Any], context: dict | None = None)
 def _commandline(root: Path, loaded_: Mapping[str, Any]) -> CommandLine:
     """The command line's own declaration, by the core's one load of it (api.md § 4)."""
     return commandline.load(root)
+
+
+def _reports(root: Path, loaded_: Mapping[str, Any]) -> Reports:
+    """femkit's own report lines, by the core's one load of them (web.md § 7.7)."""
+    return reports.load(root)
 
 
 # ------------------------------------------------------------------ pass 2: the checks between files
@@ -817,12 +819,6 @@ def _engines(table: ToolsTable) -> dict[str, str]:
     return dict(sorted((engine, row.environment) for engine, row in table.engines.items()))
 
 
-def load_engines(root: Path) -> dict[str, str]:
-    """Each engine `study prep --engine` may name, with the environment it resolves to (`engines`),
-    read from the run layer's table under ``root``."""
-    return _engines(load_tools(root))
-
-
 def engines(ctx: Context) -> dict[str, str]:
     """Each engine `study prep --engine` may name, with the environment it resolves to: its row of the
     run layer's table, the one home of that link (jobs.md § 1.3; framework.md § 5)."""
@@ -960,54 +956,6 @@ def groups(ctx: Context) -> dict[str, CommandGroup]:
 
 # ------------------------------------------------------------------ each type under a folder of its own
 
-def load_control(root: Path) -> ControlDefinition:
-    return typed(root, "control")
-
-
-def load_environments(root: Path) -> dict[str, EnvironmentDefinition]:
-    return typed(root, "environments")
-
-
-def load_tools(root: Path) -> ToolsTable:
-    return typed(root, "tools")
-
-
-def load_managers(root: Path) -> dict[str, ManagerKind]:
-    return typed(root, "managers")
-
-
-def load_process(root: Path) -> ProcessStart:
-    return typed(root, "process")
-
-
-def load_naming(root: Path) -> Naming:
-    return typed(root, "naming")
-
-
-def load_programs(root: Path) -> dict[str, Program]:
-    return typed(root, "programs")
-
-
-def load_schedulers(root: Path) -> dict[str, SchedulerKind]:
-    return typed(root, "schedulers")
-
-
-def load_where(root: Path) -> dict[str, WhereWords]:
-    return typed(root, "where")
-
-
-def load_units(root: Path) -> UnitTable:
-    return typed(root, "units")
-
-
-def load_formulations(root: Path) -> dict[str, FormulationDefinition]:
-    return typed(root, "formulations")
-
-
-def load_artifacts(root: Path) -> dict[str, Artifact]:
-    return typed(root, "artifacts")
-
-
 def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
                 operations: Mapping[str, type] | None = None) -> Stages:
     """The stage kinds as the two passes leave them; and, given ``parts`` — the project layout's part
@@ -1028,38 +976,10 @@ def load_stages(root: Path, parts: dict[str, list[str]] | None = None,
     return held
 
 
-def load_meshers(root: Path) -> dict[str, MesherDefinition]:
-    return typed(root, "meshers")
-
-
-def load_converters(root: Path) -> dict[str, ConverterDefinition]:
-    return typed(root, "converters")
-
-
-def load_properties(root: Path) -> dict[str, Property]:
-    return typed(root, "properties")
-
-
-def load_dispersion(root: Path) -> Dispersion:
-    return typed(root, "dispersion")
-
-
-def load_step_kinds(root: Path) -> dict[str, StepKind]:
-    return typed(root, "step_kinds")
-
-
-def load_importers(root: Path) -> dict[str, Importer]:
-    return typed(root, "importers")
-
-
 def load_states(root: Path, context: dict | None = None) -> dict[str, StateTable]:
     """Every machine's table; given ``context`` — the registered operations, as `schema check` gives
     them, last — read again against it (core.md § 7)."""
     return typed(root, "states") if context is None else _states(root, {}, context)
-
-
-def load_templates(root: Path) -> dict[str, Path]:
-    return typed(root, "templates")
 
 
 def load_groups(root: Path, context: dict | None = None) -> Groups:
@@ -1109,6 +1029,7 @@ class Catalogue:
     templates: dict[str, Path] = _type("templates/<name>/", None, _templates)
     groups: Groups = _type("groups.toml", Groups, _groups)
     commandline: CommandLine = _type("commandline.toml", CommandLine, _commandline)
+    reports: Reports = _type("reports.toml", Reports, _reports)
 
 
 #: The catalogue's types, by their names, in the list's order.

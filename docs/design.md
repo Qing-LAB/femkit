@@ -109,6 +109,7 @@ name the person meets, in their terms.
 | **record** | what a stage is made from, its `stage.json` | `made_from`, identity, card, a maker's file |
 | **stage ID** | the SHA-256 of a stage's record; "fingerprint" stays for files and installs | — |
 | **card** | a box on the page | — |
+| **port** | a connector on a card: a field or a file its node takes or gives | slot |
 | **stage folder** | a stage's folder | calculation folder, step folder |
 | **run**, **result** | one execution, `run-N`; how it ended | a run's "outcome" |
 | **job**, **job folder**, `job.sh` | what one script runs, the geometry job or a case's job; its folder; that script | launch folder, batch, sequence, submission, walk |

@@ -258,6 +258,28 @@ class Machine(Generic[F, S]):
             raise self.refusal(state, facts, name, action, label)
         return allowed[action]
 
+    def seen(self, address: str, facts: F, offered: bool = True) -> "Seen[F]":
+        """The subject of ``facts`` at ``address`` as a view shows it (`Seen`): its state, the state's
+        word and its next steps — none where they are not ``offered`` — with the facts it was
+        observed from (core.md § 7)."""
+        state = self.observe(facts)
+        return Seen(address=address, state=state, word=self.word(state),
+                    next=self.next(state, facts) if offered else (), facts=facts)
+
+
+@dataclass(frozen=True)
+class Seen(Generic[F]):
+    """One subject as a view shows it, by its address (core.md § 7): its state, the member observed;
+    the state's block word, for a subject drawn as a block; its next steps, as its table gives them;
+    and the facts it was observed from, which code alone reads. The opened project shows each part
+    so, the opened run folder each stage and each job (api.md § 2.4)."""
+
+    address: str
+    state: Enum
+    word: view.Shows | None
+    next: tuple[view.Action, ...]
+    facts: F
+
 
 # ------------------------------------------------------------------ a machine declared as data
 

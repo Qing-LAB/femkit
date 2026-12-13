@@ -66,6 +66,7 @@ unwritten = "{reason}: nothing is written to {file}"
 plan_again = "plan it again"
 at_line = "line {line}"
 status = "{folder}: {shows} ({state}) — {describe}"
+fact = "{label}: {value}"
 
 # The mark a finding's line opens with, by its severity.
 [marks]

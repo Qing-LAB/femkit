@@ -111,7 +111,7 @@ def test_a_dispersion_list_that_misstates_itself_does_not_load(definitions, keys
     definitions.md § 2.2: loading fails when a reference names nothing)."""
     path = _changed(definitions, "dispersion.toml", keys, value)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_dispersion(kit.ctx().definitions)
+        catalogue.dispersion(kit.ctx())
     assert at in [where for where, _ in caught.value.problems], caught.value.problems
 
 
@@ -128,7 +128,7 @@ def test_a_dispersion_list_without_a_variable_for_a_condition_a_dataset_states_d
         del data["variables"][name]
     write_toml(path, data)
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_dispersion(kit.ctx().definitions)
+        catalogue.dispersion(kit.ctx())
     assert "variables" in [where for where, _ in caught.value.problems], caught.value.problems
 
 
@@ -140,15 +140,15 @@ def test_a_property_or_a_step_kind_naming_no_variable_and_a_formulation_naming_n
     data … the variables it supplies")."""
     _changed(definitions, "formulations/electrostatics.toml", ("kinds",), ["stationary", "frequency"])
     with pytest.raises(catalogue.CatalogueError) as caught:
-        catalogue.load_formulations(kit.ctx().definitions)
+        catalogue.formulations(kit.ctx())
     assert [where for e in caught.value.errors for where, _ in e.problems] == ["kinds[1]"]
     path = _changed(definitions, "properties.toml", ("relative_permittivity", "depends_on"), ["colour"])
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_properties(kit.ctx().definitions)
+        catalogue.properties(kit.ctx())
     assert [where for where, _ in caught.value.problems] == ["relative_permittivity.depends_on[0]"]
     path = _changed(definitions, "step_kinds.toml", ("stationary", "supplies"), ["time"])
     with kit.refused(DefinitionError, "definition-invalid", str(path)) as caught:
-        catalogue.load_step_kinds(kit.ctx().definitions)
+        catalogue.step_kinds(kit.ctx())
     assert [where for where, _ in caught.value.problems] == ["stationary.supplies[0]"]
 
 

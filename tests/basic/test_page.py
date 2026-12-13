@@ -26,6 +26,7 @@ def test_every_model_the_page_reads_has_a_name_no_other_has():
     regenerated (api.md § 2: "A type has one name across femkit"; web.md § 8.7)."""
     import json
     from femkit import reference
+    registry.operations()                # femkit's start: what the schemas read of the registry, handed
     defined = json.loads(reference.page_schemas())["$defs"]
     assert not [name for name in defined if "__" in name]      # a name two models share is written prefixed
 
@@ -235,7 +236,7 @@ def test_a_file_types_colour_is_its_categorys_and_its_words_its_own_served_as_th
     from femkit import reference
     from femkit.definitions import catalogue
     root = kit.ctx().definitions
-    declared, artifacts = page.load(registry.operations(), root), catalogue.load_artifacts(root)
+    declared, artifacts = page.load(registry.operations(), root), catalogue.artifacts(kit.ctx())
     assert set(declared.file_types) == set(artifacts)
     for name, artifact in artifacts.items():
         assert declared.file_types[name].colour == declared.files[name.split("/")[0]]

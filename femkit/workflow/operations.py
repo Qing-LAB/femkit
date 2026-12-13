@@ -14,7 +14,8 @@ from typing import Any
 
 from pydantic import Field
 
-from femkit.core import text, view
+from femkit.core import reports, text, view
+from femkit.core.sentence import Sentence, say
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
@@ -77,11 +78,13 @@ class CaseList(Result):
 
     @property
     def report(self) -> view.Report:
-        blocks: list[Any] = [view.Text(text=f"{self.project}: "
-                                            f"{text.count(sum(len(s.written) for s in self.studies), 'case')} written")]
+        blocks: list[Any] = [view.Text(text=reports.line(CASE_LIST, "written", project=self.project, cases=say(
+            text.count(sum(len(s.written) for s in self.studies), "case"))))]
         for s in self.studies:
-            state = f"makes {text.count(s.cases, 'case')}" if s.makes else f"`study prep` cannot make its cases: {s.why}"
-            blocks.append(view.Text(text=f"{s.name}: {text.count(len(s.written), 'case')} written; {state}"))
+            state = reports.said(CASE_LIST, "makes", cases=say(text.count(s.cases, "case"))) if s.makes else \
+                reports.said(CASE_LIST, "cannot", why=Sentence.plain(s.why or ""))
+            blocks.append(view.Text(text=reports.line(CASE_LIST, "study", study=s.name, state=state,
+                                                      cases=say(text.count(len(s.written), "case")))))
             if s.written:
                 blocks.append(view.Table.of(
                     CaseRow, [{"id": cases.short(w.id), "made": "yes" if w.made else "no",
@@ -89,10 +92,8 @@ class CaseList(Result):
                               for w in s.written], "id", "point", "sets", "made"))
             changed = [w for w in s.written if any(m.changed for m in w.materials)]
             if changed:
-                verb = "holds" if len(changed) == 1 else "hold"
-                blocks.append(view.Text(text=f"{text.count(len(changed), 'case')} of {s.name} no longer made {verb} "
-                                             "material data that changed since; `study prep` writes new "
-                                             "cases and keeps these"))
+                blocks.append(view.Text(text=reports.line(CASE_LIST, "changed" if len(changed) == 1 else "changed_many",
+                                                          cases=say(text.count(len(changed), "case")), study=s.name)))
             filled = [(cases.short(w.id), m) for w in s.written for m in w.materials]
             if filled:   # each assigned group's material beside its case, by the case's ID
                 blocks.append(view.Table.over(
@@ -116,8 +117,8 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
     out: list[StudyCases] = []
     unread: list[Issue] = []
     said = studies(ctx, opened, c, found)
-    listed = {row.name: (row, made) for row, made, _ in said}
-    unread += [w for _, _, w in said if w is not None]
+    listed = {row.name: (row, made) for row, made, *_ in said}
+    unread += [w for _, _, w, _ in said if w is not None]
     kind = opened.layout.kind_of(study.KEY)
     for name in sorted({*listed, *on_disk}):
         row, made = listed.get(name, (StudyRow(name=name, makes=False, why="no such study"), []))
@@ -139,7 +140,7 @@ def case_list(req: ProjectRequest, ctx: Context) -> CaseList:
         out.append(StudyCases(**row.model_dump(), written=rows))
     return CaseList(project=opened.project.name, studies=out, issues=unread, heading=part_state.heading(ctx),
                     next=part_state.steps(seen(ctx, opened, c, found, said),
-                                          [str(Address(kind, row.name)) for row, _, _ in said]))
+                                          [str(Address(kind, row.name)) for row, *_ in said]))
 
 
 def _in_order(part: ProjectPart | None, made: list[cases.MadeCase], written: dict[str, cases.Case | str]

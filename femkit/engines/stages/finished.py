@@ -31,28 +31,42 @@ except ImportError:                      # in a run: beside it, in femkit's zip
     import documents
 
 
+def holds(asked: dict, end: dict | None, verdict: dict | None, made: dict | None) -> bool:
+    """Whether a run finished, by rule 1 (jobs.md § 5.2), over its records as already read: its own
+    request ``asked``, `ended.json`'s ``end``, `checked.json`'s ``verdict`` and `outputs.json`'s
+    ``made`` — each None where it is not there or does not read, which finishes nothing. The one
+    coding of the rule: what femkit asks of the records its run door read once, and what `finished`
+    asks of a run's files."""
+    if end is None or end.get("status") != 0:
+        return False
+    if not asked.get("check"):
+        return True
+    if verdict is None or made is None:
+        return False
+    listed = asked.get("outputs", [])
+    return verdict.get("passed") is True and isinstance(listed, list) and \
+        exactly(of_sets(listed, asked.get("sets")), made.get("files", []))
+
+
 def finished(run: str, *, request: str, ended: str, checked: str, outputs: str) -> bool:
-    """Whether the run in the folder ``run`` finished, by rule 1 (jobs.md § 5.2), from its records,
-    each by its name in it: its own request ``request``, `ended.json`, `checked.json` and
-    `outputs.json`. A record that is not there, or does not read, finishes nothing."""
+    """Whether the run in the folder ``run`` finished, by rule 1 (`holds`), from its files, each by its
+    name in it: its own request ``request``, `ended.json`, `checked.json` and `outputs.json` — what
+    the opener and a run's end ask, since a run carries this reader. A record that is not there, or
+    does not read, finishes nothing."""
     try:
         with open(os.path.join(run, request), "rb") as f:
             asked = tomllib.load(f)
         end = documents.read(os.path.join(run, ended), documents.ENDED)
     except (OSError, ValueError):        # a TOML or a document that does not read is a ValueError
         return False
-    if end["status"] != 0:
-        return False
-    if not asked.get("check"):
-        return True
+    if end["status"] != 0 or not asked.get("check"):
+        return holds(asked, end, None, None)
     try:
         verdict = documents.read(os.path.join(run, checked), documents.CHECKED)
         made = documents.read(os.path.join(run, outputs), documents.OUTPUTS)
     except ValueError:
         return False
-    listed = asked.get("outputs", [])
-    return verdict["passed"] and isinstance(listed, list) and exactly(of_sets(listed, asked.get("sets")),
-                                                                      made["files"])
+    return holds(asked, end, verdict, made)
 
 
 def of_sets(outputs: list, sets) -> list:

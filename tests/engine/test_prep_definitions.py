@@ -40,7 +40,7 @@ def laplace(tmp_path) -> Path:
     the test's own."""
     kit.apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     config = settings.load(kit.ctx(), fresh=True).config
-    r = kit.a_record(identity=record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
+    r = kit.a_record(identity=dirs.host(), scheduler={"kind": "local"}, partitions={}, queues=[],
                      manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": "/x",
                               "platform": "linux-64", "run_enters": True},
                      environments={e: kit.listed_as("ready", install_fingerprint=FINGERPRINT) for e in STAGED},

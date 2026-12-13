@@ -69,8 +69,9 @@ def test_each_loaded_part_is_checked_and_the_findings_come_errors_first_each_in_
     assert [i.severity for i in found] == sorted((i.severity for i in found), key=checking.SEVERITIES.index)
     assert sorted(seen) == ["material:dielectric_1", "material:dielectric_2", "physics:electrostatics",
                             "study:potential_distribution"]
-    assert (states["material:dielectric_1"][:2], states["mesh:uniform"][:2], states["physics:electrostatics"][:2]) == (
-        ("complete", "up to date"), ("unloadable", "needs attention"), ("errors", "needs attention"))
+    assert [(states[a].state.value, states[a].word) for a in ("material:dielectric_1", "mesh:uniform",
+                                                              "physics:electrostatics")] == [
+        ("complete", "up to date"), ("unloadable", "needs attention"), ("errors", "needs attention")]
 
 
 def test_every_finding_at_a_key_of_a_toml_part_names_the_line_its_key_stands_at(slab):
@@ -141,10 +142,10 @@ def a_note(c: checking.Checking, part: door.ProjectPart):
 
 
 @pytest.mark.parametrize("changes, head", [
-    ([], "slab: every part loads and checks; 1 note"),
-    ([("notes.txt", "")], "slab: no errors; 1 warning, 1 note"),
+    ([], "`slab`: every part loads and checks; 1 note"),
+    ([("notes.txt", "")], "`slab`: no errors; 1 warning, 1 note"),
     ([("notes.txt", ""), ("mesh/uniform.toml", "size = \n")],
-     "slab: 1 error, 1 warning, 1 note; the first is the next step"),
+     "`slab`: 1 error, 1 warning, 1 note; the first is the next step"),
 ], ids=["notes alone", "a warning", "an error and a warning"])
 def test_the_first_line_of_project_check_says_what_findings_stand_and_no_more(slab, changes, head):
     """Fails if `project check`'s first line claims every part loads and checks while a warning

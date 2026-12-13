@@ -258,6 +258,7 @@ of the files it gives you — uses these words, each for one thing alone.
 | observable | a number or an array your function computes from each solved case | 3, 7 |
 | result | a case's observables, as `result show` shows them | 7 |
 | finding | something `project check` says about your files: an error (`x`), a warning (`!`) or a note (`-`) | 4 |
+| port | a connector on a card on the page, a dot a wire plugs into: a key of your file that names another part or a group, or a file a stage takes or gives; named by its group, or by its key | 1 |
 | stage | one piece of a case's sequence — its geometry, mesh, solve, the engine's read of it, or your observables — that runs one tool in a folder of its own, its stage folder | 7 |
 | route | an engine's stages, from the geometry to the solve: Elmer meshes with Gmsh, converts the mesh with ElmerGrid, then solves; NGSolve meshes with Netgen, then solves | 3, 7 |
 | job | what one script runs, from the job's own folder: the geometry job, or one case's stages after its geometry, in order — its mesh, its solve running its loop, its observables — named by the case's values and the engine, `size-0.05m-elmer` | 7 |

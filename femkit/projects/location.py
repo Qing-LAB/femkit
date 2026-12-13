@@ -15,13 +15,14 @@ from pathlib import Path
 
 from femkit.config import settings
 from femkit.core import view
+from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import Context
 from femkit.core.sentence import say
 from femkit.projects import layout as layouts
 from femkit.projects import names
 from femkit.projects.project import PROJECT_FILE, Project
-from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW
+from femkit.projects.requests import PROJECT_DEMOS, PROJECT_LIST, PROJECT_NEW, ProjectRequest
 
 KEY = settings.PROJECTS        # the setting that names the root (config.md § 3)
 
@@ -148,7 +149,8 @@ def locate(ctx: Context, name: str | None, cwd: Path) -> Project:
     found = along(ctx, top, here.relative_to(real).parts) if here.is_relative_to(real) else None
     if found is None:
         raise UsageError(say("{folder} is not in a project under {root}: name one with {option}, or run the command "
-                             "in its folder", folder=cwd, root=top, option="--project"),
+                             "in its folder", folder=cwd, root=top,
+                             option=spelling("project", ProjectRequest.model_fields["project"]).flag),
                          (view.command(PROJECT_LIST, note="the projects there, to name one"),),
                          code="not-in-a-project", subject=str(cwd))
     return found

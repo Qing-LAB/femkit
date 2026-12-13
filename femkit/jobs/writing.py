@@ -5,7 +5,9 @@ request and its files, which `study prep` writes through the jobs domain's one w
 stages become its jobs, which are the boxes of its graph (jobs.md § 1.2; `graph.boxed`): the
 geometry job, the study's shared box of geometries, and one job for each case's box, in the engine,
 each holding its stages in order, each named by § 1.2's one rule and resourced by its one rule
-(`jobs_of`).
+(`jobs_of`); and a job's next steps, as its state allows them, the line prep wrote for it to end with
+among them once every stage finished (`job_steps`) — the one way the job commands and `study flow`'s
+boxes give them (§ 5.5).
 
 A stage's request: the command — a solve's its form's — and `before` and the check rendered from the
 kind's filled slots with the core's one grammar (`render_arguments`, core.md § 2.1), each
@@ -37,7 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
-from femkit.core import persist, text, view
+from femkit.core import persist, states, text, view
 from femkit.core.errors import Unstated, UsageError
 from femkit.core.operations import Context
 from femkit.core.schema import render, render_arguments
@@ -48,7 +50,7 @@ from femkit.definitions.stages import ENGINE, RANKS, ZIP
 from femkit.engines import form as forms
 from femkit.engines.stages import documents
 from femkit.envs.requests import ENV_LIST
-from femkit.jobs import folders, layout, prepare
+from femkit.jobs import folders, layout, prepare, stages
 from femkit.jobs.request import PYTHON, SETS, SHARE, JobRequest, NextStep, Resources, wall_seconds
 from femkit.jobs.script import MARK, NextLine, SETS as SETS_PROGRAM
 from femkit.models import axes, cases
@@ -58,12 +60,7 @@ from femkit.projects import checking, door, state as part_state
 from femkit.projects.checking import Checking
 from femkit.projects.door import Opened, ProjectPart
 from femkit.workflow import identity
-from femkit.workflow.graph import Derived, Made, boxed
-
-#: The geometry job's name: the job of the study's shared box, its geometries, shared by every case
-#: and engine (jobs.md § 1.2).
-GEOMETRY = "geometry"
-
+from femkit.workflow.graph import GEOMETRY, Derived, Made, boxed
 
 # ------------------------------------------------------------------ a stage's own counts and environment
 
@@ -78,7 +75,7 @@ def table(ctx: Context, opened: Opened, study: ProjectPart, kind: str) -> Resour
     if held is None:
         raise Unstated(say("the study {study} has no {table}: add it, with the resources its {kind} stages ask",
                            study=study.address.name, table=f"[{name}]", kind=kind),
-                       tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project)),
+                       tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)),
                        code="resource-unstated", subject=name)
     return held
 
@@ -302,7 +299,7 @@ def holds(ctx: Context, opened: Opened, study: ProjectPart, job: PlannedJob) -> 
         if not tools.kinds[s.kind].wall or t.wall is None:
             continue
         walls = True
-        seconds += _seconds(t.wall) * max(1, len(s.sets or ()))
+        seconds += wall_seconds(t.wall) * max(1, len(s.sets or ()))
     memories = [t.memory for _, t in asked if t.memory is not None]
     first = asked[0][1] if asked else None
     return Resources(ranks=max(r.ranks for r in own), threads=max(r.threads for r in own),
@@ -310,12 +307,6 @@ def holds(ctx: Context, opened: Opened, study: ProjectPart, job: PlannedJob) -> 
                      memory=max(memories, key=lambda m: prepare.mebibytes(ctx, m)) if memories else None,
                      partition=first.partition if first is not None else None,
                      qos=first.qos if first is not None else None)
-
-
-def _seconds(wall: str) -> int:
-    held = wall_seconds(wall)
-    assert held is not None, f"{wall!r}: the study schema holds a wall to its spelling"
-    return held
 
 
 def _wall(seconds: int) -> str:
@@ -389,3 +380,31 @@ def ways(ctx: Context, step: NextStep, here: bool) -> list[view.Action]:
     how = "; ".join([words.here, words.background] if here else [words.background])
     by_hand = view.shell(f"cd {shlex.quote(step.request['job'])} && bash {files.name('job_script')}")
     return [action.model_copy(update={"note": how}), by_hand.model_copy(update={"note": words.by_hand})]
+
+
+# ------------------------------------------------------------------ a job's next steps (jobs.md § 5.5)
+
+def ended_with(ctx: Context, folder: Path, f: stages.JobFacts, machine: view.OtherMachine | None
+               ) -> list[view.Action]:
+    """The line a job ends with, as prep wrote it into its request (jobs.md § 1.2): each step, both
+    ways where it is a job's launch (`ways`), each folder it names — by its path from the job's folder
+    ``folder`` — named by the one rule of a step's paths (`placed_step`, § 1) as ``machine`` takes it,
+    the machine the job was prepared for where it is another; none for a job prep has not written."""
+    if f.request is None:
+        return []
+    return [view.at(a, machine) for step in f.request.next
+            for a in ways(ctx, placed_step(step, folder, machine), machine is None)]
+
+
+def job_steps(ctx: Context, folder: Path, seen: states.Seen, machine: view.OtherMachine | None
+              ) -> list[view.Action]:
+    """What a job's state allows, each its next step (jobs.md § 5.5), as ``machine`` takes it
+    (`view.at`), the machine the job was prepared for where it is another: its table's, and, for a job
+    every stage of which finished, the line it ends with, its subject's own (`ended_with`). The one
+    function the job commands and `study flow`'s boxes give a job's next steps by (web.md § 7.6,
+    `Box`)."""
+    m = stages.job_machine(ctx)
+    steps = [view.at(a, machine) for a in seen.next]
+    if seen.state is m.states.finished:
+        steps += ended_with(ctx, folder, seen.facts, machine)
+    return steps

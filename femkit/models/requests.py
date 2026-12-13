@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from femkit.core.commandline import ARGUMENT
+from femkit.core.commandline import ARGUMENT, spelling
 from femkit.core.errors import UsageError
 from femkit.core.schema import none_of
 from femkit.core.sentence import say
@@ -41,11 +41,13 @@ def engine(description: str = "the engine that solves the study", **extra) -> An
     return Field(default=None, description=f"{description} (required)", json_schema_extra=extras)
 
 
-def unchosen(study: str, steps: tuple) -> UsageError:
-    """The refusal of a command that names who solves and names no engine (models.md § 11.1):
-    ``steps``, the command again with each engine that can solve the study."""
+def unchosen(study: str, request: type[BaseModel], steps: tuple) -> UsageError:
+    """The refusal of a command that names who solves and names no engine (models.md § 11.1), its
+    option as the command line spells the ``request``'s field: ``steps``, the command again with each
+    engine that can solve the study."""
     return UsageError(say("no engine is named for the study {study}: choose the one that solves it with {option}",
-                          study=study, option="--engine"), steps, code=ENGINE_UNCHOSEN, subject=study)
+                          study=study, option=spelling("engine", request.model_fields["engine"]).flag), steps,
+                      code=ENGINE_UNCHOSEN, subject=study)
 
 
 def unknown(name: str, request: type[BaseModel], steps: tuple, ctx: "Context") -> UsageError:

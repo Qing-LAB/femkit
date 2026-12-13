@@ -317,19 +317,25 @@ class StageKind(Model):
 
 
 class CardWords(Model):
-    """What a node's card says of it, in the person's words (workflow.md § 3; web.md § 7.6): the label
-    of each fact a stage's card shows, and the tag of the study's geometries, shared by every case;
-    the label of each fact a part's shows — a study's, a definition's, the project's."""
+    """What a card says of its node in femkit's own words, their one home (workflow.md § 2.1; web.md
+    § 7.6): the label of each fact a stage's card and its inspector show, the loop's words, how many
+    cases share a geometry, and a stage as any other text says it; the label of each fact a part's
+    shows — a study's, a definition's, the project's. The domain that builds a card reads them, below
+    the page's declaration; both surfaces print them as given."""
 
     environment: str = Field(description="the label of the environment it runs in")
-    folder: str = Field(description="the label of its stage folder")
     converged: str = Field(description="the label of whether its newest run's solver converged, for a solve")
     read: str = Field(description="the label of the run its newest run read of each stage it takes from")
     sets: str = Field(description="the label of a run of sets' count, for a solve running its case's loop")
     loop: str = Field(description="the label of a case's loop on its solve: the loop's axes and how many sets it "
                                   "runs", json_schema_extra={"doc": "workflow.md § 3"})
-    shared: templated("cases") = Field(description="the tag of the study's geometries, shared by every case, "
-                                                   "`{cases}` how many cases")
+    looped: templated("axes", "sets") = Field(description="the loop's words: its `{axes}` and how many `{sets}` it "
+                                                          "runs", json_schema_extra={"doc": "workflow.md § 3"})
+    shared: str = Field(description="the label of how many cases' meshes take from a geometry, where two or more do",
+                        json_schema_extra={"doc": "workflow.md § 3"})
+    of_job: templated("stage", "job") = Field(description="a case's stage as any text but its card says it: its "
+                                                          "label, `{stage}`, and its job's, `{job}`",
+                                              json_schema_extra={"doc": "web.md § 7.6"})
     makes: str = Field(description="the label of how many cases `study prep` makes now of a study, or why it cannot")
     value: str = Field(description="the label of a definition's value")
     description: str = Field(description="the label of the project's description, its banner's")

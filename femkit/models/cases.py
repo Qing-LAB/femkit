@@ -48,7 +48,7 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from femkit.core import persist, text, view
 from femkit.core.operations import Context
-from femkit.core.errors import Refused, Unstated
+from femkit.core.errors import Refusal, Refused, Unstated
 from femkit.core.issues import Issue
 from femkit.core.schema import QUANTITIES, Measure, Model, field_extras, key_path, names_in, parse_text
 from femkit.core.sentence import Sentence, say, spoken
@@ -67,7 +67,7 @@ from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import ProjectPart
-from femkit.projects.schemas import PartFile
+from femkit.projects.schemas import UNLOADABLE, PartFile
 
 
 # ------------------------------------------------------------------ the exact form
@@ -494,7 +494,11 @@ def readable(ctx: Context, c: Checking, study: ProjectPart) -> ProjectPart:
     """``study``, loaded; refused, `unloadable`, where its file does not load (`door.loaded`), its
     next step `project check`, as the project folder's state allows it (`projects.state.checking`)."""
     return door.loaded(c.opened, study, part_state.checking(ctx, c.opened.project.root, c.opened.layout,
-                                                            c.opened.project))
+                                                            c.opened.project, c.opened))
+
+
+#: The code of the refusal of a study while an error stands on it or on a part it uses (projects.md § 8).
+HAS_FINDINGS = "has-findings"
 
 
 def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple[view.Action, ...]) -> None:
@@ -507,7 +511,23 @@ def _findings(c: Checking, study: ProjectPart, errors: list[Issue], again: tuple
         said = (say("{study} has errors to fix", study=called(study.address)) if first is study
                 else say("{study} uses {part}, which has a problem", study=called(study.address),
                          part=called(first.address)))
-        raise Refused(said, again, code="has-findings", subject=str(first.address), issues=errors)
+        raise Refused(said, again, code=HAS_FINDINGS, subject=str(first.address), issues=errors)
+
+
+def on_its_card(c: Checking, study: ProjectPart, refused: Refusal) -> Sentence:
+    """Why `study prep` cannot make ``study``'s cases, as its card says it in one line (projects.md
+    § 8): a part it uses that does not load, or has an error, named by its kind and its name, as a card
+    names a part — `uses the physics `electrostatics`, which has a problem`, `the physics
+    `electrostatics` does not load` — the command line's refusal naming it by its address, which a
+    command takes back; its own error said of it; any other reason as its refusal says it."""
+    part = c.opened.parts.get(refused.subject or "")
+    if part is study and refused.code == HAS_FINDINGS:
+        return say("it has errors to fix")
+    if part is None or part.address.name is None or refused.code not in (HAS_FINDINGS, UNLOADABLE):
+        return refused.sentence
+    if part.data is None:
+        return say("the {kind} {name} does not load", kind=spoken(part.address.kind), name=part.address.name)
+    return say("uses the {kind} {name}, which has a problem", kind=spoken(part.address.kind), name=part.address.name)
 
 
 def broken(c: Checking, study: ProjectPart, issues: list[Issue]) -> list[Issue]:
@@ -523,7 +543,7 @@ def ready(ctx: Context, c: Checking, study: ProjectPart, issues: list[Issue]) ->
     or has one (`broken`) — by the one predicate (`projects.state.errors`); a warning or a note stops
     nothing — and while the project file does not name the study or its component: inert, never
     made into a case (models.md § 5.3; projects.md §§ 3, 8)."""
-    again = tuple(part_state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project))
+    again = tuple(part_state.checking(ctx, c.opened.project.root, c.opened.layout, c.opened.project, c.opened))
     for _, p in used(c, study):
         door.loaded(c.opened, p, again)
     counted = {id(i) for i in (*part_state.errors(c.opened, study, issues), *broken(c, study, issues))}

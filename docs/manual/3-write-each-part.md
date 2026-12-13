@@ -73,7 +73,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170705.978712Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
@@ -83,7 +83,7 @@ $ femkit project new layers --from layered_capacitor --yes
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
+[project new] made `~/femkit-projects/layers` from `layered_capacitor`: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -105,7 +105,7 @@ $ femkit project new square --from laplace_square --yes
   1. copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261130T220304.957826Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] made ~/femkit-projects/square from laplace_square: 10 files
+[project new] made `~/femkit-projects/square` from `laplace_square`: 10 files
   copied
   components/square/component.toml
   components/square/geometry.py
@@ -248,7 +248,7 @@ A value written as text, its unit inside it, is a mistake:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   needs attention  errors
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -291,7 +291,7 @@ again, nor held to another version, and `project check` says so at its line:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: no errors; 1 warning
+[project check] `layers`: no errors; 1 warning
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -305,7 +305,7 @@ $ femkit project check --project layers
   ! `numpy` is in `gmsh` and `postprocess` already, so this entry is ignored there
       project.toml, line 26: packages
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 Take it out again: `gmsh` and `postprocess` hold numpy, and your scripts
@@ -431,7 +431,7 @@ A value in the wrong unit — a relative permittivity has none:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -712,7 +712,7 @@ group the component does not promise:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -832,7 +832,7 @@ A condition on a group the component does not promise:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -954,7 +954,7 @@ misspelled key:
 
 ```console
 $ femkit project check --project square
-[project check] square: 1 error; the first is the next step
+[project check] `square`: 1 error; the first is the next step
   section      part                            file                                             shows            state        engines that can solve it
   Definitions  project                         project.toml                                     up to date       complete
   Definitions  material:vacuum                 materials/vacuum/material.toml                   up to date       complete
@@ -1175,7 +1175,7 @@ A kind of calculation the physics does not have:
 
 ```console
 $ femkit project check --project square
-[project check] square: 1 error; the first is the next step
+[project check] `square`: 1 error; the first is the next step
   section      part                            file                                             shows            state     engines that can solve it
   Definitions  project                         project.toml                                     up to date       complete
   Definitions  material:vacuum                 materials/vacuum/material.toml                   up to date       complete
@@ -1215,7 +1215,7 @@ order its cases have:
 
 ```console
 $ femkit project check --project square
-[project check] square: every part loads and checks
+[project check] `square`: every part loads and checks
   section      part                            file                                             shows       state     engines that can solve it
   Definitions  project                         project.toml                                     up to date  complete
   Definitions  material:vacuum                 materials/vacuum/material.toml                   up to date  complete
@@ -1225,7 +1225,7 @@ $ femkit project check --project square
   Study        study:potential_distribution    studies/potential_distribution.toml              up to date  complete  elmer, ngsolve
   Results      observables:midpoint_potential  observables/midpoint_potential/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 A study names no engine: you choose the engine when you prep the study
@@ -1240,7 +1240,7 @@ A study names no engine: you choose the engine when you prep the study
 
 ```console
 $ femkit project check --project square
-[project check] square: 1 error; the first is the next step
+[project check] `square`: 1 error; the first is the next step
   section      part                            file                                             shows            state       engines that can solve it
   Definitions  project                         project.toml                                     up to date       complete
   Definitions  material:vacuum                 materials/vacuum/material.toml                   up to date       complete
@@ -1535,7 +1535,7 @@ A function `observe.py` does not have:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -1573,7 +1573,7 @@ where its height was meant:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -1609,7 +1609,7 @@ An import of what `postprocess` does not hold, which no machine would have:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -1636,7 +1636,7 @@ brings, and each machine installs it into `postprocess` (chapter 1):
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -1648,7 +1648,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 Take both back out:

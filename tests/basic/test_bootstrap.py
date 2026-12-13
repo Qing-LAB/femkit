@@ -12,13 +12,14 @@ import shlex
 
 import pytest
 
+from tests import kit
 from tests.kit import a_record, apply, ctx, installed, made, manager_root, planned, refused, rewrite, run, workstation  # noqa: F401 -- a fixture
 from femkit.envs.records import CheckOutcome
 from femkit.config import settings
 from femkit.core import dirs
 from femkit.core.errors import PlanStale, Refused, Unstated, UsageError
 from femkit.core.sentence import Piece
-from femkit.definitions.catalogue import load_catalogue
+from femkit.definitions import catalogue
 from femkit.envs import layout
 from femkit.envs.control import COMMAND
 
@@ -27,7 +28,7 @@ STATED = {"no_preamble": True, "command": "source activate"}  # what only a pers
 #: The same stated by `config set`, one key each: no preamble, and `source activate`.
 ACTIVATION = ({"key": "activation.preamble", "no_preamble": True},
               {"key": "activation.command", "value": ["source activate"]})
-DEFAULT = sorted(n for n, e in load_catalogue(dirs.definitions()).environments.items() if e.default)
+DEFAULT = sorted(n for n, e in kit.shipped("environments").items() if e.default)
 
 
 def test_bootstrap_installs_every_default_environment_past_a_failure_then_records_and_checks(manager, workstation):
@@ -183,8 +184,7 @@ def test_bootstrap_refuses_its_plan_when_an_environment_changed_since(manager):
 def test_bootstrap_warns_on_a_login_node_and_only_there(in_job, monkeypatch):
     """Fails if bootstrap plans installs on a login node without naming the scheduler's
     interactive allocation, or warns inside an allocation already (envs.md § 7.3)."""
-    from femkit.definitions.catalogue import load_schedulers
-    slurm = load_schedulers(ctx().definitions)["slurm"]
+    slurm = catalogue.schedulers(ctx())["slurm"]
     if in_job:
         monkeypatch.setenv(slurm.job_variables["id"], "1")  # set by hand: sbatch is on PATH, so a SLURM machine
     plan = planned("env.bootstrap", **GIVEN)[1]   # nothing stated: the record, which a probe measures, waits
@@ -272,7 +272,7 @@ def test_doctor_holds_only_a_default_environment_against_the_machine():
     (envs.md § 7.2: an environment never installed and not a default is "Never counted")."""
     result = run("doctor")
     rows = {r.subject: r for r in result.rows}
-    on_request = [n for n, e in load_catalogue(ctx().definitions).environments.items() if not e.default]
+    on_request = [n for n, e in catalogue.environments(ctx()).items() if not e.default]
     assert on_request and not any(rows[n].ready or rows[n].counted for n in on_request)
     assert all([(a.call.operation, a.call.request["names"]) for a in rows[n].next] == [("env.install", [n])]
                for n in on_request), {n: rows[n].next for n in on_request}
@@ -332,8 +332,7 @@ def test_an_install_the_system_killed_says_where_to_run_it_again(inside_a_job, m
     killed it — to start another (envs.md § 7.3; web.md § 7.2); or if that install is a step
     written by hand rather than the environment table's row for the state the killed step left it
     in, its words among them (framework.md § 3: "One source of next"; envs.md § 2.2)."""
-    from femkit.definitions.catalogue import load_schedulers
-    slurm = load_schedulers(ctx().definitions)["slurm"]                   # sbatch is on PATH: a SLURM machine
+    slurm = catalogue.schedulers(ctx())["slurm"]                   # sbatch is on PATH: a SLURM machine
     if inside_a_job:
         monkeypatch.setenv(slurm.job_variables["id"], "1")
     manager_doing('  "create -y") kill -9 $$ ;;')
@@ -382,7 +381,7 @@ def test_bootstrap_measures_the_record_again_unless_it_stays_current_and_nothing
     record.write(record.path(record.LOCAL), a_record(settings=now))      # measured under these settings
     assert record.status(ctx(), record.path(record.LOCAL), settings.load(ctx()).config)[0] == "current"  # until bootstrap
     if not installs:                                     # every default environment ready: nothing to install
-        for name, env in load_catalogue(ctx().definitions).environments.items():
+        for name, env in catalogue.environments(ctx()).items():
             if env.default:
                 installed(name, outcomes=[CheckOutcome(id=c.id, outcome="passed") for c in env.checks if not c.device])
     plan = planned("env.bootstrap", **GIVEN, **STATED)[1]
@@ -417,7 +416,7 @@ def test_the_probe_a_kept_record_offers_is_the_record_tables_action_never_one_wr
         apply("config.set", **request)
     now = record.settings_now(settings.load(ctx()).config).model_dump(exclude_none=True)
     record.write(record.path(record.LOCAL), a_record(settings=now))      # current
-    for name, env in load_catalogue(ctx().definitions).environments.items():                # nothing to install: kept
+    for name, env in catalogue.environments(ctx()).items():                # nothing to install: kept
         if env.default:
             installed(name, outcomes=[CheckOutcome(id=c.id, outcome="passed") for c in env.checks if not c.device])
     rewrite(definitions / "states" / "record.toml", '[actions.current]\nprobe = { describe = "measure this machine '

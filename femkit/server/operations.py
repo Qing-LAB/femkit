@@ -20,7 +20,7 @@ from pydantic import Field
 
 from femkit.config import settings
 from femkit.config.probe import place
-from femkit.core import commandline, dirs, locks, persist, process, text, view
+from femkit.core import commandline, dirs, locks, persist, process, reports, text, view
 from femkit.core.errors import PlanStale, Refused, UsageError
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.persist import open_private, private_dir
@@ -288,10 +288,10 @@ def _wait_answer(listen: Listen, token: str, alive, *, previous: Identity | None
 def _serving(listen: str, forwarding: view.Action | None, address: str) -> list:
     """What a person reads once a server answers: where it listens; for a socket, the line to
     run on their own machine, an action as every command to run is; the address to open."""
-    blocks: list = [view.Text(text=f"serving on {listen}")]
+    blocks: list = [view.Text(text=reports.line(SERVE_START, "serving", listen=Sentence.plain(listen)))]
     if forwarding:
-        blocks.append(view.Next(label="on your own machine", actions=[forwarding]))
-    return blocks + [view.Text(text=f"open:  {address}")]
+        blocks.append(view.Next(label=reports.line(SERVE_START, "forward"), actions=[forwarding]))
+    return blocks + [view.Text(text=reports.line(SERVE_START, "open", address=Sentence.plain(address)))]
 
 
 class ServeOutcome(Outcome):
@@ -633,7 +633,7 @@ class StatusResult(Result):
     @property
     def report(self) -> view.Report:
         if not self.servers:
-            return view.Report(blocks=[view.Text(text="no server is running")])
+            return view.Report(blocks=[view.Text(text=reports.line(SERVE_STATUS, "none"))])
         rows = [{"listen": s.listen or s.name,
                  "state": s.state + (" (foreground)" if s.foreground else ""),
                  "supervisor": (f"pid {s.supervisor}" + (f", web process {s.child}" if s.child else ""))
@@ -642,10 +642,9 @@ class StatusResult(Result):
                 for s in self.servers]
         blocks: list = [view.Table.of(ServerRow, rows, "listen", "state", "supervisor", "answers")]
         if self.address:
-            blocks.append(view.Text(text=f"open:  {self.address}"))
+            blocks.append(view.Text(text=reports.line(SERVE_START, "open", address=Sentence.plain(self.address))))
         if self.next:
-            blocks.append(view.Next(label="up but not answering: write its stacks to its stacks log, then decide "
-                                          "whether to restart it", actions=self.next))
+            blocks.append(view.Next(label=reports.line(SERVE_STATUS, "not_answering"), actions=self.next))
         return view.Report(blocks=blocks)
 
 

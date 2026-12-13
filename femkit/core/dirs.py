@@ -110,7 +110,11 @@ def state_dir() -> Path:
 
 
 def host() -> str:
-    """This machine's name, as the runtime directory is keyed by it."""
+    """This machine's name, the one host name femkit reads (core.md § 3): what the runtime directory
+    is keyed by; a machine's identity when it has no scheduler, which the probe records there (jobs.md
+    § 9.1); and the host a job launched here is asked about by (jobs.md § 5.1). Never what tells
+    whether a record is this machine's (`record.of_this_machine`): a cluster's identity is its
+    scheduler's cluster name, no host's."""
     return socket.gethostname()
 
 

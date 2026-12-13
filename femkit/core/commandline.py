@@ -112,7 +112,9 @@ class CommandWords(Model):
                                                    "line")
     status: templated("folder", "shows", "state", "describe") = Field(
         description="a folder's state, `job status`'s first line: the `{folder}`, its card's word `{shows}`, its "
-                    "state `{state}` beside it (api.md § 4.4), and `{describe}`, the state in words")
+                    "state `{state}` beside it, and `{describe}`, the state in words")
+    fact: templated("label", "value") = Field(description="a fact of the node heading a graph, on the line above its "
+                                                          "tables: its `{label}` and its `{value}`")
 
 
 class Marks(Model):

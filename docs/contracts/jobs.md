@@ -18,6 +18,7 @@ layer ([`workflow.md`](workflow.md)) and changes nothing in it.
 |---|---|
 | **The run layer is how a case runs.** It reads each stage the design layer makes, and decides where the stage runs, on which machine, in which job and with what resources. It never changes a stage, its record or what it takes | 1 |
 | **A machine, once set, never changes.** A study prepared for a machine has its own run folder, `runs/<study>/<machine>/`. A second machine is a second run folder. The study's run folder is what you copy | 1, 3 |
+| **One opened run folder.** Every read of a run folder goes through one object. It finds the stage and job folders by the layout's forms, reads each record once, and holds each state once observed | 1, 5.5 |
 | **One table says where every tool runs**: an environment's name, or `engine`, the environment of the engine the study is prepared for. It names each engine's environment and its GPU environment too. Nothing else names an environment. Only a solve that asks for GPUs enters its engine's GPU environment | 1.3 |
 | **Two jobs**: the study's geometry job, and one job for each case, named by its label and its engine (`size-0.05m-elmer`). A job's folder holds `job.sh`, which runs its stages' run scripts in order. `bash job.sh` in it runs the job with no femkit installed. `femkit job launch` starts the same script, or submits it through a thin `submit.sh` | 1.2, 4.2, 4.4 |
 | **Decided at prep.** `study prep` is the one command that prepares. It writes each stage's request, each job's request and its scheduler header from the study's tables. A launch sends what prep wrote, and may restate only the wall. Prep never writes again a job that is queued or running | 1.2, 3, 5 |
@@ -83,6 +84,47 @@ writes every stage folder and job folder (§ 1.1).
 - **The study's run folder is what you copy.** A stage folder or a job
   folder moved alone is not portable, since the links its runs hold point
   into the run folder (§ 4.1).
+
+**The opened run folder.** femkit reads a run folder through one object,
+the opened run folder: the run door ([`framework.md`](framework.md) § 5).
+It lies in its own module, `jobs/folder.py`, above the stage and job tables
+of `jobs/stages.py` (§ 5.5). Those lie past the run table, and
+`jobs/runs.py` reads one run (§ 5.2). Every reader of a study's stages,
+jobs and runs on a machine reads them through it: `study prep`,
+`study flow`, `case show`, `result show`, a save's impact, and the job
+commands of § 8.
+
+- **Opened from the project, or from a folder alone.** From the opened
+  project, it is opened with a study and a machine, at the run folder the
+  door forms, `runs/<study>/<machine>/` ([`projects.md`](projects.md) § 6).
+  From a folder alone, it is opened as `job status`, `job launch`,
+  `job cancel` and `job list` name one, and as a run folder copied with no
+  project is read. The machine is then read from the folder's path, and the
+  study is known where a project holds the folder. Opened either way, it is
+  the same object.
+- **Its folders found by the layout's forms.** Its stage folders,
+  `<kind>/<id>/`, and its job folders, `jobs/<name>/`, are found where the
+  layout's forms put them ([`projects.md`](projects.md) § 4). It never
+  walks the project's files.
+- **Each record read once.** A stage's request, its `stage.json`, its
+  `prepared.json`, its copy of the machine's record, and each run's records
+  are each read once, when first asked. They are held for the invocation: a
+  command, or a call the page makes ([`api.md`](api.md) § 2.4). Each state
+  is held once observed. So a stage that every later stage of its job asks
+  about is observed once, and every caller reads the same state.
+- **One gatherer of a stage's facts** (§ 5.5). It takes them from the run
+  folder itself: the machine from its path, the job from the stage's
+  `prepared.json`, and the engine from its `stage.json`. Where its
+  `prepared.json` names no job, as after a prep cut short, its job is the
+  one prep places it in: the job whose request lists it. A stage that prep
+  has not written yet has no folder to read. Its facts are taken from the
+  stage as the design layer derives it, which the run layer reads, placed
+  where prep would write it ([`framework.md`](framework.md) § 7.1).
+- **Its next steps.** A stage's next steps carry the run folder's
+  `--machine`, read from its path (above), and the stage's engine, read from
+  its `stage.json`. A stage keyed by no engine, a geometry, carries the
+  engine the command was asked, where it was asked one
+  ([`workflow.md`](workflow.md) § 7).
 
 Every file of a stage folder, as femkit writes it today, with its writer, its
 readers and whether a run takes a copy of it, is rendered from the
@@ -1129,7 +1171,7 @@ rendered in [`../reference/jobs.md`](../reference/jobs.md).
 | a job's start | `start-NNN.json`, in the job's folder, written by `job.sh` at each start (§ 4.2): when, the host, its process ID, its start time and the boot; with a scheduler, the job ID and the cluster. The newest is the job's address |
 | taken | `shared.json`, written as the run opens, before its command, where its stage takes a file: by the opener (§ 4.1). For each file taken, it holds the stage's folder; the run taken, and whether `--from` named it or which run's record led to it; its file and its SHA-256 there; and its link's name (`documents.py`, `shared`). A program in the run reads it: the observe program reads its solve run's folder from it. `study flow` and `case show` show it in words ([`workflow.md`](workflow.md) § 7) |
 | the monitor's closing record | `[MONITOR] job ended`, in `monitor.log` (§ 4.3): the run's process went, and the monitor saw it |
-| the job's word | **Asked once, written once** (the person's earlier rule). Every reader of a run that reads it live reads it through the one reader of runs, `jobs/runs.py`: `job status`, `job list`, `job cancel`, a launch, prep, and every reader above the jobs domain that reads a stage's state ([`workflow.md`](workflow.md) § 7). **A job going** has one reader too: its newest start record in its folder (§ 4.2), asked once by the same rule; a job `job launch` started, before its start record is written, is going by the address the launch wrote (§ 5.4), as the earlier tool's address file says it. It is the one test of a job going, wherever one is asked: a stage `in_job` and a job `running` (§ 5.5), `job cancel`, and whether a job goes in a folder (§ 5.4). It asks, of the address in a start record, whether the job still goes: a job here by its process (host, process ID, start time, boot ID); a scheduler's job by the scheduler's query, at most once per ten seconds per job. A run found over with no `ended.json` gets the answer written into it, as `gone.json`: when, where it asked, and what it found. That very look writes it, under its stage folder's lock, taken for that write alone. So the run reads `failed` from then on, wherever the folder is copied, and a run started by hand never reads `running` forever. A lock held, or a disk that refuses the write, is said on the run's line, never a crash. A run started on another machine is not asked, and reads as its files say. With a scheduler, its own final line in the job's error file (`*** JOB … CANCELLED … DUE TO TIME LIMIT ***`), read by the kind's reader, is the job's word too. A run killed outright still ends by its wall (§ 5.2). The earlier tool writes that answer into its launch record; femkit writes it beside the run's records, so no record is ever written twice |
+| the job's word | **Asked once, written once** (the person's earlier rule). Every reader of a run that reads it live reads it through the opened run folder (§ 1), which reads each run once through the one reader of runs, `jobs/runs.py`: `job status`, `job list`, `job cancel`, a launch, prep, and every reader above the jobs domain that reads a stage's state ([`workflow.md`](workflow.md) § 7). **A job going** has one reader too: its newest start record in its folder (§ 4.2), asked once by the same rule; a job `job launch` started, before its start record is written, is going by the address the launch wrote (§ 5.4), as the earlier tool's address file says it. It is the one test of a job going, wherever one is asked: a stage `in_job` and a job `running` (§ 5.5), `job cancel`, and whether a job goes in a folder (§ 5.4). It asks, of the address in a start record, whether the job still goes: a job here by its process (host, process ID, start time, boot ID); a scheduler's job by the scheduler's query, at most once per ten seconds per job. A run found over with no `ended.json` gets the answer written into it, as `gone.json`: when, where it asked, and what it found. That very look writes it, under its stage folder's lock, taken for that write alone. So the run reads `failed` from then on, wherever the folder is copied, and a run started by hand never reads `running` forever. A lock held, or a disk that refuses the write, is said on the run's line, never a crash. A run started on another machine is not asked, and reads as its files say. With a scheduler, its own final line in the job's error file (`*** JOB … CANCELLED … DUE TO TIME LIMIT ***`), read by the kind's reader, is the job's word too. A run killed outright still ends by its wall (§ 5.2). The earlier tool writes that answer into its launch record; femkit writes it beside the run's records, so no record is ever written twice |
 | cancel requested | `cancel.json`, holding `time`. `job cancel` writes it into the run going once its signal was sent, or the scheduler accepted the cancel. It gives the words a stopped run's state carries |
 
 A run's messages, `messages.jsonl`, are no record of this kind. As
@@ -1156,12 +1198,15 @@ The earlier tool's order of evidence is declared as data, in
 | 5 | started with a wall, and its newest own write older than that wall. Its own writes are its log, the monitor's log and its outputs, never a record femkit writes of it | `failed`: *nothing was written for longer than its time limit* |
 | 6 | otherwise: `started.json`, read or not | `running`, with how long since the run last wrote. Read from another machine, it adds *ask on* that machine |
 
-**"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it
-reads a run's records and says whether the run finished. femkit and the
-opener ask it, and whether a stage's newest run finished is asked of it,
-and of nothing else. No code compares a state by its name as text
-([`core.md`](core.md) § 7). Rule 1 has two named copies, each of a kind
-[`framework.md`](framework.md) § 5 allows:
+**"Finished" has one home**: rule 1 of `run.toml`. **One reader** of it,
+`engines/stages/finished.py`, says whether a run finished. It codes the
+rule once, in a function over a run's records as already read: the opened
+run folder asks it, having read each record once (§ 1). Beside it, a
+function reads a run's files and asks the first: the opener and a run's
+end ask that one, since a run carries it. Whether a stage's newest run
+finished is asked of this reader, and of nothing else. No code compares a
+state by its name as text ([`core.md`](core.md) § 7). Rule 1 has two named
+copies, each of a kind [`framework.md`](framework.md) § 5 allows:
 
 - **The reader codes rule 1 itself**, with the standard library alone, and
   travels in femkit's zip (§ 1.1), so it runs on its own in any
@@ -1234,7 +1279,13 @@ address, and is read by `job status` of its folder (§ 4.4).
     newest start record of each job folder under it, read by the job's
     word (§ 5.1). This is the one containment test. A project folder's
     `in_job` ([`projects.md`](projects.md) § 7), a rename and a save's
-    impact read it.
+    impact read it. The job folders are found by the layout's job form, in
+    the folder's `runs/` and in each old copy under `replaced/`, which the
+    layout declares holds the run folders as they stood
+    ([`projects.md`](projects.md) § 4). The form is followed down to each
+    job folder under a `jobs/`, whatever study it names: so a job of a
+    study since renamed or removed is found too. Nothing else of the folder
+    is listed.
   - When that folder moves: `jobs.addresses.moved(folder, to)`. It rewrites
     the folder of each ended job's address that lies under it to its new
     place. For a folder moved to the trash, it forgets the address instead.
@@ -1247,9 +1298,9 @@ address, and is read by `job status` of its folder (§ 4.4).
   relocated or forgotten here, as `job list` never removes it.
 - **`job list`** shows every address: its ID, how and when it went, its
   folder, the job's state, and each of its stages with its state. It reads
-  each run's state through the one reader of runs (§ 5.1), which writes the
-  job's word for a run found over. Each job comes with its `job status`
-  line.
+  each job through the opened run folder of its folder (§ 1), which reads
+  each run's state through the one reader of runs and writes the job's word
+  for a run found over (§ 5.1). Each job comes with its `job status` line.
   - While a job left in the background goes, it shows the job's
     `job cancel <its folder>` line, its state's own (§ 5.5). A job waited
     on is stopped at its terminal, and the list says so, with no cancel
@@ -1293,20 +1344,28 @@ address, and is read by `job status` of its folder (§ 4.4).
 
 A stage's state and a job's are each one table, declared as data in
 `femkit/data/states/` ([`core.md`](core.md) § 7): `states/stage.toml` and
-`states/job.toml`. Each is read over its subject's facts, gathered once for each
-observation. The first rule that holds gives the state. `study prep`,
-`job launch`, `job status`, `job list`, `job cancel` and every reader above
-the jobs domain read these tables, and no code decides by a state's name. `job.sh`
+`states/job.toml`. Each is read over its subject's facts, gathered once by
+the opened run folder (§ 1). The first rule that holds gives the state.
+The opened run folder holds it for the invocation: a later stage of the
+job, the job's own state and every view read the state held, and never
+observe it again. Each is seen in the one shape every view gives, by its
+address ([`core.md`](core.md) § 7). `study prep`, `job launch`,
+`job status`, `job list`, `job cancel` and every reader above the jobs
+domain read these tables, and no code decides by a state's name. `job.sh`
 reads none of them: it asks only whether a run finished (§ 4.2), which the
 tables read the same way (§ 5.2).
 
 **A stage**, `states/stage.toml`. Its own states come first. Past them, **a
 stage's state is its newest run's** (`past = "run"`, § 5.2), with that
-state's words and actions. Its facts are: whether a job going holds it,
-asked through the job's word (§ 5.1); the study's held-back record
-([`workflow.md`](workflow.md) § 6); the newest run of each stage it takes
-from; its folder and its `prepared.json`; and its newest run, with that
-run's copy of `prepared.json`.
+state's words and actions. Its facts are gathered by the one gatherer, from
+the run folder itself (§ 1): its machine, from the folder's path; whether a
+job going holds it, the job its `prepared.json` names, asked through the
+job's word (§ 5.1); its engine, from its `stage.json`; the study's
+held-back record ([`workflow.md`](workflow.md) § 6); the newest run of each
+stage it takes from, as held; its folder and its `prepared.json`; and its
+newest run, with that run's copy of `prepared.json`. A stage that prep has
+not written yet is gathered from the stage as the design layer derives it
+(§ 1).
 
 | # | when | state | allows — each its next step | `study prep` | its block shows |
 |---|---|---|---|---|---|
@@ -1344,7 +1403,8 @@ the stage itself, through the table's binding to femkit's code
 ([`core.md`](core.md) § 7). Each name is checked when the table loads.
 
 **A job**, `states/job.toml`. **A job's state comes from its stages'
-states and its own newest start record.**
+states, as the opened run folder holds them, and its own newest start
+record.**
 
 | # | when | state | allows — each its next step | `job launch` | its block shows |
 |---|---|---|---|---|---|

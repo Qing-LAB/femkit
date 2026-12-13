@@ -17,11 +17,12 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from femkit.core import commandline, text, view
+from femkit.core import commandline, reports, text, view
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
+from femkit.core.sentence import Sentence, say
 from femkit.definitions import catalogue
-from femkit.models import definitions, graph, project, study
+from femkit.models import cases, definitions, graph, study
 from femkit.models.check import PREPS, SOLVERS, Checked, StudyRow, check, checked, named_study, seen, studies
 from femkit.models.requests import PROJECT_GRAPH, STUDY_LIST, GraphRequest
 from femkit.projects.requests import PROJECT_CHECK
@@ -29,7 +30,6 @@ from femkit.projects.requests import ProjectRequest
 from femkit.projects import checking
 from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
-from femkit.projects.door import Opened
 
 
 # ------------------------------------------------------------------ project check
@@ -61,13 +61,10 @@ class CheckResult(Result):
         § 11.2; projects.md § 8) — and claims no more."""
         counts = {s: sum(i.severity == s for i in self.issues) for s in checking.SEVERITIES}
         words = commandline.declared().severities          # each severity's one word, the page's too
-        said = ", ".join(text.count(n, getattr(words, s)) for s, n in counts.items() if n)
-        if part_state.erred(self.issues):
-            head = f"{self.project}: {said}; the first is the next step"
-        elif counts["warning"]:
-            head = f"{self.project}: no errors; {said}"
-        else:
-            head = f"{self.project}: every part loads and checks" + (f"; {said}" if said else "")
+        said = Sentence.plain(", ".join(text.count(n, getattr(words, s)) for s, n in counts.items() if n))
+        key = "erred" if part_state.erred(self.issues) else "warned" if counts["warning"] else \
+            "checks_noted" if said.template else "checks"
+        head = reports.line(PROJECT_CHECK, key, project=self.project, **({"said": said} if key != "checks" else {}))
         return view.Report(blocks=[view.Text(text=head), view.Table.of(
             PartRow, [{"section": p.section, "part": p.part, "file": text.path(p.file), "state": p.state,
                        "shows": p.shows, "engines": ", ".join(p.engines) if p.engines is not None else ""}
@@ -83,9 +80,9 @@ def project_check(req: ProjectRequest, ctx: Context) -> CheckResult:
     whole = check(req, ctx)
     opened, observed, layout = whole.opened, whole.observed, whole.opened.layout
     kind = layout.kind_of(study.KEY)
-    solvers = {str(Address(kind, row.name)): row.engines for row, _, _ in whole.listed}
-    rows = [PartRow(part=a, file=p.file, section=layout.kind(p.address.kind).section, state=observed[a].state,
-                    shows=observed[a].shows, engines=solvers.get(a))
+    solvers = {str(Address(kind, row.name)): row.engines for row, *_ in whole.listed}
+    rows = [PartRow(part=a, file=p.file, section=layout.kind(p.address.kind).section, state=observed[a].state.value,
+                    shows=observed[a].word, engines=solvers.get(a))
             for a, p in sorted(opened.parts.items(), key=lambda i: layout.reading(i[1].address.kind,
                                                                                    i[1].address.name))]
     return CheckResult(project=opened.project.name, parts=rows, issues=whole.found,
@@ -94,28 +91,25 @@ def project_check(req: ProjectRequest, ctx: Context) -> CheckResult:
 
 # ------------------------------------------------------------------ project graph
 
-def _own(opened: Opened) -> str:
-    """The address of the project's own part: the node whose facts — its description — head the
-    graph, as the page's banner heads its canvas (web.md §§ 2.2, 7.5)."""
-    return str(Address(opened.layout.kind_of(project.KEY), None))
-
-
 def facts(whole: Checked, ctx: Context) -> dict[str, list[view.Fact]]:
     """The project's description, as its file writes it (web.md § 2.2, its banner); each study's
-    facts, by its address: the cases `study prep` makes now, or why it cannot — nothing of the cases
-    written nor of an engine, the flowchart's being the structure alone (web.md § 7.6; models.md
-    §§ 5.3, 11.2); and each definition's value where one is at
+    facts, by its address: the cases `study prep` makes now, or why it cannot, in the one line its
+    card says, a part it uses named by its kind and its name (`cases.on_its_card`) — nothing of the
+    cases written nor of an engine, the flowchart's being the structure alone (web.md § 7.6; models.md
+    §§ 5.3, 11.2; projects.md § 8); and each definition's value where one is at
     hand — a constant's as written, a computed one's as `project check` computed it — in the unit
     it declares, by the definitions' own formatter (models.md §§ 3, 11.2) — each labelled as
     `stages.toml`'s `[shown]` words it, the one home of what a card says (workflow.md § 2.1)."""
     shown = catalogue.stages(ctx).shown
-    own = whole.opened.parts.get(_own(whole.opened))
+    own = whole.opened.parts.get(graph.heads(whole.opened))
     described = ({str(own.address): [view.Fact(label=shown.description, value=own.data.description)]}
                  if own is not None and own.data is not None else {})
     kind = whole.opened.layout.kind_of(study.KEY)
-    out = {str(Address(kind, row.name)): [view.Fact(label=shown.makes,
-                                                    value=str(row.cases) if row.makes else row.why or "")]
-           for row, _, _ in whole.listed} | described
+    parts = whole.opened.parts
+    out = {str(Address(kind, row.name)): [view.Fact(
+        label=shown.makes, value=str(row.cases) if refused is None
+        else str(cases.on_its_card(whole.c, parts[str(Address(kind, row.name))], refused)))]
+        for row, _, _, refused in whole.listed} | described
     o = whole.opened.layout.objects.get(checking.DEFINITION)
     if o is None:
         return out
@@ -134,24 +128,17 @@ class GraphResult(Result):
                               "between them, and the folders that group them",
                               json_schema_extra={"doc": "web.md § 7.6"})
     mermaid: bool = Field(default=False, description="whether the graph is printed as Mermaid text")
-    heads: str | None = Field(default=None, description="the node whose facts head the graph: the project's")
 
     @property
     def report(self) -> view.Report:
-        """Its graph, as a count, the facts of the node that heads it — the project's description,
-        each on its own line, as the page's banner says them, never a column of the nodes' table —
-        and the graph itself; or, asked for as Mermaid, the one graph rendered as Mermaid text to
-        copy as it is (web.md §§ 7.5, 7.7)."""
+        """Its graph, as a count, and the graph itself, whole — the command line heading its tables with
+        the facts of the node heading it, as the page's banner says them (web.md § 7.5); or, asked for
+        as Mermaid, the one graph rendered as Mermaid text to copy as it is (web.md §§ 7.5, 7.7)."""
         if self.mermaid:
             return view.Report(blocks=[view.Code(text=text.mermaid(self.graph))])
-        nodes, wires = self.graph.nodes, self.graph.wires
-        head = next((n for n in nodes if n.address == self.heads), None)
-        said = [view.Text(text=f"{f.label}: {f.value}") for f in head.facts] if head is not None else []
-        shown = self.graph if head is None else self.graph.model_copy(update={"nodes": [
-            n.model_copy(update={"facts": []}) if n is head else n for n in nodes]})
-        return view.Report(blocks=[
-            view.Text(text=f"{self.project}: {text.count(len(nodes), 'node')}, {text.count(len(wires), 'wire')}"),
-            *said, shown])
+        return view.Report(blocks=[view.Text(text=reports.line(
+            PROJECT_GRAPH, "counted", project=self.project, nodes=say(text.count(len(self.graph.nodes), "node")),
+            wires=say(text.count(len(self.graph.wires), "wire")))), self.graph])
 
 
 @operation(PROJECT_GRAPH, result=GraphResult)
@@ -163,7 +150,7 @@ def project_graph(req: GraphRequest, ctx: Context) -> GraphResult:
     paired = named_study(whole.opened, req.study) if req.study is not None else None
     built, loose = graph.build(whole.c, whole.found, whole.observed, facts(whole, ctx), paired)
     return GraphResult(project=whole.opened.project.name, study=req.study, graph=built, issues=loose,
-                       mermaid=req.mermaid, heads=_own(whole.opened))
+                       mermaid=req.mermaid)
 
 
 # ------------------------------------------------------------------ studies
@@ -179,7 +166,8 @@ class StudyList(Result):
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
-            view.Text(text=f"{self.project}: {text.count(len(self.studies), 'study')}"),
+            view.Text(text=reports.line(STUDY_LIST, "studies", project=self.project,
+                                        studies=say(text.count(len(self.studies), "study")))),
             view.Table.of(StudyRow, [{"name": s.name, "makes": "yes" if s.makes else "no", "cases": s.cases,
                                       "engines": ", ".join(s.engines) if s.engines is not None else "",
                                       "why": s.why or ""} for s in self.studies],
@@ -194,7 +182,7 @@ def study_list(req: ProjectRequest, ctx: Context) -> StudyList:
     opened, c, found = checked(req, ctx)
     listed = studies(ctx, opened, c, found)
     kind = opened.layout.kind_of(study.KEY)
-    return StudyList(project=opened.project.name, studies=[row for row, _, _ in listed],
+    return StudyList(project=opened.project.name, studies=[row for row, *_ in listed],
                      next=part_state.steps(seen(ctx, opened, c, found, listed),
-                                           [str(Address(kind, row.name)) for row, _, _ in listed]),
-                     heading=part_state.heading(ctx), issues=[w for _, _, w in listed if w is not None])
+                                           [str(Address(kind, row.name)) for row, *_ in listed]),
+                     heading=part_state.heading(ctx), issues=[w for _, _, w, _ in listed if w is not None])

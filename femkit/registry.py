@@ -1,7 +1,8 @@
 """The one list of where operations live and of where part schemas and their checks live; what the
 server loads before it starts, handed to it; the run layer's answers the design layer is handed (the
-one place that binds modules across the two layers, framework.md § 7.1); and the verbs and the state
-machines' bindings, handed down at femkit's start (api.md § 6)."""
+one place that binds modules across the two layers, framework.md § 7.1); what `schema check` and
+`schema docs` read of the registry, handed to `reference.py`, which imports nothing of this module;
+and the verbs and the state machines' bindings, handed down at femkit's start (api.md § 6)."""
 
 from __future__ import annotations
 
@@ -134,13 +135,6 @@ def part_checks() -> dict[str, tuple[checking.Check, ...]]:
     return declared
 
 
-def part_schemas() -> dict[str, type[Model]]:
-    """Every part schema the modules of ``PARTS`` declare, by its key, each registered with the door
-    (projects.md § 6), with every module's checks (`part_checks`)."""
-    part_checks()
-    return {key: model for _, registers in registrations() for key, model in registers.schemas.items()}
-
-
 #: The modules that bind a state machine of femkit's (core.md § 7), each declaring its bindings as
 #: `states.Binding`s among its names: what femkit's start hands the state machines down, every one, so
 #: `schema check` holds every table to its binding one to one.
@@ -206,6 +200,7 @@ def operations() -> dict[str, Operation]:
     the projects under the projects root declare, as the module of PARTS that registers it declares
     it (envs.md § 3.6); and the design layer is handed the run layer's answers it says — whether a job
     runs in a folder, and where a script of the person's runs (`_bind_run_layer`; framework.md § 7.1);
+    and `schema check` and `schema docs` are handed what they read of the registry (`_bind_reference`);
     and the vocabulary is handed every registered operation's verb (`register_verbs`), and the state machines
     every binding the modules of ``MACHINES`` declare (`states.provide`), so neither is ever looked
     up in what happens to be imported (core.md § 7) — a verb of femkit's naming no chapter of the
@@ -237,6 +232,7 @@ def operations() -> dict[str, Operation]:
         register_verbs(module_name, verbs)
     states.provide(machines())
     found = dict(sorted(found.items()))
+    _bind_reference(found)
     startup.register(startup.Load(what="the page's definition, page.toml", code="page-does-not-load",
                                   load=lambda ctx: page.load(offered(found, "page"), ctx.definitions,
                                                             catalogue.state(ctx)),
@@ -254,9 +250,23 @@ def offered(ops: dict[str, Operation], surface: str) -> dict[str, Operation]:
 def _bind_run_layer() -> None:
     """The run layer's answers, handed to the design layer, which imports nothing of it (framework.md
     § 7.1): the projects domain's — whether a job runs in a folder, and the jobs' addresses a move
-    carries (`jobs.stages.for_projects`); and the check frame's — where a script of the person's runs
+    carries (`jobs.folder.for_projects`); and the check frame's — where a script of the person's runs
     and what it may import there, the environments that take a project's packages, and where a
     project's `definitions.py` runs (`jobs.writing.for_checks`)."""
-    from femkit.jobs import stages, writing
-    project_state.provide(stages.for_projects())
+    from femkit.jobs import folder, writing
+    project_state.provide(folder.for_projects())
     checking.provide_scripts(writing.for_checks())
+
+
+def _bind_reference(found: dict[str, Operation]) -> None:
+    """What `schema check` and `schema docs` read of the registry, handed to `reference.py`, which
+    this module imports for those operations and which imports nothing of it (framework.md § 1):
+    every operation, ``found``, and those the page offers; every part schema the modules of
+    ``PARTS`` declare, by its key; and the module of ``MACHINES`` that binds each state machine, by
+    the machine's name."""
+    from femkit import reference
+    reference.provide(reference.Registered(
+        operations=found, page=offered(found, "page"),
+        parts={key: model for _, registers in registrations() for key, model in registers.schemas.items()},
+        bound={b.machine: name for name in MACHINES for b in vars(importlib.import_module(name)).values()
+               if isinstance(b, states.Binding)}))

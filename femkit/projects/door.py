@@ -6,8 +6,8 @@ and the files the project file may hold at the project's top (its `definitions.p
 each with its bytes and digest; a file no part kind declares is a finding, never read. A part's text
 — or a folder part's file's — is the file as it holds it, comments kept (`text`), and with its
 SHA-256 the file a node of the project's graph opens as (`file`). The references between parts are read from the
-schemas' `ref` annotations. A project may be opened with one file's text in place of the file's,
-in memory (`open_project`'s `texts`): a save's impact (projects.md § 7). One part's file may be
+schemas' `ref` annotations. A project may be built with one file's text in place of the file's,
+in memory, from an opened project's own bytes (`with_texts`): a save's impact (projects.md § 7). One part's file may be
 read on its own, never the project opened (`read_alone`): a reader that needs one table of it
 alone, through that table's schema — each project file's tables of packages, each named after an
 environment (projects.md § 6).
@@ -17,14 +17,18 @@ The door writes a file the person wrote only as they typed it in the page's text
 file's SHA-256 is not the one it had when it was opened. femkit's own outputs — a case's file —
 it reads and writes itself, `read_output` and `write_output` — and a file femkit made elsewhere,
 copied in whole, `copy_output` — each in a folder the layout declares femkit writes, refused
-elsewhere: `UsageError`, code `not-femkits`. What it forms inside a folder that holds no part — a
-case's file (`case_file`, and the cases written, `cases`), a study's kept definitions
-(`definitions_file`), a stage's folder in a study's run folder for one machine
-(`stage_folder`, and a study's stages in every run folder, `stages`) and a job's folder
-(`job_folder`, and a study's jobs in one run folder, `jobs`), where the jobs domain writes — it forms
-as the layout declares (projects.md §§ 2, 4, 6); and it reads a stage's or a job's folder back by the
-same pattern, its machine and its kind and ID or its name (`stage_at`, `job_at`), so no other
-package reads a path by the position of its steps. A new folder part the person
+elsewhere: `UsageError`, code `not-femkits`; each read once for the opened project. What it forms
+inside a folder that holds no part — a case's file (`case_file`), a study's kept definitions
+(`definitions_file`), a stage's folder in a study's run folder for one machine (`stage_folder`) and
+a job's folder (`job_folder`), where the jobs domain writes — it forms as the layout declares
+(projects.md §§ 2, 4, 6), and finds by the same form, followed down to where it ends, known by what
+lies there, a study's name holding `/` among them, and nothing below it listed (`found_by`): the
+cases written as the project opens (`cases`), the stage and job folders a run folder holds
+(`held_in`), the jobs under a folder in its `runs/` and each old copy under `replaced/`. Opening a
+project walks the person's folders alone. It reads a stage's or a job's folder back by the same
+pattern, its machine and its kind and ID or its name (`stage_at`, `job_at`), its run folder
+(`run_folder_at`) and, in a project, its study (`study_at`), so no other package reads a path by the
+position of its steps. A new folder part the person
 brings — a material `material import` writes from another source's file (materials.md § 7) — it
 writes whole where nothing is, in a project or a global library (`new_part`, `write_part`), never
 over or into one: `Refused`, code `exists` or `inside-part`, its subject the new part's name. A
@@ -77,12 +81,12 @@ import io
 import os
 import re
 import stat
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable, Literal, Mapping
 
 
-from femkit.core import persist, view
+from femkit.core import clock, persist, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.text import count
 from femkit.core.issues import Issue
@@ -163,9 +167,15 @@ class Opened:
     issues: list[Issue] = field(default_factory=list)             # what opening found
     texts: dict[str, str] = field(default_factory=dict)           # every part's file as read
     sha256: dict[str, str] = field(default_factory=dict)          # each of those files' SHA-256, as read
-    files: tuple[str, ...] = ()                                   # every file of the tree
+    files: tuple[str, ...] = ()                                   # every file of the person's folders
     held: dict[str, Held] = field(default_factory=dict)           # each folder part's other files, by path
     libraries: dict[str, OpenedLibrary] = field(default_factory=dict)    # each kind's global library, by the kind
+    cases: dict[str, dict[str, str]] = field(default_factory=dict)       # each case's file, by its study, then its
+                                                                         # ID, found by the layout's form
+    outputs: dict[tuple[str, type], persist.Read] = field(default_factory=dict)   # each of femkit's outputs read,
+                                                                         # by its path and its model, once
+    as_is: "Opened | None" = None                                 # where it is built from another side's bytes
+                                                                  # with a text in place (`with_texts`), that side
 
     def part(self, address: Address) -> ProjectPart:
         found = self.parts.get(str(address.part))
@@ -288,10 +298,11 @@ def files_in(folder: Path, skip: Iterable[str] = ()) -> list[str]:
 
 
 def _inventory(project: Project, layout: Layout) -> list[str]:
-    """Every file in the project's folder, as POSIX paths from it, but those an editor keeps
-    beside what it edits; in a folder femkit or a run writes, only as deep as what the door forms
-    there (`Layout.entered`)."""
-    return _files(project.folder, project.relative, layout, layout.entered)
+    """Every file of the person's folders of the project, as POSIX paths from its folder, but those an
+    editor keeps beside what it edits: a folder femkit or a run writes is never walked — what the door
+    forms there, it finds by the same form (`found`; projects.md §§ 4, 6)."""
+    made = layout.made()
+    return _files(project.folder, project.relative, layout, lambda path: PurePosixPath(path).parts[0] not in made)
 
 
 def _files(folder: Path, relative, layout: Layout, enter: Callable[[str], bool] = lambda path: True) -> list[str]:
@@ -361,45 +372,92 @@ def listing(project: Project, layout: Layout) -> dict[str, list[str]]:
 
 # ------------------------------------------------------------------ opening
 
-def open_project(project: Project, ctx: Context, layout: Layout | None = None,
-                 texts: Mapping[Address, str] | None = None) -> Opened:
+def open_project(project: Project, ctx: Context, layout: Layout | None = None) -> Opened:
     """Every part, each on its own, read as every declared file is: by `schema.load_text`, its
-    numbers exact and the unit table in its validation context (projects.md § 6); and each folder
-    part's other files. ``layout`` is one bound to the registered schemas (`layout.load`), the
-    shipped one by default, read once per invocation (`layout.load_once`). ``texts`` holds, by its address — a part's, its own file; or a folder
-    part's file's — a text read in place of a file's, in memory (projects.md § 7: a save's impact);
-    one naming no file the project holds is refused, `UsageError` `no-such-file`."""
+    numbers exact and the unit table in its validation context (projects.md § 6); each folder
+    part's other files; and each study's cases, found by the layout's form (`found`). ``layout`` is
+    one bound to the registered schemas (`layout.load`), the shipped one by default, read once per
+    invocation (`layout.load_once`)."""
     layout = layout or layouts.load_once(ctx)
-    files = _inventory(project, layout)
+    return _opened(project, ctx, layout, _inventory(project, layout), _Bytes(), {})
+
+
+def with_texts(opened: Opened, ctx: Context, texts: Mapping[Address, str]) -> Opened:
+    """The project ``opened`` as it would be with each text ``texts`` holds in place of the file its
+    address names — a part's own file, or a folder part's file — built in memory from that side's own
+    bytes, reading no file it read (projects.md §§ 6, 7: a save's other side). A text naming no file
+    the project holds is refused, `UsageError` `no-such-file`."""
+    other = _opened(opened.project, ctx, opened.layout, list(opened.files), _Bytes.of(opened), dict(texts),
+                    opened.outputs, opened.libraries)
+    other.as_is = opened.as_is or opened
+    return other
+
+
+@dataclass
+class _Bytes:
+    """What a side of the project read, by each file's full path: the opened project's own bytes
+    where a side is built from them, so no file is read twice (`with_texts`); a file it did not
+    read is read now."""
+
+    held: dict[Path, bytes | None] = field(default_factory=dict)
+    texts: dict[Path, str] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, opened: Opened) -> "_Bytes":
+        def full(shown: str) -> Path:
+            return Path(shown) if Path(shown).is_absolute() else opened.project.path(shown)
+
+        return cls(held={full(h.file): h.data for h in opened.held.values()},
+                   texts={full(f): t for f, t in opened.texts.items()})
+
+    def text(self, path: Path) -> str | None:
+        return self.texts[path] if path in self.texts else persist.read_text(path)
+
+    def bytes(self, path: Path) -> bytes | None:
+        return self.held[path] if path in self.held else persist.read_bytes(path)
+
+
+def _opened(project: Project, ctx: Context, layout: Layout, files: list[str], read: _Bytes,
+            given: dict[Address, str], outputs: dict | None = None,
+            libraries: Mapping[str, OpenedLibrary] | None = None) -> Opened:
+    """A side of the project: its parts loaded from ``files``, each read through ``read`` or taken
+    from the text ``given`` holds for it; each global library as ``libraries`` holds it — the other
+    side's, listed and its record read once — or read now."""
     found, stray, inside = _classify(layout, files)
-    opened = Opened(project=project, layout=layout, files=tuple(files))
+    opened = Opened(project=project, layout=layout, files=tuple(files), outputs={} if outputs is None else outputs,
+                    cases={})
     context = {"units": catalogue.units(ctx)}
-    given = dict(texts or {})
     for file, (kind, name) in sorted(found.items(), key=lambda item: layout.chain(*item[1])):   # the chain's order
-        _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given)
+        _load(opened, project, file, Address(kind, name), inside.get(file, []), context, given, read)
     opened.issues += [_stray(opened, f, say("femkit ignores this file: it is no part of the project"))
                       for f in stray]
     for kind, folder in layout.libraries().items():
-        _library(opened, kind, Library(project.root, folder), context, given)
+        if libraries is not None and kind in libraries:
+            opened.libraries[kind] = replace(libraries[kind], digests={})
+            _take(opened, kind, _wanted(opened, kind), context, None, given, read)
+        else:
+            _library(opened, kind, Library(project.root, folder), context, given, read)
     for address in given:
         raise UsageError(say("{address} is no file of the project {project}", address=str(address),
                              project=project.name),
                          code="no-such-file", subject=str(address))
+    for steps, path in found_by(project.folder, layout, "case")["case"]:
+        opened.cases.setdefault(steps["study"], {})[steps["id"]] = project.relative(path)
     return opened
 
 
 def _load(opened: Opened, home: Home, file: str, address: Address, others: list[str], context: dict,
-          given: dict[Address, str] | None = None) -> None:
+          given: dict[Address, str] | None = None, read: _Bytes | None = None) -> None:
     """One part, ``file`` of ``home`` — the project, or a global library — loaded on its own by its
     registered schema, or from the text ``given`` holds for it in place of its file's, which it
     takes; a folder part's other files read (`_hold`). Each finding names its file as ``home``
     shows it."""
-    given = {} if given is None else given
+    given, read = ({} if given is None else given), (read or _Bytes())
     k = opened.layout.kinds[address.kind]
     shown = home.shown(file)
     data, problems = None, []
     try:
-        content = given.pop(address) if address in given else persist.read_text(home.path(file))
+        content = given.pop(address) if address in given else read.text(home.path(file))
         opened.texts[shown], opened.sha256[shown] = content, persist.digest(content)
         data = load_text(content, schemas.registered()[k.schema_], shown, context)
     except DefinitionError as exc:
@@ -417,18 +475,18 @@ def _load(opened: Opened, home: Home, file: str, address: Address, others: list[
     part = ProjectPart(address=address, file=shown, data=data, folder=None if folder is None else home.shown(folder))
     opened.parts[str(address)] = part
     if folder is not None or k.optional:
-        _hold(opened, part, k, others, home, folder, given)
+        _hold(opened, part, k, others, home, folder, given, read)
 
 
 def _library(opened: Opened, kind: str, library: Library, context: dict,
-             given: dict[Address, str] | None = None) -> None:
+             given: dict[Address, str] | None = None, read: _Bytes | None = None) -> None:
     """The global library of ``kind`` (materials.md § 4): whether the root holds it, the parts it
     holds and its record of femkit's copies; and each of its parts a loaded part of the project
     names, loaded as `GLOBAL/<name>` (`_take`)."""
     held = _held(opened, kind, library)
     opened.libraries[kind] = OpenedLibrary(library=library, there=library.place.is_dir(), names=tuple(sorted(held)),
                                     shipped=_record(opened, library))
-    _take(opened, kind, _wanted(opened, kind), context, held, given)
+    _take(opened, kind, _wanted(opened, kind), context, held, given, read)
 
 
 def _held(opened: Opened, kind: str, library: Library) -> dict[str, tuple[str, list[str]]]:
@@ -438,18 +496,22 @@ def _held(opened: Opened, kind: str, library: Library) -> dict[str, tuple[str, l
 
 
 def _take(opened: Opened, kind: str, wanted: Iterable[str], context: dict,
-          held: Mapping[str, tuple[str, list[str]]] | None = None, given: dict[Address, str] | None = None) -> None:
+          held: Mapping[str, tuple[str, list[str]]] | None = None, given: dict[Address, str] | None = None,
+          read: _Bytes | None = None) -> None:
     """Each part ``wanted``, by its name in the library of ``kind``, that the library holds —
     ``held``, as `_held` reads it — and is not loaded yet: loaded as `GLOBAL/<name>` (`_load`),
-    with the digest of its folder's files, as `shipped` digests femkit's."""
+    with the digest of its folder's files, as `shipped` digests femkit's, from the bytes read as it
+    loaded."""
     listed = opened.libraries[kind]
     new = sorted(n for n in set(wanted)
                  if n in listed.names and str(Address(kind, names.GLOBAL + n)) not in opened.parts)
     held = held if held is not None or not new else _held(opened, kind, listed.library)
     for name in (n for n in new if n in held):                 # one gone since the library was listed is not
         file, others = held[name]
-        _load(opened, listed.library, file, Address(kind, names.GLOBAL + name), others, context, given)
-        listed.digests[name] = _digest(listed.library, str(PurePosixPath(file).parent), [file, *others])
+        address = Address(kind, names.GLOBAL + name)
+        _load(opened, listed.library, file, address, others, context, given, read)
+        listed.digests[name] = placed.digest(_loaded_digests(opened, listed.library, address,
+                                                             str(PurePosixPath(file).parent), [file, *others]))
 
 
 def seeding() -> Action:
@@ -475,7 +537,7 @@ def _wanted(opened: Opened, kind: str) -> set[str]:
     out: set[str] = set()
     for part in [p for p in opened.parts.values() if p.data is not None and not p.library]:
         for _, ref, name, _ in cited(part.data):
-            if kind in ref.split("|") and (name.startswith(names.GLOBAL) or str(Address(kind, name)) not in opened.parts):
+            if kind == ref and (name.startswith(names.GLOBAL) or str(Address(kind, name)) not in opened.parts):
                 out.add(name.removeprefix(names.GLOBAL))
     return out
 
@@ -505,7 +567,7 @@ def _stray(opened: Opened, file: str, why: Sentence) -> Issue:
 
 
 def _hold(opened: Opened, part: ProjectPart, kind: PartKind, others: list[str], home: Home, folder: str | None,
-          given: dict[Address, str]) -> None:
+          given: dict[Address, str], read: _Bytes) -> None:
     """A part's other files (projects.md § 6): those its kind fixes, those it may hold where they
     are there, and — once its own file loads — those it declares by a `file` reference; each read
     once from ``folder`` of ``home`` — the project's top, for the project file, ``folder`` None —
@@ -538,7 +600,7 @@ def _hold(opened: Opened, part: ProjectPart, kind: PartKind, others: list[str], 
             continue
         try:
             text = given.pop(Address(part.address.kind, part.address.name, file=name), None)
-            data = text.encode("utf-8") if text is not None else persist.read_bytes(home.path(relative))
+            data = text.encode("utf-8") if text is not None else read.bytes(home.path(relative))
         except OSError as exc:
             opened.issues.append(problem("unreadable", say("femkit cannot read {path}: {why}", path=Path(path),
                                                            why=Sentence.plain(exc.strerror or str(exc)))))
@@ -569,6 +631,16 @@ def _output(opened: Opened, relative: str) -> Path:
     return opened.project.path(relative)
 
 
+def sha256_of(opened: Opened, relative: str) -> str | None:
+    """The SHA-256 of a file of the project, by its path from its folder, as the opened project read
+    it — a part's own file, a folder part's file — read now only where opening did not read it, a
+    file no part declares; none where it is not there. A side built with a text in place answers as
+    the project as it is (`as_is`)."""
+    opened = opened.as_is or opened
+    held = opened.sha256.get(relative) or (opened.held[relative].sha256 if relative in opened.held else None)
+    return held if held is not None else persist.sha256(opened.project.path(relative))
+
+
 def read_output(opened: Opened, relative: str, *, binary: bool = False) -> str | bytes | None:
     """One of femkit's own outputs in the project read — a case's file; with ``binary``, a file
     of another program's format, a study's kept definitions — by its POSIX path from the project's
@@ -579,11 +651,15 @@ def read_output(opened: Opened, relative: str, *, binary: bool = False) -> str |
 
 
 def read_record(opened: Opened, relative: str, model: type) -> persist.Read:
-    """One of femkit's own outputs in the project, by its model — a case's file — read by the core's
-    one reader of a file femkit writes (`persist.read_record`, core.md § 4), by its POSIX path from
-    the project's folder: absent, read, or why it does not; refused, `not-femkits`, outside a folder
-    femkit writes (projects.md §§ 6, 7)."""
-    return persist.read_record(_output(opened, relative), model)
+    """One of femkit's own outputs in the project, by its model — a case's file, a study's kept
+    definitions — read by the core's one reader of a file femkit writes (`persist.read_record`,
+    core.md § 4), by its POSIX path from the project's folder, once for the opened project however
+    often it is asked (projects.md § 6): absent, read, or why it does not; refused, `not-femkits`,
+    outside a folder femkit writes (projects.md §§ 6, 7)."""
+    path = _output(opened, relative)
+    if (relative, model) not in opened.outputs:
+        opened.outputs[(relative, model)] = persist.read_record(path, model)
+    return opened.outputs[(relative, model)]
 
 
 def write_output(opened: Opened, relative: str, data: Any) -> Path:
@@ -605,7 +681,7 @@ def copy_output(opened: Opened, relative: str, source: Path) -> Path:
 #: stage's kind, one step of the name rule; an ID, a SHA-256 in hexadecimal; a job's name, one step of
 #: a file's path.
 STEPS = {"study": names.NAME.pattern, "machine": names.FILE_STEP, "kind": names.STEP, "id": addresses.ID.pattern,
-         "name": names.FILE_STEP}
+         "name": names.FILE_STEP, "moment": clock.NAME.pattern}
 
 
 def _formed(opened: Opened, what: str, **steps: str) -> str:
@@ -684,21 +760,14 @@ def comment(opened: Opened, part: ProjectPart, keys: tuple[str, ...]) -> str | N
     return next((k.comment for k in persist.key_comments(written) if k.path == keys and k.comment), None)
 
 
-def _compiled(path: str, **fixed: str) -> re.Pattern:
+def _compiled(path: str) -> re.Pattern:
     """The pattern of the paths a template of the layout forms (projects.md § 2): each step of it a
-    group of its own, by its name, but those ``fixed`` gives."""
+    group of its own, by its name."""
     pattern, at = [], 0
     for p in parsed(path):
-        pattern += [re.escape(path[at:p.span[0]]),
-                    re.escape(fixed[p.name]) if p.name in fixed else f"(?P<{p.name}>{STEPS[p.name]})"]
+        pattern += [re.escape(path[at:p.span[0]]), f"(?P<{p.name}>{STEPS[p.name]})"]
         at = p.span[1]
     return re.compile("".join(pattern) + re.escape(path[at:]))
-
-
-def _pattern(opened: Opened, what: str, **fixed: str) -> re.Pattern:
-    """The pattern of every path the layout forms ``what`` by (projects.md § 2), from the project's
-    folder."""
-    return _compiled(opened.layout.formed(what), **fixed)
 
 
 def _at(ctx: Context, what: str, folder: Path) -> dict[str, str] | None:
@@ -716,7 +785,7 @@ def _at(ctx: Context, what: str, folder: Path) -> dict[str, str] | None:
 
 def stage_at(ctx: Context, folder: Path) -> tuple[str, str, str] | None:
     """The machine, the kind and the ID of the stage whose folder ``folder`` is — the inverse of
-    `stage_folder`, by the same pattern (`stages`): what a reader of a folder alone, with no project
+    `stage_folder`, by the same pattern (`found_by`): what a reader of a folder alone, with no project
     opened, names a stage by; none for a folder that is no stage's (projects.md § 6; jobs.md § 1)."""
     held = _at(ctx, "stage", folder)
     return (held["machine"], held["kind"], held["id"]) if held is not None else None
@@ -724,48 +793,173 @@ def stage_at(ctx: Context, folder: Path) -> tuple[str, str, str] | None:
 
 def job_at(ctx: Context, folder: Path) -> tuple[str, str] | None:
     """The machine and the name of the job whose folder ``folder`` is — the inverse of `job_folder`,
-    by the same pattern (`jobs`); none for a folder that is no job's (projects.md § 6; jobs.md
+    by the same pattern (`found_by`); none for a folder that is no job's (projects.md § 6; jobs.md
     § 1.2)."""
     held = _at(ctx, "job", folder)
     return (held["machine"], held["name"]) if held is not None else None
 
 
 def cases(opened: Opened) -> dict[str, dict[str, str]]:
-    """Every case's file the project holds, by its study, then its ID: each file of the project
-    where the layout declares a case's file is formed (projects.md § 2)."""
-    case = _pattern(opened, "case")
-    found: dict[str, dict[str, str]] = {}
-    for f in opened.files:
-        if match := case.fullmatch(f):
-            found.setdefault(match["study"], {})[match["id"]] = f
-    return found
+    """Every case's file the project holds, by its study, then its ID, by its path from the project's
+    folder: found by the layout's form as the project opened (`found_by`; projects.md §§ 4, 6)."""
+    return opened.cases
 
 
-def stages(opened: Opened, study: str, machine: str | None = None) -> dict[tuple[str, str, str], Path]:
-    """Every stage's folder of ``study`` the project holds, by the machine whose run
-    folder holds it, its kind and its ID — in ``machine``'s run folder alone, where one is named:
-    each folder, holding a file at its top, where the layout declares a stage's folder is formed (projects.md
-    § 2) — what a reader finds a stage's `stage.json` in (workflow.md § 4)."""
-    stage = _pattern(opened, "stage", study=study, **({"machine": machine} if machine is not None else {}))
-    found: dict[tuple[str, str, str], Path] = {}
-    for f in opened.files:
-        if (match := stage.match(f)) and f[match.end():].startswith("/"):
-            held = match.groupdict()
-            found.setdefault((held.get("machine", machine), held["kind"], held["id"]),
-                             opened.project.path(f[:match.end()]))
-    return found
+# ------------------------------------------------------------------ what the door forms, found by its form
+
+def _steps_of(form: str) -> list[str]:
+    return form.split("/")
 
 
-def jobs(opened: Opened, study: str, machine: str) -> dict[str, Path]:
-    """Every job's folder of ``study`` in ``machine``'s run folder the project holds, by its name:
-    each folder, holding a file at its top, where the layout declares a job's folder is formed (projects.md § 2;
-    jobs.md § 1.2)."""
-    job = _pattern(opened, "job", study=study, machine=machine)
-    found: dict[str, Path] = {}
-    for f in opened.files:
-        if (match := job.match(f)) and f[match.end():].startswith("/"):
-            found.setdefault(match["name"], opened.project.path(f[:match.end()]))
-    return found
+def _named_step(step: str) -> str | None:
+    """The placeholder a step of a form is, by its name; none for a fixed step."""
+    held = parsed(step)
+    return held[0].name if held else None
+
+
+def _subfolders(folder: Path, listed: dict[Path, list[str]]) -> list[str]:
+    """The folders ``folder`` holds, by name — never a link — listed once in one following."""
+    if folder not in listed:
+        if Path(folder).is_dir():
+            with os.scandir(folder) as entries:
+                listed[folder] = sorted(e.name for e in entries if e.is_dir(follow_symlinks=False))
+        else:
+            listed[folder] = []
+    return listed[folder]
+
+
+def _tail(folder: Path, steps: list[str], held: dict[str, str], fixed: Mapping[str, str],
+          listed: dict[Path, list[str]], ends: bool = True) -> Iterable[tuple[dict[str, str], Path, str | None]]:
+    """Each place under ``folder`` that ``steps`` of a form name, with the steps it is formed from and
+    the first step taken there: a fixed step the form ends with names a file — where ``ends``, the
+    form ends with these steps — any other a folder; a placeholder's folders, by its step's rule
+    (`STEPS`), or the one ``fixed`` gives — no folder below where the form ends is ever listed."""
+    if not steps:
+        yield held, folder, None
+        return
+    step, rest = steps[0], steps[1:]
+    name = _named_step(step)
+    if name is None:
+        there = folder / step
+        if there.is_file() if ends and not rest else there.is_dir():
+            for got, path, _ in _tail(there, rest, held, fixed, listed, ends):
+                yield got, path, step
+        return
+    pattern = re.compile(STEPS[name])
+    for child in ([fixed[name]] if name in fixed else _subfolders(folder, listed)):
+        if (name in fixed and not (folder / child).is_dir()) or not pattern.fullmatch(child):
+            continue
+        for got, path, _ in _tail(folder / child, rest, {**held, name: child}, fixed, listed, ends):
+            yield got, path, child
+
+
+def _studies(folder: Path, so_far: tuple[str, ...], tails: Mapping[str, list[str]], fixed: Mapping[str, str],
+             listed: dict[Path, list[str]]) -> Iterable[tuple[str, dict[str, str], Path]]:
+    """Each place under ``folder`` the forms ``tails`` name after a study's name, a study's name
+    holding `/` among them (projects.md § 5): at each folder, the forms followed from there, each
+    with the study the steps ``so_far`` name; each folder the forms did not take there, one more step
+    of the study's name."""
+    taken: set[str | None] = set()
+    for what, steps in tails.items():
+        for held, path, first in (_tail(folder, steps, {"study": "/".join(so_far)}, fixed, listed) if so_far else ()):
+            taken.add(first)
+            yield what, held, path
+    for child in _subfolders(folder, listed):
+        if child not in taken and re.fullmatch(names.STEP, child):
+            yield from _studies(folder / child, (*so_far, child), tails, fixed, listed)
+
+
+def _follow(top: Path, forms: Mapping[str, str], fixed: Mapping[str, str],
+            listed: dict[Path, list[str]]) -> dict[str, list[tuple[dict[str, str], Path]]]:
+    """Each place under ``top`` each of ``forms`` names, each form its path from ``top``, followed down
+    to where it ends, known by what lies there (projects.md § 4)."""
+    out: dict[str, list[tuple[dict[str, str], Path]]] = {what: [] for what in forms}
+    studied: dict[tuple[str, ...], dict[str, list[str]]] = {}
+    for what, form in forms.items():
+        steps = _steps_of(form)
+        at = next((i for i, step in enumerate(steps) if _named_step(step) == "study"), None)
+        if at is None or "study" in fixed:
+            out[what] += [(held, path) for held, path, _ in _tail(top, steps, {}, fixed, listed)]
+        else:
+            studied.setdefault(tuple(steps[:at]), {})[what] = steps[at + 1:]
+    for before, tails in studied.items():
+        for held, folder, _ in _tail(top, list(before), {}, fixed, listed, ends=False):
+            for what, got, path in _studies(folder, (), tails, fixed, listed):
+                out[what].append(({**held, **got}, path))
+    return out
+
+
+def found_by(top: Path, layout: Layout, *what: str, copies: bool = False,
+             **fixed: str) -> dict[str, list[tuple[dict[str, str], Path]]]:
+    """Each place the layout forms as each of ``what`` — a case's file, a stage's folder, a job's
+    folder — under ``top``, a project's folder, by the steps it is formed from: its form followed down
+    to where it ends, known by what the form says lies there, and nothing below it listed
+    (projects.md § 4: "What the door forms, it finds by the same form"); each step ``fixed`` gives,
+    as given. With ``copies``, in each old copy the layout declares too, its forms holding there as
+    at the project's top (`copies`): what a job going under a folder is found in."""
+    listed: dict[Path, list[str]] = {}
+    forms = {w: layout.formed(w) for w in what}
+    out = _follow(top, forms, fixed, listed)
+    for folder, held in layout.folders.items() if copies else ():
+        inside = {w: f for w, f in forms.items() if f.split("/", 1)[0] in held.copies}
+        for formed, where in held.holds.items() if inside else ():
+            for _, copy in _follow(top, {formed: f"{folder}/{where}"}, {}, listed)[formed]:
+                for w, got in _follow(copy, inside, fixed, listed).items():
+                    out[w] += got
+    return out
+
+
+def held_in(ctx: Context, run_folder: Path) -> dict[str, dict[tuple[str, ...], Path]]:
+    """What a study's run folder for one machine holds, as the layout forms it there (jobs.md § 1):
+    each stage's folder, by its kind and its ID, and each job's folder, by its name — each form's
+    steps after its machine's, followed from the run folder down to where it ends, so a run folder
+    copied anywhere is read alike, and nothing below a stage's or a job's folder is listed."""
+    layout = layouts.read_once(ctx)
+    tails = {}
+    for what in ("stage", "job"):
+        steps = _steps_of(layout.formed(what))
+        at = next(i for i, step in enumerate(steps) if _named_step(step) == "machine")
+        tails[what] = "/".join(steps[at + 1:])
+    found = _follow(Path(run_folder), tails, {}, {})
+    return {"stage": {(h["kind"], h["id"]): p for h, p in found["stage"]},
+            "job": {(h["name"],): p for h, p in found["job"]}}
+
+
+def run_folder_at(ctx: Context, folder: Path) -> tuple[Path, str] | None:
+    """The study's run folder that a stage's or a job's folder ``folder`` lies in, and its machine, by
+    the pattern the layout forms it by (`stage_at`, `job_at`): what a folder named alone is read in;
+    none for a folder that is no stage's or job's (jobs.md § 1)."""
+    layout = layouts.read_once(ctx)
+    for what in ("stage", "job"):
+        held = _at(ctx, what, folder)
+        if held is not None:
+            steps = _steps_of(layout.formed(what))
+            below = len(steps) - 1 - next(i for i, step in enumerate(steps) if _named_step(step) == "machine")
+            return Path(folder).parents[below - 1], held["machine"]
+    return None
+
+
+def study_at(project: Project, layout: Layout, run_folder: Path) -> str | None:
+    """The study whose run folder ``run_folder`` is, in the project's folder — at its top, or in an
+    old copy the layout declares (`copies`) — by the pattern the layout forms it by; none where it is
+    no run folder of the project's (jobs.md § 1: "the study is known where a project holds the
+    folder")."""
+    try:
+        relative = PurePosixPath(Path(run_folder).resolve().relative_to(project.folder.resolve()))
+    except ValueError:
+        return None
+    steps = _steps_of(layout.formed("stage"))
+    upto = next(i for i, step in enumerate(steps) if _named_step(step) == "machine")
+    pattern = _compiled("/".join(steps[:upto + 1]))
+    if found := pattern.fullmatch(relative.as_posix()):
+        return found["study"]
+    for folder, held in layout.folders.items():
+        for inside in held.holds.values() if held.copies else ():
+            copy = re.match(_compiled(f"{folder}/{inside}").pattern + "/", relative.as_posix())
+            rest = relative.as_posix()[copy.end():] if copy is not None else ""
+            if rest.split("/")[0] in held.copies and (found := pattern.fullmatch(rest)):
+                return found["study"]
+    return None
 
 
 def save_text(ctx: Context, home: Home, address: Address, text: str, sha256: str) -> Path:
@@ -778,20 +972,21 @@ def save_text(ctx: Context, home: Home, address: Address, text: str, sha256: str
     return path
 
 
-def unchanged(ctx: Context, home: Home, address: Address, sha256: str) -> Path:
+def unchanged(ctx: Context, home: Home, address: Address, sha256: str, opened: Opened | None = None) -> Path:
     """Where the file ``address`` names lies in ``home`` — a part's own file, or a folder part's
     file — as the layout, read once in the invocation ``ctx``, puts it, while its SHA-256 is still
-    ``sha256``, the one it had when the page opened it (projects.md § 7). Refused, `Refused` ·
-    `file-changed`, naming it, where it changed since, or is gone; an address of a value, or of a
-    part ``home`` does not hold, `UsageError` `bad-address`: what a save's plan and its write ask
-    alike."""
+    ``sha256``, the one it had when the page opened it (projects.md § 7): as the project ``opened``
+    read it in the invocation, where it did — a save's plan — else as it is now, its write's.
+    Refused, `Refused` · `file-changed`, naming it, where it changed since, or is gone; an address of a
+    value, or of a part ``home`` does not hold, `UsageError` `bad-address`: what a save's plan and its
+    write ask alike."""
     k = layouts.read_once(ctx).kinds[address.kind]
     if address.path or in_library(address) != isinstance(home, Library) or (address.file and k.shape != "folder"):
         raise UsageError(say("{address} is no file that can be saved: a part, or a file of a part's folder, in the "
                              "project or your global library", address=str(address)), code="bad-address",
                          subject=str(address))
     path = home.path(_where(k, address))
-    now = persist.sha256(path)
+    now = sha256_of(opened, home.shown(_where(k, address))) if opened is not None else persist.sha256(path)
     if now != sha256:
         raise Refused(say("{path} {how} since you opened it, so it is not saved over: open it again", path=path,
                           how=say("is gone" if now is None else "changed")), code="file-changed", subject=str(address))
@@ -933,8 +1128,8 @@ def written(opened: Opened) -> tuple[list[str], list[Issue]]:
     kept |= {f for f in opened.files if "/" in f and f.split("/")[0] in layout.person_writes()}
     kinds = {p.file: p.address.kind for p in opened.parts.values()} | {h.file: h.part.kind for h in opened.held.values()}
     left: list[Issue] = []
-    # a folder femkit or a run writes is counted by a walk of its own: the project's walk lists it only
-    # as deep as what the door forms there (`Layout.entered`)
+    # a folder femkit or a run writes is counted by a walk of its own, which a copy's plan names with how
+    # many files it holds (projects.md § 7): opening the project never walks one
     folders = {top: n for top in sorted(layout.made())
                if (n := len(_files(opened.project.path(top), opened.project.relative, layout)))}
     for f in (f for f in opened.files if f not in kept):
@@ -954,25 +1149,18 @@ def written(opened: Opened) -> tuple[list[str], list[Issue]]:
 
 # ------------------------------------------------------------------ references
 
-def _kinds_of(ref: str, layout: Layout) -> list[str]:
-    """The part kinds a `ref` names — a type may offer alternatives; a group's is no part kind."""
-    return [t for t in ref.split("|") if t in layout.kinds]
-
-
 def _citations(opened: Opened) -> list[tuple[ProjectPart, tuple, str, Address]]:
     """Every citation of a part: (the citing part, the location, how it is held, the part cited,
-    as `named` finds it — a global library's by its `GLOBAL/` name). A `ref` offering
-    alternatives cites the kind that has a part of that name — the first, when none has: a
-    citation naming no part."""
+    as `named` finds it — a global library's by its `GLOBAL/` name — or, where none is, the address
+    it names: a citation naming no part). A `ref` that is no part kind — a group's — cites no part."""
     out = []
     for part in opened.parts.values():
         if part.data is None:
             continue
         for location, ref, name, held in cited(part.data):
-            kinds = _kinds_of(ref, opened.layout)
-            if kinds:
-                found = next((p for k in kinds if (p := named(opened, k, name)) is not None), None)
-                out.append((part, location, held, found.address if found is not None else Address(kinds[0], name)))
+            if ref in opened.layout.kinds:
+                found = named(opened, ref, name)
+                out.append((part, location, held, found.address if found is not None else Address(ref, name)))
     return out
 
 
@@ -1025,6 +1213,20 @@ def _digest(library: Library, folder: str, files: Iterable[str]) -> str:
     its path from the part's ``folder`` — so where the part lies changes nothing."""
     return placed.digest({PurePosixPath(f).relative_to(folder).as_posix(): persist.sha256(library.path(f))
                           for f in files})
+
+
+def _loaded_digests(opened: Opened, library: Library, address: Address, folder: str,
+                    files: Iterable[str]) -> dict[str, str | None]:
+    """Each file of a library part just loaded, by its path from the part's ``folder``, with its
+    SHA-256 as the opened project read it — its own file's text, each other file's bytes — read
+    again only where loading did not read it: what `_digest` reads from the files."""
+    held = {h.file: h.sha256 for h in opened.held.values() if h.part == address}
+    out = {}
+    for f in files:
+        shown = library.shown(f)
+        out[PurePosixPath(f).relative_to(folder).as_posix()] = opened.sha256.get(shown) or held.get(shown) or \
+            persist.sha256(library.path(f))
+    return out
 
 
 def seed(library: Library, source: Library, files: Iterable[str], copied: Mapping[str, str]) -> None:

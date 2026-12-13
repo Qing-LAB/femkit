@@ -162,7 +162,7 @@ version = { serial = 4, date = 2026-12-12, sha256 = "674886d6132159bac786eea6104
 
 ["stages/finished.py"]
 describe = "the one reader of \"finished\": whether a run finished, its answer written at the run's end (jobs.md § 5.2)"
-version = { serial = 1, date = 2026-12-11, sha256 = "7775193dfa4819ba6eebb352a53506a017b096dc37d73799c908e4bd90a67877" }
+version = { serial = 2, date = 2026-12-13, sha256 = "d0189cd0e8b70623cf269f5fd6358b5d33d849008ef7409260e2019f1cb55725" }
 
 ["stages/opener.py"]
 describe = "the opener: copies a run's prepared files in, checked, and links what its stage takes from earlier stages (jobs.md § 4.1)"

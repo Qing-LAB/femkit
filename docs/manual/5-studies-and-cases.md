@@ -33,7 +33,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170743.946425Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
@@ -43,7 +43,7 @@ $ femkit project new square --from laplace_square --yes
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] made ~/femkit-projects/square from laplace_square: 10 files
+[project new] made `~/femkit-projects/square` from `laplace_square`: 10 files
   copied
   components/square/component.toml
   components/square/geometry.py
@@ -63,11 +63,11 @@ next -- check the new project:
 
 ```console
 $ femkit study list --project square
-[study list] square: 1 study
+[study list] `square`: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      3      elmer, ngsolve
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 The Laplace template's study `potential_distribution` varies one thing —
@@ -127,10 +127,10 @@ it has are **kept**, written `before`.
 
 ```console
 $ femkit case list --project square
-[case list] square: 0 cases written
-potential_distribution: 0 cases written; makes 3 cases
+[case list] `square`: 0 cases written
+`potential_distribution`: 0 cases written; makes 3 cases
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 `case list` needs no machine: it shows the cases the study makes now
@@ -162,10 +162,10 @@ second order:
 
 ```console
 $ femkit case list --project square
-[case list] square: 0 cases written
-potential_distribution: 0 cases written; makes 3 cases
+[case list] `square`: 0 cases written
+`potential_distribution`: 0 cases written; makes 3 cases
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 The study makes three cases still, but not the same three: each holds the
@@ -179,10 +179,10 @@ next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project square
-[case list] square: 0 cases written
-potential_distribution: 0 cases written; makes 3 cases
+[case list] `square`: 0 cases written
+`potential_distribution`: 0 cases written; makes 3 cases
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 Prep never deletes a case: the old ones stay, each marked `no`, so
@@ -203,7 +203,7 @@ $ femkit project new layers --from layered_capacitor --yes
   1. copy 13 files of layered_capacitor to ~/femkit-projects/layers
 [project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers/20261130T170750.230148Z`
 [1/1] copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
+[project new] made `~/femkit-projects/layers` from `layered_capacitor`: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -239,11 +239,11 @@ next -- check the new project:
 
 ```console
 $ femkit study list --project layers
-[study list] layers: 1 study
+[study list] `layers`: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      6      elmer, ngsolve
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 $ femkit study prep potential_distribution --project layers --engine elmer --dry-run
 [study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
@@ -274,11 +274,11 @@ side, which only the physics reads:
 
 ```console
 $ femkit study list --project square
-[study list] square: 1 study
+[study list] `square`: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      3      elmer
 next -- prep a study:
-    femkit study prep --project square potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project square potential_distribution --engine ENGINE   # Prepare
 ```
 
 Still three cases, one for each mesh size, each now with a loop of two

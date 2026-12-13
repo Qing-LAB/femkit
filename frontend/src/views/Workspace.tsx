@@ -7,7 +7,7 @@ import bundle from "../generated/bundle.json";
 import { actFor } from "../kernel/action";
 import { choiceOf, chosenOf, contextsOf, nextIn, ownContext, tagged, useChoices } from "../kernel/choices";
 import { familyOf, useDeclared } from "../kernel/declared";
-import { Read, requestFor, useDocument } from "../kernel/document";
+import { Read, refresh, requestFor, useDocument } from "../kernel/document";
 import { useRuns } from "../kernel/runs";
 import { go, openDrawer, SELECTED, useDrawer, usePage, WORKSPACE } from "../kernel/state";
 import { measure } from "../kernel/tokens";
@@ -33,9 +33,9 @@ import "./Workspace.css";
 
 // A workspace showing a document (web.md §§ 2.2, 8.1, 9.3) — Project's `project graph`, Runs'
 // `study flow`, any the declaration adds. The canvas is the workspace: it fills the height under one
-// header row — the title, the context, the next step after the choosers it acts on, the document's
-// summary — and beside it one column of tabs: the selected node's inspector, taking the focus when a
-// node is selected, then the
+// header row — the title, the context, the next step after the choosers it acts on and, at its end,
+// Refresh, which reads its document and its panels' again — and beside it one
+// column of tabs: the selected node's inspector, taking the focus when a node is selected, then the
 // panels the declaration gives — among them the master list of the graph's parts, which keeps the
 // front when a node is found from it. Before its context is chosen, the hero and its first step, and the
 // landing the declaration gives. It arranges elements; every word and part is the server's.
@@ -157,7 +157,6 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
   const boxed = ownContext(workspace, parts);
   const box = boxed && whole ? chosenOf(whole.boxes, boxed, state) : undefined;
   const graph = whole && box ? oneBox(whole, box) : whole;
-  const said = blocks.filter((b) => b.kind === "text" || b.kind === "code" || b.kind === "table");
   // The next step as the server gives it (web.md § 8.4): the parts' next steps where it offers them,
   // else its first finding — the server orders them, the first the next step.
   const offered = [...blocks, ...reads.flatMap((r) => answerOf(r)?.report?.blocks ?? [])]
@@ -235,7 +234,7 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
     );
   }
 
-  const details = page.controls.details, panelsControl = page.controls.panels;
+  const details = page.controls.details, panelsControl = page.controls.panels, again = page.controls.refresh;
   const inspector = selected && graph
     ? <Inspector key={selected.address} node={selected} graph={graph} lead={lead} />
     : <Empty icon={page.controls.select.icon ?? undefined} title={workspace.help} />;
@@ -260,11 +259,14 @@ export function Workspace({ workspace }: { workspace: WorkspacePart }) {
           {(first || next) && (
             <div className="workspace__next">{first ? <Issue issue={first} compact /> : next && <Next block={next} inline />}</div>
           )}
-          {said.length > 0 && <div className="workspace__said"><Report report={{ blocks: said }} /></div>}
           {narrow && <Button small icon={details.icon} title={details.help} onClick={() => openDrawer("details")}>{details.label}</Button>}
           {narrow && workspace.panels.length > 0 && (
             <Button small icon={panelsControl.icon} title={panelsControl.help} onClick={() => openDrawer("panels")}>{panelsControl.label}</Button>
           )}
+          <Button small icon={again.icon} title={again.help}
+                  onClick={() => refresh([op, ...workspace.panels.map((p) => (p.document ? operations.get(p.document) : undefined))], state)}>
+            {again.label}
+          </Button>
         </header>
         <div className="workspace__body" ref={body}>
           <div className="workspace__canvas">

@@ -1,21 +1,24 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { Graph as GraphPart, GraphNode, Issue as IssuePart } from "../generated/schemas";
-import { iconOf, kindOf, useDeclared } from "../kernel/declared";
+import { carried, carrying, iconOf, kindOf, useDeclared } from "../kernel/declared";
 import { Actions } from "./ActionButton";
 import { Badge } from "./Badge";
 import { Fact } from "./Fact";
 import { Icon } from "./Icon";
 import { Issues, OpenIssue } from "./Issue";
 import { Press } from "./Press";
+import { Sentence } from "./Sentence";
 import { Tabs } from "./Tabs";
 import "./Inspector.css";
 
-// The selected node (web.md §§ 2.2, 9.2): its kind and state; the person's note on it, whole; its next
-// steps; its findings — a
-// part's with its objects'; what its operation says of it; its files' text in the text editor, each
-// finding at its line — an object's its part's, the node its `part` names — its own file with the
-// help of every key it may hold; its ports, a stage's outputs with the lines that open them; and what
-// it is made from, each leading there.
+// The selected node (web.md §§ 2.2, 9.2): its kind, its name, its state's word with its state's name
+// beside it — the name's one place on the page (api.md § 4.4) — and never its address; the person's
+// note on it, whole; its next steps; its findings — a part's with its objects'; its facts; a stage's run
+// part and the line that opens its folder; its files' text in the text editor, each finding at its
+// line — an object's its part's, the node its `part` names — its own file with the help of every key
+// it may hold; its ports, each by its label and names — a stage's by what its file type is called —
+// a stage's outputs with the lines that open them; and what it is made from, each by what a person
+// calls it, leading there. Every word is the node's or the declaration's.
 
 // The text editor and its library, read when a node's text is first shown, not with the page.
 const TextEditor = lazy(() => import("./TextEditor").then((m) => ({ default: m.TextEditor })));
@@ -51,9 +54,9 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
         <div className="inspector__words">
           <span className="inspector__kind">{kindOf(page, node)}</span>
           <h3 className="inspector__label">{node.label}</h3>
-          <code className="inspector__address">{node.address}</code>
         </div>
-        {node.state && <Badge toned={!!node.shows}>{node.state}</Badge>}
+        {node.shows && <Badge toned>{node.shows}</Badge>}
+        {node.state && <span className="inspector__state">{node.state}</span>}
       </header>
       {node.note && <Section title={page.controls.note.label}><p className="inspector__note">{node.note}</p></Section>}
       {node.actions.length > 0 && <Section title={says.actions}><Actions actions={node.actions} /></Section>}
@@ -63,6 +66,12 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
       {node.facts.length > 0 && (
         <Section title={says.facts}>
           <dl className="inspector__facts">{node.facts.map((f) => <Fact key={f.label} fact={f} />)}</dl>
+        </Section>
+      )}
+      {(node.run.length > 0 || node.opens) && (
+        <Section title={says.run}>
+          {node.run.length > 0 && <dl className="inspector__facts">{node.run.map((f) => <Fact key={f.label} fact={f} />)}</dl>}
+          {node.opens && <Actions actions={[node.opens]} />}
         </Section>
       )}
       {shown && (
@@ -82,8 +91,10 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
           <ul className="inspector__ports">
             {node.ports.map((p) => (
               <li key={`${p.side}:${p.name}`} className={`inspector__port inspector__port--${p.side}`}>
-                <span className="inspector__port-name">{p.name}</span>
-                <span className="inspector__port-type">{p.accepts.join(says.either)}</span>
+                <span className="inspector__port-name">
+                  {p.label || p.accepts.map((t) => { const k = carried(page, t); return k ? carrying(page, k).says : t; })
+                    .join(says.either)}
+                </span>
                 {p.names.length > 0 && <span className="inspector__port-names">{p.names.join(says.and)}</span>}
                 {p.file && <code className="inspector__port-file">{p.file}</code>}
                 {p.actions.length > 0 && <Actions actions={p.actions} />}
@@ -96,8 +107,9 @@ export function Inspector({ node, graph, lead }: { node: GraphNode; graph: Graph
         <Section title={says["made-from"]}>
           <ul className="inspector__made">
             {node.record.map((m) => (
-              <li key={m}>
-                {lead ? <Press look="address" onClick={() => lead(m)}>{m}</Press> : <code>{m}</code>}
+              <li key={m.address}>
+                {lead ? <Press look="link" onClick={() => lead(m.address)}><Sentence text={m.label} /></Press>
+                      : <Sentence text={m.label} />}
               </li>
             ))}
           </ul>

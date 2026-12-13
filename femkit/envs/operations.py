@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import Field
 
 from femkit.config.probe import place
-from femkit.core import text, view
+from femkit.core import reports, text, view
 from femkit.core.errors import UsageError
 from femkit.core.eventlog import EventLog, StepState, fold
 from femkit.core.issues import Issue
@@ -50,7 +50,7 @@ class ListResult(Result):
 
     @property
     def report(self) -> view.Report:
-        return view.Report(blocks=[view.Text(text="environments"), view.Table.of(
+        return view.Report(blocks=[view.Text(text=reports.line(ENV_LIST, "environments")), view.Table.of(
             EnvRow, [{"name": r.name, "managed": r.managed, "state": r.state, "gpu": f"gpu {r.gpu}" if r.gpu else "",
                       "description": r.description} for r in self.rows],
             "name", "managed", "state", "gpu", "description")])
@@ -91,10 +91,8 @@ class CleanOutcome(Outcome):
 
     @property
     def report(self) -> view.Report:
-        said = f"{self.name} is not installed; nothing to remove" if not self.plan.steps else \
-            f"{self.name} removed; its saved package list is kept" if self.status == "done" else \
-            f"removing {self.name} failed"
-        return view.Report(blocks=[view.Text(text=said)])
+        said = "absent" if not self.plan.steps else "removed" if self.status == "done" else "failed"
+        return view.Report(blocks=[view.Text(text=reports.line(ENV_CLEAN, said, name=self.name))])
 
 
 @operation(ENV_CLEAN, result=CleanOutcome, subject=lambda req: [layout.subject(req.name)])
@@ -139,9 +137,11 @@ class LogResult(Result):
     @property
     def report(self) -> view.Report:
         if self.operation is None:
-            return view.Report(blocks=[view.Text(text="no command has run on it yet")])
+            return view.Report(blocks=[view.Text(text=reports.line(ENV_LOG, "none"))])
         return view.Report(blocks=[
-            view.Text(text=f"last command: {self.outcome or 'did not end'} — {text.path(self.operation)}"),
+            view.Text(text=reports.line(ENV_LOG, "last", operation=Path(self.operation),
+                                        outcome=Sentence.plain(self.outcome) if self.outcome
+                                        else reports.said(ENV_LOG, "not_ended"))),
             view.Table.of(StepState, [{"outcome": s.outcome, "id": s.id, "log": text.path(s.log) if s.log else ""}
                                       for s in self.steps], "outcome", "id", "log")])
 
@@ -206,13 +206,13 @@ class InstallOutcome(Outcome):
     def report(self) -> view.Report:
         """Each environment's row headed by what the install does to it, in its tasks' sentences
         (envs.md § 2.2)."""
-        said = "what each install does" if self.status == "planned" else "installed" if self.ok() else \
-            "the install failed" if self.status == "failed" else "installed; not every environment is ready"
-        blocks = [view.Text(text=said), view.Table.of(
+        said = "planned" if self.status == "planned" else "installed" if self.ok() else \
+            "failed" if self.status == "failed" else "not_ready"
+        blocks = [view.Text(text=reports.line(ENV_INSTALL, said)), view.Table.of(
             EnvResult, [{"name": e.name, "describe": "; ".join(e.describe), "status": e.status, "state": e.state or "",
                          "log": text.path(e.validation or e.log) if e.validation or e.log else ""}
                         for e in self.environments], "name", "describe", "status", "state", "log")]
-        return view.Report(blocks=blocks + ([view.Next(label="read what failed", actions=self.next)]
+        return view.Report(blocks=blocks + ([view.Next(label=reports.line(ENV_INSTALL, "read"), actions=self.next)]
                                             if self.next else []))
 
 
@@ -446,8 +446,10 @@ class ValidateOutcome(Outcome):
 
     @property
     def report(self) -> view.Report:
-        head = f"{self.name}: {self.state or 'not validated'}"
-        return view.Report(blocks=[view.Text(text=head + (f", GPU {self.gpu}" if self.gpu else "")), view.Table.of(
+        state = Sentence.plain(self.state) if self.state else reports.said(ENV_VALIDATE, "not_validated")
+        head = reports.line(ENV_VALIDATE, "state_gpu", name=self.name, state=state, gpu=Sentence.plain(self.gpu)) \
+            if self.gpu else reports.line(ENV_VALIDATE, "state", name=self.name, state=state)
+        return view.Report(blocks=[view.Text(text=head), view.Table.of(
             CheckOutcome, [{"outcome": o.outcome, "id": o.id, "reason": o.reason,
                             "log": text.path(o.log) if o.log and o.outcome == "failed" else ""}
                            for o in self.outcomes], "outcome", "id", "reason", "log")])

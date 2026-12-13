@@ -24,7 +24,8 @@ from femkit.core.operations import Context
 from femkit.core.persist import write_toml
 from femkit.core.sentence import Piece
 from femkit.core.schema import DefinitionError, validate
-from femkit.definitions.catalogue import CatalogueError, load_catalogue, load_schedulers
+from femkit.definitions import catalogue
+from femkit.definitions.catalogue import CatalogueError
 from femkit.definitions.models import SchedulerKind
 from femkit.envs.records import CheckOutcome
 from femkit.jobs import record
@@ -126,7 +127,7 @@ def test_a_scheduler_kind_its_reader_cannot_read_does_not_load(definitions, name
         data = tomllib.loads(path.read_text())
         write_toml(path, {**data, "probe": {**data["probe"], "nodes": "sinfo"}})
     with pytest.raises(CatalogueError) as refused:
-        load_schedulers(definitions)
+        catalogue.schedulers(ctx())
     assert [(e.file, [w for w, _ in e.problems]) for e in refused.value.errors] == [(str(path), [where])]
 
 
@@ -225,7 +226,7 @@ def test_job_machines_says_beside_an_environment_that_it_is_otherwise_here_now(m
     environment in another state than `env list` gives it here — or, once one changes here, does not
     say so beside it, naming `job probe --write`, the record not stale (jobs.md §§ 9.1, 9.3)."""
     apply("config.init", no_preamble=True, command="source activate", cuda_architectures=["80"])
-    envs = load_catalogue(ctx().definitions).environments
+    envs = catalogue.environments(ctx())
 
     def validated(name: str, failing: bool = False) -> None:
         cpu = [c.id for c in envs[name].checks if not c.device]
@@ -289,7 +290,7 @@ def test_a_declared_submit_command_detects_its_scheduler_kind(manager, tmp_path,
     """Fails if `job probe --set scheduler.commands.submit=PATH` without `--scheduler` is refused,
     on a login node whose submit command is a site's own wrapper, not on PATH: a kind with
     commands is detected when its submit command is found or declared (jobs.md § 9.2)."""
-    scheduler = {name for kind in load_schedulers(dirs.definitions()).values()
+    scheduler = {name for kind in catalogue.schedulers(ctx()).values()
                  for name in (*kind.commands.values(), *kind.probe.values())}
     own = tmp_path / "login-node"
     own.mkdir()

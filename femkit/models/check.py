@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import view
+from femkit.core import states, view
 from femkit.core.errors import Refusal, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -65,11 +65,16 @@ def kept(ctx: Context, opened: Opened, name: str) -> definitions.Keeping:
     return definitions.Keeping(ctx, opened, definitions.declared(opened, ctx), name)
 
 
-def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue]
-            ) -> list[tuple[StudyRow, list[cases.MadeCase], Issue | None]]:
+#: A study as `studies` lists it: its row; the cases `study prep` makes now; what the cases resting on
+#: a computed value not kept for them say; and why its cases cannot be made, the refusal, where they
+#: cannot.
+Listed = tuple[StudyRow, list[cases.MadeCase], Issue | None, Refusal | None]
+
+
+def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue]) -> list[Listed]:
     """Each study of the project, whether `study prep` can make its cases now — its cases, or why
-    not — the engines that can solve it (`study.solvers`), and what the cases that rest on a
-    computed value not kept for them say (`cases.waiting`): `study prep` computes them."""
+    not, the refusal kept — the engines that can solve it (`study.solvers`), and what the cases that
+    rest on a computed value not kept for them say (`cases.waiting`): `study prep` computes them."""
     out = []
     kind = opened.layout.kind_of(study.KEY)
     for part in sorted((p for p in opened.parts.values() if p.address.kind == kind), key=lambda p: p.file):
@@ -77,16 +82,16 @@ def studies(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issu
         try:
             made, waits = cases.makes(ctx, c, cases.readable(ctx, c, part), found, kept(ctx, opened, part.address.name))
         except Refusal as exc:
-            out.append((StudyRow(name=part.address.name, makes=False, why=str(exc), engines=engines), [], None))
+            out.append((StudyRow(name=part.address.name, makes=False, why=str(exc), engines=engines), [], None, exc))
             continue
         out.append((StudyRow(name=part.address.name, makes=True, cases=len(made), engines=engines), made,
-                    cases.waiting(c, part, waits)))
+                    cases.waiting(c, part, waits), None))
     return out
 
 
 def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
-         listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]] | None = None, filtered: bool = True
-         ) -> dict[str, part_state.PartSeen]:
+         listed: list[Listed] | None = None, filtered: bool = True
+         ) -> dict[str, states.Seen]:
     """Each part's state, its word and its next steps, as its state's table gives them (projects.md
     § 8): a study whose cases `study prep` can make now offering its prep, the engine it asks for
     one of those that can solve the study (`study.solvers`; workflow.md § 7) — told here, the layer
@@ -98,7 +103,7 @@ def seen(ctx: Context, opened: Opened, c: checking.Checking, found: list[Issue],
     broken = [str(p.address) for p in opened.parts.values()
               if p.address.kind == kind and p.data is not None and cases.broken(c, p, found)]
     return part_state.observe(ctx, opened, found,
-                              {str(Address(kind, row.name)): row.engines for row, _, _ in listed if row.makes}, broken,
+                              {str(Address(kind, row.name)): row.engines for row, *_ in listed if row.makes}, broken,
                               filtered)
 
 
@@ -135,8 +140,8 @@ class Checked:
     opened: Opened
     c: checking.Checking
     found: list[Issue]
-    listed: list[tuple[StudyRow, list[cases.MadeCase], Issue | None]]
-    observed: dict[str, part_state.PartSeen]
+    listed: list[Listed]
+    observed: dict[str, states.Seen]
 
 
 def check(req: ProjectRequest, ctx: Context) -> Checked:

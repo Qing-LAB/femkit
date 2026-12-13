@@ -12,16 +12,14 @@ from typing import Any
 
 import pytest
 
-from femkit.core import dirs, persist
+from femkit.core import persist
 from femkit.core.persist import read_json, write_json
 from femkit.core.schema import Model
 from femkit.definitions import catalogue
 from femkit.engines import parsing, reporting
 from femkit.engines.stages import documents
 from femkit.models import inputs as solving
-from tests.kit import ctx, disk, inside, mesh, staged
-
-SHIPPED = dirs.definitions()
+from tests.kit import ctx, disk, inside, mesh, shipped, staged
 
 
 def test_elmers_conversion_of_a_second_order_disk_keeps_every_handed_group_and_its_elements(tmp_path):
@@ -53,8 +51,8 @@ class _Stored(Model):
 def _read_fixtures():
     """Each parser's read fixtures, by its engine, its parser named by its environment's definition, as
     the run layer's table gives that environment (jobs.md § 1.3)."""
-    environments = catalogue.load_environments(SHIPPED)
-    parsers = {engine: solving.parser(environments[env]) for engine, env in catalogue.load_engines(SHIPPED).items()}
+    environments = shipped("environments")
+    parsers = {engine: solving.parser(environments[row.environment]) for engine, row in shipped("tools").engines.items()}
     return [(engine, f) for engine, p in sorted(parsers.items()) for f in p.FIXTURES if f.function == "read"]
 
 
@@ -66,8 +64,8 @@ def test_every_parser_reads_its_fixtures_into_the_standard_form_they_must_give(e
     standard form whose nodes, groups or a coordinate's least or greatest over a group's nodes are
     not what its fixture says (models.md § 9.1: "for `read`: result files the engine wrote,
     measured"; "It also holds the standard form they must give")."""
-    d = catalogue.load_environments(SHIPPED)[catalogue.load_engines(SHIPPED)[engine]]
-    tools = catalogue.load_tools(SHIPPED)
+    d = catalogue.environments(ctx())[catalogue.engines(ctx())[engine]]
+    tools = catalogue.tools(ctx())
     p, given = solving.parser(d), fixture.given
     held = Path(p.__file__).parent / "fixtures"
     stages, artifacts = catalogue.stages(ctx()), catalogue.artifacts(ctx())

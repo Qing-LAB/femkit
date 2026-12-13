@@ -1,0 +1,236 @@
+# femkit's own report lines (web.md § 7.7): each line a result's report says of its own, and each
+# heading its next steps stand under, by the operation whose result says it, then by its key. Each is
+# a template of the core's grammar: a `{name}` is a value the message renderer fills, set apart by its
+# type — a name, a path, a value from a file — or said as it is — a count, a sentence's part (core.md
+# § 12). `schema check` loads it, each operation named one of femkit's.
+schema = 1
+
+[lines."project.graph"]
+counted = "{project}: {nodes}, {wires}"
+
+[lines."study.flow"]
+counted = "{study}: {stages}, {cases}"
+counted_on = "{study}: {stages}, {cases}, on {machine}"
+unused_stages = "{count} no current case uses, kept: {folders}"
+unused_jobs = "{count} holding no stage the study still makes, kept: {folders}"
+
+[lines."schema.check"]
+loaded = "every shipped definition loads"
+unloaded = "shipped definitions that do not load"
+
+[lines."schema.docs"]
+current = "`docs/reference/`, the page's schemas and the install script's data are up to date"
+wrote = "wrote {pages}"
+
+[lines.doctor]
+ready = "this machine is ready"
+not_ready = "this machine is not ready"
+for = "for {subject}"
+
+[lines."env.bootstrap"]
+complete = "bootstrap complete: this machine is ready"
+not_finished = "bootstrap did not finish: {problems}"
+unfinished = "{items} did not finish ({parts})"
+doctor_problem = "doctor reports a problem"
+doctor = "doctor: {verdict}"
+enter = "to enter femkit's environment in a shell here"
+then = "then"
+
+# A machine's record, as `job probe` measures it and `job machines` shows it: each value as the record
+# shows it.
+[lines."job.probe"]
+wrote = "wrote {file}"
+measured = "measured; nothing saved"
+not_written = "writing the record failed"
+to_save = "to save it"
+machine = "machine: {identity}, measured {time} on a {where}"
+host = "host: {os}, {architecture}, {cores} cores, {memory}"
+gpu = "gpu: {model} (compute {capability}, {memory} MiB)"
+gpus = "gpus: {gpus}"
+manager = "manager: {kind} {version} at {path}; platform {platform}; run enters: {run_enters}"
+scheduler = "scheduler: {kind}"
+partitions_said = "partitions: {partitions}"
+partitions = "partitions"
+queues_said = "queues: {queues}"
+queues = "queues"
+environments_said = "environments: {environments}"
+environments = "environments"
+no_environments = "environments: none installed"
+settings = "settings"
+
+[lines."job.machines"]
+record = "{name}: {state} — {path}"
+sources = "sources"
+none = "no machine records in {directory}"
+counted = "{records}"
+
+[lines."job.launch"]
+failed = "launching {job} failed"
+background = "started in the background, as {id}: {job}"
+ran = "ran here as {id}: {job}"
+waiting = "stopped waiting; {id} has not ended yet: {job}"
+to_follow = "to follow it"
+
+[lines."job.status"]
+allows = "what its state allows"
+
+[lines."job.list"]
+none = "no job launched from this machine"
+counted = "{jobs}"
+job = "{id}  {how}, {folder} -- {going}"
+job_state = "{id}  {how}, {folder} -- {going}; {shows} ({state})"
+for = "for {id}"
+unreadable = "{file} does not read; it is kept"
+
+[lines."job.cancel"]
+cancelled = "cancelled {job}: it was sent SIGTERM"
+ended = "{job} had ended already"
+to_see = "to see how it ended"
+
+[lines."study.prep"]
+planned = "{study}: {cases} to write, {kept} kept"
+written = "{study}: {cases} written, {kept} kept"
+planned_on = "for {machine}, {study}: {cases} to write, {kept} kept; {stages}, {jobs} to write"
+written_on = "for {machine}, {study}: {cases} written, {kept} kept; {stages}, {jobs} written"
+standing = "in {engine}: {standing}"
+input = "the input of {stage}, {file}: each value under its origin, and its parameters"
+differs = "the input of {stage}, {file}: what differs from {against}'s"
+same = "the input of {stage}, {file}: no difference from {against}'s"
+
+[lines."project.save"]
+planned = "{file}: to be saved exactly as typed"
+saved = "{file}: saved exactly as typed"
+not_saved = "{file}: not saved"
+
+[lines."case.show"]
+case = "{case} of {study}: {point}; {stages}"
+
+# Where a server listens and the address to open: each as a line to copy, its words set apart nowhere.
+[lines."serve.start"]
+serving = "serving on {listen}"
+forward = "on your own machine"
+open = "open:  {address}"
+
+[lines."serve.status"]
+none = "no server is running"
+not_answering = "up but not answering: write its stacks to its stacks log, then decide whether to restart it"
+
+[lines."web.build"]
+built = "built the page: {files} in {static}"
+
+[lines."material.import"]
+not_made = "{path} is not made"
+made = "made the material {name} in {path}: its {property}, the dataset {dataset}"
+check = "check the project it is in"
+
+[lines."project.list"]
+trash = "{entries} in the trash of {root}"
+restore = "bring one back"
+projects = "{projects} in {root}"
+demos = "for the demos"
+
+[lines."project.new"]
+not_made = "{path} is not made"
+made = "made {path} from {source}: {files}"
+check = "check the new project"
+
+[lines."project.demos"]
+placed = "{placed} placed and {replaced} replaced in {root}"
+to_place = "{placed} to place and {replaced} to replace in {root}"
+not_placed = "the demos are not placed"
+check = "check each"
+
+# A project renamed, moved to the trash or restored: `{how}` what was done.
+[lines."project.rename"]
+moved = "{project} {how}: {path}"
+to_move = "{project} is to be {how}: {path}"
+not_moved = "{project} is not {how}"
+then = "then"
+
+[lines."project.archive"]
+stored = "{name}: {files}, {size} bytes, stored"
+to_store = "{name} is to hold {files}, {size} bytes, stored"
+not_made = "{name} is not made"
+rsync = "or copy the same files without a zip, on the machine they go to"
+
+[lines."project.upload"]
+wrote = "wrote {file} in {project}: {size} bytes, {how}"
+to_write = "{file} is to be written in {project}: {size} bytes, {how}"
+not_written = "{file} is not written"
+replacing = "replacing the file there"
+new = "a new file"
+then = "then"
+
+[lines."env.list"]
+environments = "environments"
+
+[lines."env.clean"]
+absent = "{name} is not installed; nothing to remove"
+removed = "{name} removed; its saved package list is kept"
+failed = "removing {name} failed"
+
+[lines."env.log"]
+none = "no command has run on it yet"
+last = "last command: {outcome} — {operation}"
+not_ended = "did not end"
+
+[lines."env.install"]
+planned = "what each install does"
+installed = "installed"
+failed = "the install failed"
+not_ready = "installed; not every environment is ready"
+read = "read what failed"
+
+[lines."env.validate"]
+state = "{name}: {state}"
+state_gpu = "{name}: {state}, GPU {gpu}"
+not_validated = "not validated"
+
+[lines."case.list"]
+written = "{project}: {cases} written"
+study = "{study}: {cases} written; {state}"
+makes = "makes {cases}"
+cannot = "`study prep` cannot make its cases: {why}"
+changed = "{cases} of {study} no longer made holds material data that changed since; `study prep` writes new cases and keeps these"
+changed_many = "{cases} of {study} no longer made hold material data that changed since; `study prep` writes new cases and keeps these"
+
+[lines."result.show"]
+results = "{study} in {engine}: {cases} with results"
+array = "{observable} of {case}, over {over}"
+more = "to see more"
+
+[lines."config.path"]
+home = "femkit's home: {home}   # chosen by {chosen}"
+default = "its default place"
+empty = "in {name}: empty"
+in = "in {name}:"
+unloaded = "{file} does not load: {why}"
+projects = "projects root: {root}"
+unset = "projects root: unset"
+set = "set your projects root"
+
+[lines."config.show"]
+read = "read {file}"
+none = "no {file}: every key is unset"
+
+[lines."config.set"]
+nothing = "nothing to change in {file}"
+set = "{described}, in {file}"
+
+[lines."config.init"]
+added = "{file}: {keys} added"
+defaults = "files to copy, never read by femkit:"
+
+[lines."config.theme"]
+none = "no {file}: the page uses femkit's theme"
+laid = "{file}: {values} laid over femkit's theme"
+
+# `{said}`: the findings, counted by severity.
+[lines."project.check"]
+erred = "{project}: {said}; the first is the next step"
+warned = "{project}: no errors; {said}"
+checks = "{project}: every part loads and checks"
+checks_noted = "{project}: every part loads and checks; {said}"
+
+[lines."study.list"]
+studies = "{project}: {studies}"

@@ -292,6 +292,21 @@ keeps its rules and draws no second copy of it.
   `case_file`, `definitions_file`, `stage_folder`, `job_folder`), and in a
   demo a replacement's folder (§ 7). A form declared twice, or a form that
   names a step twice, does not load.
+- **What the door forms, it finds by the same form.** In a folder femkit
+  or a run writes, the door follows a form's path down to where the form
+  ends, and lists nothing below it. A study's name may hold `/` (§ 5), so
+  the end is known by what the form says lies there, not by a count of
+  steps: a file it names, such as a case's `case.json`, or a folder named
+  as its last step is, such as a stage's ID under its kind, or a job's
+  folder under `jobs/`. So every study's cases and folders are found, one
+  since renamed or removed among them, a stage folder whose record is
+  missing too, and nothing a run made inside a stage folder is listed.
+- **An old copy of the run folders.** `[folders.replaced]` declares
+  `copies`: the project's folders that each replacement's folder holds as
+  they stood, `runs`. Inside each copy their forms hold as at the project's
+  top. So a job going in an old copy of a run folder is found as one in
+  `runs/` is, and its project's folder is `in_job` (§ 7). A name in
+  `copies` that is no folder of the layout does not load.
 - **An editor's own files** are named by the patterns that `editor_files`
   declares, the one list of them:
   - a backup, `name~`;
@@ -347,7 +362,12 @@ an axis of a study. Each object type states:
 - `table`: the table it lives in, its keys joined by `.`;
 - `named`: whether it is a table of entries, each by its name, or one
   object;
-- `typed`: the key that holds its type.
+- `typed`: the key that holds its type;
+- `says`: the keys whose values its node says, each as its file
+  writes it: a condition's `kind` and `value` ([`web.md`](web.md) § 7.6);
+- `short`: whether its node is called by its key's short name, as a
+  case's label writes it: an axis, keyed by the address it varies
+  ([`web.md`](web.md) § 7.6). Otherwise it is called by its key.
 
 It takes its place in both orders from its part's kind. An object type is
 named by one step of the name rule, and never by a part kind's name. The
@@ -426,10 +446,10 @@ written, `machine-in-name`, naming the study and the machine.
   and the parts in each. It is read from the folders as the layout declares
   them. The page's lists are drawn from it, and so are the graph's grouping
   folders, each a tag on its parts' cards. The global library is listed the
-  same way. In a folder femkit or a run writes, the door goes only as deep
-  as what it forms there (§ 4, `holds`): a stage's folder is listed with
-  its own files, and never walked further. What a run left inside it is
-  the jobs domain's.
+  same way. Listing walks the person's folders alone. A folder femkit or a
+  run writes is never walked: what the door forms there, it finds by the
+  same form (§ 4). What a run left inside a stage's folder is the jobs
+  domain's.
 - **Opening a project** reads the project file and every part the layout
   finds, each through its schema, and **each on its own**. A part that does
   not load is a finding on that part: its file, its key path and its reason.
@@ -534,8 +554,19 @@ written, `machine-in-name`, naming the study and the machine.
   `unloadable`, whose subject is the address asked for
   ([`core.md`](core.md) § 9). A `NodeFile` the graph gives for it carries no
   text, SHA-256 or save ([`web.md`](web.md) § 7.6).
-- **Every operation** (check, graph, prep, the page) receives the opened
-  project. None reads a file again on its own.
+- **The opened project.** An invocation, a command or a call the page
+  makes, opens its project once ([`api.md`](api.md) § 2.4). Every operation
+  it runs is handed the opened project whole: the check, the graph, prep,
+  the page's reads. None reads a file again on its own.
+  - It holds the person's parts, with each file's bytes and SHA-256.
+  - It holds what femkit derives for the design layer: each study's cases
+    and its kept definitions, found by the layout's forms (§ 4).
+  - It holds nothing of `runs/`. A run folder is read through the opened
+    run folder ([`jobs.md`](jobs.md) § 1).
+  - It is handed from operation to operation, and never held in the
+    invocation's context: no answer the registry hands needs it
+    ([`api.md`](api.md) § 6). A save's other side is built from this side's
+    bytes and the saved text ([`workflow.md`](workflow.md) § 10).
 - **One part's file read on its own**, without opening the project, is the
   door's `read_alone(project, layout, address)`. It gives the text of the
   part's own file where the layout puts it, or None where it is not there.
@@ -549,12 +580,16 @@ written, `machine-in-name`, naming the study and the machine.
   `write_output(opened, path, data)` writes the file whole, as JSON
   (`core.md` § 4). Each takes a path from the project's folder. Each
   refuses a path outside a folder that the layout declares femkit writes
-  (§ 7), as a `UsageError` `not-femkits`. A stage folder and a job folder
-  are formed by the door alone, each under the study's run folder for a
-  machine, `runs/<study>/<machine>/`, in the form the layout's `holds`
-  declares (§ 4): `stage_folder(opened, study, machine, kind, id)` and
-  `job_folder(opened, study, machine, name)`. The jobs domain writes inside
-  them ([`jobs.md`](jobs.md)).
+  (§ 7), as a `UsageError` `not-femkits`. A study's run folder for a
+  machine, `runs/<study>/<machine>/`, is formed by the door alone,
+  `run_folder(opened, study, machine)`. So are a stage folder and a job
+  folder inside it, in the form the layout's `holds` declares (§ 4):
+  `stage_folder(opened, study, machine, kind, id)` and
+  `job_folder(opened, study, machine, name)`. The jobs domain opens the run
+  folder, and writes inside them ([`jobs.md`](jobs.md) § 1). A folder named
+  alone is read back by the same form: its machine, and its kind and ID
+  (`stage_at`) or its name (`job_at`). So a folder a command names, and a
+  run folder copied with no project, read as one the door formed.
 - **A global library** is read through the door too. Opening a project
   lists each library's materials and its record of femkit's copies. It
   loads each library material that a loaded part names
@@ -603,9 +638,10 @@ written, `machine-in-name`, naming the study and the machine.
   - Its plan is the change's impact, shown before it writes
     ([`workflow.md`](workflow.md) § 10). The impact says what the new text
     breaks, which promise it breaks, what it makes impossible, and which
-    stages it makes anew. For that, the door opens the project with that one
-    file's text in place of the file's, in memory
-    (`open_project(…, texts={address: text})`).
+    stages it makes anew. For that, the door builds the project as it would
+    be, in memory: the opened project's own bytes, with that one file's
+    text in place of the file's. That side is never held in the context
+    (§ 6).
   - It formats nothing, keeps no history and offers no undo. The person's
     own tools keep the history.
   - It is declared in `workflow`, the lowest layer that reads every
@@ -752,7 +788,10 @@ written, `machine-in-name`, naming the study and the machine.
       it with its files.
     - The layout declares that folder inside the demo (§ 4,
       `[folders.replaced]`). femkit is its writer. It is project data that
-      moves with the project, and it is never read as parts.
+      moves with the project, and it is never read as parts. The layout
+      declares too that each moment's folder holds the demo's run folders
+      as they stood (`copies`), so a job going there is found (below,
+      managing projects).
     - `<moment>` comes from `clock.moment_name`, taken when the demo's
       replacement runs. The plan names what goes aside into `replaced/`, but
       never the moment, which the outcome names ([`api.md`](api.md) § 3).
@@ -820,7 +859,11 @@ written, `machine-in-name`, naming the study and the machine.
       that shares this home, which cannot be asked from here: *on HOST: ask
       there*. The one test of whether a job runs in a folder is the jobs
       domain's: the newest start record of each job folder in it, asked
-      once ([`jobs.md`](jobs.md) § 5.1, the job's word).
+      once ([`jobs.md`](jobs.md) § 5.1, the job's word). The job folders
+      are found by the layout's job form, in its `runs/` and in each old
+      copy under `replaced/` (`copies`, § 4), never by walking the folder.
+      So a job of a study since renamed or removed is found too
+      ([`jobs.md`](jobs.md) § 5.4).
     - Past that, for a folder under `demos/`, a demo's states (`demo.toml`,
       above).
     - Otherwise `free`.
@@ -1077,6 +1120,12 @@ Its states are `unloadable`, `errors`, `uses_errors` and, otherwise,
 table's, rendered from it into
 [`../reference/states.md`](../reference/states.md).
 
+Each part is seen in the one shape every view gives, by its address: its
+state, the state's word and its next steps ([`core.md`](core.md) § 7). The
+parts are observed once in an invocation and held for it
+([`api.md`](api.md) § 2.4), so every reader in that invocation reads the
+same state.
+
 A project's state is a count over its parts. It is never a machine of its
 own. Each state's block word ([`web.md`](web.md) § 7.6) is declared beside
 it, in the same file's `[shows]` ([`core.md`](core.md) § 7). A part the
@@ -1086,10 +1135,12 @@ made from it is out of date, and the workflow diagram shows it so
 
 **A study that uses a broken part** is in `uses_errors`. It reads *needs
 attention*, though it has no error of its own. Its card shows one line, why
-`study prep` cannot make its cases, and the line names the part:
-"`study:potential_distribution` uses `physics:electrostatics`, which has a
-problem", or, where the part does not load, the door's own refusal,
-"`physics:electrostatics` does not load". It offers no `study prep` until
+`study prep` cannot make its cases, and the line names the part by its
+kind and its name, as a card names a part ([`web.md`](web.md) § 7.6):
+"uses the physics `electrostatics`, which has a problem", or, where the
+part does not load, "the physics `electrostatics` does not load". The
+command line's refusal of `study prep` names it by its address, which a
+command takes back. It offers no `study prep` until
 that part is fixed. The error stays on the part that has it, on that part's
 own card, and the study carries no copy of it. Once the part is fixed, the
 study is in its own state again.

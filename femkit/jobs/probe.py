@@ -28,15 +28,12 @@ from femkit.envs.manager import made, resolve
 from femkit.envs import state as env_state
 from femkit.envs.state import gpu, observe
 from femkit import schedulers
-from femkit.jobs.record import SCHEMA, MachineRecord, host_identity, settings_now
+from femkit.schedulers import unknown
+from femkit.jobs.record import SCHEMA, MachineRecord, settings_now
 from femkit.jobs.requests import JOB_PROBE
 
 MEMINFO = Path("/proc/meminfo")
 ENTERS = "enters"   # the program that says which prefix the manager's `run` enters, by its name in programs.toml
-
-
-def unknown(reason: str) -> dict:
-    return {"unknown": reason}
 
 
 def declarations(pairs: list[str]) -> dict[str, str]:
@@ -184,7 +181,7 @@ def measure(ctx: Context, scheduler: str | None, declared: dict[str, str]) -> Ma
         notes += found["notes"]
         sources.update(found["sources"])
     else:
-        identity, partitions, queues = host_identity(), {}, []
+        identity, partitions, queues = dirs.host(), {}, []
         sources["identity"] = "the host name"
 
     data = {

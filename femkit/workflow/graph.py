@@ -34,13 +34,16 @@ here reads the run layer's table of where each tool runs; the run layer places e
 machine, the environment and the folder its own (`jobs.writing.Placed`; framework.md § 7.1).
 
 Each stage is a node of the vocabulary's one graph document (web.md § 7.6), of the family `stage` —
-its address, kind, typed ports, `record`, the parts and stages its record names and its study — a
-solve's physics and component among them, the parts what its engine's writer is handed is read
-from — for a kind keyed by the engine, the engine, and its design facts: each axis value on the
-first stage whose documents it changes, the loop on the solve (`graph`). A wire joins each output to
-the input it feeds. Where each stage lies is one rule (`boxed`): the study's geometries in its one
-shared box, every other stage in its case's box; the boxes are the study's jobs (jobs.md § 1.2).
-Its run part — state, word, actions and its run's facts — is the run layer's to lay over it.
+its address, kind, called by its kind and, where its job holds several of its kind, what tells it
+apart (`_called`), typed ports that say no word, `record`, the parts and stages its record names and
+its study — a solve's physics and component among them, the parts what its engine's writer is
+handed is read from — each by what a person calls it, for a kind keyed by the engine, the engine,
+and its design facts: each axis value on the first stage whose documents it changes, the loop on the
+solve, and how many cases share a geometry (`graph`). A wire joins each output to the input it
+feeds. Where each stage lies is one rule (`boxed`): the study's geometries in its one shared box,
+`geometry`, every other stage in its case's box, named by the case's axis values; the boxes are the
+study's jobs (jobs.md § 1.2). Its run part — state, word, actions and its run's facts — is the run
+layer's to lay over it.
 
 Whether the engine's plan realises the study's mesh at each geometry order of its cases is asked
 when an engine is chosen (`taking`, the models' one rule `study.takes`; workflow.md § 2.2).
@@ -55,9 +58,9 @@ from femkit.core import text
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
-from femkit.core.schema import field_extras, render
-from femkit.core.sentence import Sentence, say
-from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Wire
+from femkit.core.schema import field_extras
+from femkit.core.sentence import Sentence, say, spoken
+from femkit.core.view import CASE, IN, OUT, SHARED, STAGE, Box, Fact, Graph, GraphNode, GraphPort, Named, Wire
 from femkit.definitions import catalogue
 from femkit.definitions.meshers import EngineRoute, blocks, route
 from femkit.definitions.stages import ENGINE, PYTHON, TOOL_FIELDS, ZIP, ConceptualStep, StageKind, Stages, is_placeholder
@@ -72,6 +75,9 @@ from femkit.projects.door import Opened, ProjectPart
 from femkit.workflow import identity
 
 NO_INPUT = "no-input"   # the study's mesh no block of the engine's plan makes (workflow.md § 2.2)
+#: The study's shared box's name, its geometries', shared by every case and every engine: its job's
+#: name too, the geometry job (web.md § 7.6; jobs.md § 1.2).
+GEOMETRY = "geometry"
 #: A solve's fidelity while no match exists for it (models.md § 10.1): the one home of its words,
 #: `case show`'s and `result show`'s.
 NOT_MATCHED = "not matched"
@@ -381,7 +387,7 @@ def derive(ctx: Context, opened: Opened, c: Checking, study: ProjectPart, made_n
     handing = identity.Handing(units=units, artifacts=k.artifacts, programs=k.programs,
                                status=k.stages.status,
                                formulation=formulation, opened=opened,
-                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project)))
+                               check=tuple(part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened)))
     readers, read_after = _readers(opened, study), _read_after(k, given)
     held = [r for r in readers if part_state.errors(opened, r, found)]
     readers = [r for r in readers if r not in held]
@@ -454,7 +460,7 @@ def _held_back(ctx: Context, opened: Opened, part: ProjectPart, study: ProjectPa
     return door.finding(opened, part.address, code=PART_ERRORS, severity="warning",
                         sentence=say("{part} has errors, so its stages of {study} are held back until they are fixed",
                                      part=called(part.address), study=study.address.name),
-                        next=part_state.checking(ctx, opened.project.root, opened.layout, opened.project))
+                        next=part_state.checking(ctx, opened.project.root, opened.layout, opened.project, opened))
 
 
 def writer_of(ctx: Context, opened: Opened, study: ProjectPart) -> Callable[[identity.Record, cases.Case], Any]:
@@ -562,27 +568,63 @@ def boxed(derived: Derived) -> list[tuple[str | None, list[str]]]:
     return out
 
 
-def _boxes(derived: Derived, shown: Any) -> list[Box]:
+def box_label(c: Checking, derived: Derived, case_id: str | None) -> str:
+    """What a person calls a box, its job's name in the run layer's words (web.md § 7.6): the study's
+    geometries `geometry`; a case's box its axis values, as its label writes them, `size-0.05m`
+    (`axes.label`), or, for a study whose cases no axis makes, the engine, as its one job is named
+    (jobs.md § 1.2) — the same with a machine or without."""
+    if case_id is None:
+        return GEOMETRY
+    made = next(m for m in derived.made if m.id == case_id)
+    return axes.label(c, derived.study, made.point) or derived.engine
+
+
+def _boxes(c: Checking, derived: Derived) -> list[Box]:
     """The graph's boxes, by the one rule of where a stage lies (`boxed`): each case a box, and the
-    study's geometries in a box of kind `shared` that serves every case box, its address theirs
-    joined by `+`, its tag ``shown``'s, counting the cases (web.md § 7.6)."""
+    study's geometries in a box of kind `shared`, its address the case boxes' joined by `+`; each
+    called by `box_label` (web.md § 7.6)."""
     study = derived.study.address.name
     address = {case_id: door.case_file(derived.opened, study, case_id) for case_id, _ in derived.cases}
-    served = list(address.values())
-    return [Box(address="+".join(served), label=render(shown.shared, {"cases": text.count(len(served), "case")}),
-                kind=SHARED, members=members, serves=served) if case_id is None
-            else Box(address=address[case_id], label=cases.short(case_id), kind=CASE, members=members)
+    return [Box(address="+".join(address.values()) if case_id is None else address[case_id],
+                label=box_label(c, derived, case_id), kind=SHARED if case_id is None else CASE, members=members)
             for case_id, members in boxed(derived)]
+
+
+def _called(c: Checking, derived: Derived, boxes: list[Box]) -> dict[str, str]:
+    """What a person calls each stage, by its address (web.md § 7.6): its kind; where its box holds
+    several of its kind, with what its record tells it apart by, as its kind's `per` makes several —
+    the part it brings, one for each part reading the study; the tool it runs, one for each
+    translator; else the axis values that reach it, as a case's label writes them — `observe
+    midpoint_potential`, `geometry side-1m`."""
+    out = {a: s.kind for a, s in derived.stages.items()}
+    for box in boxes:
+        kinds = [derived.stages[a].kind for a in box.members]
+        for a in box.members:
+            s = derived.stages[a]
+            if kinds.count(s.kind) < 2:
+                continue
+            if "reader" in s.declared.per and s.part is not None:
+                apart = s.part.address.name
+            elif "translator" in s.declared.per and s.tool is not None:
+                apart = s.tool
+            else:
+                point = s.made_case.point if s.made_case is not None else {}
+                apart = axes.label(c, derived.study, {k: v for k, v in point.items()
+                                                      if axes.changes(c, derived.study, k) in s.documents})
+            out[a] = f"{s.kind} {apart}" if apart else s.kind
+    return out
 
 
 def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
     """Each stage's design facts, by its address (workflow.md § 3, "Where an axis enters"; web.md
     § 7.6): in each case's stages, in the order they take from each other, each of its axis values on
     the first stage whose documents hold the document that value changes (`axes.changes`), under the
-    axis's short name; and the loop's axes and how many sets it runs on the first stage whose
+    axis's short name; the loop's axes and how many sets it runs on the first stage whose
     documents hold the writer input, the solve, under the label ``shown`` gives it, said by the
-    message renderer, the axes joined by its one joiner (core.md § 12). Read from the
-    documents alone, never from a kind's name; each fact once, where several cases share a stage."""
+    message renderer, the axes joined by its one joiner (core.md § 12); and on each of the study's
+    shared stages, its geometries, that two or more cases take from, how many, under ``shown``'s
+    label — one a single case takes from says nothing of it. Read from the documents and the cases'
+    chains alone, never from a kind's name; each fact once, where several cases share a stage."""
     study = derived.study
     keys = list(study.data.axes)
     names = axes.short_names(keys)
@@ -604,33 +646,58 @@ def _facts(c: Checking, derived: Derived, shown: Any) -> dict[str, list[Fact]]:
         looped = [names[k] for k in keys if k not in m.point]
         if looped and (at := first(members, identity.WRITER_INPUT)) is not None:
             sets = say(text.count(max(len(m.sets), 1), "set"))
-            out.setdefault(at, []).append(Fact(label=shown.loop, value=str(say("{axes} in {sets}", axes=looped,
-                                                                                    sets=sets))))
+            out.setdefault(at, []).append(Fact(label=shown.loop, value=str(say(shown.looped, axes=looped,
+                                                                                         sets=sets))))
+    shared = next((members for case_id, members in boxed(derived) if case_id is None), [])
+    for a in shared:
+        served = sum(a in members for _, members in derived.cases)
+        if served > 1:
+            out.setdefault(a, []).append(Fact(label=shown.shared, value=text.count(served, "case")))
     return {a: list({(f.label, f.value): f for f in held}.values()) for a, held in out.items()}
+
+
+def named(ctx: Context, c: Checking, derived: Derived) -> dict[str, str]:
+    """What a person calls each stage in a text other than its card, by its address (web.md § 7.6): a
+    case's stage by its label and its case's job, in `[shown]`'s words, `mesh of size-0.05m`; a stage of
+    the study's shared box, a geometry the cases share, by its label alone — what is made from it and
+    what a run read say it by."""
+    shown, boxes = catalogue.stages(ctx).shown, _boxes(c, derived)
+    called, job = _called(c, derived, boxes), {m: b.label for b in boxes if b.kind == CASE for m in b.members}
+    return {a: str(say(shown.of_job, stage=called[a], job=job[a])) if a in job else called[a] for a in derived.stages}
 
 
 def graph(ctx: Context, c: Checking, derived: Derived) -> Graph:
     """The workflow graph's document (web.md § 7.6; workflow.md § 3): its stages drawn with no
-    machine — each node's design part, its ports, its design facts (`_facts`) and its wires, and the
-    boxes (`_boxes`). A machine's run facts are laid over it by the run layer (`jobs.flow`), which
-    reads it and changes nothing of it."""
+    machine — each node called by what a person calls it (`_called`), its design part, its ports, which
+    say no word — a wire's colour, the legend and the wire itself say what flows — its design facts
+    (`_facts`), what it is made from, each by what a person calls it, and its wires, and the boxes
+    (`_boxes`). A machine's run facts are laid over it by the run layer (`jobs.flow`), which reads it and
+    changes nothing of it."""
     declared = catalogue.stages(ctx)
     shown = declared.shown
-    facts = _facts(c, derived, shown)
-    feeds: dict[tuple[str, str], list[str]] = {}
-    wires = []
-    for s in derived.stages.values():
-        for role, i in s.takes.items():
-            feeds.setdefault((i.source.address, i.role), []).append(s.address)
-            wires.append(Wire(source=i.source.address, source_port=i.role, target=s.address, target_port=role,
-                              type=i.type))
+    facts, boxes = _facts(c, derived, shown), _boxes(c, derived)
+    called, of_job = _called(c, derived, boxes), named(ctx, c, derived)
+    wires = [Wire(source=i.source.address, source_port=i.role, target=s.address, target_port=role, type=i.type)
+             for s in derived.stages.values() for role, i in s.takes.items()]
+    parts = {str(p.address): p for p in derived.opened.parts.values()}
+
+    def made_from(address: str) -> Named:
+        """A part or a stage a stage's record names, by what a person calls it: a stage as any text but its
+        card calls it (`named`), a part by its kind and its name, as a card names a part (web.md § 7.6)."""
+        part = parts.get(address)
+        if address in of_job:
+            return Named(address=address, label=of_job[address])
+        said = say("{kind} {name}", kind=spoken(part.address.kind), name=part.address.name) \
+            if part is not None and part.address.name is not None else address
+        return Named(address=address, label=str(said))
+
     nodes = []
     for s in derived.stages.values():
-        ports = [GraphPort(name=role, side=IN, accepts=[i.type], many=False, names=[i.source.address])
-                 for role, i in s.takes.items()]
-        ports += [GraphPort(name=role, side=OUT, accepts=[ty], many=False, names=feeds.get((s.address, role), []))
-                  for role, ty in s.gives.items()]
-        nodes.append(GraphNode(address=s.address, family=STAGE, kind=s.kind, type=s.tool, label=s.kind,
+        ports = [GraphPort(name=role, side=IN, accepts=[i.type]) for role, i in s.takes.items()]
+        ports += [GraphPort(name=role, side=OUT, accepts=[ty]) for role, ty in s.gives.items()]
+        nodes.append(GraphNode(address=s.address, family=STAGE, kind=s.kind, label=called[s.address],
                                section=declared.kinds[s.kind].section,   # its card wears it (web.md § 7.6)
-                               ports=ports, facts=facts.get(s.address, []), record=s.parts, engine=s.engine))
-    return Graph(nodes=nodes, wires=wires, boxes=_boxes(derived, shown))
+                               ports=ports, facts=facts.get(s.address, []),
+                               record=[made_from(a) for a in s.parts], engine=s.engine))
+    return Graph(nodes=nodes, wires=wires, boxes=boxes)
+

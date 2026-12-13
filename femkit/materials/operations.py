@@ -33,7 +33,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import persist, text, view
+from femkit.core import persist, reports, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
@@ -65,12 +65,12 @@ class ImportOutcome(Outcome):
     @builtins.property      # `property`, above, is the field naming the material's property
     def report(self) -> view.Report:
         if self.status != "done":
-            return view.Report(blocks=[view.Text(text=f"{text.path(self.path)} is not made")])
+            return view.Report(blocks=[view.Text(text=reports.line(MATERIAL_IMPORT, "not_made", path=Path(self.path)))])
         return view.Report(blocks=[
-            view.Text(text=f"made the material {self.name} in {text.path(self.path)}: its {self.property}, the "
-                           f"dataset {self.dataset}"),
+            view.Text(text=reports.line(MATERIAL_IMPORT, "made", name=self.name, path=Path(self.path),
+                                        property=self.property, dataset=self.dataset)),
             view.Table.of(ImportOutcome, [{"files": f} for f in self.files], "files"),
-            *([view.Next(label="check the project it is in", actions=self.next)] if self.next else [])])
+            *([view.Next(label=reports.line(MATERIAL_IMPORT, "check"), actions=self.next)] if self.next else [])])
 
 
 def _library(ctx: Context, layout: Layout, kind: str) -> Home:
@@ -208,5 +208,5 @@ class MaterialImport:
         return ImportOutcome(plan=plan, status=status, log=str(log), name=held["name"], path=held["path"],
                              property=held["property"], dataset=held["dataset"],
                              files=list(held["files"]) if status == "done" else [],
-                             next=state.checking(ctx, location.root(ctx), layout, home)
+                             next=state.checking(ctx.fresh(), location.root(ctx), layout, home)
                              if status == "done" and isinstance(home, Project) else [])

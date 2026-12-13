@@ -86,10 +86,11 @@ and the states it reports
   Not built yet (plan § 4, T, "The map"): the engine tier holding each map
   row's `checked` run to its line and to the exact answer
   ([`translation.md`](translation.md) § 8).
-- **The web tier's browser tests** (`tests/web/test_canvas.py`) drive the
-  built page in a headless chromium, through Playwright and
-  pytest-playwright. These are the `web` environment's opt-in test tooling,
-  which a plain install leaves out ([`envs.md`](envs.md) § 3.7).
+- **The web tier's browser tests** (`tests/web/test_canvas.py`,
+  `tests/web/test_page_reads.py`) drive the built page in a headless
+  chromium, through Playwright and pytest-playwright. These are the `web`
+  environment's opt-in test tooling, which a plain install leaves out
+  ([`envs.md`](envs.md) § 3.7).
   - The tooling lives in the environment the tier runs in, not in one of its
     own. The browser tests start the real server, so the process running
     them needs femkit's own imports and flask, which are the `web`
@@ -144,11 +145,17 @@ home folder of its own, `HOME`.
     end, by the same call. What the test added never reaches a test its
     process runs after it. What femkit's own names registered is never
     touched: femkit keeps no function to take a registration back.
-  - A reading is counted from what the process is observed to open: the
-    interpreter's own audit event, `open`, which the kit counts. A time
-    limit or a thread count of the server's, and the documents the viewer
-    shows, are each handed by the server's caller, as the server's child
-    hands femkit's own. None is set by replacing the name that holds it.
+  - A reading is counted from what the process is observed to do, by the
+    interpreter's own audit events, which the kit counts: each file opened,
+    `open`, and each folder listed, `os.scandir` and `os.listdir`. So a
+    test holds what one invocation reads: each file opened once
+    ([`api.md`](api.md) § 2.4), and no folder femkit or a run writes listed
+    but those the layout's forms name ([`projects.md`](projects.md) § 4).
+    It counts on a project shaped as the case the reads were measured on: a
+    demo replaced three times, with three cases run. A time limit or a
+    thread count of the server's, and the documents the viewer shows, are
+    each handed by the server's caller, as the server's child hands
+    femkit's own. None is set by replacing the name that holds it.
   - The runner's own tests, `tests/basic/test_testrun.py`, replace names of
     the runner, which is no part of femkit (§ 4.1).
   - A test that needs another machine states it through what states a
@@ -319,7 +326,7 @@ run, naming what changed:
   ([`framework.md`](framework.md) § 1), no duplicated or hand-made code,
   and the page naming no field ([`web.md`](web.md) § 12). No test reads
   code: this is the person's decision. There is one exception, theirs too,
-  in two parts:
+  in three parts:
   - A generated file is checked against its source, so a change made
     without regenerating fails. The reference pages are rendered again and
     compared ([`definitions.md`](definitions.md) § 2.3). The page's bundle
@@ -330,6 +337,10 @@ run, naming what changed:
     Every command and option it names is one femkit has. Every command
     femkit has appears in it. Every link resolves
     ([`../README.md`](../README.md) § 3.1).
+  - The map of the packages is held to the tree. Every directory git keeps
+    under the folders it maps has a row, and every section a row cites is
+    one its document holds ([`framework.md`](framework.md) § 1). The test
+    reads the list of files and the documents, never a file's code.
 - **Colours a person must tell apart are measured, never judged by eye.**
   The colour-blind preset promises that every colour carrying meaning by
   its colour alone stays apart, within its set, for a person blind to some

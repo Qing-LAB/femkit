@@ -337,6 +337,23 @@ def test_a_job_launched_on_another_host_holds_the_project_and_its_address_never_
     assert addresses.moved(root / "first", None) == [] and addresses.find(there.id).value == there
 
 
+def test_a_job_going_in_a_demos_old_copy_of_its_runs_holds_the_demo(root):
+    """Fails if a job still going in an old copy of a demo's run folders — moved aside into
+    `replaced/` by the demo's replacement, and started there by hand — leaves the demo's folder
+    free, or its `job cancel` names another folder than the job's there (projects.md § 4: "So a job
+    going in an old copy of a run folder is found as one in `runs/` is, and its project's folder is
+    `in_job`"; jobs.md § 5.4: "in the folder's `runs/` and in each old copy under `replaced/`")."""
+    kit.apply("project.demos", names=["laplace_square"])
+    job = job_folder(demo(root)).relative_to(demo(root))
+    kit.rewrite(demo(root) / "project.toml", 'description', '# mine\ndescription')
+    (row,) = kit.apply("project.demos", names=["laplace_square"]).demos
+    moved = Path(row.aside) / job
+    kit.job_going(moved)
+    (listed,) = [p for p in kit.run("project.list").projects if p.name == "demos/laplace_square"]
+    assert listed.state == "in_job"
+    assert f"femkit job cancel {moved}" in [a.command for a in listed.actions]
+
+
 def test_remove_then_restore_round_trips_through_the_trash(root):
     """Fails if `project remove` deletes anything, puts the project anywhere but
     `.trash/<flat name>-<moment>/`, keeps an ended job's address, lists the entry other than under

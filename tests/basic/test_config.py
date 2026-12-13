@@ -14,7 +14,7 @@ from femkit.core.operations import Context
 from femkit.core.errors import UsageError
 from femkit.core.persist import key_comments
 from femkit.core.schema import DefinitionError
-from femkit.definitions.catalogue import load_schedulers
+from femkit.definitions import catalogue
 
 # Every measured key given, so no measurement runs (basic tier).
 GIVEN = {"cuda_architectures": ["80"]}
@@ -117,13 +117,13 @@ def test_config_writes_its_file_and_a_path_it_holds_from_home(tmp_path, monkeypa
     file = settings.config_file()
     assert file.is_relative_to(tmp_path)
     said = apply("config.set", key="paths.projects", value=[str(tmp_path / "projects")]).text()
-    assert said.endswith(f"in ~/{file.relative_to(tmp_path)}") and str(tmp_path) not in said
+    assert said.endswith(f"in `~/{file.relative_to(tmp_path)}`") and str(tmp_path) not in said
     shown = run("config.show")
     held = shown.model_dump(mode="json")
     assert held["file"] == str(file)
     assert {r["key"]: r["value"] for r in held["rows"]}["paths.projects"] == str(tmp_path / "projects")
     text = shown.text()
-    assert f"read ~/{file.relative_to(tmp_path)}" in text and "~/projects" in text and str(tmp_path) not in text
+    assert f"read `~/{file.relative_to(tmp_path)}`" in text and "~/projects" in text and str(tmp_path) not in text
     listed = run("config.path")
     assert {d.name: d.path for d in listed.folders}["config"] == str(dirs.config_dir())
     assert f"~/{dirs.config_dir().relative_to(tmp_path)}" in listed.text() and str(tmp_path) not in listed.text()
@@ -210,7 +210,7 @@ def test_a_login_node_with_only_the_submit_command_is_detected_as_its_scheduler(
     submit.write_text(tripwire_script)  # located, never run
     submit.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_dir))
-    kind, _why = probe.detect_scheduler(load_schedulers(kit.ctx().definitions))
+    kind, _why = probe.detect_scheduler(catalogue.schedulers(kit.ctx()))
     assert kind == "slurm"
 
 

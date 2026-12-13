@@ -480,6 +480,13 @@ out = "cubic-bezier(0, 0, 0.2, 1)"
 linger = 6000
 poll = 1000
 
+# following a view that is live, every 5 s: a stage runs for seconds to hours, and one read of a
+# study's stages takes well under a second (0.23 s, measured on a demo replaced three times, three
+# cases run)
+
+# how often a view is read again while a job or a run it shows is running
+follow = 5000
+
 # ------------------------------------------------------------------ layers: each plane's order and elevation
 
 [layer.behind]

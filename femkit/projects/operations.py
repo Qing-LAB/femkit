@@ -24,13 +24,14 @@ from typing import Any, Iterator
 from pydantic import Field
 
 from femkit.config import settings
-from femkit.core import clock, dirs, persist, text, view
+from femkit.core import clock, dirs, persist, reports, text, view
+from femkit.core.commandline import spelling
 from femkit.core.errors import Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import (PAGE_ALONE, Context, FileOutcome, Outcome, Plan, Result, Step, operation,
                                     run_steps)
 from femkit.core.schema import Model, none_of
-from femkit.core.sentence import lines, say, spoken
+from femkit.core.sentence import Sentence, lines, say, spoken
 from femkit.definitions import catalogue
 from femkit.projects import demos, door, location, names, state
 from femkit.projects import layout as layouts
@@ -82,17 +83,20 @@ class ProjectList(Result):
     def report(self) -> view.Report:
         if self.trashed:
             return view.Report(blocks=[
-                view.Text(text=f"{text.count(len(self.trash), 'entry')} in the trash of {text.path(self.root)}"),
+                view.Text(text=reports.line(PROJECT_LIST, "trash", entries=say(text.count(len(self.trash), "entry")),
+                                            root=Path(self.root))),
                 view.Table.of(TrashRow, [{"entry": t.entry, "name": t.name, "removed": t.removed} for t in self.trash],
                               "entry", "name", "removed"),
-                *([view.Next(label="bring one back", actions=[t.restore for t in self.trash])] if self.trash else [])])
+                *([view.Next(label=reports.line(PROJECT_LIST, "restore"), actions=[t.restore for t in self.trash])]
+                  if self.trash else [])])
         return view.Report(blocks=[
-            view.Text(text=f"{text.count(len(self.projects), 'project')} in {text.path(self.root)}"),
+            view.Text(text=reports.line(PROJECT_LIST, "projects", projects=say(text.count(len(self.projects), "project")),
+                                        root=Path(self.root))),
             view.Table.of(ProjectRow, [{"name": p.name, "studies": text.show(p.studies),
                                         **({"demo": p.demo or ""} if any(q.demo for q in self.projects) else {})}
                                        for p in self.projects],
                           "name", "studies", *(["demo"] if any(q.demo for q in self.projects) else [])),
-            *([view.Next(label="for the demos", actions=self.next)] if self.next else [])])
+            *([view.Next(label=reports.line(PROJECT_LIST, "demos"), actions=self.next)] if self.next else [])])
 
 
 def _rows(ctx: Context, top: Path, layout: Layout) -> tuple[list[ProjectRow], list[view.Action]]:
@@ -170,11 +174,12 @@ class NewOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         if self.status != "done":
-            return view.Report(blocks=[view.Text(text=f"{text.path(self.path)} is not made")])
+            return view.Report(blocks=[view.Text(text=reports.line(PROJECT_NEW, "not_made", path=Path(self.path)))])
         return view.Report(blocks=[
-            view.Text(text=f"made {text.path(self.path)} from {self.source}: {text.count(len(self.copied), 'file')}"),
+            view.Text(text=reports.line(PROJECT_NEW, "made", path=Path(self.path), source=self.source,
+                                        files=say(text.count(len(self.copied), "file")))),
             view.Table.of(NewOutcome, [{"copied": f} for f in self.copied], "copied"),
-            *([view.Next(label="check the new project", actions=self.next)] if self.next else [])])
+            *([view.Next(label=reports.line(PROJECT_NEW, "check"), actions=self.next)] if self.next else [])])
 
 
 def _no_root(top: Path) -> Refused:
@@ -195,7 +200,8 @@ def _source(ctx: Context, given: str | None, top: Path, name: str) -> Project:
     templates = catalogue.templates(ctx)
     if given is None:
         raise UsageError(say("name what to copy with {option}: a template or one of your projects; the templates: "
-                             "{templates}", option="--from", templates=list(templates)), _choose(templates, name),
+                             "{templates}", option=spelling("source", NewRequest.model_fields["source"]).flag,
+                             templates=list(templates)), _choose(templates, name),
                          code="no-source", subject="source")
     names.check(given, what="a template's or a project's name")
     project = location.along(ctx, top, tuple(names.steps(given))) if top.is_dir() else None
@@ -314,7 +320,7 @@ class ProjectNew:
         status, log = run_steps(plan, ctx, observer, do)
         return NewOutcome(plan=plan, status=status, log=str(log), name=req.name, path=held["path"],
                           source=req.source or "", copied=held["files"] if status == "done" else [],
-                          next=state.checking(ctx, Path(held["root"]), layouts.read_once(ctx),
+                          next=state.checking(ctx.fresh(), Path(held["root"]), layouts.read_once(ctx),
                                               Project(Path(held["root"]), req.name)) if status == "done" else [])
 
 
@@ -364,9 +370,10 @@ class DemosOutcome(Outcome):
     def report(self) -> view.Report:
         done = self.status == "done"
         placed, replaced = (sum(d.task == how for d in self.demos) for how in (state.PLACE, state.REPLACE))
-        said = (f"{text.count(placed, 'demo')} placed and {replaced} replaced in {text.path(self.root)}" if done else
-                f"{text.count(placed, 'demo')} to place and {replaced} to replace in {text.path(self.root)}"
-                if self.status == "planned" else "the demos are not placed")
+        counted = dict(placed=say(text.count(placed, "demo")), replaced=say(str(replaced)), root=Path(self.root))
+        said = (reports.line(PROJECT_DEMOS, "placed", **counted) if done else
+                reports.line(PROJECT_DEMOS, "to_place", **counted) if self.status == "planned"
+                else reports.line(PROJECT_DEMOS, "not_placed"))
         rows = [{"name": d.name, "state": d.state, "does": d.does if done or d.task == state.LEAVE else f"to be {d.does}",
                  **({"aside": text.path(d.aside) if d.aside else ""} if any(e.aside for e in self.demos) else {})}
                 for d in self.demos]
@@ -375,7 +382,7 @@ class DemosOutcome(Outcome):
             view.Text(text=said),
             view.Table.of(DemoRow, rows, "name", "state", "does", *(["aside"] if any(e.aside for e in self.demos) else [])),
             *([view.Table.of(DemoRow, moved, "name", "moved")] if moved else []),
-            *([view.Next(label="check each", actions=self.next)] if self.next else [])])
+            *([view.Next(label=reports.line(PROJECT_DEMOS, "check"), actions=self.next)] if self.next else [])])
 
 
 @dataclass(frozen=True)
@@ -498,10 +505,10 @@ class ProjectDemos:
         held, aside = plan.holds, aside or {}
         rows = [DemoRow.model_validate({**r, **({"aside": aside[r["name"]]} if r["name"] in aside else {})})
                 for r in held["rows"]]
-        top, layout = Path(held["root"]), layouts.read_once(ctx)
+        top, layout, now = Path(held["root"]), layouts.read_once(ctx), ctx.fresh()    # as the folders are now
         return DemosOutcome(plan=plan, status=status, log=log, root=held["root"], demos=rows,
                             next=[a for r in rows if r.task != state.LEAVE
-                                  for a in state.checking(ctx, top, layout, Project(top, r.project))]
+                                  for a in state.checking(now, top, layout, Project(top, r.project))]
                             if status == "done" else [])
 
     def apply(self, plan: Plan, ctx: Context, observer) -> DemosOutcome:
@@ -546,12 +553,11 @@ class MoveOutcome(Outcome):
 
     @property
     def report(self) -> view.Report:
-        verb = self.how
-        said = (f"{self.project} {verb}: {text.path(self.path)}" if self.status == "done" else
-                f"{self.project} is to be {verb}: {text.path(self.path)}" if self.status == "planned" else
-                f"{self.project} is not {verb}")
-        return view.Report(blocks=[view.Text(text=said),
-                                   *([view.Next(label="then", actions=self.next)] if self.next else [])])
+        moved = dict(project=self.project, how=Sentence.plain(self.how), path=Path(self.path))
+        said = reports.line(PROJECT_RENAME, {"done": "moved", "planned": "to_move"}.get(self.status, "not_moved"),
+                            **moved)
+        return view.Report(blocks=[view.Text(text=said), *([view.Next(label=reports.line(PROJECT_RENAME, "then"),
+                                                                     actions=self.next)] if self.next else [])])
 
 
 def _jobs_step(moved: list[str], forget: bool) -> list[Step]:
@@ -582,7 +588,7 @@ class _Move:
         """The outcome's next steps, once moved: the check of the project where it arrived, as its
         folder's state allows it (projects.md § 8)."""
         top = location.root(ctx)
-        return state.checking(ctx, top, layouts.read_once(ctx), Project(top, at["name"]))
+        return state.checking(ctx.fresh(), top, layouts.read_once(ctx), Project(top, at["name"]))
 
     def observe(self, req: Any, ctx: Context) -> dict:
         """What the move rests on: where from and to, the files it moves, and the jobs launched from it."""
@@ -707,15 +713,15 @@ class ArchiveOutcome(FileOutcome):
 
     @property
     def report(self) -> view.Report:
-        said = (f"{self.name}: {text.count(self.files, 'file')}, {self.size} bytes, stored" if self.status == "done" else
-                f"{self.name} is to hold {text.count(self.files, 'file')}, {self.size} bytes, stored"
-                if self.status == "planned" else f"{self.name} is not made")
+        held = dict(name=self.name, files=say(text.count(self.files, "file")), size=say(str(self.size)))
+        said = reports.line(PROJECT_ARCHIVE, {"done": "stored", "planned": "to_store"}.get(self.status, "not_made"),
+                            **held)
         return view.Report(blocks=[
             view.Text(text=said),
             *([view.Table.of(LeftRow, [{"left": r.left, "why": r.why, "files": r.files, "size": r.size}
                                        for r in self.left], "left", "files", "size", "why")] if self.left else []),
-            *([view.Next(label="or copy the same files without a zip, on the machine they go to",
-                         actions=[self.rsync])] if self.rsync is not None else [])])
+            *([view.Next(label=reports.line(PROJECT_ARCHIVE, "rsync"), actions=[self.rsync])]
+              if self.rsync is not None else [])])
 
 
 @dataclass(frozen=True)
@@ -858,12 +864,11 @@ class UploadOutcome(Outcome):
 
     @property
     def report(self) -> view.Report:
-        how = "replacing the file there" if self.replaces else "a new file"
-        said = (f"wrote {self.file} in {self.project}: {self.size} bytes, {how}" if self.status == "done" else
-                f"{self.file} is to be written in {self.project}: {self.size} bytes, {how}"
-                if self.status == "planned" else f"{self.file} is not written")
-        return view.Report(blocks=[view.Text(text=said),
-                                   *([view.Next(label="then", actions=self.next)] if self.next else [])])
+        how = reports.said(PROJECT_UPLOAD, "replacing" if self.replaces else "new")
+        said = reports.line(PROJECT_UPLOAD, {"done": "wrote", "planned": "to_write"}.get(self.status, "not_written"),
+                            file=self.file, project=self.project, size=say(str(self.size)), how=how)
+        return view.Report(blocks=[view.Text(text=said), *([view.Next(label=reports.line(PROJECT_UPLOAD, "then"),
+                                                                     actions=self.next)] if self.next else [])])
 
 
 def _limit(ctx: Context, size: int) -> None:
@@ -940,7 +945,7 @@ class ProjectUpload:
         top = location.root(ctx)
         return UploadOutcome(plan=plan, status=status, log=log, project=held["project"], file=held["file"],
                              size=req.file.size, sha256=req.file.sha256, replaces=held["replaces"],
-                             next=state.checking(ctx, top, layouts.read_once(ctx), Project(top, held["project"]))
+                             next=state.checking(ctx.fresh(), top, layouts.read_once(ctx), Project(top, held["project"]))
                              if status == "done" else [])
 
     def apply(self, plan: Plan, ctx: Context, observer, upload) -> UploadOutcome:

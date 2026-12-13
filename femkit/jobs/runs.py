@@ -1,9 +1,12 @@
-"""The run door (jobs.md §§ 5.1–5.3, 5.6): a run's records, each read by its one model; the facts
-gathered from them; its state by the rules `femkit/data/states/run.toml` declares; a set's by
-`set.toml`'s; and the job's word, asked once and written once.
+"""The reader of one run (jobs.md §§ 5.1–5.3, 5.6): a run's records, each read once by its one model —
+its own copy of its request and of `prepared.json` among them; the facts gathered from them; its
+state by the rules `femkit/data/states/run.toml` declares; whether it finished, by the one reader of
+"finished" over those records; a set's state by `set.toml`'s; and the job's word, asked once and
+written once.
 
-Every reader of a run's state reads it here — `job status`, `job list`, a launch, and every
-reader above. A run with no `ended.json`, started on this host, is asked whether it still goes — by
+Every reader of a run's state reads it here, through the opened run folder (`jobs/folder.py`), which
+holds each run once observed — `job status`, `job list`, a launch, and every reader above. A run
+with no `ended.json`, started on this host, is asked whether it still goes — by
 its start record, `started.json`, its address: host, process ID, start time and boot ID — and a run
 found over is written into as `gone.json`, under its stage folder's lock taken for that write alone,
 so the run reads `failed` from then on wherever the folder is copied. A lock held, or a disk that
@@ -13,14 +16,14 @@ asked, and reads as its files say.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import clock, persist, process, states, text
+from femkit.core import clock, dirs, persist, process, states, text
 from femkit.core.errors import Busy
 from femkit.core.locks import subject_lock
 from femkit.core.operations import Context
@@ -32,7 +35,7 @@ from femkit.engines.stages import finished as reader
 from femkit.engines.stages.documents import CHECKED, ENDED, OUTPUTS, SHARED
 from femkit.engines.stages.monitor import CLOSED
 from femkit.definitions.stages import document as model
-from femkit.jobs import layout, record
+from femkit.jobs import folders, layout
 from femkit.jobs.request import JobRequest, context
 
 
@@ -157,15 +160,17 @@ def subject(folder: Path) -> str:
 
 @dataclass
 class RunFacts:
-    """What is observed of one run: its records, the job's word, and its own newest write."""
+    """What is observed of one run, each record read once: its records, its own copy of its request —
+    none where it does not read — and of `prepared.json`, the job's word, and its own newest
+    write."""
 
     run: Path
     here: str                                 # this machine's identity
     now: datetime
     files: layout.RunCatalogue                   # what each record of it is named
     records: dict[str, persist.Read] = field(default_factory=dict)
-    check_stated: bool = True                 # its own job.toml states a check, or does not read
-    outputs_exact: bool = False               # outputs.json records exactly the outputs its own job.toml lists
+    request: JobRequest | None = None         # its own copy of its request, read once; none where it does not read
+    prepared: persist.Read = field(default_factory=lambda: persist.Read(False))   # its copy of prepared.json
     closed: bool = False                      # the monitor's closing record is in monitor.log
     newest_write: float | None = None         # its newest own write, in seconds since the epoch
     asked: str | None = None                  # what asking for the job's word met that could not be written
@@ -174,8 +179,41 @@ class RunFacts:
         return self.records[role]
 
     @property
+    def check_stated(self) -> bool:
+        """Its own request states a check — or does not read, which cannot say it states none."""
+        return self.request is None or self.request.check is not None
+
+    @property
+    def outputs_exact(self) -> bool:
+        """Its `outputs.json` reads and records exactly the outputs its own request lists, a folder by
+        the files under it, one at least — by the one reader of "finished"'s own rule of it
+        (`reader.exactly`; jobs.md § 5.2, rule 1); false where either does not read."""
+        held = self[OUTPUTS]
+        return self.request is not None and held.reads and \
+            reader.exactly(reader.of_sets(self.request.outputs, self.request.sets), held.value.files)
+
+    @property
+    def finished(self) -> bool:
+        """Whether the run finished, by the one reader of "finished" over its records as read here
+        (jobs.md § 5.2): what every reader of femkit asks of a run, and nothing else."""
+        def plain(role: str) -> dict | None:
+            held = self[role]
+            return held.value.model_dump(mode="json", by_alias=True) if held.reads else None
+
+        if self.request is None:
+            return False
+        return reader.holds(self.request.model_dump(mode="json"), plain("ended"), plain(CHECKED), plain(OUTPUTS))
+
+    @property
     def started(self) -> RunStarted | None:
         return self["started"].value
+
+    @property
+    def going(self) -> bool:
+        """Whether the run has started and not ended, by its own records: `started.json` there, neither
+        `ended.json` nor the job's word, `gone.json`, and its wall not passed (`wall_passed`) — a run
+        started by hand with `bash run.sh` among them (api.md § 2.3; jobs.md §§ 5.1, 5.2, rule 5)."""
+        return self["started"].there and not self["ended"].there and not self["gone"].there and not self.wall_passed
 
     @property
     def wall_passed(self) -> bool:
@@ -192,12 +230,8 @@ class RunFacts:
         """The job folder that holds the run's stage, by its full path, as the run's own copy of
         `prepared.json` names it, from the stage folder; none where it names none (jobs.md § 3, step
         7)."""
-        try:
-            held = persist.read_json(self.run / self.files.name("prepared"))
-        except (OSError, ValueError):
-            return None
-        job = held.get("job") if isinstance(held, dict) else None
-        return str((self.run.parent / job).resolve()) if isinstance(job, str) else None
+        held = self.prepared
+        return str((self.run.parent / held.value.job).resolve()) if held.reads and held.value.job else None
 
 
 BINDING = states.Binding("run", {
@@ -226,23 +260,12 @@ def _records(files: layout.RunCatalogue, run: Path) -> dict[str, persist.Read]:
             **{kind: persist.read_record(run / files.record(kind), model) for kind, model in CHECKS.items()}}
 
 
-def _check_stated(ctx: Context, run: Path) -> bool:
+def _request(ctx: Context, run: Path) -> JobRequest | None:
+    """A run's own copy of its request, by the one reader; none where it does not read."""
     try:
-        return request_of(ctx, run).check is not None
+        return request_of(ctx, run)
     except DefinitionError:
-        return True        # a request that does not read cannot say it states none
-
-
-def _outputs_exact(ctx: Context, run: Path, records: dict[str, persist.Read]) -> bool:
-    """Whether the run's `outputs.json` reads and records exactly the outputs its own request lists,
-    a folder by the files under it, one at least — by the one reader of "finished"'s own rule of it
-    (`reader.exactly`; jobs.md § 5.2, rule 1); false where either does not read."""
-    try:
-        asked = request_of(ctx, run)
-    except DefinitionError:
-        return False
-    held = records[OUTPUTS]
-    return held.reads and reader.exactly(reader.of_sets(asked.outputs, asked.sets), held.value.files)
+        return None
 
 
 def _closed(files: layout.RunCatalogue, run: Path) -> bool:
@@ -251,17 +274,17 @@ def _closed(files: layout.RunCatalogue, run: Path) -> bool:
 
 
 def _newest_write(files: layout.RunCatalogue, run: Path) -> float | None:
-    own = files.own()
-    times = [p.stat().st_mtime for p in run.iterdir() if p.name in own and p.is_file()] if run.is_dir() else []
+    """The newest of the run's own writes, each by its name in the catalogue (jobs.md § 5.2, rule 5):
+    each file looked at where it lies, the run's folder never listed."""
+    times = [(run / name).stat().st_mtime for name in files.own() if (run / name).is_file()]
     return max(times) if times else None
 
 
 def facts(ctx: Context, run: Path, here: str, now: datetime) -> RunFacts:
-    """What is observed of ``run`` from its files alone."""
+    """What is observed of ``run`` from its files alone, each read once."""
     files = layout.read_once(ctx)
-    records = _records(files, run)
-    return RunFacts(run=run, here=here, now=now, files=files, records=records,
-                    check_stated=_check_stated(ctx, run), outputs_exact=_outputs_exact(ctx, run, records),
+    return RunFacts(run=run, here=here, now=now, files=files, records=_records(files, run), request=_request(ctx, run),
+                    prepared=persist.read_record(run / files.name("prepared"), folders.Prepared),
                     closed=_closed(files, run), newest_write=_newest_write(files, run))
 
 
@@ -278,28 +301,30 @@ def ask(ctx: Context, f: RunFacts) -> RunFacts:
         return f
     found = f"its process {job.pid} on {job.host} has ended"
     gone = Gone(time=clock.stamp(f.now), where=f.here, found=found)
+    written = False
     try:
         with subject_lock(subject(f.run.parent)):
-            if not (f.run / f.files.name("ended")).exists():   # read again under the lock: written since?
+            if not (f.run / f.files.name("ended")).exists():   # looked at again under the lock: written since?
                 write(f.run / f.files.name("gone"), gone)
+                written = True
     except Busy as exc:
         f.asked = f"the job's word is not written: {exc}"
     except OSError as exc:
         f.asked = f"the job's word is not written: {exc.strerror or exc}"
-    return facts(ctx, f.run, f.here, f.now) if f.asked is None else _with_word(f, gone)
+    if f.asked is None and not written:
+        return facts(ctx, f.run, f.here, f.now)                # it ended meanwhile: its records as they are now
+    return _with_word(f, gone)
 
 
 def _with_word(f: RunFacts, gone: Gone) -> RunFacts:
-    """The facts, with the job's word that could not be written held as read."""
-    records = {**f.records, "gone": persist.Read(True, gone)}
-    return RunFacts(run=f.run, here=f.here, now=f.now, files=f.files, records=records, check_stated=f.check_stated,
-                    outputs_exact=f.outputs_exact, closed=f.closed, newest_write=f.newest_write, asked=f.asked)
+    """The facts, with the job's word held as read: as written, or as it could not be written."""
+    return replace(f, records={**f.records, "gone": persist.Read(True, gone)})
 
 
 @dataclass(frozen=True)
 class RunSeen:
-    """One run as every reader shows it: its state, its card's word for it, its words, and, for a run
-    of sets, its count."""
+    """One run as every reader shows it: its state, its card's word for it, its words, whether it
+    finished, by the one reader of "finished", and, for a run of sets, its count."""
 
     run: Path
     state: Enum
@@ -308,14 +333,19 @@ class RunSeen:
     shows: str = ""     # its state's word, as its card shows it, by the machine it was observed by (web.md § 7.6)
     sets: dict[str, int] = field(default_factory=dict)   # a run of sets' count: how many, and of each word
 
+    @property
+    def finished(self) -> bool:
+        return self.facts.finished
+
 
 def observe(ctx: Context, run: Path) -> RunSeen:
-    """A run's state and its words, the job's word asked and written once (jobs.md §§ 5.1, 5.2) — for
-    a run of sets, its count among them (`count`, § 5.6)."""
-    f = ask(ctx, facts(ctx, run, record.host_identity(), ctx.now()))
+    """A run's state and its words, its records read once and the job's word asked and written once
+    (jobs.md §§ 5.1, 5.2) — for a run of sets, its count among them (`count`, § 5.6). The opened run
+    folder asks it once for each run, and holds what it saw."""
+    f = ask(ctx, facts(ctx, run, dirs.host(), ctx.now()))
     m = machine(ctx)
     state = m.observe(f)
-    counted = count(ctx, run)
+    counted = count(ctx, f)
     said = words(f, state, m)
     if counted:
         said = "; ".join(filter(None, [said, counted_words(counted)]))
@@ -355,14 +385,11 @@ def set_word(ctx: Context, folder: Path) -> Enum:
     return set_machine(ctx).observe(SetFacts(_records(files, folder)))
 
 
-def count(ctx: Context, run: Path) -> dict[str, int]:
-    """A run of sets' count (jobs.md § 5.6): how many sets, how many are done, how many of those were
-    taken over, and how many have each other word, each word where a set has it — every set's word
-    by `set.toml`'s rows (`set_word`); none for a run that is no run of sets."""
-    try:
-        names = request_of(ctx, run).sets
-    except DefinitionError:
-        return {}
+def count(ctx: Context, f: RunFacts) -> dict[str, int]:
+    """A run of sets' count (jobs.md § 5.6), from its facts ``f``: how many sets, how many are done, how
+    many of those were taken over, and how many have each other word, each word where a set has it —
+    every set's word by `set.toml`'s rows (`set_word`); none for a run that is no run of sets."""
+    run, names = f.run, f.request.sets if f.request is not None else None
     if not names:
         return {}
     m, files = set_machine(ctx), layout.read_once(ctx)
@@ -460,28 +487,6 @@ def _failed(f: RunFacts) -> list[str]:
     return out
 
 
-def finished(ctx: Context, run: Path) -> bool:
-    """Whether ``run`` finished, by the one reader of "finished" on its records, each by the
-    catalogue's name (jobs.md § 5.2): what every reader of femkit asks of a run, and nothing else."""
-    files = layout.read_once(ctx)
-    return reader.finished(str(run), request=files.name("request"), ended=files.name("ended"),
-                           checked=files.record(CHECKED), outputs=files.record(OUTPUTS))
-
-
-def newest_finished(ctx: Context, folder: Path) -> Path | None:
-    """The folder's newest run, where it finished, by the one reader of "finished" (jobs.md § 5.2):
-    what a stage taking from it waits on, and what is read of it; none for a folder with no run, or
-    whose newest run did not finish. Whether it finished is whether this is not none."""
-    found = runs(ctx, folder)
-    return found[-1] if found and finished(ctx, found[-1]) else None
-
-
-def newest(ctx: Context, folder: Path) -> RunSeen | None:
-    """The folder's newest run, observed; None when it has none."""
-    found = runs(ctx, folder)
-    return observe(ctx, found[-1]) if found else None
-
-
 def shared(ctx: Context, run: Path) -> persist.Read:
     """A run's record of what it shared, `shared.json` — each share, the run it was read in and how
     that run was found — read by its one model through the run door (jobs.md § 5.1): there or not,
@@ -492,6 +497,3 @@ def shared(ctx: Context, run: Path) -> persist.Read:
 def output(run: Path, name: str) -> Path:
     """Where the output ``name`` a request lists lies in ``run``, by its name there (jobs.md § 2)."""
     return run / name
-
-
-

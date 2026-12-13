@@ -19,12 +19,12 @@ from femkit.config import settings
 from femkit.config.operations import ConfigInit
 from femkit.config.probe import place
 from femkit.config.requests import CONFIG_INIT
-from femkit.core import commandline, dirs, persist, text, view
+from femkit.core import commandline, dirs, persist, reports, text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.schema import DefinitionError, Model
-from femkit.core.sentence import Sentence, say
+from femkit.core.sentence import Sentence, lines, say
 from femkit.definitions import catalogue
 from femkit.envs import control
 from femkit.envs.control import COMMAND
@@ -64,12 +64,13 @@ class DoctorResult(Result):
     def report(self) -> view.Report:
         marks = commandline.declared().marks           # a row's mark, a finding's: `commandline.toml`'s (api.md § 4.4)
         return view.Report(blocks=[
-            view.Text(text="this machine is ready" if self.ok() else "this machine is not ready"),
+            view.Text(text=reports.line(DOCTOR, "ready" if self.ok() else "not_ready")),
             view.Table.of(DoctorRow, [{"ready": marks.info if r.ready or not r.counted else marks.warning,
                                        "subject": r.subject,
                                        "state": r.state, "detail": r.detail} for r in self.rows],
                           "ready", "subject", "state", "detail"),
-            *(view.Next(label=f"for {r.subject}", actions=r.next) for r in self.rows if not r.ready and r.next)])
+            *(view.Next(label=reports.line(DOCTOR, "for", subject=r.subject), actions=r.next)
+              for r in self.rows if not r.ready and r.next)])
 
 
 UNKNOWN = "unknown"             # a row that cannot be observed: its detail says why (envs.md § 7.2)
@@ -200,20 +201,22 @@ class BootstrapOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         failed = [r.part for r in self.rows if r.status not in ("done", "left alone")]
-        problems = ([f"{text.count(len(failed), 'item')} did not finish ({', '.join(failed)})"]
-                    if failed else []) + (["doctor reports a problem"] if self.doctor and not self.doctor.ok() else [])
-        blocks = [view.Text(text="bootstrap did not finish: " + "; ".join(problems) if problems
-                            else "bootstrap complete: this machine is ready"),
+        problems = ([reports.said(ENV_BOOTSTRAP, "unfinished", items=say(text.count(len(failed), "item")),
+                                  parts=failed)] if failed else []) + \
+            ([reports.said(ENV_BOOTSTRAP, "doctor_problem")] if self.doctor and not self.doctor.ok() else [])
+        blocks = [view.Text(text=reports.line(ENV_BOOTSTRAP, "not_finished", problems=lines(problems, "; "))
+                            if problems else reports.line(ENV_BOOTSTRAP, "complete")),
                   view.Table.of(BootstrapRow, [{"part": r.part, "status": r.status, "detail": r.detail,
                                                 "log": r.log or ""} for r in self.rows],
                                 "part", "status", "detail", "log")]
         if self.doctor is not None:
             verdict, *rest = self.doctor.report.blocks
-            blocks += [view.Text(text=f"doctor: {verdict.text}"), *rest]
+            blocks += [view.Text(text=reports.line(ENV_BOOTSTRAP, "doctor", verdict=Sentence.plain(verdict.text))),
+                       *rest]
         if self.entry:
-            blocks.append(view.Next(label="to enter femkit's environment in a shell here", actions=self.entry))
+            blocks.append(view.Next(label=reports.line(ENV_BOOTSTRAP, "enter"), actions=self.entry))
         if self.next:
-            blocks.append(view.Next(label="then", actions=self.next))
+            blocks.append(view.Next(label=reports.line(ENV_BOOTSTRAP, "then"), actions=self.next))
         return view.Report(blocks=blocks)
 
 

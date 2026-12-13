@@ -131,6 +131,7 @@ start (§ 6).
 ```python
 class Result(Model):
     issues: list[Issue] = []
+    live: bool = False                    # what it shows may change with no action of the page's (below)
     def ok(self) -> bool                  # default: no issue of severity "error"
     report: Report                        # a property: what a person reads, as data (web.md § 7.7). Required:
                                           # a computed field of the result's schema, so its JSON carries it
@@ -149,6 +150,16 @@ class Outcome(Result):                    # the result of apply
   program reads is `model_dump(mode="json")`, and nothing else.
 - An operation whose answer is a verdict (`doctor`: ready or not) overrides
   `ok()`. The exit code follows it (§ 4.3).
+- **A result says whether it is live.** `live` is true where what the
+  result shows may change with no action of the page's, so the page reads
+  it again at an interval while it is ([`web.md`](web.md) § 9.1). Only
+  `study flow` sets it, from its run facts, never by a state's name: while
+  a job of its drawing goes, asked here by the job's word, or a run of one
+  of its stages has started, not ended and not passed its wall, by the
+  run's own records, as a stage run by hand with `bash run.sh` does
+  ([`jobs.md`](jobs.md) §§ 5.1, 5.2). A job started on another host cannot
+  be asked from here; its runs' records say whether it is live. Every
+  other result is never live. The command line prints nothing of it.
 - **Next steps come from the subject's table.** Every next step an
   operation gives, in its outcome, its refusal or a finding, is an action
   its subject's state allows. One function builds it, the state machines'
@@ -238,12 +249,31 @@ class Context:
   the same function, with a folder of its own
   ([ADR 0028](../decisions/0028-one-root-demos-no-test-switches.md) decision
   3; [`testing.md`](testing.md) § 2.1). A context's `fresh()` keeps its
-  folder. `ctx.env` is that environment, read once, for what an operation
+  folder. Two tables of femkit's own words are read from femkit's own
+  folder once, with no context, by one loader each: the command line's,
+  `commandline.toml` (§ 4), and each result's own report lines,
+  `reports.toml` ([`web.md`](web.md) § 7.7), since a report is built from
+  its result's fields alone (§ 2.3). `schema check` loads both. `ctx.env` is that environment, read once, for what an operation
   reads or passes on itself: the manager variable, a check's environment.
 - Domain data is loaded through `ctx.cached`, by the domain's own loader:
   `definitions.catalogue.load(ctx)`, `config.settings.load(ctx)`. So a file
   is read once per invocation, and a `DefinitionError` surfaces before any
   step.
+- **The two views.** A **view** answers, for a subject's address, its
+  state, the state's word and its next steps, in one shape
+  ([`core.md`](core.md) § 7). There are two. The design layer's is the
+  opened project, for each part ([`projects.md`](projects.md) §§ 6, 8).
+  The run layer's is the opened run folder, for each stage and job
+  ([`jobs.md`](jobs.md) § 1). Each reads a file once and observes a
+  subject once in an invocation, holds what it read for that invocation,
+  and goes with it.
+  - An opened run folder is held in the context, through `ctx.cached`: one
+    for each run folder the invocation reads.
+  - The opened project is handed whole from operation to operation, and
+    never held in the context ([`projects.md`](projects.md) § 6).
+  - `fresh()` starts with neither. An apply observes again with it (§ 3),
+    and so does what reads after its own writes or a wait: prep's next
+    steps, a cancel's outcome, and a launch waited on once its job ended.
 - The context carries no domain types, so the core stays free of domains.
 
 ## 3. Plan, then apply
@@ -593,11 +623,14 @@ written by [`../README.md`](../README.md) § 3.2.
 - **Values are shown as typed**, never as Python or JSON: a path as a path,
   a command line as a command line (`module load mamba`), a list joined by
   spaces, and `unset` and `none` in words (`text.show`).
-- **A state is said by its word, with its name beside it.** Wherever a
-  state is shown, on the command line as on the page, the card's word a
-  person reads comes first (`needs update`), then the state's own name
-  (`stale`) ([`web.md`](web.md) § 7.6). A subject that is not drawn as a
-  card has no word, and its state's name stands alone
+- **A state is said by its word** (the person, 2026-12-12). On the page, a
+  card, a chooser and the master list say the word a person reads
+  (`needs update`) ([`web.md`](web.md) § 7.6). The state's own name
+  (`not_run`) stands in the inspector alone, beside the word: the side
+  column's tab that shows one node whole ([`web.md`](web.md) § 2.2).
+  The command line has no inspector. It writes a state as its word,
+  then its name: `needs update (not_run)`. A subject that
+  is not drawn as a card has no word, and its state's name stands alone
   ([`core.md`](core.md) § 7).
 - **A sentence with values** — a refusal's, a finding's, a file's
   problem's — is a template with named values, and the message renderer
@@ -676,8 +709,6 @@ MACHINES: tuple[str, ...] = ("femkit.envs.control", "femkit.envs.state", ...)
                                              # declaring its states.Binding among its names
 def operations() -> dict[str, Operation]     # imports DOMAINS and PARTS when called, never at import
 def registrations() -> list[tuple[str, Registration]]   # what each module of PARTS registers, in their order
-def part_schemas() -> dict[str, type[Model]] # each part schema PARTS declare, by the key a layout names it
-                                             # by, each registered with the door
 def part_checks() -> dict[str, tuple[Check, ...]]   # each check PARTS declare, by the key of the schema it
                                              # checks, each registered with the check frame
 def register_parts(name, registers: Registration) -> None   # what the module `name` registers, with the door
@@ -760,7 +791,7 @@ it:
   - the projects domain is handed, by `projects.state.provide`, whether a
     job runs in a folder, the addresses of the jobs launched from this
     machine under it, and those addresses a move carries
-    (`jobs.stages.for_projects`; [`projects.md`](projects.md) § 7);
+    (`jobs.folder.for_projects`; [`projects.md`](projects.md) § 7);
   - the check frame is handed, by `projects.checking.provide_scripts`,
     where the run layer's table runs a script of the person's: for each
     part kind a stage kind brings, where its script runs and the modules it
@@ -784,6 +815,12 @@ it:
   keeps a registration of its own. The door and the check frame are each
   handed the whole, every name's together. Nothing takes one back but the same call
   with nothing in it.
+- **The reference.** `schema check` and `schema docs` (`femkit/reference.py`)
+  read every operation, those the page offers, every part schema and the
+  module that binds each state machine. The registry imports that module
+  for its operations, and hands it these, by `reference.provide`, in one
+  call, `_bind_reference`, made at femkit's start. So the module imports
+  nothing of the registry ([`framework.md`](framework.md) § 1).
 - **The server.** It hands the server what it loads before it starts
   (`femkit/server/startup.py`): the project layout, then the page's
   declaration, against the operations it collected ([`web.md`](web.md)

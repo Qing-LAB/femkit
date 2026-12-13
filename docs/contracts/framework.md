@@ -9,6 +9,7 @@ each other, and which contract governs each concern
 
 | rule | § |
 |---|---|
+| **The map**: each directory has one row, saying what it owns, its layer, and the sections to read first | 1 |
 | Packages depend downward only: **surfaces → registry → domains → core** | 1 |
 | The **core** is the one implementation of files, processes, locks, logs, schemas and state machines ([`core.md`](core.md)) | 2 |
 | Every operation is declared once and served by **generic surfaces** ([`api.md`](api.md)) | 2 |
@@ -22,109 +23,79 @@ each other, and which contract governs each concern
 
 ## 1. Packages and layers
 
-```text
-femkit/
-├── core/          what every package builds on (core.md), and the operation types (api.md)
-├── data/          the shipped definitions (definitions.md)
-├── engines/       the programs that run inside an environment, and the engine-specific
-│                  code femkit's own process runs. `stages/` holds the stage programs
-│                  femkit ships: the geometry's check, Gmsh's meshing, Netgen's meshing,
-│                  the mesh's check, the pass-through, the `gmsh` environment's check,
-│                  a converter's check, the solve's names check and the generic check
-│                  of declared outputs. It also holds the modules they share: the
-│                  report of an engine's mesh with the one rule of a mesh's groups
-│                  (`report.py`), the carry of the groups onto Netgen's shapes
-│                  (`carry.py`), the monitor beside every run, and the documents every
-│                  stage program reads and writes (`documents.py`). It holds the
-│                  **opener**, which a run script runs on its environment's Python as
-│                  the run starts: it links what the stage takes from earlier stages
-│                  and records what it read. Beside it lies the one reader of whether a
-│                  run finished, by `run.toml`'s rule, which femkit's own run door reads
-│                  by too. Both are standard library alone (jobs.md).
-│                  `person/` holds the programs that run the person's Python:
-│                  `definitions.py`, the definitions' program, and `observing.py`,
-│                  the observe stage's, each run where the run layer's table says
-│                  (jobs.md § 1.3). It also holds the modules they share.
-│                  `functions.py` is the one static reader of
-│                  a file of the person's functions, told the signature each must
-│                  have. `values.py` is the one check of a returned typed value, and
-│                  the one store's writer, through xarray (models.md § 3). `person/` is
-│                  a namespace package, as `stages/` is. There is one package per
-│                  engine. It holds the engine's readers, version probe and check
-│                  programs, the conversions its route names, and its **parser**,
-│                  `parser.py`. By the one API, `parsing.py`, the parser has a write, a
-│                  status and a read. The write runs in femkit's own process at prep.
-│                  The status is the solve stage's check. The read is the read stage's
-│                  program. For an engine whose input is a program, femkit's main loop,
-│                  the tables' layout, and the status and the read of its runs are one
-│                  package, `program/`, shared by every such engine. The engine brings
-│                  its library and one module for each formulation, each in
-│                  `programs.toml`. Where each lies until that package is built is
-│                  translation.md § 12's, the package's one owner. `form.py` is the one home of
-│                  the form's schema: the writer input a parser's write is handed,
-│                  and what it returns. It is also the home of the markers femkit renders into an
-│                  input, and of the one speller of a field's formula by an engine's
-│                  syntax table. `reporting.py` writes and reads a run's messages: how
-│                  femkit's main loop tells its parser what it did.
-├── schedulers/    the readers of each scheduler kind's answers (jobs.md § 7)
-├── definitions/   the models and the loader of the shipped definitions
-├── config/        the user's configuration (config.md)
-├── envs/          each environment from its install to its removal. It holds the one
-│                  door into an environment, from the clean start `data/process.toml`
-│                  declares (envs.md)
-├── jobs/          the run layer: the one table of where each tool runs, machine records
-│                  and the probe, and this machine's setup (`doctor`, `env bootstrap`).
-│                  It holds each stage placed on a machine, stage folders and their
-│                  writing, a study's jobs and their `job.sh`, run scripts, runs, and a
-│                  stage's and a job's states (jobs.md). It holds the commands that read
-│                  both layers, `study prep`, `study flow`, `case show` and `project
-│                  save` (`jobs/study.py`), and the choice of a study's machine
-│                  (`jobs/prepare.py`) (§ 7.1)
-├── projects/      the projects root, and a project's tree and the one door to it,
-│                  which every path and every read goes through. It holds the check
-│                  frame every part kind's check is handed, and what femkit writes
-│                  into a project (projects.md)
-├── materials/     the property list, the material format, the libraries, the
-│                  importers, and a property's data for a case (materials.md)
-├── geometry/      the geometry script's contract, mesh recipes, what a built geometry
-│                  holds, and the levels a conversion keeps (geometry.md). The
-│                  programs themselves are in `engines/`
-├── models/        calculations described once: the model, studies, observables
-│                  parts, cases, the engines that can solve a study, the match
-│                  against an engine's map, customizations and preparation
-│                  (models.md)
-├── workflow/      the design layer: the stage kinds, declared as data, and a study's
-│                  stages composed from the chosen engine's route. It also holds a
-│                  study's graph, a stage's record, the comparisons of a change's impact
-│                  that read no run, what a command on one study's stages chooses of the
-│                  design layer — its engine and its stages (`workflow/chosen.py`) — and
-│                  `case list`, which shows cases alone (workflow.md). The commands that
-│                  read a study's stages on a machine or write them lie in `jobs/`,
-│                  which reads both layers (§ 7.1)
-├── results/       proofs, a case's observables read back, comparisons and analyses
-│                  (models.md § 6.3, § 10)
-├── server/        `serve`: the web server's verbs, state machine, supervisor,
-│                  pidfile and log (web.md § 4). Also `web build`, which builds the
-│                  page's bundle, and `web test`, which runs its tests (web.md § 3)
-├── registry.py    the one list of the operation modules, the part-schema modules and
-│                  those that bind a state machine, and the one place that hands the
-│                  design layer the run layer's answers. It also holds what the server
-│                  loads before it starts, handed to it (api.md § 6)
-├── reference.py   `schema check|docs`, which span every domain (definitions.md § 2.3)
-├── page.py        the page declaration, checked against the operations, and the
-│                  declaration's words bound to the theme's tokens (web.md
-│                  §§ 8.1, 10.1). The one theme model lies in `definitions/`, below
-│                  every domain that reads it. It reads femkit's theme and the
-│                  person's alike
-├── cli/           the generic command-line adapter (api.md § 4)
-└── web/           the generic flask adapter (web.md), run in the `web`
-                   environment, and its built front end
-scripts/install-env.sh  the install script (envs.md § 8), shell code written by hand, as is the
-                   `femkit` command's template, `femkit/data/launcher.sh`; and
-                   install-env-data.sh, the data the script reads, written by `schema docs`
-tools/             developer tools that import nothing from femkit (testing.md § 4); `web test`
-                   starts the test runner as a program, never importing it (testing.md § 4.1)
-```
+**The map.** Each directory git keeps under `femkit/`, `frontend/src/`,
+`scripts/`, `tools/` and `tests/`, tracked or new, has one row: what it owns,
+its layer, and the contract sections to read before working in it. A row
+marked "and below" stands also for every directory under it, such as a
+template's parts or the built page's assets. A file whose owner differs from
+its directory's has a row of its own. A brief for work in a directory starts
+from its row ([`../process/conventions.md`](../process/conventions.md) § 1).
+A basic test holds every such directory to a row, and every section a row
+cites to one that exists ([`testing.md`](testing.md) § 3).
+
+| directory or file | what it owns | layer | read first |
+|---|---|---|---|
+| `femkit/` | the package, and its entry, `python -m femkit`, which the `femkit` command runs | surfaces | [`api.md`](api.md) § 4 |
+| `femkit/registry.py` | the one list of the operation modules, the part-schema modules and those that bind a state machine; the one place that hands the design layer the run layer's answers; what the server loads before it starts | registry | [`api.md`](api.md) § 6 |
+| `femkit/reference.py` | `schema check` and `schema docs`, which span every domain | registry | [`definitions.md`](definitions.md) § 2.3 |
+| `femkit/page.py` | the page declaration, checked against the operations, and its words bound to the theme's tokens; it reads femkit's theme and the person's alike | registry | [`web.md`](web.md) §§ 8.1, 10.1 |
+| `femkit/core/` | what every package builds on: schemas, directories, persistence, locks, event logs, state machines, processes, errors, issues, units, the message renderer, the command line's spelling | core | [`core.md`](core.md) § 1 |
+| `femkit/core/operations.py` | the operation types: an operation's declaration, its request, its answer and its context | core | [`api.md`](api.md) § 2 |
+| `femkit/data/` | the shipped definitions, each type's files listed once by the catalogue | data | [`definitions.md`](definitions.md) §§ 1, 2 |
+| `femkit/data/converters/` | each converter, a tool of a route | data | [`geometry.md`](geometry.md) § 8 |
+| `femkit/data/environments/` | each environment's definition | data | [`envs.md`](envs.md) § 3 |
+| `femkit/data/formulations/` | each formulation family, with femkit's convention | data | [`models.md`](models.md) § 4 |
+| `femkit/data/importers/` | each importer of another library's format | data | [`materials.md`](materials.md) § 7 |
+| `femkit/data/jobs/` | the run layer's tables: where each tool runs, and every file of a stage folder, a job folder and a run | data | [`jobs.md`](jobs.md) §§ 1.1, 1.3 |
+| `femkit/data/managers/` | each kind of environment manager | data | [`envs.md`](envs.md) § 3 |
+| `femkit/data/materials/`, and below | femkit's shipped materials, copied into a new projects root's library | data | [`materials.md`](materials.md) § 4 |
+| `femkit/data/meshers/` | each mesher, the mesh stage's tool | data | [`geometry.md`](geometry.md) § 6; [`workflow.md`](workflow.md) § 2 |
+| `femkit/data/project/` | a project's layout: its folders, who writes each and what each holds | data | [`projects.md`](projects.md) § 4 |
+| `femkit/data/schedulers/` | each scheduler kind | data | [`jobs.md`](jobs.md) § 7 |
+| `femkit/data/states/` | every state machine, one closed table each | data | § 3; [`core.md`](core.md) § 7 |
+| `femkit/data/templates/`, and below | the demos' projects, and the settings file's template | data | [`projects.md`](projects.md) § 7; [`config.md`](config.md) § 3 |
+| `femkit/data/web/` | the page's declaration, femkit's theme and the colour-blind preset | data | [`web.md`](web.md) §§ 8, 10 |
+| `femkit/definitions/` | the models and the loader of the shipped definitions: the catalogue, a tool's one declaration, the theme's model | domains | [`definitions.md`](definitions.md) § 2 |
+| `femkit/config/` | the person's configuration | domains | [`config.md`](config.md) § 3 |
+| `femkit/envs/` | each environment from its install to its removal, and the one door into an environment | domains | [`envs.md`](envs.md) §§ 5, 10 |
+| `femkit/projects/` | the projects root, a project's tree and the one door to it, which every path and every read goes through; the check frame; what femkit writes into a project | domains, the design layer | [`projects.md`](projects.md) §§ 4–7 |
+| `femkit/materials/` | the property list, the material format, the libraries, the importers, and a property's data for a case | domains, the design layer | [`materials.md`](materials.md) § 1 |
+| `femkit/geometry/` | the geometry script's contract, mesh recipes, and what a built geometry holds | domains, the design layer | [`geometry.md`](geometry.md) §§ 3, 6, 7 |
+| `femkit/models/` | calculations described once: the model, studies, observables parts, cases, the match against an engine's map, customizations and preparation | domains, the design layer | [`models.md`](models.md) §§ 1, 12 |
+| `femkit/workflow/` | the stage kinds and a study's stages composed from the chosen engine's route; a study's graph; a stage's record; a change's impact that reads no run; `case list` | domains, the design layer | [`workflow.md`](workflow.md) §§ 1, 11; § 7.1 |
+| `femkit/jobs/` | the run layer: where each tool runs, machine records and the probe, stage and job folders and their writing, run scripts, runs, a stage's and a job's states; and the commands that read both layers, `study prep`, `study flow`, `case show` and `project save` | domains, the run layer | [`jobs.md`](jobs.md) § 1; § 7.1 |
+| `femkit/jobs/setup.py` | `doctor` and `env bootstrap`, which read and write the machine's record | domains, the run layer | [`envs.md`](envs.md) §§ 7.2, 7.3 |
+| `femkit/results/` | a case's observables read back, proofs, comparisons and analyses | domains | [`models.md`](models.md) §§ 6.3, 10 |
+| `femkit/server/` | `serve`: the web server's verbs, state machine, supervisor, pidfile and log; `web build` and `web test` | domains | [`web.md`](web.md) §§ 3, 4 |
+| `femkit/engines/` | what engine programs and femkit's process share: the form of an engine's input, the parser's API, the engines' list, the readers of what a program reports back, the install's audit and toolchain programs | programs and readers | [`translation.md`](translation.md) § 1; [`models.md`](models.md) § 9.1; [`envs.md`](envs.md) § 6 |
+| `femkit/engines/stages/` | the stage programs femkit ships, the opener, the one reader of whether a run finished, the monitor, and the modules they share | programs and readers | [`jobs.md`](jobs.md) § 4; [`workflow.md`](workflow.md) § 2; [`geometry.md`](geometry.md) §§ 5, 7 |
+| `femkit/engines/person/` | the programs that run the person's Python, the definitions' and the observe stage's; the one static reader of a file of the person's functions; the one check of a typed value | programs and readers | [`models.md`](models.md) § 3; [`jobs.md`](jobs.md) § 1.3 |
+| `femkit/engines/elmer/` | Elmer's parser, its readers and its conversion | programs and readers | [`translation.md`](translation.md) §§ 6, 7; [`geometry.md`](geometry.md) § 8 |
+| `femkit/engines/elmer/checks/` | Elmer's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
+| `femkit/engines/elmer/fixtures/`, and below | what Elmer's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
+| `femkit/engines/ngsolve/` | NGSolve's parser | programs and readers | [`translation.md`](translation.md) §§ 6, 7 |
+| `femkit/engines/ngsolve/checks/` | NGSolve's check programs | programs and readers | [`envs.md`](envs.md) § 6 |
+| `femkit/engines/ngsolve/fixtures/` | what NGSolve's runs wrote, read by the tests of its parser | programs and readers | [`testing.md`](testing.md) § 2 |
+| `femkit/engines/ngsolve/solve/` | femkit's main loop for NGSolve, its library and the tables' layout, where they lie until the program package is built | programs and readers | [`translation.md`](translation.md) § 12 |
+| `femkit/engines/ngsolve/solve/formulations/` | NGSolve's module for each formulation | programs and readers | [`translation.md`](translation.md) § 12 |
+| `femkit/schedulers/` | the readers of each scheduler kind's answers | programs and readers | [`jobs.md`](jobs.md) § 7 |
+| `femkit/cli/` | the generic command-line adapter | surfaces | [`api.md`](api.md) § 4 |
+| `femkit/web/` | the generic flask adapter, run in the `web` environment | surfaces | [`web.md`](web.md) §§ 1, 4, 5 |
+| `femkit/web/static/`, and below | the page's built bundle, written by `web build` | surfaces | [`web.md`](web.md) § 3 |
+| `frontend/src/` | the page's entry | the page | [`web.md`](web.md) §§ 6, 9 |
+| `frontend/src/kernel/` | the page's kernel: the client, the store, documents, choices, actions and their states, the theme's tokens | the page | [`web.md`](web.md) § 9.1 |
+| `frontend/src/elements/` | the elements, one for each need | the page | [`web.md`](web.md) §§ 7, 9.2 |
+| `frontend/src/views/` | the views | the page | [`web.md`](web.md) §§ 2.1, 9.3 |
+| `frontend/src/shell/` | the shell around the views | the page | [`web.md`](web.md) § 9.4 |
+| `frontend/src/styles/` | the page's own styles | the page | [`web.md`](web.md) § 10.1 |
+| `frontend/src/generated/` | what `schema docs` and `web build` write for the page: its schemas, icons, tokens and its sources' hashes | the page | [`web.md`](web.md) § 3 |
+| `scripts/` | the install script, and the data it reads, written by `schema docs` | the install | [`envs.md`](envs.md) § 8 |
+| `tools/` | developer tools that import nothing from femkit: the test runner, its progress log, and the manual's runner | tools | [`testing.md`](testing.md) § 4; [`../README.md`](../README.md) § 3.1 |
+| `tests/` | the kit every test takes what it shares from | tests | [`testing.md`](testing.md) §§ 2, 3 |
+| `tests/basic/`, and below | the basic tier | tests | [`testing.md`](testing.md) § 1 |
+| `tests/engine/` | the engine tier | tests | [`testing.md`](testing.md) § 1 |
+| `tests/field/` | the field tier | tests | [`testing.md`](testing.md) § 1 |
+| `tests/web/` | the web tier | tests | [`testing.md`](testing.md) § 1; [`web.md`](web.md) § 12 |
 
 | layer | packages | may import |
 |---|---|---|
@@ -136,10 +107,6 @@ tools/             developer tools that import nothing from femkit (testing.md �
 
 **The domains' order follows the two layers** (§ 7.1): the design layer's packages, then `jobs`,
 the run layer's, which imports them and is imported by none of them.
-
-`registry.py` and `reference.py`, one layer, import each other today:
-`reference.py` imports the registry inside its functions (plan § 4, 14i's
-cleanup).
 
 **One way to do each thing.** The person decided this. Under rule 7, every
 machine observed from facts is a table in `femkit/data/states/`
@@ -214,28 +181,6 @@ against it. No test reads code ([`testing.md`](testing.md) § 3).
     ([`jobs.md`](jobs.md)).
 - Importing a module probes nothing, reads no user file, starts no process
   and writes nothing. Work starts when a function is called.
-- **One name per domain.** The contract of package `p` is
-  `docs/contracts/p.md`. Three contracts cover more than one package:
-  - `api.md` covers `registry`, `cli` and `core/operations.py`.
-  - `web.md` covers `web`, `server` and the page in `frontend/`.
-  - `testing.md` covers `tests/` and `tools/`.
-
-  There are three exceptions to the rule:
-  - `doctor` and `env bootstrap` are declared in `jobs/setup.py`, because
-    they read and write the machine's record. Their rules are `envs.md`
-    §§ 7.2–7.3, because they set up environments. The control environment's
-    own machine is the envs domain's, `envs/control.py`.
-  - Until its own contract is written, `results` is governed by `models.md`
-    § 6.3 and § 10.
-  - One contract governs a concern that runs across packages:
-    `translation.md`. It says how prep turns the person's files into one
-    engine's instructions: the keys; each engine's folder in
-    `femkit/data/engines/`, its map and parser, and how prep uses its
-    route, whose declaration is [`definitions.md`](definitions.md) § 4's;
-    the grammar in each engine's parser; each line's outcome; and the
-    program package every engine whose input is a program shares. It also
-    says what the person's scripts read, `defs`. The packages it spans keep
-    their own contracts for everything else.
 
 ## 2. Where each concern is governed
 
@@ -292,7 +237,8 @@ that enforces them is [`core.md`](core.md) § 7. The install script and the
 test runner follow the same rules without importing femkit.
 
 - **Observed.** State is computed from durable facts, by one pure function,
-  each time it is asked. It is never written beside those facts.
+  when it is first asked in an invocation, and held for that invocation
+  alone ([`api.md`](api.md) § 2.4). It is never written beside those facts.
 - **One closed table.** Each machine has a closed set of states. Its
   observation rules are ordered and end in `otherwise`, so no observation
   falls through. It lists the actions each state allows.
@@ -386,7 +332,7 @@ it is not.
 | a file femkit wrote, read back, a netCDF file of the one store among them | `persist.read_record(file, model)` | [`core.md`](core.md) § 4 |
 | a declared file loaded | `schema.load_toml` and `schema.load_text`, or `schema.parse_text` then `schema.validate` | [`core.md`](core.md) § 2 |
 | the names a field may take from declared data | `schema.provide` at femkit's start, `schema.choices` to read them | [`core.md`](core.md) § 2; [`api.md`](api.md) § 6 |
-| what a lower layer is handed at femkit's start: a part kind, and the run layer's answers the design layer says | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `_bind_run_layer` the run layer's answers (§ 7.1): to the projects domain, whether a job runs in a folder and the jobs' addresses a move carries (`projects.state.provide`); to the check frame, where a script of the person's runs and what it may import there, the environments that take a project's packages, and where `definitions.py` runs (`projects.checking.provide_scripts`) | [`api.md`](api.md) § 6; [`testing.md`](testing.md) § 2.1 |
+| what a lower layer is handed at femkit's start: a part kind, the run layer's answers the design layer says, and what `schema check` and `schema docs` read of the registry | the registry: `registry.register_parts` hands each `PARTS` module's `REGISTERS`, and `_bind_run_layer` the run layer's answers (§ 7.1): to the projects domain, whether a job runs in a folder and the jobs' addresses a move carries (`projects.state.provide`); to the check frame, where a script of the person's runs and what it may import there, the environments that take a project's packages, and where `definitions.py` runs (`projects.checking.provide_scripts`); and `_bind_reference` what `schema check` and `schema docs` read of the registry (`reference.provide`) | [`api.md`](api.md) § 6; [`testing.md`](testing.md) § 2.1 |
 | the packages a project's scripts need beyond their environment | the project file's one `[packages]` list, read by `models/project.py` alone, delivered by `env install` into the environments [`models.md`](models.md) § 2 names | [`models.md`](models.md) § 2; [`envs.md`](envs.md) §§ 3.6, 4.1 |
 | a key a part's file may hold, and its help | `checking.keys` → `view.Field.keys`; a JSON schema fragment by `schema.fragment` | [`web.md`](web.md) § 8.3 |
 | a field declared | its schema model, once, with `as_quantity`, `as_reference` and `as_path` | [`core.md`](core.md) § 2 |
@@ -415,6 +361,7 @@ it is not.
 | a next step | its subject's state table row (`Machine.next`, `[next_from]`), written by `view.command`, or `view.at` for another machine; a step whose situation is no table's state, by `view.command` where it is found ([`api.md`](api.md) § 2.3); a job's from its stages' rows; a job run by `bash job.sh` ends with the next line to type, which prep composes | [`core.md`](core.md) § 7; [`web.md`](web.md) § 7.2; [`jobs.md`](jobs.md) |
 | a step needing a setting | `config/settings.py`: `asking`, `setting`, `options` and `unset_refusal`; the activation's two keys one name, `ACTIVATION` | [`config.md`](config.md) § 3.2 |
 | a subject's state, what code does in it, and what it refuses | its table in `femkit/data/states/`, bound by `catalogue.machine`, with `Machine.does` and `Machine.require` | [`core.md`](core.md) § 7 |
+| a subject's state as a view shows it, by its address: a part's, a stage's, a job's | one shape, `states.Seen`: its state, the state's word and its next steps, with the facts it was observed from, which code alone reads. Two views answer in it: the opened project, for each part, and the opened run folder, for each stage and job. Each observes a subject once in an invocation. Both live for that invocation and go with it, and `ctx.fresh()` starts new ones | [`core.md`](core.md) § 7; [`api.md`](api.md) § 2.4 |
 | where the web server listens when no port or socket is named | `socket` in `femkit/data/where.toml`, read by `server/operations.py`'s `_socket_here` | [`web.md`](web.md) § 4 |
 | whether a machine's record is this machine's | `record.of_this_machine` | [`jobs.md`](jobs.md) § 9 |
 | a call into an environment | the clean start of `femkit/data/process.toml`, read by `envs/start.py`, whose settings keep Python from writing `__pycache__/` into a run; then the manager's `run -n <name>`, or the activation by `Manager.entry` | [`envs.md`](envs.md) § 5; [`jobs.md`](jobs.md) |
@@ -447,8 +394,8 @@ it is not.
 | a stage folder, or a job folder, the study's files no longer make | listed by prep's result and by `study flow`; femkit removes none | [`workflow.md`](workflow.md); [`jobs.md`](jobs.md) § 1.2 |
 | the engines that can solve a study | `models/study.py`'s `solvers` and `takes`, over the engine's loader | [`models.md`](models.md) § 5.1 |
 | the values an action asks of the person | its `fills`, each by `view.Fill.of`, narrowed by `schema.narrowed` | [`web.md`](web.md) § 7.2; [`core.md`](core.md) § 7 |
-| a stage folder's runs, their files and their state | `jobs/runs.py`, the run door; whether a run finished, `run.toml`, by the one standard-library reader that the opener shares, its answer recorded at the run's end as `finished.json` for `job.sh` | [`jobs.md`](jobs.md) § 5.2 |
-| a job still going, and the folders it holds | one reader: the newest start record in the job's folder, asked once, however the job was started. It is the one containment test too: a rename, a save's impact, `in_job`. `jobs.addresses.moved` for a folder that moves; `job list`, the jobs launched from this machine, by their addresses | [`jobs.md`](jobs.md) §§ 5.1, 5.4; [`projects.md`](projects.md) § 7 |
+| a run folder read: its stage and job folders, their records, their runs and their states | the run door, the opened run folder, `jobs/folder.py`: one object for each run folder an invocation reads, opened from the opened project with a study and a machine (`door.run_folder`), or from a folder alone. It finds its stage and job folders by the layout's forms. It reads each record and each run once, a run through `jobs/runs.py`, the reader of one run, and holds each state once observed. It is the one gatherer of a stage's facts. Whether a run finished: `run.toml`, by the one standard-library reader that the opener shares, over a run's files or over its records already read; its answer recorded at the run's end as `finished.json` for `job.sh` | [`jobs.md`](jobs.md) §§ 1, 5.2, 5.5 |
+| a job still going, and the folders it holds | one reader: the newest start record in the job's folder, asked once, however the job was started. It is the one containment test too: a rename, a save's impact, `in_job`. Under a project, the job folders are found by the layout's job form, in `runs/` and in each old copy under `replaced/` (the layout's `copies`), never by a walk. `jobs.addresses.moved` for a folder that moves; `job list`, the jobs launched from this machine, by their addresses | [`jobs.md`](jobs.md) §§ 5.1, 5.4; [`projects.md`](projects.md) §§ 4, 7 |
 | what a stage takes from an earlier stage, and the run it reads | the opener, as the run starts: the earlier stage's newest finished run, or the run `--from` names, each file checked by SHA-256, linked and recorded in the run's `shared.json` | [`jobs.md`](jobs.md); [`workflow.md`](workflow.md) |
 | what a built geometry holds, against its contract | `geometry.steps.built` and `unheld`, over `groups.json` | [`geometry.md`](geometry.md) § 7 |
 | a built geometry's groups carried onto a mesher's shapes | `stages/carry.py` | [`geometry.md`](geometry.md) § 8 |
@@ -462,7 +409,7 @@ it is not.
 | a file into a project from the page, and a project out as one file | `project upload` and `project archive`, operations, never routes; `persist.write_stream` and `persist.zip_stream` | [`api.md`](api.md) § 2.3; [`projects.md`](projects.md) § 7; [`web.md`](web.md) §§ 1, 5 |
 | the way back to the projects list, and a project's actions on the page | the shell's breadcrumb; each project's actions from `project_folder.toml` | [`web.md`](web.md) §§ 2.2, 8.1, 8.6; [`projects.md`](projects.md) § 7 |
 | a copy femkit placed from its shipped data | one record shape, `projects/placed.py` | [`projects.md`](projects.md) § 7; [`materials.md`](materials.md) § 4 |
-| a path inside a project, and its tree walked | the door, `projects/door.py`, with `door.walk`; a stage's or a job's folder read back, its machine and its kind and ID or its name, by the same pattern, `door.stage_at` and `door.job_at`; inside the run folder, the jobs domain | [`projects.md`](projects.md) § 6 |
+| a path inside a project, and its tree walked | the door, `projects/door.py`. `door.walk` is the one walker, and opening a project walks the person's folders alone. What femkit and a run write is found by the layout's forms, each followed down to where it ends, known by what lies there, and never below; the jobs going, in `runs/` and in each old copy under `replaced/`. A stage's or a job's folder is read back by the same form, its machine and its kind and ID or its name: `door.stage_at` and `door.job_at`. Inside the run folder, the jobs domain | [`projects.md`](projects.md) §§ 4, 6 |
 | the order parts are read or checked | the layout, `layout.read_once` | [`projects.md`](projects.md) § 4 |
 | the project layout read | `projects/layout.py`, `read` and `load` | [`projects.md`](projects.md) § 4; [`definitions.md`](definitions.md) § 2.3 |
 | a stage kind, a tool, an engine | their declarations in `femkit/data/`, read by `definitions/` | [`definitions.md`](definitions.md); [`workflow.md`](workflow.md); [`translation.md`](translation.md) |
@@ -508,12 +455,13 @@ it is not.
 | a value written as TOML text on the page | `kernel/toml.ts`'s `write` | [`web.md`](web.md) § 8.3 |
 | what the bundle carries before any token | `frontend/src/generated/bundle.json`, written by `schema docs` | [`web.md`](web.md) § 8.1 |
 | something the page shows | the element of its vocabulary model | [`web.md`](web.md) § 9.2 |
-| a sentence the page says of what it draws | the declaration's `sentences`, picked by `kernel/declared.ts`'s `sentence` | [`web.md`](web.md) § 8.1 |
+| a sentence the page says of a wire or a help it draws | the declaration's `sentences`, picked by `kernel/declared.ts`'s `sentence` | [`web.md`](web.md) § 8.1 |
+| what a card says | its node's words, built by the operation that draws the graph from the two views, femkit's own labels from `stages.toml`'s `[shown]`; the page draws them and adds nothing | [`web.md`](web.md) § 7.6; [`workflow.md`](workflow.md) § 2.1 |
 | a design value: colour, space, type, motion | `femkit/data/web/theme.toml`, through the one theme model and its one writer | [`web.md`](web.md) §§ 10.1, 10.3 |
 | the page's theme the person chooses | their `<config>/theme.toml`, laid over the shipped one key by key; `config theme`; `kernel/theme.ts`'s `wear` | [`web.md`](web.md) § 10.3; [`config.md`](config.md) § 3.3 |
 | femkit's defaults, written for the person to copy | `config init`, by the one writer of such a file, `persist.commented_text` | [`config.md`](config.md) §§ 3.2, 3.3 |
-| the page's workspaces, context, icons, colours, canvas, schemes, address forms, controls, words and keys, a stage card's words among them | `femkit/data/web/page.toml`, checked when it loads | [`web.md`](web.md) § 8.1 |
-| a sentence femkit says of its own | its table of words: `commandline.toml`, a state's table, `where.toml`, `jobs/files.toml` for the run script's stops (`[stops]`) and the lines a job ends with (`[next]`, `[closing]`), `page.toml` for the page; filled by the message renderer, but the run script's stops, which the shell fills as the run goes ([`jobs.md`](jobs.md) § 4) | [`core.md`](core.md) §§ 2.1, 7, 12; [`jobs.md`](jobs.md) §§ 1.2, 4 |
+| the page's workspaces, context, icons, colours, canvas, schemes, address forms, controls, words and keys | `femkit/data/web/page.toml`, checked when it loads | [`web.md`](web.md) § 8.1 |
+| a sentence femkit says of its own | its table of words: `commandline.toml`, a state's table, `where.toml`, `jobs/files.toml` for the run script's stops (`[stops]`) and the lines a job ends with (`[next]`, `[closing]`), `stages.toml`'s `[shown]` for a card's own words, `reports.toml` for each operation's own report lines, `page.toml` for the page; filled by the message renderer, but the run script's stops, which the shell fills as the run goes ([`jobs.md`](jobs.md) § 4) | [`core.md`](core.md) §§ 2.1, 7, 12; [`jobs.md`](jobs.md) §§ 1.2, 4; [`web.md`](web.md) §§ 7.6, 7.7 |
 | the command groups | `femkit/data/groups.toml`, read by `catalogue.groups` | [`api.md`](api.md) § 6; [`web.md`](web.md) § 8.1 |
 | the command line's own words | `femkit/data/commandline.toml`, read by `core/commandline.py`'s `CommandLine` | [`api.md`](api.md) §§ 2, 4 |
 | a help, a field's or a declared key's | `schema.help_text`, the one builder | [`core.md`](core.md) § 2 |
@@ -831,7 +779,7 @@ Each of its objects is made from a design-layer object and run facts.
 |---|---|---|---|
 | the tool table | where each tool runs: an environment's name, or `engine`, the environment of the engine prepared for | femkit's one table | [`jobs.md`](jobs.md) § 1.3 |
 | machine | the facts of one machine: its scheduler, its node groups, its environments. Set once for a run folder | its record | [`jobs.md`](jobs.md) § 9 |
-| run folder | one study's runs on one machine | the study and the machine | [`jobs.md`](jobs.md) § 1 |
+| run folder | one study's runs on one machine. An invocation reads it through one object, the opened run folder: its stage and job folders found by the layout's forms, each record and run read once, and each state held once observed | the study and the machine | [`jobs.md`](jobs.md) § 1 |
 | the stage placed | a stage on one machine: the stage, the environment its tool runs in and its folder in the machine's run folder (`jobs.writing.Placed`). The stage holds neither | a stage, the machine and the tool table | [`jobs.md`](jobs.md) §§ 1, 1.3 |
 | stage folder | a stage prepared to run: its request names its environment and its resources | a stage, the machine and the tool table | [`jobs.md`](jobs.md) §§ 2–3 |
 | job | what is launched: the geometry job, holding every geometry stage, and one job for each case and engine, holding that case's other stages in order. Its request holds the resources; `job.sh` runs it, with or without femkit | a case (or the study's geometries), the machine, the study's resources | [`jobs.md`](jobs.md) §§ 1.2, 4.2 |

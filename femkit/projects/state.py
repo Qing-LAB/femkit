@@ -21,15 +21,14 @@ the trash is a third subject: what brings it back, and the trash's list, by the 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
-from typing import Callable, Iterable, Mapping, NamedTuple, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 from femkit.core import states, view
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
 from femkit.core.sentence import Sentence, say
-from femkit.core.view import Shows
 from femkit.definitions import catalogue
 from femkit.projects import demos, door, names
 from femkit.projects.door import Opened, ProjectPart
@@ -85,15 +84,6 @@ def facts(opened: Opened, part: ProjectPart, issues: Iterable[Issue], prepares: 
                      engines=tuple(held) if held is not None else None)
 
 
-class PartSeen(NamedTuple):
-    """A part's state, by its name, its block's word, and its next steps (projects.md § 8; web.md
-    § 7.6)."""
-
-    state: str
-    shows: Shows
-    next: tuple[view.Action, ...] = ()
-
-
 def erred(issues: Iterable[Issue]) -> bool:
     """Whether an error stands among ``issues``, the project's findings: then the first error is
     the project's next step, and no part's next step is offered beside it — a warning or a note is
@@ -102,8 +92,9 @@ def erred(issues: Iterable[Issue]) -> bool:
 
 
 def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Mapping[str, Sequence[str] | None],
-            broken: Iterable[str], filtered: bool = True) -> dict[str, PartSeen]:
-    """Each part's state, its word and its next steps, by its address, from the project's findings
+            broken: Iterable[str], filtered: bool = True) -> dict[str, states.Seen[PartFacts]]:
+    """Each part as the opened project shows it, by its address — its state, its word and its next
+    steps, in the one shape every view gives (`states.Seen`; core.md § 7) — from the project's findings
     ``issues``, the studies whose cases `study prep` can make, ``prepares``, by their addresses,
     each with the engines that can solve it, which its prep asks of, and the studies a part they use
     has an error on, ``broken``, by their addresses — every part's next steps none while an error stands among ``issues``
@@ -114,12 +105,8 @@ def observe(ctx: Context, opened: Opened, issues: Iterable[Issue], prepares: Map
     machine = catalogue.machine(ctx, BINDING)
     issues, broken = list(issues), frozenset(broken)
     offered = not (filtered and erred(issues))
-    out = {}
-    for address, part in opened.parts.items():
-        f = facts(opened, part, issues, prepares, broken)
-        state = machine.observe(f)
-        out[address] = PartSeen(state.value, machine.word(state), machine.next(state, f) if offered else ())
-    return out
+    return {address: machine.seen(address, facts(opened, part, issues, prepares, broken), offered)
+            for address, part in opened.parts.items()}
 
 
 def heading(ctx: Context) -> str:
@@ -127,7 +114,7 @@ def heading(ctx: Context) -> str:
     return catalogue.machine(ctx, BINDING).heading or ""
 
 
-def steps(seen: dict[str, PartSeen], order: Iterable[str]) -> list[view.Action]:
+def steps(seen: dict[str, states.Seen], order: Iterable[str]) -> list[view.Action]:
     """Every part's next steps, the parts in ``order``, each step once (projects.md § 8)."""
     return list({a.command: a for address in order if address in seen for a in seen[address].next}.values())
 
@@ -224,19 +211,22 @@ def folder_machine(ctx: Context) -> states.Machine:
     return catalogue.machine(ctx, FOLDER)
 
 
-def checking(ctx: Context, top: Path, layout: Layout, project: Project) -> list[view.Action]:
+def checking(ctx: Context, top: Path, layout: Layout, project: Project,
+             opened: Opened | None = None) -> list[view.Action]:
     """The check of the project ``project`` under the projects root ``top``, as its folder's state
     allows it — its table's `check` row: what an operation that writes the project's files ends with
-    (projects.md § 8; api.md § 2.3)."""
-    return folder_steps(ctx, top, layout, project, demos.CHECK)
+    (projects.md § 8; api.md § 2.3); ``opened``, the project as the invocation opened it, where it
+    did (`folder_facts`)."""
+    return folder_steps(ctx, top, layout, project, demos.CHECK, opened=opened)
 
 
-def folder_steps(ctx: Context, top: Path, layout: Layout, project: Project, *only: str) -> list[view.Action]:
+def folder_steps(ctx: Context, top: Path, layout: Layout, project: Project, *only: str,
+                 opened: Opened | None = None) -> list[view.Action]:
     """The steps of the rows ``only`` names that the folder of the project ``project`` under ``top``
     allows in its state (`Machine.next`): one operation's step of the project's, never written by
     hand (api.md § 2.3)."""
     m = folder_machine(ctx)
-    f = folder_facts(ctx, top, layout, project)
+    f = folder_facts(ctx, top, layout, project, opened=opened)
     return list(m.next(m.observe(f), f, *only))
 
 
@@ -283,11 +273,19 @@ def restoring(ctx: Context, layout: Layout, entry: str, name: str, *only: str) -
     return list(m.next(m.observe(f), f, *only))
 
 
-def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False) -> ProjectFolderFacts:
-    """The facts of the project folder ``project`` under the projects root ``top``: the jobs still
-    running in it, and for a demo's place, `demos/<template>`, its demo's facts — ``named``, whether
-    `project demos` names that demo."""
-    steps = names.steps(project.name)
-    folders = upload_folders(project, layout) if project.folder.is_dir() else ()
-    demo = demos.facts(ctx, top, layout, steps[1], folders) if len(steps) == 2 and steps[0] == layout.demos else None
-    return ProjectFolderFacts(project.name, tuple(jobs().going(ctx, project.folder)), demo, folders, named)
+def folder_facts(ctx: Context, top: Path, layout: Layout, project: Project, named: bool = False,
+                 opened: Opened | None = None) -> ProjectFolderFacts:
+    """The facts of the project folder ``project`` under the projects root ``top``, observed once in
+    an invocation however often it is asked (api.md § 2.4): the jobs still running in it, and for a
+    demo's place, `demos/<template>`, its demo's facts — each file of the person's by its SHA-256 as
+    the project ``opened`` read it, where the invocation opened it — and ``named``, whether `project
+    demos` names that demo."""
+    def observed() -> ProjectFolderFacts:
+        steps = names.steps(project.name)
+        folders = upload_folders(project, layout) if project.folder.is_dir() else ()
+        demo = demos.facts(ctx, top, layout, steps[1], folders, opened) \
+            if len(steps) == 2 and steps[0] == layout.demos else None
+        return ProjectFolderFacts(project.name, tuple(jobs().going(ctx, project.folder)), demo, folders)
+
+    held = ctx.cached(f"project folder {project.folder.resolve()}", observed)
+    return replace(held, named=named) if named else held

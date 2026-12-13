@@ -1,8 +1,10 @@
-"""The canvas in a browser (web.md § 2.2): copies of a card share out its node's wires by the
+"""The canvas in a browser (web.md §§ 2.2, 7.6): copies of a card share out its node's wires by the
 person's rule — every wire on exactly one card at each end; a card carrying more than one of its
 node's wires only when its node has fewer cards than wires, every card one before any takes a second;
 of the assignments that keep to that, the one whose wires are shortest in all, chosen again as cards
-move. Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
+move; and each card, the inspector's head, the master list and the job chooser say the words their
+node or box gives and add none of their own — no engine, job, state's name, address or digest.
+Checked on the page as `serve` serves it, in a headless chromium driven through Playwright and
 pytest-playwright — the web environment's opt-in test tooling, its browser inside the environment's
 prefix (testing.md § 1; envs.md § 3.7) — skipping, naming what to do, where the tooling cannot serve
 it."""
@@ -11,75 +13,31 @@ from __future__ import annotations
 
 import itertools
 import math
-import os
-import socket
-import sys
+import re
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pytest
 
-from tests.kit import apply, copy_template, wait_until
+from tests import kit
+from tests.kit import copy_template, server_started, tab, this_machine, wait_until  # noqa: F401 -- fixtures
 from femkit import page, registry
-from femkit.core import dirs
+from femkit.core import dirs, view
+from femkit.projects import door
 from femkit.core.schema import render
-from femkit.server import protocol
 
 #: The copied definition, and the cards whose inputs it feeds: the component's, and three rows of the
 #: observables part's.
 NODE, COMPONENT, OBSERVABLES = "project:definitions.interface", "component:slab", "observables:layer_potentials"
 LOW, HIGH = f"{OBSERVABLES}:observables.potential_low", f"{OBSERVABLES}:observables.potential_high"
 
-#: What puts the developer tools into the web environment (envs.md § 3.7): what a browser test that
-#: finds them absent names.
-TOOLS = "femkit env install web --with-dev-tools"
-#: pytest-playwright's name among pytest's plugins: the one that gives the browser to the tests.
-PLUGIN = "playwright"
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
 
 @pytest.fixture
 def served(tmp_path):
     """The layered capacitor template as the project `slab`, and a server started on a free port serving
-    it; the web tier's finalizer stops it after the test (testing.md § 2.2)."""
+    it: its port and its token."""
     copy_template(tmp_path / "projects", "layered_capacitor", "slab")
-    port = free_port()
-    outcome = apply("serve.start", port=port, tcp=True)
-    assert outcome.ok(), outcome.text()
-    return port, protocol.token_file(str(port)).read_text().strip()
-
-
-@pytest.fixture
-def tab(request, tmp_path):
-    """A headless chromium's page, from pytest-playwright's browser type — chromium unless its own
-    options say otherwise — found where the web environment's activation hook points Playwright, its
-    prefix's `share/ms-playwright`, never downloaded here. Its home, caches and temporary files lie in
-    the test's own folder. Skipped, naming what to do, where the tooling cannot serve it: a package or
-    the browser absent — the command that adds them; a browser that cannot start — the launch's
-    error, a prerequisite of the host, as on a cluster's login node (testing.md § 1)."""
-    if not request.config.pluginmanager.hasplugin(PLUGIN):
-        pytest.skip(f"the developer tools are not in this environment ({sys.prefix}): {TOOLS}")
-    from playwright.sync_api import Error
-    browser_type = request.getfixturevalue("browser_type")
-    if not Path(browser_type.executable_path).exists():
-        pytest.skip(f"no browser in this environment's prefix ({sys.prefix}): {TOOLS}")
-    home = tmp_path / "browser-home"
-    home.mkdir()
-    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
-           "XDG_CACHE_HOME": str(home / "cache"), "XDG_DATA_HOME": str(home / "data"), "TMPDIR": str(home)}
-    try:
-        browser = browser_type.launch(**{**request.getfixturevalue("browser_type_launch_args"), "env": env})
-    except Error as exc:
-        pytest.skip("the browser cannot start on this host, for want of what the host provides — the system's "
-                    f"libraries a desktop browser needs: {str(exc).strip().splitlines()[0]}")
-    context = browser.new_context(viewport={"width": 1600, "height": 900})   # a workstation's window, the
-    yield context.new_page()                                                # canvas and its side column shown
-    context.close()
-    browser.close()
+    return server_started()
 
 
 def opened(tab, port: int, token: str) -> None:
@@ -248,3 +206,91 @@ def test_copies_share_out_their_nodes_wires_by_the_persons_rule(tab, served):
     starts, count, drawn, least = shared_out(settled(tab))
     assert count == {c: 1 for c in (NODE, low, high, far)}
     assert drawn == pytest.approx(least, abs=1)
+
+
+# ------------------------------------------------------------------ what the page says of a node (web.md § 7.6)
+
+#: Each card's text, by its node's address; each option of the chooser labelled ``label``; the inspector's
+#: head and its list of what the node is made from; and each master-list entry's text and hover — each as
+#: its elements hold it, every piece apart, whatever a style does to its case.
+SAID = r"""label => {
+const text = (e) => {
+  if (!e) return null;
+  const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = [];
+  while (walk.nextNode()) out.push(walk.currentNode.textContent);
+  return out.join(' ');
+};
+const cards = {};
+for (const n of document.querySelectorAll('.react-flow__node')) cards[n.dataset.id] = text(n);
+const chooser = [...document.querySelectorAll('label.context')].find(l => l.querySelector('.context__label')?.textContent === label);
+return {cards, choices: chooser ? [...chooser.querySelectorAll('option')].map(o => o.textContent) : [],
+        head: text(document.querySelector('.inspector__head')), made: text(document.querySelector('.inspector__made')),
+        listed: [...document.querySelectorAll('.parts .entry')].map(e => [text(e), e.title || ''])};
+}"""
+
+
+def read(tab, port: int, at: dict, ready: str) -> dict:
+    """The page loaded afresh at the state ``at``, once ``ready`` holds and every card is placed: what it
+    says."""
+    tab.goto("about:blank")
+    tab.goto(f"http://127.0.0.1:{port}/#{urlencode(at)}")
+    tab.wait_for_function(f"() => !!document.querySelector('.graph--placed') && ({ready})", timeout=30_000)
+    return tab.evaluate(SAID, "job")
+
+
+def test_the_page_draws_each_nodes_words_and_adds_none(tab, this_machine, tmp_path):
+    """Fails if a card, a job's choice or a master-list entry says what its node or box does not give —
+    the engine, a job's folder name, a state's name, an address or a digest — or a card leaves out its
+    node's word or a fact's value; or the inspector's head says other than the word with the state's
+    name beside it, or names the node's address; or what a stage is made from is listed by addresses
+    (web.md § 7.6: "The server says what a card says. The page draws it and adds nothing"; "No identifier
+    stands in a text a person reads"; § 2.2: "No card shows the engine or the job"; api.md § 4.4: the
+    state's name "stands in the inspector alone, beside the word")."""
+    project, study = "laplace_square", "potential_distribution"
+    folder = copy_template(tmp_path / "projects", project)
+    outcome = kit.apply("study.prep", project=project, study=study, engine="elmer")
+    flow = kit.run("study.flow", project=project, study=study, engine="elmer").graph
+    geometry = next(n for n in flow.nodes if n.kind == "geometry")
+    kit.finished_run(door.stage_folder(kit.opened(folder), study, "local", *geometry.address.split("/")[-2:]))
+    flow = kit.run("study.flow", project=project, study=study, engine="elmer").graph
+    graph = kit.run("project.graph", project=project, study=study).graph
+    port, token = server_started()
+    tab.goto(f"http://127.0.0.1:{port}/#token={token}")
+    words = set(view.Shows.__args__)
+    jobs = {Path(j.job).name for j in outcome.jobs} - {b.label for b in flow.boxes}
+    addresses = {n.address for g in (flow, graph) for n in g.nodes if ":" in n.address}
+    states = {x.state for g in (flow, graph) for x in (*g.nodes, *g.boxes) if x.state} - words
+    forbidden = lambda said: [w for w in (*addresses, *jobs, *states, "elmer") if w in said] + \
+        re.findall(r"[0-9a-f]{12}", said)                                                    # noqa: E731
+    plain = lambda value: value.replace("`", "")                                             # noqa: E731
+    wrong: list = []
+
+    def cards(said: dict, nodes: dict) -> None:
+        for at, text in said["cards"].items():
+            node = nodes[at.split("~")[0]]
+            wrong.extend((at, "added", w) for w in forbidden(text))
+            wrong.extend((at, "missing", w) for w in [*filter(None, [node.shows]), *(plain(f.value) for f in node.facts)]
+                         if w not in text)
+
+    runs = {"workspace": "runs", "project": project, "study": study, "engine": "elmer", "machine": "local"}
+    by_stage = {n.address: n for n in flow.nodes}
+    for box in flow.boxes:
+        said = read(tab, port, {**runs, "job": box.address}, "document.querySelectorAll('.react-flow__node').length > 0")
+        cards(said, by_stage)
+        wrong.extend(("job chooser", "added", w) for c in said["choices"] for w in forbidden(c))
+    solve = next(n for n in flow.nodes if n.kind == "solve")
+    box = next(b for b in flow.boxes if solve.address in b.members)
+    said = read(tab, port, {**runs, "job": box.address, "selected": solve.address},
+                "!!document.querySelector('.inspector__made')")
+    wrong.extend(("inspector", "missing", w) for w in (solve.shows, solve.state) if w not in said["head"])
+    wrong.extend(("inspector", "added", w) for w in forbidden(said["head"]) + forbidden(said["made"]) if w != solve.state)
+    by_part = {n.address: n for n in graph.nodes}
+    said = read(tab, port, {"project": project, "study": study}, "document.querySelectorAll('.parts .entry').length > 0")
+    cards(said, by_part)
+    wrong.extend(("master list", "added", w) for text, hover in said["listed"] for w in forbidden(text + " " + hover))
+    physics = by_part["physics:electrostatics"]
+    said = read(tab, port, {"project": project, "study": study, "selected": physics.address},
+                "!!document.querySelector('.inspector__head')")
+    wrong.extend(("a part's inspector", "missing", w) for w in (physics.shows, physics.state) if w not in said["head"])
+    wrong.extend(("a part's inspector", "added", w) for w in forbidden(said["head"]) if w != physics.state)
+    assert wrong == []

@@ -209,7 +209,8 @@ into the engine's `engine.toml` with that item.
 
 ### 2.1 Stage kinds — `femkit/data/stages.toml`
 
-`stages.toml` holds the design layer's facts of the stages alone:
+`stages.toml` holds the design layer's facts of the stages, and femkit's
+own words on a card:
 
 - `stage_record`: the name of the file each stage folder keeps of the
   stage's record (`stage.json`, § 4).
@@ -230,6 +231,13 @@ into the engine's `engine.toml` with that item.
 - Each stage kind, under `[kinds.<kind>]`.
 - `placeholders`: the closed list of what a stage's commands may name by a
   placeholder (below).
+- `[shown]`: femkit's own words on a card, their one home. They are the
+  label of each fact a card shows, a stage's or a part's; the loop's
+  words; and what a geometry says of the cases that share it. The domain
+  that builds a card reads them here, as a state's words are read from its
+  table, and both surfaces print them as given ([`web.md`](web.md) § 7.6).
+  They lie here, with the stage kinds, since every domain that builds a
+  card lies below the page's declaration.
 
 Each field is declared once, as data (`femkit/definitions/stages.py`). A
 sentence's placeholders are its field's, checked when the file loads
@@ -247,12 +255,7 @@ decision 1):
   `femkit/data/jobs/tools.toml` ([`jobs.md`](jobs.md) § 1.3);
 - the line a job ends with and `study prep`'s next steps, `[next]` and
   `[closing]`, are the run layer's, in its catalogue,
-  `femkit/data/jobs/files.toml` ([`jobs.md`](jobs.md) § 1.2);
-- the words a card says of a node, `shown`, are the page's, in
-  `femkit/data/web/page.toml` ([`web.md`](web.md) § 7.6).
-
-Not built yet (plan § 4, checklist item 21): today `stages.toml` holds
-`[shown]`, since the design layer's readers of it lie below `page.py`.
+  `femkit/data/jobs/files.toml` ([`jobs.md`](jobs.md) § 1.2).
 
 **A stage runs one tool.** A **tool** is what does a stage's work: the
 person's script, a mesher, a converter, an engine, femkit's observe
@@ -857,25 +860,26 @@ its design facts:
 - its `type`;
 - for a node of a kind keyed by `engine`, `engine`: the engine whose stage
   it is. A geometry node names none, since it serves every engine;
-- its **facts**: what a person reads of it, each under the label that the
-  page's words in `page.toml`, `shown`, give it, their one home
-  ([`web.md`](web.md) § 7.6).
+- its **facts**: what a person reads of it on its card, each under the
+  label `[shown]` gives it (§ 2.1; [`web.md`](web.md) § 7.6).
 
 Beside them it holds **a run part, which only the run layer fills**: its
-state, its block word and its actions; its folder; the environment its tool
-runs in; and, in `study flow`, whether a solve's newest run converged, and
-which run its newest run took of each stage it takes from
-([`jobs.md`](jobs.md) § 5.5; [`web.md`](web.md) § 7.6). Without a machine
-chosen, the run part is empty.
+state, its block word and its actions; the line that opens its folder; the
+environment its tool runs in; and, in `study flow`, whether a solve's newest
+run converged, and which run its newest run took of each stage it takes
+from ([`jobs.md`](jobs.md) § 5.5; [`web.md`](web.md) § 7.6). Without a
+machine chosen, the run part is empty.
 
 Which cases a stage serves is the boxes' membership, never a field of the
 node. A stage of one case lies in that case's box. The study's geometries,
 of the kind keyed by no engine (§ 2.1, `per`), lie in the study's own box,
-of kind `shared`. That box's `serves` names every case box. Each
-geometry's tag is the page's word `shared`, counting the cases whose meshes
-take from it ([`web.md`](web.md) § 7.6). So boxes of one kind never
-overlap. A wire joins each input port to the output that feeds it. Each
-case is a box. The boxes are the study's jobs ([`jobs.md`](jobs.md) § 1.2).
+of kind `shared`. A geometry that two or more cases' meshes take from
+says, among its facts, how many, in `[shown]`'s words: "shared by 3
+cases" ([`web.md`](web.md) § 7.6). One that a single case takes from says
+nothing of it. So boxes of one kind never overlap. A wire
+joins each input port to the output that feeds it. Each case is a box,
+named by its axis values ([`web.md`](web.md) § 7.6). The boxes are
+the study's jobs ([`jobs.md`](jobs.md) § 1.2), and no card shows them.
 
 **Where an axis enters** (the person, 2026-12-02: "those paramters that
 differentiate the jobs, better be constrained to the input/output
@@ -1353,8 +1357,9 @@ The Runs workspace draws one job of `study flow`'s graph at a time, with
 the one graph element, the run layer's facts laid over it
 ([`web.md`](web.md) § 2.4; [ADR 0032](../decisions/0032-one-job-per-case.md)
 decision 8). The job is chosen in its header, by one case choice: the
-study's geometry job and each case's job, named by its label (§ 7), each
-with its state. The drawing shows the job's stages alone, each colored by
+study's geometry job and each case's job, named as its box is
+([`web.md`](web.md) § 7.6), each with its state's word. The drawing shows
+the job's stages alone, each colored by
 its block word. A stage of another job that it reads is drawn once, at the
 input it feeds, as where that input comes from. Pressing it chooses that
 job. The first stage that each of its axis values changes (§ 3) shows that
@@ -1378,17 +1383,22 @@ its node carries none of them yet (plan § 4, G).
 
 ## 10. A change's impact — `femkit/workflow/impact.py` and `femkit/jobs/study.py`
 
-When the person saves a file in the page's text editor, femkit opens the
-project as it would be with the new text, in memory. It uses the projects
-domain's `open_project`, with that one file's text in place of the file's
-([`projects.md`](projects.md) § 6). It compares that project with the
-project as it is, by these comparisons. Each comparison is its owner's, and
-reads only what its owner declares. The comparisons that read no run lie in
-`workflow/impact.py`. `project save` reads both layers, so it lies in the
-run layer's `jobs/study.py`: it calls them, and says each line with the run
-facts it reads — a built geometry's promise, which engines a study's run
-folders hold stages of, whether a replaced stage's finished run is no
-longer used, and the jobs going ([`framework.md`](framework.md) § 7.1):
+When the person saves a file in the page's text editor, femkit compares two
+sides of the project. One is the project as it is: the opened project, as
+the invocation opened it ([`projects.md`](projects.md) § 6). The other is
+the project as it would be with the new text, built in memory by the
+projects domain from that side's own bytes, with that one file's text in
+place of the file's. No file
+is read again for it, and it is never held in the invocation's context. So
+nothing else the invocation reads takes it for the project as it is. The
+two sides are compared by these comparisons. Each comparison is its
+owner's, and reads only what its owner declares. The comparisons that read
+no run lie in `workflow/impact.py`. `project save` reads both layers, so it
+lies in the run layer's `jobs/study.py`: it calls them, and says each line
+with the run facts it reads — a built geometry's promise, which engines a
+study's run folders hold stages of, whether a replaced stage's finished run
+is no longer used, and the jobs going — each through the opened run folder
+([`jobs.md`](jobs.md) § 1; [`framework.md`](framework.md) § 7.1):
 
 | comparison | owner | says |
 |---|---|---|

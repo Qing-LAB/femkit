@@ -115,16 +115,20 @@ def yours(layout: Layout, files: list[str]) -> list[str]:
     return [f for f in files if PurePosixPath(f).parts[0] not in held and not layout.edited(f)]
 
 
-def edited(folder: Path, layout: Layout, copy: placed.Copy) -> tuple[str, ...]:
+def edited(folder: Path, layout: Layout, copy: placed.Copy, opened: door.Opened | None = None) -> tuple[str, ...]:
     """Each file of yours in the demo at ``folder`` changed, added or gone since its record's copy
-    was placed."""
+    was placed — each file's SHA-256 as the demo ``opened`` read it, where it was opened, so no file
+    is read twice (`door.sha256_of`)."""
     now = yours(layout, door.files_in(folder, layout.made()))
-    changed = [f for f in now if copy.files.get(f) != persist.sha256(folder / f)]
+    changed = [f for f in now if copy.files.get(f) != (door.sha256_of(opened, f) if opened is not None
+                                                       else persist.sha256(folder / f))]
     return tuple(sorted({*changed, *(f for f in copy.files if f not in now)}))
 
 
-def facts(ctx: Context, top: Path, layout: Layout, name: str, folders: tuple[str, ...] = ()) -> DemoFacts:
-    """The facts of the demo of the template ``name`` under the projects root ``top``."""
+def facts(ctx: Context, top: Path, layout: Layout, name: str, folders: tuple[str, ...] = (),
+          opened: door.Opened | None = None) -> DemoFacts:
+    """The facts of the demo of the template ``name`` under the projects root ``top``; ``opened``, the
+    demo as the invocation opened it, where it did."""
     project = place_of(top, layout, name)
     there = project.folder.exists() or project.folder.is_symlink()
     held = placed.read(project.path(RECORD)) if project.folder.is_dir() else persist.Read(False)
@@ -132,7 +136,7 @@ def facts(ctx: Context, top: Path, layout: Layout, name: str, folders: tuple[str
     shipped = template(ctx, name)
     return DemoFacts(template=name, project=project.name, folder=project.folder, there=there, copy=copy,
                      shipped=shipped.digest if shipped is not None else None,
-                     edited=edited(project.folder, layout, copy) if copy is not None else (), folders=folders)
+                     edited=edited(project.folder, layout, copy, opened) if copy is not None else (), folders=folders)
 
 
 # ------------------------------------------------------------------ placing and replacing

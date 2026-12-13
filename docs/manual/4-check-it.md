@@ -28,7 +28,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170727.872817Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
@@ -38,7 +38,7 @@ $ femkit project new layers --from layered_capacitor --yes
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
+[project new] made `~/femkit-projects/layers` from `layered_capacitor`: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -68,7 +68,7 @@ $ cd ~/femkit-projects/layers
 
 ```console
 $ femkit project check
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -80,7 +80,7 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 The first line sums up the project. Then each part, one line each, in the
@@ -175,7 +175,7 @@ the finer study: does degree 2 change the energies?
 
 ```console
 $ femkit project check
-[project check] layers: 3 errors, 2 warnings; the first is the next step
+[project check] `layers`: 3 errors, 2 warnings; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -214,7 +214,7 @@ and gives the closest name it found as `right:`. Fix it:
 
 ```console
 $ femkit project check
-[project check] layers: 2 errors, 2 warnings; the first is the next step
+[project check] `layers`: 2 errors, 2 warnings; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -264,7 +264,7 @@ a project is made of, and your own files go in `custom/`. Fix all three:
 $ mkdir custom
 $ mv notes.txt custom/
 $ femkit project check
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -277,8 +277,8 @@ $ femkit project check
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project layers fine --engine ENGINE   # make its cases, stages and jobs
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers fine --engine ENGINE   # Prepare
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 Nothing is left: every part checks, and the next step is a study's prep.
@@ -300,7 +300,7 @@ with it is checked once it reads:
 
 ```console
 $ femkit project check
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -339,7 +339,7 @@ $ femkit project new square --from laplace_square --yes
   1. copy 10 files of laplace_square to ~/femkit-projects/square
 [project new] 1 step; logs in `~/.local/share/femkit/state/operations/project-square/20261130T220335.218618Z`
 [1/1] copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] made ~/femkit-projects/square from laplace_square: 10 files
+[project new] made `~/femkit-projects/square` from `laplace_square`: 10 files
   copied
   components/square/component.toml
   components/square/geometry.py
@@ -354,9 +354,9 @@ $ femkit project new square --from laplace_square --yes
 next -- check the new project:
     femkit project check --project square   # check it
 $ femkit project graph --project square
-[project graph] square: 24 nodes, 11 wires
+[project graph] `square`: 24 nodes, 11 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
-  node                                                         kind                   shows       state     value  cases `study prep` makes now
+  node                                                         kind                   shows       state     value   material  kind          cases `study prep` makes now  values                     unit
   project                                                      project                up to date  complete
   project:definitions.side                                     definition                                   1 m
   project:definitions.bias                                     definition                                   1 V
@@ -369,16 +369,16 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   component:square:groups.left                                 group
   component:square:groups.right                                group
   component:square:groups.sides                                group
-  component:square:assign.domain                               assignment
+  component:square:assign.domain                               assignment                                           `vacuum`
   physics:electrostatics                                       physics                up to date  complete
-  physics:electrostatics:conditions.left                       condition: potential
-  physics:electrostatics:conditions.right                      condition: potential
-  physics:electrostatics:conditions.sides                      condition: insulating
+  physics:electrostatics:conditions.left                       condition: potential                         `0 V`             `potential`
+  physics:electrostatics:conditions.right                      condition: potential                         `bias`            `potential`
+  physics:electrostatics:conditions.sides                      condition: insulating                                          `insulating`
   mesh:uniform                                                 mesh                   up to date  complete
-  study:potential_distribution                                 study                  up to date  complete         3
+  study:potential_distribution                                 study                  up to date  complete                                  3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
-  study:potential_distribution:axes."mesh:uniform:size"        axis
+  study:potential_distribution:axes."mesh:uniform:size"        axis                                                                                                       `0.1`, `0.05` and `0.025`  `m`
   observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
@@ -401,8 +401,9 @@ it, named by its part and its key — with its kind, its word and its state, and
 some node has findings, how many name it: `study:potential_distribution:steps.potential` is the step
 `potential` of the study `potential_distribution`. The project's description heads the
 tables on a line of its own, as the page's banner heads the canvas; the last columns
-are what the page shows on each card: a definition's value, and the cases
-`study prep` makes of a study. Where a part names something that is no node of the graph,
+are what the page shows on each card, each under its label: a definition's value, a
+thing's value as its file writes it — an assignment's material, a condition's kind and
+value, an axis's values and unit — and the cases `study prep` makes of a study. Where a part names something that is no node of the graph,
 one more column, `names`, says what — none does here, and a study names no engine, on the
 page as here. `shows` is the one plain word the page colours a card by
 — *up to date* or *needs attention* — and the part's own state stands beside it. Each line of the second is one wire: from the thing named,
@@ -419,9 +420,9 @@ the study you name:
 
 ```console
 $ femkit project graph --project square --study potential_distribution
-[project graph] square: 24 nodes, 14 wires
+[project graph] `square`: 24 nodes, 14 wires
 description: Laplace on a square: 0 V on the left side, the bias on the right, the top and bottom insulating
-  node                                                         kind                   shows       state     value  cases `study prep` makes now
+  node                                                         kind                   shows       state     value   material  kind          cases `study prep` makes now  values                     unit
   project                                                      project                up to date  complete
   project:definitions.side                                     definition                                   1 m
   project:definitions.bias                                     definition                                   1 V
@@ -434,16 +435,16 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   component:square:groups.left                                 group
   component:square:groups.right                                group
   component:square:groups.sides                                group
-  component:square:assign.domain                               assignment
+  component:square:assign.domain                               assignment                                           `vacuum`
   physics:electrostatics                                       physics                up to date  complete
-  physics:electrostatics:conditions.left                       condition: potential
-  physics:electrostatics:conditions.right                      condition: potential
-  physics:electrostatics:conditions.sides                      condition: insulating
+  physics:electrostatics:conditions.left                       condition: potential                         `0 V`             `potential`
+  physics:electrostatics:conditions.right                      condition: potential                         `bias`            `potential`
+  physics:electrostatics:conditions.sides                      condition: insulating                                          `insulating`
   mesh:uniform                                                 mesh                   up to date  complete
-  study:potential_distribution                                 study                  up to date  complete         3
+  study:potential_distribution                                 study                  up to date  complete                                  3
   study:potential_distribution:steps.potential                 step: stationary
   study:potential_distribution:numerics                        numerics
-  study:potential_distribution:axes."mesh:uniform:size"        axis
+  study:potential_distribution:axes."mesh:uniform:size"        axis                                                                                                       `0.1`, `0.05` and `0.025`  `m`
   observables:midpoint_potential                               observables            up to date  complete
   observables:midpoint_potential:observables.potential_centre  observable: float
 
@@ -459,9 +460,9 @@ description: Laplace on a square: 0 V on the left side, the bias on the right, t
   mesh:uniform                             study:potential_distribution:axes."mesh:uniform:size"                            study:potential_distribution:axes."mesh:uniform:size"
   study:potential_distribution             observables:midpoint_potential                               studies             observables:midpoint_potential:studies
   project:definitions.side                 observables:midpoint_potential:observables.potential_centre  takes.definitions   observables:midpoint_potential:observables.potential_centre.takes.definitions
-  component:square              left       physics:electrostatics                                       conditions          physics:electrostatics:conditions.left
-  component:square              right      physics:electrostatics                                       conditions          physics:electrostatics:conditions.right
-  component:square              sides      physics:electrostatics                                       conditions          physics:electrostatics:conditions.sides
+  component:square              left       physics:electrostatics:conditions.left                       left                physics:electrostatics:conditions.left
+  component:square              right      physics:electrostatics:conditions.right                      right               physics:electrostatics:conditions.right
+  component:square              sides      physics:electrostatics:conditions.sides                      sides               physics:electrostatics:conditions.sides
 ```
 
 On the page, the Project workspace draws this graph as its flowchart, and
@@ -504,7 +505,7 @@ flowchart LR
         n18["potential_distribution<br/>study"]
         n19["potential<br/>step: stationary"]
         n20["numerics<br/>numerics"]
-        n21["mesh:uniform:size<br/>axis"]
+        n21["size<br/>axis"]
     end
     subgraph n22box["observables:midpoint_potential"]
         n22["midpoint_potential<br/>observables"]

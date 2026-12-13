@@ -5,14 +5,20 @@ boxes the vocabulary's.
 One node per part, of the family `part`, in the reading order — by its kind's section, then rank,
 then the kind's place in the layout, then name (the layout's `reading`) — and one per object inside
 a loaded part, of the family `object`, as the layout's object types declare them, right after its
-part, in its part's place; each with its kind within its family, its rank and section, the
-person's note on it where its file writes one — a part's, a definition's (web.md § 2.2) — the files
-it opens as — each with its text and SHA-256 as the project read it (`door.file`); an object none,
-the page showing its part's, which `part` names — a part's keys, every key its file may hold with
-its help and fragment, by the check frame's one builder (`checking.keys`; web.md § 8.3) — its state
-and its block's word, the facts its operation builds, and the issues that name it. Its ports: its
-fields that name another part or a group, `in`, typed by their `ref` annotations — the ones the
-checks read — and, on a component, each group its contract promises, `out`, typed `group`.
+part, in its part's place; each called by what a person calls it — a part by its name, an object by
+its key, an axis by its short name, as a case's label writes it (web.md § 7.6) — with its kind within
+its family, its section, the person's note on it where its file writes one — a part's, a
+definition's (web.md § 2.2) — the files it opens as — each with its text and SHA-256 as the project
+read it (`door.file`); an object none, the page showing its part's, which `part` names — a part's
+keys, every key its file may hold with its help and fragment, by the check frame's one builder
+(`checking.keys`; web.md § 8.3) — its state and its block's word, its facts — those its operation
+builds, and an object's value as its file writes it, each key its object type says (`says`) — and
+the issues that name it. Its ports: its fields that name another part, `in`, typed by their `ref`
+annotations — the ones the checks read — each named by its key's last name; each group a field
+names, `in`, a port of its own on the object the key naming it makes, named by the group; and, on a
+component, each group its contract promises, `out`, typed `group`. No port names the node at a
+wire's other end: the wire says it (web.md § 7.6). The graph names the node heading it, the
+project's own part (`heads`).
 
 Every wire runs one way, from what is named to what names it (web.md § 7.6): each name a field
 cites, to the port of that field; each definition a quantity names; each axis of a study from what
@@ -34,13 +40,14 @@ from typing import Mapping
 
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
-from femkit.core.schema import QUANTITIES, names_in, references
+from femkit.core.schema import QUANTITIES, Measure, names_in, references
+from femkit.core.sentence import say
+from femkit.core.states import Seen
 from femkit.core.view import FOLDER, IN, OBJECT, OUT, PART, Box, Fact, NodeFile, Graph, GraphNode, GraphPort, Wire
 from femkit.materials.assign import GROUP
 from femkit.models import axes, study as studies
 from femkit.models.parts import contract, quantities
 from femkit.projects import checking, door, names
-from femkit.projects import state as part_state
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import Opened, ProjectPart
@@ -48,19 +55,37 @@ from femkit.projects.layout import held
 from femkit.projects.schemas import note_of
 
 
-def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str | None, str | None]]:
-    """Each object inside a loaded part: its address, its object type, its type within that, and the
-    person's note on it where its schema takes one — a definition's (web.md § 2.2)."""
+def _objects(opened: Opened, part: ProjectPart) -> list[tuple[Address, str, str | None, str, str | None, list[Fact]]]:
+    """Each object inside a loaded part: its address, its object type, its type within that, what a
+    person calls it — its key; of a type the layout declares `short`, an axis, its short name, as a
+    case's label writes it (`axes.short_names`; web.md § 7.6) — the person's note on it where its
+    schema takes one — a definition's (web.md § 2.2) — and its value as its file writes it, each key its
+    object type says (`says`), under that key."""
     out = []
     for kind, o in opened.layout.objects.items():
         if o.part != part.address.kind or part.data is None:
             continue
-        for key, value in o.entries(part.data).items():
+        entries = o.entries(part.data)
+        called = axes.short_names(list(entries)) if o.short else {k: k for k in entries}
+        for key, value in entries.items():
             typed = held(value, o.typed) if o.typed else None
             path = (*o.keys, key) if o.named else o.keys
+            said = [Fact(label=k, value=_written(v)) for k in o.says if (v := held(value, k)) is not None]
             out.append((Address(part.address.kind, part.address.name, path), kind,
-                        typed if isinstance(typed, str) else None, note_of(value)))
+                        typed if isinstance(typed, str) else None, called[key], note_of(value), said))
     return out
+
+
+def _written(value: object) -> str:
+    """A value as its file writes it, for a person to read (web.md § 7.6), formed by the message
+    renderer (core.md § 12): each value by the one writer of its form — a name as it is, a number as
+    its file writes it, a quantity its number and its unit as an axis value is said
+    (`axes.value_said`), `0 V` — and a list's items joined by its one joiner, `0.25 and 0.125`."""
+    def formed(held: object) -> object:
+        if isinstance(held, Measure):
+            return axes.value_said(held)
+        return [formed(v) for v in held] if isinstance(held, (list, tuple)) else held
+    return str(say("{value}", value=formed(value)))
 
 
 def _files(opened: Opened, address: Address) -> list[NodeFile]:
@@ -70,17 +95,11 @@ def _files(opened: Opened, address: Address) -> list[NodeFile]:
                                           for f in opened.layout.kinds[address.kind].files)]
 
 
-def _a_group(ref: str) -> bool:
-    """Whether a `ref` type names a group a component promises — `group` (core.md § 2) — the object
-    type a group is, which no node of its own stands for."""
-    return all(t == GROUP for t in ref.split("|"))
-
-
 def _groups(c: Checking, part: ProjectPart) -> list[GraphPort]:
-    """A component's `out` ports: each group its contract promises, typed `group`; none for a part
-    that promises none."""
+    """A component's `out` ports: each group its contract promises, typed `group`, named by it; none
+    for a part that promises none. A port a wire leaves holds no name: its wires say where it flows."""
     k = contract(c.opened, part)
-    return [GraphPort(name=g, side=OUT, accepts=[GROUP], many=False) for g in (k.groups if k is not None else ())]
+    return [GraphPort(name=g, label=g, side=OUT, accepts=[GROUP]) for g in (k.groups if k is not None else ())]
 
 
 def _named(opened: Opened, kind: str, name: str) -> str:
@@ -151,8 +170,8 @@ def _boxes(opened: Opened, parts: list[ProjectPart]) -> list[Box]:
     return list(boxes.values())
 
 
-#: A field naming a group, by the part holding it and its key: the node and the port it lies in,
-#: its `ref` type, the group's name, and the address of the value that names it.
+#: A field naming a group, by the part holding it and its key: the node and the port it lies on — the
+#: group's own — its `ref` type, the group's name, and the address of the value that names it.
 Naming = tuple[str, str, str, str, str]
 
 
@@ -171,7 +190,6 @@ def _wired(c: Checking, study: ProjectPart, naming: dict[tuple[str, tuple[str, .
         if part in parts - {component} and group in k.groups and (component, node, at) not in wires:
             wires[(component, node, at)] = Wire(source=component, source_port=group, target=node, target_port=port,
                                                 type=ref, address=at, key=_key(part, at))
-            ports[component][(group, OUT)].names.append(node)
     return wires
 
 
@@ -197,10 +215,11 @@ def _paired(c: Checking, study: ProjectPart | None, naming: dict[tuple[str, tupl
     return list(wires.values())
 
 
-def build(c: Checking, issues: list[Issue], states: dict[str, part_state.PartSeen], facts: Mapping[str, list[Fact]],
+def build(c: Checking, issues: list[Issue], states: dict[str, Seen], facts: Mapping[str, list[Fact]],
           study: ProjectPart | None = None) -> tuple[Graph, list[Issue]]:
-    """The graph, each node with its issues and the facts ``facts`` holds for it, each group wired
-    through ``study``'s pairing where one is in view; and the findings no node holds."""
+    """The graph, each node with its issues and the facts ``facts`` holds for it after its own value,
+    each group wired through ``study``'s pairing where one is in view, headed by the project's own part;
+    and the findings no node holds."""
     opened = c.opened
     layout = opened.layout
     parts = sorted(opened.parts.values(), key=lambda p: layout.reading(p.address.kind, p.address.name))
@@ -211,14 +230,14 @@ def build(c: Checking, issues: list[Issue], states: dict[str, part_state.PartSee
         files, k = _files(opened, a), layout.kind(a.kind)
         seen = states.get(str(a))
         nodes.append(GraphNode(address=str(a), family=PART, kind=a.kind, label=names.last(name or opened.project.name),
-                               note=note_of(part.data), rank=k.rank, section=k.section,
-                               state=seen.state if seen else None, shows=seen.shows if seen else None,
+                               note=note_of(part.data), section=k.section,
+                               state=seen.state.value if seen else None, shows=seen.word if seen else None,
                                files=files, keys=checking.keys(c, part), facts=list(facts.get(str(a), [])),
                                actions=list(seen.next) if seen else []))
         ports[str(a)] = {(p.name, p.side): p for p in (_groups(c, part) if part.data is not None else [])}
-        nodes += [GraphNode(address=str(o), family=OBJECT, kind=kind, type=typed, label=o.path[-1], note=note,
-                            part=str(a), rank=k.rank, section=k.section, facts=list(facts.get(str(o), [])))
-                  for o, kind, typed, note in _objects(opened, part)]
+        nodes += [GraphNode(address=str(o), family=OBJECT, kind=kind, type=typed, label=called, note=note,
+                            part=str(a), section=k.section, facts=[*said, *facts.get(str(o), [])])
+                  for o, kind, typed, called, note, said in _objects(opened, part)]
     addresses = [n.address for n in nodes]
     by_address = {n.address: n for n in nodes}
     wires: dict[tuple[str, str, str], Wire] = {}
@@ -232,16 +251,19 @@ def build(c: Checking, issues: list[Issue], states: dict[str, part_state.PartSee
             field = keys[:-1] if how == "key" else keys
             written = str(Address(part.address.kind, part.address.name, field))
             at = str(Address(part.address.kind, part.address.name, keys))      # the value that names it
+            if ref == GROUP:            # a group a component promises: no node of its own stands for it, but a
+                node = _owner(addresses, at if how == "key" else written) or str(part.address)   # port of its own
+                port = ports.setdefault(node, {}).setdefault((name, IN), GraphPort(
+                    name=name, label=name, side=IN, accepts=[ref], names=[name]))
+                naming[(str(part.address), keys)] = (node, port.name, ref, name, at)
+                continue
             node = _owner(addresses, written) or str(part.address)
             port_name = written[len(node):].lstrip(":.") or field[-1]
             port = ports.setdefault(node, {}).setdefault((port_name, IN), GraphPort(
-                name=port_name, side=IN, accepts=ref.split("|"), many=how != "value"))
+                name=port_name, label=port_name.split(".")[-1], side=IN, accepts=[ref]))
             port.names.append(name)
-            if _a_group(ref):
-                naming[(str(part.address), keys)] = (node, port_name, ref, name, at)
-                continue
-            source = next((t for k in ref.split("|") if (t := _named(opened, k, name)) in by_address), None)
-            if source is not None:
+            source = _named(opened, ref, name)
+            if source in by_address:
                 wires.setdefault((source, node, at), Wire(source=source, target=node, target_port=port_name, type=ref,
                                                           address=at, key=_key(str(part.address), at)))
         for source, target, written in _varied(opened, part, addresses):   # typed by what is named
@@ -269,5 +291,13 @@ def build(c: Checking, issues: list[Issue], states: dict[str, part_state.PartSee
         (held_issues.setdefault(owner, []) if owner else loose).append(issue)
     nodes = [n.model_copy(update={"issues": held_issues.get(n.address, []),
                                   "ports": list(ports.get(n.address, {}).values())}) for n in nodes]
-    return Graph(nodes=nodes, wires=[*wires.values(), *paired], boxes=_boxes(opened, parts)), loose
+    return Graph(nodes=nodes, wires=[*wires.values(), *paired], boxes=_boxes(opened, parts),
+                 heads=heads(opened)), loose
+
+
+def heads(opened: Opened) -> str:
+    """The address of the node that heads the project's graph: the project's own part, of the layout's
+    project kind (projects.md § 4), listed and never drawn, its facts heading what is drawn (web.md
+    §§ 2.2, 7.5, 7.6)."""
+    return str(Address(opened.layout.project_kind, None))
 

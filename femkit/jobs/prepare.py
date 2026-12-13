@@ -26,6 +26,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from femkit.config import settings
 from femkit.core import persist, text, view
+from femkit.core.commandline import spelling
 from femkit.core.errors import Refusal, Refused, Unstated, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -37,17 +38,19 @@ from femkit.definitions.programs import beside, is_path, monitor, reached
 from femkit.definitions.models import SchedulerKind
 from femkit.envs import manager, start, state as env_state, toolchain
 from femkit.envs.requests import ENV_LIST
-from femkit.jobs import folders, layout, record, runs, script
+from femkit.jobs import folder as run_folder, folders, layout, record, script
+from femkit.jobs.folder import RunFolder
 from femkit.jobs.folders import Copied, Prepared
 from femkit.jobs.record import LOCAL, MachineRecord, NotMeasured
 from femkit.jobs.request import JobRequest, Resources, wall_seconds
-from femkit.jobs.requests import JOB_MACHINES
+from femkit.jobs.requests import JOB_MACHINES, StagesRequest
 from femkit.models.study import JOB, QUEUE, SCHEDULER
-from femkit.projects import door
 from femkit.projects.door import Opened
 from femkit.workflow import chosen
 
-MACHINE = "--machine"   # how a refusal names the option that chooses the machine (jobs.md §§ 1, 3)
+#: How a refusal names the option that chooses the machine (jobs.md §§ 1, 3): every command's is the
+#: one field `requests.machine` makes, spelt as the command line spells it.
+MACHINE = spelling("machine", StagesRequest.model_fields["machine"]).flag
 #: The codes of the machine's refusals (jobs.md §§ 1, 3, step 2): another machine's record there, or
 #: two run folders of this machine's, and none named; no record of the machine — the one `--machine`
 #: names, or this machine's; this machine's record stale; a run folder whose copy of its machine's
@@ -113,7 +116,7 @@ def record_steps(ctx: Context, name: str) -> tuple[view.Action, ...]:
 # ------------------------------------------------------------------ step 2: the machine
 
 def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action],
-           run_folders: Mapping[str, Iterable[Path]] = {}) -> ChosenMachine:
+           run_folders: Mapping[str, RunFolder] = {}) -> ChosenMachine:
     """The record a first prepare takes (jobs.md § 3, step 2) — the jobs domain's one choice of a
     machine, whose run folder a study's stages are written in (jobs.md § 1): the one `--machine`
     names; with none, the one whose run folder, among the study's ``run_folders`` — each machine's
@@ -134,7 +137,7 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action],
                            "prepare", machines=named), tuple(again(n) for n in named), code=MACHINE_UNCHOSEN,
                        subject=MACHINE)
     if named:
-        name, file = named[0], _found_record(ctx, named[0], held[named[0]])
+        name, file = named[0], _found_record(ctx, named[0], *held[named[0]])
         asked = name
     elif asked is None:
         found = record.listing()
@@ -149,33 +152,32 @@ def choose(ctx: Context, asked: str | None, again: Callable[[str], view.Action],
         name = LOCAL
     else:
         file, name = _named_record(ctx, asked), asked
-    r = record.read(file)
+    copies = dict(held.values())
+    r = copies[file] if file in copies else record.read(file)
     here = record.of_this_machine(r)
-    if here and file not in held.values() and (drift := record.stale(r, settings.load(ctx).config)):
+    if here and file not in copies and (drift := record.stale(r, settings.load(ctx).config)):
         raise Refused(say("the record {name} is stale — {drift}", name=name, drift=lines(drift, "; ")),
                       record_steps(ctx, name), code=STALE, subject=name)
     return ChosenMachine(name=name, record=r, copy=file, here=here)
 
 
-def mine(ctx: Context, run_folders: Mapping[str, Iterable[Path]]) -> dict[str, Path]:
-    """Each machine, by its name, whose run folder — its folders ``run_folders`` holds — keeps a copy
-    of its machine's record naming this machine's identity (jobs.md § 1; `record.of_this_machine`), in
-    order, with that copy: what a command not given `--machine` reads on the machine a run folder was
-    prepared for. A run folder's copy is its first folder's that holds one; one that does not load
-    names no machine here, and is refused once its run folder is chosen (`same_machine`)."""
+def mine(ctx: Context, run_folders: Mapping[str, RunFolder]) -> dict[str, tuple[Path, MachineRecord]]:
+    """Each machine, by its name, whose run folder — each of ``run_folders``, opened — keeps a copy of
+    its machine's record naming this machine's identity (jobs.md § 1; `record.of_this_machine`), in
+    order, with that copy's file and its record: what a command not given `--machine` reads on the
+    machine a run folder was prepared for. A run folder's copy is its first folder's that holds one
+    (`RunFolder.copy`); one that does not load names no machine here, and is refused once its run
+    folder is chosen (`same_machine`)."""
     name = layout.read_once(ctx).name("machine")
-    found: dict[str, Path] = {}
-    for machine, folders_ in sorted(run_folders.items()):
-        copy = next((f / name for f in folders_ if (f / name).is_file()), None)
-        try:
-            if copy is not None and record.of_this_machine(record.read(copy)):
-                found[machine] = copy
-        except DefinitionError:
-            continue
+    found: dict[str, tuple[Path, MachineRecord]] = {}
+    for machine, rf in sorted(run_folders.items()):
+        held = rf.copy()
+        if held is not None and isinstance(held[1], MachineRecord) and record.of_this_machine(held[1]):
+            found[machine] = (held[0] / name, held[1])
     return found
 
 
-def _found_record(ctx: Context, name: str, copy: Path) -> Path:
+def _found_record(ctx: Context, name: str, copy: Path, held: MachineRecord) -> Path:
     """The record a run folder of this machine's, found by its machine's identity, is read by (jobs.md
     § 1): the record of its name, where this machine keeps one; else this machine's own record,
     where it names the identity the run folder's copy names; else that copy itself — so a study
@@ -186,29 +188,28 @@ def _found_record(ctx: Context, name: str, copy: Path) -> Path:
         return record.path(name)
     own = record.path(LOCAL)
     try:
-        if own.is_file() and record.read(own).identity == record.read(copy).identity:
+        if own.is_file() and record.read(own).identity == held.identity:
             return own
     except DefinitionError:
         pass
     return copy
 
 
-def same_machine(ctx: Context, t: ChosenMachine, run_folder: Path, held: Iterable[Path]) -> None:
-    """Refused, `machine-differs`, naming both, where a folder of the machine's run folder,
-    ``run_folder`` — each of ``held``, its stage and job folders — keeps a copy of its machine's
-    record whose identity is not the one the record ``t`` names here: a project moved whole, with
-    its runs, to another machine is never read there as that machine's (jobs.md § 1). A copy that
-    does not load is refused with its reason (jobs.md § 3, step 2)."""
-    name = layout.read_once(ctx).name("machine")
-    for folder in held:
-        if not (folder / name).is_file():
-            continue
-        copy = record.read(folder / name)
-        if copy.identity != t.record.identity:
+def same_machine(t: ChosenMachine, rf: RunFolder) -> None:
+    """Refused, `machine-differs`, naming both, where a folder of the machine's run folder ``rf`` —
+    each of its stage and job folders — keeps a copy of its machine's record whose identity is not
+    the one the record ``t`` names here: a project moved whole, with its runs, to another machine is
+    never read there as that machine's (jobs.md § 1). A copy that does not load is refused with its
+    reason (jobs.md § 3, step 2)."""
+    for folder in [*rf.stages().values(), *rf.jobs().values()]:
+        copy = rf.copy_of(folder)
+        if isinstance(copy, DefinitionError):
+            raise copy
+        if copy is not None and copy.identity != t.record.identity:
             raise Refused(say("{folder} is prepared for the machine {copied}, and the record {name} names {named}: a "
-                              "run folder is one machine's", folder=run_folder, copied=record.shown(copy.identity),
+                              "run folder is one machine's", folder=rf.folder, copied=record.shown(copy.identity),
                               name=t.name, named=record.shown(t.record.identity)),
-                          (view.command(JOB_MACHINES),), code=MACHINE_DIFFERS, subject=str(run_folder))
+                          (view.command(JOB_MACHINES),), code=MACHINE_DIFFERS, subject=str(rf.folder))
 
 
 # ------------------------------------------------------------------ the machine a reader of run facts takes
@@ -233,25 +234,15 @@ def machine(req: Any, ctx: Context, opened: Opened, study_name: str, verb: view.
     named, the one whose run folder of the study names this machine's identity — each refusal's next
     step ``verb`` typed again with each machine, and its run folder held to it (`held_to`)."""
     t = choose(ctx, req.machine, lambda name: chosen.again(req, opened, verb, machine=name),
-                       run_folders(opened, study_name))
+               run_folder.of_study(ctx, opened, study_name))
     held_to(ctx, opened, study_name, t)
     return t
-
-
-def run_folders(opened: Opened, study_name: str) -> dict[str, list[Path]]:
-    """Each run folder of the study the project holds, by its machine's name: its stage folders, each
-    keeping its copy of the machine's record once prepared (jobs.md § 1)."""
-    out: dict[str, list[Path]] = {}
-    for (machine_, _, _), folder in door.stages(opened, study_name).items():
-        out.setdefault(machine_, []).append(folder)
-    return out
 
 
 def held_to(ctx: Context, opened: Opened, study_name: str, t: ChosenMachine) -> None:
     """Refused, `machine-differs`, naming both, where the study's run folder for the machine ``t``
     keeps a copy of another machine's record in any of its folders (jobs.md § 1)."""
-    same_machine(ctx, t, door.run_folder(opened, study_name, t.name),
-                 [*door.stages(opened, study_name, t.name).values(), *door.jobs(opened, study_name, t.name).values()])
+    same_machine(t, run_folder.opened(ctx, opened, study_name, t.name))
 
 
 def _named_record(ctx: Context, asked: str) -> Path:
@@ -264,7 +255,9 @@ def _named_record(ctx: Context, asked: str) -> Path:
 
 # ------------------------------------------------------------------ step 3: statements
 
-def _kind(ctx: Context, t: ChosenMachine) -> SchedulerKind:
+def kind_of(ctx: Context, t: ChosenMachine) -> SchedulerKind:
+    """The scheduler kind the machine's record names; refused, `no-such-kind`, where femkit does not
+    know it."""
     kinds = catalogue.schedulers(ctx)
     if t.record.scheduler.kind not in kinds:
         raise UsageError(say("the record {name} names the scheduler {kind}, which femkit does not know; it knows "
@@ -283,7 +276,7 @@ def sends(kind: SchedulerKind) -> bool:
 def launches(ctx: Context, t: ChosenMachine) -> bool:
     """Whether a launch can send a job to the machine ``t`` (`sends`): what prep offers as a next
     step, never a launch the machine cannot make (workflow.md § 7)."""
-    return sends(_kind(ctx, t))
+    return sends(kind_of(ctx, t))
 
 
 def _activation(ctx: Context, t: ChosenMachine) -> None:
@@ -640,11 +633,6 @@ def watched(ctx: Context) -> str:
 
 # ------------------------------------------------------------------ a stage's folder and a job's (jobs.md § 3)
 
-def kind_of(ctx: Context, t: ChosenMachine) -> SchedulerKind:
-    """The scheduler kind the machine's record names (`_kind`)."""
-    return _kind(ctx, t)
-
-
 def _copy(ctx: Context, t: ChosenMachine, folder: Path) -> tuple[Path | None, str]:
     """The record a first prep of ``folder`` copies, none where the folder holds its copy; and the
     SHA-256 of the copy the folder holds then (jobs.md § 3, steps 2, 7)."""
@@ -734,15 +722,16 @@ class Refreshing:
     prepared: Prepared
 
 
-def refresh(ctx: Context, folder: Path) -> Refreshing | None:
+def refresh(ctx: Context, rf: RunFolder, folder: Path) -> Refreshing | None:
     """A finished stage's programs as femkit's code makes them now (jobs.md § 3, § 5.5's `refresh`):
     the zip of the programs its own request names, and its `prepared.json` with that zip's SHA-256 and
     each entry's serial and date — its request, its run script, its inputs, its machine's copy and
-    its job as prep wrote them. None where its request or its `prepared.json` does not read, or its
-    request names a program femkit holds no more: it is left as it is."""
-    held = folders.prepared(ctx, folder)
+    its job as prep wrote them, each as its opened run folder ``rf`` read it. None where its request
+    or its `prepared.json` does not read, or its request names a program femkit holds no more: it is
+    left as it is."""
+    held = rf.prepared(folder)
     try:
-        req = runs.request_of(ctx, folder)
+        req = rf.request(folder)
         made = zipped(ctx, req.programs)
     except (DefinitionError, UsageError):
         return None

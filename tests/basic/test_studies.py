@@ -162,12 +162,15 @@ def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_
                                                                                          broken):
     """Fails if a study using a part that does not load or has an error does not read *needs
     attention*, in a state of its own, while that part keeps its own state and its error; if `study
-    list`, `case list` and the study's card in the graph do not say, in one line, that `study prep`
-    cannot make its cases, naming that part by its address — never by its kind's name, which reads
-    as many for a kind named in the plural; if the study's card carries the part's error, or its
+    list` and `case list` do not say, in one line, that `study prep` cannot make its cases, naming
+    that part by its address, which a command takes back — never by its kind's name, which reads as
+    many for a kind named in the plural — or the study's card does not say it naming the part by its
+    kind and its name, as a card names a part; if the study's card carries the part's error, or its
     state offers `study prep`; or if fixing the part does not give the study its own state back,
     with its prep (models.md § 5.1: "A study that uses a broken part reads *needs attention*, and
-    offers no prep"; projects.md § 8: "The error stays on the part that has it, on that part's own
+    offers no prep"; projects.md § 8: "the line names the part by its kind and its name, as a card
+    names a part"; "The command line's refusal of `study prep` names it by its address"; "The error
+    stays on the part that has it, on that part's own
     card, and the study carries no copy of it. Once the part is fixed, the study is in its own state
     again")."""
     study, part = "study:potential_distribution", "physics:electrostatics"
@@ -180,7 +183,8 @@ def test_a_study_using_a_part_with_a_problem_needs_attention_naming_it_until_it_
     assert (rows[part], rows[study]) == ((broken, "needs attention"), ("uses_errors", "needs attention"))
     nodes = {n.address: n for n in kit.run("project.graph", project="laplace_square").graph.nodes}
     (fact,) = nodes[study].facts
-    assert f"`{part}`" in fact.value and nodes[study].issues == [] and nodes[study].actions == []
+    assert ("the physics `electrostatics`" in fact.value, part in fact.value) == (True, False)
+    assert nodes[study].issues == [] and nodes[study].actions == []
     assert any(i.severity == "error" for n in nodes.values() if n.address == part or n.part == part
                for i in n.issues)
     (laplace / file).write_text(text)

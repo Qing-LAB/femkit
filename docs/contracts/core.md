@@ -47,6 +47,7 @@ Importing any core module reads no file, probes nothing and starts nothing.
 | `markdown` | `headings(text)` gives a Markdown document's headings, each a `Heading` with its link anchor, and `anchor(title)` gives one title's anchor, by GitHub's rule. A formulation's section check, the document viewer and a field's own section of the manual (`schema.section`) read it, so a section named in data or on a field always agrees with its anchor. `plain(text, link)` turns a Markdown text into one line of plain text, writing each link as `link` writes it: an importer's citation is made so ([`materials.md`](materials.md) § 7) | [`web.md`](web.md) § 2.3 |
 | `view` | the one vocabulary of what a person may read and do: `Help`, `Action`, `Field` and `Table`. Every next step is an `Action`. A help's place in the manual is a `Chapter`, which `explained` alone reads from a field's own `manual`. `Verb` is an operation's name with its request model and its manual chapter, one per name. The module also holds the verbs femkit's start hands down, through `provide` and `verb` ([`api.md`](api.md) §§ 2, 6) | [`web.md`](web.md) § 7 |
 | `commandline` | the one mapping between a request's fields and a command's arguments, both ways. The command line parses by it, and an `Action` is written as a command by it. `contradicting` is the one sentence for two options that clash, each named as the person gave it, and `neither` the one for none given of two a request takes one of, each named as the person types it, with its value (§ 9). The module also reads the command line's own declaration, `commandline.toml`, which holds its own options and words, by its model, `CommandLine`, once (`declared()`) | [`api.md`](api.md) §§ 4.1, 4.2, 4.4 |
+| `reports` | each result's own report lines and the headings its next steps stand under, `femkit/data/reports.toml`, keyed by operation, by its model, `Reports`, read once (`declared()`): a report is built from its fields alone, with no context ([`api.md`](api.md) § 2.4). `said` and `line` fill a line's values by the message renderer (§ 12) | [`web.md`](web.md) § 7.7 |
 | `operations` | `Context`, `Plan`, `Step`, `Result`, `Outcome`, `Observer`, `operation` and `run_steps`. The one refusal of a bad request, at its one door, `Operation.request_from`: `refused`, and `paired` for what its fields declare of each other (§ 2). Also an operation's address and its folder | [`api.md`](api.md), § 6 |
 
 ## 2. Schema — `core/schema.py`
@@ -284,8 +285,7 @@ class DefinitionError(Refusal):           # .file: str, .problems: list[Problem]
   walks. Each finds a field by the key a file writes, with `field_named`.
 - **`ref`**, on a text or a list of texts, names the type its values refer
   to. On a table it is `{"key": type, "value": type}`, and either part is
-  optional. A type may offer alternatives, separated by `|`. The type
-  `group` names a group the component promises
+  optional. The type `group` names a group the component promises
   ([`geometry.md`](geometry.md) § 3). The type `file` names a file in a
   folder part's own folder, by its path from that folder, and the door reads
   it ([`projects.md`](projects.md) § 6). `references` walks a loaded file's
@@ -499,7 +499,8 @@ def atomic_write_text(path: Path, text: str, *, private=False, executable=False)
 PRIVATE_FILE, PRIVATE_DIR                              # 0600 and 0700: a file, a folder this account's alone
 def write_json(path: Path, data: Any, *, private=False) -> Path   # atomic; sorted keys, two-space indent,
                                                        # final newline
-def json_text(data) -> str                             # the text write_json writes, for a file among others
+def json_text(data, *, ordered=False) -> str           # the one JSON writer: the text write_json writes, for a
+                                                       # file among others; ordered: keys as the data holds them
 def canonical_sha256(data) -> str                      # the one digest of a value: its canonical JSON (keys sorted,
                                                        # no whitespace, UTF-8). A case's ID, a fingerprint and a
                                                        # plan's digest are made so
@@ -578,7 +579,7 @@ def plain_value(text) -> Any                           # a TOML inline value, as
 def json_value(text) -> Any                            # a JSON text, as plain Python: a file read through the door,
                                                        # a server's answer, a program's arguments, a request an
                                                        # address carries
-def read_json(path: Path) -> Any
+def read_json(path: Path) -> Any                       # a file's JSON, its text read by json_value, the one reader
 def read_record(file, model) -> Read                   # a file femkit wrote: absent, read by its model, or why
                                                        # not (no UTF-8 text, no JSON, another shape). JSON, or a
                                                        # file of the one store, `.nc` (NETCDF)
@@ -969,7 +970,15 @@ class Machine:                             # observe(facts) -> state: its own, o
                                            # does there, each guard applied.
                                            # makes_anew(state, facts) -> whether one of them is `anew`.
                                            # idle(state) -> whether it does none there. label, heading ->
-                                           # its table's words
+                                           # its table's words. seen(address, facts, offered) -> the
+                                           # subject as a view shows it, a `Seen`
+@dataclass(frozen=True)
+class Seen(Generic[F]):                    # one subject as a view shows it, by its address:
+    address: str                           #   its address (projects.md § 5)
+    state: Enum                            #   its state, the member observed
+    word: view.Shows | None                #   the state's block word, for a subject drawn as a block
+    next: tuple[view.Action, ...]          #   its next steps, as its table gives them (Machine.next)
+    facts: F                               #   the facts it was observed from, which code alone reads
 ```
 
 - **Facts** are gathered by one function per machine, in its domain module.
@@ -1015,10 +1024,20 @@ class Machine:                             # observe(facts) -> state: its own, o
   m.states.ready`, with `m` from the same invocation. It never compares a
   state's name as text. Its binding lists each state it reads so (`reads`).
   A result holds the state's name as a text, as its JSON does.
+- **One shape for a subject seen.** A view answers, for a subject's address
+  ([`projects.md`](projects.md) § 5), in one shape, `Seen`: its state, the
+  state's word and its next steps, with the facts it was observed from,
+  which code alone reads. Two views answer in it: the opened project, for
+  each part ([`projects.md`](projects.md) § 8), and the opened run folder,
+  for each stage and job ([`jobs.md`](jobs.md) §§ 1, 5.5). A view observes
+  each subject once in an invocation, and holds what it saw for it, so every
+  caller reads the same state ([`api.md`](api.md) § 2.4).
 - **Never stored.** No module writes a state label to disk. Every state is
-  observed from the facts, each time. One named exception: a run's
-  `finished.json`, the answer the one reader of "finished" records at the
-  run's end for `job.sh`, which runs no Python ([`jobs.md`](jobs.md)
+  observed from the facts. A state a view shows is observed once in an
+  invocation, and held in memory for that invocation alone
+  ([`api.md`](api.md) § 2.4). One named exception: a
+  run's `finished.json`, the answer the one reader of "finished" records at
+  the run's end for `job.sh`, which runs no Python ([`jobs.md`](jobs.md)
   § 5.2). A record of one subject that holds facts of another, such as this
   machine's record of its environments, holds those facts and never the
   other's state's name ([`jobs.md`](jobs.md) § 9.1): the facts the other's

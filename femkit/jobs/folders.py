@@ -19,8 +19,8 @@ from pydantic import Field
 
 from femkit.core import persist
 from femkit.core.operations import Context
-from femkit.core.schema import DefinitionError, Model, validate
-from femkit.jobs import layout, runs
+from femkit.core.schema import Model, validate
+from femkit.jobs import layout
 from femkit.jobs.request import JobRequest, Resources, context, in_run
 
 
@@ -101,17 +101,6 @@ def prepared(ctx: Context, folder: Path) -> persist.Read:
     return persist.read_record(folder / layout.read_once(ctx).name("prepared"), Prepared)
 
 
-def made_with(ctx: Context, folder: Path) -> Prepared | None:
-    """What a stage folder's outputs were made with, or will be (jobs.md § 3; workflow.md § 7): the
-    copy of `prepared.json` its newest run holds where that run finished — a folder prepared again
-    since changes nothing of what its outputs were made with — its own otherwise, what its next run
-    takes; none where that does not read."""
-    found = runs.runs(ctx, folder)
-    finished = bool(found) and runs.finished(ctx, found[-1])        # the one reader of it (jobs.md § 5.2)
-    held = prepared(ctx, found[-1] if finished else folder)
-    return held.value if held.reads else None
-
-
 def copies(ctx: Context, inputs: list[str]) -> list[str]:
     """What the opener copies from a stage folder into each run, by their names in the folder: each
     file the catalogue marks `copied` (jobs.md § 1.1), femkit's zip among them — its stand-in for the
@@ -120,14 +109,11 @@ def copies(ctx: Context, inputs: list[str]) -> list[str]:
     return [name for role in names.copied() for name in (inputs if role == "inputs" else [names.name(role)])]
 
 
-def own_files(ctx: Context, run: Path) -> list[str]:
+def own_files(ctx: Context, run: Path, request: JobRequest | None) -> list[str]:
     """The files a run left (jobs.md § 5.1): everything in it but what the opener copied in
-    (`copies`), as its own copies of the request and of `prepared.json` say, and the links it made."""
-    try:
-        inputs = runs.request_of(ctx, run).inputs
-    except DefinitionError:
-        inputs = []
-    copied = {in_run(name) for name in copies(ctx, inputs)}       # a set's input, in its folder of the run
+    (`copies`), as its own copy of its request, ``request``, says — none where it does not read —
+    and the links it made."""
+    copied = {in_run(name) for name in copies(ctx, list(request.inputs) if request is not None else [])}
     if not run.is_dir():
         return []
     return sorted(p.relative_to(run).as_posix() for p in run.rglob("*")

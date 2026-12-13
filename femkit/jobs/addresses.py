@@ -1,11 +1,11 @@
 """The jobs launched from this machine (jobs.md § 5.4): every launch leaves an address, one file per
 job in `<state>/jobs/` (config.md § 2), the way a server leaves its pidfile. It holds only where to
 ask whether the job still goes, never a state and never a run: a job's runs are read from its
-folders, its state from its stages' and its own newest start record (`stages.observe_job`).
+folders, its state from its stages' and its own newest start record (`folder.RunFolder.job`).
 
 When a folder that holds job folders moves — a project, a demo — each ended job's address under it
 is relocated, or forgotten for a folder moved to the trash (`moved`). Whether a job still goes under
-a folder is the job's word, by its start records (`stages.under`), never an address: a job started
+a folder is the job's word, by its start records (`folder.under`), never an address: a job started
 by hand has none.
 """
 
@@ -76,7 +76,7 @@ def going(a: JobAddress, here: str) -> bool | None:
     the same host, ID and start; None for a job launched on another host, which cannot be asked from
     here. What `job list` asks of a job it launched, which has no start record yet in the moment
     after its launch; every other test of a job going reads its newest start record
-    (`stages.going`, § 5.1)."""
+    (`folder.going`, § 5.1)."""
     if a.host != here:
         return None
     return a.job.identity().alive()

@@ -696,7 +696,7 @@ class Computing:
             found = ran.findings(self.opened, self.d, [_point(self.d, s) for s in _distinct(sets)])
             raise Refused(say("{count} failed", count=say(text.count(len(found), "computed definition"))),
                           tuple(part_state.checking(self.ctx, self.opened.project.root, self.opened.layout,
-                                                    self.opened.project)),
+                                                    self.opened.project, self.opened)),
                           code="has-findings", subject=found[0].subject, issues=found)
         by_set = {_key(self.d, v): v for v in ran.values}
         return [by_set.get(_key(self.d, s)) for s in sets]

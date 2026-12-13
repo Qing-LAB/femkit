@@ -14,7 +14,8 @@
   text-transform: uppercase; color: var(--color-text-muted);
 }
 .inspector__label { margin: 0; font-size: var(--type-size-lg); font-weight: var(--type-weight-bold); overflow-wrap: anywhere; }
-.inspector__address { font-family: var(--type-mono); font-size: var(--type-size-2xs); color: var(--color-text-faint); overflow-wrap: anywhere; }
+/* The state's name beside its word: the one place the page says it (api.md § 4.4). */
+.inspector__state { font-family: var(--type-mono); font-size: var(--type-size-2xs); color: var(--color-text-muted); }
 .inspector__section { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); border-bottom: var(--size-hairline) solid var(--color-line); }
 .inspector__heading {
   margin: 0; font-size: var(--type-size-2xs); font-weight: var(--type-weight-strong); letter-spacing: var(--type-tracking-caps);
@@ -31,7 +32,6 @@
 .inspector__port--in { box-shadow: inset var(--size-rule) 0 0 var(--color-wire); }
 .inspector__port--out { box-shadow: inset calc(var(--size-rule) * -1) 0 0 var(--color-accent); }
 .inspector__port-name { font-family: var(--type-mono); font-weight: var(--type-weight-strong); }
-.inspector__port-type { color: var(--color-text-muted); font-family: var(--type-mono); }
 .inspector__port-names { flex-basis: 100%; min-width: 0; color: var(--color-text); font-family: var(--type-mono); overflow-wrap: anywhere; }
 .inspector__port-file { flex-basis: 100%; font-family: var(--type-mono); color: var(--color-text-muted); overflow-wrap: anywhere; }
 .inspector__loading { margin: 0; font-size: var(--type-size-xs); color: var(--color-text-muted); }

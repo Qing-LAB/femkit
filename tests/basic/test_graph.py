@@ -19,7 +19,7 @@ from femkit.projects import layout
 
 def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(laplace):
     """Fails if a part or an object the layout declares has no node — of its family, `part` or
-    `object`, with its kind within it, its rank, the files it opens as — an object its part's, by
+    `object`, with its kind within it, the files it opens as — an object its part's, by
     `part` — and, for a part, its state —
     or a reference a schema's `ref` annotation or a quantity's definition makes is no wire, typed as
     the annotation types it, from what is named to the port of what names it — a definition the
@@ -27,14 +27,13 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
     `takes.definitions`, among them (models.md § 11.2:
     "Ports are typed by the schema"; "The loader reads the same annotation, so the graph and the
     check cannot disagree"; web.md § 7.6: a wire "in one direction everywhere: from what gives or is
-    named to what takes or names it" — a study into the observables part reading it; web.md
-    § 2.2)."""
+    named to what takes or names it" — a study into the observables part reading it; "A port is named
+    by its group", a condition's on the condition the key that names it makes; web.md § 2.2)."""
     before = {p: p.read_bytes() for p in laplace.rglob("*") if p.is_file()}
     result = kit.run("project.graph", project="laplace_square")
     nodes = {n.address: n for n in result.graph.nodes}
-    kinds = layout.read(kit.ctx().definitions).kinds
-    assert {a: (n.family, n.kind, n.rank, n.state) for a, n in nodes.items() if n.part is None} == {
-        a: ("part", a.split(":")[0], kinds[a.split(":")[0]].rank, "complete")
+    assert {a: (n.family, n.kind, n.state) for a, n in nodes.items() if n.part is None} == {
+        a: ("part", a.split(":")[0], "complete")
         for a in ("project", "material:vacuum", "component:square", "physics:electrostatics", "mesh:uniform",
                   "observables:midpoint_potential", "study:potential_distribution")}
     left = nodes["physics:electrostatics:conditions.left"]
@@ -60,8 +59,10 @@ def test_the_graph_holds_each_part_and_object_and_every_reference_between_them(l
         ("project:definitions.side", "component:square", "inputs.definitions", "definition"),
         ("project:definitions.side", "observables:midpoint_potential:observables.potential_centre", "takes.definitions",
          "definition")}
-    ports ={p.name: (p.side, p.accepts, p.names) for p in nodes["physics:electrostatics"].ports}
-    assert ports["conditions"] == ("in", ["group"], ["left", "right", "sides"])
+    conditions = {a: [(p.name, p.side, p.accepts, p.names) for p in nodes[a].ports]
+                  for a in nodes if a.startswith("physics:electrostatics:conditions.")}
+    assert conditions == {f"physics:electrostatics:conditions.{g}": [(g, "in", ["group"], [g])]
+                          for g in ("left", "right", "sides")}
     assert {p: p.read_bytes() for p in laplace.rglob("*") if p.is_file()} == before
 
 
@@ -225,29 +226,49 @@ def test_a_studys_node_says_the_cases_it_makes_now_and_nothing_of_its_prep_or_an
     assert not [(a, said) for a, held in before.items() for said in held if "engine" in " ".join(said) or "elmer" in said[1]]
 
 
-def test_the_projects_node_is_called_by_the_projects_name_and_says_its_description(slab):
-    """Fails if the project's own node — its banner on the page — is called anything but the project's
-    name, or does not say, as its fact, the description its file writes (web.md § 2.2, the
-    project's banner: "its kind's icon and the project's own name"; "its facts: its description, as
-    its file writes it"; § 7.6)."""
+def test_the_graph_names_the_node_that_heads_it_and_its_report_keeps_that_nodes_description(slab):
+    """Fails if `project graph`'s report hands on a graph that does not name the node heading it — the
+    project's own part, called by the project's name — or whose head does not say, as its fact, the
+    description the project file writes: the page's banner shows that node's facts (web.md § 7.6: "`heads`
+    is the node that heads it … The page's banner and its master list open with it"; § 2.2, the banner:
+    "its facts: its description, as its file writes it")."""
     project = slab / "project.toml"
     project.write_text(project.read_text().replace(
         "description = ", 'description = "two materials between two held sides"\n# was: description = ', 1))
-    node = next(n for n in kit.run("project.graph", project="slab").graph.nodes if n.address == "project")
-    assert node.label == "slab"
-    assert [(f.label, f.value) for f in node.facts] == [("description", "two materials between two held sides")]
+    graph = next(b for b in kit.run("project.graph", project="slab").report.blocks if isinstance(b, view.Graph))
+    head = next(n for n in graph.nodes if n.address == graph.heads)
+    assert (head.label, [(f.label, f.value) for f in head.facts]) == (
+        "slab", [("description", "two materials between two held sides")])
 
 
-def test_a_definitions_node_says_its_value_in_its_unit(slab):
-    """Fails if a definition's node does not carry, as the fact its operation builds, its value as a
-    person reads it — in the unit its definition declares — or an object of another kind carries a
-    fact (web.md § 7.6: "In `project graph`, the facts are what the project's files give"; "a
-    definition's value, in the unit it declares, where one is at hand"; models.md § 11.2: "the
-    definitions, each with its value in its unit where one is at hand")."""
+#: A sweep of the layered capacitor's mesh size, and a charge in its low layer: an axis and a source, as a
+#: person writes them.
+SIZE_AXIS = ('display = ["m", "V", "J/m"]\n',
+             'display = ["m", "V", "J/m"]\n\n[axes."mesh:uniform:size"]\nvalues = [0.25, 0.125]\nunit = "m"\n')
+CHARGE = ('[conditions]\n',
+          '[sources.charge]\nkind = "charge_density"\non = "low"\nvalue = {value = 2, unit = "C/m^3"}\n\n[conditions]\n')
+
+
+def test_an_objects_node_says_its_value_as_its_file_writes_it(slab):
+    """Fails if an object's node does not say, as its facts, its value as its file writes it — a
+    definition's in the unit it declares, an axis's values, the material an assignment names, a
+    condition's or a source's kind and value, each formed by the message renderer, a list's items by
+    its one joiner — or another object says one (web.md § 7.6: "In `project graph`, the facts are what
+    the project's files give: … a definition's value, in the unit it declares … an object's value, as
+    its file writes it: an axis's values, the material an assignment names, a condition's or a
+    source's kind and value"; core.md § 12: "One joiner")."""
+    kit.rewrite(slab / "studies" / "potential_distribution.toml", *SIZE_AXIS)
+    kit.rewrite(slab / "physics" / "electrostatics.toml", *CHARGE)
     said = {n.address: [f.value for f in n.facts]
             for n in kit.run("project.graph", project="slab").graph.nodes if n.family == "object" and n.facts}
+    conditions = "physics:electrostatics:conditions"
     assert said == {"project:definitions.length": ["1 m"], "project:definitions.height": ["1 m"],
-                    "project:definitions.interface": ["0.5 m"], "project:definitions.bias": ["1 V"]}
+                    "project:definitions.interface": ["0.5 m"], "project:definitions.bias": ["1 V"],
+                    'study:potential_distribution:axes."mesh:uniform:size"': ["`0.25` and `0.125`", "`m`"],
+                    "component:slab:assign.low": ["`dielectric_1`"], "component:slab:assign.high": ["`dielectric_2`"],
+                    f"{conditions}.left": ["`potential`", "`0 V`"], f"{conditions}.right": ["`potential`", "`bias`"],
+                    f"{conditions}.sides": ["`insulating`"], f"{conditions}.middle": ["`interface`"],
+                    "physics:electrostatics:sources.charge": ["`charge_density`", "`2 C/m^3`"]}
 
 
 def test_a_parts_note_and_a_definitions_note_reach_their_nodes_as_written_and_change_no_value(slab):
@@ -286,7 +307,7 @@ def test_a_components_groups_are_its_out_ports_and_a_name_of_a_group_an_in_port_
     out = {p.name: (p.side, p.accepts) for p in nodes["component:slab"].ports if p.side == "out"}
     assert out == {g: ("out", ["group"]) for g in ("low", "high", "middle", "left", "right", "sides")}
     group = {p.name: p.side for p in nodes["observables:layer_energies:observables.energy_low"].ports}
-    assert group["takes.groups"] == "in"
+    assert group["low"] == "in"
     assert not [w for w in graph.wires if w.source == "component:slab" and w.source_port is not None
                 and not w.target.startswith("observables:")]
 
@@ -298,14 +319,15 @@ def test_each_group_an_observable_takes_is_wired_from_the_component_of_the_studi
     graph = kit.run("project.graph", project="slab").graph
     wired = [(w.source_port, w.target, w.target_port) for w in graph.wires
              if w.source == "component:slab" and w.target.startswith("observables:")]
-    assert sorted(wired) == [("high", "observables:layer_energies:observables.energy_high", "takes.groups"),
-                             ("low", "observables:layer_energies:observables.energy_low", "takes.groups")]
+    assert sorted(wired) == [("high", "observables:layer_energies:observables.energy_high", "high"),
+                             ("low", "observables:layer_energies:observables.energy_low", "low")]
 
 
 def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     """Fails if, with a study in view, a group its paired physics or recipe names, or an observables
     part reading it takes, is not wired from the component's port of that group to the port that
-    names it, at the value that names it (web.md § 7.6: "A group a physics or a recipe names is
+    names it — each on the object the key naming it makes, named by its group — at the value that names
+    it (web.md § 7.6: "A port is named by its group"; "A group a physics or a recipe names is
     wired through the study's pairing (`project graph --study S`, the page's study context)";
     models.md §§ 5.1, 11.2)."""
     kit.rewrite(slab / "mesh" / "uniform.toml", "# growth = 0.5\n",
@@ -313,16 +335,12 @@ def test_with_a_study_each_group_its_pairing_names_is_wired(slab):
     graph = kit.run("project.graph", project="slab", study="potential_distribution").graph
     wired = {(w.source_port, w.target, w.target_port, w.address) for w in graph.wires
              if w.source == "component:slab" and w.source_port is not None}
+    conditions, energy = "physics:electrostatics:conditions", "observables:layer_energies:observables.energy"
     assert wired == {
-        ("left", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.left"),
-        ("right", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.right"),
-        ("sides", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.sides"),
-        ("middle", "physics:electrostatics", "conditions", "physics:electrostatics:conditions.middle"),
-        ("middle", "mesh:uniform", "sizes", "mesh:uniform:sizes.middle"),
-        ("low", "observables:layer_energies:observables.energy_low", "takes.groups",
-         "observables:layer_energies:observables.energy_low.takes.groups"),
-        ("high", "observables:layer_energies:observables.energy_high", "takes.groups",
-         "observables:layer_energies:observables.energy_high.takes.groups")}
+        *((g, f"{conditions}.{g}", g, f"{conditions}.{g}") for g in ("left", "right", "sides", "middle")),
+        ("middle", "mesh:uniform:sizes.middle", "middle", "mesh:uniform:sizes.middle"),
+        ("low", f"{energy}_low", "low", f"{energy}_low.takes.groups"),
+        ("high", f"{energy}_high", "high", f"{energy}_high.takes.groups")}
 
 
 # ------------------------------------------------------------------ a node's keys (web.md §§ 7.3, 8.3)

@@ -75,9 +75,14 @@ class Context:
 class Result(Model):
     """Every operation's result (api.md § 2.3). Its report is a field of its schema, computed from its
     fields: each result declares it as a property, which this one field serializes, so the JSON a
-    program or the page reads carries it and the page's type of it is generated (web.md § 7.7)."""
+    program or the page reads carries it and the page's type of it is generated (web.md § 7.7). Whether
+    it is live is said by the one result that may be, `study flow`'s, and the command line prints
+    nothing of it."""
 
     issues: list[Issue] = Field(default_factory=list, description="findings to act on")
+    live: bool = Field(default=False, description="whether what it shows may change with no action of the page's: "
+                                                  "the page reads it again at an interval while it is so",
+                       json_schema_extra={"doc": "web.md § 9.1"})
 
     def ok(self) -> bool:
         return not any(i.severity == "error" for i in self.issues)

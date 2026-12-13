@@ -799,10 +799,9 @@ def test_a_graph_in_a_report_is_written_on_the_command_line_as_its_tables():
                                              state="complete", shows="up to date"),
                               view.GraphNode(address="stage:g", family=view.STAGE, kind="geometry", label="g",
                                              ports=[view.GraphPort(name="output", side=view.OUT,
-                                                                   accepts=["geometry/xao"], many=False,
+                                                                   accepts=["geometry/xao"],
                                                                    file="run/geometry.xao", actions=[opens]),
-                                                    view.GraphPort(name="log", side=view.OUT, accepts=["text/log"],
-                                                                   many=False)])],
+                                                    view.GraphPort(name="log", side=view.OUT, accepts=["text/log"])])],
                        wires=[view.Wire(source="part:a", target="part:b", type="part", address="part:b:names")])
     report = view.Report(blocks=[view.Text(text="three nodes"), graph])
     assert view.Report.model_validate(report.model_dump(mode="json")) == report

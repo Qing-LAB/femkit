@@ -26,11 +26,11 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from femkit.core import persist, text, view
+from femkit.core import persist, reports, states, text, view
 from femkit.core.errors import UsageError
 from femkit.core.operations import Context, Result, operation
 from femkit.core.schema import Model
-from femkit.core.sentence import say
+from femkit.core.sentence import Sentence, say
 from femkit.core.units import Quantity
 from femkit.definitions import catalogue
 from femkit.models import cases
@@ -125,8 +125,8 @@ class ResultShow(Result):
         then each array whole, and each case with no result yet, with its stage's state."""
         shown = [r for r in self.rows if r.observable]
         waiting = [r for r in self.rows if not r.observable]
-        blocks: list[Any] = [view.Text(text=f"{self.study} in {self.engine}: "
-                                            f"{text.count(len({r.case for r in shown}), 'case')} with results")]
+        blocks: list[Any] = [view.Text(text=reports.line(RESULT_SHOW, "results", study=self.study, engine=self.engine,
+                                                         cases=say(text.count(len({r.case for r in shown}), "case"))))]
         if shown and self.case is not None:
             blocks.append(view.Table.of(ResultRow, [{**r.model_dump(exclude={"shows", "state"}),
                                                      "case": cases.short(r.case)} for r in shown],
@@ -134,7 +134,9 @@ class ResultShow(Result):
         elif shown:
             blocks.append(_by_case(shown))
         for a in self.arrays:
-            blocks.append(view.Text(text=f"{a.observable} of {cases.short(a.case)}, over {', '.join(a.units)}"))
+            blocks.append(view.Text(text=reports.line(RESULT_SHOW, "array", observable=a.observable,
+                                                      case=cases.short(a.case),
+                                                      over=Sentence.plain(", ".join(a.units)))))
             blocks.append(view.Table.over(
                 [*(view.Column(key=d, label=d, help=view.Help.of(f"its coordinate along {d}, in {unit}"))
                    for d, unit in a.units.items()),
@@ -144,7 +146,7 @@ class ResultShow(Result):
                                                      "state": r.state} for r in waiting],
                                         "case", "point", "shows", "state"))
         if self.next:
-            blocks.append(view.Next(label="to see more", actions=self.next))
+            blocks.append(view.Next(label=reports.line(RESULT_SHOW, "more"), actions=self.next))
         return view.Report(blocks=blocks)
 
 
@@ -217,7 +219,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     state. Changes nothing but the record of an ended job."""
     opened, c, part, derived, _ = chosen.flowed(req, ctx, RESULT_SHOW)
     t = prepare.machine(req, ctx, opened, req.study, RESULT_SHOW)
-    _, _, seen = flow.on_machine(ctx, c, derived, t, req.machine)
+    _, _, seen = flow.on_machine(ctx, c, derived, t)
     named = [m for m in derived.made if req.case is None or m.id.startswith(req.case)]
     if req.case is not None and not named:
         raise UsageError(say("no case of {study} has an ID starting {case}", study=req.study, case=req.case),
@@ -234,9 +236,8 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                     and s.part.address.kind in reading]
         for s in observes:
             now = seen[s.address]
-            if not stage_state.finished(ctx, now):
-                rows.append(ResultRow(case=m.id, point=point, shows=stage_state.machine(ctx).word(now.state) or "",
-                                      state=now.state.value))
+            if not stage_state.finished(now):
+                rows.append(ResultRow(case=m.id, point=point, shows=now.word or "", state=now.state.value))
                 continue
             run = now.facts.newest.run
             solve = next((i.source for i in s.takes.values() if status in i.source.gives.values()), None)
@@ -257,7 +258,7 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
                         else:
                             alone.setdefault(m.id, view.command(RESULT_SHOW, project=opened.project.name,
                                                                 study=req.study, engine=req.engine, case=m.id,
-                                                                machine=req.machine))
+                                                                machine=t.name))
                     else:
                         dimension = c.units.unit(variable.attributes[DECLARED]).dimension
                         value = _number(c, variable.values, dimension, display)
@@ -266,12 +267,12 @@ def result_show(req: ResultShowRequest, ctx: Context) -> ResultShow:
     return ResultShow(project=opened.project.name, study=req.study, engine=req.engine, case=req.case, rows=rows,
                       arrays=arrays,
                       next=[*alone.values(), view.command(STUDY_FLOW, project=opened.project.name, study=req.study,
-                                                          engine=req.engine, machine=req.machine)])
+                                                          engine=req.engine, machine=t.name)])
 
 
-def _converged(ctx: Context, seen: stage_state.Seen) -> flow.Converged:
+def _converged(ctx: Context, seen: states.Seen) -> flow.Converged:
     """Whether a solve's solver converged, from its newest run's run-status record, in the run
     layer's one word for it (`flow.Converged`); `not solved` where its newest run did not finish."""
-    if not stage_state.finished(ctx, seen):
+    if not stage_state.finished(seen):
         return flow.NOT_SOLVED
-    return flow.run_converged(ctx, seen.facts.newest.run) or flow.NOT_REPORTED
+    return flow.run_converged(ctx, seen.facts.newest) or flow.NOT_REPORTED

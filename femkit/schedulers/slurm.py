@@ -24,14 +24,11 @@ from femkit.core import process
 from femkit.core.schema import Measure, Number
 from femkit.core.sentence import Sentence, command_words, say
 from femkit.core.units import MEMORY_LETTERS, Units
+from femkit.schedulers import unknown
 
 UNLIMITED = "unlimited"
 _NONE_WORDS = {"unlimited", "infinite", "n/a", ""}
 _KEY_VALUE = re.compile(r"(\w+)=(.*?)(?=\s+\w+=|\s*$)")
-
-
-def unknown(reason: str) -> dict:
-    return {"unknown": reason}
 
 
 def _unknown(value: Any) -> bool:

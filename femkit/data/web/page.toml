@@ -7,8 +7,8 @@
 schema = 10
 # How many notices the stack shows at once: the newest.
 notices = 4
-# The colours a box's tag takes on the blocks it holds — a case, the study's geometries, a grouping
-# folder — one for each box in the graph's order, in turn (web.md § 7.6).
+# The colours a grouping folder's tag takes on the cards it holds, one for each folder in the graph's
+# order, in turn; a job's box is no tag, the job standing in the Runs header alone (web.md §§ 2.2, 7.6).
 tags = ["tag-1", "tag-2", "tag-3", "tag-4", "tag-5", "tag-6"]
 # What a page newer than its server shows as its next step, a line to copy (web.md § 9.1): the
 # server restarted, on the femkit it now runs from — each server answering it naming its own port or
@@ -52,7 +52,7 @@ says = "demo · {value}"
 # master list, the parts the workspace's own graph holds.
 [[workspaces.panels]]
 key = "parts"
-title = "Parts"
+title = "Master list"
 help = "Every part by section, with its state and findings; press one to find its card."
 shows = "parts"
 
@@ -83,7 +83,7 @@ key = "runs"
 title = "Runs"
 icon = "list-checks"
 tagline = "A study's stages in the engine you choose, for a machine: their states and folders."
-help = "Prep the study to make its stages and jobs; select a stage to see its folder and files."
+help = "Select a stage to see its facts, its folder and its next steps."
 document = "study.flow"
 families = ["stage"]
 # the engine is study flow's own, required: its stages are that engine's translation of the study,
@@ -158,11 +158,11 @@ label_key = "label"
 first = true
 depends = ["project", "study", "engine", "machine"]
 
-# what each job's choice says beside its name: its state's word, with its state's name beside it
-# (api.md § 4.4); a job not prepared yet has none, and says its name alone
+# what each job's choice says beside its name: its state's word alone, its state's name being the
+# inspector's (api.md § 4.4); a job not prepared yet has none, and says its name alone
 [context.tag]
 key = "shows"
-says = "{value} ({state})"
+says = "{value}"
 
 # Each kind's icon, keyed by a node's family and its kind within it (web.md §§ 7.6, 8.1–8.2): each
 # part kind and object type as the project layout names them, each stage kind as `stages.toml`
@@ -203,12 +203,11 @@ read = "scan-line"
 observe = "eye"
 
 # How a node of each family is drawn (web.md § 8.1): what the legend groups its cards by — its
-# section's look, or its kind, in its section's look — and the family whose kind `canvas.listed`
-# names, listed beside the canvas and never drawn. A node inside a part is a row of the part's card,
-# or, of a kind `canvas.cards` names, a small card of its own; the page names no family.
+# section's look, or its kind, in its section's look. The node a graph names as its head (`heads`) is
+# listed beside the canvas and never drawn. A node inside a part is a row of the part's card, or, of a
+# kind `canvas.cards` names, a small card of its own; the page names no family.
 [families.part]
 legend = "section"
-lists = true
 
 [families.object]
 legend = "section"
@@ -330,15 +329,13 @@ colour = "section-results"
 shape = "rounded"
 icon = "gauge"
 
-# What the canvas reads of the project layout (web.md § 2.2): the part kind that is the project's
-# master list — listed beside the canvas in the Parts panel, never drawn as a card, nor any wire to
-# or from it — and the object types drawn each as a small card of its own in its section's look,
-# placed and copied beside each card that uses it.
+# What the canvas reads of the project layout (web.md § 2.2): the object types drawn each as a small
+# card of its own in its section's look, placed and copied beside each card that uses it. The part
+# listed and never drawn is the one each graph names as its head (`heads`, web.md § 7.6).
 [canvas]
-listed = "project"
 cards = ["definition"]
 
-# What a wire carries, with the colour it and the slots it plugs into are drawn in, and what the
+# What a wire carries, with the colour it and the ports it plugs into are drawn in, and what the
 # legend calls it: each part kind, and the object types a wire carries. A wire takes the colour of the
 # key its type is — never of a key its type only begins with.
 [wires]
@@ -542,7 +539,7 @@ help = "Take this copy off the canvas; the card and its file stay."
 [controls.open]
 label = "Open"
 icon = "chevron-down"
-help = "Unfold it to show its slots."
+help = "Unfold it to show its ports."
 
 [controls.fold]
 label = "Fold"
@@ -593,6 +590,12 @@ label = "Reload the page"
 icon = "refresh-cw"
 help = "Load the page again from the server; your files do not change."
 
+# at the end of each workspace's header row: its document and its panels read again (web.md § 2.2)
+[controls.refresh]
+label = "Refresh"
+icon = "refresh-cw"
+help = "Read this view again from your files."
+
 # The page's own sentences (web.md §§ 9.1, 11): what it says of what is no document's.
 [says]
 loading = "Reading…"
@@ -605,6 +608,8 @@ running = "Running"
 none-yet = "Nothing yet."
 files = "Text"
 facts = "Facts"
+# a stage's run part in the inspector: what the machine's runs give, and the line that opens its folder
+run = "On the machine"
 issues = "Findings"
 ports = "Ports"
 made-from = "Made from"
@@ -635,18 +640,17 @@ and = ", "
 # a word and what it is of: a control and the card it acts on, a port and the types it takes, a note
 labelled = "{label}: {value}"
 
-# What the page says in a list of sentences (web.md §§ 7.1, 7.6, 9.2): a wire clicked, a port of an
-# opened block, a help's place in the manual. Each is said by the first template of its list whose
-# every placeholder it holds a value for — a field of the vocabulary's `Wire`, `GraphPort` or
-# `Chapter`; a wire's ends by what a person calls them, the part that names for `{target}` — so the
-# last of each names only what every one holds.
+# What the page says in a list of sentences (web.md §§ 7.1, 8.1, 9.2): a wire clicked, a help's place
+# in the manual. Each is said by the first template of its list whose every placeholder it holds a
+# value for — a field of the vocabulary's `Wire` or `Chapter`; a wire's ends by what a person calls
+# them, the part that names for `{target}` — so the last of each names only what every one holds. A
+# port's words are its node's, never a sentence of the page's (web.md § 7.6).
 [sentences]
 wire = [
     "{target} names {source_port} of {source} at {key}",
     "{target} names {type} {source} at {key}",
     "{target} takes {type} from {source}",
 ]
-port = ["{name} → {names}", "{name}"]
 # a help's place in the manual (web.md § 7.1): each placeholder a field of its chapter (`Chapter`) —
 # `{title}` the chapter's, `{section}` the section's heading where the help names one
 manual = ["manual: {title}, {section}", "manual: {title}"]

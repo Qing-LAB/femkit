@@ -328,6 +328,7 @@ def spoiled(where: tuple[str, ...], value) -> dict:
     (("folders", "runs", "holds"), {"stage": "{study}/{machine}/{kind}/{id}"}),
     (("kinds", "physics", "section"), "Physical"),
     (("sections",), ["Definitions", "Component", "Physics", "Study", "Physics"]),
+    (("folders", "replaced", "copies"), ["nowhere"]),
 ], ids=["a schema no package registered", "two kinds on one folder", "a kind on a folder femkit writes",
         "no project file kind", "two project file kinds", "the project file named again",
         "a kind's folder deeper than the top", "a folder holding no part deeper than the top",
@@ -337,7 +338,8 @@ def spoiled(where: tuple[str, ...], value) -> dict:
         "a part kind named job", "a stage's folder without its kind",
         "a stage's folder naming its ID twice", "a stage's folder out of its folder", "a step half a placeholder",
         "an optional step", "a folder the door forms none of", "a stage's folder declared twice",
-        "no job folder declared", "a kind in no section", "a section declared twice"])
+        "no job folder declared", "a kind in no section", "a section declared twice",
+        "an old copy of a folder the layout has not"])
 def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     """Fails if the layout loads while it names a schema no package registered — the keys
     registered reach it in its validation context — declares two kinds of thing on one folder, a
@@ -348,11 +350,13 @@ def test_a_layout_breaking_its_rules_is_refused(definitions, toy_layout, spoil):
     `stage` or `job`, the forms that name what femkit makes; or what the door forms in a folder
     holding no part — a stage's folder, a job's folder, a case's file — declared with a
     path that does not name each step it is formed from once, each a step of its own, inside its
-    folder, declared none or twice, or something the door forms none of; or a kind in a section the
-    layout does not declare, a section declared twice, or an object type with a rank of its own
+    folder, declared none or twice, or something the door forms none of; or an old copy holding a
+    folder the layout does not declare (`copies`); or a kind in a section the layout does not
+    declare, a section declared twice, or an object type with a rank of its own
     (projects.md § 4: "Whether a folder is a part or a group is read from that declaration"; "Every
     folder is one step"; "The project file is fixed"; the writer; `files`; `library`; each kind's
-    section and the sections' order; the object types, each in its part's place; § 5: "the layout
+    section and the sections' order; the object types, each in its part's place; `copies`: "A name
+    in `copies` that is no folder of the layout does not load"; § 5: "the layout
     refuses a part kind named `stage` or `job`"; § 6: "Schemas are registered, never imported"; a stage's folder and a job
     folder "in the form the layout's `holds` declares (§ 4)"). The tests' layout loads (the
     fixture), so each refusal is the one change's."""
@@ -407,13 +411,13 @@ def test_one_invocation_reads_the_layout_once_each_way(laplace, verb, ways):
     counted from what the process is observed to open")."""
     request_ = {"project.list": {}, "project.save": saved(laplace)}.get(verb, {"project": laplace.name})
     file = layout.file(kit.ctx().definitions)
-    with kit.opens() as seen:
+    with kit.reads() as seen:
         if verb == "project.save":
             op, plan, c = kit.planned(verb, **request_)
             op.apply(plan, c)
         else:
             kit.run(verb, **request_)
-    assert seen.count(file) == ways, seen
+    assert seen.opened.count(file) == ways, seen.opened
 
 
 # ------------------------------------------------------------------ a file that is no text
@@ -626,12 +630,12 @@ NEW_HEAT = 'groups = ["arms"]\norder = 3\n'
 ])
 def test_a_project_opens_with_one_files_text_in_place_of_the_files_in_memory(demo, toy_layout, address, relative,
                                                                              text):
-    """Fails if a project opened with one file's text in place — a part's own file, the project
+    """Fails if a project built with one file's text in place — a part's own file, the project
     file, a folder part's file — reads the file on disk instead, keeps its old text or digest, or
-    writes anything (projects.md §§ 6, 7: "the door opens the project with that one file's text in
-    place of the file's, in memory")."""
+    writes anything (projects.md § 7: "the door builds the project as it would be, in memory: the
+    opened project's own bytes, with that one file's text in place of the file's")."""
     before = kit.tree(demo.folder)
-    opened = door.open_project(demo, kit.ctx(), toy_layout, texts={address: text})
+    opened = door.with_texts(door.open_project(demo, kit.ctx(), toy_layout), kit.ctx(), {address: text})
     assert kit.tree(demo.folder) == before
     assert door.text(opened, address) == text
     assert door.text(door.open_project(demo, kit.ctx(), toy_layout), address) == (demo.folder / relative).read_text()

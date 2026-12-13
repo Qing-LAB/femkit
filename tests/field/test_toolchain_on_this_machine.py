@@ -12,14 +12,14 @@ from __future__ import annotations
 
 import pytest
 
-from femkit.core import dirs, process
+from femkit.core import process
 from femkit.core.operations import Context
 from femkit.definitions import catalogue
 from femkit.envs import install
-from tests.kit import rewrite
+from tests.kit import rewrite, shipped
 
 
-@pytest.mark.parametrize("name", sorted(n for n, e in catalogue.load_environments(dirs.definitions()).items()
+@pytest.mark.parametrize("name", sorted(n for n, e in shipped("environments").items()
                                          if e.default and e.proven_toolchain))
 def test_each_environments_toolchain_is_proven_on_this_machine(name, tmp_path, definitions):
     """Fails if, on this machine, an engine's environment cannot compile, link and run a program
@@ -44,4 +44,4 @@ def test_each_environments_toolchain_is_proven_on_this_machine(name, tmp_path, d
         outcome, log = install.run_step(t, steps["toolchain"], tmp_path, said.append)
         assert outcome == "done", log.read_text() + "\n".join(said)
     finally:                                                     # the test's own environment, removed
-        process.run(t.manager.remove(t.managed, catalogue.load_control(definitions).channels), env=t.manager.environment)
+        process.run(t.manager.remove(t.managed, catalogue.control(c).channels), env=t.manager.environment)

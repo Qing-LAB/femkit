@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from femkit.core import dirs
 from femkit.core.sentence import say
 from femkit.definitions import catalogue
 from femkit.engines import form, parsing
@@ -26,15 +25,13 @@ from femkit.models import inputs as solving
 from tests import kit
 from tests.kit import laplace  # noqa: F401 -- fixture
 
-SHIPPED = dirs.definitions()   # femkit's shipped definitions: no test here edits a copy of its own
-
 
 # ------------------------------------------------------------------ every parser, by the one API
 
 def _parsers() -> list[tuple[str, object]]:
     """Each engine's parser, as its definition names it, by the engine the run layer's table gives the
     environment of (models.md § 9.1; jobs.md § 1.3)."""
-    return sorted((engine, solving.parser(_definition(engine))) for engine in catalogue.load_engines(SHIPPED))
+    return sorted((engine, solving.parser(_definition(engine))) for engine in kit.shipped("tools").engines)
 
 
 def _status_fixtures():
@@ -47,7 +44,7 @@ def _write_fixtures(given: str = "handed"):
 
 def _definition(engine: str):
     """The definition of ``engine``'s environment, as the run layer's table names it (jobs.md § 1.3)."""
-    return catalogue.load_environments(SHIPPED)[catalogue.load_engines(SHIPPED)[engine]]
+    return kit.shipped("environments")[kit.shipped("tools").engines[engine].environment]
 
 
 def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[str, float]], engine,
@@ -61,7 +58,7 @@ def _square(kinds: dict[str, tuple[str, float | None]], bodies: dict[str, dict[s
     def v(handle, value, unit="1"):
         return form.Value(handle=handle, value=value, unit=unit, origin=f"the test's {handle}")
     d = _definition(engine)
-    filled = solving.tables(d, "electrostatics", catalogue.load_artifacts(SHIPPED))
+    filled = solving.tables(d, "electrostatics", catalogue.artifacts(kit.ctx()))
     rows, props, kept = filled["translation"], filled["properties"], filled["constant_rows"]
     groups = [form.Group(b, 2, v(f"group:{b}", b), True) for b in bodies]
     groups += [form.Group(g, 1, v(f"group:{g}", g), True) for g in kinds]
@@ -117,7 +114,7 @@ def test_every_row_of_an_engines_translation_is_held_by_a_measurement(engine, fi
     femkit's convention, and the engine's table translates it; materials.md § 8)."""
     p, d = dict(_parsers())[engine], _definition(engine)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["measured"]).read_text(encoding="utf-8"))
-    defines = {k: s.defines for k, s in catalogue.load_formulations(SHIPPED)["electrostatics"].conditions.items()}
+    defines = {k: s.defines for k, s in catalogue.formulations(kit.ctx())["electrostatics"].conditions.items()}
     covered = {r["kind"] for r in held["runs"]} | {r["kind"] for r in held["faces"]} | set(held["natural"])
     assert set(d.inputs.conditions) <= covered, set(d.inputs.conditions) - covered
     measured = {p for bodies in (held["bodies"], held["layered_bodies"]) for props in bodies.values() for p in props}
@@ -243,7 +240,7 @@ def test_every_parser_writes_the_entries_its_fixtures_say(engine, fixture):
     p = dict(_parsers())[engine]
     d = _definition(engine)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture.given["handed"]).read_text(encoding="utf-8"))
-    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
+    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.artifacts(kit.ctx())))
     f = p.write(h)
     solving.check(h, f, solving.render(f, h), d)
     lines = {m.heading: [e.line for e in m.entries] for file in f.files.values() for m in file.members
@@ -334,7 +331,7 @@ def test_a_plan_with_an_empty_route_is_refused_when_it_loads_at_its_key(definiti
                 'blocks = [{ kind = "mesh", filler = "gmsh" }, { kind = "convert", filler = "elmergrid" }]',
                 "blocks = []")
     with pytest.raises(catalogue.CatalogueError) as caught:
-        catalogue.load_environments(definitions)
+        catalogue.environments(kit.ctx())
     assert [p.where for e in caught.value.errors for p in e.problems] == ["plan.mesh.geometry.blocks"]
 
 
@@ -358,7 +355,7 @@ def test_a_solves_record_keeps_every_key_of_the_case_whatever_the_person_named_i
 def _handed() -> form.Handed:
     def v(handle, value):
         return form.Value(handle=handle, value=value, unit="1", origin=f"the test's {handle}")
-    elmer = catalogue.load_environments(SHIPPED)["elmer"]
+    elmer = catalogue.environments(kit.ctx())["elmer"]
     return form.Handed(
         formulation="electrostatics", unknown="potential", step_name="potential", physics_name="electrostatics",
         step=v("step", "stationary"), dimension=2,
@@ -372,14 +369,14 @@ def _handed() -> form.Handed:
                               "solver.kind": v("numerics:solver.kind", "direct")},
         constants={"vacuum_permittivity": v("constant:vacuum_permittivity", 8.8541878188e-12)},
         defaults={name: v(f"default:{name}", d.value) for name, d in elmer.inputs.defaults.items()},
-        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.load_artifacts(SHIPPED)),
+        statements={}, writes=solving.writes(elmer, "electrostatics", catalogue.artifacts(kit.ctx())),
         translation=solving.translation(elmer), properties=solving.properties(elmer),
         constant_rows=solving.constants(elmer), meanings=solving.meanings(elmer), steps=solving.steps(elmer),
         elements=solving.elements(elmer))
 
 
 def _elmer():
-    d = catalogue.load_environments(SHIPPED)["elmer"]
+    d = catalogue.environments(kit.ctx())["elmer"]
     return d, solving.parser(d)
 
 
@@ -457,7 +454,7 @@ def _ngsolve(fixture: str = "handed.json"):
     d = _definition("ngsolve")
     p = solving.parser(d)
     held = json.loads((Path(p.__file__).parent / "fixtures" / fixture).read_text(encoding="utf-8"))
-    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.load_artifacts(SHIPPED)))
+    h = kit.handed(held, **solving.tables(d, held["formulation"], catalogue.artifacts(kit.ctx())))
     return d, p, h, p.write(h)
 
 

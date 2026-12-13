@@ -1,14 +1,15 @@
 """`schema check` and `schema docs` (definitions.md § 2.2–2.3).
 
 They read every domain's models, so they live beside the registry, above the
-domains (framework.md § 1).
+domains (framework.md § 1). The registry imports this module for its operations,
+and hands it at femkit's start what they read of the registry (`provide`): this
+module imports nothing of the registry.
 """
 
 from __future__ import annotations
 
-import importlib
 import json
-from dataclasses import fields
+from dataclasses import dataclass, fields
 from typing import Callable, NamedTuple
 
 import enum
@@ -23,10 +24,10 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from femkit.config.settings import UserConfig
-from femkit.core import dirs, homerule, markdown, states, text, view
+from femkit.core import dirs, homerule, markdown, reports, states, text, view
 from femkit.definitions.requests import CheckRequest, DocsRequest
 from femkit.core.issues import Issue
-from femkit.core.operations import Context, Outcome, Plan, Result, Step, operation, run_steps
+from femkit.core.operations import Context, Operation, Outcome, Plan, Result, Step, operation, run_steps
 from femkit.core.persist import atomic_write_text, json_text, read_text
 from femkit.core.schema import (QUANTITIES, DefinitionError, Model, allowed, alternatives, classes, described,
                                 field_extras, items_of, keys_of, optional, values_of)
@@ -46,6 +47,37 @@ from femkit import page
 from femkit.definitions.requests import DOCS_SUBJECT, SCHEMA_CHECK, SCHEMA_DOCS
 
 
+@dataclass(frozen=True)
+class Registered:
+    """What the registry hands `schema check` and `schema docs` at femkit's start (api.md § 6): every
+    registered operation, by its name, and those the page offers; every part schema the registry's
+    part modules declare, by its key; and the module that binds each state machine, by the
+    machine's name."""
+
+    operations: dict[str, Operation]
+    page: dict[str, Operation]
+    parts: dict[str, type[Model]]
+    bound: dict[str, str]
+
+
+#: What the registry handed, at femkit's start.
+_REGISTERED: list[Registered] = []
+
+
+def provide(registered: Registered) -> None:
+    """Hand `schema check` and `schema docs` what they read of the registry (api.md § 6): the
+    registry's binding, made at femkit's start."""
+    _REGISTERED[:] = [registered]
+
+
+def _registered() -> Registered:
+    """What the registry handed, at femkit's start; asked before it, a defect."""
+    if not _REGISTERED:
+        raise RuntimeError("the registry's answers are asked before femkit's start handed them (registry.operations, "
+                           "api.md § 6)")
+    return _REGISTERED[0]
+
+
 class ReferencePage(NamedTuple):
     """One reference page: its title, the files it describes, what it renders from their
     declarations under a folder of definitions (`declared`), and the models whose fields it lists."""
@@ -61,8 +93,7 @@ def pages() -> dict[str, ReferencePage]:
     § 6), a page once there is one. Each declared structure is rendered from its declaration, by
     this module alone (framework.md § 5): the catalogue's types, the home, the files of a stage's,
     a job's and a run's folders, the project's layout, and each state table."""
-    from femkit import registry               # here: the registry imports this module
-    parts = list(registry.part_schemas().values())
+    parts = list(_registered().parts.values())
     return {
         "definitions": ReferencePage("Shipped definitions", "`femkit/data/`",
                             [kind.metadata["model"] for kind in fields(catalogue.Catalogue) if kind.metadata["model"]]
@@ -103,9 +134,9 @@ class SchemaCheckResult(Result):
     @property
     def report(self) -> view.Report:
         if not self.ok():
-            return view.Report(blocks=[view.Text(text="shipped definitions that do not load")])
+            return view.Report(blocks=[view.Text(text=reports.line(SCHEMA_CHECK, "unloaded"))])
         return view.Report(blocks=[
-            view.Text(text="every shipped definition loads"),
+            view.Text(text=reports.line(SCHEMA_CHECK, "loaded")),
             view.Table.of(LoadedType, [{"type": row.type, "names": text.show(row.names) if row.names else row.files}
                                    for row in self.loaded], "type", "names")])
 
@@ -118,15 +149,15 @@ def schema_check(req: CheckRequest, ctx: Context) -> SchemaCheckResult:
         cat = catalogue.load(ctx)
     except catalogue.CatalogueError as exc:
         return SchemaCheckResult(issues=[i for err in exc.errors for i in _issues(err)])
-    from femkit import registry               # here: the registry imports this module
-    ops = registry.operations()
+    ops = _registered().operations
     issues = _benchmark_issues(cat, ctx) + _template_issues(cat) + _resource_issues(cat, root)
     beside = [(lambda: catalogue.load_states(root, {"operations": {n: op.request for n, op in ops.items()}})),
               lambda: catalogue.load_groups(root, {"operations": frozenset(ops)}),
+              lambda: reports.load(root, {"operations": frozenset(ops)}),
               lambda: layouts.read(root),
               lambda: catalogue.load_stages(root, layouts.read(root).fixed(), {n: op.request for n, op in ops.items()}),
               lambda: themes.load(root), lambda: themes.load_preset(root),
-              lambda: page.load(registry.offered(ops, "page"), root),
+              lambda: page.load(_registered().page, root),
               lambda: layout.read(root, {n: op.request for n, op in ops.items()})]
     for load in beside:   # what the catalogue's own rules cannot see: the operations, the layout, each stage kind's
         try:              # part kind against it, the page, its theme and the colour-blind preset
@@ -354,7 +385,7 @@ def render_model(model: type[Model], seen: set) -> list[str]:
         if "ref" in extra:
             target = extra["ref"]
             names = target if isinstance(target, str) else ", ".join(f"its {k}s: {v}" for k, v in target.items())
-            meaning += f". Refers by name to {_cell(names.replace('|', ' or '))}"
+            meaning += f". Refers by name to {_cell(names)}"
         if "quantity" in extra:
             meaning += f". {QUANTITIES[extra['quantity']].sentence.capitalize()}"
         if "placeholders" in extra:
@@ -486,9 +517,7 @@ def render_machines(root: Path) -> list[str]:
     § 7): the one list of them, each with the module that gathers its facts; then each machine
     whole — its states with the rule that gives each, in order, what each allows and does, its
     tasks, and its refusals."""
-    from femkit import registry               # here: the registry imports this module
-    bound = {b.machine: module for module in registry.MACHINES
-             for b in vars(importlib.import_module(module)).values() if isinstance(b, states.Binding)}
+    bound = _registered().bound
     tables = catalogue.load_states(root)
     out = ["## Every machine", "",
            "Each table of `femkit/data/states/`: the machine, what a report calls its subject beside subjects of "
@@ -523,9 +552,9 @@ class DocsOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         if not self.written:
-            return view.Report(blocks=[view.Text(text="docs/reference/, the page's schemas and the install script's "
-                                                      "data are up to date")])
-        return view.Report(blocks=[view.Text(text=f"wrote {text.count(len(self.written), 'page')}"),
+            return view.Report(blocks=[view.Text(text=reports.line(SCHEMA_DOCS, "current"))])
+        return view.Report(blocks=[view.Text(text=reports.line(SCHEMA_DOCS, "wrote",
+                                                               pages=say(text.count(len(self.written), "page")))),
                                    view.Table.of(DocsOutcome, [{"written": p} for p in self.written], "written")])
 
 
@@ -539,11 +568,10 @@ def page_schemas() -> str:
     registered operation's result, the page declaration — as one JSON schema, in the form the
     server writes them."""
     from pydantic.json_schema import models_json_schema
-    from femkit import registry               # here: the registry imports this module
     from femkit.core import eventlog, operations as surface
     vocabulary = [m for module in (view, surface, eventlog) for m in vars(module).values()
                   if isinstance(m, type) and issubclass(m, Model) and m.__module__ == module.__name__]
-    results = {op.result for op in registry.operations().values()}
+    results = {op.result for op in _registered().operations.values()}
     models = sorted({*vocabulary, *results, page.Page}, key=lambda m: (m.__module__, m.__qualname__))
     names = [m.__name__ for m in models]
     if len(set(names)) != len(names):     # the page names a type by its model's name: one each
@@ -573,8 +601,7 @@ def icons_file() -> Path:
 def page_icons(root: Path) -> str:
     """Every icon the page declaration under ``root`` names (`page.icons`) imported from the icon set
     by its component's name, and keyed by the name the declaration uses."""
-    from femkit import registry               # here: the registry imports this module
-    names = page.icons(page.load(registry.offered(registry.operations(), "page"), root))
+    names = page.icons(page.load(_registered().page, root))
     component = {n: "".join(part.capitalize() for part in n.split("-")) + "Icon" for n in names}  # never a global's name
     lines = ["// generated by `femkit schema docs` from femkit/data/web/page.toml -- do not edit",
              "import { " + ", ".join(sorted(set(component.values()))) + " } from \"lucide-react\";", "",
@@ -590,8 +617,7 @@ def tokens_file() -> Path:
 def page_tokens(root: Path) -> str:
     """Every value of the theme under ``root`` as a custom property, and the declaration's words
     bound to their tokens (`page.tokens`)."""
-    from femkit import registry               # here: the registry imports this module
-    return page.tokens(themes.load(root), page.load(registry.offered(registry.operations(), "page"), root))
+    return page.tokens(themes.load(root), page.load(_registered().page, root))
 
 
 def bundle_file() -> Path:
@@ -604,9 +630,8 @@ def bundle_file() -> Path:
 def page_bundle(root: Path) -> str:
     """The declaration's part under ``root`` the bundle carries before any token, and the digest of the
     declaration and the page's schemas (`page.bundle`), as JSON."""
-    from femkit import registry               # here: the registry imports this module
-    declared = page.load(registry.offered(registry.operations(), "page"), root)
-    return json.dumps(page.bundle(declared, page_schemas()), indent=2) + "\n"
+    declared = page.load(_registered().page, root)
+    return json_text(page.bundle(declared, page_schemas()), ordered=True)
 
 
 def mark_file() -> Path:

@@ -14,7 +14,7 @@ from femkit.core.persist import write_json
 from femkit.core.sentence import Piece
 from femkit.definitions.models import Check
 from femkit.core import dirs
-from femkit.definitions.catalogue import load_managers, load_tools
+from femkit.definitions import catalogue
 from tests.basic.conftest import CHECK_PROGRAM
 from femkit.envs import install, layout
 from femkit.envs import manager as manager_module
@@ -23,7 +23,7 @@ from femkit.envs.records import CheckOutcome
 from femkit.envs.state import facts, machine, observe
 
 NAME = "ngsolve"
-CUDA = load_tools(dirs.definitions()).engines[NAME].gpu   # its GPU environment, where the device check runs
+CUDA = kit.shipped("tools").engines[NAME].gpu   # its GPU environment, where the device check runs
 CPU = Check(id="cpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary")
 GPU = Check(id="gpu", kind="command", timeout=60, run=["python", CHECK_PROGRAM], read="summary", device=True)
 
@@ -95,7 +95,7 @@ def test_an_environment_is_looked_at_through_the_manager_named_and_as_the_manage
     as out of date because another is named now (envs.md §§ 6.1, 2.1, 8.1)."""
     installed(NAME, outcomes=[passed("cpu")])
     conda = Path(os.environ[manager_module.VARIABLE])
-    kinds = load_managers(ctx().definitions).values()
+    kinds = catalogue.managers(ctx()).values()
     for variable in (*(k.activate.executable for k in kinds), manager_module.VARIABLE):
         monkeypatch.delenv(variable, raising=False)
     with refused(Unstated, "manager-unnamed") as caught:
@@ -175,9 +175,8 @@ def test_clean_removes_the_environment_by_its_name_through_the_manager_while_hol
     f = installed(NAME, outcomes=[passed("cpu")])
     outcome = apply("env.clean", name=NAME)
     assert outcome.status == "done" and not f.prefix.exists()
-    from femkit.definitions.catalogue import load_control
     assert manager.read_text().splitlines()[-1].split() == \
-        resolve(ctx()).remove("femkit-ngsolve", load_control(ctx().definitions).channels)[1:]
+        resolve(ctx()).remove("femkit-ngsolve", catalogue.control(ctx()).channels)[1:]
     assert state() == "absent"
 
 
@@ -341,13 +340,13 @@ def test_a_manager_and_its_environments_are_known_by_what_its_kind_file_declares
     8.1)."""
     installed(NAME, outcomes=[passed("cpu")])                                     # it holds conda-meta/
     assert state() == "ready"
-    for kind in load_managers(ctx().definitions):
+    for kind in catalogue.managers(ctx()):
         rewrite(definitions / "managers" / f"{kind}.toml", 'environment = "conda-meta"', 'environment = "made-here"')
     assert state() == "broken"
     (facts(ctx(), NAME).prefix / "made-here").mkdir()
     assert state() == "ready"
     path = os.environ[manager_module.VARIABLE]
-    kinds = load_managers(ctx().definitions).values()
+    kinds = catalogue.managers(ctx()).values()
     for variable in (manager_module.VARIABLE, *(k.activate.executable for k in kinds)):
         monkeypatch.delenv(variable, raising=False)
     conda = definitions / "managers" / "conda.toml"
@@ -559,14 +558,13 @@ def test_the_persons_settings_that_change_what_goes_in_are_set_aside_and_recorde
     by its full address — or if what its manifest records does not say which of them were found,
     and where (envs.md § 5.3: "Conda manages, the recipe decides"; "every channel is named by its
     full address")."""
-    from femkit.definitions.catalogue import load_control
     file = condarc({"pinned_packages": ["numpy<2"], "channel_alias": "https://mirror.example/conda",
                     "custom_channels": {"conda-forge": "https://mirror.example"}, "channels": ["defaults"]})
     plan = planned("env.install", names=["gmsh"])[1]
     (create,) = [list(s.argv) for s in plan.steps if s.id == "gmsh/create"]
     channels = [create[i + 1] for i, word in enumerate(create) if word == "-c"]
     assert {"--override-channels", "--no-default-packages", "--no-pin"} <= set(create)
-    assert channels == [f"https://conda.anaconda.org/{c}" for c in load_control(ctx().definitions).channels]
+    assert channels == [f"https://conda.anaconda.org/{c}" for c in catalogue.control(ctx()).channels]
     recorded = install.target(ctx(), "gmsh").settings                # what its manifest step writes
     assert recorded == {k: [str(file)] for k in ("channel_alias", "channels", "custom_channels", "pinned_packages")}
 

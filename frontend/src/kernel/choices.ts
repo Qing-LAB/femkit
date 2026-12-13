@@ -97,8 +97,10 @@ export function choiceOf(graph: Graph, box: Box | undefined, part: ContextPart, 
   return holder ? valueOf(holder, part) : undefined;
 }
 
-/** The next step of a drawing of one box (web.md § 2.2): the box's own actions where it offers any —
- *  a job's launch — under the document's heading; else the document's own. */
+/** The next step of a drawing of one box (web.md §§ 2.2, 7.6): the box's own actions — its job's next
+ *  steps, as the server gives them, the line it ends with among them once every stage finished — under
+ *  the document's heading; the document's own where no box is drawn, or the box offers none. */
 export function nextIn(next: Next | undefined, box: Box | undefined): Next | undefined {
-  return next && box && box.actions.length > 0 ? { ...next, actions: box.actions } : next;
+  if (!next || !box || box.actions.length === 0) return next;
+  return { ...next, actions: box.actions };
 }

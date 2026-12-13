@@ -16,7 +16,8 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import activation_stated, apply, ctx, hold, planned, refused, run, wait_until
+from tests.kit import (activation_stated, apply, ctx, free_port, hold, planned, refused, run, server_started,
+                       wait_until)
 from femkit import registry
 from femkit.core import clock, dirs, locks
 from femkit.core.eventlog import EventLog
@@ -35,20 +36,11 @@ from femkit.server.state import ServerFacts, facts, machine
 HERE = socket.gethostname()
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 @pytest.fixture
 def server():
     """A started server on a free port; the web tier's finalizer stops it after the test, whatever
     state the test left it in (testing.md § 2.2)."""
-    port = free_port()
-    outcome = apply("serve.start", port=port, tcp=True)
-    assert outcome.ok(), outcome.text()
-    return port
+    return server_started()[0]
 
 
 @pytest.fixture

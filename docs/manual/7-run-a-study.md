@@ -123,7 +123,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170843.769779Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 $ femkit project new square --from laplace_square --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
@@ -133,7 +133,7 @@ $ femkit project new square --from laplace_square --yes
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 10 files of laplace_square to ~/femkit-projects/square
-[project new] made ~/femkit-projects/square from laplace_square: 10 files
+[project new] made `~/femkit-projects/square` from `laplace_square`: 10 files
   copied
   components/square/component.toml
   components/square/geometry.py
@@ -177,24 +177,24 @@ folder `local` was prepared on the first machine, and names it.
 
 ```console
 $ femkit study flow --project square potential_distribution --engine elmer
-[study flow] potential_distribution: 16 stages, 3 cases
-  node                                                                                                    kind                engine  box                size
-  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  geometry                    shared by 3 cases
-  stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4      mesh: gmsh          elmer   14bada8ada00       0.1 m
-  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   convert: elmergrid  elmer   14bada8ada00
-  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     solve: elmer        elmer   14bada8ada00
-  stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd      read: elmer         elmer   14bada8ada00
-  stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0   observe             elmer   14bada8ada00
-  stage:potential_distribution/mesh/c543af358704db4a8f3f41de41cf065a5b411f8121bb714d51ad0ba535253055      mesh: gmsh          elmer   4bf084a86bf2       0.05 m
-  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   convert: elmergrid  elmer   4bf084a86bf2
-  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     solve: elmer        elmer   4bf084a86bf2
-  stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604      read: elmer         elmer   4bf084a86bf2
-  stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd   observe             elmer   4bf084a86bf2
-  stage:potential_distribution/mesh/2fead87f080fffb81df687c3c7d0e2335373eafc409e3f1f2763c6268e4eb62e      mesh: gmsh          elmer   c000dac99d76       0.025 m
-  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   convert: elmergrid  elmer   c000dac99d76
-  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     solve: elmer        elmer   c000dac99d76
-  stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215      read: elmer         elmer   c000dac99d76
-  stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6   observe             elmer   c000dac99d76
+[study flow] `potential_distribution`: 16 stages, 3 cases
+  node                                                                                                    kind      engine  box          shared by  size
+  stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  geometry          geometry     3 cases
+  stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4      mesh      elmer   size-0.1m               0.1 m
+  stage:potential_distribution/convert/41490803e045023078df9f2ffbdda9bea52b515cdcfcaef6648b3e11fb18682d   convert   elmer   size-0.1m
+  stage:potential_distribution/solve/fd2abbc0c08f49394de76e139cf8ebb2d824ad218cb68eb5eb3602ab53fb24ec     solve     elmer   size-0.1m
+  stage:potential_distribution/read/e5b91b305d14d233db86a64ade5cd1b6bc10a4f6c844ca93f796ab9688e9cafd      read      elmer   size-0.1m
+  stage:potential_distribution/observe/213cf568327bf3cc6d88d4ed2e43bc6e3d0a2b1a21650298163c3062b4cbaef0   observe   elmer   size-0.1m
+  stage:potential_distribution/mesh/c543af358704db4a8f3f41de41cf065a5b411f8121bb714d51ad0ba535253055      mesh      elmer   size-0.05m              0.05 m
+  stage:potential_distribution/convert/aa96a911a64bd2ae9d93641a452e07d42ff22002281a9fe171d477b707ba845a   convert   elmer   size-0.05m
+  stage:potential_distribution/solve/b14b9b1e2127834672de56f5080340c2f0c171d8a183beb2eb4807f4252fd1fa     solve     elmer   size-0.05m
+  stage:potential_distribution/read/b0d9b556da25ee5e7317c93c5e7c8312bebf738b2483211c473b1b38b1f41604      read      elmer   size-0.05m
+  stage:potential_distribution/observe/1e6a2126a70c0d08c1f8e7f1c6066e402bfa1e6a8f1ba0f04f0eb74bc6526cbd   observe   elmer   size-0.05m
+  stage:potential_distribution/mesh/2fead87f080fffb81df687c3c7d0e2335373eafc409e3f1f2763c6268e4eb62e      mesh      elmer   size-0.025m             0.025 m
+  stage:potential_distribution/convert/5c44577ad3b83a3685db37f2e488b9704252122fca5f25a8fa4403a6795e323e   convert   elmer   size-0.025m
+  stage:potential_distribution/solve/113902ac357a34cd0ba7f1b4863fb195531b29b772ba5a62b197f00fc2f386e5     solve     elmer   size-0.025m
+  stage:potential_distribution/read/b059911b1b39ab552aefdef1bc84d263cf565f97ec99b89592dea8aedcd58215      read      elmer   size-0.025m
+  stage:potential_distribution/observe/15dec7d318429a576fed57806c1b9e137f2a7ed14ccd9cf9f0e4a66475e8b8e6   observe   elmer   size-0.025m
 
   from                                                                                                    from port  to                                                                                                     to port
   stage:potential_distribution/geometry/06e5b355ebe9b8dc771758e9a34ee318524f812f9f60889fe8b50058b30983eb  output     stage:potential_distribution/mesh/bb489c737a6411e44806d9c22a437b35baf3766a197aaf02e58c0a79213543a4     geometry
@@ -725,7 +725,11 @@ femkit job cancel ~/femkit-projects/square/runs/potential_distribution/local/job
   and the stages it never reached stay *not run*.
 
 On the page, these three are forms under Operations, and Runs shows each
-stage of the job chosen with its state as it goes.
+stage of the job chosen with its state as it goes: while a job or a stage of
+the study runs, Runs reads its stages again by itself, and stops once it
+ends.
+Refresh, at the end of a view's header, reads it again from your files
+whenever you want.
 
 ## When you change a part
 

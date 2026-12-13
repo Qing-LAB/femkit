@@ -13,6 +13,7 @@ from tests import kit
 from tests.kit import apply, ctx, installed, laplace, made, planned, refused, rewrite, run  # noqa: F401 -- a fixture
 from femkit.core.errors import PlanStale, Unstated
 from femkit.core.operations import Plan
+from femkit.definitions import catalogue
 from femkit.envs import layout
 from femkit.envs.state import facts
 
@@ -139,10 +140,9 @@ def test_the_saved_lock_is_the_list_every_manager_creates_from():
 def test_a_manager_whose_version_does_not_read_leaves_no_manifest(manager_doing, tmp_path):
     """Fails if an install's manifest records a manager version that did not read — the stand-in
     prints none — instead of its step failing, its log saying why (envs.md § 4.3)."""
-    from femkit.definitions.catalogue import load_environments
     from femkit.envs import install
     # web's version probe, run in its prefix, answers the definition's own version: a tool's, no manager's
-    version = load_environments(ctx().definitions)["web"].version
+    version = catalogue.environments(ctx())["web"].version
     manager_doing(f'  "run --no-capture-output") echo {shlex.quote(version)} ;;')
     made("web")                                                     # as its create left it
     t = install.target(ctx(), "web")
@@ -159,12 +159,11 @@ def test_an_engine_environments_version_is_what_its_declared_command_states(mana
     where the engine registers no reader of its own: the manifest it writes would not hold the
     pinned version (envs.md § 3.2: "What it states is the last non-empty line it prints")."""
     import json
-    from femkit.definitions.catalogue import load_environments
     from femkit.envs import install
     rewrite(definitions / "environments" / "ngsolve.toml",
             'version_command = ["python", "-c", "import ngsolve; print(ngsolve.__version__)"]',
             'version_command = ["the-version"]')
-    pinned = load_environments(ctx().definitions)["ngsolve"].version
+    pinned = catalogue.environments(ctx())["ngsolve"].version
     manager_doing(f'  "run --no-capture-output") [ "${{@: -1}}" = the-version ] && '   # the declared command alone
                   f'printf "a warning\\n%s\\n" {shlex.quote(pinned)} ;;\n'
                   '  "--version ") echo "conda 26.7.1" ;;')                         # as conda 26.7.1 says its own

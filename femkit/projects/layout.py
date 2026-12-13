@@ -127,6 +127,10 @@ class Folder(Model):
                                   "replacement moved aside, `moment` — with its path from this folder, each step "
                                   "it is formed from a placeholder of its own: `{study}/{machine}/{kind}/{id}`",
                                   json_schema_extra={"placeholders": sorted({s for f in FORMED.values() for s in f})})
+    copies: list[str] = Field(default_factory=list, description="the project's folders each folder it forms holds as "
+                              "they stood — in a demo's `replaced/`, each replacement's folder holding the run folders, "
+                              "`runs` — their forms holding inside each copy as at the project's top",
+                              json_schema_extra={"doc": "projects.md § 4"})
 
 
 def _formed_problems(what: str, path: str) -> list[Sentence]:
@@ -164,6 +168,12 @@ class ObjectType(Model):
     named: bool = Field(description="whether it is a table of entries, each by its name; else the one object "
                                     "at `table`")
     typed: str | None = Field(default=None, description="the key of an entry holding its type: a condition's `kind`")
+    says: list[str] = Field(default_factory=list, description="the keys of an entry whose values its node says, each "
+                            "as its file writes it: a condition's `kind` and `value`; none: it says none",
+                            json_schema_extra={"doc": "web.md § 7.6"})
+    short: bool = Field(default=False, description="whether its node is called by its key's short name — its last "
+                        "name, one more before it while two share it — as a case's label writes it: an axis, keyed by "
+                        "the address it varies; else by its key", json_schema_extra={"doc": "web.md § 7.6"})
 
     @property
     def keys(self) -> tuple[str, ...]:
@@ -239,6 +249,8 @@ class Layout(Model):
                      for p in sorted({p for p in places if places.count(p) > 1})]
         problems += [(("folders", f, "holds", what), problem) for f, v in self.folders.items()
                      for what, path in v.holds.items() for problem in _formed_problems(what, path)]
+        problems += [(("folders", f, "copies"), say("{folder} is no folder of the layout's", folder=c))
+                     for f, v in self.folders.items() for c in v.copies if c not in self.folders]
         declared = [what for v in self.folders.values() for what in v.holds]
         problems += [(("folders",), say("the door forms a {what} in one folder: declared {times}", what=what,
                                         times=say("in none" if declared.count(what) == 0 else "twice")))
@@ -331,17 +343,6 @@ class Layout(Model):
         """The folders holding no part that femkit or a run writes — never the person's, never
         counted as their change, taken by an archive only with its runs (projects.md §§ 4, 7)."""
         return frozenset(f for f, v in self.folders.items() if v.writer != "person")
-
-    def entered(self, path: str) -> bool:
-        """Whether the walk of a project enters its folder ``path``, by its POSIX path from the
-        project's folder: every folder but those femkit or a run writes, and in those only as deep as
-        what the door forms there (`holds`) — a stage's folder is listed with its own files, never
-        walked further: what a run left inside it is the jobs domain's (projects.md § 6)."""
-        steps = path.split("/")
-        folder = self.folders.get(steps[0])
-        if folder is None or folder.writer == "person":
-            return True
-        return len(steps) <= max((1 + len(p.split("/")) for p in folder.holds.values()), default=0)
 
     def local(self) -> frozenset[str]:
         """The folders holding no part that stay local, never moving with the project: `.femkit`."""

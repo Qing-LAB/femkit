@@ -19,21 +19,21 @@ from pydantic import ValidationError
 from pathlib import Path
 
 from tests.basic.conftest import CHECK_PROGRAM
+from tests import kit
 from tests.kit import apply, ctx, installed, planned, refused
 from femkit.core.errors import Refused, UsageError
 from femkit.core.operations import SilentObserver
 from femkit.definitions.models import Agreement, Check, Expectation
 from femkit.engines import Output, junit
 from femkit.core.schema import render
-from femkit.core import dirs
-from femkit.definitions.catalogue import load_environments, load_managers, load_tools
+from femkit.definitions import catalogue
 from femkit.envs import checks, layout, state as state_module
 from femkit.core.persist import read_record, write_toml
 from femkit.envs.records import CheckOutcome, ChecksRecord
 from femkit.envs.state import facts, observe
 
 DEFINITION = "ngsolve"  # thread_variables NGS_NUM_THREADS, fixed_variables OMP_NUM_THREADS = "1"
-NAME = load_tools(dirs.definitions()).engines[DEFINITION].gpu  # its GPU environment: it runs CPU and device checks alike
+NAME = kit.shipped("tools").engines[DEFINITION].gpu  # its GPU environment: it runs CPU and device checks alike
 
 # A check program for femkit: reports what it was started with, the value it is given, and the
 # engine it ran — the version the environment pins (envs.md § 6.4).
@@ -58,7 +58,7 @@ def versions(**stated: str) -> str:
     """The versions a check program states it ran, as its text writes them — `dict(...)`, since
     braces in a check's command are its placeholders: the engine at its pinned version, unless
     stated."""
-    stated = stated or {DEFINITION: load_environments(ctx().definitions)[NAME].version}
+    stated = stated or {DEFINITION: catalogue.environments(ctx())[NAME].version}
     return "dict(" + ", ".join(f"{name}={version!r}" for name, version in stated.items()) + ")"
 
 
@@ -114,7 +114,7 @@ def test_a_check_runs_in_its_environment_with_its_threads_ranks_and_fixed_variab
     assert {i: o.outcome for i, o in got.items()} == {"serial": "passed", "threaded": "passed", "mpi": "passed"}
     assert [(o.quantities["ranks"], o.quantities["threads"]) for o in got.values()] == [(1, 1), (1, 2), (2, 1)]
     assert all(o.quantities["omp"] == 1 and o.quantities["nousersite"] == 1 for o in got.values())
-    conda = load_managers(ctx().definitions)["conda"]
+    conda = catalogue.managers(ctx())["conda"]
     run_form = " ".join(render(a, {"exe": "", "name": "femkit-" + NAME}) for a in conda.run[1:])
     ran = [line for line in stand_in_checks[0].read_text().splitlines() if line.startswith(run_form.split()[0] + " ")]
     assert len(ran) == len(got) and all(line.startswith(run_form + " ") for line in ran)   # each check, in the prefix
@@ -162,7 +162,7 @@ def test_a_tool_environments_check_states_the_version_of_the_tool_by_its_name(gi
     """Fails if a tool environment's check — which runs no engine — passes stating no version of
     its tool, or another than the one the environment pins: the version is keyed by the
     environment's own name (envs.md §§ 3.6, 6.4)."""
-    pinned = load_environments(ctx().definitions)["web"].version
+    pinned = catalogue.environments(ctx())["web"].version
     given("web", [stating("right", versions(web=pinned)), stating("wrong", versions(web="v0")),
                   stating("none", versions(node=pinned))])
     installed("web")

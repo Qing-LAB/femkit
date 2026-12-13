@@ -12,7 +12,7 @@ from typing import Any, Callable, Literal
 from pydantic import Field
 
 from femkit.config import probe, settings
-from femkit.core import commandline, dirs, text, view
+from femkit.core import commandline, dirs, reports, text, view
 from femkit.core.errors import UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import CLI_ALONE, Ask, Context, Empty, Outcome, Plan, Result, Step, operation, run_steps
@@ -43,22 +43,23 @@ class PathResult(Result):
 
     @property
     def report(self) -> view.Report:
-        chosen = "its default place" if self.chosen == "default" else self.chosen
-        blocks: list = [view.Text(text=f"femkit's home: {text.path(self.home)}   # chosen by {chosen}"),
+        chosen = reports.said(CONFIG_PATH, "default") if self.chosen == "default" else self.chosen
+        blocks: list = [view.Text(text=reports.line(CONFIG_PATH, "home", home=Path(self.home), chosen=chosen)),
                         view.Table.of(FolderRow, [{"name": f.name, "path": text.path(f.path)} for f in self.folders],
                                       "name", "path")]
         for f in self.folders:
             if not f.entries:
-                blocks.append(view.Text(text=f"in {f.name}: empty"))
+                blocks.append(view.Text(text=reports.line(CONFIG_PATH, "empty", name=f.name)))
                 continue
-            blocks += [view.Text(text=f"in {f.name}:"),
+            blocks += [view.Text(text=reports.line(CONFIG_PATH, "in", name=f.name)),
                        view.Table.of(FolderRow, [{"entries": e} for e in f.entries], "entries")]
-        said = (f"{settings.FILE_NAME} does not load: {self.unloaded}" if self.unloaded else
-                f"projects root: {text.path(self.projects)}" if self.projects else "projects root: unset")
+        said = (reports.line(CONFIG_PATH, "unloaded", file=settings.FILE_NAME, why=Sentence.plain(self.unloaded))
+                if self.unloaded else reports.line(CONFIG_PATH, "projects", root=Path(self.projects)) if self.projects
+                else reports.line(CONFIG_PATH, "unset"))
         unset = not (self.unloaded or self.projects)
         return view.Report(blocks=[*blocks, view.Text(text=said),
-                                   *([view.Next(label="set your projects root", actions=settings.steps([settings.PROJECTS]))]
-                                     if unset else [])])
+                                   *([view.Next(label=reports.line(CONFIG_PATH, "set"),
+                                                actions=settings.steps([settings.PROJECTS]))] if unset else [])])
 
 
 @operation(CONFIG_PATH, result=PathResult)
@@ -99,7 +100,8 @@ class ShowResult(Result):
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
-            view.Text(text=f"read {text.path(self.file)}" if self.file else f"no {settings.FILE_NAME}: every key is unset"),
+            view.Text(text=reports.line(CONFIG_SHOW, "read", file=Path(self.file)) if self.file
+                      else reports.line(CONFIG_SHOW, "none", file=settings.FILE_NAME)),
             view.Table.of(ShowRow, [{"key": r.key, "value": settings.key(r.key).shown(r.value),
                                      "unset": r.unset if r.value is None else ""} for r in self.rows],
                           "key", "value", "unset")])
@@ -125,8 +127,9 @@ class SetOutcome(Outcome):
     @property
     def report(self) -> view.Report:
         if not self.plan.steps:
-            return view.Report(blocks=[view.Text(text=f"nothing to change in {text.path(self.file)}")])
-        return view.Report(blocks=[view.Text(text=f"{self.plan.steps[0].describe}, in {text.path(self.file)}")])
+            return view.Report(blocks=[view.Text(text=reports.line(CONFIG_SET, "nothing", file=Path(self.file)))])
+        return view.Report(blocks=[view.Text(text=reports.line(CONFIG_SET, "set", file=Path(self.file),
+                                                               described=Sentence.plain(self.plan.steps[0].describe)))])
 
 
 def _wrong(req, k: settings.Key) -> Sentence | None:
@@ -241,10 +244,10 @@ class InitOutcome(Outcome):
     def report(self) -> view.Report:
         added = sum(r.status == "added" for r in self.rows)
         return view.Report(blocks=[
-            view.Text(text=f"{text.path(self.file)}: {text.count(added, 'key')} added"),
+            view.Text(text=reports.line(CONFIG_INIT, "added", file=Path(self.file), keys=say(text.count(added, "key")))),
             view.Table.of(InitRow, [{"status": r.status, "key": r.key, "value": settings.key(r.key).shown(r.value),
                                      "note": r.note} for r in self.rows], "status", "key", "value", "note"),
-            *([view.Text(text="files to copy, never read by femkit:"),
+            *([view.Text(text=reports.line(CONFIG_INIT, "defaults")),
                view.Table.of(DefaultRow, [{"status": d.status, "file": text.path(d.file)} for d in self.defaults],
                              "status", "file")] if self.defaults else [])])
 
@@ -376,9 +379,10 @@ class ThemeResult(Result):
     @property
     def report(self) -> view.Report:
         if not self.present:
-            return view.Report(blocks=[view.Text(text=f"no {text.path(self.file)}: the page uses femkit's theme")])
+            return view.Report(blocks=[view.Text(text=reports.line(CONFIG_THEME, "none", file=Path(self.file)))])
         return view.Report(blocks=[
-            view.Text(text=f"{text.path(self.file)}: {text.count(len(self.values), 'value')} laid over femkit's theme"),
+            view.Text(text=reports.line(CONFIG_THEME, "laid", file=Path(self.file),
+                                        values=say(text.count(len(self.values), "value")))),
             view.Table.of(ThemeValue, [v.model_dump() for v in self.values], "key", "value")])
 
 

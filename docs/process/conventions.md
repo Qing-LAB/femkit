@@ -35,7 +35,9 @@ flowchart LR
 
 1. **Architecture.** Which layer and which package own this
    ([`framework.md`](../contracts/framework.md) § 1, § 2)? If no package owns
-   the concern, it is added to `framework.md` § 2 first.
+   the concern, it is added to `framework.md` § 2 first. Work in a directory,
+   and a brief for it, starts from that directory's row in § 1's map: what it
+   owns, its layer, and the sections to read first.
 2. **Framework and API.** What already does this: a module of the core
    ([`core.md`](../contracts/core.md)), a declared operation
    ([`api.md`](../contracts/api.md)), a declared kind, the standard library, a

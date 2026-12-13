@@ -315,7 +315,7 @@ what it means while it is unset. On a machine with no settings yet:
 
 ```console
 $ femkit config show
-[config show] no config.toml: every key is unset
+[config show] no `config.toml`: every key is unset
   key                       value  when unset
   paths.projects            unset  no project can be listed, made or opened
   build.cuda_architectures  unset  a -cuda environment cannot be installed
@@ -342,7 +342,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261125T181904.913703Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 ```
 
 With `--dry-run`, femkit prints the plan and stops. With `--yes`, it prints
@@ -379,7 +379,7 @@ $ femkit config set activation.preamble 'module load conda' --no-preamble --yes
 
 ```console
 $ femkit config show
-[config show] read ~/.local/share/femkit/config/config.toml
+[config show] read `~/.local/share/femkit/config/config.toml`
   key                       value              when unset
   paths.projects            ~/femkit-projects
   build.cuda_architectures  unset              a -cuda environment cannot be installed
@@ -489,7 +489,7 @@ section-msh = { dark = "#56b4e9" }
 
 ```console
 $ femkit config theme
-[config theme] ~/.local/share/femkit/config/theme.toml: 1 value laid over femkit's theme
+[config theme] `~/.local/share/femkit/config/theme.toml`: 1 value laid over femkit's theme
   key                             value
   color.named.section-mesh.light  "#0072b2"
   x left out: `section-msh` is no colour here; did you mean `section-mesh`?
@@ -736,15 +736,18 @@ card's colour, shape and icon (the legend button shows each), its state in its
 badge, its findings counted; and a small card for each definition, with its
 value — and Runs to see a study's stages in the engine chosen beside the
 study — picked for you when only one engine can solve it, and where none
-can, the chooser says why — each card tagged with its case on the same line
-as its state, with Prepare after the choosers, which is `study prep` and
-shows prep's plan before it writes anything. The project
-file itself is no card: the Parts tab beside the flowchart lists it, then every
-part by section — your definitions and materials first — each with its state
-or value and its findings; press one to find its card. Each card lists its
-ports — `domain material → vacuum` among them — each with a dot a wire plugs
+can, the chooser says why — one job at a time, chosen beside the engine by
+its case's values, `size-0.05m`, each card with its state's word, with Prepare
+after the choosers, which is `study prep` and shows prep's plan before it
+writes anything. The project
+file itself is no card: the Master list tab beside the flowchart lists it, then every
+part by section — your definitions and materials first — each with its state's word
+or value and its findings; press one to find its card. Each card says its facts
+in your own names and values, then its ports — `domain vacuum` among them, a
+group and what stands on it — each with a dot a wire plugs
 into, on the side facing the cards its wires come from, and a finding counted
-on the port it belongs to. A study's card names no engine — the engine is
+on the port it belongs to. A card's state shows as its word, `up to date`;
+the Details tab says its state's name beside it. A study's card names no engine — the engine is
 chosen in Runs, beside the study; an observables part stands after the studies it
 reads, a wire running from each study into its `studies` port. The wires
 are coloured by what they carry. Drag any card anywhere: where it stands is the page's alone, kept

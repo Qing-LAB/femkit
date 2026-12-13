@@ -1,18 +1,20 @@
-"""What tests share, written once (testing.md § 3): a context for one command — the test's own
-definitions in it, while it holds a copy — an operation called through the registry as a surface
-calls it, a changing one planned again later, a refusal told apart by its code, a sentence read by
-its values, the files this process opens counted, a lock held by another process, an environment
-left as an install leaves it, a machine record, part schemas and checks of a test's own
+"""What tests share, written once (testing.md § 3): a context for one command — the test's own definitions
+in it, while it holds a copy — and the shipped definitions read where no test runs yet, an operation
+called through the registry as a surface calls it, a changing one planned again later, a refusal told
+apart by its code, a sentence read by its values, the files this process opens and the folders it lists
+counted, a lock held by another process, a process of the test's own that sleeps until it is ended, an
+environment left as an install leaves it, a machine record, part schemas and checks of a test's own
 registered as a package's are, a project opened as femkit's start leaves the door, a projects root
-stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures —
-every command of the command line with its options, a contract or the plan cited as a text would
-cite it, a folder's files, a file of a test's own changed, what a writer is handed as an engine's
-parser's fixture states it, a condition waited for, the tripwires the basic and web tiers stand behind,
-a web server a test started found by its own process and stopped, and for the
-engine tier a program run inside an environment as a check runs there, copied in as a run holds
-it, its reason read, a template's geometry built by its own script, a unit disk built by a script of
-the test's own, and Gmsh's meshing and the mesh's check run on them. Each test file takes these from
-here, never from another test file; a tier's conftest.py takes the tripwire fixtures it applies."""
+stated, a copy of a project template — the Laplace square and the layered capacitor as fixtures — every
+command of the command line with its options, a contract or the plan cited as a text would cite it, a
+folder's files, a file of a test's own changed, what a writer is handed as an engine's parser's fixture
+states it, a condition waited for, the tripwires the basic and web tiers stand behind, a web server
+started on a free port and a headless browser's page, a web server a test started found by its own
+process and stopped, and for the engine tier a program run inside an environment as a check runs there,
+copied in as a run holds it, its reason read, a template's geometry built by its own script, a unit disk
+built by a script of the test's own, and Gmsh's meshing and the mesh's check run on them. Each test file
+takes these from here, never from another test file; a tier's conftest.py takes the tripwire fixtures it
+applies."""
 
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ import itertools
 import os
 import re
 import shlex
+import socket
 import stat
 import subprocess
 import sys
@@ -43,7 +46,7 @@ from femkit.core.operations import Context
 from femkit.core.persist import write_json, write_toml
 from femkit.core.process import Identity, end, identify
 from femkit.core.schema import Model
-from femkit.definitions.catalogue import load_environments, load_managers, load_programs, load_schedulers
+from femkit.definitions import catalogue
 from femkit.envs import control, layout
 from femkit.envs.records import CheckOutcome, ChecksRecord, Manifest
 from femkit.envs.state import EnvFacts, facts, machine as environment_machine
@@ -82,6 +85,14 @@ def ctx() -> Context:
         raise RuntimeError("the test kit acts only inside a test: outside one, femkit's home is the "
                            "person's own configuration, records and logs (testing.md § 2.1)")
     return Context.from_process(_DEFINITIONS[-1] if _DEFINITIONS else None)
+
+
+def shipped(kind: str):
+    """One type of femkit's shipped definitions, by its name in the catalogue, as the two passes
+    leave it (definitions.md § 2.2), read from the shipped folder itself, with no context and no
+    home: for what is read where no test runs yet — a list a test is parametrized by, a constant
+    of a test file — and for the tripwires every test stands behind (testing.md § 2.1)."""
+    return catalogue.typed(dirs.definitions(), kind)
 
 
 def files():
@@ -133,9 +144,12 @@ def planned_later(name: str, /, **request):
     return op.plan(op.request_from(request, c), c)
 
 
-#: The files this process opens while a test counts them (`opens`): Python's own audit event `open`,
-#: what the interpreter observes of each read — never a name of femkit's replaced (testing.md § 2.1).
-_COUNTING: list[list[Path]] = []
+#: What this process reads while a test counts it (`reads`): Python's own audit events — `open`, each
+#: file opened to read, and `os.scandir` and `os.listdir`, each folder listed — what the interpreter
+#: observes of each read, never a name of femkit's replaced (testing.md § 2.1).
+_COUNTING: list["Reads"] = []
+#: The audit events by which a process lists a folder.
+FOLDER_LISTINGS = frozenset({"os.scandir", "os.listdir"})
 _HOOKED: list[bool] = []
 #: Each home this process watches (`writes_into`), with what it found this process doing there.
 _WATCHING: list[tuple[tuple[str, ...], list[str]]] = []
@@ -170,8 +184,11 @@ def home_of(env) -> Path | None:
 
 
 def _audited(event: str, args: tuple) -> None:
-    if event == "open" and _COUNTING and isinstance(args[0], (str, bytes, os.PathLike)):
-        _COUNTING[-1].append(Path(os.fsdecode(args[0])))
+    if _COUNTING and args and isinstance(args[0], (str, bytes, os.PathLike)):
+        if event == "open" and not (isinstance(args[2], int) and args[2] & WRITES):
+            _COUNTING[-1].opened.append(Path(os.path.abspath(os.fsdecode(args[0]))))
+        elif event in FOLDER_LISTINGS:
+            _COUNTING[-1].listed.append(Path(os.path.abspath(os.fsdecode(args[0]))))
     if _WATCHING and (event in CHANGES or event in STARTS):
         try:
             _watched(event, args)
@@ -202,12 +219,22 @@ def _hooked() -> None:
         _HOOKED.append(True)
 
 
+@dataclass
+class Reads:
+    """What this process read within a block (`reads`), each in order: every file it opened to read,
+    and every folder it listed, each by its full path."""
+
+    opened: list[Path] = dataclasses.field(default_factory=list)
+    listed: list[Path] = dataclasses.field(default_factory=list)
+
+
 @contextmanager
-def opens():
-    """Every file this process opens within the block, in order, as the interpreter's audit event
-    `open` reports it: a reading counted from what is observed (testing.md § 2.1)."""
+def reads():
+    """Every file this process opens to read within the block, and every folder it lists, in order,
+    as the interpreter's audit events `open`, `os.scandir` and `os.listdir` report them: a reading
+    counted from what is observed (testing.md § 2.1)."""
     _hooked()
-    seen: list[Path] = []
+    seen = Reads()
     _COUNTING.append(seen)
     try:
         yield seen
@@ -264,6 +291,30 @@ def hold(subject: str, mode: str) -> subprocess.Popen:
                          text=True)
     assert p.stdout.readline().strip() == "held"
     return p
+
+
+@dataclass
+class Sleeper:
+    """A process of the test's own that sleeps until it is ended: its identity, as a start record names
+    a process (core.md § 8), and its ending, mid-test or when the test ends."""
+
+    process: subprocess.Popen
+    identity: Identity
+
+    def end(self) -> None:
+        """The process killed and reaped: no process of its identity runs any more."""
+        if self.process.poll() is None:
+            self.process.kill()
+        self.process.wait()
+
+
+@pytest.fixture
+def sleeper():
+    """A process that sleeps until the test ends it (`Sleeper.end`), or until the test ends."""
+    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"], start_new_session=True)
+    held = Sleeper(p, identify(p.pid))
+    yield held
+    held.end()
 
 
 def wait_until(check, timeout: float = 15.0) -> bool:
@@ -451,7 +502,7 @@ def this_machine() -> Path:
     apply("config.init", no_preamble=True, command="conda activate", cuda_architectures=["80"])
     config = settings.load(ctx(), fresh=True).config
     return record.write(record.path("local"), a_record(
-        identity=record.host_identity(), scheduler={"kind": "local"}, partitions={}, queues=[],
+        identity=dirs.host(), scheduler={"kind": "local"}, partitions={}, queues=[],
         manager={"kind": "conda", "path": "/x/bin/conda", "version": "26.7", "root": "/x", "platform": "linux-64",
                  "run_enters": True},
         environments={}, settings=record.settings_now(config).model_dump(exclude_none=True)))
@@ -623,11 +674,10 @@ NAMED_IN_CODE = frozenset({GPU_QUERY[0], "ctest"})
 
 def tripwire_names() -> frozenset[str]:
     """Every outside program femkit can start, by femkit's shipped definitions."""
-    shipped = dirs.definitions()
-    names = set(load_managers(shipped)) | NAMED_IN_CODE
-    for kind in load_schedulers(shipped).values():
+    names = set(shipped("managers")) | NAMED_IN_CODE
+    for kind in shipped("schedulers").values():
         names |= set(kind.commands.values()) | set(kind.probe.values())
-    for env in load_environments(shipped).values():
+    for env in shipped("environments").values():
         mpi = env.toolchain.mpi if env.on_mpi else None
         names |= set(env.provides.executables) | (set(mpi.wrappers.values()) | {mpi.launch[0]} if mpi else set())
     return frozenset(names - NEEDED_BY_THE_TEST_PROCESS)
@@ -680,7 +730,7 @@ def workstation(tripwire_dir, tmp_path, monkeypatch):
     workstation — a `PATH` holding no scheduler kind's submit command, each other outside program
     still a tripwire, logging where the tier's do — and no GPU, an `nvidia-smi` ahead of them
     finding none, as on a workstation without one."""
-    submits = {kind.commands["submit"] for kind in load_schedulers(dirs.definitions()).values() if kind.commands}
+    submits = {kind.commands["submit"] for kind in shipped("schedulers").values() if kind.commands}
     own = tmp_path / "tripwires"
     own.mkdir()
     for name in tripwire_names() - submits:
@@ -808,17 +858,17 @@ esac
 def tripwires(tripwire_dir, tmp_path, monkeypatch, isolated_dirs):
     log = tripwire_dir / REACHED
     log.unlink(missing_ok=True)
-    shipped = dirs.definitions()
-    for kind in load_schedulers(shipped).values():  # run inside an allocation, a test still sees none of its job
+    schedulers = shipped("schedulers")
+    for kind in schedulers.values():  # run inside an allocation, a test still sees none of its job
         for variable in kind.job_variables.values():
             monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("PATH", f"{tripwire_dir}{os.pathsep}{os.environ.get('PATH', '')}")
-    lister = tmp_path / "lister" / sorted(load_managers(shipped))[0]
+    lister = tmp_path / "lister" / sorted(shipped("managers"))[0]
     lister.parent.mkdir()
     lister.write_text(answering(LISTER).replace("@REACHED@", shlex.quote(str(log))))
     lister.chmod(0o755)
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(lister))
-    stood_on = place(load_schedulers(shipped), os.environ).where
+    stood_on = place(schedulers, os.environ).where
     assert stood_on == MACHINE, f"the tests stand on a {stood_on}, not the stated {MACHINE} (testing.md § 2.1)"
     yield log
     if log.exists() and log.read_text().strip():
@@ -844,7 +894,7 @@ def _server_modules() -> tuple[str, str]:
     declares it in femkit's shipped definitions (web.md § 4)."""
     from femkit.server import supervisor
     from femkit.server.operations import SERVER
-    return supervisor.MODULE, load_programs(dirs.definitions())[SERVER].module
+    return supervisor.MODULE, shipped("programs")[SERVER].module
 
 
 def servers_under(folder: Path) -> list[Serving]:
@@ -874,6 +924,59 @@ def stop(servers: list[Serving]) -> None:
     `SIGKILL` after a grace — none that already ended with its supervisor."""
     for s in servers:
         end(s.who, grace=2)
+
+
+def free_port() -> int:
+    """A TCP port on this host no program listens on now."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def server_started() -> tuple[int, str]:
+    """A web server started by `serve start` on a free port, as the person starts one: its port and its
+    token. The web tier's finalizer stops it after the test (testing.md § 2.2)."""
+    from femkit.server import protocol
+    port = free_port()
+    outcome = apply("serve.start", port=port, tcp=True)
+    assert outcome.ok(), outcome.text()
+    return port, protocol.token_file(str(port)).read_text().strip()
+
+
+#: What puts the developer tools into the web environment (envs.md § 3.7): what a browser test that
+#: finds them absent names.
+TOOLS = "femkit env install web --with-dev-tools"
+#: pytest-playwright's name among pytest's plugins: the one that gives the browser to the tests.
+PLUGIN = "playwright"
+
+
+@pytest.fixture
+def tab(request, tmp_path):
+    """A headless chromium's page, from pytest-playwright's browser type — chromium unless its own
+    options say otherwise — found where the web environment's activation hook points Playwright, its
+    prefix's `share/ms-playwright`, never downloaded here. Its home, caches and temporary files lie in
+    the test's own folder. Skipped, naming what to do, where the tooling cannot serve it: a package or
+    the browser absent — the command that adds them; a browser that cannot start — the launch's
+    error, a prerequisite of the host, as on a cluster's login node (testing.md § 1)."""
+    if not request.config.pluginmanager.hasplugin(PLUGIN):
+        pytest.skip(f"the developer tools are not in this environment ({sys.prefix}): {TOOLS}")
+    from playwright.sync_api import Error
+    browser_type = request.getfixturevalue("browser_type")
+    if not Path(browser_type.executable_path).exists():
+        pytest.skip(f"no browser in this environment's prefix ({sys.prefix}): {TOOLS}")
+    home = tmp_path / "browser-home"
+    home.mkdir()
+    env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
+           "XDG_CACHE_HOME": str(home / "cache"), "XDG_DATA_HOME": str(home / "data"), "TMPDIR": str(home)}
+    try:
+        browser = browser_type.launch(**{**request.getfixturevalue("browser_type_launch_args"), "env": env})
+    except Error as exc:
+        pytest.skip("the browser cannot start on this host, for want of what the host provides — the system's "
+                    f"libraries a desktop browser needs: {str(exc).strip().splitlines()[0]}")
+    context = browser.new_context(viewport={"width": 1600, "height": 900})   # a workstation's window, the
+    yield context.new_page()                                                # canvas and its side column shown
+    context.close()
+    browser.close()
 
 
 # ------------------------------------------------------------------ the engine tier (testing.md § 1)
@@ -940,7 +1043,6 @@ def template_geometry(template: str, work: Path) -> dict:
     inside the `gmsh` environment, as the geometry stage runs it (geometry.md § 2) — each length it
     reads in its frame's unit, the nearest double — into `geometry.xao`. Returns its contract as
     the stage's check is given it, a `contract` document (`femkit/engines/stages/documents.py`)."""
-    from femkit.definitions import catalogue
     from femkit.engines.stages import documents
     c = ctx()
     project = opened(catalogue.templates(c)[template])
@@ -994,7 +1096,6 @@ def mesh(work: Path, contract: dict, **recipe):
     environment. The meshing's result where it failed, else the check's; `mesh.msh` and
     `regions.json` in ``work`` when it meshed, and the check's `checked.json` and, when it passed,
     `outputs.json`."""
-    from femkit.definitions import catalogue
     from femkit.engines.stages import documents
     write_json(work / "recipe.json", documents.make(
         "recipe", dimension=contract["dimension"], groups=contract["groups"],
@@ -1070,7 +1171,6 @@ def prepared_of(folder: Path) -> dict:
 def serial_raised(programs: Path, path: str) -> int:
     """The serial ``path``'s entry in the definitions' `programs.toml` carries, raised by one there,
     as a newer femkit carries it; the serial it carried."""
-    from femkit.definitions import catalogue
     serial = catalogue.programs(ctx())[path].version.serial
     held = programs.read_text()
     at = held.index(f'["{path}"]')
@@ -1078,18 +1178,17 @@ def serial_raised(programs: Path, path: str) -> int:
     return serial
 
 
-def job_going(job: Path, process: int | None = None, cold: bool = False) -> Path:
+def job_going(job: Path, process: int | None = None, cold: bool = False, host: str | None = None) -> Path:
     """A start record of the job in ``job``'s folder naming a live process on this host — the test's
     own, or ``process`` — as `job.sh` writes its start record (jobs.md § 4.2), launched with `--cold`
-    where ``cold`` says so: the job goes."""
+    where ``cold`` says so: the job goes; on ``host``, another, it cannot be asked from here (§ 5.4)."""
     from femkit.core import persist, process as processes
-    from femkit.jobs import record, runs, stages
+    from femkit.jobs import runs
     held = processes.identify(process or os.getpid())
-    newest = stages.newest_start(ctx(), job)
-    number = (files().number("start", newest.name) + 1) if newest is not None else 1
-    file = job / files().numbered("start", number)
+    taken = [n for p in (job.iterdir() if job.is_dir() else ()) if (n := files().number("start", p.name)) is not None]
+    file = job / files().numbered("start", max(taken, default=0) + 1)
     persist.write_json(file, runs.RunStarted(time=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00"),
-                                             host=record.host_identity(), pid=held.pid, start=held.start,
+                                             host=host or dirs.host(), pid=held.pid, start=held.start,
                                              boot=held.boot, cold=cold).model_dump(mode="json", exclude_none=True,
                                                                                     exclude_defaults=True))
     return file

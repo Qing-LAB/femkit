@@ -9,6 +9,7 @@ draws it as a button.
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Iterable, Literal, get_args
@@ -371,6 +372,23 @@ def shell(line: str, *, note: str | None = None, fills: Iterable[Fill] = (),
     return at(Action(label=_line(line, fills), shell=line, note=note, fills=fills), machine)
 
 
+#: The shell's word that enters a folder: the line that opens a stage's folder (web.md § 7.6, `opens`).
+ENTER = "cd"
+
+
+def entering(folder: str, machine: OtherMachine | None = None) -> Action:
+    """The line that opens ``folder`` — a shell line entering it, `cd <folder>`, the folder quoted where
+    the shell needs it — for the machine ``machine``, where it is another's, as every line for another
+    machine is written (`shell`; web.md §§ 7.2, 7.6): the one writer of it."""
+    return shell(shlex.join([ENTER, folder]), machine=machine)
+
+
+def entered(action: Action) -> str:
+    """The folder the line `entering` wrote enters, as the shell splits the line: what the command line,
+    which has no inspector, writes as the folder's path (web.md § 7.6)."""
+    return shlex.split(action.shell or "")[-1]
+
+
 class Field(Model):
     """One value as a person sees it, and the action that writes it: a setting, or a key a part's
     file may hold (web.md § 7.3)."""
@@ -580,23 +598,35 @@ class NodeFile(Model):
 
 class Fact(Model):
     """What a person reads of a node, built by the operation that draws it and drawn generically
-    (web.md § 7.6): the cases a study makes now, a definition's value."""
+    (web.md § 7.6), in the person's own names and values: the cases a study makes now, a definition's
+    value, a condition's kind, the environment a stage runs in."""
 
     label: str = Describe(description="what it is")
     value: str = Describe(description="what it is now")
     shows: Shows | None = Describe(default=None, description="the block word it shows, where it is a state's")
 
 
+class Named(Model):
+    """A node as what a person calls it, and by its address, which a press follows (web.md § 7.6,
+    `record`): a part by its kind and its name, a stage by its job and its label."""
+
+    address: str = Describe(description="its address, which a press follows", json_schema_extra={"doc": "projects.md § 5"})
+    label: str = Describe(description="what a person calls it")
+
+
 class GraphPort(Model):
     """A field or an artifact a node takes or gives, typed by its declaration: a `ref` annotation
     (core.md § 2), or an artifact type (workflow.md § 2.2)."""
 
-    name: str = Describe(description="its name: a key's dotted path, a group's name, or a stage output's name")
+    name: str = Describe(description="its key: the name a wire names it by — a group's, a key's, or a stage's role")
+    label: str = Describe(default="", description="what you read of it: the group it is on, or its key's last name; "
+                                                  "none for a stage's, whose wire says what flows",
+                          json_schema_extra={"doc": "web.md § 7.6"})
     side: Side = Describe(description="`in` for what the node reads or takes; `out` for what it gives")
     accepts: list[str] = Describe(description="the types it takes or gives: `physics`, `group`, `geometry/xao`")
-    many: bool = Describe(description="whether it names several: a list, or a table's keys")
-    names: list[str] = Describe(default_factory=list, description="what it holds: the names a field holds; the "
-                                                                  "nodes a group or an artifact flows to, or from")
+    names: list[str] = Describe(default_factory=list, description="what the field holds, as its file writes it: the "
+                                                                  "group, the material, the definition; none for a "
+                                                                  "port a wire leaves")
     file: str | None = Describe(default=None, description="for a stage's output, its file in the stage's newest "
                                                           "finished run; none before one finished",
                                 json_schema_extra={"doc": "workflow.md § 8"})
@@ -612,18 +642,20 @@ class GraphNode(Model):
     address: str = Describe(description="its address", title="node", json_schema_extra={"doc": "projects.md § 5"})
     family: Family = Describe(description="what it is: a part, an object inside one, or a stage")
     kind: str = Describe(description="its kind: a part's, an object's type, or a stage's")
-    type: str | None = Describe(default=None, description="its type within its kind, where it has one: a "
-                                                          "condition's kind, a mesh stage's mesher")
+    type: str | None = Describe(default=None, description="its type within its kind, where its declaration has "
+                                                          "one: a condition's kind, a source's")
     part: str | None = Describe(default=None, description="for an object, the address of the part holding it")
-    label: str = Describe(description="what it is called")
+    label: str = Describe(description="what you call it: a part by its name, an object by its key, a stage by its "
+                                       "kind, with what tells it apart from another of its kind in its job",
+                          json_schema_extra={"doc": "web.md § 7.6"})
     note: str | None = Describe(default=None, description="your note on it, from its file; none for a stage",
                                 json_schema_extra={"doc": "web.md § 2.2"})
-    rank: int | None = Describe(default=None, description="its place in order: what it is made from comes first; none "
-                                                          "for a stage", json_schema_extra={"doc": "projects.md § 4"})
     section: str | None = Describe(default=None, description="the section it is shown in: for a stage, the one it "
                                                              "is made from, whose look its card wears",
                                    json_schema_extra={"doc": "web.md § 7.6"})
-    state: str | None = Describe(default=None, description="for a part or a stage, its state, in its machine's words")
+    state: str | None = Describe(default=None, description="for a part or a stage, its state's name, as its table "
+                                                           "names it: the inspector says it beside the word",
+                                 json_schema_extra={"doc": "api.md § 4.4"})
     shows: Shows | None = Describe(default=None, description="for a part or a stage, its block's one plain word")
     ports: list[GraphPort] = Describe(default_factory=list, description="the fields or the artifacts it takes or "
                                                                         "gives, each typed")
@@ -634,9 +666,16 @@ class GraphNode(Model):
     keys: list[Field] = Describe(default_factory=list, description="for a part, every key its file may hold, with its "
                                  "help: what the page's editor explains and offers", json_schema_extra={
                                      "doc": "web.md § 8.3"})
-    facts: list[Fact] = Describe(default_factory=list, description="what is shown of it")
-    record: list[str] = Describe(default_factory=list, description="for a stage, the parts and stages its record "
-                                 "names, by their addresses", json_schema_extra={"doc": "workflow.md § 3"})
+    facts: list[Fact] = Describe(default_factory=list, description="what its card says of it, in your names and "
+                                 "values; for a stage, what it is made from, the same on every machine")
+    run: list[Fact] = Describe(default_factory=list, description="for a stage, its run part: what only the machine's "
+                               "runs give — the environment it runs in, whether it converged, what its newest run "
+                               "read, its sets' count; none without a machine", json_schema_extra={"doc": "web.md § 7.6"})
+    opens: Action | None = Describe(default=None, title="folder", description="for a stage on a machine, the line that "
+                                    "opens its folder; none without a machine, or before prep writes the folder",
+                                    json_schema_extra={"doc": "web.md § 7.6"})
+    record: list[Named] = Describe(default_factory=list, description="for a stage, the parts and stages its record "
+                                   "names: what it is made from", json_schema_extra={"doc": "workflow.md § 3"})
     engine: str | None = Describe(default=None, description="for a stage of a kind keyed by the engine, its engine; "
                                                             "none for every other node",
                                   json_schema_extra={"doc": "web.md § 7.6"})
@@ -669,12 +708,12 @@ class Box(Model):
 
     address: str = Describe(description="what it is: a folder by its path, a case by its file's, the study's "
                                         "geometries by their cases' boxes joined by `+`")
-    label: str = Describe(description="what it is called", title="box")
+    label: str = Describe(description="what you call it: a grouping folder by its name, a case's job by its axis "
+                                       "values, the study's geometries `geometry`", title="box",
+                          json_schema_extra={"doc": "web.md § 7.6"})
     kind: BoxKind = Describe(description="what it groups")
     members: list[str] = Describe(default_factory=list, description="the nodes and boxes inside it, by their "
                                                                     "addresses")
-    serves: list[str] = Describe(default_factory=list, description="for the box of the study's geometries, the boxes "
-                                                                   "of the cases they serve: every case's")
     state: str | None = Describe(default=None, description="for a job's box: the job's state; none before prep",
                                  json_schema_extra={"doc": "jobs.md § 5.5"})
     shows: Shows | None = Describe(default=None, description="for a job's box: the word its card shows")
@@ -685,10 +724,13 @@ class Graph(Model):
     """Every diagram the page draws, one shape (web.md § 7.6): a block of a report (§ 7.7)."""
 
     kind: Literal["graph"] = "graph"
-    nodes: list[GraphNode] = Describe(default_factory=list, description="its nodes, in reading order: by section and "
-                                                                        "rank, or a workflow's by case")
+    nodes: list[GraphNode] = Describe(default_factory=list, description="its nodes, in reading order: by section, or "
+                                                                        "a workflow's by case")
     wires: list[Wire] = Describe(default_factory=list, description="its wires")
     boxes: list[Box] = Describe(default_factory=list, description="its boxes")
+    heads: str | None = Describe(default=None, description="the node that heads it, by its address: listed and never "
+                                                           "drawn, its facts heading what is drawn; none for a workflow",
+                                 json_schema_extra={"doc": "web.md § 7.6"})
 
 
 # ------------------------------------------------------------------ the routes' answers (web.md § 1)
@@ -749,13 +791,17 @@ class OperationInfo(Model):
 
 
 class Shown(Model):
-    """What the page reads of every result (api.md § 2.3): its report and its findings, and, for an
-    outcome, how it ended and its log — every other field the result's own, carried as it is."""
+    """What the page reads of every result (api.md § 2.3): its report and its findings, whether it is
+    live, and, for an outcome, how it ended and its log — every other field the result's own, carried
+    as it is."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
     report: Report = Describe(description="what the command shows", json_schema_extra={"doc": "web.md § 7.7"})
     issues: list[_issues.Issue] = Describe(default_factory=list, description="its findings")
+    live: bool = Describe(default=False, description="whether what it shows may change with no action of the "
+                                                     "page's: the page reads it again at an interval while it is so",
+                          json_schema_extra={"doc": "web.md § 9.1"})
     status: Literal["done", "failed", "planned"] | None = Describe(
         default=None, description="for an outcome, how it ended; `planned` before it runs")
     log: str | None = Describe(default=None, description="for an outcome, the folder of its log")

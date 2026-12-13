@@ -496,5 +496,5 @@ def test_an_importer_that_misstates_itself_does_not_load(definitions, old, new, 
     assert text.count(old) == 1, old
     path.write_text(text.replace(old, new), encoding="utf-8")
     with pytest.raises(CatalogueError) as caught:
-        catalogue.load_importers(kit.ctx().definitions)
+        catalogue.importers(kit.ctx())
     assert any(where.endswith(f":{at}") for where, _ in caught.value.problems), caught.value.problems

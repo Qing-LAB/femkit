@@ -47,7 +47,7 @@ def engine(req: Any, ctx: Context, opened: Opened, c: Checking, part: ProjectPar
     known = sorted(c.engines)
     steps = tuple(again(req, opened, verb, engine=e) for e in (known if can is None else can))
     if named is None:
-        raise engine_field.unchosen(address.name, steps)
+        raise engine_field.unchosen(address.name, verb.request, steps)
     if named not in c.engines:
         raise engine_field.unknown(named, verb.request, steps, ctx)
     if can is not None and named not in can:

@@ -1,8 +1,8 @@
 """A change's impact (workflow.md § 10), the design layer's part of it: what saving one file's new
 text would do to the person's files, their cases and their stages, shown before it writes. The door
-opens the project as it would be — that one file's text in place of the file's, in memory
-(`door.open_project`'s `texts`) — and the project as it is (`sides`), and these comparisons run,
-each its owner's, each reading only what its owner declares:
+builds the project as it would be from the project as it is, opened once in the invocation — that one
+file's text in place of the file's, in memory, no file read again (`door.with_texts`; `sides`) — and
+these comparisons run, each its owner's, each reading only what its owner declares:
 
 - **the file** — the door, through the part's schema: whether the new text loads, and where not
   each problem at its key, as opening it says (projects.md § 6);
@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from femkit.core import text, view
+from femkit.core import states, text, view
 from femkit.core.errors import Refusal
 from femkit.core.issues import Issue
 from femkit.core.operations import Context
@@ -46,7 +46,6 @@ from femkit.projects import checking, door
 from femkit.projects.addresses import Address
 from femkit.projects.checking import DEFINITION, Checking
 from femkit.projects.door import Opened, ProjectPart
-from femkit.projects.project import Project
 from femkit.workflow import graph
 from femkit.workflow.requests import CASE_LIST
 
@@ -65,7 +64,7 @@ class Side:
     c: Checking
     found: list[Issue]
     made: dict[str, tuple[list[cases.MadeCase], int] | Refusal] = field(default_factory=dict)
-    parts: dict[str, part_state.PartSeen] | None = None
+    parts: dict[str, states.Seen] | None = None
 
     @classmethod
     def of(cls, ctx: Context, opened: Opened) -> "Side":
@@ -102,14 +101,14 @@ class Side:
         """The project's check, as its folder's state allows it (projects.md § 8): the next step of a
         line the project's own check settles."""
         project = self.opened.project
-        return part_state.checking(ctx, project.root, self.opened.layout, project)
+        return part_state.checking(ctx, project.root, self.opened.layout, project, self.opened)
 
 
-def sides(ctx: Context, project: Project, address: Address, typed: str) -> tuple[Side, Side]:
-    """The project as it is, and as it would be with ``typed`` as the file ``address`` names, each
-    opened once, in memory (workflow.md § 10)."""
-    return (Side.of(ctx, door.open_project(project, ctx)),
-            Side.of(ctx, door.open_project(project, ctx, texts={address: typed})))
+def sides(ctx: Context, opened: Opened, address: Address, typed: str) -> tuple[Side, Side]:
+    """The project as it is, ``opened`` as the invocation opened it, and as it would be with ``typed``
+    as the file ``address`` names, built in memory from that side's own bytes, no file read again
+    (workflow.md § 10; `door.with_texts`)."""
+    return Side.of(ctx, opened), Side.of(ctx, door.with_texts(opened, ctx, {address: typed}))
 
 
 def paired(before: Side, after: Side) -> list[tuple[ProjectPart, ProjectPart]]:

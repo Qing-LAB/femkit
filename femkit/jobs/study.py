@@ -1,14 +1,15 @@
 """The commands that read a study's stages on a machine, or write them (workflow.md § 7; jobs.md §§ 1.2,
 3), each reading both layers, so each lies in the run layer (framework.md § 7.1): `study flow`, a
 study's workflow graph for one engine, the design layer's, the run facts of the machine's run folder
-laid over it (`flow`); `study prep`, the one step between a written study and its launch; `case
-show`; and `project save`, of the page alone, a file written exactly as the person typed it, its plan
-the change's impact — the design layer's comparisons (`workflow.impact`), each line said here with
-the run facts it reads: a built geometry's promise (`_promise`), each study's workflow in each engine
-its run folders hold stages of, whether a replaced stage's finished run is no longer used
-(`_workflow`), and a job still running a stage the change replaces (`_jobs`). Each opens the project
-once, by its path from the projects root or by the folder the command runs in (projects.md § 1). An
-operation's docstring is its command's help, in the person's words.
+laid over it (`flow`), live while a job or a run of it goes (`_live`); `study prep`, the one step
+between a written study and its launch; `case show`; and `project save`, of the page alone, a file
+written exactly as the person typed it, its plan the change's impact — the design layer's comparisons
+(`workflow.impact`), each line said here with the run facts it reads: a built geometry's promise
+(`_promise`), each study's workflow in each engine its run folders hold stages of, whether a replaced
+stage's finished run is no longer used (`_workflow`), and a job still running a stage the change
+replaces (`_jobs`). Each opens the project once, by its path from the projects root or by the folder the
+command runs in (projects.md § 1). An operation's docstring is its command's help, in the person's
+words.
 
 `study prep`'s steps — definitions, cases, stages, each solve's input, machine, jobs — are one
 table, `PREP`, stated once, in the chain's order (framework.md § 7.3): its plan runs each in order,
@@ -39,7 +40,7 @@ from typing import Any, Callable, Mapping
 
 from pydantic import Field
 
-from femkit.core import persist, text, view
+from femkit.core import persist, reports, states, text, view
 from femkit.core.errors import Refusal, Refused, UsageError
 from femkit.core.issues import Issue
 from femkit.core.operations import PAGE_ALONE, Context, Outcome, Plan, Result, Step, operation, run_steps
@@ -49,7 +50,9 @@ from femkit.definitions import catalogue
 from femkit.definitions.meshers import route
 from femkit.definitions.stages import file_of
 from femkit.geometry import steps as geometry_steps
-from femkit.jobs import flow, folders, launch, layout, prepare, record, runs, stages as stage_state, writing
+from femkit.jobs import flow, folder as run_folder, folders, launch, layout, prepare, record, runs, writing
+from femkit.jobs import stages as stage_state
+from femkit.jobs.folder import RunFolder
 from femkit.jobs.folders import Copied
 from femkit.jobs.prepare import ChosenMachine
 from femkit.jobs.request import JobRequest, NextStep
@@ -75,13 +78,13 @@ from femkit.workflow.requests import CASE_LIST
 UNREADABLE = "unreadable"
 
 
-def _recorded(ctx: Context, folder: Path, kind: str) -> tuple[identity.StageFile | None, Issue | None]:
-    """The record of the stage of ``kind`` in ``folder``, as its `stage.json` says (workflow.md § 4);
-    where it says nothing that reads — no such file, one that does not read in the shape femkit
-    writes, or one naming another kind than its folder's — a finding naming that file instead, so
-    no stage is passed over unsaid."""
+def _recorded(ctx: Context, rf: RunFolder, folder: Path, kind: str) -> tuple[identity.StageFile | None, Issue | None]:
+    """The record of the stage of ``kind`` in ``folder``, as its `stage.json` says, read once by its
+    opened run folder ``rf`` (workflow.md § 4); where it says nothing that reads — no such file, one
+    that does not read in the shape femkit writes, or one naming another kind than its folder's — a
+    finding naming that file instead, so no stage is passed over unsaid."""
     file = identity.file(ctx, folder)
-    held = identity.read(ctx, folder)
+    held = rf.record(folder)
     if held.reads and held.value.kind == kind:
         return held.value, None
     why = (say("is not there") if not held.there else held.problem if not held.reads
@@ -92,11 +95,11 @@ def _recorded(ctx: Context, folder: Path, kind: str) -> tuple[identity.StageFile
                                     folder=Path(folder)))
 
 
-def _unread(ctx: Context, placed: Mapping[str, writing.Placed]) -> dict[str, Issue]:
+def _unread(ctx: Context, rf: RunFolder, placed: Mapping[str, writing.Placed]) -> dict[str, Issue]:
     """A finding for each stage ``placed`` places whose folder is there, in the machine's run
-    folder, and whose `stage.json` does not read (workflow.md § 4), by the stage's address."""
+    folder ``rf``, and whose `stage.json` does not read (workflow.md § 4), by the stage's address."""
     return {a: issue for a, pl in placed.items() if pl.folder.is_dir()
-            for issue in [_recorded(ctx, pl.folder, pl.stage.kind)[1]] if issue is not None}
+            for issue in [_recorded(ctx, rf, pl.folder, pl.stage.kind)[1]] if issue is not None}
 
 
 @dataclass(frozen=True)
@@ -109,28 +112,25 @@ class FoundStage:
     id: str
     folder: Path
     held: identity.StageFile
-    seen: stage_state.Seen
+    seen: states.Seen
 
     @property
     def key(self) -> tuple[str, str, str]:
         return self.machine, self.kind, self.id
 
 
-def _stages(ctx: Context, opened: Opened, study_name: str, unread: list[Issue], machine: str | None = None
-            ) -> list[FoundStage]:
-    """A study's stages as the run folder of ``machine`` holds them — of each machine, given none
-    (workflow.md § 4): each found by its `stage.json`, read by its model — never by forming an ID —
-    with its record and its state, observed from its folder alone (`stages.from_folder`). A folder
-    whose `stage.json` does not read adds its finding to ``unread``."""
+def _stages(ctx: Context, rf: RunFolder, unread: list[Issue]) -> list[FoundStage]:
+    """A study's stages as its opened run folder ``rf`` holds them (workflow.md § 4): each found by the
+    layout's form and its `stage.json`, read by its model — never by forming an ID — with its record
+    and its state, seen by the run folder. A folder whose `stage.json` does not read adds its finding
+    to ``unread``."""
     out = []
-    for key, folder in sorted(door.stages(opened, study_name, machine).items()):
-        held, issue = _recorded(ctx, folder, key[1])
+    for (kind, id_), folder in sorted(rf.stages().items()):
+        held, issue = _recorded(ctx, rf, folder, kind)
         if held is None:
             unread.append(issue)
             continue
-        seen = stage_state.from_folder(ctx, folder, address=str(StageAddress(study_name, key[1], key[2])),
-                                       project=opened.project.name, study=study_name, engine=held.record.engine)
-        out.append(FoundStage(*key, folder=folder, held=held, seen=seen))
+        out.append(FoundStage(rf.machine, kind, id_, folder=folder, held=held, seen=rf.stage(folder)))
     return out
 
 
@@ -169,9 +169,11 @@ class FlowResult(Result):
     def report(self) -> view.Report:
         nodes = self.graph.nodes
         cases_ = [b for b in self.graph.boxes if b.kind == view.CASE]
-        head = f"{self.study}: {text.count(len(nodes), 'stage')}, {text.count(len(cases_), 'case')}"
+        counted = dict(study=self.study, stages=say(text.count(len(nodes), "stage")),
+                       cases=say(text.count(len(cases_), "case")))
         return view.Report(blocks=[
-            view.Text(text=f"{head}, on {self.machine}" if self.machine is not None else head),
+            view.Text(text=reports.line(STUDY_FLOW, "counted_on", machine=self.machine, **counted)
+                      if self.machine is not None else reports.line(STUDY_FLOW, "counted", **counted)),
             self.graph,
             *(view.Text(text=line) for line in flow.unused_said(flow.Unused(
                 stages=[Path(f) for f in self.unused_stages], jobs=[Path(f) for f in self.unused_jobs]))),
@@ -193,38 +195,57 @@ def study_flow(req: StagesRequest, ctx: Context) -> FlowResult:
         t = None
         issues.append(door.finding_of(opened, exc, "warning", say("no machine's runs are shown: {why}",
                                                                    why=exc.sentence)))
-    found = flow.Unused()
+    found, live = flow.Unused(), False
     if t is None:
         drawn = graph.graph(ctx, c, derived)
     else:
-        placed, planned, seen = flow.on_machine(ctx, c, derived, t, req.machine)
+        placed, planned, seen = flow.on_machine(ctx, c, derived, t)
+        rf = flow.opened(ctx, derived, t)
         made_now, unopened = flow.outputs(ctx, derived, t, seen)
         found = flow.unused(ctx, derived, placed, t, [j.folder for j in planned])
-        issues += [*_unread(ctx, placed).values(), *unopened]
-        drawn = _job_boxes(ctx, flow.drawn(ctx, c, derived, placed, t, seen, made_now), planned)
+        issues += [*_unread(ctx, rf, placed).values(), *unopened]
+        drawn, jobs = _job_boxes(ctx, rf, flow.drawn(ctx, c, derived, placed, t, seen, made_now), planned,
+                                 flow.other(opened, t))
+        live = _live(jobs, seen)
     steps = {a.command: a for n in drawn.nodes for a in n.actions}       # each step once, with its table's words
     return FlowResult(project=opened.project.name, study=req.study, machine=t.name if t is not None else None,
                       graph=drawn, unused_stages=[str(f) for f in found.stages],
                       unused_jobs=[str(f) for f in found.jobs], next=list(steps.values()),
-                      heading=stage_state.machine(ctx).heading or "", issues=issues)
+                      heading=stage_state.machine(ctx).heading or "", issues=issues, live=live)
 
 
-def _job_boxes(ctx: Context, drawn: view.Graph, planned: list[writing.PlannedJob]) -> view.Graph:
+def _job_boxes(ctx: Context, rf: RunFolder, drawn: view.Graph, planned: list[writing.PlannedJob],
+               machine: view.OtherMachine | None) -> tuple[view.Graph, list[states.Seen]]:
     """Each box of the graph as the job it is (jobs.md § 1.2: "A study's jobs are the boxes of its
     graph"): the job that holds its stages, both made by the one rule of where a stage lies
-    (`graph.boxed`), so the job holding its first stage — its name, its state's word and its next
-    steps (web.md § 7.6); a box holding no stage is left as it is."""
-    m = stage_state.job_machine(ctx)
+    (`graph.boxed`), so the job holding its first stage — its state's word and its next steps, the line
+    it ends with among them once every stage finished, by the one function the job commands give them
+    by (`writing.job_steps`), as ``machine`` takes them; the box keeping what a person calls it, the
+    same with a machine or without (web.md § 7.6) — seen once by the opened run folder ``rf``, its
+    stages as it saw them; a job prep has not written yet, from its stages as placed; a box holding no
+    stage is left as it is. Beside the graph, each box's job as seen."""
     holder = flow.job_of(planned)
+    jobs: list[states.Seen] = []
 
     def placed(b: view.Box) -> view.Box:
         job = holder.get(b.members[0]) if b.members else None
         if job is None:
             return b
-        facts, state = stage_state.observe_job(ctx, job.folder)
-        return b.model_copy(update={"label": job.name, "state": state.value, "shows": m.word(state),
-                                    "actions": list(m.next(state, facts))})
-    return drawn.model_copy(update={"boxes": [placed(b) for b in drawn.boxes]})
+        seen = rf.job(job.folder, [p.folder for p in job.stages], job.name)
+        jobs.append(seen)
+        return b.model_copy(update={"state": seen.state.value, "shows": seen.word,
+                                    "actions": writing.job_steps(ctx, job.folder, seen, machine)})
+    return drawn.model_copy(update={"boxes": [placed(b) for b in drawn.boxes]}), jobs
+
+
+def _live(jobs: list[states.Seen], seen: Mapping[str, states.Seen]) -> bool:
+    """Whether what `study flow` draws may change with no action of the page's (api.md § 2.3), from its
+    run facts, never by a state's name: a job of its drawing goes, asked here by the job's word — its
+    newest start record, as the opened run folder saw each box's job; one started on another host
+    cannot be asked — or a run of one of its stages has started, not ended and not passed its wall,
+    by the run's own records, as a stage run by hand does (`RunFacts.going`; jobs.md §§ 5.1, 5.2)."""
+    return any(j.facts.going.going is True for j in jobs) or \
+        any(s.facts.newest is not None and s.facts.newest.facts.going for s in seen.values())
 
 
 # ------------------------------------------------------------------ study prep
@@ -334,14 +355,17 @@ class PrepOutcome(Outcome):
         the outcome is the one its plan foresees, `planned`, saying what is to write, never
         written."""
         written = [j for j in self.jobs if j.written]
-        said, now = ("to write", "to write") if self.status == "planned" else ("written", "now")
-        head = f"{self.study}: {text.count(len(self.added), 'case')} {said}, {len(self.kept)} kept"
-        if self.machine is not None:
-            head = (f"for {self.machine}, {head}; {text.count(len(self.stages), 'stage')}, "
-                    f"{text.count(len(written), 'job')} {said}")
+        planned = self.status == "planned"
+        now = "to write" if planned else "now"
+        counted = dict(study=self.study, cases=say(text.count(len(self.added), "case")), kept=say(str(len(self.kept))))
+        head = (reports.line(STUDY_PREP, "planned" if planned else "written", **counted) if self.machine is None
+                else reports.line(STUDY_PREP, "planned_on" if planned else "written_on", machine=self.machine,
+                                  stages=say(text.count(len(self.stages), "stage")),
+                                  jobs=say(text.count(len(written), "job")), **counted))
         blocks: list[Any] = [view.Text(text=head)]
         if self.standing:
-            blocks.append(view.Text(text=f"in {self.engine}: " + "; ".join(self.standing)))
+            blocks.append(view.Text(text=reports.line(STUDY_PREP, "standing", engine=self.engine,
+                                                      standing=Sentence.plain("; ".join(self.standing)))))
         blocks += [
             view.Table.of(PrepCase, [{"id": i, "point": self.points.get(i, ""), "written": now} for i in self.added]
                           + [{"id": i, "point": self.points.get(i, ""), "written": "before"} for i in self.kept],
@@ -359,14 +383,15 @@ class PrepOutcome(Outcome):
                                                   for j in self.jobs],
                                         "job", "stages", "resources", "written"))
         for i in self.inputs:
+            named = dict(stage=Sentence.plain(i.stage), file=i.file)
             if not i.against:
-                blocks += [view.Text(text=f"the input of {i.stage}, {i.file}: each value under its origin, and its "
-                                          "parameters"), view.Code(text=i.text)]
+                blocks += [view.Text(text=reports.line(STUDY_PREP, "input", **named)), view.Code(text=i.text)]
             elif i.differs:
-                blocks += [view.Text(text=f"the input of {i.stage}, {i.file}: what differs from {i.against}'s"),
-                           view.Code(text="\n".join(i.differs))]
+                blocks += [view.Text(text=reports.line(STUDY_PREP, "differs", against=Sentence.plain(i.against),
+                                                       **named)), view.Code(text="\n".join(i.differs))]
             else:
-                blocks.append(view.Text(text=f"the input of {i.stage}, {i.file}: no difference from {i.against}'s"))
+                blocks.append(view.Text(text=reports.line(STUDY_PREP, "same", against=Sentence.plain(i.against),
+                                                          **named)))
         blocks += [view.Text(text=line) for line in flow.unused_said(flow.Unused(
             stages=[Path(f) for f in self.unused_stages], jobs=[Path(f) for f in self.unused_jobs]))]
         if self.next:
@@ -387,7 +412,7 @@ class JobPlan:
     changed: bool
 
 
-Row = tuple[graph.Made, stage_state.Seen, list[str]]   # a stage, observed, and the tasks prep does to it
+Row = tuple[graph.Made, states.Seen, list[str]]   # a stage, seen, and the tasks prep does to it
 
 
 @dataclass
@@ -590,7 +615,7 @@ def _step_machine(p: Prep, ctx: Context) -> None:
     (`machine-differs`, jobs.md § 1), and its record loads, is not stale, states its activation,
     names a manager kind femkit has. A refusal refuses prep, which writes nothing (workflow.md § 7)."""
     t = prepare.choose(ctx, p.req.machine, lambda name: chosen.again(p.req, p.opened, STUDY_PREP, machine=name),
-                       prepare.run_folders(p.opened, p.req.study))
+                       run_folder.of_study(ctx, p.opened, p.req.study))
     if t.name in names.steps(p.req.study):
         raise Refused(say("the study {study} has a step named {machine}, the machine it is prepared for: its run "
                           "folder would lie inside another study's; rename the study", study=p.req.study,
@@ -629,7 +654,8 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     `job.sh` — but one going, which prep leaves and names (§ 1.2). So every refusal of a folder's
     preparation comes before anything is written."""
     derived = p.derived
-    p.placed, p.planned, seen = flow.on_machine(ctx, p.c, derived, p.machine, p.req.machine)
+    p.placed, p.planned, seen = flow.on_machine(ctx, p.c, derived, p.machine)
+    rf = flow.opened(ctx, derived, p.machine)
     kind = prepare.kind_of(ctx, p.machine)
     if kind.commands:
         p.issues.append(Issue(severity="info", code="no-header", subject=p.req.study,
@@ -637,7 +663,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
                                            "scheduler's header", kind=p.machine.record.scheduler.kind,
                                            submit=layout.read_once(ctx).name("submit"))))
     holder = flow.job_of(p.planned)
-    unread = _unread(ctx, p.placed)
+    unread = _unread(ctx, rf, p.placed)
     for s in derived.stages.values():                # a stage after every stage it takes from
         now, folder = seen[s.address], p.placed[s.address].folder
         if s.address in unread:                      # left as it is, named in the plan (workflow.md § 7)
@@ -657,18 +683,18 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
                 p.writings[folder] = w
                 p.issues += issues
         elif stage_state.REFRESH in does:            # a finished stage: its programs alone (jobs.md § 3)
-            r = prepare.refresh(ctx, folder)
+            r = prepare.refresh(ctx, rf, folder)
             does = stage_state.tasks(ctx, now, changed=r is not None and prepare.refreshes(ctx, r))
             if stage_state.REFRESH in does:
                 p.refreshes[folder] = r
         p.rows.append((s, now, does))
     p.issues += unread.values()
     p.unused = flow.unused(ctx, derived, p.placed, p.machine, [j.folder for j in p.planned])
-    p.issues += made_anew(ctx, derived, p.machine.name, p.made, cases.written(p.opened).get(p.req.study, {}),
+    p.issues += made_anew(ctx, derived, rf, p.made, cases.written(p.opened).get(p.req.study, {}),
                           p.unused.stages, [s for s, _, does in p.rows if stage_state.WRITE in does])
-    case_jobs = _case_jobs(p, ctx)
+    case_jobs = _case_jobs(p, ctx, rf)
     for j in p.planned:
-        if j.folder.is_dir() and stage_state.going(ctx, j.folder).holds:
+        if j.folder.is_dir() and run_folder.going(ctx, j.folder).holds:
             p.jobs[j.name] = JobPlan(job=j, request=None, writing=None, new=False, changed=False)
             continue
         resources = writing.holds(ctx, p.opened, p.part, j)
@@ -682,7 +708,7 @@ def _step_jobs(p: Prep, ctx: Context) -> None:
     p.issues = prepare.once(p.issues)
 
 
-def _case_jobs(p: Prep, ctx: Context) -> list[Path]:
+def _case_jobs(p: Prep, ctx: Context, rf: RunFolder) -> list[Path]:
     """The case jobs the geometry job ends with the launch of (jobs.md § 1.2): each job of the study's
     current cases in the machine's run folder that holds a stage taking from one of the geometry job's
     stages — every prepped engine's, each job folder there named by a current case and an engine that
@@ -691,11 +717,11 @@ def _case_jobs(p: Prep, ctx: Context) -> list[Path]:
     geometry = {pl.folder.resolve() for j in p.planned if j.engine is None for pl in j.stages}
     names = {writing.job_name(p.c, p.part, m, e) for m in p.made for e in p.derived.engines}
     found = {j.folder for j in p.planned if j.engine is not None}
-    for name, folder in door.jobs(p.opened, p.req.study, p.machine.name).items():
+    for name, folder in rf.jobs().items():
         if name not in names or folder in found:
             continue
         try:
-            took = launch.taken_from(ctx, folder, runs.request_of(ctx, folder))
+            took = launch.taken_from(rf, folder)
         except DefinitionError:
             continue
         if geometry & set(took):
@@ -715,10 +741,10 @@ def _job_stages(j: writing.PlannedJob, placed: Mapping[str, writing.Placed]) -> 
     return out
 
 
-def made_anew(ctx: Context, derived: graph.Derived, machine: str, made: list[cases.MadeCase],
+def made_anew(ctx: Context, derived: graph.Derived, rf: RunFolder, made: list[cases.MadeCase],
               written: Mapping[str, cases.Case | str], unused: list[Path], new: list[graph.Made]) -> list[Issue]:
     """Prep's plan's line of each stage of ``new`` it makes anew in place of a stage folder of the
-    machine's run folder no current case uses, of ``unused`` — paired as a save's impact pairs one,
+    machine's run folder ``rf`` no current case uses, of ``unused`` — paired as a save's impact pairs one,
     by kind, engine and a case point they share — naming each entry of its record that differs, and
     whether that folder's finished run is no longer used, by the one reader of "finished" (workflow.md
     §§ 4, 7; jobs.md § 5.2). An old stage's points are those of the study's ``written`` cases it is fed
@@ -726,8 +752,8 @@ def made_anew(ctx: Context, derived: graph.Derived, machine: str, made: list[cas
     stage's, those of the cases ``made`` it serves now."""
     study_name = derived.study.address.name
     held: dict[tuple[str, str], tuple[Path, identity.Record]] = {}
-    for (_, kind, sid), folder in door.stages(derived.opened, study_name, machine).items():
-        found = identity.read(ctx, folder)
+    for (kind, sid), folder in rf.stages().items():
+        found = rf.record(folder)
         if found.reads:
             held[(kind, sid)] = (folder, found.value.record)
 
@@ -757,7 +783,7 @@ def made_anew(ctx: Context, derived: graph.Derived, machine: str, made: list[cas
         if pair is not None:
             (kind, sid), folder, record = pair
             out.append(anew(s, Replaced(str(StageAddress(study_name, kind, sid)), sid, record,
-                                        runs.newest_finished(ctx, folder) is not None)))
+                                        rf.finished(folder) is not None)))
     return out
 
 
@@ -886,11 +912,13 @@ def following(ctx: Context, opened: Opened, t: ChosenMachine, planned: list[writ
     `study flow`."""
     now = ctx.fresh()                      # read as the folders are now, after what was written
     m, words = stage_state.job_machine(now), layout.read_once(ctx).next
+    rf = run_folder.opened(now, opened, req.study, t.name, req.engine)
     can, steps, finished = prepare.launches(ctx, t), [], []
     for j in planned:
         if not j.folder.is_dir():
             continue
-        f, state = stage_state.observe_job(now, j.folder)
+        seen = rf.job(j.folder)
+        f, state = seen.facts, seen.state
         finished.append(state is m.states.finished)
         if stage_state.LAUNCH in m.allowed(state):
             launch = flow.there(opened, t, view.command(JOB_LAUNCH, job=str(j.folder)))
@@ -1075,9 +1103,8 @@ class SaveOutcome(Outcome):
     def report(self) -> view.Report:
         """Its one line says whether the file is saved — or, planned, is to be — exactly as typed; the
         change's impact is its findings."""
-        said = {"planned": "to be saved exactly as typed", "done": "saved exactly as typed"}.get(self.status,
-                                                                                                "not saved")
-        return view.Report(blocks=[view.Text(text=f"{text.path(self.file)}: {said}")])
+        said = {"planned": "planned", "done": "saved"}.get(self.status, "not_saved")
+        return view.Report(blocks=[view.Text(text=reports.line(PROJECT_SAVE, said, file=Path(self.file)))])
 
 
 @dataclass(frozen=True)
@@ -1129,7 +1156,7 @@ class ProjectSave:
         Its subjects: the project's — and a global library's, for a file of a part it holds
         (materials.md § 4)."""
         s = _saving(req, ctx)
-        door.unchanged(ctx, s.home, s.address, req.sha256)
+        door.unchanged(ctx, s.home, s.address, req.sha256, s.opened)
         subjects = [s.project.subject, *([s.home.subject] if s.home is not s.project else [])]
         return Plan(subjects=tuple(subjects), issues=_impact(ctx, s, req.text),
                     steps=(Step(id=f"save:{req.address}", describe=f"write {text.path(s.file)} exactly as typed"),))
@@ -1161,17 +1188,24 @@ def _impact(ctx: Context, s: Saving, typed: str) -> list[Issue]:
     findings — then each finished geometry's promise, each study's cases and each study's workflow,
     each in every engine its run folders hold stages of, then each job still going that runs a stage
     the change replaces or drops."""
-    before, after = impact.sides(ctx, s.project, s.address, typed)
-    lines = [*impact.findings(ctx, before, after, s.address), *_promise(ctx, after, s.address)]
+    before, after = impact.sides(ctx, s.opened, s.address, typed)
+    lines = [*impact.findings(ctx, before, after, s.address), *_promise(ctx, s.opened, after, s.address)]
     pairs = impact.paired(before, after)
     for was, now in pairs:
         lines += impact.study_cases(ctx, before, after, was, now)
     dropped: list[tuple[str, graph.Made]] = []
     for was, now in pairs:
-        found, gone = _workflow(ctx, before, after, was, now)
+        found, gone = _workflow(ctx, s.opened, before, after, was, now)
         lines += found
         dropped += [(now.address.name, o) for o in gone]
     return [*lines, *_jobs(ctx, s.opened, dropped)]
+
+
+def _held(ctx: Context, opened: Opened, study_name: str) -> list[tuple[RunFolder, str, str, Path]]:
+    """Each stage folder of a study, in each machine's run folder, opened once (jobs.md § 1): its run
+    folder, its kind, its ID and its folder, found by the layout's forms."""
+    return [(rf, kind, sid, folder) for rf in run_folder.of_study(ctx, opened, study_name).values()
+            for (kind, sid), folder in sorted(rf.stages().items())]
 
 
 def _geometry(ctx: Context) -> str:
@@ -1182,11 +1216,12 @@ def _geometry(ctx: Context) -> str:
                 if geometry_steps.GROUPS in kind.stated_outputs().values())
 
 
-def _promise(ctx: Context, after: impact.Side, address: Address) -> list[Issue]:
+def _promise(ctx: Context, opened: Opened, after: impact.Side, address: Address) -> list[Issue]:
     """Each group the saved contract promises that a finished geometry stage of a study pairing it
     holds not, as that stage's newest finished run's `groups.json` says (geometry.md § 7) — each
-    stage found by its `stage.json`, whichever machine made it (workflow.md § 4), its newest finished
-    run by the one reader of "finished" (jobs.md § 5.2)."""
+    stage found by its `stage.json`, whichever machine's run folder of the project as it is,
+    ``opened``, holds it (workflow.md § 4), its newest finished run by the one reader of "finished"
+    (jobs.md § 5.2)."""
     holder = after.opened.part(address)
     k = contract(after.opened, holder)
     if k is None:
@@ -1197,11 +1232,11 @@ def _promise(ctx: Context, after: impact.Side, address: Address) -> list[Issue]:
     for name, part in sorted(after.studies().items()):
         if part.data is None or study.cites(after.c, "component", part.data.component) is not holder:
             continue
-        for (_, kind, sid), folder in sorted(door.stages(after.opened, name).items()):
-            if kind != first or not identity.read(ctx, folder).reads:
+        for rf, kind, sid, folder in _held(ctx, opened, name):
+            if kind != first or not rf.record(folder).reads:
                 continue
-            run = runs.newest_finished(ctx, folder)
-            built = geometry_steps.built(ctx, run) if run is not None else None
+            done = rf.finished(folder)
+            built = geometry_steps.built(ctx, done.run) if done is not None else None
             for group in geometry_steps.unheld(k.groups, built) if built is not None else ():
                 out.append(door.finding(
                     after.opened, Address(holder.address.kind, holder.address.name, (*keys, group)),
@@ -1213,12 +1248,12 @@ def _promise(ctx: Context, after: impact.Side, address: Address) -> list[Issue]:
     return out
 
 
-def _engines(ctx: Context, after: impact.Side, held: Mapping[tuple[str, str, str], Path]) -> list[str]:
+def _engines(ctx: Context, after: impact.Side, held: list[tuple[RunFolder, str, str, Path]]) -> list[str]:
     """Each engine whose stages a study has, in any machine's run folder, ``held``, as each
     `stage.json` names it (workflow.md § 4) — one of the engines that have a route."""
     found = []
-    for _, folder in sorted(held.items()):
-        record_ = identity.read(ctx, folder)
+    for rf, _, _, folder in held:
+        record_ = rf.record(folder)
         engine = record_.value.record.engine if record_.reads else None
         if engine is not None and engine not in found and engine in after.c.plans:
             found.append(engine)
@@ -1235,10 +1270,11 @@ def _stage_prep(ctx: Context, project: str, study_name: str, engine: str) -> tup
     return m.next(m.observe(f), f)
 
 
-def _workflow(ctx: Context, before: impact.Side, after: impact.Side, was: ProjectPart, now: ProjectPart
-              ) -> tuple[list[Issue], list[graph.Made]]:
+def _workflow(ctx: Context, opened: Opened, before: impact.Side, after: impact.Side, was: ProjectPart,
+              now: ProjectPart) -> tuple[list[Issue], list[graph.Made]]:
     """A study's workflow on both sides (workflow.md §§ 3, 10), for each engine whose stages it has
-    in any machine's run folder, compared by the design layer (`impact.compared`): where its stages
+    in any machine's run folder of the project as it is, ``opened``, compared by the design layer
+    (`impact.compared`): where its stages
     cannot form on either side, that one reason, `not-compared`, and no stage compared; else each
     stage made anew, `made-anew`, with the one it replaces and whether that one's finished run, in
     any machine's run folder, is no longer used; each one no longer the study's that none replaces,
@@ -1247,7 +1283,7 @@ def _workflow(ctx: Context, before: impact.Side, after: impact.Side, was: Projec
     name = now.address.name
     out: list[Issue] = []
     dropped: list[graph.Made] = []
-    held = door.stages(after.opened, name)
+    held = _held(ctx, opened, name)
     for engine in _engines(ctx, after, held):
         found = impact.compared(ctx, before, after, was, now, engine)
         if isinstance(found, Refusal):
@@ -1261,8 +1297,8 @@ def _workflow(ctx: Context, before: impact.Side, after: impact.Side, was: Projec
         def finished(s: graph.Made) -> bool:
             """Whether the stage's newest run finished, in any machine's run folder of the study, by
             the one reader of "finished" (jobs.md § 5.2)."""
-            return any(runs.newest_finished(ctx, folder) is not None
-                       for (_, kind, sid), folder in held.items() if (kind, sid) == (s.kind, s.id))
+            return any(rf.finished(folder) is not None
+                       for rf, kind, sid, folder in held if (kind, sid) == (s.kind, s.id))
 
         for s, old in found.anew:
             out.append(anew(s, Replaced(old.address, old.id, old.record, finished(old)) if old is not None else None,
@@ -1317,23 +1353,23 @@ def _jobs(ctx: Context, opened: Opened, dropped: list[tuple[str, graph.Made]]) -
     was given, and its result serves no case of the study as changed — with what the job table's
     `running` row allows, its `job cancel` (workflow.md § 10)."""
     out, said = [], set()
-    held = {name: door.stages(opened, name) for name in {n for n, _ in dropped}}
+    held = {name: _held(ctx, opened, name) for name in {n for n, _ in dropped}}
     m = stage_state.job_machine(ctx)
     for name, s in dropped:
-        for (_, kind, sid), folder in held[name].items():
+        for rf, kind, sid, folder in held[name]:
             if (kind, sid) != (s.kind, s.id):
                 continue
-            job = stage_state.holder(ctx, folder)
+            job = rf.holder(folder)
             at = door.job_at(ctx, job) if job is not None else None     # its machine and its name
-            if at is None or job in said or not stage_state.going(ctx, job).holds:
+            if at is None or job in said or not run_folder.going(ctx, job).holds:
                 continue
             said.add(job)
-            f, state = stage_state.observe_job(ctx, job)
+            seen = rf.job(job)
             out.append(Issue(severity="warning", code=JOB_GOING, subject=str(JobAddress(name, *at)),
                              sentence=say("the job {job} is still running the {kind} {stage} as it was given; its "
                                           "result serves no case of {study} once changed", job=at[1],
                                           kind=spoken(s.kind), stage=cases.short(s.id), study=name),
-                             next=m.next(state, f, "cancel") if state is m.states.running else ()))
+                             next=m.next(seen.state, seen.facts, "cancel") if seen.state is m.states.running else ()))
     return out
 
 
@@ -1383,7 +1419,9 @@ class CaseShow(Result):
     @property
     def report(self) -> view.Report:
         return view.Report(blocks=[
-            view.Text(text=f"{self.case} of {self.study}: {self.point}; {text.count(len(self.stages), 'stage')}"),
+            view.Text(text=reports.line(CASE_SHOW, "case", case=self.case, study=self.study,
+                                        point=Sentence.plain(self.point),
+                                        stages=say(text.count(len(self.stages), "stage")))),
             view.Table.of(ShownStage, [{**s.model_dump(), "folder": text.path(s.folder)} for s in self.stages],
                           "stage", "engine", "shows", "state", "prepared", "folder"),
             *(view.Text(text=line) for line in self.lines),
@@ -1430,21 +1468,22 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
                          code="case-ambiguous", subject=req.case)
     (study_name, case_id), = found
     t = prepare.machine(req, ctx, opened, study_name, CASE_SHOW)
+    rf = run_folder.opened(ctx, opened, study_name, t.name)
     unread: list[Issue] = []
     order = list(catalogue.stages(ctx).kinds)
     stages, runs_, steps = [], [], {}
     held = written[study_name][case_id]
     part = opened.parts.get(str(Address(opened.layout.kind_of(study.KEY), study_name)))
     writer = graph.writer_of(ctx, opened, part) if part is not None and part.data is not None else None
-    chain = sorted(_case_stages(ctx, _stages(ctx, opened, study_name, unread, t.name), held, writer)
+    chain = sorted(_case_stages(ctx, _stages(ctx, rf, unread), held, writer)
                    if not isinstance(held, str) else [], key=lambda f: (f.machine, order.index(f.kind)))
     registry = catalogue.programs(ctx)
     ran: list[tuple[FoundStage, dict[str, Copied]]] = []
     for f in chain:
         made = f.held
-        held = folders.made_with(ctx, f.folder) if f.seen.facts.there else None
+        held = rf.made_with(f.folder) if f.seen.facts.there else None
         prepared = [f"on {held.machine}, in {held.environment}" if held is not None else f"on {f.machine}"]
-        copies = _runs_with(ctx, f.seen)
+        copies = _runs_with(ctx, held)
         ran.append((f, copies))
         if copies:
             prepared.append("femkit's files " + ", ".join(f"{path} {c.serial} of {c.date}"
@@ -1454,12 +1493,12 @@ def case_show(req: CaseShowRequest, ctx: Context) -> CaseShow:
             prepared.append("its input " + ", ".join(f"{n} {h[:12]}…" for n, h in inputs.items()))
             prepared.append(f"its fidelity {graph.NOT_MATCHED}")
         stages.append(ShownStage(stage=_short(made.kind, f.id), engine=made.record.engine or "",
-                                 shows=stage_state.machine(ctx).word(f.seen.state) or "", state=f.seen.state.value,
+                                 shows=f.seen.word or "", state=f.seen.state.value,
                                  prepared="; ".join(prepared), folder=str(f.folder)))
-        steps |= {a.command: a for a in (flow.there(opened, t, n) for n in stage_state.next_steps(ctx, f.seen))
+        steps |= {a.command: a for a in (flow.there(opened, t, n) for n in f.seen.next)
                   if a.command not in steps}                  # as the machine takes each (jobs.md § 1)
-        for r in runs.runs(ctx, f.folder) if f.seen.facts.there else []:   # each run, read once by the run door
-            observed_ = runs.observe(ctx, r)
+        for r in rf.runs(f.folder) if f.seen.facts.there else []:   # each run, seen once by the run folder
+            observed_ = rf.run(r)
             runs_.append(ShownRun(stage=_short(made.kind, f.id), run=r.name, shows=observed_.shows,
                                   state=observed_.state.value,
                                   words=observed_.words, read=flow.read_in_words(ctx, r),
@@ -1481,12 +1520,11 @@ def _prepared_files(ctx: Context) -> set[str]:
     return {files.name("script"), files.name("zip"), files.name("machine")}
 
 
-def _runs_with(ctx: Context, seen: stage_state.Seen) -> dict[str, Copied]:
-    """Each file of femkit's code a stage runs, by its path in femkit's zip, as its folder's or its
-    finished run's `prepared.json` records it (`folders.made_with`; jobs.md § 3; workflow.md § 7):
-    every entry but the monitor, which watches the run and makes nothing; none for a stage with no
-    folder, or none that reads."""
-    held = folders.made_with(ctx, seen.facts.folder) if seen.facts.there else None
+def _runs_with(ctx: Context, held: folders.Prepared | None) -> dict[str, Copied]:
+    """Each file of femkit's code a stage runs, by its path in femkit's zip, as what it was made with,
+    ``held`` — its folder's or its finished run's `prepared.json` (`RunFolder.made_with`; jobs.md § 3;
+    workflow.md § 7) — records it: every entry but the monitor, which watches the run and makes
+    nothing; none for a stage with no folder, or none that reads."""
     return {path: c for path, c in (held.copied.items() if held is not None else ())
             if path != prepare.watched(ctx)}
 

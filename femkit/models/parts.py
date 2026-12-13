@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from femkit.core.issues import Issue
 from femkit.core.schema import (Measured, Model, allowed, classes, field_extras, field_named, meant, nearest,
                                 references, values_of)
-from femkit.core.sentence import Sentence, one_of, say, spoken
+from femkit.core.sentence import Sentence, say, spoken
 from femkit.materials.assign import ASSIGNMENT, DATASETS, GROUP, PROPERTY
 from femkit.materials.material import Answer, answering
 from femkit.projects import door
@@ -144,8 +144,8 @@ class Missing:
     location: tuple               # where it is written, a list's index included
     held: str                     # how: `key`, `value` or `item` (core.md § 2, `references`)
     name: str
-    kinds: list[str]              # the part kinds it may name
-    there: list[str]              # the names of those kinds the project holds
+    kind: str                     # the part kind it names
+    there: list[str]              # the names of that kind the project holds
     near: str | None              # the closest of them: what a misspelling most likely meant
 
     @property
@@ -158,11 +158,10 @@ def missing(c: Checking, part: ProjectPart) -> Iterator[Missing]:
     of the global library of a kind with one (projects.md § 3; materials.md § 4)."""
     layout = c.opened.layout
     for location, ref, name, how in references(part.data):
-        kinds = [t for t in ref.split("|") if t in layout.kinds]
-        if not kinds or any(door.named(c.opened, k, name) is not None for k in kinds):
+        if ref not in layout.kinds or door.named(c.opened, ref, name) is not None:
             continue
-        there = sorted({n for k in kinds for n in door.known(c.opened, k)})
-        yield Missing(location, how, name, kinds, there, nearest(name, there))
+        there = sorted(set(door.known(c.opened, ref)))
+        yield Missing(location, how, name, ref, there, nearest(name, there))
 
 
 def cited(c: Checking, part: ProjectPart) -> Iterator[Issue]:
@@ -178,7 +177,7 @@ def cited(c: Checking, part: ProjectPart) -> Iterator[Issue]:
             right = [m.near if n == m.name else n for n in _value(part.data, m.keys)]
         yield c.issue(part, *m.keys, code="no-such-part", label=m.name, right=right,
                       choices=() if right is not None else m.there,
-                      sentence=say("the project holds no {kinds} {name}{meant}", kinds=one_of(spoken(k) for k in m.kinds),
+                      sentence=say("the project holds no {kinds} {name}{meant}", kinds=spoken(m.kind),
                                    name=m.name, meant=meant(m.name, m.there)))
 
 

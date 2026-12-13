@@ -255,14 +255,6 @@ def listing() -> list[tuple[str, Path, MachineRecord | None, str]]:
     return out
 
 
-def host_identity() -> str:
-    """This host's name: a machine's identity when it has no scheduler (jobs.md § 9.1), what the
-    probe records there, and the host a job launched here is asked about by (jobs.md § 5.1); the
-    one host name femkit reads (core.md § 3). Never what tells whether a record is this machine's
-    (`of_this_machine`): a cluster's identity is its scheduler's cluster name, no host's."""
-    return dirs.host()
-
-
 def own() -> MachineRecord | None:
     """This machine's own record, `local` — always the machine a command runs on (jobs.md § 9.3) —
     where it is there and loads: what every other record is told this machine's by

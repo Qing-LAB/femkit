@@ -28,8 +28,8 @@ from tests.kit import (a_record, apply, hold, installed, laplace, planned, run,
 from femkit import registry
 from femkit.config import settings
 from femkit.core.schema import render
-from femkit.definitions.catalogue import (control_digest, control_files, load_catalogue, load_control, load_managers,
-                                          load_states)
+from femkit.definitions import catalogue
+from femkit.definitions.catalogue import control_digest, control_files, load_states
 from femkit.envs import control as control_env
 from femkit.envs.control import COMMAND
 from femkit.envs.manager import Manager
@@ -82,15 +82,15 @@ def declared(*names: str) -> list[list[str]]:
     executable: `create` assembled as femkit assembles every create — the declared channels — then
     the kind's `from_file` naming control.txt; `remove` as femkit assembles every removal."""
     root = kit.ctx().definitions
-    kind = load_managers(root)["conda"]
+    kind = catalogue.managers(kit.ctx())["conda"]
     m = Manager(Path("/the/conda"), "conda", kind, {})
     out = []
     for name in names:
         if name == "create":
             listed = [render(a, {"file": str(control_files(root)[1])}) for a in kind.from_file]
-            out.append(m.create("femkit", load_control(root).channels, listed)[1:])
+            out.append(m.create("femkit", catalogue.control(kit.ctx()).channels, listed)[1:])
         else:
-            out.append(m.remove("femkit", load_control(root).channels)[1:])
+            out.append(m.remove("femkit", catalogue.control(kit.ctx()).channels)[1:])
     return out
 
 
@@ -356,9 +356,9 @@ def test_control_is_created_and_removed_with_the_chosen_managers_own_commands(ma
     mamba.write_text((manager.parent / "stand-in" / "conda").read_text())  # the same stand-in, as mamba
     mamba.chmod(0o755)
     monkeypatch.setenv("FEMKIT_ENV_MANAGER", str(mamba))
-    kind = load_managers(kit.ctx().definitions)["mamba"]
+    kind = catalogue.managers(kit.ctx())["mamba"]
     create = [render(a, {"exe": "", "name": "femkit"}) for a in kind.create[1:]]
-    create += [render(a, {"channel": c}) for c in load_control(kit.ctx().definitions).channels for a in kind.channel]
+    create += [render(a, {"channel": c}) for c in catalogue.control(kit.ctx()).channels for a in kind.channel]
     create += [render(a, {"file": str(control_files(kit.ctx().definitions)[1])}) for a in kind.from_file]
     assert install_env("bootstrap", "--yes").returncode == 0
     assert calls(manager)[0] == create
@@ -747,9 +747,9 @@ def test_a_bootstrap_with_nothing_to_do_lists_every_part_as_left_alone(manager, 
     stated = {"no_preamble": True, "command": "source activate"}
     stand(control(), True, 0o755, "its own", REPO)
     apply("env.bootstrap", **GIVEN, **stated)                      # config.toml written, and the files to copy
-    defaults = sorted(n for n, e in load_catalogue(kit.ctx().definitions).environments.items() if e.default)
+    defaults = sorted(n for n, e in catalogue.environments(kit.ctx()).items() if e.default)
     for name in defaults:
-        checks = load_catalogue(kit.ctx().definitions).environments[name].checks
+        checks = catalogue.environments(kit.ctx())[name].checks
         installed(name, outcomes=[CheckOutcome(id=c.id, outcome="passed") for c in checks if not c.device])
     now = record.settings_now(settings.load(kit.ctx()).config).model_dump(exclude_none=True)
     record.write(record.path(record.LOCAL), a_record(settings=now))

@@ -29,7 +29,7 @@ $ femkit config set paths.projects ~/femkit-projects --yes
   1. set paths.projects: unset -> ~/femkit-projects
 [config set] 1 step; logs in `~/.local/share/femkit/state/operations/config/20261130T170810.600329Z`
 [1/1] set paths.projects: unset -> ~/femkit-projects
-[config set] set paths.projects: unset -> ~/femkit-projects, in ~/.local/share/femkit/config/config.toml
+[config set] set paths.projects: unset -> ~/femkit-projects, in `~/.local/share/femkit/config/config.toml`
 $ femkit project new layers --from layered_capacitor --yes
 [project new] plan: 3 steps
   1. make the projects root ~/femkit-projects
@@ -39,7 +39,7 @@ $ femkit project new layers --from layered_capacitor --yes
 [1/3] make the projects root ~/femkit-projects
 [2/3] make the global library ~/femkit-projects/materials, with a copy of femkit's materials: vacuum
 [3/3] copy 13 files of layered_capacitor to ~/femkit-projects/layers
-[project new] made ~/femkit-projects/layers from layered_capacitor: 13 files
+[project new] made `~/femkit-projects/layers` from `layered_capacitor`: 13 files
   copied
   components/slab/component.toml
   components/slab/geometry.py
@@ -213,7 +213,7 @@ range = {value = [400, 700], unit = "nm"}
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -285,7 +285,7 @@ oscillators = [
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -299,7 +299,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 A source written in the other sign convention gives the same parameters,
@@ -316,7 +316,7 @@ findings:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 2 errors; the first is the next step
+[project check] `layers`: 2 errors; the first is the next step
   section      part                          file                                           shows            state     engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -379,7 +379,7 @@ second layer with the film:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 2 errors; the first is the next step
+[project check] `layers`: 2 errors; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -430,7 +430,7 @@ range = "all"
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -484,7 +484,7 @@ layer:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -513,7 +513,7 @@ $ femkit project check --project layers
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                           shows       state     engines that can solve it
   Definitions  project                       project.toml                                   up to date  complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date  complete
@@ -528,7 +528,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml    up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml  up to date  complete
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 To solve the study with each of the two datasets, make the dataset an axis
@@ -545,11 +545,11 @@ of the study, keyed by the assignment's key (chapter 5):
 
 ```console
 $ femkit study list --project layers
-[study list] layers: 1 study
+[study list] `layers`: 1 study
   study                   prep can make its cases  cases  engines that can solve it  why not
   potential_distribution  yes                      1      elmer, ngsolve
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 A material's dataset is handed to the solve alone, never to the geometry
@@ -574,7 +574,7 @@ with the library's vacuum, the prefix mistyped:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                           shows            state        engines that can solve it
   Definitions  project                       project.toml                                   up to date       complete
   Definitions  material:dielectric_1         materials/dielectric_1/material.toml           up to date       complete
@@ -601,7 +601,7 @@ $ femkit project check --project layers
 
 ```console
 $ femkit project check --project layers
-[project check] layers: every part loads and checks
+[project check] `layers`: every part loads and checks
   section      part                          file                                              shows       state     engines that can solve it
   Definitions  project                       project.toml                                      up to date  complete
   Definitions  material:GLOBAL/vacuum        ~/femkit-projects/materials/vacuum/material.toml  up to date  complete
@@ -617,7 +617,7 @@ $ femkit project check --project layers
   Results      observables:layer_energies    observables/layer_energies/observables.toml       up to date  complete
   Results      observables:layer_potentials  observables/layer_potentials/observables.toml     up to date  complete
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 The library's material is listed with its file's whole path, since it lies
@@ -633,10 +633,10 @@ next -- instead:
     femkit config init   # asks for activation.preamble and activation.command
     femkit job probe --write   # measure this machine, and write its record
 $ femkit case list --project layers
-[case list] layers: 0 cases written
-potential_distribution: 0 cases written; makes 1 case
+[case list] `layers`: 0 cases written
+`potential_distribution`: 0 cases written; makes 1 case
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 ```
 
 This study has no axis, so it makes one case. Once prep has written it,
@@ -687,10 +687,10 @@ the study makes a new case; a case prep wrote before is kept and marked:
 
 ```console
 $ femkit case list --project layers
-[case list] layers: 0 cases written
-potential_distribution: 0 cases written; makes 1 case
+[case list] `layers`: 0 cases written
+`potential_distribution`: 0 cases written; makes 1 case
 next -- prep a study:
-    femkit study prep --project layers potential_distribution --engine ENGINE   # make its cases, stages and jobs
+    femkit study prep --project layers potential_distribution --engine ENGINE   # Prepare
 $ femkit study prep potential_distribution --project layers --engine elmer --yes
 [study prep] refused: there is no record of this machine at `~/.local/share/femkit/config/machine.toml`
 next -- instead:
@@ -798,7 +798,7 @@ $ femkit material import refractiveindex_info ~/Downloads/Malitson.yml --as fuse
   1. write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
 [material import] 1 step; logs in `~/.local/share/femkit/state/operations/library-materials/20261203T211739.045727Z`
 [1/1] write the new material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: material.toml
-[material import] made the material GLOBAL/fused_silica in ~/femkit-projects/materials/fused_silica: its relative_permittivity, the dataset malitson
+[material import] made the material `GLOBAL/fused_silica` in `~/femkit-projects/materials/fused_silica`: its `relative_permittivity`, the dataset `malitson`
   files
   material.toml
 $ cat ~/femkit-projects/materials/fused_silica/material.toml
@@ -962,7 +962,7 @@ $ femkit material import refractiveindex_info ~/Downloads/Johnson.yml --as gold 
   1. write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
 [material import] 1 step; logs in `~/.local/share/femkit/state/operations/project-layers/20261203T211746.598054Z`
 [1/1] write the new material gold in ~/femkit-projects/layers/materials/gold: material.toml, johnson.csv
-[material import] made the material gold in ~/femkit-projects/layers/materials/gold: its refractive_index, the dataset johnson
+[material import] made the material `gold` in `~/femkit-projects/layers/materials/gold`: its `refractive_index`, the dataset `johnson`
   files
   material.toml
   johnson.csv
@@ -1061,7 +1061,7 @@ refuses them, as above:
 
 ```console
 $ femkit project check --project layers
-[project check] layers: 1 error; the first is the next step
+[project check] `layers`: 1 error; the first is the next step
   section      part                          file                                                    shows            state        engines that can solve it
   Definitions  project                       project.toml                                            up to date       complete
   Definitions  material:GLOBAL/fused_silica  ~/femkit-projects/materials/fused_silica/material.toml  up to date       complete

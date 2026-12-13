@@ -10,7 +10,7 @@ import {
 import ELK, { type ElkNode } from "elkjs/lib/elk-api.js";
 import worker from "elkjs/lib/elk-worker.min.js?url";
 import "@xyflow/react/dist/style.css";
-import type { Box, Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
+import type { Box, Fact as FactPart, Graph as GraphPart, GraphNode, GraphPort, Page, Wire } from "../generated/schemas";
 import {
   carried, carrying, iconOf, kindOf, lookOf, said, sectionLook, sentence, useControl, useDeclared, type Look,
 } from "../kernel/declared";
@@ -27,26 +27,27 @@ import "./Graph.css";
 // The canvas (web.md §§ 2.2, 2.4, 9.2): every diagram drawn from its `Graph` as free-standing cards —
 // one for each part, or each stage, and a small one for each object of a type the declaration draws on
 // its own (`canvas.cards`, the definitions) — and no frame, band or box round any, nor a card inside
-// another. The part kind the declaration lists (`canvas.listed`, the project's master list) is no
+// another. The node the graph names as its head (`heads`, the project's master list) is no
 // card, nor is any wire to or from it: the side column lists it (`Parts`), and the canvas's banner,
 // fixed at its top-left while it pans and zooms, shows it — its name, its note, its facts, and how
 // many cards each section holds — a fit leaving its room, folded to its name. Every wire runs as the
 // data says, from what is named to what names it — a study into the observables part that reads it.
 // A card takes its section's colour and shape — a part's own, a stage's the one its kind is made from —
-// and its kind's icon, its state in its badge, and the person's note under its name, one line, whole
-// on hover; a box the graph gives — a case, the stages cases share, a grouping folder — is a tag on
-// the cards it holds. The person may
+// and its kind's icon, its state's word in its badge, its facts, and the person's note under its name,
+// one line, whole on hover — every word its node's, the page adding none (web.md § 7.6); a grouping
+// folder the graph gives is a tag on the cards it holds, a job none. The person may
 // put down copies of a card — the same node, its file one, kept in the page alone — and each wire
 // attaches to one card at each end (`attach`): a card carries more than one of its node's wires only
 // when its node has fewer cards than wires ("multiple connection is only needed when we have a short of
 // one side", the person, 2026-11-29), and among the assignments that hold to that, the one whose wires
 // are shortest in all, chosen again as cards move; every card of a node lights together, each saying it
-// is one of so many. Every named slot shows as a row: a part's or a stage's ports, then a part's
-// objects, each a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
+// is one of so many. Every named slot shows as a row: a part's or a stage's ports, each by its label
+// and names — a stage's by its dot alone — then a part's objects, each by its label and its facts'
+// values, each a dot in the colour of what it carries, on the edge that faces the cards its wires come from or go to — the side most of them stand on, read
 // again as cards move; where none is either side, inputs on the left and outputs on the right. A port
 // whose names are no node of the graph — its types no kind of node the declaration knows, and nothing a
 // wire carries — is no slot, as nothing ever reaches it: each name it holds is a chip on the card's kind
-// line — a recipe's mesher — as a solve stage's engine is, where its node gives one. A card folds to
+// line. A card folds to
 // its title, its wires reaching it there. Each wire is a smooth curve from
 // slot to slot, coloured by what it carries; an input's triangle its direction.
 // Where a card first stands is ELK's proposal (`elkjs`): the graph's columns in its sections' order,
@@ -81,19 +82,18 @@ type Side = typeof IN | typeof OUT;
 type Size = { width: number; height: number };
 type Tone = "lit" | "dim" | undefined;
 
-/** What the canvas reads of the project layout and of the families, as the declaration gives it: the kind
- *  listed and never drawn, of the family whose facts say it lists it, and the kinds of a node inside a
- *  part each drawn as a small card of its own (web.md § 8.1). */
-type Reading = { listed: string; cards: string[]; lists: (family: string) => boolean };
+/** What the canvas reads of the project layout, as the declaration gives it: the kinds of a node inside
+ *  a part each drawn as a small card of its own (web.md § 8.1). */
+type Reading = { cards: string[] };
 
 /** The canvas's reading of the declaration ``page``. */
 export function reading(page: Page): Reading {
-  return { ...page.canvas, lists: (family) => !!page.families[family as keyof Page["families"]]?.lists };
+  return { cards: page.canvas.cards };
 }
 
-/** The cards of a graph — its parts and stages, but the listed kind's, and each object of a type drawn
- *  on its own — and the objects each part shows as its rows, in the graph's order; the card an address
- *  is drawn on, none for what is listed and not drawn; the listed part itself. */
+/** The cards of a graph — its parts and stages, but the node heading it (`heads`), and each object of a
+ *  type drawn on its own — and the objects each part shows as its rows, in the graph's order; the card
+ *  an address is drawn on, none for what is listed and not drawn; the node heading it itself. */
 export interface Scene {
   cards: GraphNode[];
   objects: Map<string, GraphNode[]>;
@@ -105,7 +105,7 @@ export interface Scene {
 export function scene(graph: GraphPart, reading: Reading): Scene {
   const byAddress = new Map(graph.nodes.map((n) => [n.address, n]));
   const alone = (n: GraphNode) => !!n.part && reading.cards.includes(n.kind);   // inside a part, drawn on its own
-  const listed = (n: GraphNode) => reading.lists(n.family) && n.kind === reading.listed;
+  const listed = (n: GraphNode) => n.address === graph.heads;
   const objects = new Map<string, GraphNode[]>();
   for (const n of graph.nodes) if (n.part && !alone(n)) objects.set(n.part, [...(objects.get(n.part) ?? []), n]);
   const cards = graph.nodes.filter((n) => (!n.part || alone(n)) && !listed(n));
@@ -195,13 +195,16 @@ function WireEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPo
 /** A slot as a row shows it: its handle, its side, what it carries, and whether it is lit. */
 interface Slot { id: string; side: Side; carries?: string; lit: boolean }
 
-/** One slot of a card, as a row: a port of the card's own; or a slot of an object inside it — a port of
- *  the object's, or the object itself where a wire reaches it whole — named by the object. Its words, its
- *  dot on its edge, the findings of the object it belongs to, and the object a press selects. */
+/** One slot of a card, as a row: a port of the card's own, by its label and its names; or a slot of an
+ *  object inside it — a port of the object's, or the object itself where a wire reaches it whole — named
+ *  by the object, with its facts' values. Its words, its dot on its edge, the findings of the object it
+ *  belongs to, and the object a press selects. */
 interface Row {
   key: string;
   slots: Slot[];
+  label?: string;
   words?: string;
+  facts?: FactPart[];
   title?: string;
   object?: GraphNode;
   count: number;
@@ -217,7 +220,7 @@ interface CardData extends Record<string, unknown> {
   look: Look;                  // its section's colour and shape, and its kind's icon
   copy: boolean;               // a copy the person put on the canvas, not the first card of its node
   copies: string;              // what each of its node's cards says when there are several; else nothing
-  chips: string[];             // what its ports name that is no node — a recipe's mesher — as a stage's engine is
+  chips: string[];             // what its ports name that is no node
   count: number;
   severity?: string;
   tags: { label: string; tag: number }[];
@@ -282,7 +285,7 @@ function NoteLine({ note }: { note: string }) {
   );
 }
 
-/** The project's banner (web.md § 2.2): the part the declaration lists — the master list's head — as a
+/** The project's banner (web.md § 2.2): the node the graph names as its head — the master list's head — as a
  *  quiet panel at the canvas's top-left, over the canvas and still while it pans and zooms: its icon and
  *  name, its note, its facts, and how many cards each section holds, each by its section's swatch; folded,
  *  its name alone. */
@@ -329,7 +332,9 @@ function CardRow({ row, at, select }: { row: Row; at: (slot: Slot) => Position; 
     <li className={classes} title={row.title} onClick={press}>
       <SlotDots slots={row.slots} at={at} />
       {row.object && <span className="graph__object">{row.object.label}</span>}
+      {row.label && <span className="graph__object">{row.label}</span>}
       {row.words && <span className="graph__words">{row.words}</span>}
+      {row.facts?.map((f) => <span key={f.label} className="graph__words" title={f.label}><Sentence text={f.value} /></span>)}
       {row.count > 0 && <Count count={row.count} severity={row.severity} />}
     </li>
   );
@@ -383,12 +388,18 @@ function Card({ id, data }: NodeProps<Node<CardData>>) {
         ) : (
           <div className="graph__kind-line">
             <span className="graph__kind">{kindOf(page, node)}</span>
-            {node.state && <Badge toned={!!node.shows}>{node.state}</Badge>}
-            {node.engine && <span className="graph__chip">{node.engine}</span>}
+            {node.shows && <Badge toned>{node.shows}</Badge>}
             {chips.map((c) => <span key={c} className="graph__chip">{c}</span>)}
             {tags.map((t) => <span key={t.label} className="graph__tag" data-tag={t.tag}>{t.label}</span>)}
             {copies && <span className="graph__copies">{copies}</span>}
           </div>
+        )}
+        {!small && node.facts.length > 0 && (
+          <dl className="graph__facts">
+            {node.facts.map((f) => (
+              <div key={f.label} className="graph__fact"><dt>{f.label}</dt><dd><Sentence text={f.value} /></dd></div>
+            ))}
+          </dl>
         )}
       </header>
       {!folded && rows.length > 0 && (
@@ -561,18 +572,13 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     return out;
   }, [drawn]);
 
-  // A port in words: the first of the declaration's sentences it fills, the nodes it names said by
-  // what a person calls them.
-  const label = (address: string) => s.byAddress.get(address)?.label ?? address;
-  const spoken = (p: GraphPort) => {
-    const names = [...new Set(p.names.map(label))];
-    const and = page.says.and;
-    return sentence(page.sentences.port, { ...texts(p, and), names: texts({ names }, and).names }) ?? p.name;
-  };
   // A wire in words: the first of the declaration's sentences it fills — its source the node named or
-  // giving, its target the part that names, or the node that takes.
+  // giving, its target the part that names, or the node that takes; a file it carries by the words its
+  // file type is declared with (web.md § 8.1), a part kind or an object type by its own name.
+  const label = (address: string) => s.byAddress.get(address)?.label ?? address;
   const say = (l: Line) => sentence(page.sentences.wire, {
     ...texts(l.wire, page.says.and), source: label(l.wire.source), target: label(s.cardOf(l.wire.target) ?? l.wire.target),
+    type: l.wire.type in page.file_types ? page.file_types[l.wire.type].says : l.wire.type,
   });
 
   // A port whose names are no node of the graph: none of its types is a kind of node the declaration knows,
@@ -591,11 +597,12 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
     // its own side.
     const portSlots = (p: GraphPort, id: (side: Side) => string): Slot[] =>
       [slot(id(p.side as Side), p.side as Side, carried(page, p.accepts[0] ?? ""))];
-    const typed = (p: GraphPort) => said(page.says.labelled, { label: p.name, value: p.accepts.join(page.says.either) });
+    // A port of the card's own: its label, and the names its field holds where they say more than it.
+    const named = (p: GraphPort) => p.names.filter((x) => x !== p.label).join(page.says.and) || undefined;
     const rows: Row[] = n.ports.filter((p) => !nodeless(p)).map((p) => {
       const slots = portSlots(p, (side) => `${side}:${p.name}`);
-      return { key: `${p.side}:${p.name}`, slots, words: spoken(p), title: typed(p), count: 0, selected: false, marked: false,
-               lit: slots.some((x) => x.lit) };
+      return { key: `${p.side}:${p.name}`, slots, label: p.label || undefined, words: named(p), title: p.label || undefined,
+               count: 0, selected: false, marked: false, lit: slots.some((x) => x.lit) };
     });
     const unslotted: GraphNode[] = [];
     for (const o of s.objects.get(n.address) ?? []) {
@@ -603,14 +610,15 @@ function Canvas({ graph, selected, marked, select, place, sought }: { graph: Gra
       const ports = o.ports.filter((p) => !nodeless(p)).map((p) => ({ p, id: `${o.address}${OF}${p.side}:${p.name}`,
                                           slots: portSlots(p, (side) => `${o.address}${OF}${side}:${p.name}`) }));
       if (!ends.length && !ports.length) { unslotted.push(o); continue; }
-      const row = (key: string, slots: Slot[], first: boolean, p?: GraphPort): Row => ({
-        key, slots, object: o, words: p ? spoken(p) : undefined, title: p ? typed(p) : undefined,
+      // An object's row: named by the object — its group — and saying what stands on it, its facts.
+      const row = (key: string, slots: Slot[], first: boolean): Row => ({
+        key, slots, object: o, facts: first ? o.facts : undefined, title: o.label,
         count: first ? o.issues.length : 0, severity: first ? worst(o.issues) : undefined,
         selected: o.address === selected, marked: !!marked?.has(o.address),
         lit: slots.some((x) => x.lit) || o.address === (focused ?? selected),
       });
       if (!ports.length) rows.push(row(o.address, ends, true));
-      ports.forEach(({ p, id, slots }, i) => rows.push(row(id, [...(i ? [] : ends), ...slots], i === 0, p)));
+      ports.forEach(({ id, slots }, i) => rows.push(row(id, [...(i ? [] : ends), ...slots], i === 0)));
     }
     const closed = folded.has(n.address);
     const titled = [n, ...(closed ? s.objects.get(n.address) ?? [] : unslotted)].flatMap((x) => x.issues);
@@ -887,12 +895,12 @@ export function Graph({ graph, ...selecting }: { graph: GraphPart } & Selecting)
 
 /** ``graph`` cut to one of its boxes (web.md §§ 2.4, 7.6: "its members alone are drawn"): its
  *  members, and once each node that feeds one of them — a stage of another job it reads, drawn at the
- *  input it feeds — that box alone its box. */
+ *  input it feeds. The box is the drawing, chosen in the header, and no card shows it: it is no tag. */
 export function oneBox(graph: GraphPart, box: Box): GraphPart {
   const own = new Set(box.members);
   const fed = new Set(graph.wires.filter((w) => own.has(w.target)).map((w) => w.source));
   return { ...graph, nodes: graph.nodes.filter((n) => own.has(n.address) || fed.has(n.address)),
-           wires: graph.wires.filter((w) => own.has(w.target)), boxes: [box] };
+           wires: graph.wires.filter((w) => own.has(w.target)), boxes: [] };
 }
 
 /** The nodes related to ``selected`` by the one relation between the diagrams (web.md § 2.4): a
@@ -901,8 +909,8 @@ export function related(graph: GraphPart, selected?: string): Set<string> {
   const out = new Set<string>();
   if (!selected) return out;
   for (const n of graph.nodes) {
-    if (n.address === selected) n.record.forEach((m) => out.add(m));
-    if (n.record.includes(selected)) out.add(n.address);
+    if (n.address === selected) n.record.forEach((m) => out.add(m.address));
+    if (n.record.some((m) => m.address === selected)) out.add(n.address);
   }
   return out;
 }

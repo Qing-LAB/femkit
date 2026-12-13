@@ -16,7 +16,7 @@ import pytest
 from tests import kit
 from tests.kit import apply, ctx, made, planned, rewrite
 from femkit.core import dirs
-from femkit.definitions.catalogue import load_environments, load_tools
+from femkit.definitions import catalogue
 from femkit.engines.toolchain import LANGUAGES
 from femkit.envs import checks, install, layout, toolchain
 
@@ -32,10 +32,10 @@ def test_each_engine_environments_create_solves_its_own_toolchain_and_its_librar
     its build"; "`gfortran_linux-64=14.4` gives `libgfortran5<15`")."""
     apply("config.set", key="build.cuda_architectures", value=["80"])        # what a CUDA build is compiled for
     root = ctx().definitions
-    built = [name for name, env in load_environments(root).items() if env.builds]
+    built = [name for name, env in catalogue.environments(ctx()).items() if env.builds]
     assert built
     for name in built:
-        made_from = load_tools(root).gpus().get(name, name)       # a GPU environment's file is its engine's
+        made_from = catalogue.tools(ctx()).gpus().get(name, name)       # a GPU environment's file is its engine's
         declared = tomllib.loads((root / "environments" / f"{made_from}.toml").read_text())
         chain = declared["toolchain"]
         (create,) = [list(s.argv) for s in planned("env.install", names=[name])[1].steps if s.id == f"{name}/create"]

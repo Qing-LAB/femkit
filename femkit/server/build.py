@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from femkit.core import dirs, text, view
+from femkit.core import dirs, reports, text, view
 from femkit.core.commandline import declared
 from femkit.core.operations import Context, Outcome, Plan, Step, operation, run_steps
 from femkit.core import persist
@@ -92,8 +92,9 @@ class BuildOutcome(Outcome):
         if self.status != "done":
             return view.Report(blocks=[view.Text(text=line) for line in self.plan.text(brief=True).splitlines()]
                                + [view.Text(text=str(say(declared().words.log, path=Path(self.log))))])
-        return view.Report(blocks=[view.Text(text=f"built the page: {text.count(len(self.written), 'file')} in "
-                                                  f"{text.path(self.static)}")])
+        return view.Report(blocks=[view.Text(text=reports.line(WEB_BUILD, "built",
+                                                               files=say(text.count(len(self.written), "file")),
+                                                               static=Path(self.static)))])
 
 
 @operation(WEB_BUILD, result=BuildOutcome, subject=lambda req: ["web-build"])

@@ -137,21 +137,25 @@ program = ["{python}", "{zip}", "person/observing.py", "{observe}", "{values}", 
 by_role = true
 check = ["{python}", "{zip}", "stages/check_outputs.py", "{returned}", "{checked}", "{outputs}"]
 
-# What a node's card says of it (workflow.md § 3; web.md § 7.6): the label of each fact a stage's
-# card shows — the environment it runs in, its folder; for a solve, whether its solver converged;
-# the run its newest run read of each stage it takes from; a run of sets' count; for a solve, its
-# case's loop — and the tag of the study's geometries, shared by every case, `{cases}` how many;
-# the label of each fact a part's card shows — how many cases `study prep` makes now of a study, a
-# definition's value, the project's description. They move to the page's words with plan § 4,
-# checklist item 21.
+# What a card says of its node in femkit's own words, their one home (workflow.md § 2.1; web.md
+# § 7.6): the label of each fact a stage's card and its inspector show — the environment it runs in;
+# for a solve, whether its solver converged; the run its newest run read of each stage it takes from;
+# a run of sets' count; for a solve, its case's loop, and the loop's words, `{axes}` and how many
+# `{sets}`; how many cases' meshes take from a geometry, where two or more do — and a case's stage as
+# any text but its card says it, by its label and its job's, `{stage}` and `{job}`, a geometry the
+# cases share by its label alone; the label of each
+# fact a part's card shows — how many cases `study prep` makes now of a study, a definition's value,
+# the project's description. The domain that builds a card reads them here, below the page's
+# declaration; both surfaces print them as given.
 [shown]
 environment = "environment"
-folder = "folder"
 converged = "converged"
 read = "read"
 sets = "sets"
 loop = "loop"
-shared = "shared by {cases}"
+looped = "{axes} in {sets}"
+shared = "shared by"
+of_job = "{stage} of {job}"
 makes = "cases `study prep` makes now"
 value = "value"
 description = "description"

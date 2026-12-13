@@ -14,7 +14,7 @@ from femkit.core.commandline import declared
 from femkit.core.issues import Issue
 from femkit.core.sentence import LONG, Sentence, from_home, one_of, say, typed
 from femkit.core.view import (OUT, Action, Box, Code, Column, Graph, GraphNode, GraphPort, Next, Report, Table, Text,
-                              Wire, column)
+                              Wire, column, entered)
 
 PAD = "    "
 
@@ -146,12 +146,16 @@ def kind_of(node: GraphNode) -> str:
 #: § 7.7: "a graph as its tables"), each column a field of the node's, the box's, the wire's or the
 #: port's model — by that model and its key — and its cell as a person reads it, given the node and
 #: the box it sits in — shown only where some row holds a value for it, a state's word before its
-#: name (api.md § 4.4); then each fact a node shows, a column of its own under the fact's own label
-#: (`facts`).
+#: name (api.md § 4.4), a stage's folder as its path, the command line having no inspector (web.md
+#: § 7.6); then each fact a node shows, and each of its run part's, a column of its own under the
+#: fact's own label (`facts`).
 NODE = {(GraphNode, "address"): lambda n, b: n.address, (GraphNode, "kind"): lambda n, b: kind_of(n),
         (GraphNode, "engine"): lambda n, b: n.engine or "", (GraphNode, "shows"): lambda n, b: n.shows or "",
         (GraphNode, "state"): lambda n, b: n.state or "", (Box, "label"): lambda n, b: b.label if b else "",
-        (GraphNode, "issues"): lambda n, b: len(n.issues) or ""}
+        (GraphNode, "issues"): lambda n, b: len(n.issues) or "",
+        (GraphNode, "opens"): lambda n, b: path(entered(n.opens)) if n.opens is not None else ""}
+#: The key a fact's column holds its cells under: its label, kept apart from every field's key.
+FACT = "fact:{}"
 WIRE = {(Wire, "source"): lambda w: w.source, (Wire, "source_port"): lambda w: w.source_port or "",
         (Wire, "target"): lambda w: w.target, (Wire, "target_port"): lambda w: w.target_port or "",
         (Wire, "address"): lambda w: w.address or ""}
@@ -173,11 +177,12 @@ def _sits(graph: Graph) -> dict[str, Box]:
 def _table(cells: dict, written: list[dict], facts: Sequence[str] = ()) -> Table:
     """The rows ``written``, each cell by its model and key, under the columns some row holds a
     value for (`column`); then a column for each label of ``facts``, headed by it, each row's cell
-    under its label."""
+    under its label, kept apart from a field's (`FACT`)."""
     held = _held(cells, written)
-    return Table.over([*(column(model, key) for model, key in held), *(Column(key=f, label=f) for f in facts)],
-                      [{**{key: row[(model, key)] for model, key in held}, **{f: row.get(f, "") for f in facts}}
-                       for row in written])
+    return Table.over([*(column(model, key) for model, key in held),
+                       *(Column(key=FACT.format(f), label=f) for f in facts)],
+                      [{**{key: row[(model, key)] for model, key in held},
+                        **{FACT.format(f): row.get(FACT.format(f), "") for f in facts}} for row in written])
 
 
 def tags(graph: Graph) -> dict[str, str]:
@@ -192,18 +197,28 @@ def tags(graph: Graph) -> dict[str, str]:
             for n in graph.nodes}
 
 
+def headed(graph: Graph) -> list[str]:
+    """What heads a graph's tables: each fact of the node the graph names as its head, the project's
+    description, on a line of its own, as the page's banner says them (web.md § 7.5)."""
+    head = next((n for n in graph.nodes if n.address == graph.heads), None)
+    return [str(say(declared().words.fact, label=Sentence.plain(f.label), value=Sentence.plain(f.value)))
+            for f in (head.facts if head is not None else [])]
+
+
 def drawn(graph: Graph) -> list[Table]:
-    """A graph as the tables the command line writes it as: its nodes, each with the box it sits in
-    and what its ports name that is no node (`tags`); its wires; then each output that holds a file,
+    """A graph as the tables the command line writes it as: its nodes, each with the box it sits in,
+    what its ports name that is no node (`tags`), its facts and its run part's, each under its label —
+    but the head's, which head the tables (`headed`); its wires; then each output that holds a file,
     with the line that opens it."""
     named = tags(graph)
     cells = {k: v for key, cell in NODE.items()
              for k, v in [(key, cell), *([((GraphPort, "names"), lambda n, b: named[n.address])]
                                          if key == (GraphNode, "engine") else [])]}
     sits = _sits(graph)
-    facts = list(dict.fromkeys(f.label for n in graph.nodes for f in n.facts))   # what the page's cards show
+    said = {n.address: [] if n.address == graph.heads else [*n.facts, *n.run] for n in graph.nodes}
+    facts = list(dict.fromkeys(f.label for held in said.values() for f in held))   # what the page's cards show
     out = [_table(cells, [{**{k: cell(n, sits.get(n.address)) for k, cell in cells.items()},
-                           **{f.label: f.value for f in n.facts}} for n in graph.nodes], facts),
+                           **{FACT.format(f.label): f.value for f in said[n.address]}} for n in graph.nodes], facts),
            _table(WIRE, [{k: cell(w) for k, cell in WIRE.items()} for w in graph.wires])]
     files = [(n, p) for n in graph.nodes for p in n.ports if p.side == OUT and p.file is not None]
     if files:
@@ -254,6 +269,7 @@ def report(shown: Report, issues: Iterable[Issue] = ()) -> str:
             out += rows(block)
         elif isinstance(block, Graph):
             written = [rows(t) for t in drawn(block)]
+            out += headed(block)
             out += [line for i, lines in enumerate(w for w in written if w) for line in ([""] if i else []) + lines]
     after = [line for block in shown.blocks if isinstance(block, Next) for line in next_block(block.label, block.actions)]
     return "\n".join(out + findings(issues) + after)

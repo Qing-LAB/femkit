@@ -27,13 +27,13 @@ from pathlib import Path
 import pytest
 
 from tests import kit
-from tests.kit import a_record, apply, ctx, files, laplace, refused, run, wait_until  # noqa: F401 -- fixtures
+from tests.kit import a_record, apply, ctx, files, laplace, refused, run, sleeper, wait_until  # noqa: F401 -- fixtures
 from femkit.config import settings
-from femkit.core import persist, process
+from femkit.core import dirs, persist, process
 from femkit.core.errors import Refused, UsageError
 from femkit.core.schema import DefinitionError
 from femkit.engines.stages import documents
-from femkit.jobs import addresses, layout, record, runs, stages
+from femkit.jobs import addresses, layout, record, runs
 
 SOLVER = '#!/bin/sh\n. "./$1"\n'   # the stand-in solver: runs its input file, in the run directory
 STUDY, ENGINE = "potential_distribution", "elmer"
@@ -60,7 +60,7 @@ def machine(name: str, root: Path, identity: str | None = None, **changes) -> Pa
     changes.setdefault("scheduler", {"kind": "local"})
     changes.setdefault("partitions", {})
     changes.setdefault("queues", [])
-    r = a_record(identity=identity or record.host_identity(),
+    r = a_record(identity=identity or dirs.host(),
                  environments={e: kit.listed_as("ready", install_fingerprint="abc") for e in ENVIRONMENTS}, **changes)
     return record.write(record.path(name), r)
 
@@ -115,7 +115,7 @@ def seen(run_: Path) -> runs.RunSeen:
 
 
 def state_of(stage: Path):
-    return stages.from_folder(ctx(), stage).state.value
+    return run("job.status", dir=str(stage)).state
 
 
 @pytest.fixture(autouse=True)
@@ -377,6 +377,27 @@ def test_a_case_job_copied_with_its_run_folder_runs_by_bash_job_sh_without_femki
     assert "femkit" not in ((tripwire_dir / kit.REACHED).read_text() if (tripwire_dir / kit.REACHED).exists() else "")
 
 
+def test_job_status_of_a_run_folder_copied_with_no_project_reads_as_it_does_in_place(laplace, here, tmp_path):
+    """Fails if `job status` of a case's job, its study's run folder copied with no project around
+    it, says another state, other states of its stages or other next steps than in place: the opened
+    run folder needs the project (jobs.md § 1: "From a folder alone, it is opened as `job status` …
+    name one, and as a run folder copied with no project is read … Opened either way, it is the same
+    object")."""
+    jobs = jobs_of(prepped())
+    kit.finished_run(stage_folders(jobs["geometry"])[0])
+    run_folder = jobs["geometry"].parent.parent
+    copied = tmp_path / "elsewhere" / run_folder.name
+    shutil.copytree(run_folder, copied, symlinks=True)
+
+    def read(folder: Path) -> tuple:
+        shown = run("job.status", dir=str(folder))
+        return (shown.state, [s.state for s in shown.stages],
+                [a.call.operation if a.call is not None else a.shell for a in shown.next])
+
+    held = read(jobs["size-0.1m-elmer"])
+    assert held[1] and read(copied / "jobs" / "size-0.1m-elmer") == held
+
+
 def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
     """Fails if, for one run folder and one record, `job.sh` differs byte for byte whether the record
     names a scheduler or none, or a scheduler's adds anything but `submit.sh`, which exports what the
@@ -386,7 +407,7 @@ def test_job_sh_is_the_same_with_a_scheduler_and_without(laplace, here):
     without = jobs_of(prepped())
     plain = {name: (j / files().name("job_script")).read_bytes() for name, j in without.items()}
     assert not any((j / files().name("submit")).exists() for j in without.values())
-    machine("cluster-a", here, identity=record.host_identity(), scheduler={
+    machine("cluster-a", here, identity=dirs.host(), scheduler={
         "kind": "slurm", "commands": {"submit": "/usr/bin/sbatch"}}, partitions={"p1": {
             "max_time": "1-00:00:00", "max_cpus_per_node": "unlimited", "def_mem_per_cpu_mib": 2048,
             "allow_qos": "all", "deny_qos": [], "node_groups": [{"count": 1, "cores": 8, "memory_mib": 16000,
@@ -552,7 +573,7 @@ def arrived(project: Path, name: str) -> None:
     machine once copied there: each folder's copy of its machine's record names this machine, and no
     record of that name is kept here (jobs.md § 1)."""
     for copy in (project / "runs").rglob(files().name("machine")):
-        kit.rewrite(copy, 'identity = "elsewhere"', f'identity = "{record.host_identity()}"')
+        kit.rewrite(copy, 'identity = "elsewhere"', f'identity = "{dirs.host()}"')
     record.path(name).unlink()
 
 
@@ -660,7 +681,7 @@ def test_launch_refuses_what_its_table_names_and_opens_no_run(laplace, here, cas
     elif case == "waiting":
         target = case_job
     elif case == "not-this-machine":
-        kit.rewrite(geometry / files().name("machine"), f'identity = "{record.host_identity()}"',
+        kit.rewrite(geometry / files().name("machine"), f'identity = "{dirs.host()}"',
                     'identity = "workstation-b"')
     elif case == "wall":
         more = {"wall": "04:30"}
@@ -738,9 +759,9 @@ def test_a_background_launch_leaves_an_address_job_list_shows_once_it_ended(lapl
     listed = run("job.list").jobs
     assert [Path(j.folder) for j in listed] == [geometry] and listed[0].going == "running"
     assert any(a.call is not None and a.call.operation == "job.cancel" for a in listed[0].next)
-    assert wait_until(lambda: stages.going(ctx(), geometry).going, 60)      # its start record written
+    assert wait_until(lambda: (stage_folders(geometry)[0] / "held.pid").exists(), 60)   # its first stage runs
     (stage_folders(geometry)[0] / "hold").unlink()
-    assert wait_until(lambda: not stages.going(ctx(), geometry).going, 60)
+    assert wait_until(lambda: run("job.status", dir=str(geometry)).state != "running", 60)
     ended = run("job.list").jobs
     assert ended[0].going.startswith("ended") and run("job.list").jobs == []
 
@@ -818,14 +839,6 @@ def test_an_outcomes_next_steps_are_what_its_operation_filled_from_its_subject(l
 
 # ------------------------------------------------------------------ states (jobs.md §§ 5.2, 5.5, 5.6)
 
-@pytest.fixture
-def sleeper():
-    p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
-    yield process.identify(p.pid)
-    p.kill()
-    p.wait()
-
-
 @pytest.mark.parametrize("case, expected", [
     ("ended 0", "finished"),                             # rule 1
     ("ended 0, check, passed", "failed"),                # rule 2: a check passed, and no outputs.json
@@ -867,9 +880,9 @@ def test_each_observation_rule_gives_its_state_in_order(case, expected, tmp_path
         **({"check": ["{python}", "check.py"]} if "check" in words else {}),
         **({"outputs": listed} if listed else {})})
     if "started" in words:
-        held = sleeper if "alive" in words or "elsewhere" in words else process.Identity(1, 1, "gone")
+        held = sleeper.identity if "alive" in words or "elsewhere" in words else process.Identity(1, 1, "gone")
         runs.write(made / files().name("started"), runs.RunStarted(
-            time=now, host="another-host" if "elsewhere" in words else record.host_identity(), pid=held.pid,
+            time=now, host="another-host" if "elsewhere" in words else dirs.host(), pid=held.pid,
             start=held.start, boot=held.boot, wall="1" if "wall passed" in words else None))
         os.utime(made / files().name("started"), (0, 0))
     for word in words:

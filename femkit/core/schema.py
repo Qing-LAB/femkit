@@ -944,9 +944,9 @@ def _closed_list(annotation: Any) -> list[Any]:
 def references(instance: BaseModel, at: tuple = ()) -> Iterator[tuple[tuple, str, str, str]]:
     """Every name ``instance`` refers to, as ``(location, type, name, held)``, from its fields' `ref`
     annotations (core.md § 2): on a text or a list of texts, ``ref`` is the type its values
-    name; on a table, ``ref`` is ``{"key": type, "value": type}``, either part optional. A
-    type may offer alternatives, `region:boundary|region:interface`. ``held`` says how: `key`
-    (the table key at the location), `value` (the text there) or `item` (a list's item)."""
+    name; on a table, ``ref`` is ``{"key": type, "value": type}``, either part optional.
+    ``held`` says how: `key` (the table key at the location), `value` (the text there) or `item`
+    (a list's item)."""
     for name, field in type(instance).model_fields.items():
         value = getattr(instance, name)
         key = field.alias or name
